@@ -149,6 +149,13 @@ export function CopilotDock({
   // The page's own button that asked for the panel ("Let Pip do this"): the keyboard goes back there.
   const opener = useRef<HTMLElement | null>(null);
 
+  const focusOpener = useCallback(() => {
+    const from = opener.current;
+    // A menu item that asked is gone by now, and Safari does not focus a pressed button.
+    if (from?.isConnected && from !== document.body) from.focus();
+    else launcher.current?.focus();
+  }, []);
+
   // A navigation swaps the surface underneath an open panel. The conversation is about
   // the OLD screen's fields, so it must not survive: closing is the honest response, and
   // it is what keeps `CopilotPanel`'s conversation state from being reused across two
@@ -203,18 +210,21 @@ export function CopilotDock({
   useEffect(() => {
     if (isOpen || !shouldRestoreFocus.current) return;
     shouldRestoreFocus.current = false;
-    const from = opener.current;
+    focusOpener();
     opener.current = null;
-    // A menu item that asked is gone by now, and Safari does not focus a pressed button.
-    if (from?.isConnected && from !== document.body) from.focus();
-    else launcher.current?.focus();
-  }, [isOpen]);
+  }, [isOpen, focusOpener]);
 
   /** Close, and hand the keyboard back to what opened it — the modal contract's last step.
    *  One function because BOTH panels close the same way, and a second copy is how the
    *  focus return comes to exist on one of them and not the other. */
   const closePanel = useCallback(() => {
     shouldRestoreFocus.current = true;
+    setKept(answering.current);
+    setIsOpen(false);
+  }, []);
+
+  /** Close, and leave the keyboard where it has gone. */
+  const giveWay = useCallback(() => {
     setKept(answering.current);
     setIsOpen(false);
   }, []);
@@ -355,6 +365,8 @@ export function CopilotDock({
                   request={request}
                   onRequestTaken={forgetRequest}
                   hidden={!isOpen}
+                  onTabOut={focusOpener}
+                  onCovering={giveWay}
                   onAskingChange={onAskingChange}
                 />
               ))}

@@ -57,15 +57,15 @@ export function ActionReceipt({
       {/* Folded: Pip's reply already says what changed, so the receipt's words sit behind
           the summary and only Undo stays out (founder, 4 Nov 2026). */}
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-emphasis text-ink touch:-my-2 touch:min-h-11 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-meta font-emphasis text-ink touch:-my-2 touch:min-h-11 [&::-webkit-details-marker]:hidden">
           <CheckCircle2 aria-hidden className={`h-3.5 w-3.5 shrink-0 ${undone !== undefined ? TONE_INK.neutral : TONE_INK.ok}`} />
           <span>{undone !== undefined ? "Undone" : action.applied ? "Done" : "Already done"}</span>
           <span className="min-w-0 font-normal text-ink-muted">{action.title}</span>
           <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" />
         </summary>
-        <p className="mt-0.5 text-xs text-ink-muted">{undone?.detail ?? action.detail}</p>
+        <p className="mt-0.5 text-meta text-ink-muted">{undone?.detail ?? action.detail}</p>
         {undone === undefined && (
-          <dl className="mt-1.5 space-y-1 text-xs">
+          <dl className="mt-1.5 space-y-1 text-meta">
             <div className="flex gap-1.5">
               <dt className="shrink-0 text-ink-faint">Where</dt>
               <dd className="text-ink-muted">{action.where}</dd>
@@ -82,7 +82,7 @@ export function ActionReceipt({
           variant="secondary"
           status={undoFeedback.status}
           onClick={() => undoFeedback.run(action.action_id as string)}
-          aria-label={`Undo — ${action.title}`}
+          aria-label={`Undo: ${action.title}`}
           className="mt-2"
           successLabel="Undone"
         >

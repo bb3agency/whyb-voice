@@ -229,7 +229,7 @@ function SingleProposalCard({
             Suggestion. Nothing has happened yet.
           </p>
           <p className="mt-1 text-body font-semibold text-ink">{proposal.title}</p>
-          <p className="mt-0.5 text-xs text-ink-muted">{proposal.summary}</p>
+          <p className="mt-0.5 text-meta text-ink-muted">{proposal.summary}</p>
 
           {/* The pair, as two labelled values rather than a sentence: this is the half of
               the decision a person cannot make without, and the server sends it as two
@@ -237,7 +237,7 @@ function SingleProposalCard({
           {isLines(proposal.proposed) ? (
             <Steps current={proposal.current} proposed={proposal.proposed} />
           ) : (
-            <p className="mt-2 text-xs text-ink-muted">
+            <p className="mt-2 text-meta text-ink-muted">
               {proposal.current !== null ? (
                 <>
                   Now <span className="font-semibold text-ink">{proposal.current}</span>, then{" "}
@@ -259,7 +259,7 @@ function SingleProposalCard({
               zero. `reversal` is ALWAYS shown, including on the safe actions, because the
               panel offers an Undo for field fills and a person who has learned that this
               assistant's changes come back must be told, every time, when they do not. */}
-          <dl className="mt-2 space-y-1 text-xs">
+          <dl className="mt-2 space-y-1 text-meta">
             {proposal.cost !== null && (
               <div className="flex gap-1.5">
                 <dt className="shrink-0 text-ink-faint">Cost</dt>
@@ -279,7 +279,7 @@ function SingleProposalCard({
                does not exist for anybody in this realm yet. Dismiss stays, because clearing
                a card off the panel is still something a person may want. */
             <div className="mt-2 space-y-2">
-              <p className="text-xs text-ink-muted">
+              <p className="text-meta text-ink-muted">
                 Confirming isn&apos;t available in the admin console yet, so nothing here
                 can be applied. Open the account&apos;s own console to make this change.
               </p>
@@ -293,7 +293,7 @@ function SingleProposalCard({
               </button>
             </div>
           ) : expired ? (
-            <p className="mt-2 text-xs text-ink-muted">
+            <p className="mt-2 text-meta text-ink-muted">
               This suggestion has expired and nothing was changed. Ask {ASSISTANT_NAME} again.
             </p>
           ) : (
@@ -378,7 +378,7 @@ function Outcome({
         <Check aria-hidden className="h-3.5 w-3.5" />
         {outcome.queued ? "Started" : outcome.applied ? "Done" : "Nothing to change"}
       </p>
-      <p className="mt-1 whitespace-pre-line break-words text-xs text-ink [overflow-wrap:anywhere]">{outcome.detail}</p>
+      <p className="mt-1 whitespace-pre-line break-words text-meta text-ink [overflow-wrap:anywhere]">{outcome.detail}</p>
       {(handoff || download) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {download && (
@@ -477,7 +477,7 @@ function isLines(value: string): boolean {
  */
 function Steps({ current, proposed }: { current: string | null; proposed: string }) {
   return (
-    <div className="mt-2 space-y-1.5 text-xs">
+    <div className="mt-2 space-y-1.5 text-meta">
       {current !== null && <StepList label="Now" text={current} />}
       <StepList label="After" text={proposed} />
     </div>

@@ -49,7 +49,7 @@ export function DiagnosisCard({
       <p className="text-body font-semibold text-ink">{diagnosis.subject}</p>
       {cause ? (
         <div className="mt-1">
-          <p className="flex items-start gap-1.5 text-xs text-ink">
+          <p className="flex items-start gap-1.5 text-meta text-ink">
             <CircleAlert aria-hidden className="mt-px h-3.5 w-3.5 shrink-0 text-chart-warn" />
             <span>
               <span className="sr-only">Problem: </span>
@@ -66,7 +66,7 @@ export function DiagnosisCard({
           ) : null}
         </div>
       ) : (
-        <p className="mt-1 text-xs text-ink-muted">{diagnosis.verdict}</p>
+        <p className="mt-1 text-meta text-ink-muted">{diagnosis.verdict}</p>
       )}
       {rest.length > 0 ? (
         <div className="mt-1.5 text-meta text-ink-muted">
@@ -166,5 +166,5 @@ function FixButton({
   // No way to act from here (the admin console opens no client screen and makes no client
   // change): say what the fix is, in words.
   const words = where ? `${fix.label}: ${where}.` : ask ? `Next step: ${ask}.` : null;
-  return words ? <p className="mt-1 text-xs text-ink-muted">{words}</p> : null;
+  return words ? <p className="mt-1 text-meta text-ink-muted">{words}</p> : null;
 }

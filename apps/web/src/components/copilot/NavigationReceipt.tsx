@@ -28,13 +28,13 @@ import type { CopilotNavigation } from "@/lib/copilot/types";
 export function NavigationReceipt({ navigation }: { navigation: CopilotNavigation }) {
   return (
     <div className={`border-l-2 ${NOTICE_BAR.neutral} py-1 pl-3`}>
-      <p className="flex items-center gap-1.5 text-xs font-emphasis text-ink">
+      <p className="flex items-center gap-1.5 text-meta font-emphasis text-ink">
         <ArrowRight aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
         Opening
       </p>
-      <p className="mt-0.5 text-xs text-ink">{navigation.screen}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{navigation.detail}</p>
-      <dl className="mt-1.5 space-y-1 text-xs">
+      <p className="mt-0.5 text-meta text-ink">{navigation.screen}</p>
+      <p className="mt-0.5 text-meta text-ink-muted">{navigation.detail}</p>
+      <dl className="mt-1.5 space-y-1 text-meta">
         <div className="flex gap-1.5">
           <dt className="shrink-0 text-ink-faint">Back</dt>
           <dd className="text-ink-muted">{navigation.reversal}</dd>

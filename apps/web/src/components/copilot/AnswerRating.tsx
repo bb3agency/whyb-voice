@@ -170,7 +170,7 @@ export function AnswerRating({
               </label>
               <input
                 id={noteId}
-                className={`${FIELD_INLINE} min-w-0 flex-1 text-xs`}
+                className={`${FIELD_INLINE} min-w-0 flex-1 text-meta`}
                 maxLength={MAX_NOTE}
                 placeholder="In a few words (optional)"
                 value={note}

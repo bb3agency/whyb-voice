@@ -200,6 +200,24 @@ describe("while it runs and once it has finished", () => {
     await expectNoA11yViolations(container, "PlanCard (running)");
   });
 
+  it("is one line over a page's own list, opened and put away from there", async () => {
+    const onDismiss = vi.fn();
+    const { container } = await renderClientPage(<Card onDismiss={onDismiss} />, {
+      [PLAN_PATH]: planFixture({ status: "running", can_approve: false, started_at: "2026-10-27T10:00:01Z", done_count: 40 }),
+    });
+    const see = await screen.findByRole("button", { name: "See it" });
+    expect(screen.getByText("40 of 140 done")).toBeTruthy();
+    expect(screen.queryByText("Who")).toBeNull();
+    await expectNoA11yViolations(container, "PlanCard (one line)");
+    fireEvent.click(see);
+    expect(screen.getByText("Who")).toBeTruthy();
+    // The bar stays the one on the line.
+    expect(screen.getAllByText("40 of 140 done")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Stop: / })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Put away: / }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it("states the server's result once done", async () => {
     await renderClientPage(<Card />, {
       [PLAN_PATH]: planFixture({

@@ -33,13 +33,13 @@ const WON: CopilotAction = {
 describe("a receipt for a question asked again", () => {
   it("offers the first change's Undo while its window lasts", async () => {
     await renderClientPage(<Receipt action={WON} />, {});
-    expect(await screen.findByRole("button", { name: /Undo — / })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Undo: / })).toBeTruthy();
     expect(screen.getByText("Already done")).toBeTruthy();
   });
 
   it("offers no Undo for a change that moved nothing", async () => {
     await renderClientPage(<Receipt action={{ ...WON, undoable_until: null }} />, {});
     await screen.findByText("Already done");
-    expect(screen.queryByRole("button", { name: /Undo — / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Undo: / })).toBeNull();
   });
 });

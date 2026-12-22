@@ -382,7 +382,7 @@ export function AttachmentTray({
                 <span className="min-w-0">
                   <span className="block max-w-[10rem] truncate text-ink" title={item.name}>{item.name}</span>
                   <span
-                    className={`block max-w-[14rem] text-xs ${item.status === "failed" ? "text-danger" : "text-ink-muted"}`}
+                    className={`block max-w-[14rem] text-meta ${item.status === "failed" ? "text-danger" : "text-ink-muted"}`}
                     aria-live="polite"
                   >
                     {statusLine(item)}
@@ -412,7 +412,7 @@ export function AttachmentTray({
         </ScrollRegion>
       )}
       {problem !== null && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-meta text-danger">
           {problem}
         </p>
       )}
@@ -442,7 +442,7 @@ export function TurnAttachments({
                 className="h-16 w-16 rounded-md border border-line object-cover"
               />
             ) : (
-              <span className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs text-ink-muted">
+              <span className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-meta text-ink-muted">
                 <FileText aria-hidden className="h-3.5 w-3.5" />
                 <span className="max-w-[9rem] truncate" title={file.name}>{file.name}</span>
               </span>
@@ -454,7 +454,7 @@ export function TurnAttachments({
   }
   if (count === 0) return null;
   return (
-    <p className="mb-1 flex items-center justify-end gap-1 text-xs text-ink-muted">
+    <p className="mb-1 flex items-center justify-end gap-1 text-meta text-ink-muted">
       <Paperclip aria-hidden className="h-3.5 w-3.5" />
       {count === 1 ? "1 file attached" : `${count} files attached`}
     </p>

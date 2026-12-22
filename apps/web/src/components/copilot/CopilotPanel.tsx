@@ -110,6 +110,8 @@ export function CopilotPanel({
   quickReplies = NO_REPLIES,
   intro,
   hidden = false,
+  onTabOut,
+  onCovering,
   onAskingChange,
 }: {
   /**
@@ -118,6 +120,10 @@ export function CopilotPanel({
    * server stops the run. Hidden, it neither takes keys nor moves the page; it waits.
    */
   hidden?: boolean;
+  /** Where the keyboard goes when it leaves a panel that has the page beside it. */
+  onTabOut?: () => void;
+  /** The keyboard reached a control the panel lies over. */
+  onCovering?: () => void;
   /** Told whenever a question starts or stops being answered, so the dock knows to keep it. */
   onAskingChange?: (asking: boolean) => void;
   /** The empty panel's first line, when the screen knows better than its route where the
@@ -239,21 +245,28 @@ export function CopilotPanel({
   // ON A PHONE THERE IS NO PAGE BESIDE IT. Below `sm` the side panel is full width (see
   // `panelFrame`), so a Tab out of it lands on a header button hidden under it and focus
   // vanishes. Tab cycles inside only while the panel covers the viewport's width — read at
-  // the key press, so a wide screen keeps the "Tab back into the form" design above. A
-  // dialog opened from the panel handles its own Tab.
+  // the key press. Beside a page, a Tab past either end goes back to the button that opened the
+  // panel: the panel is last in the document, so the browser's own next stop is the top of the
+  // page. A dialog opened from the panel handles its own Tab.
   useEffect(() => {
     if (placement !== "side" || hidden) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const own = panel.current;
       if (event.key !== "Tab" || !own || pressedInAnotherLayer(event, own)) return;
       const box = own.getBoundingClientRect();
-      if (box.width === 0 || box.left > 0 || box.right < window.innerWidth) return;
+      const covers = box.width !== 0 && box.left <= 0 && box.right >= window.innerWidth;
       const items = tabbablesWithin(own);
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
       const at = document.activeElement;
       const inside = own.contains(at);
+      if (!covers) {
+        if (onTabOut === undefined || at !== (event.shiftKey ? first : last)) return;
+        event.preventDefault();
+        onTabOut();
+        return;
+      }
       if (event.shiftKey && (at === first || !inside)) {
         event.preventDefault();
         last.focus();
@@ -264,7 +277,24 @@ export function CopilotPanel({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [placement, hidden]);
+  }, [placement, hidden, onTabOut]);
+
+  // The panel lies over the page's right side, so a Tab can land on a control nobody can see. Then
+  // the panel gives way: on the key's release, when the focus has moved.
+  useEffect(() => {
+    if (placement !== "side" || hidden || onCovering === undefined) return undefined;
+    const onKeyUp = (event: KeyboardEvent) => {
+      const own = panel.current;
+      const at = document.activeElement;
+      if (event.key !== "Tab" || !own || !at || at === document.body || own.contains(at)) return;
+      if (pressedInAnotherLayer(event, own)) return;
+      const over = own.getBoundingClientRect();
+      const under = at.getBoundingClientRect();
+      if (under.width > 0 && under.right > over.left && under.left < over.right) onCovering();
+    };
+    document.addEventListener("keyup", onKeyUp);
+    return () => document.removeEventListener("keyup", onKeyUp);
+  }, [placement, hidden, onCovering]);
 
   // Focus the ask box when the panel opens — it is the only thing anybody opens this for.
   // Not on the assistant's own page, where the panel is one region among several and
@@ -555,7 +585,7 @@ export function CopilotPanel({
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
           if (stick.current) setUnseen(0);
         }}
-        className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-sm"
+        className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-body"
       >
         {/* THE EMPTY PANEL (founder, 9 Nov 2026: "just see how chatgpt homepage looks like,
             simple"): one question, the same on every screen, up to three questions worth
@@ -617,7 +647,7 @@ export function CopilotPanel({
                 onClick={conversation.reloadHistory}
                 className="rounded-sm font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
               >
-                Retry
+                Try again
               </button>
             </p>
           )}
@@ -716,7 +746,7 @@ export function CopilotPanel({
               // has started there is something real to show — which tool, with what, and how
               // long it has been going — and a spinner beside a live step list is two
               // answers to "is it still working".
-              <p className="flex items-center gap-2 text-xs text-ink-muted">
+              <p className="flex items-center gap-2 text-meta text-ink-muted">
                 <PipMark size={20} thinking className="shrink-0" />
                 <span className="text-shimmer">{ASSISTANT_NAME} is thinking…</span>
               </p>
@@ -734,7 +764,7 @@ export function CopilotPanel({
                 the same wherever the question came from; the answer replaces it with the
                 reveal above when it lands. */}
             {conversation.streaming === null && conversation.answeringElsewhere && (
-              <p className="live-enter flex items-center gap-2 text-xs text-ink-muted">
+              <p className="live-enter flex items-center gap-2 text-meta text-ink-muted">
                 <PipMark size={20} thinking className="shrink-0" />
                 <span className="text-shimmer">{ASSISTANT_NAME} is thinking…</span>
               </p>
@@ -877,16 +907,16 @@ export function CopilotPanel({
         {batch !== null && (
           <div className="border-l-2 border-brand pl-3">
             {answerNamesFill ? (
-              <p className="text-xs text-ink-faint">{filledNotice(surface)}</p>
+              <p className="text-meta text-ink-faint">{filledNotice(surface)}</p>
             ) : (
               // Folded: the list is a tap away for an answer that did not name the fields.
               <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-emphasis text-ink touch:-my-2 touch:min-h-11 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center gap-1 text-meta font-emphasis text-ink touch:-my-2 touch:min-h-11 [&::-webkit-details-marker]:hidden">
                   Filled {batch.labels.length} {batch.labels.length === 1 ? "field" : "fields"}
                   <ChevronDown aria-hidden className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
                 </summary>
-                <p className="mt-0.5 text-xs text-ink-muted">{batch.labels.join(", ")}</p>
-                <p className="mt-1 text-xs text-ink-faint">{filledNotice(surface)}</p>
+                <p className="mt-0.5 text-meta text-ink-muted">{batch.labels.join(", ")}</p>
+                <p className="mt-1 text-meta text-ink-faint">{filledNotice(surface)}</p>
               </details>
             )}
             <button
@@ -929,7 +959,7 @@ export function CopilotPanel({
             {quota.error == null && quota.data === undefined && <Skeleton rows={2} />}
             {quota.data !== undefined && (
               <div className="border-l-2 border-line pl-3">
-                <p className="text-xs font-semibold text-ink">
+                <p className="text-meta font-semibold text-ink">
                   You have used this month&apos;s included AI help.
                 </p>
                 {quota.data.extra_available ? (
@@ -941,7 +971,7 @@ export function CopilotPanel({
                     Add more AI help
                   </button>
                 ) : (
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p className="mt-1 text-meta text-ink-muted">
                     {extraUnavailableSentence(quota.data)}
                   </p>
                 )}

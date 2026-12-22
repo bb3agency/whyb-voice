@@ -38,7 +38,7 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
           <p className="text-body text-ink-muted">{empty}</p>
         ) : (
           <ScrollRegion label={spec.title} className="scroll-shadow-x">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-body">
               <thead>
                 <tr className="border-b border-line">
                   {spec.columns.map((column) => (

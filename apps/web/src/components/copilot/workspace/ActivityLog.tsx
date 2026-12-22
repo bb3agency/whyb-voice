@@ -13,7 +13,7 @@ import { useEnterClass } from "@/components/live/arrivals";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   ProblemNotice,
-  SECONDARY_BUTTON,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
   type NoticeTone,
@@ -120,7 +120,7 @@ export function ActivityLog({ session, realm }: { session: Session; realm: Realm
           type="button"
           onClick={() => void loadOlder()}
           disabled={loadingOlder}
-          className={SECONDARY_BUTTON}
+          className={SECONDARY_BUTTON_SM}
         >
           {loadingOlder ? "Loading…" : "Show older"}
         </button>

@@ -21,5 +21,5 @@ export function questionOverBy(text: string): number {
 }
 
 export function tooLongLine(over: number): string {
-  return `Too long by ${over.toLocaleString("en-IN")} ${over === 1 ? "character" : "characters"} — shorten it or attach it as a file.`;
+  return `Too long by ${over.toLocaleString("en-IN")} ${over === 1 ? "character" : "characters"}. Shorten it or attach it as a file.`;
 }

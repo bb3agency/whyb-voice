@@ -105,6 +105,12 @@ describe("drawing", () => {
     expect(screen.getByText(/Top 2 of 14/)).toBeTruthy();
   });
 
+  it("says nothing of a cut when every row is shown", async () => {
+    await renderClientPage(<ChartView spec={{ ...HOT, shown: 2, of: 2 }} />, {});
+    expect(screen.getByRole("cell", { name: "Sita" })).toBeTruthy();
+    expect(screen.queryByText(/Top 2/)).toBeNull();
+  });
+
   it("draws a bar spec with the chart's own table fallback", async () => {
     await renderClientPage(<ChartView spec={BY_DAY} />, {});
     fireEvent.click(screen.getByRole("button", { name: /Show as table/ }));

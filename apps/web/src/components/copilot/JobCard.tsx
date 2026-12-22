@@ -59,17 +59,17 @@ export function JobCard({
   const waiting = current !== undefined && waitsOnPerson(current);
   return (
     <div className={`space-y-2 border-l-2 pl-3 ${NOTICE_BAR[look.tone]}`}>
-      <p className="break-words text-xs font-semibold text-ink [overflow-wrap:anywhere]">{current?.goal ?? job.goal}</p>
+      <p className="break-words text-meta font-semibold text-ink [overflow-wrap:anywhere]">{current?.goal ?? job.goal}</p>
       {/* While it runs, the step in progress below says so. */}
       {running && current !== undefined ? null : (
-        <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+        <p className="flex items-center gap-1.5 text-meta text-ink-muted">
           <look.icon aria-hidden className={`h-3.5 w-3.5 ${TONE_INK[look.tone]}`} />
           {lookup(STATUS_WORDS, status) ?? status}
         </p>
       )}
       {current !== undefined && <JobProgress job={current} />}
       {current?.result != null && (status === "done" || status === "failed") && (
-        <p className="whitespace-pre-wrap text-xs text-ink">{current.result}</p>
+        <p className="whitespace-pre-wrap text-meta text-ink">{current.result}</p>
       )}
       {read.isError && <ProblemNotice error={read.error} />}
       {cancel.error != null && <ProblemNotice error={cancel.error} />}

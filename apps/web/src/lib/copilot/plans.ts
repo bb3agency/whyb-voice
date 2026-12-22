@@ -140,7 +140,7 @@ const STATUS_WORDS: Record<PlanStatus, string> = {
   running: "Working on it",
   done: "Finished",
   cancelled: "Stopped",
-  expired: "Expired — nothing was done",
+  expired: "Expired. Nothing was done.",
 };
 
 export function planStatusWords(status: PlanStatus): string {

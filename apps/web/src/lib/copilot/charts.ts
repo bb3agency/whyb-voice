@@ -87,5 +87,5 @@ export function openHref(spec: ChartSpec, realm: ChartRealm, slug: string): stri
 
 /** "Top 10 of 34", or null when nothing was cut. */
 export function cutNote(spec: Pick<ChartSpec, "shown" | "of">): string | null {
-  return spec.shown != null && spec.of != null ? `Top ${spec.shown} of ${spec.of}` : null;
+  return spec.shown != null && spec.of != null && spec.shown < spec.of ? `Top ${spec.shown} of ${spec.of}` : null;
 }

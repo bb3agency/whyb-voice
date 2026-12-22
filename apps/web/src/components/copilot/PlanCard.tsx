@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ListChecks, ShieldAlert } from "lucide-react";
+import { ChevronDown, ListChecks, ShieldAlert, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProgressBar } from "@/components/interior/progress-bar";
-import { NOTICE_BAR, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatIST } from "@/components/ui";
+import { NOTICE_BAR, ProblemNotice, QUIET_ICON_BUTTON, SECONDARY_BUTTON, Skeleton, formatCount, formatIST } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { confirmProposal } from "@/lib/api/copilot";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -187,6 +188,41 @@ function PlanBody({
   const proposed = plan.status === "proposed";
   const active = isActive(plan.status);
   const settled = plan.done_count + plan.skipped_count + plan.failed_count;
+  const progress = (
+    <ProgressBar
+      value={settled}
+      max={Math.max(plan.target_count, 1)}
+      label={`${formatCount(settled)} of ${formatCount(plan.target_count)} done`}
+      pendingLabel="Working"
+      completeLabel="Finishing"
+    />
+  );
+
+  // Over a page's own list a running plan is one line, or it would push the list down for as long
+  // as it runs. It can be put away: it goes on, and Pip's Tasks keep it.
+  const [open, setOpen] = useState(false);
+  const overAList = active && onDismiss !== undefined;
+  const line = overAList ? (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <p className="min-w-0 flex-1 basis-40 text-body font-semibold text-ink [overflow-wrap:anywhere]">{plan.title}</p>
+      <div className="min-w-0 flex-1 basis-48">{progress}</div>
+      <span className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((was) => !was)} className={TEXT_ACTION_SM}>
+          {open ? "Hide it" : "See it"}
+        </button>
+        <button
+          type="button"
+          aria-label={`Put away: ${plan.title}. It goes on in ${ASSISTANT_NAME}'s Tasks.`}
+          title={`It goes on in ${ASSISTANT_NAME}'s Tasks`}
+          onClick={onDismiss}
+          className={QUIET_ICON_BUTTON}
+        >
+          <X aria-hidden className="h-4 w-4" />
+        </button>
+      </span>
+    </div>
+  ) : null;
+  if (line !== null && !open) return <section aria-label={`Plan: ${plan.title}`}>{line}</section>;
 
   return (
     <section
@@ -194,7 +230,8 @@ function PlanBody({
       data-pip={proposed && !plain ? "decide" : undefined}
       className={plain ? "space-y-2" : `border-l-2 ${NOTICE_BAR.neutral} space-y-2 py-1 pl-3`}
     >
-      {plain ? null : (
+      {line}
+      {plain || overAList ? null : (
         <p
           data-pip={proposed ? "decide-label" : undefined}
           className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted"
@@ -208,7 +245,7 @@ function PlanBody({
         </p>
       )}
       <div>
-        {plain ? null : (
+        {plain || overAList ? null : (
           <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">{plan.title}</p>
         )}
         <p className="break-words text-meta text-ink-muted [overflow-wrap:anywhere]">
@@ -253,15 +290,7 @@ function PlanBody({
         )}
       </dl>
 
-      {active && (
-        <ProgressBar
-          value={settled}
-          max={Math.max(plan.target_count, 1)}
-          label={`${formatCount(settled)} of ${formatCount(plan.target_count)} done`}
-          pendingLabel="Working"
-          completeLabel="Finishing"
-        />
-      )}
+      {active && !overAList ? progress : null}
       {!proposed && !active && plan.result !== null && (
         <p role="status" className="break-words text-meta text-ink [overflow-wrap:anywhere]">
           {plan.result}

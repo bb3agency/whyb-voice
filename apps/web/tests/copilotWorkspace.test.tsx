@@ -98,11 +98,50 @@ describe("the side panel", () => {
     expect(view.calls.some((call) => call.path.startsWith("/v1/copilot/ask"))).toBe(false);
     await expectNoA11yViolations(view.container.ownerDocument.body, "the side panel");
 
+    // A Tab past its end goes back to the button that opened it, not to the top of the page.
+    const last = within(panel).getAllByRole("button").at(-1) as HTMLElement;
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(opener);
+
     // Escape closes it and hands the keyboard back.
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // To the button that asked, not to the bar's.
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe("a control under the side panel", () => {
+  const rect = (left: number, right: number) => () =>
+    ({ left, right, width: right - left, top: 0, bottom: 40, height: 40, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+
+  it("is not left hidden when the keyboard reaches it: the panel closes and the focus stays there", async () => {
+    await renderClientPage(
+      <>
+        <ClientCopilotDock />
+        <button type="button">Under it</button>
+        <button type="button">Beside it</button>
+        <LeadsLike />
+      </>,
+      { "/v1/copilot/conversation?limit=50": { turns: [], has_more: false } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Let Pip do this: Summarise the leads I've ticked." }));
+    const panel = await screen.findByRole("dialog");
+    panel.getBoundingClientRect = rect(1024, 1440);
+
+    const beside = screen.getByRole("button", { name: "Beside it" });
+    beside.getBoundingClientRect = rect(300, 400);
+    beside.focus();
+    fireEvent.keyUp(beside, { key: "Tab" });
+    expect(screen.queryByRole("dialog")).toBeTruthy();
+
+    const under = screen.getByRole("button", { name: "Under it" });
+    under.getBoundingClientRect = rect(1300, 1400);
+    under.focus();
+    fireEvent.keyUp(under, { key: "Tab" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(under);
   });
 });
 
@@ -152,7 +191,8 @@ describe("Pip's own page", () => {
       ...workspaceRoutes(),
       "/v1/copilot/approvals": { actions: [], has_more: false },
     });
-    await waitFor(() => expect(screen.getAllByText("Waiting for you")).toHaveLength(2));
+    // The row over the task: not the figure's label, nor the words read out beside the row.
+    expect(await screen.findByText("Waiting for you", { selector: "p" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Waiting for you" })).toBeNull();
   });
 });

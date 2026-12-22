@@ -1690,7 +1690,7 @@ describe("an action that can be undone (D-694)", () => {
     await ask("create an outbound agent called raghava outbound");
 
     expect(
-      (await screen.findAllByRole("button", { name: /^Undo — / })).length,
+      (await screen.findAllByRole("button", { name: /^Undo: / })).length,
     ).toBe(1);
   });
 
@@ -2412,7 +2412,7 @@ describe("a message too long to send", () => {
     fireEvent.change(box, { target: { value: long } });
 
     expect(
-      screen.getByText("Too long by 1 character — shorten it or attach it as a file."),
+      screen.getByText("Too long by 1 character. Shorten it or attach it as a file."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ask" }).hasAttribute("disabled")).toBe(true);
     expect(box.getAttribute("aria-invalid")).toBe("true");
@@ -2445,7 +2445,7 @@ describe("a message too long to send", () => {
     expect(questionOverBy("😀".repeat(MAX_QUESTION_CHARS))).toBe(0);
     expect(questionOverBy("😀".repeat(MAX_QUESTION_CHARS + 2))).toBe(2);
     expect(tooLongLine(1_234)).toBe(
-      "Too long by 1,234 characters — shorten it or attach it as a file.",
+      "Too long by 1,234 characters. Shorten it or attach it as a file.",
     );
   });
 
