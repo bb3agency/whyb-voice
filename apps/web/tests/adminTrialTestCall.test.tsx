@@ -141,7 +141,7 @@ describe("the operator's trial test call", () => {
 
   it("is hidden from a role the route does not permit", async () => {
     await render({ [ADMIN_ME_PATH]: READER });
-    await screen.findByText(/free test-call minute/);
+    await screen.findByText(/free minute/);
     expect(screen.queryByRole("button", { name: "Make a test call" })).toBeNull();
   });
 

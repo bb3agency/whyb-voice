@@ -295,13 +295,14 @@ function Filters({
         value={filters.client}
         onChange={(client) => update({ client })}
       />
-      <div className="min-w-0 sm:w-fit">
-        {/* On the label's line, so it takes no row of its own beside or under the switch. */}
-        <div className="flex items-center justify-between gap-4">
-          <span className={FIELD_LABEL}>Show</span>
+      <div className="min-w-0 sm:grid sm:w-fit sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-4">
+        {/* On a phone it shares the label's line, so it takes no row of its own; from `sm` it stands
+            beside the switch, where it has the room. */}
+        <div className="flex items-center justify-between gap-4 sm:contents">
+          <span className={`${FIELD_LABEL} sm:col-start-1`}>Show</span>
           <button
             type="button"
-            className={`${TEXT_ACTION} -my-2 touch:-my-3`}
+            className={`${TEXT_ACTION} max-sm:-my-3 sm:col-start-2 sm:row-start-2`}
             aria-expanded={more}
             aria-controls="qa-more-filters"
             onClick={() => setMore((was) => !was)}
@@ -310,7 +311,7 @@ function Filters({
             <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
           </button>
         </div>
-        <div className="mt-1">
+        <div className="mt-1 sm:col-start-1 sm:row-start-2">
           <SegmentedControl
             fill
             label="Show"

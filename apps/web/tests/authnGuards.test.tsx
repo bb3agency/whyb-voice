@@ -277,7 +277,13 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     const calls = stubApi({
       "GET /v1/auth/admin/session": ADMIN_SESSION,
     });
-    const view = render(<AdminIdleTimeoutModal session={ADMIN_SESSION} />);
+    const view = render(
+      <>
+        <input aria-label="Reason" />
+        <AdminIdleTimeoutModal session={ADMIN_SESSION} />
+      </>,
+    );
+    screen.getByLabelText("Reason").focus();
 
     await warn();
     expect(view.container.textContent).toContain("Still there?");
@@ -295,6 +301,8 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(view.container.textContent).not.toContain("Still there?");
+    // Back to the box the person was typing in, so the next word lands where they left off.
+    expect(document.activeElement).toBe(screen.getByLabelText("Reason"));
   });
 
   it("signs out when the re-read session is no longer a complete admin session", async () => {

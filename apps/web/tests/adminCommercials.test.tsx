@@ -308,7 +308,7 @@ describe("the commercials screen", () => {
     fireEvent.change(cap, { target: { value: "90000.00" } });
 
     await waitFor(() => {
-      expect(document.body.textContent).toContain("Only a superadmin can do this");
+      expect(document.body.textContent).toContain("Only a super admin can do this");
     });
     expect(document.body.textContent).toContain("spend ceiling");
 
@@ -338,7 +338,7 @@ describe("the commercials screen", () => {
     fireEvent.change(cap, { target: { value: "" } });
 
     await waitFor(() => {
-      expect(document.body.textContent).toContain("Only a superadmin can do this");
+      expect(document.body.textContent).toContain("Only a super admin can do this");
     });
   });
 

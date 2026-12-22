@@ -259,7 +259,7 @@ export function RefundPanel({
           hint={
             payment
               ? `Type ${confirmWord}. Money leaves at once, for good.`
-              : "Choose a payment first."
+              : undefined
           }
           error={null}
         >

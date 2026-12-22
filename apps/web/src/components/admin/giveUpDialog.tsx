@@ -22,6 +22,7 @@ export function GiveUpDialog({
   confirmLabel,
   anywayLabel = "Give it up anyway",
   pendingLabel,
+  successLabel,
   status,
   error,
   onCancel,
@@ -33,6 +34,7 @@ export function GiveUpDialog({
   /** The press that goes past the refusal. */
   anywayLabel?: string;
   pendingLabel: string;
+  successLabel?: string;
   status: FeedbackStatus;
   error: unknown;
   onCancel: () => void;
@@ -52,6 +54,7 @@ export function GiveUpDialog({
       title={title}
       confirmLabel={last ? anywayLabel : confirmLabel}
       pendingLabel={pendingLabel}
+      successLabel={successLabel}
       // A refusal answered here is not a failure to try again: the button has its own words.
       status={refused && status !== "pending" ? "idle" : status}
       error={refused ? null : error}

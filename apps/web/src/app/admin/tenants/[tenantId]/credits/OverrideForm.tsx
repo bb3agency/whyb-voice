@@ -113,7 +113,7 @@ export function OverrideForm({
   if (apply.isSuccess && repriced) {
     const { lot, pack: sold } = repriced;
     return (
-      <WriteReceipt againLabel="Re-price another lot" onAgain={() => apply.reset()} onClose={onClose}>
+      <WriteReceipt againLabel="Change another lot" onAgain={() => apply.reset()} onClose={onClose}>
         <NoticeBox
           tone="ok"
           title={`Lot of ${formatISTDate(lot.opened_at)} now ${formatRupeeRateExact(sold.clear_inr_per_min)}/min ${lot.clear_label}, ${formatRupeeRateExact(sold.studio_inr_per_min)}/min ${lot.studio_label}`}
@@ -218,19 +218,19 @@ export function OverrideForm({
               Type <span className="break-all font-mono text-ink">{chosen.lot_id}</span>
             </>
           ) : (
-            "Choose a lot first."
+            undefined
           )
         }
       />
 
       <FormEnd
         error={apply.error}
-        failure={<WriteFailure error={apply.error} actionLabel="Re-price this lot" />}
+        failure={<WriteFailure error={apply.error} actionLabel="Change the price" />}
       >
         <ActionButton
           status={applyFeedback.status}
-          pendingLabel="Re-pricing…"
-          successLabel="Re-priced"
+          pendingLabel="Changing…"
+          successLabel="Changed"
           disabled={!ready || !write.allowed}
           waitingFor={
             !write.allowed
@@ -258,7 +258,7 @@ export function OverrideForm({
             );
           }}
         >
-          Re-price this lot
+          Change the price
         </ActionButton>
         {!write.allowed && <RestrictionNote reason={write.reason} />}
       </FormEnd>

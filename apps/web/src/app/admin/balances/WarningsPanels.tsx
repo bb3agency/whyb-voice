@@ -341,6 +341,7 @@ function Number({ data }: { data: AdminWarnings }) {
           title="Remove your number?"
           confirmLabel="Remove number"
           pendingLabel="Removing…"
+          successLabel="Removed"
           status={remove.status}
           error={removing.error}
           onCancel={() => {

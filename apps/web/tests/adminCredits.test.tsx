@@ -1437,7 +1437,7 @@ describe("changing the price of a lot", () => {
       target: { value: LOT },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /^Re-price this lot$/ }),
+      screen.getByRole("button", { name: /^Change the price$/ }),
     );
 
     await waitFor(() => {
@@ -1468,7 +1468,7 @@ describe("changing the price of a lot", () => {
     expect(screen.getByLabelText(/New price a minute/).tagName).toBe("OUTPUT");
     fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "founding-client promotion" } });
     fireEvent.change(screen.getByLabelText(/Type the lot id to confirm/), { target: { value: LOT } });
-    fireEvent.click(screen.getByRole("button", { name: /^Re-price this lot$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Change the price$/ }));
 
     await waitFor(() =>
       expect(calls.find((call) => call.path.includes("/override"))?.body).toContain(
@@ -1488,7 +1488,7 @@ describe("changing the price of a lot", () => {
     await screen.findByText("Change the price of a lot");
     const button = () =>
       screen.getByRole("button", {
-        name: /^Re-price this lot$/,
+        name: /^Change the price$/,
       }) as HTMLButtonElement;
     fireEvent.change(screen.getByLabelText(/Which lot/), {
       target: { value: LOT },
@@ -1527,7 +1527,7 @@ describe("changing the price of a lot", () => {
     await showView("Lots");
     await screen.findByText("Credit lots");
     expect(
-      screen.queryByRole("button", { name: /^Re-price this lot$/ }),
+      screen.queryByRole("button", { name: /^Change the price$/ }),
     ).toBeNull();
     expect(document.body.textContent).toContain(
       "re-pricing a client's minutes blind",

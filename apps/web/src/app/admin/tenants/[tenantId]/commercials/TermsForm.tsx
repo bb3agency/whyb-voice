@@ -264,7 +264,7 @@ export function TermsForm({
           <NoticeBox tone="warn">
             <p>
               This raises or removes the <span className="font-semibold">{loosened.join(" and ")}</span>.
-              Only a superadmin can do this, and it is confirmed. Tightening a ceiling, or setting a first one, needs
+              Only a super admin can do this, and it is confirmed. Tightening a ceiling, or setting a first one, needs
               neither.
             </p>
           </NoticeBox>
@@ -291,6 +291,7 @@ export function TermsForm({
             // An unchanged write is said by the notice above; a tick beside it would claim a new row.
             status={status === "success" ? "idle" : status}
             pendingLabel="Recording…"
+            successLabel="Recorded"
             disabled={!write.allowed}
           >
             Record new terms

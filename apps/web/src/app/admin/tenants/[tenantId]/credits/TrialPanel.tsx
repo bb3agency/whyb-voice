@@ -239,8 +239,8 @@ function TrialFacts({ state }: { state: TrialStatus }) {
         </TrialFact>
         <TrialFact label="Test calls">
           {state.free_minutes === null
-            ? `${formatCountOf(state.minutes_used, "test-call minute")} used; this trial has no minute limit.`
-            : `${formatCount(state.minutes_used)} of ${formatCountOf(state.free_minutes, "free test-call minute")} used.`}
+            ? `${formatCountOf(state.minutes_used, "minute")} used, no limit`
+            : `${formatCount(state.minutes_used)} of ${formatCountOf(state.free_minutes, "free minute")} used`}
         </TrialFact>
         {/* OUR SUPPLIER COST: there is no spend ceiling on a trial by explicit choice, so this
             figure is the visibility that makes that choice survivable. Operator-only: no

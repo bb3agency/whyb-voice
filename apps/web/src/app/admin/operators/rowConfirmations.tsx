@@ -33,6 +33,7 @@ function ConfirmBlock({
   reasonLabel,
   actionLabel,
   pendingLabel,
+  successLabel,
   danger,
   status,
   error,
@@ -51,6 +52,7 @@ function ConfirmBlock({
   reasonLabel: string;
   actionLabel: string;
   pendingLabel: string;
+  successLabel: string;
   danger: boolean;
   /** The act's state from the panel's `useActionFeedback`; a success closes the block. */
   status: FeedbackStatus;
@@ -88,6 +90,7 @@ function ConfirmBlock({
             disabled={!ready}
             variant={danger ? "danger" : "primary"}
             pendingLabel={pendingLabel}
+            successLabel={successLabel}
             onClick={() => onConfirm(reason.trim())}
           >
             {actionLabel}
@@ -160,6 +163,7 @@ export function RoleChangePanel({
       reasonLabel={`Why you are changing ${label}'s role`}
       actionLabel={promoting ? "Promote to super admin" : "Demote to admin"}
       pendingLabel="Saving…"
+      successLabel="Saved"
       danger={promoting}
       status={changeFeedback.status}
       error={change.error}
@@ -190,6 +194,7 @@ export function RevokePanel({ operator, onClose }: { operator: Operator; onClose
       reasonLabel={`Why you are revoking ${label}'s access`}
       actionLabel="Revoke access"
       pendingLabel="Revoking…"
+      successLabel="Revoked"
       danger
       status={revokeFeedback.status}
       error={revoke.error}
@@ -222,6 +227,7 @@ export function ResendPanel({ operator, onClose }: { operator: Operator; onClose
       reasonLabel={`Why you are re-sending ${label}'s setup link`}
       actionLabel="Send a new setup link"
       pendingLabel="Sending…"
+      successLabel="Sent"
       danger={false}
       status={resendFeedback.status}
       error={resend.error}
@@ -248,6 +254,7 @@ export function EmailRetryPanel({ operator, onClose }: { operator: Operator; onC
       reasonLabel={`Why you are sending to ${label} again`}
       actionLabel="Send again"
       pendingLabel="Sending…"
+      successLabel="Sent"
       danger={false}
       status={retryFeedback.status}
       error={retry.error}
@@ -285,6 +292,7 @@ export function EndStaySignedInPanel({
       reasonLabel={`Why you are switching off ${label}'s "Stay signed in"`}
       actionLabel={'Switch off "Stay signed in"'}
       pendingLabel="Switching off…"
+      successLabel="Switched off"
       danger={false}
       status={endFeedback.status}
       error={end.error}

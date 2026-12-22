@@ -266,6 +266,7 @@ function TellAll({
           confirmLabel="Write to them"
           tone="primary"
           pendingLabel="Writing…"
+          successLabel="Sent"
           status={feedback.status}
           error={tell.error}
           onCancel={() => setAsking(false)}
@@ -361,6 +362,7 @@ function PlannedElsewhere({
         variant="secondary-sm"
         status={feedback.status}
         pendingLabel="Moving…"
+        successLabel="Planned here"
         disabled={!write.allowed}
         aria-label={`Plan it here instead: ${client.client}`}
         onClick={() => feedback.run({ tenantId: client.tenant_id, engine })}
@@ -511,6 +513,7 @@ function Tell({
       className="max-sm:w-full"
       status={feedback.status}
       pendingLabel="Writing…"
+      successLabel="Sent"
       disabled={!write.allowed}
       aria-label={`${client.told_at ? "Write again" : "Write to the client"}: ${client.client}`}
       onClick={() => feedback.run({ tenant_ids: [client.tenant_id], engine })}
@@ -578,6 +581,7 @@ function Release({ client, write }: { client: ClientJourney; write: AdminAccess 
           title={`Give up ${formatPhone(old.e164)} for good?`}
           confirmLabel="Give it up"
           pendingLabel="Giving it up…"
+          successLabel="Given up"
           status={feedback.status}
           error={release.error}
           onCancel={() => setAsking(false)}

@@ -228,7 +228,7 @@ function ServiceTable({
       header: "If it runs out",
       width: "grow",
       hideBelow: "xl", card: "none",
-      cell: (s) => <p className="text-ink-muted [overflow-wrap:anywhere]">{s.stops}</p>,
+      cell: (s) => <p className="text-ink-muted first-letter:uppercase [overflow-wrap:anywhere]">{s.stops}</p>,
     },
     {
       id: "actions",

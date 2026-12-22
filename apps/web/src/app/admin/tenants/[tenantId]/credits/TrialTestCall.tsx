@@ -161,6 +161,7 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
           confirmLabel="Ring the phone"
           tone="primary"
           pendingLabel="Calling…"
+          successLabel="Ringing"
           status={feedback.status}
           error={call.error}
           onCancel={() => {

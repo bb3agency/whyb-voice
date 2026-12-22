@@ -653,6 +653,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           title="Accept this dispute?"
           confirmLabel="Accept and refund"
           pendingLabel="Accepting…"
+          successLabel="Accepted"
           cancelLabel="Keep the dispute open"
           status={acceptFeedback.status}
           error={accept.error}

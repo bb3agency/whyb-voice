@@ -4478,7 +4478,7 @@ const CLIENT_SCREENS: Screen[] = [
     file: "resources/page.tsx",
     realm: "client",
     element: () => <ResourcesPage />,
-    routes: {},
+    routes: RATE_CARD_ROUTES,
   },
   // Wave C lane C5 (D-1055, D-1056): the trust page, the sales sheet, the developer docs,
   // the partner programme, the content estate and the held compare pages.
@@ -5254,7 +5254,7 @@ const ADMIN_SCREENS: Screen[] = [
     file: "admin/new/page.tsx",
     realm: "admin",
     element: () => <NewClientPage />,
-    routes: { "/v1/admin/onboarding/unfinished": [] },
+    routes: { "/v1/admin/me": ADMIN_ME, "/v1/admin/onboarding/unfinished": [] },
   },
   {
     // THREE FIXTURE ROUTES SHORTER THAN IT WAS: the config, credential and key panels
