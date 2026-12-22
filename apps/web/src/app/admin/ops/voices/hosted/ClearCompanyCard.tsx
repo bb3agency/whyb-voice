@@ -180,7 +180,7 @@ function TestAccounts({ facts, data, onSaved }: { facts: Facts; data: ClearCompa
   );
 }
 
-/** Agents still set to one of these voices their account may not use: callers hear the stand-in. */
+/** Agents on one of these voices whose calls cannot speak with it: callers hear the stand-in. */
 function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["agents_to_change"] }) {
   if (agents.length === 0) return null;
   return (
@@ -188,14 +188,19 @@ function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["
       tone="warn"
       title={`${formatCount(agents.length)} ${agents.length === 1 ? "agent needs" : "agents need"} another voice`}
     >
-      <p className="mt-1">Set to a {name} voice they may not use, so callers hear a Sarvam voice instead.</p>
+      <p className="mt-1">Set to a {name} voice their calls cannot use, so callers hear a Sarvam voice instead.</p>
       <ul className="mt-2 space-y-1">
         {agents.map((agent) => (
           <li key={agent.agent_id}>
             <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={TEXT_ACTION}>
               {agent.agent_name}
             </Link>
-            <span className="text-meta text-ink-muted">{` · ${agent.tenant_name}`}</span>
+            <span className="text-meta text-ink-muted">
+              {` · ${agent.tenant_name} · `}
+              {agent.unspoken_language === null
+                ? `the account may not use ${name}`
+                : `the voice does not speak ${agent.unspoken_language}`}
+            </span>
           </li>
         ))}
       </ul>

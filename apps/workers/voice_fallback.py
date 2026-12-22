@@ -460,7 +460,7 @@ async def _switch(incident: Incident) -> None:
     if rung == "studio":
         findings.append((await own_voice_provider_status()).words())
     nothing_helps = probe.account_refused and voices.hears_callers(
-        voices.heard_voice(failed, tenant_id)
+        voices.heard_voice(failed, tenant_id, agent.language)
     )
     if not probe.ok:
         alert(

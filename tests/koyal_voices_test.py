@@ -666,6 +666,112 @@ def test_what_callers_hear_while_the_account_may_not_use_it(account: None) -> No
     assert stand_in.endswith(speaker) and model
 
 
+async def test_a_voice_of_another_language_is_healed_as_the_stand_in_its_callers_heard(
+    account: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
+    monkeypatch.setattr(get_settings(), "sarvam_voice_api_key", None)
+    client, voice = uuid.uuid4(), f"engine:{MAN}"
+    assert healer_voice.heard_voice(voice, client, "te-IN") == voice
+    heard = healer_voice.heard_voice(voice, client, "hi-IN")
+    assert heard == f"engine:{heard_voice_id(MAN, uuid.uuid4(), 'hi-IN')}" != voice
+    assert healer_voice.failure_domain(heard) == healer_voice.OWN_CLEAR_DOMAIN
+    agent = healer_voice.AgentVoice(client, voice, "hi-IN", "inbound", "Shop", True)
+    # Sarvam's key is the missing one, so it is Sarvam that is asked and never Plivo.
+    with on_engine("pipecat"):
+        probe = await healer_voice.probe_voice(voice, agent)
+    assert (probe.why, probe.account_refused) == ("our_voice_key_not_installed", True)
+
+
+async def test_an_outage_names_the_company_callers_heard(
+    carrier: FakeCarrier, account: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.workers.engine_signals import record_call_problem
+    from apps.workers.healer_watch import failing_agents
+
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
+    place = await make_place()
+    handle = f"pipecat:{place.tenant}:{uuid.uuid4()}"
+    async with tenant_session(place.tenant) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+                "voice_settings, created_at, updated_at) VALUES (:i, :t, :a, :e, 'inbound', "
+                "'completed', jsonb_build_object('engine_voice', CAST(:v AS text)), now(), now())"
+            ),
+            {
+                "i": uuid.uuid4(),
+                "t": place.tenant,
+                "a": place.agent,
+                "e": handle,
+                "v": f"engine:{MAN}",
+            },
+        )
+    await record_call_problem(
+        place.tenant, place.agent, engine_call_id=handle, kind="voice_failed", at=None
+    )
+
+    async def blamed(language: str) -> str:
+        async with tenant_session(place.tenant) as session:
+            await session.execute(
+                text("UPDATE agents SET language_primary = :l WHERE id = :a"),
+                {"l": language, "a": place.agent},
+            )
+            return (await failing_agents(session, minutes=60))[place.agent]
+
+    assert await blamed("te-IN") == healer_voice.OWN_KOYAL_DOMAIN
+    assert await blamed("hi-IN") == healer_voice.OWN_CLEAR_DOMAIN
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", False)
+    assert await blamed("te-IN") == healer_voice.OWN_CLEAR_DOMAIN
+
+
+async def test_an_operator_is_shown_live_agents_whose_voice_has_another_language(
+    carrier: FakeCarrier,
+    loop: httpx.AsyncClient,
+    account: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.agents.hosted_voices import agents_without_their_voice
+    from apps.api.ops.hosted_voice_routes import AgentToChangeOut
+
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
+    place = await make_place(engine_voice_id=MAN, language_primary="hi-IN")
+    english = await make_place(engine_voice_id=MAN, language_primary="en-IN")
+    for one, language in ((place, "hi-IN"), (english, "en-IN")):
+        async with tenant_session(one.tenant) as session:
+            await session.execute(
+                text(
+                    "UPDATE agents SET engine_voice_id = :v, language_primary = :l, "
+                    "languages_extra = NULL WHERE id = :a"
+                ),
+                {"v": f"engine:{MAN}", "l": language, "a": one.agent},
+            )
+
+    async def why() -> dict[UUID, str | None]:
+        found = await agents_without_their_voice(KOYAL, limit=100_000)
+        ours = {place.agent, english.agent}
+        return {
+            a.agent_id: AgentToChangeOut.of(a).unspoken_language
+            for a in found
+            if a.agent_id in ours
+        }
+
+    # The list and the calls agree, on both agents.
+    for one, speaks in ((place, "sarvam"), (english, "plivo")):
+        assert (await _open(loop, one, voices=EVERY_VOICE))["speaking"]["provider"] == speaks
+    assert await why() == {place.agent: "Hindi"}
+
+    # An account that may not use the voices is the first reason, for every agent of it.
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", False)
+    assert await why() == {place.agent: None, english.agent: None}
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
+    async with tenant_session(place.tenant) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'paused' WHERE id = :a"), {"a": place.agent}
+        )
+    assert await why() == {}, "its calls are nobody's yet"
+
+
 # --- the opening made ahead -----------------------------------------------------------------------
 
 

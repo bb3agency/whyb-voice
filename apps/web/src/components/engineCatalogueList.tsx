@@ -20,6 +20,7 @@ import {
   TONE_LABELS,
   matchesShelf,
   openingLanguage,
+  unspokenNote,
   shelfChoices,
   shelfFacts,
   shelfGroups,
@@ -246,6 +247,12 @@ export function EngineVoiceList({
                         // The agent's own voice off the picker: shown selected, with the server's
                         // whole sentence (kept, or choose another now).
                         const ownOffPicker = entry.standing !== "offered";
+                        // Said of the voice in use and of the one just picked, before it is saved.
+                        const unspoken =
+                          entry.voice_id === voiceId || entry.voice_id === selected
+                            ? unspokenNote(entry, agentLanguage)
+                            : null;
+                        const standing = ownOffPicker ? entry.reason : null;
                         return (
                           <ChoiceCard
                             key={entry.voice_id}
@@ -258,8 +265,11 @@ export function EngineVoiceList({
                             price={price ? (priceWords(price(rung.value)) ?? undefined) : undefined}
                             reason={ownOffPicker || entry.offerable ? null : entry.reason}
                             note={
-                              ownOffPicker && entry.reason
-                                ? { text: entry.reason, stop: entry.standing === "unavailable" }
+                              standing || unspoken
+                                ? {
+                                    text: [standing, unspoken].filter(Boolean).join(" "),
+                                    stop: unspoken !== null || entry.standing === "unavailable",
+                                  }
                                 : null
                             }
                             checked={selected === entry.voice_id}

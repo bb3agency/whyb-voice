@@ -32,7 +32,7 @@ recorded (`studio_voices.studio_open_to`, D-806).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence, Set
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
@@ -77,7 +77,13 @@ from apps.api.engine.catalogue import (
     HostsVoices,
     OwnVoiceKeyState,
 )
-from apps.api.engine.clear_companies import COMPANIES, KOYAL, ClearCompany, company_of
+from apps.api.engine.clear_companies import (
+    COMPANIES,
+    KOYAL,
+    ClearCompany,
+    company_of,
+    speaks_language,
+)
 from apps.api.engine.own_stack import CLEAR_PROVIDER
 
 log = get_logger(__name__)
@@ -1088,11 +1094,13 @@ class AgentOnVoice:
     agent_name: str
     status: str
     use: VoiceUse
+    #: Its main language, when that is why its calls do not speak in this voice.
+    unspoken_language: str | None = None
 
 
 #: One tenant's agents set to one hosted voice, live first. Read on the tenant's own session.
 _AGENTS_ON_VOICE_SQL: Final = (
-    "SELECT id, name, status FROM agents "
+    "SELECT id, name, status, engine_voice_id, language_primary FROM agents "
     "WHERE (engine_voice_id = ANY(:voices) OR starts_with(engine_voice_id, CAST(:prefix AS text))) "
     "AND deleted_at IS NULL "
     "ORDER BY status = 'live' DESC, name LIMIT :cap"
@@ -1113,11 +1121,21 @@ async def agents_on_hosted_voice(
 async def agents_without_their_voice(
     company: ClearCompany, *, limit: int = MAX_AGENTS_ON_VOICE
 ) -> list[AgentOnVoice]:
-    """Agents set to a voice of `company` their account may not use now, so their calls speak in a
-    Sarvam one until somebody changes the voice: an account taken off the test list, or every one
-    once the voices are off."""
+    """Agents set to a voice of `company` whose calls speak in a Sarvam one until somebody changes
+    the voice: every one of an account that may not use the company now (taken off the test list, or
+    the voices are off), and a live one whose main language the voice does not speak."""
     prefix = hosted_voice_id("engine", company.id_prefix)
-    return await _agents_on([], prefix=prefix, limit=limit, unless=company.ready)
+    found = await _agents_on([], prefix=prefix, limit=limit, unless=company.ready)
+    # Only a Koyal voice has one language, so no other company's accounts are walked for it.
+    if company is KOYAL:
+        found += await _agents_on(
+            [],
+            prefix=prefix,
+            limit=limit,
+            unless=lambda tenant_id: not company.ready(tenant_id),
+            unspoken_only=True,
+        )
+    return _live_first(found)[:limit]
 
 
 async def _agents_on(
@@ -1126,8 +1144,10 @@ async def _agents_on(
     prefix: str | None = None,
     limit: int,
     unless: Callable[[UUID], bool] = lambda _tenant: False,
+    unspoken_only: bool = False,
 ) -> list[AgentOnVoice]:
-    """At most `limit` agents of the accounts `unless` does not excuse. The walk RLS requires,
+    """At most `limit` agents of the accounts `unless` does not excuse; with `unspoken_only`, the
+    live ones whose main language their voice does not speak. The walk RLS requires,
     directory then tenant (`voice_curation.count_agents_by_engine_voice`); on demand, never
     on a picker or call path."""
     async with admin_session() as directory:
@@ -1143,9 +1163,20 @@ async def _agents_on(
             rows = (
                 await scoped.execute(
                     text(_AGENTS_ON_VOICE_SQL),
-                    {"voices": voices, "prefix": prefix, "cap": remaining},
+                    # Which languages a voice speaks is not in the row, so those are cut after.
+                    {
+                        "voices": voices,
+                        "prefix": prefix,
+                        "cap": None if unspoken_only else remaining,
+                    },
                 )
             ).all()
+        if unspoken_only:
+            rows = [
+                row
+                for row in rows
+                if row[2] == "live" and not _speaks_main_language(row[3], str(row[4]))
+            ][:remaining]
         found.extend(
             AgentOnVoice(
                 tenant_id=tenant_id,
@@ -1154,10 +1185,21 @@ async def _agents_on(
                 agent_name=str(name),
                 status=str(status),
                 use=use_of(str(status)),
+                unspoken_language=str(language) if unspoken_only else None,
             )
-            for agent_id, name, status in rows
+            for agent_id, name, status, _voice, language in rows
         )
-    return sorted(found, key=lambda a: (_USE_ORDER[a.use], a.tenant_name, a.agent_name))
+    return _live_first(found)
+
+
+def _live_first(agents: Iterable[AgentOnVoice]) -> list[AgentOnVoice]:
+    return sorted(agents, key=lambda a: (_USE_ORDER[a.use], a.tenant_name, a.agent_name))
+
+
+def _speaks_main_language(voice_id: str | None, language: str) -> bool:
+    """A call's own rule (`worker/voice_service._own_voice`)."""
+    ref = parse_hosted_voice_id(voice_id)
+    return ref is None or speaks_language(ref.vendor_id, language)
 
 
 def accent_name(tag: str | None) -> str | None:

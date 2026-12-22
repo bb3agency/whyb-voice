@@ -66,8 +66,20 @@ export function matchesShelf(voice: EngineCatalogueVoice, f: ShelfFilters): bool
   return true;
 }
 
+/**
+ * Said of a Clear voice that is not made for the agent's main language: the call is then spoken in
+ * a stand-in (`speaks_language`, whose rule this is, English let through by every voice). Null
+ * otherwise, and for a Studio voice, which goes on speaking.
+ */
+export function unspokenNote(voice: EngineCatalogueVoice, agentLanguage: string | null): string | null {
+  if (!agentLanguage || voice.rung !== "clear" || agentLanguage.startsWith("en")) return null;
+  if ((voice.languages as readonly string[]).includes(agentLanguage)) return null;
+  const name = languageName(agentLanguage) ?? agentLanguage;
+  return `This voice does not speak ${name}, so calls use another voice. Choose one that speaks ${name}.`;
+}
+
 export interface ShelfGroup {
-  key: "native" | "too" | "all";
+  key: "native" | "too" | "held" | "all";
   /** "Speaks Telugu natively"; null when no language is picked, so the list is one group. */
   title: string | null;
   voices: EngineCatalogueVoice[];
@@ -76,16 +88,20 @@ export interface ShelfGroup {
 /**
  * The voices under one heading, split by whether they speak the picked language as their own
  * or as a second one. A platform voice speaks every language with one accent, so "too" is
- * where most of them sit for any language but their own.
+ * where most of them sit for any language but their own. The voice in use stays on the shelf
+ * without speaking it, under a heading that does not say it does.
  */
 export function shelfGroups(voices: readonly EngineCatalogueVoice[], language: string): ShelfGroup[] {
   if (!language) return voices.length ? [{ key: "all", title: null, voices: [...voices] }] : [];
   const name = languageName(language) ?? language;
   const native = voices.filter((voice) => voice.native_language === language);
-  const too = voices.filter((voice) => voice.native_language !== language);
+  const speaks = (voice: EngineCatalogueVoice) => (voice.languages as readonly string[]).includes(language);
+  const too = voices.filter((voice) => voice.native_language !== language && speaks(voice));
+  const held = voices.filter((voice) => voice.native_language !== language && !speaks(voice));
   return [
     { key: "native" as const, title: `Speaks ${name} natively`, voices: native },
     { key: "too" as const, title: `Speaks ${name} too`, voices: too },
+    { key: "held" as const, title: "In use now", voices: held },
   ].filter((group) => group.voices.length > 0);
 }
 

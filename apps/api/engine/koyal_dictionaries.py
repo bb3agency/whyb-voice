@@ -179,9 +179,12 @@ def digest_of(rules: Sequence[Rule]) -> str:
 
 # --- what we hold ---------------------------------------------------------------------------
 
+#: Not an archived agent's: its record stays as it was last published, so a name it teaches the old
+#: way would count for ever as one taught two ways, and be left out for the agents in use.
 _KOYAL_AGENTS: Final = (
     "FROM pipecat_agents WHERE starts_with(resolved_config->>'engine_voice_id', :prefix) "
-    "ORDER BY id"
+    "AND NOT EXISTS (SELECT 1 FROM agents a WHERE a.id = pipecat_agents.agent_id "
+    "AND a.archived_at IS NOT NULL) ORDER BY pipecat_agents.id"
 )
 
 

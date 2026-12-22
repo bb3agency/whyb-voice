@@ -194,6 +194,20 @@ class HostedVoiceAgentOut(Strict):
         )
 
 
+class AgentToChangeOut(HostedVoiceAgentOut):
+    #: Its main language, by name, when its voice does not speak it. Null when its account may not
+    #: use the company's voices.
+    unspoken_language: str | None
+
+    @classmethod
+    def of(cls, agent: AgentOnVoice) -> Self:
+        tag = agent.unspoken_language
+        return cls(
+            **HostedVoiceAgentOut.of(agent).model_dump(),
+            unspoken_language=(accent_name(tag) or tag) if tag is not None else None,
+        )
+
+
 class HostedVoiceAgentsOut(Strict):
     voice_id: str
     #: Every agent set to this voice, in every account: live, then ready, then the rest.
@@ -461,9 +475,10 @@ class ClearCompanyOut(Strict):
     can_test: bool
     #: The accounts that may use these voices before they are on for every client.
     test_accounts: list[ClearCompanyAccountOut]
-    #: Agents set to one of its voices their account may not use: their calls speak in a Sarvam
-    #: voice until somebody changes it. At most `MAX_AGENTS_ON_VOICE`.
-    agents_to_change: list[HostedVoiceAgentOut]
+    #: Agents set to one of its voices that their account may not use, or that does not speak their
+    #: main language: their calls speak in a Sarvam voice until somebody changes it. At most
+    #: `MAX_AGENTS_ON_VOICE`.
+    agents_to_change: list[AgentToChangeOut]
 
 
 class AgentSarvamHearsOut(Strict):
@@ -1320,7 +1335,7 @@ async def _company_out(session: AsyncSession, company: ClearCompany) -> ClearCom
         can_test=not found.missing_to_test,
         test_accounts=await _test_accounts(company),
         agents_to_change=[
-            HostedVoiceAgentOut.of(agent) for agent in await agents_without_their_voice(company)
+            AgentToChangeOut.of(agent) for agent in await agents_without_their_voice(company)
         ],
     )
 

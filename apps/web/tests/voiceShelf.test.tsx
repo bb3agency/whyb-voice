@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AgentIdentity } from "@/app/c/[slug]/agents/AgentIdentity";
 import { CLEAR_SAMPLE_NOTE, ClientEngineVoices } from "@/components/engineCatalogueList";
+import { useAgent, type AgentLanguage } from "@/lib/api/agents";
 import { ENGINE_CATALOGUE_PATH, type EngineCatalogue, type EngineCatalogueVoice } from "@/lib/api/engineCatalogue";
 import { useClientSession } from "@/lib/api/session";
 import { ANY, matchesShelf, openingLanguage, shelfChoices, shelfFacts, shelfGroups } from "@/lib/voiceShelf";
 
-import { agentRow } from "./fixtures/sharedReads";
+import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
 import { renderClientPage } from "./harness";
 
 /*
@@ -63,6 +65,53 @@ const CATALOGUE: EngineCatalogue = {
 function Shelf() {
   return <ClientEngineVoices session={useClientSession()} agentId={AGENT} />;
 }
+
+function Identity() {
+  const agent = useAgent(useClientSession(), AGENT);
+  return agent.data ? <AgentIdentity agent={agent.data} /> : null;
+}
+
+const ARJUN = voice({ voice_id: "engine:arjun", label: "Arjun", languages: ["te-IN"], native_language: "te-IN" });
+const NO_HINDI = "This voice does not speak Hindi, so calls use another voice. Choose one that speaks Hindi.";
+
+describe("a voice that does not speak the agent's main language", () => {
+  const reads = (language: AgentLanguage, held: string) => ({
+    [ENGINE_CATALOGUE_PATH]: { ...CATALOGUE, voices: [ARJUN, KIRAN, MEERA] },
+    [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, language_primary: language, engine_voice_id: held }),
+  });
+
+  it("says so of the voice in use, which is not listed among those that speak it", async () => {
+    await renderClientPage(<Shelf />, reads("hi-IN", "engine:arjun"));
+    const clear = await screen.findByRole("group", { name: "Clear voices" });
+    expect(await within(clear).findByText(NO_HINDI)).toBeTruthy();
+    expect(within(clear).getByText("In use now")).toBeTruthy();
+    expect(within(clear).queryByText("Speaks Hindi too")).toBeNull();
+  });
+
+  it("says so when one is picked, before it is saved", async () => {
+    await renderClientPage(<Shelf />, reads("hi-IN", "engine:kiran"));
+    await screen.findByRole("group", { name: "Clear voices" });
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Language" })).getByRole("radio", { name: "Any language" }));
+    expect(screen.queryByText(NO_HINDI)).toBeNull();
+    fireEvent.click(await screen.findByRole("radio", { name: /Arjun/ }));
+    expect(await screen.findByText(NO_HINDI)).toBeTruthy();
+  });
+
+  it("says nothing for English, which every voice speaks", async () => {
+    await renderClientPage(<Shelf />, reads("en-IN", "engine:arjun"));
+    await screen.findByRole("group", { name: "Clear voices" });
+    expect(screen.queryByText(/does not speak/)).toBeNull();
+  });
+
+  it("says so where the agent's language is changed, before it is saved", async () => {
+    await renderClientPage(<Identity />, { ...reads("te-IN", "engine:arjun"), "/v1/me": OWNER_ME });
+    const picker = await screen.findByLabelText(/Main language/);
+    await within(picker).findByRole("option", { name: /Hindi/ });
+    expect(screen.queryByText(NO_HINDI)).toBeNull();
+    fireEvent.change(picker, { target: { value: "hi-IN" } });
+    expect(await screen.findByText(NO_HINDI)).toBeTruthy();
+  });
+});
 
 describe("the shelf's rules", () => {
   it("offers only what some voice has", () => {

@@ -55,11 +55,13 @@ import {
   type AgentLanguage,
   type AgentUpdateIn,
 } from "@/lib/api/agents";
+import { clientCatalogueAudience, useEngineCatalogue, useHeldVoice } from "@/lib/api/engineCatalogue";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { hasKey } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { unspokenNote } from "@/lib/voiceShelf";
 
 import { DIRECTIONS, DirectionPicker } from "./DirectionChoice";
 import { PURPOSES, PurposePicker, type AgentPurpose } from "./PurposeChoice";
@@ -120,6 +122,11 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   };
   const mainLanguage = language ?? agent.language_primary;
   const shownExtras = extras.filter((tag) => tag !== mainLanguage);
+  const catalogue = useEngineCatalogue(session);
+  const voiceId = agent.engine_voice_id ?? null;
+  const held = useHeldVoice(session, clientCatalogueAudience(session), agent.id, voiceId, catalogue.data);
+  const voice = held ?? catalogue.data?.voices.find((entry) => entry.voice_id === voiceId);
+  const unspoken = voice ? unspokenNote(voice, mainLanguage) : null;
 
   useCopilotSurface(
     isDeleted(agent)
@@ -274,6 +281,11 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
           Its notices switch to it. Your script is not translated.
         </span>
       </label>
+      {unspoken && (
+        <div role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+          <p>{unspoken}</p>
+        </div>
+      )}
 
       <fieldset>
         <legend className={FIELD_LABEL}>It also replies in</legend>
