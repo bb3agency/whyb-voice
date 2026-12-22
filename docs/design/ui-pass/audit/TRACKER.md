@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**815 faults: 18 A (broken or unreadable), 217 B (clearly wrong), 580 C (polish).** 8 of 21 areas are in.
+**943 faults: 21 A (broken or unreadable), 263 B (clearly wrong), 659 C (polish).** 9 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
+| [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
@@ -25,6 +26,9 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
+| 08-1 | A | /leads table, a person whose name is one long unbroken word (an email) | The name runs over Phone, Stage and Owner; four columns print on top of each other and cannot be read | open |
+| 08-2 | A | /leads table and phone cards, any choice or many-part detail, all widt | A choice prints in its stored form ("site_visit"), several answers run together ("Braces,Cleaning"), a detail in parts prints "[object Object]". | open |
+| 08-3 | A | /settings/lead-details, How calls end, all widths | The bin deletes an outcome at once: | open |
 | 11-1 | A | `/integrations`, any width, when one WhatsApp field is missing | The whole page is replaced by the error screen ("Cannot destructure property 'total' of 'e.messages'"): | open |
 | 11-2 | A | `/integrations`, Send results to, 1024 | The words run out of the buttons: | open |
 | 11-3 | A | `/integrations/developers`, Make an API key drawer, 1440 and 375 | The drawer's one main action, "Make the key", is plain black text, not a button: | open |
@@ -111,6 +115,52 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-22 | B | /inbound/<line>, a script exists, all widths | "Let Pip write it" stays the only filled button and the loudest thing in the section when the owner most likely came to edit | open |
 | 06-23 | B | Every row where a box sits beside a button | The box is 4px lower and the row is out of line: | open |
 | 06-24 | B | /knowledge, saving a "staff may add" change that failed, 375 | The notice opens under the switch behind the bottom bar | open |
+| 08-4 | B | /leads and phone cards, /leads/<id> What they told you | Dates people gave print raw, "2026-12-16", while every other date on the page reads "14 Dec" | open |
+| 08-5 | B | /leads phone list, 375 | The last-call sentence is meant to stop at two lines; it runs to 6 lines with long text and 3 with ordinary text, a card grows to about 300px | open |
+| 08-6 | B | /leads, default five columns, 1024 and 1280 | Stage, Call and the row menu are all off the right edge; the last visible column is cut mid-word ("Appointment move"). | open |
+| 08-7 | B | /leads with 12 columns 1440, 17 columns 1024 | 1937px of table in 1103px (834px hidden); 2994px in 687px. | open |
+| 08-8 | B | /leads table scrolled sideways, 1440 and 1024 | The next column is cut mid-letter against the pinned name ("ck booked", "he price") with no line or shadow, so the row reads as one broken word | open |
+| 08-9 | B | /leads table, many rows, 1440 and 1024 | The line between rows is missing under the pinned Name cell on some rows (the gap is the whole 175px of the column), so the list looks broken in patch | open |
+| 08-10 | B | /leads, row under the pointer | The row turns grey but the pinned Name cell stays white | open |
+| 08-11 | B | /leads scrolled sideways | The tick boxes scroll away while the name stays, so you cannot tick people while reading the far columns | open |
+| 08-12 | B | Lead page and list, "Mark this lead" dialog | Offers "Won / Lost / Interested" while the account calls those stages "Visited / Not coming". | open |
+| 08-13 | B | /leads table header and hidden labels | The column is "Status"; every other place says "Stage" | open |
+| 08-14 | B | /leads top of page, 1024, 1440, 375 | The first person starts 546px down at 1024, 462 at 1440 and 1280, 510 on a phone: | open |
+| 08-15 | B | /leads, 1024 | "Not coming" drops alone to a second line of stages, then Table/Desk drops to a third, against the left edge | open |
+| 08-16 | B | /leads, switching Table and Desk, 1440 | The switch itself jumps from the right edge (x 1267) to the left (x 308) the moment it is pressed, because the stages beside it vanish | open |
+| 08-17 | B | /leads More filters open, 1440 | Controls end in uneven rows (Call-back and Test calls alone on a second); label styles differ in one row: | open |
+| 08-18 | B | /leads More filters, captured details | Chips say "Dental check-up 5 · retired" | open |
+| 08-19 | B | /leads ticked, 1440 and 1024 | Two separate bars for ticked people: | open |
+| 08-20 | B | /leads ticked, 1024 | "Review" and "Clear selection" fall under the count on a second line, left | open |
+| 08-21 | B | /leads ticked | The filled button says "Review", which does not say it changes the stage | open |
+| 08-22 | B | /leads, a question typed, 1440 | "A question can't be exported. | open |
+| 08-23 | B | /leads on a phone | Calling, marking and WhatsApp hide behind a sideways swipe and nothing on the row says so | open |
+| 08-24 | B | /leads on a phone | Ticking people, changing many at once, adding to a campaign, Open the last call and Copy phone number do not exist on a phone | open |
+| 08-25 | B | /leads on a phone, Filters | "Filters" opens another closed fold "More filters, Show": | open |
+| 08-26 | B | /settings/lead-details, page failed, 1440 and 375 | "We could not load this. | open |
+| 08-27 | B | /lead-sources, Add source, Meta Lead Ads, 1440 and 375 | The App Secret box is 267px wide with its show button 180px away at the far edge; every other box fills the drawer. | open |
+| 08-28 | B | /lead-sources, one-time secret just issued | The ✕ and Escape close the drawer with no warning although "we will not show it again" | open |
+| 08-29 | B | /lead-sources, portal source, Issue a new address | The menu says "address"; the drawer title, picker and button all say "secret" | open |
+| 08-30 | B | /lead-sources, several sources of one kind | Three rows reading only "Website" in By source, in the list and in Recent deliveries: | open |
+| 08-31 | B | /lead-sources, Send test lead result | Machine words: | open |
+| 08-32 | B | /lead-sources, test sample | The owner must edit raw code to try other details; the errors say "valid JSON" and "JSON object" | open |
+| 08-33 | B | /lead-sources, Meta set-up | "Recorded as {reason code}" prints the server's code | open |
+| 08-34 | B | /lead-sources, Recent deliveries | "Retries absorbed" column and a raw event key in every row | open |
+| 08-35 | B | /lead-sources | "Waiting for you", 14 people needing a choice, comes after a full panel of figures and looks like any other panel; the map planned it first and amber | open |
+| 08-36 | B | /lead-sources, 1024 | "Send test lead" breaks onto two lines (102x46), 13px one side and 16 the other | open |
+| 08-37 | B | /lead-sources, When to call, 1440 | "Add holiday" stands about 100px away from its date box | open |
+| 08-38 | B | /lead-sources, five folds open, 1440 and 375 | The space above the first line differs by fold: | open |
+| 08-39 | B | /lead-sources, Fields your form sends | "What this form is" uses the browser's blue radios; every other radio is green | open |
+| 08-40 | B | /lead-sources, Fields, Add a detail, 375 | Hints are cut: | open |
+| 08-41 | B | /settings/lead-details, a campaign with a long name, 375 | The name is squeezed to 90px and seven lines while the space under the chips is empty; the line below starts left of the name | open |
+| 08-42 | B | /settings/lead-details, nothing made yet, 1440 and 375 | Two filled green buttons at once, New campaign and New line | open |
+| 08-43 | B | /settings/lead-details, New ones start with | Says "Standard details for clinic." and right under it "Drafting your details" or "Nothing here yet." and then "Only the fixed details." Three answers | open |
+| 08-44 | B | /settings/lead-details, folds under Campaigns and Inbound lines | Folds stand 32px apart (decided 12), while Collapse all sits 6px above the first | open |
+| 08-45 | B | /leads and lead page, one action with several names | "Call with AI" beside a menu "Call now"; "Mark" and "Mark this lead"; "Send a WhatsApp", "Send WhatsApp" and "WhatsApp" | open |
+| 08-46 | B | /leads table, last column | The row button "Call with AI" and the first menu line "Call now" do the same thing, side by side | open |
+| 08-47 | B | /leads/<id>, permission ended | The green Call now stays the loudest thing on the page while "Their permission ended 16 Dec" sits lowest in the side column (last of three on a phone) | open |
+| 08-48 | B | /leads/<id>, staff, 1440 and 375 | A greyed Call now and a full-width warning panel about 68px high state a rule that never changes for this person | open |
+| 08-128 | B | /leads Desk, 1440 and 1024 | The whole page slides sideways as well as the board: | open |
 | 11-6 | B | `/integrations`, Accounts your agents use; all widths | "Connect each one once. | open |
 | 11-7 | B | `/integrations`, page top and Used on calls; agent Actions tab; campai | The three steps (set up once here, allow per agent, switch on per campaign and line) are never said together. | open |
 | 11-8 | B | `/integrations`, set-up drawer; agent Actions tab after switching on;  | "For campaigns and lines you have, switch it on there." names no place and links to none; the owner has to find each campaign alone. | open |
@@ -481,6 +531,85 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-129 | C | "Add a detail" empty box under What it notes, /inbound/<line> | "No details yet." has 48px on the left and 24 on the right | open |
 | 06-130 | C | This area's code, 35 uses in 20 files | `font-medium` asks for a weight the Nilo face does not have, so it looks like regular text | open |
 | 06-131 | C | Code comments | Two say what is no longer so: | open |
+| 08-49 | C | /leads Desk, 1440 and 1024 | The board is fixed at 1500px, so at 1440 (1121px shown) the last stage and most of the fifth are off the edge, and at 1024 (705px) only two and a half | open |
+| 08-50 | C | /leads Desk | "Columns 17/17" stays although Desk has no columns | open |
+| 08-51 | C | /leads Desk on a phone | The stage picker leaves the panel and becomes a second one on the page background, under it | open |
+| 08-52 | C | /leads on a phone | The switch says "Table" for what is a list of cards | open |
+| 08-53 | C | /leads table, one row | Text sizes mix: | open |
+| 08-54 | C | /leads table | "Set after a call" or "Set by your team" repeats under every stage in every row and adds 20px to it | open |
+| 08-55 | C | /leads name edit | The box in edit shows a heavy black ring; the search beside it a green one | open |
+| 08-56 | C | /leads name edit | "Enter to save, Escape to cancel" wraps to two lines and makes the row jump; there is no Save or Cancel to click, and clicking away saves silently | open |
+| 08-57 | C | /leads, a row did not save | "Not saved — …" uses a long dash, wraps to three lines and offers no way to try again or dismiss | open |
+| 08-58 | C | /leads toolbar, 1440 and 1024 | Columns is 30px high with 12px words beside 35px boxes with 15px words | open |
+| 08-59 | C | /leads toolbar, 1024 | "What did they ask for? e.g. | open |
+| 08-60 | C | /leads toolbar | Two search boxes: | open |
+| 08-61 | C | /leads, a question typed | Two ways to clear, and the ✕ in the box is the browser's own blue one, unlike the first box | open |
+| 08-62 | C | /leads on a phone | Search hint 13px beside controls at 15 to 16px | open |
+| 08-63 | C | /leads, all rows on More filters | "Add filter" while disabled is pale green text with no button shape | open |
+| 08-64 | C | /leads More filters | The captured-detail heading is a third label style; its chips carry hand-made tick boxes, 24px squares on a phone | open |
+| 08-65 | C | /leads, save a view | Name box, Save (30px) and Cancel sit at three heights beside a 35px box; Cancel falls alone to a new line on a phone; about 40px of nothing follows | open |
+| 08-66 | C | /leads Columns popover | The list stops at 288px with the tenth name hidden and no sign of more; tick boxes are the browser's 14px blue; the two links under it touch | open |
+| 08-67 | C | /leads ticked | "Review" 28px beside 35px pickers; "Add 1 lead" 30px beside a 35px picker | open |
+| 08-68 | C | /leads ticked | "1 person on this page selected" is then called "1 lead" in the dialog and "Add 1 lead" beside it | open |
+| 08-69 | C | /leads failed | "Your leads did not load. | open |
+| 08-70 | C | /leads failed | "Couldn't load your agents. | open |
+| 08-71 | C | /leads, no people yet | All filters, stages and Table/Desk stay over an empty list; "Each answered call adds the caller here." offers no next step | open |
+| 08-72 | C | /leads, search finds nothing | The message has 58px under it against 18px at the panel's top | open |
+| 08-73 | C | Any failed save, all widths | The pop-up message says the same sentence as its title and its text; on a phone it covers the menu and the page title | open |
+| 08-74 | C | /leads, "Let Pip do this" | Does not say what "this" is (it writes "Summarise the leads…"), and stands under a second Pip button in the bar | open |
+| 08-75 | C | /leads, phone cards | Long outcome words wrap right-aligned in a grey box up to 46% of the card | open |
+| 08-76 | C | /leads, swipe on a phone | "Call back later" takes three lines beside one-line Mark and WhatsApp | open |
+| 08-77 | C | /leads table by keyboard | The focus ring touches the first letters of the last-call sentence | open |
+| 08-78 | C | Row menus, /leads and lead page | The first actions have icons, "Open lead", "Open the last call" and "Copy phone number" none, so the words start at two places | open |
+| 08-79 | C | /leads/<id> | The way back says "All people"; the page and the menu say "Leads" | open |
+| 08-80 | C | /leads/<id> failed | The title turns to "Leads", and History still offers a note box for a person that did not load | open |
+| 08-81 | C | /leads/<id> | Call now 37px beside Mark and Call back later at 35 | open |
+| 08-82 | C | /leads/<id>, What they told you, 1440 and 1024 | With an odd number of details the dividing line runs under the left half only; values stand at the far right from their names; the left one's height l | open |
+| 08-83 | C | /leads/<id>, What they told you, 1024 and 375 | An email breaks with one letter alone on the last line ("co.i / n") | open |
+| 08-84 | C | /leads/<id> | The stage shows twice, a chip by the name and a plain picker in the side; the picker has no stage colour though the list's does | open |
+| 08-85 | C | /leads/<id>, Permission to call | "They agreed" reads as a fact, not a button, under "Their permission ended" | open |
+| 08-86 | C | /leads/<id>, staff | The same rule is said twice on one page in two boxes | open |
+| 08-87 | C | /lead-sources, drawers | The title sits 4 to 12px higher than its ✕ when there is no second line | open |
+| 08-88 | C | /lead-sources, Issue a new secret, Fields | On opening, the ✕ gets the focus ring, so the drawer opens with a green box round "close" | open |
+| 08-89 | C | /lead-sources, Issue a new secret | The drawer says nothing of what happens: | open |
+| 08-90 | C | /lead-sources, Meta set-up | This drawer is 704px wide, all others 512 | open |
+| 08-91 | C | /lead-sources, Add source | "The agent in Call new leads calls them." names a follow-up most owners have not met, with no link | open |
+| 08-92 | C | /lead-sources, Add source, 1440 | The three choices put their words in 90px columns, four lines each, with 48px empty at the left under the radio | open |
+| 08-93 | C | /lead-sources, Your form's field names, 1440 | The hint "consent_to_cal" is cut | open |
+| 08-94 | C | /lead-sources, Your form's field names, 375 | Opening the fold shows nothing: | open |
+| 08-95 | C | /lead-sources, Add source | A website form and a portal wear the same icon | open |
+| 08-96 | C | /lead-sources, words | "Something else (custom POST)", "Signature header", "key ···", "Header: | open |
+| 08-97 | C | /lead-sources, long dashes | "Copy this secret now — we will…", "Copy this address now — …", "Stop it immediately — my secret leaked", "keeps working until … — update"; also bulk  | open |
+| 08-98 | C | /lead-sources, copy buttons in the secret notice, 375 | Each copy button hangs mid-height to the right of its box, 26px away | open |
+| 08-99 | C | /lead-sources, failures | Five panels word it four ways: | open |
+| 08-100 | C | /lead-sources, source rows | "Details" is a bare browser triangle; other folds have a chevron | open |
+| 08-101 | C | /lead-sources, source rows, 375 | Send test lead is only a flask picture among three icons | open |
+| 08-102 | C | /lead-sources, source rows | "Turn on" sits by itself under "Leads arrive but nobody calls them" at 15px, larger than the chip it answers, beside a Receiving switch already On | open |
+| 08-103 | C | /lead-sources, Waiting for you | The coloured letter is the agent's (R beside Suresh, L beside Priya) but stands where the person's would | open |
+| 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | open |
+| 08-105 | C | /lead-sources, hours written two ways | "9am to 9pm", "Between 9am and 9pm only", "9 AM and 9 PM Indian time", "09:00 AM" in one panel | open |
+| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | open |
+| 08-107 | C | /lead-sources, hand-made controls | Boxes and quiet buttons copied from the kit instead of used | open |
+| 08-108 | C | /settings/lead-details, How calls end | A new outcome lands under the button with no focus, and "Not saved yet: | open |
+| 08-109 | C | /settings/lead-details, How calls end | Move up, move down and delete are three 42x30 boxes 4px apart, on a phone 44x44 and still 4px | open |
+| 08-110 | C | /settings/lead-details, How calls end | Every outcome is a full form of five boxes, about 290px each, 470px on a phone; ten outcomes are 3,000px | open |
+| 08-111 | C | /settings/lead-details, agent chips | 6px left of the letter, 12px right of the name; letter is 11px | open |
+| 08-112 | C | /settings/lead-details, Suggested changes, 375 | "Why?" is a 32x16 target and drops alone onto its own line | open |
+| 08-113 | C | /settings/lead-details, Suggested changes, 375 | "Suggested changes (3)" breaks with "(3)" on its own line | open |
+| 08-114 | C | /settings/lead-details, Suggested changes, staff | The box ends with 40px of nothing where the buttons were | open |
+| 08-115 | C | /settings/lead-details, Use on campaigns / Add them to | "Tick all" floats on its own line with about 20px of nothing above and under it | open |
+| 08-116 | C | /settings/lead-details, Replace dialog | The names run into the sentence: | open |
+| 08-117 | C | /settings/lead-details, Replace button | Disabled it reads "Replace on 0" | open |
+| 08-118 | C | /settings/lead-details, drafted list | Two "Why?" links three lines apart, and two lines saying "keep what fits" and "untick what you don't want" | open |
+| 08-119 | C | /settings/lead-details, heading | "New ones start with": | open |
+| 08-120 | C | /settings/lead-details | "No Inbound lines yet" has a capital in mid-sentence | open |
+| 08-121 | C | /settings/lead-details, staff | The rule stands as bare text on the page; on /leads and /lead-sources it is in a white panel | open |
+| 08-122 | C | /settings/lead-details, loading | One block of eight bars at full width, then two columns appear | open |
+| 08-123 | C | /settings/lead-details, right column | After Stage names the right 370px is empty for up to 3,000px | open |
+| 08-124 | C | /settings/lead-details, Always captured and Stage names, Rename | Saving is left-aligned with the hint after the buttons, not before | open |
+| 08-125 | C | /admin/tenants/<id>/lead-details | Rows 41, 44, 115 and 119 show here too; the summary is a broken sentence: | open |
+| 08-126 | C | All four pages, names in the lists | Names and headings set to medium weight draw as regular: | open |
+| 08-127 | C | Phone foot menu on /lead-sources and /lead-details | Only Pip is green, so Pip looks like the page you are on | open |
 | 11-57 | C | `/integrations`, account names, 1440 and 375 | A long email splits mid-word anywhere it does not fit. | open |
 | 11-58 | C | `/integrations`, Send results to, 1440 | The three buttons of a row stack three high, making each row about 130 px. | open |
 | 11-59 | C | `/integrations`, Send results to | "Google connection ready" and "LeadSquared keys saved" stand under a heading "Key". | open |
