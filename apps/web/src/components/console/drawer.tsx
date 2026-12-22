@@ -233,7 +233,7 @@ function DrawerPanel({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`sheet-enter absolute inset-x-0 bottom-0 top-3 flex flex-col overflow-hidden rounded-t-2xl bg-surface shadow-overlay outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:top-0 sm:rounded-none sm:border-l sm:border-line ${WIDTHS[width]}`}
+        className={`sheet-enter absolute inset-x-0 bottom-0 top-3 flex flex-col overflow-hidden rounded-t-2xl bg-surface shadow-overlay outline-none [@media(max-height:32rem)]:overflow-y-auto sm:inset-y-0 sm:left-auto sm:right-0 sm:top-0 sm:rounded-none sm:border-l sm:border-line ${WIDTHS[width]}`}
       >
         <div className="pt-2 sm:hidden">
           <SheetHandle {...drag} />
@@ -266,8 +266,10 @@ function DrawerPanel({
         <div
           ref={body}
           onFocusCapture={typed.onFocusCapture}
-          // Room under the box being typed in, so it is never left against the pinned foot.
-          className="relative scroll-pb-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+          // Room under the box being typed in, so it is never left against the pinned foot. On a
+          // phone lying on its side the title and the foot would leave a strip to work in, so there
+          // they scroll away with the body.
+          className="relative scroll-pb-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [@media(max-height:32rem)]:flex-[1_0_auto] [@media(max-height:32rem)]:overflow-visible sm:px-5"
         >
           <UnsavedRegistry.Provider value={registry}>
             <InDrawer.Provider value={true}>{children}</InDrawer.Provider>

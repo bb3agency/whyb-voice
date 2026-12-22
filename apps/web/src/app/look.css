@@ -172,6 +172,10 @@
   background-color: var(--chip-neutral);
   color: var(--text-muted);
 }
+/* On the canvas itself, beside a page's title, the usual neutral ground all but disappears. */
+:root:has([data-look="whyb"]) [data-slot="page-top"] {
+  --chip-neutral: var(--line);
+}
 :root:has([data-look="whyb"]) [data-pill][data-tone="ok"] {
   background-color: var(--success-soft);
   color: var(--success);
@@ -203,13 +207,13 @@
 /* In a panel or a dialog a notice's words stand on the edge every other line begins on, and its tone
    rule in the padding beside them. */
 :root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) :is([data-notice]:not([data-notice="checklist"]), .border-l-2.bg-surface) {
-  margin-inline-start: -0.625rem;
-  padding-inline-start: 0.5rem;
+  margin-left: -0.625rem;
+  padding-left: 0.5rem;
 }
 
 /* A message that is all its panel says needs no rule of its own: the panel is the frame. */
 :root:has([data-look="whyb"]) [data-slot="panel"] > [data-notice]:only-child {
-  margin-inline-start: 0;
+  margin-left: 0;
   border: 0;
   padding: 0;
 }
@@ -237,7 +241,7 @@
 
 /* Why the controls are off is a plain line, and never a white panel of its own. */
 :root:has([data-look="whyb"]) [data-notice][data-restriction] {
-  margin-inline-start: 0;
+  margin-left: 0;
   border: 0;
   padding: 0;
 }
@@ -436,7 +440,17 @@
 
 /* One folded row that is a panel by itself: the panel's padding is the row's. */
 :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary {
+  isolation: isolate;
+  position: relative;
+  min-height: 0;
   padding: 0;
+}
+/* A finger still has the panel's own room above and under the line, behind its words. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary::before {
+  content: "";
+  position: absolute;
+  inset: -0.75rem 0;
+  z-index: -1;
 }
 :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary h3 {
   font-size: var(--text-heading);

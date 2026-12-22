@@ -244,7 +244,7 @@ export function SettingsLayout({
   return (
     <SectionLinks.Provider value={linkTo}>
       {header}
-      <div className={`${row ? "" : "gap-8 lg:grid lg:grid-cols-[200px_minmax(0,1fr)]"} ${className}`}>
+      <div className={`${row ? "" : "gap-8 lg:grid lg:grid-cols-[216px_minmax(0,1fr)]"} ${className}`}>
         {/* ONE list of links in both shapes — a scrolling row of pills on a phone, a sticky
             column from `lg` — so each section has exactly one link in the document. */}
         <nav aria-label={label} className={row ? "mb-5" : "mb-5 lg:sticky lg:top-2 lg:mb-0 lg:self-start"}>
@@ -273,7 +273,7 @@ export function SettingsLayout({
                         }
                         picked.current = true;
                       }}
-                      className={`press flex min-h-9 items-center justify-center gap-2 whitespace-nowrap lg:py-1.5 rounded-md px-3 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11 ${row ? "" : "lg:justify-between lg:text-body"} ${
+                      className={`press flex min-h-9 items-center justify-center gap-2 whitespace-nowrap lg:py-1.5 rounded-md px-3 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11 ${row ? "" : "lg:justify-between lg:whitespace-normal lg:text-left lg:text-body"} ${
                         on
                           ? row
                             ? "bg-ink text-surface"
