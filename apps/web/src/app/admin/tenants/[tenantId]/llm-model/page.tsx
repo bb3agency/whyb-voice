@@ -43,6 +43,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { compareRates, rateDifference } from "@/lib/llmRates";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
@@ -453,6 +454,7 @@ function ChoiceForm({
   const blocked = adminLlmDefaultBlockReason(draft, typed, defaults);
   // The warning, the record and the typed name are about a change, so they wait for one.
   const changing = choice !== defaults.default_llm_model;
+  useUnsavedGuard(changing);
   const confirmation = adminLlmDefaultConfirmation(draft, defaults);
   const platform = platformDefaultOption(defaults.available);
   // WHAT THIS CLIENT PAYS TODAY — through the shared rule, because an account FOLLOWING
@@ -653,7 +655,7 @@ function ChoiceForm({
             <MoneyWarning />
             <div className="border-l-2 border-line py-1 pl-3">
               <p className="text-meta font-semibold text-ink">This will record, against {tenantName}:</p>
-              <dl className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+              <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                 <Fact label="Their agents run on">
                   {projected === null
                     ? "Unknown: no platform default is set."

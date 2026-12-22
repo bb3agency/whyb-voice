@@ -25,6 +25,7 @@ import {
   useTenantKbQueue,
   type KbSource,
 } from "@/lib/api/admin";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 
 /**
@@ -64,6 +65,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
   // `rejection_reason` on the client's document.
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  useUnsavedGuard(rejecting !== null && rejectReason.trim() !== "");
   const preview = useKbPreview(slug, selected);
   const decide = useKbDecision(tenantId);
   // The row leaves with the decision, so what was decided is said in a toast. Its name is held

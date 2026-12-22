@@ -29,6 +29,7 @@ import {
 } from "@/lib/api/kyc";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { FactList } from "./FactList";
@@ -62,6 +63,7 @@ export function KycRecordForm({
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const [draft, setDraft] = useState<KycRecordIn>(() => initialDraft(record));
+  useUnsavedGuard(save.data == null && JSON.stringify(draft) !== JSON.stringify(initialDraft(record)));
 
   const set = <K extends keyof KycRecordIn>(key: K, value: KycRecordIn[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));

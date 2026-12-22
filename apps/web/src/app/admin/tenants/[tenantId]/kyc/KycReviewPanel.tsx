@@ -31,6 +31,7 @@ import {
   useSetDigiLockerRequirement,
   type AdminKyc,
 } from "@/lib/api/kycReview";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FoldedPanel } from "../FoldedPanel";
 
@@ -128,6 +129,7 @@ function ReviewCard({
   const [panChecked, setPanChecked] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [openError, setOpenError] = useState<unknown>(null);
+  useUnsavedGuard(review.data == null && `${documentRef}${reason}`.trim() !== "");
   const waiting = awaitsDecision(record);
   const business = record.documents.find((document) => document.slot === "business");
   const documentReview = record.kyc_path === "manual";
@@ -323,6 +325,7 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
   const setFeedback = useActionFeedback(set, { errorDisplay: "inline" });
   const [reason, setReason] = useState("");
   const [stopping, setStopping] = useState(false);
+  useUnsavedGuard(!record.digilocker_required && reason.trim() !== "");
   // One button takes the other's place as the save lands, so the tick says what was sent.
   const said = set.variables?.required ? "Required" : "Stopped";
   return (
