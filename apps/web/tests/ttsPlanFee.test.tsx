@@ -111,6 +111,26 @@ describe("the voice plan-fee panel", () => {
     });
     expect(await screen.findByText("Saved")).toBeTruthy();
     expect(screen.queryByLabelText(/Rupees for the whole month/)).toBeNull();
+    // Focus goes back to the row that was changed, not to the top of the page.
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/Studio voice \(cartesia\), September 2026$/);
+  });
+
+  it("says a refusal between the boxes and the button that was pressed", async () => {
+    renderPanel({
+      [`GET ${TTS_PLAN_FEES_PATH}`]: fees("2026-09", null),
+      "POST /v1/ops/tts-prices/cartesia/plan-fee": problem(409, { title: "Already changed" }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Record: Studio voice (cartesia), September 2026" }));
+    fireEvent.change(screen.getByLabelText(/Rupees for the whole month/), { target: { value: "440.00" } });
+    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Invoice INV-2026-09-014" } });
+    const word = screen.getByLabelText(/to confirm/);
+    fireEvent.change(word, { target: { value: "2026-09" } });
+    const press = screen.getByRole("button", { name: "Record the fee" });
+    fireEvent.click(press);
+
+    const said = await screen.findByRole("alert");
+    expect(word.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("asks for the month the operator picks", async () => {

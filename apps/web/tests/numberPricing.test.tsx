@@ -98,6 +98,27 @@ describe("the phone number price panel", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  it("says a refusal between the boxes and the button that was pressed", async () => {
+    renderPanel({
+      [ADMIN_ME_PATH]: OPERATOR,
+      [`GET ${NUMBER_PRICING_PATH}`]: UNPRICED,
+      [`POST ${NUMBER_PRICING_PATH}`]: problem(409, { title: "Already changed" }),
+    });
+    const open = await screen.findByRole("button", { name: "Record: phone number price" });
+    await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(open);
+    fireEvent.change(screen.getByLabelText(/Rupees per number/), { target: { value: "499.00" } });
+    const source = screen.getByLabelText(/Read from/);
+    fireEvent.change(source, { target: { value: "Carrier order form, 1 Oct 2026" } });
+    const press = screen.getByRole("button", { name: "Record the price" });
+    fireEvent.click(press);
+
+    const said = await screen.findByRole("alert");
+    expect(source.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((source as HTMLInputElement).value).toBe("Carrier order form, 1 Oct 2026");
+  });
+
   it("keeps the control closed, with the reason, for an operator without the permission", async () => {
     renderPanel({ [ADMIN_ME_PATH]: READ_ONLY, [NUMBER_PRICING_PATH]: PRICED });
     const open = await screen.findByRole("button", { name: "Change: phone number price" });
