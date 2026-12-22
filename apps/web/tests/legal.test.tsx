@@ -1,5 +1,5 @@
 import { render, act } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import LegalIndexPage from "@/app/legal/page";
 import LegalDocumentRoute, {
@@ -1344,7 +1344,21 @@ describe("the rendered page's structure", () => {
 
   it("makes every horizontally scrolling table reachable from a keyboard", async () => {
     // axe's `scrollable-region-focusable` cannot fire under jsdom (no layout), so the
-    // property it would check is asserted structurally instead.
+    // property it would check is asserted structurally instead. A region is a stop for Tab
+    // only while it scrolls, so every table here is made wider than its box.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
     for (const doc of LEGAL_DOCUMENTS) {
       const container = await renderDocument(doc.slug);
       for (const table of container.querySelectorAll("table")) {

@@ -25,7 +25,7 @@ export function RedactedSample() {
       aria-hidden
       className="mt-3 flex flex-col gap-0.5 rounded-xl rounded-br-sm bg-surface-muted px-3 py-2 text-[13px] leading-snug text-ink"
     >
-      <span className="text-[11px] font-semibold text-ink-muted">Caller</span>
+      <span className="text-xs font-semibold text-ink-muted">Caller</span>
       <span>
         Send it to{" "}
         <span className="rounded bg-ink/[0.07] px-1 font-mono text-[12px] text-ink-muted">

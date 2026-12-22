@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Eyebrow, SHELL } from "@/components/marketing/pageShell";
+import { Eyebrow, SECTION, SHELL } from "@/components/marketing/pageShell";
 import { Reveal } from "@/components/marketing/motion";
 
 /**
@@ -46,8 +46,8 @@ const HEADING: Record<BandWeight, string> = {
  * deliberately separate — it is the rhythm of the interior pages.
  */
 export const HOME = {
-  /** A chapter's vertical rhythm. */
-  chapter: "py-16 sm:py-24 lg:py-32",
+  /** A chapter's vertical rhythm: every public page's. */
+  chapter: SECTION,
   /** The gap when a chapter carries a SECOND band. */
   bandGap: "mt-20 sm:mt-28",
   /** Heading → lede. */
@@ -98,7 +98,7 @@ export function Chapter({
  * `split` sets the lede beside the heading from `lg` up — the heading carries the claim,
  * the lede sits where the eye lands after it, and the band's content starts a screenful
  * higher than it would under a stacked block. `id` is on the `<section>` so an in-page
- * link lands on the heading; `scroll-mt-20` clears the sticky header.
+ * link lands on the heading; `scroll-mt-28` clears the sticky header.
  */
 export function Band({
   id,
@@ -121,7 +121,7 @@ export function Band({
   children?: ReactNode;
 }) {
   return (
-    <section id={id} data-band-weight={weight} className={`scroll-mt-20 ${className}`}>
+    <section id={id} data-band-weight={weight} className={`scroll-mt-28 ${className}`}>
       <Reveal
         className={
           split && lede ? "grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:items-end lg:gap-16" : ""

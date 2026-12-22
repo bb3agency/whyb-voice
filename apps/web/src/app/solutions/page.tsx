@@ -15,10 +15,12 @@ import {
   Eyebrow,
   INLINE_LINK,
   MarketingPage,
-  PageIntro,
-  PILL_LINK,
+  SECTION_LEDE,
+  SECTION_TITLE,
   SHELL,
 } from "@/components/marketing/pageShell";
+import { PhoneFold } from "@/components/marketing/phoneFold";
+import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
 import {
   AnsweringMock,
   AnswersMock,
@@ -122,7 +124,7 @@ const SOLUTIONS: readonly Solution[] = [
       "It picks up after you close, on a Sunday and on a festival day — unless you tell it otherwise.",
       // ai_disclosure_enabled DEFAULT false (D-669); the line itself is NOT NULL and
       // non-blank, and the truthful answer is appended to every prompt (hard rule 5).
-      "It opens with your greeting. Announcing that it is an AI is a switch you own; the honest ANSWER when a caller asks is not.",
+      "It opens with your greeting. Announcing that it is an AI is a switch you own; the honest answer when a caller asks is not.",
       // apps/api/agents/models.py:215 server_default 'te-IN'.
       "It holds the call in Telugu, Hindi or English. Telugu is where a new agent starts.",
       // apps/api/crm/service.py:27 count_after_hours_calls -> after_hours_captured_7d.
@@ -162,9 +164,9 @@ const SOLUTIONS: readonly Solution[] = [
       "spoken to somebody else.",
     does: [
       // apps/api/ingest/service.py:1 — webhook-in -> lead -> compliance gate -> outbound.
-      "A web enquiry can become a call without waiting for anybody to notice it: the lead lands, the compliance gate runs, and the dial follows.",
+      "A web enquiry can become a call without waiting for anybody to notice it: the lead arrives, the calling rules are checked, and the call goes out.",
       // apps/api/core/alerting.py:632::record_speed_to_lead.
-      "The gap between the form arriving and the dial going out is timed on every one.",
+      "The gap between the form arriving and the call going out is timed on every one.",
       // apps/api/campaigns/service.py; contacts are pasted — the CAMPAIGN screens take no
       // file. The ground is the CAMPAIGN screens specifically: the console does have a
       // file input (`app/c/[slug]/knowledge/AddDocument.tsx`, D-534), so "no file input
@@ -174,9 +176,9 @@ const SOLUTIONS: readonly Solution[] = [
       // 352`). So this is a property of the design rather than a promise about care.
       "For a list, you paste the numbers in — CSV or one per line — and it works through them in the order they came. Nobody is rung twice by the same run.",
       // apps/workers/campaign_dispatch.py:1147 retry ladder.
-      "A no-answer goes back on a retry ladder, and the ladder exhausts rather than retrying for ever.",
+      "When nobody answers it tries again, a set number of times and no more.",
       // apps/api/campaigns/routes.py:731 POST /{campaign_id}/pause.
-      "Pause stops it starting calls at the next tick. A repeat you scheduled can be stopped the same way before its next run.",
+      "Pause it and it starts no more calls within moments. A repeat you scheduled can be stopped the same way before its next run.",
     ],
     yours: [
       "The list, and when it may run — inside the platform's own 9am–9pm window, never outside it.",
@@ -186,7 +188,7 @@ const SOLUTIONS: readonly Solution[] = [
     ],
     never: [
       "It does not dial outside 9am–9pm, and that is not a setting you can raise.",
-      "It does not dial a number on your do-not-call list, which is scrubbed before every dispatch.",
+      "It does not dial a number on your do-not-call list, which is checked before every call.",
       "It does not launch itself. A campaign is a draft until a person launches it.",
       // `ingest/service.TRANSACTIONAL_WINDOW` — the lead is kept and shown, only the dial
       // is refused, because what makes ringing that person lawful is that they asked
@@ -194,7 +196,7 @@ const SOLUTIONS: readonly Solution[] = [
       "It does not call back on a web enquiry that reached us more than thirty minutes after the customer sent the form. The enquiry still lands on your list; the automatic call is what stops.",
       // NOT "a campaign can be transactional": `campaigns/service.
       // DIALABLE_CAMPAIGN_CLASSIFICATIONS` is promotional and service only.
-      "It does not run a campaign filed as transactional. A list worked through over hours is either promotional or a service message to your own customers, and it has to be filed as one of those.",
+      "It does not run a list that is not filed as one of two things: promotional, or a service message to your own customers.",
     ],
   },
   {
@@ -215,7 +217,7 @@ const SOLUTIONS: readonly Solution[] = [
       // apps/api/crm/columns.py — one registry, shared by the table and the CSV export.
       "The answers land in the columns you chose, so the list is sortable and filterable.",
       // apps/api/crm/performance.py:42,46.
-      "You can read the whole thing back as a funnel — calls, the ones that became a conversation, and the ones that moved past new.",
+      "You can read the whole thing back in steps — calls, the ones that became a conversation, and the ones that moved past new.",
     ],
     yours: [
       "The questions that decide whether somebody is worth your team's time.",
@@ -239,14 +241,14 @@ const SOLUTIONS: readonly Solution[] = [
     does: [
       // apps/api/worker/engine_actions.py -> apps/api/callbacks/service.py. Needs
       // nothing connected.
-      "The agent can book a callback during the call — “ring me Tuesday at four” — and the dispatch tick rings them at that time. This needs nothing connected.",
+      "The agent can book a callback during the call — “ring me Tuesday at four” — and it rings them at that time. This needs nothing connected.",
       // apps/api/actions/models.py:53 ACTION_KINDS includes "calendar";
       // apps/api/actions/calendar.py builds the freebusy + insert requests, gated by
       // calendar_configured() at :52.
       "It can check your calendar and put the appointment straight into it, once your Google account is connected.",
       // apps/api/callbacks/service.py — GRACE settles a callback rather than retrying
       // for ever.
-      "A callback that cannot be placed settles with a visible reason instead of retrying quietly.",
+      "A callback that cannot be placed is closed with a reason you can read, instead of being tried again quietly.",
     ],
     yours: [
       "Which calendar, and the Google account it lives in.",
@@ -266,7 +268,7 @@ const SOLUTIONS: readonly Solution[] = [
     id: "delivery",
     figure: <DeliveryMock />,
     figureLabel:
-      "Illustration of a signed webhook endpoint, a Google Sheet connection and the delivery log.",
+      "Illustration of the web address leads are sent to, a Google Sheet connection and the log of what was sent.",
     kicker: "Your own tools",
     title: "Your leads don’t get trapped inside WHYB Voice",
     lede:
@@ -275,7 +277,7 @@ const SOLUTIONS: readonly Solution[] = [
     does: [
       // apps/api/integrations/service.py:176 SIGNATURE_HEADER, :250 sign_payload —
       // HMAC-SHA256 over `{timestamp}.{body}`.
-      "Push each lead to your own CRM over a signed webhook, so your system can prove the request came from us.",
+      "Send each lead to your own CRM as it arrives, signed so your system can prove it came from us.",
       // apps/workers/sheets_sync.py + apps/workers/google_sheets.py (D-23).
       "Or send them into a Google Sheet, once your Google account is connected.",
       // apps/api/crm/routes.py:1017 media_type="text/csv"; columns resolved by the same
@@ -284,7 +286,7 @@ const SOLUTIONS: readonly Solution[] = [
       "Every delivery is logged and failures are retried.",
     ],
     yours: [
-      "The endpoint, and the secret we sign with.",
+      "The web address we send to, and the secret key that proves it is us.",
       "Which columns leave the building — downloading the whole contact list is its own permission and writes an audit entry naming who took it.",
     ],
     never: [
@@ -303,13 +305,13 @@ const SOLUTIONS: readonly Solution[] = [
     does: [
       // T0 and nothing else (docs/TRD.md:948) — the approved facts are compiled into the
       // agent's own prompt at publish time (apps/api/agents/t0.py).
-      "Your prices, timings and the questions you get asked every day are built INTO the agent before it takes a call, so the answer comes back straight away.",
+      "Your prices, timings and the questions you get asked every day are built into the agent before it takes a call, so the answer comes back straight away.",
       // D-658: what the account's own people add is approved on submission and published by
       // a worker (`kb/curation.goes_live_without_review`, `workers/kb_ingest.publish_kb_source`).
       "What you or your staff add goes to the agent once it has been read. There is no approval step to wait for.",
       // apps/api/agents/service.py:1193 publish_agent; compose_engine_prompt appends the
       // truthful-answer promise above the client's script (hard rule 5).
-      "Publishing is the moment a change reaches live calls, and the truthful answers about being an AI and about recording are appended above your script every single time.",
+      "A change to the script or the questions reaches live calls when you publish it, and the truthful answers about being an AI and about recording are appended above your script every single time.",
     ],
     yours: [
       "The facts themselves, in your words.",
@@ -342,13 +344,13 @@ function SolutionSection({
   return (
     <section
       id={solution.id}
-      className={"scroll-mt-20 border-t border-line " + (index % 2 === 1 ? "bg-surface" : "")}
+      className={"scroll-mt-28 border-t border-line " + (index % 2 === 1 ? "bg-surface" : "")}
     >
       <div className={`${SHELL} ${HOME.chapter}`}>
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
           <Reveal>
             <Eyebrow>{solution.kicker}</Eyebrow>
-            <h2 className="mt-5 max-w-3xl text-[1.875rem] leading-[1.12] font-semibold tracking-tight text-balance text-ink sm:text-[2.5rem] sm:leading-[1.08]">
+            <h2 className={`mt-5 ${SECTION_TITLE}`}>
               {solution.title}
             </h2>
             <p className="mt-5 max-w-xl text-lg text-pretty text-ink-muted sm:text-xl">
@@ -381,14 +383,15 @@ function SolutionSection({
 
         <div className="mt-10 grid gap-4 sm:mt-12 md:grid-cols-2">
           <div className={CARD}>
-            <h3 className="text-base font-semibold text-ink">What you set up</h3>
-            <ul className="mt-3 space-y-2.5">
-              {solution.yours.map((line) => (
-                <li key={line} className="text-[15px] text-pretty text-ink-muted">
-                  {line}
-                </li>
-              ))}
-            </ul>
+            <PhoneFold title="What you set up">
+              <ul className="mt-3 space-y-2.5">
+                {solution.yours.map((line) => (
+                  <li key={line} className="text-[15px] text-pretty text-ink-muted">
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </PhoneFold>
           </div>
           <div className={CARD}>
             <h3 className="text-base font-semibold text-ink">What it does not do</h3>
@@ -413,23 +416,16 @@ function SolutionSection({
 export default function SolutionsPage() {
   return (
     <MarketingPage>
-      <PageIntro
-        eyebrow="Solutions"
-        title="One AI receptionist. Six jobs off your team’s plate."
+      <PageHero
+        label="Solutions"
+        title="One AI receptionist, six jobs off your team’s plate"
         lede="Each of these is a piece of phone work your staff is doing today: what it does, what you set up, and what it deliberately does not do."
-      >
-        <nav aria-label="On this page" className="mt-8">
-          <ul className="flex flex-wrap gap-2">
-            {SOLUTIONS.map((solution) => (
-              <li key={solution.id}>
-                <Link href={`#${solution.id}`} className={PILL_LINK}>
-                  {solution.kicker}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </PageIntro>
+        nav={
+          <JumpLinks
+            links={SOLUTIONS.map((solution) => ({ href: `#${solution.id}`, label: solution.kicker }))}
+          />
+        }
+      />
 
       {SOLUTIONS.map((solution, index) => (
         <SolutionSection key={solution.id} solution={solution} index={index} />
@@ -437,20 +433,20 @@ export default function SolutionsPage() {
 
       <section className="border-t border-line">
         <div className={`${SHELL} ${HOME.chapter}`}>
-          <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
+          <h2 className={SECTION_TITLE}>
             The goal is not to automate your business
           </h2>
-          <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
+          <p className={SECTION_LEDE}>
             It is to automate the first layer of a call — the picking up, the
             asking, the writing down, the chasing. The conversation where
             somebody decides is still your salesperson&apos;s.
           </p>
-          <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
+          <p className={SECTION_LEDE}>
             See{" "}
             <Link href="/why-whyb-voice" className={INLINE_LINK}>
               why WHYB Voice
             </Link>{" "}
-            for the part a headcount comparison cannot price, or{" "}
+            for the part a cost comparison cannot price, or{" "}
             <Link href="/roi" className={INLINE_LINK}>
               run the numbers
             </Link>{" "}
@@ -459,7 +455,10 @@ export default function SolutionsPage() {
         </div>
       </section>
 
-      <ClosingCta line="Your next customer could already be trying to reach you" />
+      <ClosingCta
+        line="Your next customer could already be trying to reach you"
+        body="Start with one job, such as answering when nobody is free. The others can be added to the same account later."
+      />
     </MarketingPage>
   );
 }

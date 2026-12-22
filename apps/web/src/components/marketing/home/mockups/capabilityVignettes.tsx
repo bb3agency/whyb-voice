@@ -13,7 +13,7 @@ import { StatusPill, Tag } from "./kit";
 function Line({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
-      className={`flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] shadow-card ${className}`}
+      className={`flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] ${className}`}
     >
       {children}
     </span>
@@ -35,14 +35,14 @@ export function AnsweringVignette() {
     <span className="flex flex-col gap-1.5">
       {calls.map(({ time, summary, ...rest }, i) => (
         <Line key={time} className={`mk-rise mk-s${i + 1} ${"late" in rest ? "ring-1 ring-brand/30" : ""}`}>
-          <span className="w-16 shrink-0 font-mono text-[11px] font-semibold text-ink">{time}</span>
+          <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-ink">{time}</span>
           <span className="min-w-0 flex-1 break-words text-ink">{summary}</span>
           <span className="hidden shrink-0 lg:block">
-            <Tag tone="emerald">completed</Tag>
+            <Tag tone="emerald">Answered</Tag>
           </span>
         </Line>
       ))}
-      <span className="mt-1 text-[11px] text-ink-muted">Captured after hours, counted on your dashboard</span>
+      <span className="mt-1 text-[12px] text-ink-muted">Captured after hours, counted on your dashboard</span>
     </span>
   );
 }
@@ -56,16 +56,16 @@ export function FollowUpVignette() {
     <span className="flex flex-col gap-1.5">
       <Line>
         <span className="min-w-0 flex-1 break-words font-semibold text-ink">Sneha Rao</span>
-        <span className="text-[11px] text-ink-muted">Website form</span>
+        <span className="text-[12px] text-ink-muted">Website form</span>
       </Line>
       <span className="ml-4 flex flex-col gap-1.5 border-l border-dashed border-ink/20 pl-3">
         <span className="mk-rise mk-s1 flex items-center justify-between gap-2 text-[12px]">
           <span className="text-ink-muted">First call</span>
-          <Tag tone="amber">no answer</Tag>
+          <Tag tone="amber">No answer</Tag>
         </span>
         <span className="mk-rise mk-s2 flex items-center justify-between gap-2 text-[12px]">
           <span className="text-ink-muted">Retry</span>
-          <Tag tone="emerald">connected</Tag>
+          <Tag tone="emerald">Spoke to the agent</Tag>
         </span>
       </span>
     </span>
@@ -84,18 +84,18 @@ export function QualificationVignette() {
       <Line className="mk-rise mk-s1">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="break-words font-semibold text-ink">Ravi Kumar</span>
-          <span className="break-words text-[11px] text-ink-muted">Wants to order now</span>
+          <span className="break-words text-[12px] text-ink-muted">Wants to order now</span>
         </span>
         <StatusPill status="hot" />
       </Line>
       <Line className="mk-rise mk-s2">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="break-words font-semibold text-ink">Sneha Rao</span>
-          <span className="break-words text-[11px] text-ink-muted">Comparing prices</span>
+          <span className="break-words text-[12px] text-ink-muted">Comparing prices</span>
         </span>
         <StatusPill status="interested" />
       </Line>
-      <span className="mk-rise mk-s3 flex items-center gap-2 px-1 text-[11px] text-ink-muted">
+      <span className="mk-rise mk-s3 flex items-center gap-2 px-1 text-[12px] text-ink-muted">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-chart-warn" />
         Hot-lead alert sent by WhatsApp
       </span>
@@ -110,14 +110,14 @@ export function AppointmentsVignette() {
       <Line className="mk-rise mk-s1">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="break-words font-semibold text-ink">Sat, 10:00 AM</span>
-          <span className="break-words text-[11px] text-ink-muted">Demo class · Kavya Reddy</span>
+          <span className="break-words text-[12px] text-ink-muted">Demo class · Kavya Reddy</span>
         </span>
         <Tag tone="emerald">Booked</Tag>
       </Line>
       <Line className="mk-rise mk-s2">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="break-words font-semibold text-ink">Tomorrow, 11:00 AM</span>
-          <span className="break-words text-[11px] text-ink-muted">Call-back · Manoj Kumar</span>
+          <span className="break-words text-[12px] text-ink-muted">Call-back · Manoj Kumar</span>
         </span>
         <Tag tone="amber">Call-back</Tag>
       </Line>
@@ -126,14 +126,14 @@ export function AppointmentsVignette() {
 }
 
 /**
- * Your own tools — the integrations "Delivery log", with its real states (`delivered`,
- * `failed`, from `integrations/DeliveryLog.tsx`) and a failure that was retried.
+ * Your own tools — the integrations "Delivery log", with its real states ("Arrived",
+ * "Did not arrive", from `integrations/DeliveryLog.tsx`) and a failure that was retried.
  */
 export function ToolsVignette() {
   const rows = [
-    { to: "Google Sheet", lead: "Kavya Reddy", status: "delivered" },
-    { to: "Your CRM", lead: "Ravi Kumar", status: "failed" },
-    { to: "Your CRM", lead: "Ravi Kumar · retried", status: "delivered" },
+    { to: "Google Sheet", lead: "Kavya Reddy", status: "Arrived" },
+    { to: "Your CRM", lead: "Ravi Kumar", status: "Did not arrive" },
+    { to: "Your CRM", lead: "Ravi Kumar · retried", status: "Arrived" },
   ] as const;
   return (
     <span className="flex flex-col gap-1.5">
@@ -141,9 +141,9 @@ export function ToolsVignette() {
         <Line key={lead} className={`mk-rise mk-s${i + 1}`}>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="break-words font-semibold text-ink">{to}</span>
-            <span className="break-words text-[11px] text-ink-muted">{lead}</span>
+            <span className="break-words text-[12px] text-ink-muted">{lead}</span>
           </span>
-          <Tag tone={status === "delivered" ? "emerald" : "amber"}>{status}</Tag>
+          <Tag tone={status === "Arrived" ? "emerald" : "amber"}>{status}</Tag>
         </Line>
       ))}
     </span>
@@ -151,7 +151,7 @@ export function ToolsVignette() {
 }
 
 /**
- * Your answers — facts on the knowledge screen, live on the agent ("Live",
+ * Your answers — facts on the knowledge screen, live on the agent ("In use",
  * `knowledge/WhatItKnows.tsx`). There is no review state to show for what the business
  * adds (D-658).
  */
@@ -163,14 +163,14 @@ export function AnswersVignette() {
           <span className="font-semibold text-ink">Are you open on Sundays?</span>
           <span className="text-ink-muted">Sundays 10 AM to 2 PM.</span>
         </span>
-        <Tag tone="emerald">Live</Tag>
+        <Tag tone="emerald">In use</Tag>
       </Line>
       <Line className="mk-rise mk-s2 items-start">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-semibold text-ink">Do you fit the AC as well?</span>
           <span className="text-ink-muted">Yes — delivery and fitting within two days.</span>
         </span>
-        <Tag tone="emerald">Live</Tag>
+        <Tag tone="emerald">In use</Tag>
       </Line>
     </span>
   );

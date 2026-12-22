@@ -35,11 +35,14 @@ export function Turn({
   who,
   te,
   en,
+  marked = false,
   className = "",
 }: {
   who: "Agent" | "Caller";
   te: string;
   en: string;
+  /** Outlines the bubble, where the page is talking about this one line. */
+  marked?: boolean;
   className?: string;
 }) {
   const agent = who === "Agent";
@@ -48,15 +51,15 @@ export function Turn({
       <span
         className={`flex max-w-[88%] flex-col gap-0.5 rounded-xl px-3 py-2 ${
           agent ? "rounded-bl-sm bg-brand-soft dark:bg-brand-strong/20" : "rounded-br-sm bg-surface-muted"
-        }`}
+        } ${marked ? "ring-2 ring-brand/40" : ""}`}
       >
-        <span className={`text-[11px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
+        <span className={`text-[12px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
           {who}
         </span>
         <span lang="te" className="text-[13px] leading-snug text-ink">
           {te}
         </span>
-        <span className="text-[11px] leading-snug text-ink-muted">{en}</span>
+        <span className="text-[12px] leading-snug text-ink-muted">{en}</span>
       </span>
     </span>
   );
@@ -65,7 +68,7 @@ export function Turn({
 /** The call as it happens: who is ringing, in what language, and the first exchange. */
 export function CallCard({ className = "", turns = 2 }: { className?: string; turns?: number }) {
   return (
-    <Panel elevation="overlay" className={`p-4 ${className}`}>
+    <Panel className={`p-4 ${className}`}>
       <span className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2">
           <span className="relative flex h-2 w-2">
@@ -73,7 +76,7 @@ export function CallCard({ className = "", turns = 2 }: { className?: string; tu
             <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-bright" />
           </span>
           <span className="text-[12px] font-semibold text-ink">Live call</span>
-          <span className="text-[11px] text-ink-muted">inbound</span>
+          <span className="text-[12px] text-ink-muted">Incoming</span>
         </span>
         <Chip tone="brand">Telugu</Chip>
       </span>
@@ -81,7 +84,7 @@ export function CallCard({ className = "", turns = 2 }: { className?: string; tu
       <span className="mt-3 flex items-center gap-3">
         <span className="flex min-w-0 flex-1 flex-col">
           <MaskedPhone />
-          <span className="break-words text-[12px] font-medium text-ink">{SAMPLE_BUSINESS} · Front desk</span>
+          <span className="break-words text-[12px] font-emphasis text-ink">{SAMPLE_BUSINESS} · Front desk</span>
         </span>
         <span className="font-mono text-[12px] font-semibold text-ink-muted">01:12</span>
       </span>
@@ -109,7 +112,7 @@ export function LeadCapturedCard({ className = "" }: { className?: string }) {
     ["Demo booked", "Yes"],
   ] as const;
   return (
-    <Panel elevation="overlay" className={`p-4 ${className}`}>
+    <Panel className={`p-4 ${className}`}>
       <span className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
           <span className="h-2 w-2 rounded-full bg-brand" />
@@ -120,14 +123,14 @@ export function LeadCapturedCard({ className = "" }: { className?: string }) {
       <span className="mt-3 flex flex-col divide-y divide-line rounded-lg border border-line">
         {fields.map(([label, value]) => (
           <span key={label} className="flex items-center justify-between gap-4 px-3 py-1.5">
-            <span className="text-[11px] text-ink-muted">{label}</span>
+            <span className="text-[12px] text-ink-muted">{label}</span>
             <span className="break-words text-[12px] font-semibold text-ink">{value}</span>
           </span>
         ))}
       </span>
       <span className="mt-3 flex flex-wrap items-center gap-2">
         <Tag tone="emerald">Demo class booked</Tag>
-        <Tag>inbound call · 2:14</Tag>
+        <Tag>Incoming · 2:14</Tag>
       </span>
     </Panel>
   );
@@ -148,12 +151,12 @@ export type SampleLead = {
 };
 
 export const SAMPLE_LEADS: readonly SampleLead[] = [
-  { name: "Kavya Reddy", status: "new", course: "EAMCET long-term", year: "Inter 2nd year", source: "inbound call", when: "just now" },
-  { name: "Sai Charan", status: "hot", course: "NEET repeater", year: "Class 12", source: "inbound call", when: "12 min ago" },
-  { name: "Harshitha K", status: "interested", course: "Class 10 foundation", year: "Class 9", source: "campaign", when: "1 hr ago" },
-  { name: "Manoj Kumar", status: "contacted", course: "Weekend maths batch", year: "Class 8", source: "inbound call", when: "3 hr ago" },
-  { name: "Anitha Naidu", status: "won", course: "EAMCET crash course", year: "Inter 2nd year", source: "campaign", when: "Yesterday" },
-  { name: "Imran Shaik", status: "lost", course: "Bank exams", year: "—", source: "inbound call", when: "Yesterday" },
+  { name: "Kavya Reddy", status: "new", course: "EAMCET long-term", year: "Inter 2nd year", source: "Call", when: "just now" },
+  { name: "Sai Charan", status: "hot", course: "NEET repeater", year: "Class 12", source: "Call", when: "12 min ago" },
+  { name: "Harshitha K", status: "interested", course: "Class 10 foundation", year: "Class 9", source: "Campaign", when: "1 hr ago" },
+  { name: "Manoj Kumar", status: "contacted", course: "Weekend maths batch", year: "Class 8", source: "Call", when: "3 hr ago" },
+  { name: "Anitha Naidu", status: "won", course: "EAMCET crash course", year: "Inter 2nd year", source: "Campaign", when: "Yesterday" },
+  { name: "Imran Shaik", status: "lost", course: "Bank exams", year: "—", source: "Call", when: "Yesterday" },
 ];
 
 export function SampleLeadRow({
@@ -169,16 +172,16 @@ export function SampleLeadRow({
     <span
       className={`flex items-center gap-3 px-4 py-2.5 text-[12px] ${highlight ? "bg-brand-soft/60 dark:bg-brand-strong/20" : ""} ${className}`}
     >
-      <span className="flex w-36 shrink-0 items-center gap-2">
+      <span className="flex w-40 shrink-0 items-center gap-2">
         <Avatar name={lead.name} tone={highlight ? "brand" : "base"} className="h-6 w-6" />
         <span className="flex min-w-0 flex-col">
           <span className="break-words font-semibold text-ink">{lead.name}</span>
-          <span className="text-[11px] leading-snug text-ink-muted">
+          <span className="text-[12px] leading-snug whitespace-nowrap text-ink-muted">
             {lead.source} · {lead.when}
           </span>
         </span>
       </span>
-      <span className="w-20 shrink-0">
+      <span className="w-24 shrink-0">
         <StatusPill status={lead.status} />
       </span>
       <span className="min-w-0 flex-1 break-words text-ink">{lead.course}</span>
@@ -190,9 +193,9 @@ export function SampleLeadRow({
 /** The header row matching `SampleLeadRow`'s columns. */
 export function SampleLeadHeader() {
   return (
-    <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
-      <span className="w-36 shrink-0">Name</span>
-      <span className="w-20 shrink-0">Status</span>
+    <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
+      <span className="w-40 shrink-0">Name</span>
+      <span className="w-24 shrink-0">Status</span>
       <span className="min-w-0 flex-1">Course</span>
       <span className="hidden w-28 shrink-0 md:block">Class / year</span>
     </span>

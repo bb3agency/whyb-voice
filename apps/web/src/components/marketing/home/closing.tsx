@@ -1,7 +1,7 @@
 import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { EmailLink } from "@/components/emailLink";
 import { Reveal } from "@/components/marketing/motion";
@@ -15,7 +15,7 @@ import {
   SHELL,
 } from "@/components/marketing/pageShell";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
-import { SIGNUP_CONTACT_EMAIL, SIGNUP_OPEN } from "@/lib/signupConfig";
+import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
 
 /**
  * The closing offer and the two doors. MOVED, NOT REWRITTEN.
@@ -26,13 +26,9 @@ import { SIGNUP_CONTACT_EMAIL, SIGNUP_OPEN } from "@/lib/signupConfig";
  * `apps/api/agents/service.py:1193::publish_agent`), and the campaign launch gate
  * (`apps/api/campaigns/service.py:1199` — a campaign is a draft until a person launches it).
  *
- * The self-serve door (D-34) is told the truth about on the page a stranger reads FIRST:
- * `self_serve_signup_enabled` defaults OFF (R-11's kill switch), so on most deployments the
- * answer is "we open accounts with you" — and rendering "Sign up free" over that is a claim
- * the product cannot keep, dressed as a button. While the door is closed, "How to get one"
- * is the one deliberate exception to the one-door-one-label rule, because it answers the
- * question its own card heading asks; once signup is open the card offers the door under
- * its one name, `CTA_LABEL`. `publicLanding.test.tsx` pins both.
+ * Whether an account can be opened online is a live setting (D-34, R-11's kill switch) that
+ * only `/signup` reads, so the card says where the answer is and promises neither: a sentence
+ * fixed at build time once said the opposite of the button beside it.
  *
  * This is NOT a `Chapter`: it is the page's sign-off rather than another subject, it has no
  * eyebrow and no band heading, and giving it a ranked `<h2>` would have put a fourth
@@ -79,7 +75,6 @@ export function Closing({ devSlug }: { devSlug?: string }) {
             {SIGNUP_CONTACT_EMAIL && (
               <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={CTA_SECONDARY}>
                 Write to us
-                <ArrowUpRight aria-hidden className="h-4 w-4" />
               </a>
             )}
           </div>
@@ -89,11 +84,7 @@ export function Closing({ devSlug }: { devSlug?: string }) {
           <Reveal as="section" className={`${CARD} sm:p-8`}>
             <h2 className="text-xl font-semibold text-ink sm:text-2xl">Already a client</h2>
             <p className="mt-3 text-base text-pretty text-ink-muted sm:text-lg">
-              Your business is at{" "}
-              <code className="rounded bg-black/5 px-1 font-mono text-[13px] text-ink dark:bg-white/10">
-                /c/your-slug
-              </code>{" "}
-              — the URL we gave you.
+              Sign in with your email or phone.
             </p>
             <Link
               href={CLIENT_SIGN_IN_PATH}
@@ -117,22 +108,21 @@ export function Closing({ devSlug }: { devSlug?: string }) {
 
           <Reveal as="section" delay={0.06} className={`${CARD} sm:p-8`}>
             <h2 className="text-xl font-semibold text-ink sm:text-2xl">
-              {SIGNUP_OPEN ? "New here" : "Not a client yet"}
+              New here
             </h2>
             <p className="mt-3 text-base text-pretty text-ink-muted sm:text-lg">
-              {SIGNUP_OPEN
-                ? "Set up your first agent. Nothing calls anyone until you say so."
-                : "WHYB Voice does not open accounts online. Every business is set up by hand with you."}
+              The next page says how to get an account today. Nothing calls anyone until you say
+              so.
             </p>
             <AppHostLink
               href="/signup"
               className="press mt-5 inline-flex items-center gap-2 rounded-lg border border-line px-5 py-2.5 text-base font-semibold text-ink hover:border-brand/50 hover:bg-brand-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
-              {SIGNUP_OPEN ? CTA_LABEL : "How to get one"}
+              {CTA_LABEL}
               <ArrowRight aria-hidden className="h-4 w-4" />
             </AppHostLink>
             {/* Only when there is an address to give. An invented one bounces. */}
-            {!SIGNUP_OPEN && SIGNUP_CONTACT_EMAIL && (
+            {SIGNUP_CONTACT_EMAIL && (
               <p className="mt-4 text-base text-ink-muted">
                 Or write to{" "}
                 <EmailLink

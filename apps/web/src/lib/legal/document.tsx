@@ -138,7 +138,7 @@ const REFLOW_BELOW_MD = {
   row: "max-md:block max-md:py-2 max-md:first:border-t",
   cell:
     "px-3 py-3 max-md:block max-md:px-0 max-md:py-1.5 max-md:first:pt-2 max-md:first:text-base " +
-    "max-md:before:mb-0.5 max-md:before:block max-md:before:text-[13px] max-md:before:font-medium " +
+    "max-md:before:mb-0.5 max-md:before:block max-md:before:text-[13px] max-md:before:font-emphasis " +
     "max-md:before:text-ink-faint max-md:before:content-[attr(data-label)] max-md:first:before:hidden",
 } as const;
 
@@ -149,7 +149,7 @@ const REFLOW_ALWAYS = {
   row: "block py-3 first:border-t sm:grid sm:grid-cols-2 sm:gap-x-8 sm:py-4",
   cell:
     "block py-1.5 first:pt-2 first:text-base sm:first:col-span-2 sm:first:text-[17px] " +
-    "before:mb-0.5 before:block before:text-[13px] before:font-medium before:text-ink-faint " +
+    "before:mb-0.5 before:block before:text-[13px] before:font-emphasis before:text-ink-faint " +
     "before:content-[attr(data-label)] first:before:hidden",
 } as const;
 
@@ -230,7 +230,7 @@ function Block({ block }: { block: LegalBlock }) {
             {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- the reflow removes it */}
             <tbody role="rowgroup" className={reflow.body}>
               {block.rows.map((row) => (
-                <tr key={row.join("|").slice(0, 80)} role="row" className={`border-b border-line align-top ${reflow.row}`}>
+                <tr key={row.join("|").slice(0, 80)} role="row" className={`border-b border-line align-top print:break-inside-avoid ${reflow.row}`}>
                   {row.map((cell, index) => (
                     <td
                       key={`${index}-${cell.slice(0, 40)}`}
@@ -239,7 +239,7 @@ function Block({ block }: { block: LegalBlock }) {
                       // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role
                       role="cell"
                       data-label={block.columns[index]}
-                      className={`leading-6 text-ink-muted first:font-medium first:text-ink print:text-black ${reflow.cell}`}
+                      className={`leading-6 text-ink-muted first:font-emphasis first:text-ink print:text-black ${reflow.cell}`}
                     >
                       <Prose text={cell} />
                     </td>
@@ -257,7 +257,7 @@ function Block({ block }: { block: LegalBlock }) {
       return (
         <aside
           className={
-            `mt-6 rounded-xl border p-5 sm:p-6 print:border-black/40 ${PROSE_MEASURE} ` +
+            `mt-6 rounded-xl border p-5 sm:p-6 print:break-inside-avoid print:border-black/40 ${PROSE_MEASURE} ` +
             (warning
               ? "border-warn-line bg-warn-soft"
               : "border-success-line bg-brand-soft")
@@ -296,7 +296,8 @@ function Block({ block }: { block: LegalBlock }) {
 }
 
 /**
- * A section, its subsections, and a copy-link control beside each heading.
+ * A section, its subsections, and a copy-link control beside each heading. The size of a
+ * heading is on its row, so the control can centre itself on the heading's first line.
  *
  * `scroll-mt-*` sits on the element that carries the `id`, because that is the element a
  * fragment scrolls to, and it has to clear the sticky site header.
@@ -307,10 +308,10 @@ function Section({ section }: { section: LegalSection }) {
       aria-labelledby={section.id}
       className="mt-12 border-t border-line pt-10 first:mt-0 first:border-t-0 first:pt-0 sm:mt-14"
     >
-      <div className="group/heading flex items-start gap-2">
+      <div className="group/heading flex items-start gap-2 text-[1.375rem] leading-snug sm:text-[1.625rem]">
         <h2
           id={section.id}
-          className="scroll-mt-24 text-[1.375rem] leading-snug font-semibold tracking-tight text-balance text-ink sm:text-[1.625rem] print:break-after-avoid"
+          className="scroll-mt-24 font-semibold tracking-tight text-balance text-ink print:break-after-avoid"
         >
           {section.heading}
         </h2>
@@ -321,8 +322,8 @@ function Section({ section }: { section: LegalSection }) {
       ))}
       {(section.subsections ?? []).map((sub) => (
         <div key={sub.id} id={sub.id} className="mt-9 scroll-mt-24">
-          <div className="group/heading flex items-start gap-2">
-            <h3 className="text-lg leading-snug font-semibold text-balance text-ink sm:text-xl print:break-after-avoid">
+          <div className="group/heading flex items-start gap-2 text-lg leading-snug sm:text-xl">
+            <h3 className="font-semibold text-balance text-ink print:break-after-avoid">
               {sub.heading}
             </h3>
             <CopyLinkButton id={sub.id} heading={sub.heading} />
@@ -354,7 +355,7 @@ function TableOfContents({ doc }: { doc: LegalDocument }) {
           <li key={section.id} data-toc-section className="group/toc">
             <a
               href={`#${section.id}`}
-              className="-ml-px inline-block border-l-2 border-transparent py-1 pr-1 pl-3.5 leading-snug text-ink-muted transition-colors duration-(--duration-fast) ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong group-data-active/toc:text-ink aria-[current=location]:border-brand-strong aria-[current=location]:font-medium aria-[current=location]:text-ink touch:py-2"
+              className="-ml-px inline-block border-l-2 border-transparent py-1 pr-1 pl-3.5 leading-snug text-ink-muted transition-colors duration-(--duration-fast) ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong group-data-active/toc:text-ink aria-[current=location]:border-brand-strong aria-[current=location]:font-emphasis aria-[current=location]:text-ink touch:py-2"
             >
               {section.heading}
             </a>
@@ -414,7 +415,7 @@ export function PendingReviewBanner() {
 }
 
 /** A masthead label: sentence case and small, not a tracked capital eyebrow. */
-const META_TERM = "text-sm font-medium text-ink-faint";
+const META_TERM = "text-sm font-emphasis text-ink-faint";
 
 /**
  * Hides the shared site header and footer when printing, from inside this page.
@@ -483,7 +484,7 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
                 </div>
                 <div>
                   <dt className={META_TERM}>In force from</dt>
-                  <dd className="mt-1 text-base leading-7 font-medium whitespace-nowrap text-ink">
+                  <dd className="mt-1 text-base leading-7 font-emphasis whitespace-nowrap text-ink">
                     {/* The shell's own placeholder — declared in CHROME_TOKENS so the audit
                         in tests/legal.test.tsx counts it as used rather than as a dead entry. */}
                     <Prose text={CHROME_TOKENS.join(" ")} />

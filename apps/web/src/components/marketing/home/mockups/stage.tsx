@@ -57,7 +57,15 @@ export function MockStage({
       { threshold: [0, 0.2] },
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    // Printed before it was scrolled to, a waiting mockup would be an empty box on paper.
+    const show = () => {
+      if (el.dataset.stage === "pending") delete el.dataset.stage;
+    };
+    window.addEventListener("beforeprint", show);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("beforeprint", show);
+    };
   }, [reduced]);
 
   return (

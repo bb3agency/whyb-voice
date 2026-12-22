@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 
 import { Providers } from "@/app/providers";
-import { MarketingPage } from "@/components/marketing/pageShell";
+import { MarketingPage, SHELL } from "@/components/marketing/pageShell";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
-import { StatusScreen } from "./StatusScreen";
+import { StatusScreen, StatusSummary } from "./StatusScreen";
 
 /**
  * The public status page; status.whybvoice.com redirects here. It reads one unauthenticated
@@ -24,7 +25,10 @@ export default function StatusPage() {
     <MarketingPage>
       {/* StatusScreen reads through React Query; the marketing shell mounts no client. */}
       <Providers>
-        <StatusScreen />
+        <PageHero title="Service status" lede={<StatusSummary />} actions={false} />
+        <div className={`${SHELL} py-10 sm:py-16`}>
+          <StatusScreen />
+        </div>
       </Providers>
     </MarketingPage>
   );

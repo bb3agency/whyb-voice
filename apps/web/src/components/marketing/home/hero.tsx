@@ -65,7 +65,7 @@ export function Hero() {
       <div className={`${SHELL} relative pt-10 pb-16 sm:pt-16 sm:pb-24 lg:pt-20`}>
         <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
           <p
-            className="mk-hero-in mk-h1 text-sm font-medium text-ink-muted"
+            className="mk-hero-in mk-h1 text-sm font-emphasis text-ink-muted"
           >
             Telugu-first · Hindi · English
           </p>
@@ -107,7 +107,7 @@ export function Hero() {
             className="mk-hero-in mk-h6 mt-8 flex flex-col items-start gap-y-3 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6"
           >
             {HERO_CLAIMS.map((claim) => (
-              <li key={claim} className="flex items-center gap-2 text-base font-medium text-ink-muted">
+              <li key={claim} className="flex items-center gap-2 text-base font-emphasis text-ink-muted">
                 <Check aria-hidden className="h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright" strokeWidth={2.5} />
                 {claim}
               </li>

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Providers } from "@/app/providers";
-import { StatusScreen } from "@/app/status/StatusScreen";
+import { StatusScreen, StatusSummary } from "@/app/status/StatusScreen";
 
 import { problem, stubApi } from "./harness";
 
@@ -18,6 +18,7 @@ async function mount(): Promise<void> {
   await act(async () => {
     render(
       <Providers>
+        <StatusSummary />
         <StatusScreen />
       </Providers>,
     );
@@ -38,6 +39,27 @@ describe("the public status page when the read fails", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Everything is working normally.")).toBeTruthy();
     expect(calls.filter((c) => c.url.includes("/v1/public/status")).length).toBe(2);
+  });
+
+  it("says so after the first failed try, while it goes on trying", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let fail = true;
+      stubApi({
+        [STATUS]: () => (fail ? problem(503, { title: "Unavailable", retryable: true }) : ALL_WELL),
+      });
+      await mount();
+      expect(await screen.findByText("We could not load the current status.")).toBeTruthy();
+      expect(screen.queryByText("Everything is working normally.")).toBeNull();
+
+      fail = false;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(await screen.findByText("Everything is working normally.")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not go on calling the last answer \"right now\" when the minute's re-read fails", async () => {

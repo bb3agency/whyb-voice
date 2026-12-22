@@ -1,7 +1,7 @@
 import { ArrowRight, Check, Pause, Play } from "lucide-react";
 
 import { Turn, type CallTurn } from "./callCards";
-import { Avatar, Bar, Chip, MaskedPhone, Panel, StatusPill, Tag, Waveform, Window } from "./kit";
+import { Avatar, Chip, DrawnButton, MaskedPhone, Panel, StatusPill, Tag, Waveform, Window } from "./kit";
 import { founderLine } from "@/lib/founderLines";
 
 /**
@@ -71,10 +71,9 @@ export function CallDetailMock() {
     >
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 sm:px-5">
         <MaskedPhone className="text-[13px] font-semibold text-ink" />
-        <Tag tone="emerald">completed</Tag>
-        <Tag tone="brand">Resolved</Tag>
-        <span className="w-full text-[11px] text-ink-muted sm:ml-auto sm:w-auto">
-          Today, 10:42 AM · 2:14 · Front desk · inbound · positive
+        <Tag tone="brand">Answered</Tag>
+        <span className="w-full text-[12px] text-ink-muted sm:ml-auto sm:w-auto">
+          Today, 10:42 AM · 2:14 · Front desk · Incoming
         </span>
       </span>
       <span className="flex flex-col md:flex-row">
@@ -86,18 +85,18 @@ export function CallDetailMock() {
         </span>
         <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 sm:p-5 md:w-80 md:border-t-0 md:border-l">
           <span className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[11px] font-semibold text-ink-muted">Summary</span>
+            <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
             <span className="text-[12px] leading-snug text-ink">
               Priya asked whether the clinic does root canals and what it costs. The agent
               explained it depends on the tooth and booked a check-up for Tuesday evening.
             </span>
-            <span className="flex items-center gap-1 text-[11px] font-semibold text-brand-strong dark:text-brand-bright">
+            <span className="flex items-center gap-1 text-[12px] font-semibold text-brand-strong dark:text-brand-bright">
               View the lead this call created
               <ArrowRight className="h-3 w-3" />
             </span>
           </span>
           <span className="flex flex-col rounded-lg border border-line bg-surface">
-            <span className="border-b border-line px-3 py-2 text-[11px] font-semibold text-ink-muted">
+            <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
               Captured details
             </span>
             {captured.map(([label, value]) => (
@@ -108,12 +107,12 @@ export function CallDetailMock() {
             ))}
           </span>
           <span className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[11px] font-semibold text-ink-muted">Key points in this call</span>
+            <span className="text-[12px] font-semibold text-ink-muted">Key points in this call</span>
             {moments.map(({ at, label, ai }) => (
               <span key={at} className="flex items-center gap-2 text-[12px]">
-                <span className="w-10 shrink-0 font-mono text-[11px] text-brand-strong dark:text-brand-bright">{at}</span>
+                <span className="w-10 shrink-0 font-mono text-[12px] text-brand-strong dark:text-brand-bright">{at}</span>
                 <span className="min-w-0 flex-1 text-ink">{label}</span>
-                {ai && <span className="shrink-0 text-[10px] text-ink-faint">Suggested</span>}
+                {ai && <span className="shrink-0 text-[12px] text-ink-faint">Suggested</span>}
               </span>
             ))}
           </span>
@@ -165,7 +164,7 @@ export function AnsweredMini() {
           />
         ))}
       </span>
-      <span className="flex justify-between font-mono text-[10px] text-ink-muted">
+      <span className="flex justify-between font-mono text-[12px] text-ink-muted">
         <span>12 AM</span>
         <span>6 AM</span>
         <span>12 PM</span>
@@ -174,11 +173,11 @@ export function AnsweredMini() {
       </span>
       <span className="mk-rise mk-s2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
         <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
-          <span className="text-[11px] text-ink-muted">Calls today</span>
+          <span className="text-[12px] text-ink-muted">Calls today</span>
           <span className="text-lg leading-tight font-semibold text-ink tabular-nums">14</span>
         </span>
         <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
-          <span className="text-[11px] text-ink-muted">Captured after hours</span>
+          <span className="text-[12px] text-ink-muted">Captured after hours</span>
           <span className="text-lg leading-tight font-semibold text-ink tabular-nums">5</span>
         </span>
       </span>
@@ -194,19 +193,19 @@ export function AnsweredMini() {
 export function FollowUpMini() {
   return (
     <span className="flex flex-col items-stretch gap-2 min-[420px]:flex-row min-[420px]:items-center">
-      <span className="mk-rise mk-s1 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-line bg-surface p-3 shadow-card">
-        <span className="text-[11px] font-semibold text-ink-muted">Website form</span>
+      <span className="mk-rise mk-s1 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-line bg-surface p-3">
+        <span className="text-[12px] font-semibold text-ink-muted">Website form</span>
         <span className="text-[13px] font-semibold text-ink">Sneha Rao</span>
         <span className="break-words text-[12px] text-ink-muted">Class 6 admission for her son</span>
       </span>
       <span className="mk-rise mk-s2 flex shrink-0 items-center justify-center gap-2 min-[420px]:flex-col min-[420px]:gap-1">
-        <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] leading-5 font-semibold text-ink-muted ring-1 ring-line">
-          gap timed
+        <span className="rounded-full bg-surface px-2 py-0.5 text-[12px] leading-5 font-semibold text-ink-muted ring-1 ring-line">
+          Timed
         </span>
         <span className="hidden h-px w-10 border-t border-dashed border-brand/60 min-[420px]:block" />
       </span>
-      <span className="mk-rise mk-s3 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-brand/30 bg-brand-soft/60 dark:bg-brand-strong/20 p-3 shadow-card">
-        <span className="text-[11px] font-semibold text-brand-strong dark:text-brand-bright">First call · outbound</span>
+      <span className="mk-rise mk-s3 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-brand/30 bg-brand-soft/60 dark:bg-brand-strong/20 p-3">
+        <span className="text-[12px] font-semibold text-brand-strong dark:text-brand-bright">First call · outgoing</span>
         <span className="text-[13px] font-semibold text-ink">Call placed</span>
         <span className="flex items-center gap-1.5">
           <StatusPill status="interested" />
@@ -229,14 +228,14 @@ export function QualifiedMini() {
         <span
           key={status}
           className={`mk-rise mk-s${i + 1} flex items-center gap-3 rounded-lg border px-3 py-2.5 ${
-            i === 0 ? "border-chart-warn bg-surface shadow-raised" : "border-line bg-surface/80 shadow-card"
+            i === 0 ? "border-chart-warn bg-surface" : "border-line bg-surface/80"
           }`}
         >
           <Avatar name={name} className="h-7 w-7" tone={i === 0 ? "brand" : "base"} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="break-words text-[12px] font-semibold text-ink">{name}</span>
             {/* Wraps rather than cuts: at 375px the third reason lost its last words. */}
-            <span className="text-[11px] leading-snug text-ink-muted">{reason}</span>
+            <span className="text-[12px] leading-snug text-ink-muted">{reason}</span>
           </span>
           <StatusPill status={status} />
         </span>
@@ -259,8 +258,8 @@ export function RowsMini() {
   ] as const;
   return (
     <span className="flex flex-col gap-2">
-      <span className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-        <span className="flex items-center gap-3 border-b border-line bg-app/70 px-3 py-2 text-[11px] font-semibold text-ink-muted">
+      <span className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
+        <span className="flex items-center gap-3 border-b border-line bg-app/70 px-3 py-2 text-[12px] font-semibold text-ink-muted">
           <span className="w-24 shrink-0">Name</span>
           <span className="min-w-0 flex-1">What they need</span>
           <span className="hidden w-24 shrink-0 min-[420px]:block">Preferred time</span>
@@ -293,22 +292,22 @@ export function RowsMini() {
  */
 export function CampaignBoardMock() {
   const progress = [
-    { label: "connected", n: "152", w: "w-[63%]", tone: "bg-brand" },
-    { label: "no answer", n: "41", w: "w-[17%]", tone: "bg-chart-warn" },
-    { label: "pending", n: "37", w: "w-[15%]", tone: "bg-line" },
-    { label: "dnc blocked", n: "6", w: "w-[3%]", tone: "bg-chart-danger" },
-    { label: "failed", n: "4", w: "w-[2%]", tone: "bg-chart-neutral" },
+    { label: "Spoke to the agent", n: "152", w: "w-[63%]", tone: "bg-brand" },
+    { label: "No answer", n: "41", w: "w-[17%]", tone: "bg-chart-warn" },
+    { label: "Not called yet", n: "37", w: "w-[15%]", tone: "bg-line" },
+    { label: "Do not call", n: "6", w: "w-[3%]", tone: "bg-chart-danger" },
+    { label: "Call failed", n: "4", w: "w-[2%]", tone: "bg-chart-neutral" },
   ] as const;
   const tiles = [
     { label: "Contacts", value: "240", hint: "on this list" },
-    { label: "Connected", value: "152", hint: "calls answered" },
+    { label: "Spoke to the agent", value: "152", hint: "calls answered" },
     { label: "Not called", value: "6", hint: "on the do-not-call list" },
   ] as const;
   return (
     <Window
       title="Campaigns"
       actions={
-        <span className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[11px] leading-5 font-semibold text-ink ring-1 ring-line">
+        <span className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[12px] leading-5 font-semibold text-ink ring-1 ring-line">
           <Pause className="h-3 w-3" />
           Pause
         </span>
@@ -328,16 +327,16 @@ export function CampaignBoardMock() {
               key={label}
               className={`mk-rise mk-s${i + 1} flex flex-col gap-0.5 rounded-lg border border-line bg-surface p-3`}
             >
-              <span className="text-[11px] text-ink-muted">{label}</span>
+              <span className="text-[12px] text-ink-muted">{label}</span>
               <span className="text-xl leading-tight font-semibold text-ink tabular-nums">{value}</span>
-              <span className="break-words text-[11px] text-ink-muted">{hint}</span>
+              <span className="break-words text-[12px] text-ink-muted">{hint}</span>
             </span>
           ))}
         </span>
         <span className="flex flex-col gap-2.5 rounded-lg border border-line p-3">
           <span className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-semibold text-ink">Progress</span>
-            <span className="text-[11px] text-ink-muted">Launched 14 Sep · up to 5 calls at a time</span>
+            <span className="text-[12px] text-ink-muted">Launched 14 Sep · up to 5 calls at a time</span>
           </span>
           <span className="mk-rise mk-s4 flex h-2.5 overflow-hidden rounded-full bg-surface-muted">
             {progress.map(({ label, w, tone }) => (
@@ -346,7 +345,7 @@ export function CampaignBoardMock() {
           </span>
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             {progress.map(({ label, n, tone }) => (
-              <span key={label} className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+              <span key={label} className="flex items-center gap-1.5 text-[12px] text-ink-muted">
                 <span className={`h-2 w-2 rounded-full ${tone}`} />
                 {label}
                 <span className="font-semibold text-ink tabular-nums">{n}</span>
@@ -378,7 +377,7 @@ export function LaunchCheckMock() {
     "List source: People who contacted us",
   ] as const;
   return (
-    <Panel elevation="raised" className="p-4 sm:p-5">
+    <Panel className="p-4 sm:p-5">
       <span className="flex items-center justify-between gap-3">
         <span className="text-[14px] font-semibold text-ink">Before you launch</span>
         <Tag tone="emerald">Everything checks out.</Tag>
@@ -390,7 +389,7 @@ export function LaunchCheckMock() {
             className={`mk-rise mk-s${Math.min(i + 1, 6)} flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2`}
           >
             <Check className="h-3.5 w-3.5 shrink-0 text-brand-strong dark:text-brand-bright" strokeWidth={2.5} />
-            <span className="min-w-0 flex-1 text-[12px] font-medium text-ink">{label}</span>
+            <span className="min-w-0 flex-1 text-[12px] font-emphasis text-ink">{label}</span>
           </span>
         ))}
       </span>
@@ -399,10 +398,10 @@ export function LaunchCheckMock() {
         <span>Anyone already on your do-not-call list is dropped as it starts.</span>
       </span>
       <span className="mt-4 flex justify-end">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-strong px-4 py-1.5 text-[12px] font-semibold text-white shadow-card">
+        <DrawnButton>
           Review this launch
           <ArrowRight className="h-3 w-3" />
-        </span>
+        </DrawnButton>
       </span>
     </Panel>
   );
@@ -412,16 +411,13 @@ export function LaunchCheckMock() {
 
 /**
  * Choosing how the agent sounds — the console's voice cards, grouped "Studio voice"
- * and "Clear voice". Clear voices are Sarvam's on our key; the Clear names here are
- * illustration only, because which voices a client sees is the admin's curated list.
- * Studio names come from our Cartesia key at runtime, so that row's name is a bar rather
- * than an invented one. No rate and no
- * availability is shown: the console's own rate line is served, and the cost section's
+ * and "Clear voice". Every name here is a sample, because which voices a client sees is the
+ * admin's curated list. No rate and no availability is shown: the console's own rate line is served, and the cost section's
  * rate card is the only place this page prices anything.
  */
 export function VoicePickerMock() {
   const groups = [
-    { tier: "Studio voice", voices: [{ name: null, selected: true }] },
+    { tier: "Studio voice", voices: [{ name: "Meera", selected: true }] },
     {
       tier: "Clear voice",
       voices: [
@@ -431,7 +427,7 @@ export function VoicePickerMock() {
     },
   ] as const;
   return (
-    <Panel elevation="raised" className="p-4 sm:p-5">
+    <Panel className="p-4 sm:p-5">
       <span className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold text-ink">Voice</span>
         <Chip tone="brand">Telugu</Chip>
@@ -439,9 +435,9 @@ export function VoicePickerMock() {
       {groups.map(({ tier, voices }) => (
         <span key={tier} className="mt-3 flex flex-col gap-1.5">
           <span className="text-[12px] font-semibold text-ink-muted">{tier}</span>
-          {voices.map(({ name, selected }, i) => (
+          {voices.map(({ name, selected }) => (
             <span
-              key={name ?? i}
+              key={name}
               className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
                 selected ? "border-brand/40 bg-brand-soft/50 dark:bg-brand-strong/20" : "border-line bg-surface"
               }`}
@@ -453,12 +449,8 @@ export function VoicePickerMock() {
               >
                 {selected && <span className="h-2 w-2 rounded-full bg-brand-strong" />}
               </span>
-              {name ? (
-                <span className="w-16 shrink-0 text-[13px] font-semibold text-ink">{name}</span>
-              ) : (
-                <Bar w="w-16" tone="strong" className="shrink-0" />
-              )}
-              <span className="font-mono text-[11px] text-ink-muted">te-IN</span>
+              <span className="w-16 shrink-0 text-[13px] font-semibold text-ink">{name}</span>
+              <span className="text-[12px] text-ink-muted">Telugu</span>
               <Waveform size="sm" bars={12} tone={selected ? "brand" : "muted"} className="ml-auto hidden min-[400px]:flex" />
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink-muted ring-1 ring-line max-[399px]:ml-auto">
                 <Play className="h-2.5 w-2.5 translate-x-px fill-current" />

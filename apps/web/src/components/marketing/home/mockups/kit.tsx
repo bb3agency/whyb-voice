@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StatusPill as ConsoleStatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
+import { stageLabel } from "@/lib/goalStage";
 
 /**
  * THE PARTS EVERY HOMEPAGE MOCKUP IS DRAWN FROM.
@@ -22,25 +23,6 @@ import type { NoticeTone } from "@/components/ui";
  * heading outline.
  */
 
-/** A skeleton line. Width is a Tailwind class so every bar stays on the spacing scale. */
-export function Bar({
-  w = "w-full",
-  tone = "base",
-  className = "",
-}: {
-  w?: string;
-  tone?: "base" | "strong" | "brand" | "faint";
-  className?: string;
-}) {
-  const fill = {
-    base: "bg-ink/10",
-    strong: "bg-ink/20",
-    brand: "bg-brand/35",
-    faint: "bg-ink/[0.06]",
-  }[tone];
-  return <span className={`block h-2 rounded-full ${fill} ${w} ${className}`} />;
-}
-
 /** A person's initials in a soft disc, as the console's own `Avatar` draws them. */
 export function Avatar({
   name,
@@ -59,7 +41,7 @@ export function Avatar({
     .toUpperCase();
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+      className={`flex shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
         tone === "brand" ? "bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright" : "bg-surface-muted text-ink-muted"
       } ${className}`}
     >
@@ -69,10 +51,13 @@ export function Avatar({
 }
 
 /**
- * The six lead stages, drawn by the console's own `StatusPill` at mockup scale and in its
- * own casing: the leads table prints the raw lowercase value.
+ * The six lead stages in the console's own words and casing (`lib/goalStage`). The goal stage
+ * is named by the business, and every trade drawn here sells something, so it reads "Hot".
  */
 export type LeadStatus = "new" | "contacted" | "interested" | "hot" | "won" | "lost";
+
+/** The state mark at the drawings' scale: nothing drawn is smaller than 12px. */
+const DRAWN_PILL = "text-[12px]! leading-4! gap-1!";
 
 // The console's result colours: the goal reached is green, interested blue, lost red,
 // everything still open grey.
@@ -85,10 +70,17 @@ const LEAD_TONE: Record<LeadStatus, NoticeTone> = {
   lost: "stop",
 };
 
+const SALES_STAGES = { hot: "Hot" } as const;
+
+/** A stage as the drawings print it. */
+export function stageWord(status: LeadStatus): string {
+  return stageLabel(status, SALES_STAGES);
+}
+
 export function StatusPill({ status, className = "" }: { status: LeadStatus; className?: string }) {
   return (
-    <ConsoleStatusPill tone={LEAD_TONE[status]} size="mini" className={className}>
-      {status}
+    <ConsoleStatusPill tone={LEAD_TONE[status]} className={`${DRAWN_PILL} ${className}`}>
+      {stageWord(status)}
     </ConsoleStatusPill>
   );
 }
@@ -113,7 +105,7 @@ export function Tag({
   className?: string;
 }) {
   return (
-    <ConsoleStatusPill tone={TAG_TONE[tone]} size="mini" className={className}>
+    <ConsoleStatusPill tone={TAG_TONE[tone]} className={`${DRAWN_PILL} ${className}`}>
       {children}
     </ConsoleStatusPill>
   );
@@ -122,7 +114,7 @@ export function Tag({
 /** A masked caller number. The X's are deliberate: no sample number can be dialled. */
 export function MaskedPhone({ tail = "123", className = "" }: { tail?: string; className?: string }) {
   return (
-    <span className={`font-mono text-[11px] whitespace-nowrap text-ink-muted ${className}`}>
+    <span className={`font-mono text-[12px] whitespace-nowrap text-ink-muted ${className}`}>
       +91 98XXX XX{tail}
     </span>
   );
@@ -140,7 +132,7 @@ export function Chip({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] leading-5 font-medium whitespace-nowrap ${
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12px] leading-5 font-emphasis whitespace-nowrap ${
         tone === "brand"
           ? "bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright"
           : "bg-surface text-ink-muted ring-1 ring-line"
@@ -151,26 +143,19 @@ export function Chip({
   );
 }
 
-/**
- * A panel of product UI: white, hairline, lifted. `overlay` is the floating layer that sits
- * on top of a window (a toast, a side sheet) and takes the strongest elevation token.
- */
-export function Panel({
-  children,
-  className = "",
-  elevation = "card",
-}: {
-  children: ReactNode;
-  className?: string;
-  elevation?: "card" | "raised" | "overlay";
-}) {
-  const shadow = { card: "shadow-card", raised: "shadow-raised", overlay: "shadow-overlay" }[
-    elevation
-  ];
+/** A filled button as the console draws one: its own corner, never a pill. */
+export function DrawnButton({ children }: { children: ReactNode }) {
   return (
-    <div className={`rounded-xl border border-line bg-surface ${shadow} ${className}`}>
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-[12px] font-semibold text-on-action">
       {children}
-    </div>
+    </span>
+  );
+}
+
+/** A panel of product UI, as the console draws one: white, one line, no shadow at rest. */
+export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`rounded-xl border border-line bg-surface ${className}`}>{children}</div>
   );
 }
 

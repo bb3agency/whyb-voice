@@ -134,6 +134,26 @@ describe("the reading aids", () => {
     expect(container.querySelector("#top")?.querySelector("h1")).not.toBeNull();
   });
 
+  it("offers the way back only while the reader scrolls up, so it never covers the next line", async () => {
+    const container = await renderDocument("cookies");
+    const back = container.querySelector('a[aria-label="Back to top"]');
+    const scrollTo = async (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      await act(async () => {
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((done) => requestAnimationFrame(done));
+      });
+    };
+    await scrollTo(4000);
+    expect(back?.hasAttribute("inert")).toBe(true);
+    await scrollTo(3000);
+    expect(back?.hasAttribute("inert")).toBe(false);
+    await scrollTo(3400);
+    expect(back?.hasAttribute("inert")).toBe(true);
+    await scrollTo(0);
+    expect(back?.hasAttribute("inert")).toBe(true);
+  });
+
   it("lists every document on the index, with its own summary and version", () => {
     const { container } = render(<LegalIndexPage />);
     for (const doc of LEGAL_DOCUMENTS) {

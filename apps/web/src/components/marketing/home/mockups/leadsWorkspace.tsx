@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 
-import { Avatar, Chip, Panel, StatusPill, Window, type LeadStatus } from "./kit";
+import { Avatar, Chip, Panel, StatusPill, stageWord, Window, type LeadStatus } from "./kit";
 import { MockStage } from "./stage";
 
 /**
@@ -37,7 +37,7 @@ const LEADS: readonly PropertyLead[] = [
 
 const HISTORY: readonly { title: string; when: string; by: string }[] = [
   { title: "Assigned to Ramesh", when: "10:47 AM", by: "Divya" },
-  { title: "Moved to hot", when: "10:46 AM", by: "Divya" },
+  { title: "Moved to Hot", when: "10:46 AM", by: "Divya" },
   { title: "Call completed", when: "10:45 AM", by: "WHYB Voice" },
 ];
 
@@ -48,7 +48,7 @@ function Row({ lead, highlight }: { lead: PropertyLead; highlight?: boolean }) {
         <Avatar name={lead.name} className="h-6 w-6" />
         <span className="break-words font-semibold text-ink">{lead.name}</span>
       </span>
-      <span className="w-20 shrink-0">
+      <span className="w-24 shrink-0">
         <StatusPill status={lead.status} />
       </span>
       <span className="hidden w-24 shrink-0 text-right font-mono text-ink tabular-nums sm:block">{lead.budget}</span>
@@ -80,18 +80,18 @@ export function LeadsWorkspace() {
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-md bg-surface px-2.5 py-1 text-[12px] ring-1 ring-line sm:max-w-xs">
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
             <span className="shrink-0 text-ink-faint">What did they ask for?</span>
-            <span className="break-words font-medium text-ink">3BHK near Benz Circle</span>
+            <span className="break-words font-emphasis text-ink">2BHK near Benz Circle</span>
           </span>
           <span className="hidden items-center gap-1.5 md:flex">
             <Chip tone="brand">All</Chip>
-            <Chip>hot</Chip>
+            <Chip>{stageWord("hot")}</Chip>
             <Chip>Assigned to me</Chip>
           </span>
-          <span className="ml-auto text-[11px] text-ink-muted">214 leads</span>
+          <span className="ml-auto text-[12px] text-ink-muted">214 leads</span>
         </span>
-        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
+        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
           <span className="min-w-0 flex-1 sm:w-36 sm:flex-none sm:shrink-0">Name</span>
-          <span className="w-20 shrink-0">Status</span>
+          <span className="w-24 shrink-0">Status</span>
           <span className="hidden w-24 shrink-0 text-right whitespace-nowrap sm:block">Budget (lakhs)</span>
           <span className="hidden min-w-0 flex-1 break-words sm:block">Location</span>
           <span className="hidden w-14 shrink-0 md:block">BHK</span>
@@ -100,7 +100,10 @@ export function LeadsWorkspace() {
         </span>
         <span className="block divide-y divide-line">
           {LEADS.map((lead, i) => (
-            <span key={lead.name} className={i < 5 ? `mk-rise mk-s${i + 1} block` : "block"}>
+            <span
+              key={lead.name}
+              className={`${i < 3 ? "block" : "block max-sm:hidden"} ${i < 5 ? `mk-rise mk-s${i + 1}` : ""}`}
+            >
               <Row lead={lead} highlight={i === 0} />
             </span>
           ))}
@@ -111,23 +114,23 @@ export function LeadsWorkspace() {
           column rather than an absolute sheet, so the stage grows to the taller of the two and
           the sheet cannot hang into the band below. */}
       <Panel
-        elevation="overlay"
+       
         className="mk-rise mk-s4 relative mt-4 p-5 lg:mt-14"
       >
         <span className="flex items-center gap-3">
           <Avatar name="Lakshmi Prasanna" tone="brand" className="h-10 w-10 text-[12px]" />
           <span className="flex min-w-0 flex-col">
             <span className="break-words text-[15px] font-semibold text-ink">Lakshmi Prasanna</span>
-            <span className="font-mono text-[11px] text-ink-muted">+91 98XXX XX506</span>
+            <span className="font-mono text-[12px] text-ink-muted">+91 98XXX XX506</span>
           </span>
         </span>
         <span className="mt-4 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
           <span className="flex flex-col gap-1 rounded-lg border border-line bg-app/60 px-3 py-2">
-            <span className="text-[11px] text-ink-muted">Stage</span>
+            <span className="text-[12px] text-ink-muted">Stage</span>
             <StatusPill status="hot" className="self-start" />
           </span>
           <span className="flex flex-col gap-1 rounded-lg border border-line bg-app/60 px-3 py-2">
-            <span className="text-[11px] text-ink-muted">Owner</span>
+            <span className="text-[12px] text-ink-muted">Owner</span>
             <span className="text-[12px] font-semibold text-ink">Ramesh</span>
           </span>
         </span>
@@ -153,8 +156,8 @@ export function LeadsWorkspace() {
             <span key={title} className="relative flex items-start gap-3 border-l border-line py-1.5 pl-4">
               <span className="absolute top-3 -left-[4px] h-[7px] w-[7px] rounded-full bg-surface ring-2 ring-brand" />
               <span className="flex min-w-0 flex-col">
-                <span className="text-[12px] font-medium text-ink">{title}</span>
-                <span className="text-[11px] text-ink-muted">
+                <span className="text-[12px] font-emphasis text-ink">{title}</span>
+                <span className="text-[12px] text-ink-muted">
                   {when} · {by}
                 </span>
               </span>

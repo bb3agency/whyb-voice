@@ -7,7 +7,7 @@ import {
   SampleLeadRow,
   LeadCapturedCard,
 } from "./callCards";
-import { Chip, Window } from "./kit";
+import { Chip, stageWord, Window } from "./kit";
 import { MockStage } from "./stage";
 
 /**
@@ -17,7 +17,7 @@ import { MockStage } from "./stage";
  * order the story happens. They never overlap at any width: overlapping cards hid the
  * table's own columns, and a product shot that covers its product is decoration. Each
  * width keeps only what fits:
- * - from `xl`: all three, the side cards set a little lower than the table;
+ * - from `xl`: all three, standing on one line;
  * - `lg`: the call and the table (the table's new top row carries the captured lead);
  * - `sm`-`md`: the table alone;
  * - phone: the two cards, stacked — a table at 328px is unreadable.
@@ -47,15 +47,15 @@ export function HeroProduct() {
         <LeadCapturedCard className="mk-sim-step mk-d3" />
       </div>
 
-      <div className="hidden items-start gap-5 sm:grid lg:grid-cols-[0.9fr_1.6fr] xl:grid-cols-[0.85fr_1.6fr_0.85fr] xl:gap-6">
-        <CallCard className="mk-sim-step mk-d2 hidden lg:mt-10 lg:block" />
+      <div className="hidden items-end gap-5 sm:grid lg:grid-cols-[0.9fr_1.6fr] xl:grid-cols-[0.85fr_1.6fr_0.85fr] xl:gap-6">
+        <CallCard className="mk-sim-step mk-d2 hidden lg:block" />
         <Window
           title="Leads"
           className="mk-sim-step mk-d1"
           actions={
             <span className="hidden items-center gap-1 rounded-md bg-surface p-0.5 ring-1 ring-line md:flex">
-              <span className="rounded bg-app px-2 py-0.5 text-[11px] font-semibold text-ink">List</span>
-              <span className="px-2 py-0.5 text-[11px] font-medium text-ink-muted">Board</span>
+              <span className="rounded bg-app px-2 py-0.5 text-[12px] font-semibold text-ink">List</span>
+              <span className="px-2 py-0.5 text-[12px] font-emphasis text-ink-muted">Board</span>
             </span>
           }
         >
@@ -66,11 +66,11 @@ export function HeroProduct() {
             </span>
             <span className="flex items-center gap-1.5">
               <Chip tone="brand">All</Chip>
-              <Chip>new</Chip>
-              <Chip>hot</Chip>
-              <Chip className="max-md:hidden">interested</Chip>
+              <Chip>{stageWord("new")}</Chip>
+              <Chip>{stageWord("hot")}</Chip>
+              <Chip className="max-md:hidden">{stageWord("interested")}</Chip>
             </span>
-            <span className="ml-auto text-[11px] text-ink-muted">126 leads</span>
+            <span className="ml-auto text-[12px] text-ink-muted">126 leads</span>
           </span>
           <SampleLeadHeader />
           <span className="block divide-y divide-line">
@@ -84,7 +84,7 @@ export function HeroProduct() {
             ))}
           </span>
         </Window>
-        <LeadCapturedCard className="mk-sim-step mk-d4 hidden xl:mt-16 xl:block" />
+        <LeadCapturedCard className="mk-sim-step mk-d4 hidden xl:block" />
       </div>
     </MockStage>
   );

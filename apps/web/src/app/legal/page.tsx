@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowRight } from "lucide-react";
-
 import {
   CARD_LINK,
+  CardLinkTitle,
   MarketingPage,
-  NUDGE_ARROW,
   SHELL,
 } from "@/components/marketing/pageShell";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
@@ -39,24 +38,15 @@ export default function LegalIndexPage() {
     // page and a reader who lands on it should not lose the rest of the site.
     <MarketingPage>
       {/* A div: `MarketingPage` renders the page's one `<main>` landmark. The shell and
-          the masthead match the document reader's, so moving between the index and a
+          left edge match the document reader's, so moving between the index and a
           document does not step sideways. */}
       <div className={PRINT_WITHOUT_CHROME}>
-        <div className="border-b border-line">
-          <div className={`${SHELL} pt-10 pb-10 sm:pt-16 sm:pb-14`}>
-            <PendingReviewBanner />
-
-            <h1 className="text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.05]">
-              Legal
-            </h1>
-            <p className="mt-5 max-w-[68ch] text-lg text-pretty text-ink-muted sm:text-xl">
-              WHYB Voice supplies AI telephone agents to businesses in India. Which of
-              these documents applies to you depends on whether you buy WHYB Voice,
-              work for a business that does, or received a call from one — each page
-              says so at the top.
-            </p>
-          </div>
-        </div>
+        <PendingReviewBanner />
+        <PageHero
+          title="Legal"
+          lede="WHYB Voice supplies AI telephone agents to businesses in India. Which of these documents applies to you depends on whether you buy WHYB Voice, work for a business that does, or received a call from one — each page says so at the top."
+          actions={false}
+        />
 
         <div className={`${SHELL} py-10 sm:py-14 lg:py-16`}>
           <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5">
@@ -64,13 +54,9 @@ export default function LegalIndexPage() {
               return (
                 <li key={doc.slug}>
                   <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
-                    <h2 className="flex items-start justify-between gap-3 text-lg font-semibold text-ink sm:text-xl">
+                    <CardLinkTitle as="h2" className="text-lg sm:text-xl">
                       {doc.shortTitle}
-                      <ArrowRight
-                        aria-hidden
-                        className={`${NUDGE_ARROW} mt-1.5 text-ink-faint group-hover:text-brand-strong`}
-                      />
-                    </h2>
+                    </CardLinkTitle>
                     <p className="mt-2 flex-1 text-[15px] leading-6 text-pretty text-ink-muted sm:text-base sm:leading-7">
                       {doc.summary}
                     </p>

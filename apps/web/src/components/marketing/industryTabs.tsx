@@ -135,24 +135,24 @@ export function IndustryTabs() {
           <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
             <div>
               <h3 className="text-xl font-semibold text-ink sm:text-2xl">{industry.name}</h3>
-              <p className="mt-4 text-sm font-medium text-ink-muted">
+              <p className="mt-4 text-sm font-emphasis text-ink-muted">
                 What it asks the caller
               </p>
               <p className="mt-2.5 text-lg text-pretty text-ink-muted sm:text-xl">“{industry.asks}”</p>
-              <p className="mt-8 text-sm font-medium text-ink-muted">
+              <p className="mt-8 text-sm font-emphasis text-ink-muted">
                 The questions a new agent starts with
               </p>
               <ul data-seed-fields className="mt-2 flex flex-wrap gap-2">
                 {industry.fields.map((field) => (
                   <li
                     key={field}
-                    className="rounded-lg border border-line bg-app/60 px-3.5 py-1.5 text-sm font-medium text-ink-muted"
+                    className="rounded-lg border border-line bg-app/60 px-3.5 py-1.5 text-sm text-ink-muted"
                   >
                     {field}
                   </li>
                 ))}
               </ul>
-              <p className="mt-5 flex items-start gap-2 text-sm text-ink-faint">
+              <p className="mt-5 flex items-start gap-2 text-sm text-ink-muted">
                 <span
                   aria-hidden
                   className={
@@ -161,13 +161,13 @@ export function IndustryTabs() {
                   }
                 />
                 {industry.suite
-                  ? "Built against first, with its own suite of test calls behind it."
-                  : "The field list ships; the test calls for it are still being written."}
+                  ? "Tested on sample calls."
+                  : "Not yet tested on sample calls."}
               </p>
             </div>
 
             <div className="rounded-xl border border-line bg-app/50 p-5">
-              <p className="text-sm font-medium text-ink-muted">
+              <p className="text-sm font-emphasis text-ink-muted">
                 What you receive
               </p>
               <ul className="mt-3 flex flex-wrap gap-2">

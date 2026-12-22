@@ -67,6 +67,8 @@ export interface PublicRoute {
    * `pageShell.MarketingFooter` in this table's order.
    */
   readonly footerLabel?: string;
+  /** Pages the header has no item of their own for: this one is marked while a reader is on them. */
+  readonly navCovers?: readonly string[];
   /**
    * Relative importance within this site, 0..1. It is a HINT about our own ranking of the
    * pages against each other and nothing more — it says nothing to a search engine about
@@ -259,6 +261,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: "/resources",
     navLabel: "Resources",
+    navCovers: ["/guides", "/integrations"],
     priority: 0.6,
     changeFrequency: "monthly",
     why: "the index into the rest of the site, plus the glossary",
@@ -278,6 +281,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     path: "/status",
+    footerLabel: "Service status",
     priority: 0.3,
     changeFrequency: "daily",
     why: "the public status page (status.whybvoice.com redirects here)",

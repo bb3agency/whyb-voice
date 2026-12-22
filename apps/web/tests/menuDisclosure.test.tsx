@@ -2,6 +2,10 @@ import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { MenuDisclosure } from "@/components/marketing/menuDisclosure";
+import { NavLink } from "@/components/marketing/navLink";
+import { SiteHeader } from "@/components/marketing/siteHeader";
+
+import { stubApi } from "./harness";
 
 /**
  * The header menu on a phone: open it, then leave it by Escape, by tapping the page, or by
@@ -55,5 +59,31 @@ describe("the header menu closes the ways a phone visitor expects", () => {
     const { view, details } = setup();
     fireEvent.click(view.getByText("Pricing"));
     expect(details.open).toBe(false);
+  });
+});
+
+describe("the header's links", () => {
+  it("takes the logo home", () => {
+    stubApi({});
+    const { container } = render(<SiteHeader />);
+    const logo = container.querySelector('img[alt="WHYB Voice"]');
+    expect(logo?.closest("a")?.getAttribute("href")).toBe("/");
+  });
+
+  it("marks the page a visitor is on, and no other", () => {
+    // `tests/setup.ts` puts every render on "/".
+    const { getByRole } = render(
+      <>
+        <NavLink href="/" className="" currentClassName="current">
+          Home
+        </NavLink>
+        <NavLink href="/pricing" className="" currentClassName="current">
+          Pricing
+        </NavLink>
+      </>,
+    );
+    expect(getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    expect(getByRole("link", { name: "Home" }).className).toContain("current");
+    expect(getByRole("link", { name: "Pricing" }).hasAttribute("aria-current")).toBe(false);
   });
 });

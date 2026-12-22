@@ -39,7 +39,7 @@
  */
 
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 import {
   MarketingAccountMenuItem,
@@ -47,6 +47,7 @@ import {
   MarketingAccountProvider,
 } from "@/components/authn/marketingAccountNav";
 import { BrandHeaderMark } from "@/components/brand";
+import { NavLink } from "./navLink";
 import { MenuDisclosure } from "@/components/marketing/menuDisclosure";
 import { PUBLIC_ROUTES } from "@/lib/site";
 
@@ -68,9 +69,10 @@ import { PUBLIC_ROUTES } from "@/lib/site";
  * the disclosure menu covers everything below it. Both render the SAME seven, never two
  * site maps.
  */
-export const NAV_ROUTES: readonly { href: string; label: string }[] = PUBLIC_ROUTES.flatMap(
-  (route) => (route.navLabel ? [{ href: route.path, label: route.navLabel }] : []),
-);
+export const NAV_ROUTES: readonly { href: string; label: string; covers?: readonly string[] }[] =
+  PUBLIC_ROUTES.flatMap((route) =>
+    route.navLabel ? [{ href: route.path, label: route.navLabel, covers: route.navCovers }] : [],
+  );
 
 /**
  * The header's call to action.
@@ -86,7 +88,10 @@ export const NAV_ROUTES: readonly { href: string; label: string }[] = PUBLIC_ROU
 export const HEADER_CTA = { href: "/signup", label: "Get started" } as const;
 
 const NAV_LINK =
-  "press rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-ink-muted hover:bg-black/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
+  "press rounded-md px-2.5 py-1.5 text-sm font-emphasis whitespace-nowrap text-ink-muted hover:bg-black/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
+
+/** The page a visitor is on. */
+const NAV_CURRENT = "bg-brand-soft text-brand-strong dark:text-brand-bright";
 
 /**
  * The same link, sized for a thumb inside the menu panel. A full-width row, so it gets a
@@ -94,15 +99,20 @@ const NAV_LINK =
  * wobbling, and a phone has no hover to show the row was hit.
  */
 const MENU_LINK =
-  "block rounded-lg px-3 py-3 text-base font-medium text-ink transition-colors duration-(--duration-fast) ease-out hover:bg-brand-soft/60 active:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
+  "block rounded-lg px-3 py-3 text-base font-emphasis text-ink transition-colors duration-(--duration-fast) ease-out hover:bg-brand-soft/60 active:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-header border-b border-line bg-surface">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:gap-4 sm:px-6 xl:max-w-7xl 2xl:max-w-[90rem]">
+    <header className="sticky top-0 z-header border-b border-line bg-surface print:hidden">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:gap-4 sm:px-6 xl:max-w-7xl xl:grid xl:grid-cols-[1fr_auto_1fr] 2xl:max-w-[90rem]">
         {/* Square mark on a phone, wordmark from `sm` — one element, one request. The row
             does not fit at 320px otherwise; `BrandHeaderMark` carries the measurement. */}
-        <BrandHeaderMark />
+        <Link
+          href="/"
+          className="press inline-flex shrink-0 items-center justify-self-start rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:min-w-11"
+        >
+          <BrandHeaderMark />
+        </Link>
 
         {/* The horizontal nav. Hidden below `xl` by CSS, which is why the menu below
             exists — the two render the same seven destinations, never two site maps.
@@ -110,14 +120,20 @@ export function SiteHeader() {
             button do not fit a 1024px row without the labels colliding. */}
         <nav aria-label="Pages" className="hidden xl:flex xl:items-center xl:gap-1">
           {NAV_ROUTES.map((item) => (
-            <Link key={item.href} href={item.href} className={NAV_LINK}>
+            <NavLink
+              key={item.href}
+              href={item.href}
+              covers={item.covers}
+              className={NAV_LINK}
+              currentClassName={NAV_CURRENT}
+            >
               {item.label}
-            </Link>
+            </NavLink>
           ))}
         </nav>
 
         <MarketingAccountProvider>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
             <MarketingAccountNav ctaHref={HEADER_CTA.href} ctaLabel={HEADER_CTA.label} />
 
             {/* The menu, below `xl`. `relative` on the wrapper so the panel hangs off the
@@ -127,7 +143,8 @@ export function SiteHeader() {
                 className="press flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:h-11 touch:w-11 [&::-webkit-details-marker]:hidden dark:hover:bg-white/5"
                 aria-label="Menu"
               >
-                <Menu aria-hidden className="h-5 w-5" />
+                <Menu aria-hidden className="h-5 w-5 group-open:hidden" />
+                <X aria-hidden className="hidden h-5 w-5 group-open:block" />
               </summary>
               {/* `right-0` and a fixed width: anchored to the button, never wider than the
                   narrowest phone this page is designed for. `mk-menu-panel` scales it in from
@@ -142,9 +159,14 @@ export function SiteHeader() {
                 <ul>
                   {NAV_ROUTES.map((item) => (
                     <li key={item.href}>
-                      <Link href={item.href} className={MENU_LINK}>
+                      <NavLink
+                        href={item.href}
+                        covers={item.covers}
+                        className={MENU_LINK}
+                        currentClassName={NAV_CURRENT}
+                      >
                         {item.label}
-                      </Link>
+                      </NavLink>
                     </li>
                   ))}
                 </ul>

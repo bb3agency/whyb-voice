@@ -1,14 +1,15 @@
 import Link from "next/link";
 
-import { ArrowRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { Reveal } from "@/components/marketing/motion";
+import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { INLINE_LINK } from "@/components/marketing/pageShell";
+import { WhereItRuns } from "@/components/marketing/whereItRuns";
 import {
   COMPLIANCE_INVARIANTS,
   DATA_PROMISES,
   TESTED_SCENARIOS,
-  WHERE_IT_RUNS,
 } from "@/lib/marketing/compliance";
 
 import { Band, Chapter, HOME } from "./band";
@@ -41,6 +42,8 @@ import { MockStage } from "./mockups/stage";
  * rewriting.
  */
 
+const FOLD_LINK = `${FOLD_SUMMARY} text-base font-semibold text-brand-strong underline-offset-2 hover:underline dark:text-brand-bright`;
+
 export function Trust() {
   return (
     <Chapter tone="raised">
@@ -52,32 +55,26 @@ export function Trust() {
         lede="The agent speaks on your registration, so these are not settings with sensible defaults — they are limits the product enforces on every dial."
       >
         {/* The checks drawn as the screen they happen on, beside the same rules in words.
-            The panels stack rather than sitting three-up: each has a disclosure whose
-            closed state carries the fact, and the residency paragraph inside one of them
-            is verbatim and long. */}
-        <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-[0.85fr_1.15fr] lg:items-start`}>
-          <MockStage
-            label="Illustration of the check a campaign passes before it can call anyone: a published agent, its AI disclosure line, a verified business identity, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
-            className="lg:sticky lg:top-28"
-          >
-            <LaunchCheckMock />
-          </MockStage>
-          <div className={`grid ${HOME.itemGap}`}>
+            Two stacks rather than a tall drawing beside three panels: the drawing and the
+            rules it shows stand together, so neither column runs on alone. */}
+        <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-2 lg:items-start`}>
+          <div className={`grid min-w-0 ${HOME.itemGap}`}>
+            <MockStage
+              label="Illustration of the check a campaign passes before it can call anyone: a published agent, its AI disclosure line, a verified business identity, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
+            >
+              <LaunchCheckMock />
+            </MockStage>
             <Reveal as="section" className={HOME.panel}>
               <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>
                 The rules live in the code
               </h3>
               <p className={`mt-3 max-w-2xl text-pretty text-ink-muted ${HOME.bodySm}`}>
-                Four things are enforced on the dispatch path rather than written in a policy
-                page.
+                Four things are enforced on every call rather than written in a policy page.
               </p>
-              <details className="group/more mt-5">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-base font-semibold text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 [&::-webkit-details-marker]:hidden dark:text-brand-bright">
+              <details className="group/fold mt-5">
+                <summary className={FOLD_LINK}>
                   See all four
-                  <ArrowRight
-                    aria-hidden
-                    className="h-4 w-4 transition-transform duration-(--duration-base) ease-out group-open/more:rotate-90"
-                  />
+                  <ChevronDown aria-hidden className={FOLD_MARK} />
                 </summary>
                 <dl className="mt-4 space-y-4">
                   {COMPLIANCE_INVARIANTS.map(({ title, body }) => (
@@ -89,7 +86,8 @@ export function Trust() {
                 </dl>
               </details>
             </Reveal>
-
+          </div>
+          <div className={`grid min-w-0 ${HOME.itemGap}`}>
             <Reveal as="section" className={HOME.panel}>
               <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>
                 Know where your customer data goes
@@ -98,16 +96,13 @@ export function Trust() {
                 Which part of a call runs where, including the parts that are not Indian. In
                 full, in our words, before you sign anything.
               </p>
-              <details className="group/more mt-5">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-base font-semibold text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 [&::-webkit-details-marker]:hidden dark:text-brand-bright">
+              <details className="group/fold mt-5">
+                <summary className={FOLD_LINK}>
                   Where each part runs
-                  <ArrowRight
-                    aria-hidden
-                    className="h-4 w-4 transition-transform duration-(--duration-base) ease-out group-open/more:rotate-90"
-                  />
+                  <ChevronDown aria-hidden className={FOLD_MARK} />
                 </summary>
                 {/* VERBATIM, AND FROM ONE DEFINITION. `/security` renders the same constant. */}
-                <p className={`mt-4 text-pretty text-ink-muted ${HOME.bodySm}`}>{WHERE_IT_RUNS}</p>
+                <WhereItRuns className={`mt-4 ${HOME.bodySm}`} />
                 <p className="mt-4 text-base">
                   <Link href="/legal/subprocessors" className={INLINE_LINK}>
                     Read the sub-processor page
@@ -149,7 +144,7 @@ export function Trust() {
             {TESTED_SCENARIOS.map((scenario) => (
               <li
                 key={scenario}
-                className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-4 py-2 text-sm font-medium text-ink-muted"
+                className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-4 py-2 text-sm text-ink-muted"
               >
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ink/30" />
                 {scenario}

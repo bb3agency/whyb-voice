@@ -99,7 +99,7 @@ export default async function PartnersPage() {
 
       <Chapter tone="app">
         <Band id="how" eyebrow="How it works" title="Three steps, all in the product">
-          <ol className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-3`}>
+          <ol className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-3`}>
             {HOW.map((step) => (
               <li key={step.title} className={HOME.panel}>
                 <h3 className={`${HOME.itemTitle} font-semibold text-ink`}>{step.title}</h3>
@@ -139,7 +139,10 @@ export default async function PartnersPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Start with your own business account" />
+      <ClosingCta
+        line="Start with your own business account"
+        body="Your link is inside it, and using the product yourself is the easiest way to explain it to somebody else."
+      />
     </MarketingPage>
   );
 }

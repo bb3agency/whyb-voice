@@ -33,20 +33,28 @@ const SUMMARY_MARK = {
   stop: "bg-chart-danger",
 } as const;
 
-/**
- * Each part of the service with its state in words (colour is the second channel, never
- * the only one), then what has been posted. A read that fails says so rather than
- * painting everything green.
- */
-export function StatusScreen() {
+/** One read of the status, in the terms both parts of the page are drawn from. */
+function useStatusReading() {
   const status = usePublicStatus();
   const data = status.data;
-  // A failed background re-read keeps the last answer in `data`. On a status page that
-  // answer must not go on reading as "right now": the read most likely failed because
-  // something is down.
-  const stale = data !== undefined && status.isError;
+  return {
+    status,
+    data,
+    // The first failed try is already an answer. The shared reader goes on trying behind it.
+    checking: status.isLoading && status.failureCount === 0,
+    failed: status.isError || (data === undefined && status.failureCount > 0),
+    // A failed background re-read keeps the last answer in `data`. On a status page that
+    // answer must not go on reading as "right now": the read most likely failed because
+    // something is down.
+    stale: data !== undefined && status.isError,
+  };
+}
+
+/** The answer in one sentence, under the page's title. */
+export function StatusSummary() {
+  const { data, checking, stale } = useStatusReading();
   const allWell = data?.components.every((c) => c.state === "operational") ?? false;
-  const mark: keyof typeof SUMMARY_MARK = status.isLoading
+  const mark: keyof typeof SUMMARY_MARK = checking
     ? "checking"
     : !data
       ? "stop"
@@ -54,31 +62,36 @@ export function StatusScreen() {
         ? "warn"
         : "ok";
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-6 sm:py-16">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 space-y-4">
-          <h1 className="text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.05]">
-            Service status
-          </h1>
-          <p className="flex max-w-prose items-baseline gap-3 text-lg text-pretty text-ink-muted">
-            <span aria-hidden className={`size-3 shrink-0 translate-y-px rounded-[3px] ${SUMMARY_MARK[mark]}`} />
-            <span aria-live="polite">
-              {status.isLoading
-                ? "Checking…"
-                : !data
-                  ? "We could not load the current status."
-                  : stale
-                    ? `We could not check again just now. Last answer, from ${formatIST(data.updated_at)}:`
-                    : allWell
-                    ? "Everything is working normally."
-                    : "Some parts of the service have problems. Details below."}
-            </span>
-          </p>
-        </div>
+    <span className="inline-flex items-baseline gap-3 text-left">
+      <span aria-hidden className={`size-3 shrink-0 translate-y-px rounded-[3px] ${SUMMARY_MARK[mark]}`} />
+      <span aria-live="polite">
+        {checking
+          ? "Checking…"
+          : !data
+            ? "We could not load the current status."
+            : stale
+              ? `We could not check again just now. Last answer, from ${formatIST(data.updated_at)}:`
+              : allWell
+                ? "Everything is working normally."
+                : "Some parts of the service have problems. Details below."}
+      </span>
+    </span>
+  );
+}
 
-        {/* Always offered, whatever the server says about `retryable`: this is a public
-            read with nothing to repeat by accident, and the page also re-reads every minute. */}
-        {status.isError && (
+/**
+ * Each part of the service with its state in words (colour is the second channel, never
+ * the only one), then what has been posted. A read that fails says so rather than
+ * painting everything green.
+ */
+export function StatusScreen() {
+  const { status, data, failed, stale } = useStatusReading();
+  return (
+    <>
+      {/* Always offered, whatever the server says about `retryable`: this is a public read
+          with nothing to repeat by accident, and the page also re-reads every minute. */}
+      {failed && (
+        <div className="flex justify-center">
           <ActionButton
             variant="secondary"
             status={status.isFetching ? "pending" : "idle"}
@@ -87,11 +100,11 @@ export function StatusScreen() {
           >
             Try again
           </ActionButton>
-        )}
-      </header>
+        </div>
+      )}
 
       {data && (
-        <div className="mt-8 flex flex-col gap-(--panel-gap,2rem)">
+        <div className={`grid gap-(--panel-gap,2rem) lg:grid-cols-2 lg:items-start ${failed ? "mt-8" : ""}`}>
           <Section panel title={stale ? "At the last check" : "Right now"}>
             <ul className="divide-y divide-line">
               {data.components.map((component) => {
@@ -126,7 +139,7 @@ export function StatusScreen() {
           </Section>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

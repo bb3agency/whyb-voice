@@ -70,7 +70,7 @@ export function LanguageAndTrade() {
               <VoicePickerMock />
             </MockStage>
           </Reveal>
-          <Reveal delay={0.06} as="section" className={`${HOME.panel} shadow-raised`}>
+          <Reveal delay={0.06} as="section" className={HOME.panel}>
             <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>
               The same question, asked three ways
             </h3>
@@ -85,7 +85,7 @@ export function LanguageAndTrade() {
                     index === 0 ? "border-brand/30 bg-brand-soft/50 dark:bg-brand-strong/20" : "border-line bg-app/60"
                   }`}
                 >
-                  <span className="text-sm font-medium text-ink-muted">
+                  <span className="text-sm font-emphasis text-ink-muted">
                     {label}
                   </span>
                   <span lang={lang} className="text-xl text-ink sm:text-2xl">

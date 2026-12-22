@@ -34,7 +34,7 @@ export const metadata: Metadata = publicPageMetadata({
   path: "/why-whyb-voice",
   title: "AI phone agent or one more telecaller? — WHYB Voice",
   description:
-    "What a headcount comparison cannot price, and why an AI layer does not replace " +
+    "What a cost comparison cannot price, and why an AI layer does not replace " +
     "your sales team.",
 });
 
@@ -63,7 +63,7 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
     body:
       "Several callers at 11am are answered at the same time rather than waiting for the " +
       "one person already on the phone. Peak-hour capacity is the thing a small team cannot buy without " +
-      "carrying that headcount through every quiet week as well.",
+      "paying for it through every quiet week as well.",
   },
   {
     figure: <AnswersVignette />,
@@ -89,7 +89,7 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
     title: "The rules on every dial",
     body:
       "Calling hours, do-not-call scrubbing and the honest answer about being an AI are " +
-      "enforced on the dispatch path rather than left to a person to remember. A rule that " +
+      "kept on every call rather than left to a person to remember. A rule that " +
       "depends on memory is a rule that breaks on the busiest day of the year.",
   },
 ];
@@ -129,7 +129,7 @@ export default function WhyWhybPage() {
       <PageHero
         label="Why WHYB Voice"
         title="The case, including the parts that argue against us"
-        lede="Three questions decide this: why not just hire somebody, does it replace my staff, and why should I believe a word of it. The third one is answered by what this website refuses to say."
+        lede="Two questions decide this: why not just hire somebody, and does it replace my staff."
         product={
           <MockStage label="Illustration of one call: the agent's first line says it is an AI assistant and that the call is recorded, the details the caller gave land as a lead, and a running campaign shows the calling-hours and do-not-call rules applied.">
             <WhyHeroMock />
@@ -141,7 +141,7 @@ export default function WhyWhybPage() {
       <Chapter tone="app">
         <Band
           id="beyond-headcount"
-          eyebrow="Beyond headcount"
+          eyebrow="Beyond hiring"
           title="Five things a salary cannot buy"
           lede={
             <>
@@ -158,14 +158,14 @@ export default function WhyWhybPage() {
             {BEYOND.map(({ title, body, figure, span }) => (
               <section
                 key={title}
-                className={`flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface ${HOME.panelLift} ${span}`}
+                className={`flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0 ${HOME.panelLift} ${span}`}
               >
                 <div className="p-5 sm:p-7">
                   <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
                   <p className={`mt-2 max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
                 </div>
-                {/* The ground takes the rest of the cell and centres its screen, so a short screen
-                    in a tall row leaves tinted ground rather than a white gap under the copy. */}
+                {/* The copy and the screens of one row share their heights (subgrid), so the line
+                    between them runs straight across; a short screen stands centred in its ground. */}
                 <MockStage className="flex flex-1 flex-col justify-center border-t border-line bg-app/70 p-4 sm:p-6">
                   {figure}
                 </MockStage>
@@ -180,7 +180,7 @@ export default function WhyWhybPage() {
         <Band
           id="your-team"
           eyebrow="Your team"
-          title="WHYB Voice is not your salesperson. It is the layer that makes your salesperson more productive."
+          title="It takes the first call, and your salesperson takes the conversation"
           lede="Sales organisations that can afford it already split this job in two: one person works out who is worth talking to, another has the conversation. WHYB Voice is the first half of that split, which is the half nobody enjoys and the half that scales badly with people."
         >
           <ol className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-3`}>
@@ -215,7 +215,10 @@ export default function WhyWhybPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Judge it on the parts you can check" />
+      <ClosingCta
+        line="Judge it on the parts you can check"
+        body="Set up one agent on your own answers and ring it yourself. Nothing calls a customer until you launch it."
+      />
     </MarketingPage>
   );
 }

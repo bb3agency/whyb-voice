@@ -20,8 +20,8 @@ export function PrintButton({ className }: { className: string }) {
 }
 
 /**
- * The way back to the top of a long document, shown once the reader has scrolled past
- * the opening screen.
+ * The way back to the top of a long document, shown past the opening screen while the reader
+ * is scrolling up. Reading down it stays away: on a phone it stands over the end of a line.
  *
  * An anchor to `#top` rather than a scripted scroll, so it moves the keyboard's starting
  * point too. While hidden it is `inert`: invisible but focusable would be a tab stop
@@ -32,14 +32,18 @@ export function BackToTop() {
 
   useEffect(() => {
     let frame = 0;
+    let last = window.scrollY;
     const update = () => {
       frame = 0;
-      setShown(window.scrollY > window.innerHeight * 1.5);
+      const y = window.scrollY;
+      // A few pixels either way are a finger resting, not a direction.
+      if (Math.abs(y - last) < 8) return;
+      setShown(y < last && y > window.innerHeight * 1.5);
+      last = y;
     };
     const schedule = () => {
       if (frame === 0) frame = requestAnimationFrame(update);
     };
-    update();
     window.addEventListener("scroll", schedule, { passive: true });
     return () => {
       cancelAnimationFrame(frame);

@@ -22,7 +22,7 @@ export function FieldListMock() {
     { label: "Demo booked", type: "Yes / no", required: false },
   ] as const;
   return (
-    <Panel elevation="raised" className="p-4">
+    <Panel className="p-4">
       <span className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold text-ink">What it writes down</span>
         <Chip>Coaching</Chip>
@@ -31,16 +31,16 @@ export function FieldListMock() {
         {fields.map(({ label, type, required }, i) => (
           <span
             key={label}
-            className={`mk-rise mk-s${i + 1} flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-2 shadow-card`}
+            className={`mk-rise mk-s${i + 1} flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-2`}
           >
-            <span className="min-w-0 flex-1 break-words text-[12px] font-medium text-ink">
+            <span className="min-w-0 flex-1 break-words text-[12px] font-emphasis text-ink">
               {label}
               {required && <span className="ml-1 text-brand-strong dark:text-brand-bright">*</span>}
             </span>
-            <span className="shrink-0 text-[11px] text-ink-muted">{type}</span>
+            <span className="shrink-0 text-[12px] text-ink-muted">{type}</span>
           </span>
         ))}
-        <span className="flex items-center gap-2 rounded-lg border border-dashed border-ink/15 px-2.5 py-2 text-[12px] font-medium text-brand-strong dark:text-brand-bright">
+        <span className="flex items-center gap-2 rounded-lg border border-dashed border-ink/15 px-2.5 py-2 text-[12px] font-emphasis text-brand-strong dark:text-brand-bright">
           <Plus className="h-3.5 w-3.5" />
           Add variable
         </span>
@@ -66,25 +66,25 @@ export function LeadRecordMock() {
     { at: "~1:32", label: "Demo class booked", ai: true },
   ] as const;
   return (
-    <Panel elevation="raised" className="mk-rise mk-s1 p-4">
+    <Panel className="mk-rise mk-s1 p-4">
       <span className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col">
           <span className="break-words text-[13px] font-semibold text-ink">Kavya Reddy</span>
-          <span className="text-[11px] text-ink-muted">inbound call · 2:14 · positive</span>
+          <span className="text-[12px] text-ink-muted">Incoming · 2:14</span>
         </span>
         <StatusPill status="new" />
       </span>
       <span className="mt-3 flex flex-col gap-0.5 rounded-lg bg-app px-3 py-2 text-[12px] leading-snug">
-        <span className="text-[11px] font-semibold text-ink-muted">Summary</span>
+        <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
         <span className="text-ink">Asked about the EAMCET long-term batch and its fees; demo class booked for Saturday, 10 AM.</span>
       </span>
-      <span className="mt-3 block text-[11px] font-semibold text-ink-muted">Key points in this call</span>
+      <span className="mt-3 block text-[12px] font-semibold text-ink-muted">Key points in this call</span>
       <span className="mt-1.5 flex flex-col gap-1">
         {moments.map(({ at, label, ai }, i) => (
           <span key={at} className={`mk-rise mk-s${i + 2} flex items-center gap-2 text-[12px]`}>
-            <span className="w-10 shrink-0 font-mono text-[11px] text-brand-strong dark:text-brand-bright">{at}</span>
+            <span className="w-10 shrink-0 font-mono text-[12px] text-brand-strong dark:text-brand-bright">{at}</span>
             <span className="min-w-0 flex-1 break-words text-ink">{label}</span>
-            {ai && <span className="shrink-0 text-[10px] text-ink-faint">Suggested</span>}
+            {ai && <span className="shrink-0 text-[12px] text-ink-faint">Suggested</span>}
           </span>
         ))}
       </span>

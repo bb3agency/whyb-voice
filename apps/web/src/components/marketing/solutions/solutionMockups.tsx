@@ -6,6 +6,7 @@ import { FollowUpMini, CampaignBoardMock } from "@/components/marketing/home/moc
 import {
   Avatar,
   Chip,
+  DrawnButton,
   MaskedPhone,
   Panel,
   StatusPill,
@@ -30,7 +31,7 @@ function Toggle({ on }: { on: boolean }) {
       }`}
     >
       <span
-        className={`absolute h-4 w-4 rounded-full bg-white shadow-card ${on ? "left-[18px]" : "left-0.5"}`}
+        className={`absolute h-4 w-4 rounded-full bg-white ${on ? "left-[18px]" : "left-0.5"}`}
       />
     </span>
   );
@@ -49,25 +50,31 @@ function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode
 /* --------------------------------------------------------------------- answering */
 
 /**
- * Answering — "Call log" (`app/c/[slug]/calls/CallsScreen.tsx`: outcome words with the
- * underscores replaced, as that screen prints them) beside the agent's opening-notice
- * toggles (`agents/panels/openingNotices.tsx`) and its handover switch
- * (`agents/panels/handover.tsx`), shown OFF because this platform cannot put a caller
- * through; the switch's own help line says what happens instead.
+ * Two drawings side by side, as tall as each other so the row ends on one line. On a phone
+ * only the first: the words above already say what the second one adds.
+ */
+const PAIR = "grid grid-cols-1 gap-4 max-sm:[&>*:nth-child(n+2)]:hidden";
+/** One side of the pair with two pieces: the second takes the height the other side leaves. */
+const COLUMN = "flex flex-col gap-4 lg:[&>*:last-child]:grow";
+
+/**
+ * Answering — "Call log" (`app/c/[slug]/calls/CallsScreen.tsx`) beside the account's opening
+ * notices (`settings/call-notices/CallNoticesScreen.tsx`, D-1021) and the agent's handover
+ * switch (`agents/panels/handover.tsx`), each in the console's own words.
  * The calls are an illustrative appliance shop's; the page's other jobs show other trades.
  */
 export function AnsweringMock() {
   const calls = [
-    { time: "6:12 AM", tail: "417", summary: "Is the 1.5-ton AC in stock?", outcome: "resolved", after: true },
-    { time: "10:05 AM", tail: "208", summary: "Asked if Saturday is open", outcome: "resolved", after: false },
-    { time: "1:40 PM", tail: "553", summary: "Asked for the manager — call-back offered", outcome: "needs follow up", after: false },
-    { time: "9:52 PM", tail: "731", summary: "Fridge not cooling — repair booked", outcome: "resolved", after: true },
-    { time: "11:47 PM", tail: "096", summary: "Asked about exchanging an old AC", outcome: "needs follow up", after: true },
+    { time: "6:12 AM", tail: "417", summary: "Is the 1.5-ton AC in stock?", outcome: "Answered", after: true },
+    { time: "10:05 AM", tail: "208", summary: "Asked if Saturday is open", outcome: "Answered", after: false },
+    { time: "1:40 PM", tail: "553", summary: "Asked for the manager — call-back offered", outcome: "Call-back booked", after: false },
+    { time: "9:52 PM", tail: "731", summary: "Fridge not cooling — repair booked", outcome: "Answered", after: true },
+    { time: "11:47 PM", tail: "096", summary: "Asked about exchanging an old AC", outcome: "Call-back booked", after: true },
   ] as const;
   return (
-    <span className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+    <span className={`${PAIR} lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]`}>
       <Window title="Call log" actions={<Chip tone="brand">Telugu</Chip>}>
-        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
+        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
           <span className="w-16 shrink-0">Time</span>
           <span className="hidden w-28 shrink-0 sm:block">Caller</span>
           <span className="min-w-0 flex-1">Summary</span>
@@ -81,54 +88,54 @@ export function AnsweringMock() {
             }`}
           >
             <span className="flex w-16 shrink-0 flex-col">
-              <span className="font-mono text-[11px] font-semibold text-ink">{time}</span>
-              {after && <span className="text-[10px] font-medium text-brand-strong dark:text-brand-bright">after hours</span>}
+              <span className="font-mono text-[12px] font-semibold text-ink">{time}</span>
+              {after && <span className="text-[12px] font-emphasis text-brand-strong dark:text-brand-bright">after hours</span>}
             </span>
             <MaskedPhone tail={tail} className="hidden w-28 shrink-0 sm:block" />
             <span className="min-w-0 flex-1 break-words text-ink">{summary}</span>
             <span className="hidden w-28 shrink-0 min-[480px]:block">
-              <Tag tone={outcome === "resolved" ? "brand" : "amber"}>{outcome}</Tag>
+              <Tag tone={outcome === "Answered" ? "brand" : "amber"}>{outcome}</Tag>
             </span>
           </span>
         ))}
         <span className="grid grid-cols-1 gap-2 border-t border-line bg-app/50 p-3 min-[400px]:grid-cols-2">
           <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
-            <span className="text-[11px] text-ink-muted">Calls today</span>
+            <span className="text-[12px] text-ink-muted">Calls today</span>
             <span className="text-lg leading-tight font-semibold text-ink tabular-nums">14</span>
           </span>
           <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
-            <span className="text-[11px] text-ink-muted">Captured after hours</span>
+            <span className="text-[12px] text-ink-muted">Captured after hours</span>
             <span className="text-lg leading-tight font-semibold text-ink tabular-nums">5</span>
           </span>
         </span>
       </Window>
 
-      <span className="flex flex-col gap-4">
-        <Panel elevation="raised" className="mk-rise mk-s2 flex flex-col gap-3 p-4">
+      <span className={COLUMN}>
+        <Panel className="mk-rise mk-s2 flex grow flex-col justify-between gap-3 p-4">
           <CardTitle>Opening notices</CardTitle>
           {[
-            ["Say it is an AI assistant", "Said at the start of the call."],
-            ["Say the call is being recorded", "Said at the start of the call, after the opening line."],
+            ["Say it is an AI assistant", "Every call says so when it starts."],
+            ["Say the call is being recorded", "Every call says so when it starts."],
           ].map(([label, help]) => (
             <span key={label} className="flex items-start gap-3 rounded-lg border border-line px-3 py-2.5">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[12px] font-semibold text-ink">{label}</span>
-                <span className="text-[11px] leading-snug text-ink-muted">{help}</span>
+                <span className="text-[12px] leading-snug text-ink-muted">{help}</span>
               </span>
               <Toggle on />
             </span>
           ))}
         </Panel>
-        <Panel elevation="raised" className="mk-rise mk-s3 flex flex-col gap-2 p-4">
+        <Panel className="mk-rise mk-s3 flex flex-col gap-2 p-4">
           <CardTitle>Handover</CardTitle>
           <span className="flex items-start gap-3 rounded-lg border border-line px-3 py-2.5">
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-[12px] font-semibold text-ink">Let callers reach your team</span>
-              <span className="text-[11px] leading-snug text-ink-muted">
-                When off, callers who ask for a person get a call-back.
+              <span className="text-[12px] leading-snug text-ink-muted">
+                The first free person is rung. If they miss it, the agent books a call-back.
               </span>
             </span>
-            <Toggle on={false} />
+            <Toggle on />
           </span>
         </Panel>
       </span>
@@ -147,34 +154,34 @@ export function AnsweringMock() {
 export function FollowUpMock() {
   const pasted = ["417", "208", "553", "731", "096"] as const;
   return (
-    <span className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start">
+    <span className={`${PAIR} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]`}>
       <span className="flex flex-col gap-4">
-        <Panel elevation="raised" className="mk-rise mk-s1 flex flex-col gap-3 p-4">
+        <Panel className="mk-rise mk-s1 flex flex-col gap-3 p-4">
           <CardTitle>New campaign</CardTitle>
           <span className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold text-ink-muted">Contact list</span>
+            <span className="text-[12px] font-semibold text-ink-muted">Contact list</span>
             <span className="flex flex-col gap-0.5 rounded-lg border border-line bg-app/60 px-3 py-2">
               {pasted.map((tail) => (
                 <MaskedPhone key={tail} tail={tail} />
               ))}
             </span>
-            <span className="text-[11px] text-ink-muted">Paste your CSV, or one number per line.</span>
+            <span className="text-[12px] text-ink-muted">Paste your CSV, or one number per line.</span>
           </span>
           <span className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-[12px]">
             <span className="text-ink-muted">Calls at the same time</span>
             <span className="font-semibold text-ink tabular-nums">5</span>
           </span>
           <span className="flex justify-end">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-strong px-4 py-1.5 text-[12px] font-semibold text-white">
+            <DrawnButton>
               Create campaign
-            </span>
+            </DrawnButton>
           </span>
         </Panel>
-        <Panel elevation="raised" className="mk-rise mk-s2 p-4">
+        <Panel className="mk-rise mk-s2 p-4">
           <FollowUpMini />
         </Panel>
       </span>
-      <span className="mk-rise mk-s3 min-w-0">
+      <span className="mk-rise mk-s3 grid min-w-0">
         <CampaignBoardMock />
       </span>
     </span>
@@ -206,12 +213,12 @@ export function QualificationMock() {
   ] as const;
   const statuses: readonly LeadStatus[] = ["new", "contacted", "interested", "hot", "won", "lost"];
   return (
-    <span className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+    <span className={`${PAIR} lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]`}>
       <Window title="Leads" actions={<Chip>Export this view as CSV</Chip>}>
         <span className="flex flex-col gap-2.5 border-b border-line px-4 py-3">
           <span className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-3 py-1.5 text-[12px] text-ink-muted">
             <Search aria-hidden className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">What did they ask for? e.g. 3BHK in Gachibowli</span>
+            <span className="min-w-0">3BHK in Gachibowli</span>
           </span>
           <span className="flex flex-wrap gap-1.5">
             <Chip tone="brand">All</Chip>
@@ -220,9 +227,9 @@ export function QualificationMock() {
             ))}
           </span>
         </span>
-        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
+        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
           <span className="min-w-0 flex-1 sm:w-36 sm:flex-none">Name</span>
-          <span className="w-20 shrink-0">Status</span>
+          <span className="w-24 shrink-0">Status</span>
           <span className="hidden w-24 shrink-0 min-[480px]:block">Budget (lakhs)</span>
           <span className="hidden min-w-0 flex-1 sm:block">Location</span>
           <span className="hidden w-14 shrink-0 md:block">BHK</span>
@@ -239,7 +246,7 @@ export function QualificationMock() {
               <Avatar name={row.name} className="h-6 w-6" tone={i === 0 ? "brand" : "base"} />
               <span className="break-words font-semibold text-ink">{row.name}</span>
             </span>
-            <span className="w-20 shrink-0">
+            <span className="w-24 shrink-0">
               <StatusPill status={row.status} />
             </span>
             <span className="hidden w-24 shrink-0 text-ink tabular-nums min-[480px]:block">{row.budget}</span>
@@ -250,9 +257,9 @@ export function QualificationMock() {
         ))}
       </Window>
 
-      <span className="flex flex-col gap-4">
-        <Panel elevation="raised" className="mk-rise mk-s2 flex flex-col gap-3 p-4">
-          <CardTitle aside={<span className="text-[11px] text-ink-muted">Last 30 days</span>}>
+      <span className={COLUMN}>
+        <Panel className="mk-rise mk-s2 flex flex-col gap-3 p-4">
+          <CardTitle aside={<span className="text-[12px] text-ink-muted">Last 30 days</span>}>
             From calls to customers
           </CardTitle>
           {funnel.map(({ label, n, w }) => (
@@ -267,11 +274,11 @@ export function QualificationMock() {
             </span>
           ))}
         </Panel>
-        <Panel elevation="overlay" className="mk-rise mk-s4 flex items-center gap-3 border-chart-warn p-3">
+        <Panel className="mk-rise mk-s4 flex items-center gap-3 border-chart-warn p-3">
           <span className="h-2 w-2 shrink-0 rounded-full bg-chart-warn" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[12px] font-semibold text-ink">Hot lead · Kiran Reddy</span>
-            <span className="break-words text-[11px] text-ink-muted">Wants to buy this month, site visit Saturday</span>
+            <span className="break-words text-[12px] text-ink-muted">Wants to buy this month, site visit Saturday</span>
           </span>
           <StatusPill status="hot" />
         </Panel>
@@ -302,7 +309,7 @@ export function AppointmentsMock() {
     { time: "7 PM", kind: "free", label: "Free" },
   ] as const;
   return (
-    <span className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+    <span className={`${PAIR} lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]`}>
       <Window title="Call-backs" actions={<Chip>Show only the ones still to come</Chip>}>
         {callbacks.map(({ heading, tail, when, note, action }, i) => (
           <span
@@ -315,12 +322,12 @@ export function AppointmentsMock() {
                 <span className="text-ink-muted">·</span>
                 <span>{when}</span>
               </span>
-              <span className="text-[11px] font-medium text-ink-muted">{heading}</span>
-              {note && <span className="text-[11px] text-ink-muted italic">Note: {note}</span>}
+              <span className="text-[12px] font-emphasis text-ink-muted">{heading}</span>
+              {note && <span className="text-[12px] text-ink-muted italic">Note: {note}</span>}
             </span>
             {action && (
               <span
-                className={`shrink-0 text-[12px] font-medium text-ink-muted ${
+                className={`shrink-0 text-[12px] font-emphasis text-ink-muted ${
                   action === "Cancel" ? "underline underline-offset-2" : ""
                 }`}
               >
@@ -331,17 +338,17 @@ export function AppointmentsMock() {
         ))}
       </Window>
 
-      <Panel elevation="raised" className="mk-rise mk-s3 flex flex-col gap-3 p-4">
+      <Panel className="mk-rise mk-s3 flex flex-col gap-3 p-4">
         <CardTitle aside={<Tag tone="emerald">Connected</Tag>}>Google Calendar · Tuesday</CardTitle>
         {day.map(({ time, kind, label }) => (
           <span key={time} className="flex items-stretch gap-3">
-            <span className="w-11 shrink-0 pt-2 font-mono text-[11px] text-ink-muted">{time}</span>
+            <span className="w-11 shrink-0 pt-2 font-mono text-[12px] text-ink-muted">{time}</span>
             <span
               className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-[12px] ${
                 kind === "busy"
                   ? "bg-surface-muted text-ink-muted"
                   : kind === "new"
-                    ? "border border-brand/40 bg-brand-soft/60 dark:bg-brand-strong/20 font-semibold text-ink shadow-card"
+                    ? "border border-brand/40 bg-brand-soft/60 dark:bg-brand-strong/20 font-semibold text-ink"
                     : "border border-dashed border-line text-ink-muted"
               }`}
             >
@@ -350,7 +357,7 @@ export function AppointmentsMock() {
             </span>
           </span>
         ))}
-        <span className="text-[11px] text-ink-muted">Booked during the call, into a free slot.</span>
+        <span className="text-[12px] text-ink-muted">Booked during the call, into a free slot.</span>
       </Panel>
     </span>
   );
@@ -362,20 +369,20 @@ export function AppointmentsMock() {
  * Your own tools — "Integrations" (`app/c/[slug]/integrations`: "Your endpoints", "Your
  * signing secret", the `X-Whyb-Signature` header, "Send events to a Google Sheet",
  * "Google connection ready", and the "Delivery log" columns Event / Result / Tries / When
- * with its `delivered` / `failed` badges). Event names are the API's own
+ * with its "Arrived" / "Did not arrive" marks). Event names are the API's own
  * (`apps/api/integrations`). The endpoint uses the reserved `.example` domain.
  */
 export function DeliveryMock() {
   const log = [
-    { event: "lead.created", result: "delivered", tries: "1", when: "10:44 AM" },
-    { event: "call.completed", result: "delivered", tries: "1", when: "10:44 AM" },
-    { event: "lead.updated", result: "failed", tries: "3", when: "9:12 AM" },
-    { event: "lead.created", result: "delivered", tries: "2", when: "8:57 AM" },
+    { event: "lead.created", result: "Arrived", tries: "1", when: "10:44 AM" },
+    { event: "call.completed", result: "Arrived", tries: "1", when: "10:44 AM" },
+    { event: "lead.updated", result: "Did not arrive", tries: "3", when: "9:12 AM" },
+    { event: "lead.created", result: "Arrived", tries: "2", when: "8:57 AM" },
   ] as const;
   return (
-    <span className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
-      <span className="flex flex-col gap-4">
-        <Panel elevation="raised" className="mk-rise mk-s1 flex flex-col gap-3 p-4">
+    <span className={`${PAIR} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]`}>
+      <span className={COLUMN}>
+        <Panel className="mk-rise mk-s1 flex flex-col gap-3 p-4">
           <CardTitle>Your endpoints</CardTitle>
           <span className="flex flex-col gap-2 rounded-lg border border-line px-3 py-2.5">
             <span className="break-words font-mono text-[12px] text-ink">https://your-crm.example/leads</span>
@@ -385,26 +392,26 @@ export function DeliveryMock() {
             </span>
           </span>
           <span className="flex flex-col gap-1 rounded-lg bg-app px-3 py-2">
-            <span className="text-[11px] font-semibold text-ink-muted">Your signing secret</span>
+            <span className="text-[12px] font-semibold text-ink-muted">Your signing secret</span>
             <span className="font-mono text-[12px] text-ink">••••••••••••3f9a</span>
-            <span className="text-[11px] text-ink-muted">
+            <span className="text-[12px] text-ink-muted">
               Sent as <span className="font-mono text-ink">X-Whyb-Signature</span>
             </span>
           </span>
         </Panel>
-        <Panel elevation="raised" className="mk-rise mk-s2 flex flex-wrap items-center gap-3 p-4">
+        <Panel className="mk-rise mk-s2 flex flex-wrap items-center gap-3 p-4">
           <span className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
             <span className="text-[13px] font-semibold text-ink">Send events to a Google Sheet</span>
-            <span className="break-words text-[11px] text-ink-muted">Leads tab · Showroom enquiries</span>
+            <span className="break-words text-[12px] text-ink-muted">Leads tab · Showroom enquiries</span>
           </span>
           <Tag tone="emerald">Google connection ready</Tag>
         </Panel>
       </span>
 
       <Window title="Delivery log" actions={<Chip>Export this view as CSV</Chip>}>
-        <span className="flex items-center gap-2 sm:gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
+        <span className="flex items-center gap-2 sm:gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
           <span className="min-w-0 flex-1">Event</span>
-          <span className="w-20 shrink-0">Result</span>
+          <span className="w-28 shrink-0">Result</span>
           <span className="hidden w-10 shrink-0 min-[420px]:block">Tries</span>
           <span className="w-14 shrink-0 sm:w-16 text-right">When</span>
         </span>
@@ -413,12 +420,12 @@ export function DeliveryMock() {
             key={`${event}-${when}-${tries}`}
             className={`mk-rise mk-s${i + 1} flex items-center gap-2 sm:gap-3 border-b border-line px-4 py-2.5 text-[12px] last:border-b-0`}
           >
-            <span className="min-w-0 flex-1 break-words font-mono text-[11px] text-ink">{event}</span>
-            <span className="w-20 shrink-0">
-              <Tag tone={result === "delivered" ? "emerald" : "amber"}>{result}</Tag>
+            <span className="min-w-0 flex-1 break-words font-mono text-[12px] text-ink">{event}</span>
+            <span className="w-28 shrink-0">
+              <Tag tone={result === "Arrived" ? "emerald" : "amber"}>{result}</Tag>
             </span>
             <span className="hidden w-10 shrink-0 text-ink-muted tabular-nums min-[420px]:block">{tries}</span>
-            <span className="w-14 shrink-0 sm:w-16 text-right text-[11px] text-ink-muted">{when}</span>
+            <span className="w-14 shrink-0 sm:w-16 text-right text-[12px] text-ink-muted">{when}</span>
           </span>
         ))}
       </Window>
@@ -440,24 +447,24 @@ export function AnswersMock() {
     { topic: "Parking", says: "Free parking behind the building.", state: "In use", tone: "emerald" },
   ] as const;
   return (
-    <span className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
-      <Panel elevation="raised" className="mk-rise mk-s1 flex flex-col gap-3 p-4">
+    <span className={`${PAIR} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]`}>
+      <Panel className="mk-rise mk-s1 flex flex-col gap-3 p-4">
         <CardTitle>Add something</CardTitle>
         <span className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold text-ink-muted">What callers ask</span>
+          <span className="text-[12px] font-semibold text-ink-muted">What callers ask</span>
           <span className="rounded-lg border border-line px-3 py-2 text-[12px] text-ink">Root canal</span>
         </span>
         <span className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold text-ink-muted">What the agent should say</span>
+          <span className="text-[12px] font-semibold text-ink-muted">What the agent should say</span>
           <span className="rounded-lg border border-brand/50 px-3 py-2 text-[12px] leading-snug text-ink">
             The cost depends on the tooth. Offer a check-up with Dr Rao first, and book it.
           </span>
         </span>
         <span className="flex justify-end">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-strong px-4 py-1.5 text-[12px] font-semibold text-white">
+          <DrawnButton>
             Add it
             <ArrowRight aria-hidden className="h-3 w-3" />
-          </span>
+          </DrawnButton>
         </span>
       </Panel>
 
@@ -475,10 +482,10 @@ export function AnswersMock() {
           </span>
         ))}
         <span className="flex flex-col gap-2 bg-app/50 px-4 py-3">
-          <span className="text-[11px] font-semibold text-ink-muted">Files</span>
+          <span className="text-[12px] font-semibold text-ink-muted">Files</span>
           <span className="mk-rise mk-s4 flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2">
             <FileText aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
-            <span className="min-w-0 flex-1 break-words text-[12px] font-medium text-ink">Price list.docx</span>
+            <span className="min-w-0 flex-1 break-words text-[12px] font-emphasis text-ink">Price list.docx</span>
             <Tag tone="sky">Being read</Tag>
           </span>
         </span>

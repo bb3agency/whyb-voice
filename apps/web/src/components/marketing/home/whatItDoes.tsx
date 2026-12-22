@@ -76,7 +76,7 @@ const CAPABILITIES: readonly {
     benefit: "Every enquiry gets a first attempt",
     body:
       "Paste in a list, or let a web enquiry become a call on its own. No-answers are " +
-      "retried on a ladder, and it stops the moment you pause it.",
+      "tried again a set number of times, and it stops when you pause it.",
     figure: <FollowUpVignette />,
     span: "lg:col-span-2",
   },
@@ -132,7 +132,7 @@ export function WhatItDoes() {
       >
         <MockStage
           label="Illustration of an opened call: the Telugu conversation on one side; the summary, the captured details and the key points written from it on the other."
-          className={`${HOME.contentGap} mx-auto max-w-5xl`}
+          className={`${HOME.contentGap} mx-auto max-w-5xl max-sm:hidden`}
         >
           <CallDetailMock />
         </MockStage>
@@ -142,17 +142,19 @@ export function WhatItDoes() {
             <section
               key={title}
               className={`flex flex-col overflow-hidden rounded-xl border border-line bg-surface ${
-                span === "lg:col-span-6" ? "lg:flex-row" : ""
+                span === "lg:col-span-6"
+                  ? "sm:max-lg:col-span-full lg:flex-row"
+                  : "sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0"
               } ${HOME.panelLift} ${span}`}
             >
               <div className={`p-5 sm:p-7 ${span === "lg:col-span-6" ? "lg:w-1/2 lg:self-center" : ""}`}>
-                <span className="text-base font-medium text-brand-strong dark:text-brand-bright">{title}</span>
+                <span className="text-base font-emphasis text-brand-strong dark:text-brand-bright">{title}</span>
                 <h3 className={`mt-1.5 ${HOME.itemTitle} font-semibold text-balance text-ink`}>{benefit}</h3>
                 <p className={`mt-2 max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
               </div>
               <MockStage
-                className={`mt-auto border-t border-line bg-app/70 p-4 sm:p-6 ${
-                  span === "lg:col-span-6" ? "lg:mt-0 lg:w-1/2 lg:border-t-0 lg:border-l" : ""
+                className={`mt-auto flex flex-col justify-center border-t border-line bg-app/70 p-4 sm:mt-0 sm:p-6 ${
+                  span === "lg:col-span-6" ? "lg:w-1/2 lg:border-t-0 lg:border-l" : ""
                 }`}
               >
                 {figure}

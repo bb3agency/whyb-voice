@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Check, Eye } from "lucide-react";
 
-import { Bar, MaskedPhone, Panel, Tag } from "@/components/marketing/home/mockups/kit";
+import { DrawnButton, MaskedPhone, Panel, Tag } from "@/components/marketing/home/mockups/kit";
 
 /**
  * The controls `/security` talks about, drawn as the console draws them. Labels are the
@@ -23,7 +23,7 @@ function Line({ who, children }: { who: "Agent" | "Caller"; children: ReactNode 
           agent ? "rounded-bl-sm bg-brand-soft dark:bg-brand-strong/20" : "rounded-br-sm bg-surface-muted"
         }`}
       >
-        <span className={`text-[11px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
+        <span className={`text-[12px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
           {who}
         </span>
         <span className="text-[13px] leading-snug text-ink">{children}</span>
@@ -48,16 +48,16 @@ function Masked({ children }: { children: ReactNode }) {
  */
 export function RedactedTranscriptMock() {
   return (
-    <Panel elevation="raised" className="flex flex-col gap-3 p-4 sm:p-5">
+    <Panel className="flex flex-col gap-3 p-4 sm:p-5">
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[14px] font-semibold text-ink">Transcript</span>
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-app px-3 py-1.5 text-[12px] font-medium text-ink-faint">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-app px-3 py-1.5 text-[12px] font-emphasis text-ink-faint">
           <Eye className="h-3.5 w-3.5" />
           Show full transcript
         </span>
       </span>
       <span className="mk-rise mk-s1 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-ink-muted">
-        Only an account owner can open the full transcript.
+        The full transcript is for account owners.
       </span>
       <span
         className="mk-rise mk-s2 border-l-2 border-chart-neutral bg-surface py-1 pl-3 text-[12px] leading-snug text-ink"
@@ -91,7 +91,7 @@ export function AuditLogMock() {
     { when: "Yesterday, 6:30 PM", who: "Lakshmi Reddy", role: "Owner", what: "Played a call recording" },
   ] as const;
   return (
-    <Panel elevation="raised" className="flex flex-col overflow-hidden">
+    <Panel className="flex flex-col overflow-hidden">
       <span className="flex items-center justify-between gap-2 border-b border-line bg-app/70 px-4 py-2.5">
         <span className="text-[13px] font-semibold text-ink">Audit log</span>
       </span>
@@ -101,8 +101,8 @@ export function AuditLogMock() {
           className={`mk-rise mk-s${i + 1} flex flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0`}
         >
           <span className="text-[12px] font-semibold text-ink">{what}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
-            <span className="font-medium text-ink">{who}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
+            <span className="font-emphasis text-ink">{who}</span>
             <Tag tone="brand">{role}</Tag>
             <span className="font-mono">{when}</span>
           </span>
@@ -125,14 +125,14 @@ export function CallingWindowMock() {
         <span className="absolute inset-y-0 left-[37.5%] w-1/2 bg-brand-soft dark:bg-brand-strong/20" />
         <span className="absolute inset-y-2 left-[41.7%] w-[37.5%] rounded bg-brand/45" />
       </span>
-      <span className="flex justify-between font-mono text-[10px] text-ink-muted">
-        <span>12 AM</span>
-        <span>9 AM</span>
-        <span>9 PM</span>
-        <span>12 AM</span>
+      {/* Each hour under its own place on the ribbon. */}
+      <span className="relative block h-4 font-mono text-[12px] leading-4 text-ink-muted">
+        <span className="absolute left-0">12 AM</span>
+        <span className="absolute left-[37.5%] -translate-x-1/2">9 AM</span>
+        <span className="absolute left-[87.5%] -translate-x-1/2">9 PM</span>
       </span>
       <span className="mk-rise mk-s2 flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-        <span className="flex items-center gap-2 text-[12px] font-medium text-ink">
+        <span className="flex items-center gap-2 text-[12px] font-emphasis text-ink">
           <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-brand-strong text-white">
             <Check aria-hidden className="h-2.5 w-2.5" strokeWidth={3} />
           </span>
@@ -144,14 +144,14 @@ export function CallingWindowMock() {
             ["To", "19:00"],
           ].map(([label, value]) => (
             <span key={label} className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[11px] text-ink-muted">{label}</span>
+              <span className="text-[12px] text-ink-muted">{label}</span>
               <span className="rounded-md border border-line px-2 py-1 font-mono text-[12px] text-ink">
                 {value}
               </span>
             </span>
           ))}
         </span>
-        <span className="text-[11px] leading-snug text-ink-muted">
+        <span className="text-[12px] leading-snug text-ink-muted">
           Calls never go out before 9am or after 9pm — this narrows that further.
         </span>
       </span>
@@ -171,24 +171,24 @@ export function DoNotCallMock() {
   ] as const;
   return (
     <span className="flex flex-col gap-2">
-      <span className="mk-rise mk-s1 flex flex-col gap-2 rounded-lg border border-line bg-surface p-3 shadow-card">
+      <span className="mk-rise mk-s1 flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
         <span className="text-[12px] font-semibold text-ink">Check a number</span>
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1 break-words rounded-md border border-line px-2 py-1">
             <MaskedPhone />
           </span>
-          <span className="rounded-full bg-brand-strong px-3 py-1 text-[11px] font-semibold text-white">
+          <DrawnButton>
             Check
-          </span>
+          </DrawnButton>
         </span>
         <span
-          className="border-l-2 border-chart-danger bg-surface py-1 pl-2.5 text-[11px] leading-snug text-ink"
+          className="border-l-2 border-chart-danger bg-surface py-1 pl-2.5 text-[12px] leading-snug text-ink"
         >
-          This number is suppressed — no agent will call it. It was added to your account&apos;s list.
+          This number is suppressed, so no agent will call it. It was added to your account&apos;s list.
         </span>
       </span>
-      <span className="mk-rise mk-s2 flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-        <span className="border-b border-line bg-app/70 px-3 py-2 text-[11px] font-semibold text-ink-muted">
+      <span className="mk-rise mk-s2 flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
+        <span className="border-b border-line bg-app/70 px-3 py-2 text-[12px] font-semibold text-ink-muted">
           Suppressed numbers
         </span>
         {rows.map(({ tail, source, removable }) => (
@@ -197,8 +197,8 @@ export function DoNotCallMock() {
             className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line px-3 py-2 last:border-b-0"
           >
             <MaskedPhone tail={tail} />
-            <span className="text-[11px] text-ink-muted">{source}</span>
-            <span className="ml-auto text-[11px] font-medium text-ink-muted">
+            <span className="text-[12px] text-ink-muted">{source}</span>
+            <span className="ml-auto text-[12px] font-emphasis text-ink-muted">
               {removable ? (
                 <span className="rounded-md px-2 py-0.5 ring-1 ring-line">Remove</span>
               ) : (
@@ -227,25 +227,25 @@ export function OpeningNoticesMock() {
     <span className="flex flex-col gap-2">
       <span className="text-[12px] font-semibold text-ink">What it says at the start of every call</span>
       <span
-        className="mk-rise mk-s1 border-l-2 border-chart-neutral bg-surface py-1 pl-3 text-[11px] leading-snug text-ink"
+        className="mk-rise mk-s1 border-l-2 border-chart-neutral bg-surface py-1 pl-3 text-[12px] leading-snug text-ink"
       >
         Whatever these settings say, the agent always answers honestly when a caller asks.
       </span>
       {toggles.map(({ label, on, quote }, i) => (
         <span
           key={label}
-          className={`mk-rise mk-s${i + 2} flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 shadow-card`}
+          className={`mk-rise mk-s${i + 2} flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2`}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-[12px] font-medium text-ink">{label}</span>
-            <span className="break-words text-[11px] text-ink-muted italic">“{quote}”</span>
+            <span className="text-[12px] font-emphasis text-ink">{label}</span>
+            <span className="break-words text-[12px] text-ink-muted italic">“{quote}”</span>
           </span>
           <span
             className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${
               on ? "justify-end bg-brand-strong" : "justify-start bg-ink/15"
             }`}
           >
-            <span className="h-4 w-4 rounded-full bg-white shadow-card" />
+            <span className="h-4 w-4 rounded-full bg-white" />
           </span>
         </span>
       ))}
@@ -256,8 +256,8 @@ export function OpeningNoticesMock() {
 /**
  * "How long you keep it" on the caller notice (`caller-notice/page.tsx`), with the
  * category labels `apps/api/compliance/caller_notice.py` prints, and
- * the database-enforced floor on the recording row. The other periods are drawn as bars on
- * purpose: `/security` leaves them to the privacy policy rather than stating them.
+ * the database-enforced floor on the recording row. The other periods name the policy that
+ * sets them: `/security` leaves the figures to the privacy policy rather than stating them.
  */
 export function RetentionMock() {
   const rows = [
@@ -266,7 +266,7 @@ export function RetentionMock() {
     { what: "The details noted from your call (your enquiry record)", days: null, floor: false },
   ] as const;
   return (
-    <span className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+    <span className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
       <span className="border-b border-line bg-app/70 px-3 py-2 text-[12px] font-semibold text-ink">
         How long you keep it
       </span>
@@ -280,7 +280,7 @@ export function RetentionMock() {
             {days ? (
               <span className="font-mono text-[12px] text-ink-muted tabular-nums">{days}</span>
             ) : (
-              <Bar w="w-12" />
+              <span className="text-[12px] text-ink-muted">Your policy</span>
             )}
             {floor && <Tag tone="amber">floor</Tag>}
           </span>
@@ -311,7 +311,7 @@ export function RolesMock() {
     },
   ] as const;
   return (
-    <Panel elevation="raised" className="flex flex-col overflow-hidden">
+    <Panel className="flex flex-col overflow-hidden">
       <span className="border-b border-line bg-app/70 px-4 py-2.5 text-[13px] font-semibold text-ink">
         People
       </span>
@@ -320,8 +320,8 @@ export function RolesMock() {
           key={name}
           className={`mk-rise mk-s${i + 1} flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-[12px]`}
         >
-          <span className="min-w-0 break-words font-medium text-ink">{name}</span>
-          {you && <span className="text-[11px] text-ink-muted">(you)</span>}
+          <span className="min-w-0 break-words font-emphasis text-ink">{name}</span>
+          {you && <span className="text-[12px] text-ink-muted">(you)</span>}
           <span className="ml-auto">
             <Tag tone={role === "Owner" ? "brand" : "slate"}>{role}</Tag>
           </span>
@@ -329,7 +329,7 @@ export function RolesMock() {
       ))}
       <span className="flex flex-col gap-2 bg-app/50 px-4 py-3">
         {roles.map(({ label, can }) => (
-          <span key={label} className="flex flex-col gap-0.5 text-[11px] leading-snug">
+          <span key={label} className="flex flex-col gap-0.5 text-[12px] leading-snug">
             <span className="font-semibold text-ink">{label}</span>
             <span className="text-ink-muted">{can}</span>
           </span>

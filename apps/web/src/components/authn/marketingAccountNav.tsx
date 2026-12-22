@@ -51,9 +51,9 @@ const ACCOUNT_HREF = clientConsoleUrl(CLIENT_ACCOUNT_PATH);
 // TIGHTER BELOW `sm`, because this nav shares one row with the logo and the menu button at
 // 320px. The secondary link is not in that row at all below `sm` (see `LINK_FROM_SM`).
 const LINK_FROM_SM =
-  "hidden sm:inline-flex items-center touch:min-h-11 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-muted hover:bg-black/5 dark:hover:bg-white/5";
+  "hidden sm:inline-flex items-center touch:min-h-11 rounded-md px-3 py-1.5 text-sm font-emphasis whitespace-nowrap text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
 const PRIMARY =
-  "inline-flex items-center gap-1.5 touch:min-h-11 rounded-md bg-action px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-action hover:bg-action-hover sm:px-3 sm:text-sm";
+  "inline-flex items-center gap-1.5 touch:min-h-11 rounded-md bg-action px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-3 sm:text-sm";
 
 export interface MarketingAccountNavProps {
   /**

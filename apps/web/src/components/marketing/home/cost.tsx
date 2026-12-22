@@ -12,7 +12,7 @@ import { Band, Chapter, HOME } from "./band";
 /**
  * CHAPTER 6 — what it costs, and what the maths misses. BANDS 10 AND 11, IN ONE ARGUMENT.
  *
- * "Why WHYB Voice" (band 11) was headed *"The part a headcount comparison cannot see"* and sat
+ * "Why WHYB Voice" (band 11) was headed *"What a cost comparison cannot see"* and sat
  * in its own numbered chapter AFTER the headcount comparison, separated from it by a rule
  * and a colour change — a section whose whole subject is the section above it, presented as
  * a new topic. It is a sub-heading of the cost argument, and it is one here.
@@ -101,13 +101,13 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
         eyebrow="What it costs"
         weight="anchor"
         title="Do the maths against hiring, with your own numbers"
-        lede="Three numbers you already know. Everything else is pre-filled and sitting behind “Adjust assumptions”, where you can change any of it."
+        lede="Type in the numbers you already know. Everything else is filled in and sits behind “Adjust assumptions”, where you can change any of it."
       >
         <RoiCalculator rateCard={rateCard} />
 
         <Reveal>
           <h3 className="mt-24 text-2xl font-semibold tracking-tight text-balance text-ink sm:mt-32 sm:text-3xl">
-            The part a headcount comparison cannot see
+            What a cost comparison cannot see
           </h3>
         </Reveal>
         {/* ONE card divided into five cells — not five cards. See this file's header. */}

@@ -18,8 +18,8 @@ import { founderLine } from "@/lib/founderLines";
  * Every agent's first line carries the AI disclosure and the recording notice, because
  * both are volunteered by default (D-163, hard rule 5). The four calls are in the three
  * languages the product offers; a non-English turn carries its `lang` so a screen reader
- * switches voice, with the English under it. Outcomes are the console's `outcome_tag`
- * words ("resolved", "needs follow up") and a call-derived lead arrives as `new` — nothing
+ * switches voice, with the English under it. Outcomes are the console's own words
+ * (`lib/callReview.outcomeLabel`) and a call-derived lead arrives as `new` — nothing
  * here is promoted to `hot`, because the pipeline does that only for a call whose business
  * outcome moves its lead to Hot, and none of these calls came to one
  * (`apps/workers/pipeline.py::reads_hot`, D-841).
@@ -41,7 +41,7 @@ interface IndustryCall {
   readonly language: string;
   readonly tail: string;
   readonly meta: string;
-  readonly outcome: "resolved" | "needs follow up";
+  readonly outcome: "Answered" | "Call-back booked";
   readonly turns: readonly CallTurn[];
   readonly captured: readonly (readonly [label: string, value: string])[];
   readonly summary: string;
@@ -54,8 +54,8 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "te",
     language: "Telugu",
     tail: "123",
-    meta: "Today, 10:42 AM · 2:14 · inbound",
-    outcome: "resolved",
+    meta: "Today, 10:42 AM · 2:14 · Incoming",
+    outcome: "Answered",
     turns: [
       {
         who: "Agent",
@@ -99,8 +99,8 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "te",
     language: "Telugu",
     tail: "418",
-    meta: "Today, 7:18 PM · 3:02 · inbound",
-    outcome: "resolved",
+    meta: "Today, 7:18 PM · 3:02 · Incoming",
+    outcome: "Answered",
     turns: [
       {
         who: "Agent",
@@ -149,8 +149,8 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "en",
     language: "English",
     tail: "552",
-    meta: "Yesterday, 4:05 PM · 2:41 · inbound",
-    outcome: "needs follow up",
+    meta: "Yesterday, 4:05 PM · 2:41 · Incoming",
+    outcome: "Call-back booked",
     turns: [
       {
         who: "Agent",
@@ -189,8 +189,8 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "hi",
     language: "Hindi",
     tail: "907",
-    meta: "Today, 11:26 AM · 1:58 · inbound",
-    outcome: "resolved",
+    meta: "Today, 11:26 AM · 1:58 · Incoming",
+    outcome: "Answered",
     turns: [
       {
         who: "Agent",
@@ -247,13 +247,13 @@ function ConversationTurn({
           agent ? "rounded-bl-sm bg-brand-soft dark:bg-brand-strong/20" : "rounded-br-sm bg-surface-muted"
         }`}
       >
-        <span className={`text-[11px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
+        <span className={`text-[12px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
           {turn.who}
         </span>
         <span lang={lang} className="text-[13px] leading-snug text-ink">
           {turn.said}
         </span>
-        {turn.en && <span className="text-[11px] leading-snug text-ink-muted">{turn.en}</span>}
+        {turn.en && <span className="text-[12px] leading-snug text-ink-muted">{turn.en}</span>}
       </span>
     </span>
   );
@@ -267,9 +267,8 @@ export function IndustryCallMock({ id }: { id: string }) {
     <Window title="Call logs" actions={<Chip tone="brand">{call.language}</Chip>}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 sm:px-5">
         <MaskedPhone tail={call.tail} className="text-[13px] font-semibold text-ink" />
-        <Tag tone="emerald">completed</Tag>
-        <Tag tone={call.outcome === "resolved" ? "brand" : "amber"}>{call.outcome}</Tag>
-        <span className="w-full text-[11px] text-ink-muted lg:ml-auto lg:w-auto">
+        <Tag tone={call.outcome === "Answered" ? "brand" : "amber"}>{call.outcome}</Tag>
+        <span className="w-full text-[12px] text-ink-muted lg:ml-auto lg:w-auto">
           {call.business} · {call.meta}
         </span>
       </span>
@@ -287,7 +286,7 @@ export function IndustryCallMock({ id }: { id: string }) {
         </span>
         <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 sm:p-5 md:w-64 md:shrink-0 md:border-t-0 md:border-l xl:w-72">
           <span className="mk-rise mk-s2 flex flex-col rounded-lg border border-line bg-surface">
-            <span className="border-b border-line px-3 py-2 text-[11px] font-semibold text-ink-muted">
+            <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
               Captured details
             </span>
             {call.captured.map(([label, value]) => (
@@ -298,11 +297,11 @@ export function IndustryCallMock({ id }: { id: string }) {
             ))}
           </span>
           <span className="mk-rise mk-s3 flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[11px] font-semibold text-ink-muted">Summary</span>
+            <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
             <span className="text-[12px] leading-snug text-ink">{call.summary}</span>
           </span>
           <span className="mk-rise mk-s4 flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-surface p-3">
-            <span className="text-[11px] font-semibold text-ink-muted">Lead</span>
+            <span className="text-[12px] font-semibold text-ink-muted">Lead</span>
             <StatusPill status="new" />
             <Tag tone={call.action.tone}>{call.action.label}</Tag>
           </span>

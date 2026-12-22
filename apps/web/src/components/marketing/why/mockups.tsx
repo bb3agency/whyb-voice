@@ -19,20 +19,18 @@ import {
 /**
  * The hero: one call, opened. The agent's first line is the AI disclosure line every agent
  * has on file (hard rule 5); the lead beside it is what the call left behind. The launch
- * check joins them from `lg`, where there is room for three panels without overlap.
+ * check joins it from `lg`, where the two together are as tall as the call.
  */
 export function WhyHeroMock() {
   return (
-    <span className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-      <Panel elevation="raised" className="mk-rise mk-s1 flex min-w-0 flex-col gap-2 p-4">
+    <span className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <Panel className="mk-rise mk-s1 flex min-w-0 flex-col gap-2 p-4">
         <span className="flex items-center justify-between gap-3">
           <span className="text-[12px] font-semibold text-ink">Transcript</span>
           <Chip tone="brand">Telugu</Chip>
         </span>
-        <span className="relative flex flex-col gap-1.5 rounded-xl ring-2 ring-brand/40 ring-offset-2 ring-offset-surface">
-          <Turn {...CALL_TURNS[0]} />
-        </span>
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-strong dark:text-brand-bright">
+        <Turn {...CALL_TURNS[0]} marked />
+        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-strong dark:text-brand-bright">
           <Check className="h-3 w-3" strokeWidth={3} />
           AI disclosure line
         </span>
@@ -40,9 +38,11 @@ export function WhyHeroMock() {
           <Turn key={turn.en} {...turn} />
         ))}
       </Panel>
-      <LeadCapturedCard className="mk-rise mk-s2 min-w-0" />
-      <span className="mk-rise mk-s3 hidden min-w-0 lg:block">
-        <DialRulesMock />
+      <span className="flex min-w-0 flex-col gap-4">
+        <LeadCapturedCard className="mk-rise mk-s2 min-w-0 max-lg:grow" />
+        <span className="mk-rise mk-s3 hidden min-w-0 grow lg:grid">
+          <DialRulesMock />
+        </span>
       </span>
     </span>
   );
@@ -63,12 +63,12 @@ export function BusyHourMock() {
     <span className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between text-[12px]">
         <span className="font-semibold text-ink">Live calls</span>
-        <span className="font-mono text-[11px] text-ink-muted">11:04 AM</span>
+        <span className="font-mono text-[12px] text-ink-muted">11:04 AM</span>
       </span>
       {calls.map(({ tail, lang, at }, i) => (
         <span
           key={tail}
-          className={`mk-rise mk-s${i + 1} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 shadow-card`}
+          className={`mk-rise mk-s${i + 1} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2`}
         >
           <span className="relative flex h-2 w-2 shrink-0">
             <span className="mk-ping absolute inline-flex h-full w-full rounded-full bg-brand-bright" />
@@ -79,7 +79,7 @@ export function BusyHourMock() {
             <Waveform live size="sm" bars={10} />
           </span>
           <Chip className="ml-auto">{lang}</Chip>
-          <span className="w-10 shrink-0 text-right font-mono text-[11px] text-ink-muted">{at}</span>
+          <span className="w-10 shrink-0 text-right font-mono text-[12px] text-ink-muted">{at}</span>
         </span>
       ))}
     </span>
@@ -87,18 +87,18 @@ export function BusyHourMock() {
 }
 
 /**
- * The rules on the dispatch path, as a running campaign shows them: contact states from
- * the campaign progress legend ("connected", "dnc blocked", "pending") and the two lines of
+ * The rules every call passes, as a running campaign shows them: contact states from
+ * the campaign's own list ("Spoke to the agent", "Do not call", "Not called yet") and the two lines of
  * `campaigns/LaunchConfirm.tsx` about calling hours and the do-not-call list.
  */
 export function DialRulesMock() {
   const contacts = [
-    { who: "Sneha Rao", state: "connected", tone: "emerald" },
-    { who: null, state: "dnc blocked", tone: "slate" },
-    { who: "Karthik Varma", state: "pending", tone: "sky" },
+    { who: "Sneha Rao", state: "Spoke to the agent", tone: "emerald" },
+    { who: null, state: "Do not call", tone: "slate" },
+    { who: "Karthik Varma", state: "Not called yet", tone: "sky" },
   ] as const;
   return (
-    <Panel elevation="raised" className="p-4">
+    <Panel className="p-4">
       <span className="flex items-center justify-between gap-3">
         <span className="text-[12px] font-semibold text-ink">Progress</span>
         <Tag tone="emerald">
@@ -124,7 +124,7 @@ export function DialRulesMock() {
           </span>
         ))}
       </span>
-      <span className="mt-3 flex flex-col gap-1 rounded-lg bg-app px-3 py-2.5 text-[11px] leading-snug text-ink-muted">
+      <span className="mt-3 flex flex-col gap-1 rounded-lg bg-app px-3 py-2.5 text-[12px] leading-snug text-ink-muted">
         <span>Calls go out between 9am and 9pm IST only.</span>
         <span>Anyone already on your do-not-call list is dropped as it starts.</span>
       </span>
@@ -146,7 +146,7 @@ export function RecordedVsSortedMock() {
   ] as const;
   return (
     <span className="flex flex-col gap-2">
-      <span className="mk-rise mk-s1 flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 shadow-card">
+      <span className="mk-rise mk-s1 flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
         <Voicemail className="h-4 w-4 shrink-0 text-ink-muted" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[12px] font-semibold text-ink">Voicemail</span>
@@ -160,7 +160,7 @@ export function RecordedVsSortedMock() {
       <span className="mk-rise mk-s2 flex items-center justify-center text-ink-faint">
         <ArrowRight className="h-3.5 w-3.5 rotate-90" />
       </span>
-      <span className="mk-rise mk-s3 flex flex-col rounded-lg border border-brand/30 bg-surface shadow-raised">
+      <span className="mk-rise mk-s3 flex flex-col rounded-lg border border-brand/30 bg-surface">
         <span className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
           <span className="break-words text-[12px] font-semibold text-ink">Srinivas Rao</span>
           <StatusPill status="interested" />

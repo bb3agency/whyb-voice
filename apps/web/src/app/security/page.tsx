@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ArrowRight } from "lucide-react";
-
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
@@ -11,10 +9,10 @@ import { LaunchCheckMock } from "@/components/marketing/home/mockups/featureMock
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 import {
   CARD_LINK,
+  CardLinkTitle,
   ClosingCta,
   INLINE_LINK,
   MarketingPage,
-  NUDGE_ARROW,
 } from "@/components/marketing/pageShell";
 import {
   AuditLogMock,
@@ -25,12 +23,12 @@ import {
   RetentionMock,
   RolesMock,
 } from "@/components/marketing/security/mockups";
+import { WhereItRuns } from "@/components/marketing/whereItRuns";
 import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
 import {
   COMPLIANCE_INVARIANTS,
   DATA_PROMISES,
   TESTED_SCENARIOS,
-  WHERE_IT_RUNS,
 } from "@/lib/marketing/compliance";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { lookup } from "@/lib/lookup";
@@ -122,13 +120,13 @@ export default function SecurityPage() {
         nav={<JumpLinks links={SECTIONS} />}
         product={
           <MockStage
-            label="Illustration of a call transcript as a staff member sees it: phone numbers and personal details replaced with redaction marks, the full-transcript control refused with the reason that only an account owner can open it, and an audit log naming who opened a full transcript, downloaded the contact list and played a recording."
-            className="grid gap-4 lg:grid-cols-[1.4fr_1fr] lg:items-start"
+            label="Illustration of a call transcript as a staff member sees it: phone numbers and personal details replaced with redaction marks, the full-transcript control refused because the full transcript is for account owners, and an audit log naming who opened a full transcript, downloaded the contact list and played a recording."
+            className="grid gap-4 lg:grid-cols-[1.4fr_1fr]"
           >
-            <span className="mk-rise mk-s1 block">
+            <span className="mk-rise mk-s1 grid">
               <RedactedTranscriptMock />
             </span>
-            <span className="mk-rise mk-s2 block">
+            <span className="mk-rise mk-s2 grid">
               <AuditLogMock />
             </span>
           </MockStage>
@@ -148,14 +146,14 @@ export default function SecurityPage() {
               return (
                 <section
                   key={title}
-                  className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
+                  className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface md:row-span-2 md:grid md:grid-cols-1 md:grid-rows-subgrid md:gap-0"
                 >
                   <div className="p-5 sm:p-7">
                     <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
                     <p className={`mt-2 max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
                   </div>
                   {figure && (
-                    <MockStage className="mt-auto border-t border-line bg-app/70 p-4 sm:p-6">
+                    <MockStage className="flex flex-col justify-center border-t border-line bg-app/70 p-4 sm:p-6">
                       {figure}
                     </MockStage>
                   )}
@@ -210,15 +208,12 @@ export default function SecurityPage() {
             <div className={HOME.panel}>
               {/* VERBATIM, from the one definition. See `lib/marketing/compliance.ts` for
                   the correction history and for why no part of it may be paraphrased. */}
-              <p className={`text-pretty text-ink-muted ${HOME.bodySm}`}>{WHERE_IT_RUNS}</p>
+              <WhereItRuns className={HOME.bodySm} />
             </div>
             <div className="grid gap-3">
               {WHERE_LINKS.map(({ href, label }) => (
                 <Link key={href} href={href} className={CARD_LINK}>
-                  <span className="flex items-start justify-between gap-2 text-lg font-semibold text-ink">
-                    {label}
-                    <ArrowRight aria-hidden className={`${NUDGE_ARROW} mt-1.5 text-ink-faint`} />
-                  </span>
+                  <CardLinkTitle>{label}</CardLinkTitle>
                 </Link>
               ))}
               <p className="mt-2 text-base text-pretty text-ink-muted">
@@ -293,7 +288,7 @@ export default function SecurityPage() {
             {TESTED_SCENARIOS.map((scenario) => (
               <li
                 key={scenario}
-                className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-4 py-2 text-base font-medium text-ink-muted"
+                className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-4 py-2 text-base text-ink-muted"
               >
                 <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink/30" />
                 {scenario}
@@ -320,10 +315,7 @@ export default function SecurityPage() {
             {LEGAL_DOCUMENTS.map((doc) => (
               <li key={doc.slug}>
                 <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
-                  <span className="flex items-start justify-between gap-2 text-lg font-semibold text-ink">
-                    {doc.shortTitle}
-                    <ArrowRight aria-hidden className={`${NUDGE_ARROW} mt-1.5 text-ink-faint`} />
-                  </span>
+                  <CardLinkTitle>{doc.shortTitle}</CardLinkTitle>
                   <span className="mt-1.5 text-sm text-pretty text-ink-muted">{doc.summary}</span>
                 </Link>
               </li>
@@ -332,7 +324,10 @@ export default function SecurityPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Ask us the hard questions before you sign" />
+      <ClosingCta
+        line="Ask us the hard questions before you sign"
+        body="Write to us with what your own customers, lawyer or bank would ask, and we answer in writing."
+      />
     </MarketingPage>
   );
 }

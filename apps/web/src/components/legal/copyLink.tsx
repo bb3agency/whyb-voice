@@ -36,12 +36,14 @@ export function CopyLinkButton({ id, heading }: { id: string; heading: string })
 
   const copied = outcome === "copied";
   return (
-    <>
+    // One line of the heading beside it (`1lh` of the row's type), so the control stands on
+    // the middle of the first line at every size of target.
+    <span className="flex h-[1lh] shrink-0 items-center print:hidden">
       <button
         type="button"
         onClick={copy}
         aria-label={`Copy link to ${heading}`}
-        className="press relative mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-faint hover:bg-brand-soft/60 hover:text-brand-strong focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong group-hover/heading:opacity-100 touch:h-11 touch:w-11 [@media(hover:hover)]:opacity-0 print:hidden"
+        className="press relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-faint hover:bg-brand-soft/60 hover:text-brand-strong focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong group-hover/heading:opacity-100 touch:h-11 touch:w-11 [@media(hover:hover)]:opacity-0"
       >
         <LinkIcon
           aria-hidden
@@ -63,6 +65,6 @@ export function CopyLinkButton({ id, heading }: { id: string; heading: string })
             ? "Could not copy. The link is now in the address bar."
             : ""}
       </span>
-    </>
+    </span>
   );
 }
