@@ -3,11 +3,14 @@
 /** How the signed-in admin hears that a service is running out, and our WhatsApp's state at Meta. */
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { lookup } from "@/lib/lookup";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { FormEnd } from "@/components/admin/writeEnd";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
@@ -15,14 +18,16 @@ import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
+import { Why } from "@/components/why";
 import { OtpInput } from "@/components/interior/otp-input";
 import {
   FIELD_INLINE,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
+  formatCount,
+  formatCountOf,
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
@@ -76,7 +81,7 @@ export function WarningsPanels() {
   }
   if (warnings.data.whatsapp.state === "ready") return <MyWarnings data={warnings.data} />;
   return (
-    <div className="grid grid-cols-1 gap-(--panel-gap) xl:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-(--panel-gap) xl:grid-cols-2">
       <MyWarnings data={warnings.data} />
       <AtMeta own={warnings.data.whatsapp} maySend={manage.allowed} refusal={manage.refused ? manage.reason : null} />
     </div>
@@ -89,7 +94,9 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
   const set = useActionFeedback(setting, { errorTitle: "Could not change your warnings" });
   const testing = useSendTest();
   const test = useActionFeedback(testing, { errorTitle: "Could not send the test" });
-  const locked = !write.allowed || setting.isPending;
+  // One save covers both switches, so while it is out the other waits; the pressed one says it.
+  const [pressed, setPressed] = useState<"email" | "whatsapp">("email");
+  const saving = setting.isPending;
   const codeReady = data.whatsapp.messages.some((m) => m.key === "admin_code" && m.status === "approved") && data.whatsapp.number_connected;
   return (
     <Section
@@ -102,7 +109,6 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
         </>
       }
     >
-      <RestrictionNote reason={write.refused ? write.reason : null} />
       <SettingRows className="[&>*:first-child]:pt-0">
         <SettingRow
           label="Email"
@@ -112,8 +118,12 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
               className={BARE_SWITCH}
               label={<span className="sr-only">Warn me by email</span>}
               checked={data.email_on}
-              disabled={locked}
-              onChange={(next) => set.run({ email_on: next, whatsapp_on: data.whatsapp_on })}
+              disabled={!write.allowed || (saving && pressed !== "email")}
+              status={pressed === "email" ? set.status : "idle"}
+              onChange={(next) => {
+                setPressed("email");
+                set.run({ email_on: next, whatsapp_on: data.whatsapp_on });
+              }}
             />
           }
         />
@@ -131,23 +141,30 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
               last={data.last_whatsapp}
             />
           }
-          value={
-            data.whatsapp.state === "ready" ? undefined : (
-              <StatusPill tone={WHATSAPP_STATE[data.whatsapp.state].tone}>
-                {WHATSAPP_STATE[data.whatsapp.state].word}
-              </StatusPill>
-            )
-          }
+          // At the right at every width, where Email has its switch.
           action={
-            data.number_confirmed ? (
-              <ToggleSwitch
-                className={BARE_SWITCH}
-                label={<span className="sr-only">Warn me by WhatsApp</span>}
-                checked={data.whatsapp_on}
-                disabled={locked}
-                onChange={(next) => set.run({ email_on: data.email_on, whatsapp_on: next })}
-              />
-            ) : undefined
+            data.whatsapp.state === "ready" && !data.number_confirmed ? undefined : (
+              <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                {data.whatsapp.state === "ready" ? null : (
+                  <StatusPill tone={WHATSAPP_STATE[data.whatsapp.state].tone}>
+                    {WHATSAPP_STATE[data.whatsapp.state].word}
+                  </StatusPill>
+                )}
+                {data.number_confirmed ? (
+                  <ToggleSwitch
+                    className={BARE_SWITCH}
+                    label={<span className="sr-only">Warn me by WhatsApp</span>}
+                    checked={data.whatsapp_on}
+                    disabled={!write.allowed || (saving && pressed !== "whatsapp")}
+                    status={pressed === "whatsapp" ? set.status : "idle"}
+                    onChange={(next) => {
+                      setPressed("whatsapp");
+                      set.run({ email_on: data.email_on, whatsapp_on: next });
+                    }}
+                  />
+                ) : null}
+              </span>
+            )
           }
         />
         {write.allowed && codeReady ? <Number data={data} /> : null}
@@ -155,10 +172,10 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <ActionButton
           variant="secondary"
-          status={test.status}
+          // The line beside it says what was sent and what was not, so the button adds no tick.
+          status={test.status === "success" ? "idle" : test.status}
           disabled={!write.allowed}
           pendingLabel="Sending…"
-          successLabel="Done"
           onClick={() => test.run(undefined)}
         >
           Send me a test
@@ -188,8 +205,7 @@ function Reached({ to, last }: { to: string; last: AdminWarnings["last_email"] }
 }
 
 function told(data: AdminWarnings): string {
-  const people = (n: number) => `${n} ${n === 1 ? "admin" : "admins"}`;
-  return `${people(data.told_by_email)} told by email, ${data.told_by_whatsapp} by WhatsApp.`;
+  return `${formatCountOf(data.told_by_email, "admin")} told by email, ${formatCount(data.told_by_whatsapp)} by WhatsApp.`;
 }
 
 function testWords(sent: WarningTest): string {
@@ -210,15 +226,26 @@ function Number({ data }: { data: AdminWarnings }) {
   const confirming = useConfirmNumber();
   const confirm = useActionFeedback(confirming, { errorDisplay: "inline" });
   const removing = useRemoveNumber();
-  const remove = useActionFeedback(removing, { errorTitle: "Could not remove the number" });
+  const remove = useActionFeedback(removing, { errorDisplay: "inline", successToast: "Number removed" });
+  const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState(false);
   const [number, setNumber] = useState("");
   const [code, setCode] = useState("");
   const [wrong, setWrong] = useState(0);
   const codeBox = useRef<HTMLInputElement>(null);
+  const numberBox = useRef<HTMLInputElement>(null);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  // Each step replaces the one before, with the control that was pressed. Focus goes on to the
+  // next thing to do, and never on the first look at the page.
+  const step = changing || (!data.number_confirmed && !data.code_waiting) ? "number" : data.number_confirmed ? "done" : "code";
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    (step === "number" ? numberBox : step === "code" ? codeBox : changeButton).current?.focus();
+  }, [step]);
 
-  const typing = changing || (!data.number_confirmed && !data.code_waiting);
-  if (typing) {
+  if (step === "number") {
     return (
       <form
         noValidate
@@ -238,6 +265,7 @@ function Number({ data }: { data: AdminWarnings }) {
           {(control) => (
             <input
               {...control}
+              ref={numberBox}
               type="tel"
               autoComplete="tel"
               className={`${FIELD_INLINE} mt-1 block w-full sm:w-64`}
@@ -246,7 +274,7 @@ function Number({ data }: { data: AdminWarnings }) {
             />
           )}
         </Field>
-        {add.error ? <ProblemNotice error={add.error} /> : null}
+        <FormEnd error={add.error}>
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             type="submit"
@@ -265,6 +293,7 @@ function Number({ data }: { data: AdminWarnings }) {
             </button>
           ) : null}
         </div>
+        </FormEnd>
       </form>
     );
   }
@@ -301,12 +330,28 @@ function Number({ data }: { data: AdminWarnings }) {
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-1 py-3">
-      <button type="button" className={TEXT_ACTION} onClick={() => setChanging(true)}>
+      <button ref={changeButton} type="button" className={TEXT_ACTION} onClick={() => setChanging(true)}>
         Change number
       </button>
-      <ActionButton variant="text" status={remove.status} pendingLabel="Removing…" successLabel="Removed" onClick={() => remove.run()}>
+      <button type="button" className={TEXT_ACTION} onClick={() => setAsking(true)}>
         Remove number
-      </ActionButton>
+      </button>
+      {asking ? (
+        <ConfirmDialog
+          title="Remove your number?"
+          confirmLabel="Remove number"
+          pendingLabel="Removing…"
+          status={remove.status}
+          error={removing.error}
+          onCancel={() => {
+            resetIfSettled(removing);
+            setAsking(false);
+          }}
+          onConfirm={() => removing.mutate(undefined, { onSuccess: () => setAsking(false) })}
+        >
+          <p>WhatsApp warnings stop. To have them again you add the number and type a new code.</p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }
@@ -387,14 +432,10 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
         ))}
       </ActionRows>
       {own.unread ? <p className="mt-3 text-meta text-ink-muted">Meta did not answer just now.</p> : null}
-      {submit.error ? (
-        <div className="mt-3">
-          <ProblemNotice error={submit.error} />
-        </div>
-      ) : null}
-      {unsent && own.missing.length === 0 ? (
+      {unsent && own.missing.length === 0 && refusal ? <p className="mt-4 text-meta text-ink-muted">{refusal}</p> : null}
+      {unsent && own.missing.length === 0 && !refusal ? (
         <div className="mt-4">
-          <RestrictionNote reason={refusal} />
+          <FormEnd error={submit.error}>
           <ActionButton
             variant="secondary"
             status={submit.status}
@@ -406,6 +447,7 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
           >
             Send to Meta
           </ActionButton>
+          </FormEnd>
         </div>
       ) : null}
     </Section>
@@ -415,16 +457,13 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
 function Preview({ message }: { message: WarningMessage }) {
   if (!message.body) return <>Meta writes the words.</>;
   return (
-    <details className="group">
-      <summary className="cursor-pointer rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-        See the message
-      </summary>
+    <Why label="See the message">
       <div className="mt-2 max-w-prose space-y-2 whitespace-pre-line rounded-md bg-surface-muted p-3 text-ink">
         {message.header ? <p className="font-semibold">{message.header}</p> : null}
         <p>{message.body.replace(/\*/g, "")}</p>
         {message.footer ? <p className="text-ink-muted">{message.footer}</p> : null}
         {message.button ? <p className="font-semibold">{message.button}</p> : null}
       </div>
-    </details>
+    </Why>
   );
 }

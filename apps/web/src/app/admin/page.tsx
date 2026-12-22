@@ -5,16 +5,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 
-import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
+import { useAdminAccess } from "@/app/admin/access";
 import { BalancesHomeCard } from "@/components/admin/balances";
 import { CreditLeft } from "@/components/admin/credit";
 import {
-  HAIRLINE_LIST,
   LIST_HEAD,
   OffsetPager,
   PagedRows,
   StatusPill,
-  sentenceCase,
 } from "@/components/admin/kit";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
@@ -54,7 +52,7 @@ import { lookup } from "@/lib/lookup";
 
 import { NoOwnerAccounts } from "./NoOwnerAccounts";
 import { PanelBoundary } from "./PanelBoundary";
-import { TENANT_STATUS_TONE } from "./tenants/[tenantId]/statePill";
+import { TENANT_STATUS_TONE, tenantStateLabel } from "./tenants/[tenantId]/statePill";
 
 /**
  * The client directory — who our clients are, and which of them is in trouble.
@@ -76,49 +74,6 @@ import { TENANT_STATUS_TONE } from "./tenants/[tenantId]/statePill";
  * slug, counts, and the gates that hold them. No phone number, no person, no reviewer
  * prose; everything identifying stays behind the permission that opens the account.
  */
-
-/**
- * May this session create a client? — the server's own answer, plus this screen's own
- * precondition.
- *
- * The permission half is `useAdminAccess` (`@/app/admin/access`) reading
- * `GET /v1/admin/me`: `POST /v1/admin/tenants` is `admin:tenants` (`admin/routes.py`), and
- * the identity document says whether this operator holds it. This screen used to derive
- * that from a 403 on its own directory read — sound, because the list and the create
- * carry the identical permission, but it could only answer AFTER a request had failed, it
- * answered for no other permission, and it was the second of three different mechanisms
- * for one question. The identity endpoint replaced all three.
- *
- * The second half is NOT about permissions and does not move: a directory that could not
- * be read is a directory whose slug collisions we cannot see, so the button stays dead
- * while the list is missing whatever the reason. "You may not" and "we could not find
- * out" are different sentences, and only one of them is about the operator.
- *
- * Not exported: a Next.js page module may only export the default and the framework's own
- * named exports, so this is asserted through the DOM.
- */
-function createAccess(
-  access: AdminAccess,
-  query: { error: unknown; isLoading: boolean },
-): { allowed: boolean; reason: string | null } {
-  // Identity first: it is the only half that can say the refusal is about the OPERATOR,
-  // and while it is unknown it already returns `allowed: false` with no sentence.
-  if (!access.allowed) return { allowed: false, reason: access.reason };
-  // One sentence for every read failure, 403 included. The old code split them so a 403
-  // could name `admin:tenants`; the identity read answers that question above now, and a
-  // 403 arriving HERE while the identity says the permission is held is not an
-  // authorization fact this screen can explain — the `ProblemNotice` shows what the
-  // server actually said.
-  if (query.error) {
-    return {
-      allowed: false,
-      reason:
-        "Can't add clients until the list loads.",
-    };
-  }
-  if (query.isLoading) return { allowed: false, reason: null };
-  return { allowed: true, reason: null };
-}
 
 /**
  * The statuses and billing motions the directory may be narrowed by.
@@ -198,8 +153,9 @@ export default function AdminClientsPage() {
     setOffset(0);
   }
 
-  const mayCreate = useAdminAccess("admin:tenants", "create clients");
-  const create = createAccess(mayCreate, tenants);
+  // On the permission alone: adding a client does not need the list, and an address that is taken
+  // is refused by the server at its own field.
+  const create = useAdminAccess("admin:tenants", "create clients");
 
   /*
    * THE DIRECTORY, DECLARED TO THE SCREEN ASSISTANT.
@@ -286,18 +242,18 @@ export default function AdminClientsPage() {
         }
         summaryPending={tenants.isLoading}
         actions={
-          // Gated on `admin:tenants` from the identity read (see `createAccess`): a dead
-          // control rather than a link to a form that will refuse the submission.
+          // Gated on `admin:tenants` from the identity read: a dead control rather than a link to
+          // a form that will refuse the submission.
           create.allowed ? (
             <Link href="/admin/new" className={PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
               New client
             </Link>
           ) : (
-            <span aria-disabled className={`${PRIMARY_BUTTON} cursor-not-allowed opacity-50`}>
+            <button type="button" disabled className={PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
               New client
-            </span>
+            </button>
           )
         }
       />
@@ -321,13 +277,13 @@ export default function AdminClientsPage() {
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
-            label="Search clients by name or slug"
+            label="Search clients by name or address"
             hideLabel
             slashToFocus
             value={q}
             onValueChange={setQ}
             onSearch={(settled) => narrow(() => setTerm(settled.trim()))}
-            placeholder="Search by name or slug"
+            placeholder="Search by name or address"
             className="min-w-0 flex-1 basis-60"
           />
           <label className="min-w-0 max-sm:w-full">
@@ -349,13 +305,13 @@ export default function AdminClientsPage() {
             and the button says when it is on. Each row scrolls behind an edge shadow on a phone,
             the only cue a hidden scrollbar leaves. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <ScrollRegion label="Filter clients" className="-mx-1 min-w-0 px-1 [scrollbar-width:none] max-sm:scroll-shadow-x">
+          <ScrollRegion label="Filter clients" className="min-w-0 [scrollbar-width:none] max-sm:-mx-4 max-sm:scroll-shadow-x max-sm:px-4 sm:-mx-1 sm:px-1">
             <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
               <FilterChip label="Any state" active={!status} onClick={() => narrow(() => setStatus(""))} />
               {STATUS_FILTERS.map((value) => (
                 <FilterChip
                   key={value}
-                  label={sentenceCase(value)}
+                  label={tenantStateLabel(value)}
                   active={status === value}
                   onClick={() => narrow(() => setStatus(status === value ? "" : value))}
                 />
@@ -374,7 +330,7 @@ export default function AdminClientsPage() {
           </button>
         </div>
         <div id="clients-more-filters" hidden={!more}>
-          <ScrollRegion label="Filter by account type" className="-mx-1 px-1 [scrollbar-width:none] max-sm:scroll-shadow-x">
+          <ScrollRegion label="Filter by account type" className="[scrollbar-width:none] max-sm:-mx-4 max-sm:scroll-shadow-x max-sm:px-4 sm:-mx-1 sm:px-1">
             <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
               <FilterChip label="Any account type" active={!planTier} onClick={() => narrow(() => setPlanTier(""))} />
               {PLAN_FILTERS.map((value) => (
@@ -393,19 +349,20 @@ export default function AdminClientsPage() {
       {tenants.error && (
         <ProblemNotice
           error={tenants.error}
-          what="Client list did not load."
+          what="Clients did not load."
           onRetry={() => void tenants.refetch()}
         />
       )}
 
+      {tenants.error ? null : (
       <div>
         {tenants.isLoading || pastTheEnd ? (
           <Skeleton rows={5} />
-        ) : tenants.error ? null : !rows ? (
+        ) : !rows ? (
           /* Deliberately NOT the empty state: "there are no clients" is a claim about the
              world that a parked read is not evidence for. */
           <p className="text-body text-ink-muted">
-            Client list did not load.
+            Clients did not load.
           </p>
         ) : rows.length === 0 ? (
           /* Two empty states, two facts: "nothing matched" is about the search; "no
@@ -438,19 +395,19 @@ export default function AdminClientsPage() {
           // with a shadow at the clipped edge rather than stacking each client into a card,
           // so an operator compares the same columns on any screen.
           <PagedRows busy={tenants.isPlaceholderData}>
-          <ScrollRegion label="Clients" className="scroll-shadow-x relative -mx-2 px-2">
-            <div className="min-w-[646px]">
+          <ScrollRegion label="Clients" className="scroll-shadow-x relative max-sm:-mx-4 max-sm:pr-4 sm:-mx-2 sm:px-2">
+            <div className="min-w-[787px] sm:min-w-[644px]">
             {/* Column labels for a sighted reader. Each cell below names itself to a screen
                 reader, so this row is decoration and is hidden from assistive technology. */}
-            <div aria-hidden className={`grid gap-x-2.5 pb-2 ${ROW_GRID} ${LIST_HEAD}`}>
-              <span>Client</span>
+            <div aria-hidden className={`grid gap-x-2 border-b border-line pb-2 max-sm:ml-4 ${ROW_GRID} ${LIST_HEAD}`}>
+              <span className="max-sm:sticky max-sm:left-0 max-sm:z-raised max-sm:-ml-4 max-sm:bg-surface max-sm:pl-4">Client</span>
               <span>Plan</span>
               <span>Status</span>
               <span>Credit left</span>
               <span>Last call</span>
               <span />
             </div>
-            <ul aria-label="Clients" className={`${HAIRLINE_LIST} -mb-3`}>
+            <ul aria-label="Clients" className="-mb-3 divide-y divide-line max-sm:ml-4">
               {rows.map((tenant) => (
                 <ClientRow key={tenant.id} tenant={tenant} />
               ))}
@@ -460,6 +417,7 @@ export default function AdminClientsPage() {
           </PagedRows>
         )}
       </div>
+      )}
 
       {/* Says WHICH rows are on screen: "26-50 of 312" is what an operator reads back on a
           support call, and it cannot be off by one the way a derived page index can. */}
@@ -495,14 +453,14 @@ function addedOn(createdAt: string | null | undefined): string | null {
 /**
  * Client · plan · status and flags · credit left · last call · menu.
  *
- * The flexible tracks have content floors rather than `minmax(0,…)`: credit left is
- * "Studio 1,200 min" on one unbreakable line, and a zero floor let it paint over the next
- * column. Floors and gaps sum to 646px, the list's `min-w`, which is under the 650px a
- * panel has in a 1024px window beside the open sidebar and a classic scrollbar — so a
- * desktop never scrolls this list sideways, and a phone does, behind the edge shadow.
+ * The flexible tracks have content floors rather than `minmax(0,…)`: a zero floor let one cell
+ * paint over the next. From `sm` the floors and gaps sum to 644px, the list's `min-w`, which is
+ * under the 650px a panel has in a 1024px window beside the open sidebar and a classic scrollbar,
+ * so a desktop never scrolls this list sideways. A phone does, behind the edge shadow, with the
+ * client's name staying put and columns wide enough that nothing in them wraps to five lines.
  */
 const ROW_GRID =
-  "grid-cols-[minmax(7.5rem,1.3fr)_6rem_minmax(6.5rem,1fr)_minmax(8.5rem,1fr)_minmax(6.5rem,0.7fr)_2.25rem]";
+  "max-sm:grid-cols-[10.5rem_5.5rem_10.5rem_9rem_8.75rem_2.25rem] sm:grid-cols-[minmax(8rem,2fr)_5.5rem_minmax(7.5rem,1.2fr)_minmax(7.5rem,1fr)_minmax(7rem,0.8fr)_2.25rem]";
 
 /**
  * One client, one row (founder, 10 Oct 2026): name, plan, status with its flags, credit left
@@ -515,22 +473,21 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
     <li
-      className={`relative isolate grid items-center gap-x-2.5 py-3 before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] ${ROW_GRID}`}
+      className={`relative isolate grid items-center gap-x-2 py-3 before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] ${ROW_GRID}`}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 max-sm:sticky max-sm:left-0 max-sm:z-raised max-sm:-my-3 max-sm:-ml-4 max-sm:self-stretch max-sm:bg-surface max-sm:py-3 max-sm:pl-4 max-sm:pr-2">
         <Link
           href={`/admin/tenants/${tenant.id}`}
-          className="block rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:flex touch:min-h-11 touch:items-center"
+          className="relative block rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3"
         >
           {tenant.name}
         </Link>
-        <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-          /c/{tenant.slug}
-          {typeLabel ? ` · ${typeLabel}` : ""}
-          {/* What the default and "oldest" sorts order by. Without it a newest-first list
-              reads as unsorted against the columns on the row. */}
-          {addedOn(tenant.created_at) ? ` · added ${addedOn(tenant.created_at)}` : ""}
-        </div>
+        {/* Each on its own line: run together they broke in the middle of a date. The date is what
+            newest-first sorts by. */}
+        {typeLabel ? <div className="text-meta text-ink-muted">{typeLabel}</div> : null}
+        {addedOn(tenant.created_at) ? (
+          <div className="whitespace-nowrap text-meta text-ink-muted">Added {addedOn(tenant.created_at)}</div>
+        ) : null}
       </div>
       <div className="col-start-6 row-start-1 justify-self-end">
         <RowMenu
@@ -557,7 +514,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
       </div>
       <div className="col-start-3 row-start-1 flex flex-wrap items-center gap-1">
         <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
-          {sentenceCase(tenant.status)}
+          {tenantStateLabel(tenant.status)}
         </StatusPill>
         {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
         {tenant.capped && <StatusPill tone="stop">Capped</StatusPill>}
@@ -578,7 +535,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
         <span className="sr-only">Credit left: </span>
         <CreditLeft credit={tenant} />
       </div>
-      <div className="col-start-5 row-start-1 text-meta text-ink-muted">
+      <div className="col-start-5 row-start-1 text-meta text-ink-muted max-sm:whitespace-nowrap">
         <span className="sr-only">Last call </span>
         {formatIST(tenant.last_call_at)}
       </div>

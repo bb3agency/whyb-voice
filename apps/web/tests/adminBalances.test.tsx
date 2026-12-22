@@ -133,7 +133,11 @@ describe("the balances page", () => {
     const drawer = await screen.findByRole("dialog");
     fireEvent.click(within(drawer).getByRole("radio", { name: "Top-up" }));
     fireEvent.change(within(drawer).getByLabelText("Credit that landed, without tax"), { target: { value: "1000" } });
-    fireEvent.click(within(drawer).getByRole("button", { name: "Save" }));
+    // A typed figure is not dropped without a question.
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    expect(within(drawer).getByText(/Close without saving\?/)).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Keep editing" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save the top-up" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === path)).toBe(true));
     const sent = JSON.parse(calls.find((c) => c.method === "POST" && c.path === path)!.body!) as Record<string, string>;
     expect(sent.kind).toBe("top_up");
@@ -157,7 +161,7 @@ describe("the balances page", () => {
     fireEvent.click(await details("Cartesia"));
     const drawer = await screen.findByRole("dialog");
     fireEvent.change(within(drawer).getByLabelText("A month"), { target: { value: "200" } });
-    fireEvent.click(within(drawer).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save the allowance" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === path)).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "POST" && c.path === path)!.body!)).toEqual({
       kind: "allowance",
@@ -204,6 +208,30 @@ describe("how I am warned", () => {
     const on = await screen.findByRole("switch", { name: "Warn me by WhatsApp" });
     expect((on as HTMLInputElement).checked).toBe(true);
     expect(JSON.parse(calls.find((c) => c.path.endsWith("/number/confirm"))!.body!)).toEqual({ code: "123456" });
+  });
+
+  it("asks before it removes a number, which only a new code brings back", async () => {
+    const { calls } = await renderAdminRoute(
+      <BalancesPage />,
+      routes(balances([]), {
+        [WARNINGS_PATH]: warnings({ number_masked: "+91 ••••• ••345", number_confirmed: true, whatsapp_on: true }),
+        [`DELETE ${WARNINGS_PATH}/number`]: warnings(),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remove number" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    const dialog = await screen.findByRole("dialog", { name: "Remove your number?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove number" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("says once on the page that warnings are not this admin's to change", async () => {
+    await renderAdminRoute(
+      <BalancesPage />,
+      routes(balances([]), {}, { ...ME, role: "operator", permissions: ["org:read"] }),
+    );
+    expect(await screen.findAllByText(/does not have permission/)).toHaveLength(1);
   });
 
   it("says WhatsApp is waiting for Meta, and asks for no number until then", async () => {
@@ -269,6 +297,16 @@ describe("outside the page", () => {
     await renderAdminRoute(<BalancesHomeCard />, routes(balances(low)));
     expect(await screen.findByText("And 1 more.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Running low" })).toBeTruthy();
+  });
+
+  it("says on the home which services stopped the calls, and since when", async () => {
+    // The service that stopped them may already read as fine: the calls still wait for it.
+    await renderAdminRoute(
+      <BalancesHomeCard />,
+      routes(balances([service({})], { calls_stopped: { since: "2026-12-20T10:41:00Z", services: ["gemini"] } })),
+    );
+    expect(await screen.findByRole("heading", { name: "Calls have stopped" })).toBeTruthy();
+    expect(screen.getByText(/Google Gemini\. No calls since 20 Dec/)).toBeTruthy();
   });
 
   it("does not fall silent on the home when the read fails", async () => {

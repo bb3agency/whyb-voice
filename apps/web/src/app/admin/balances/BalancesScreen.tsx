@@ -8,20 +8,23 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { BALANCES_READ, BalanceChip } from "@/components/admin/balances";
+import { WaitingTable } from "@/components/arc/waiting";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageStack, Panel } from "@/components/console/panel";
+import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import {
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
-  Skeleton,
   formatIST,
 } from "@/components/ui";
 import { callsAtRisk, cannotSayForCalls, daysLeft, inTrouble, lasts, stateSentence, useBalances, type Balances, type ServiceBalance } from "@/lib/api/balances";
@@ -68,6 +71,8 @@ function verdict(data: Balances) {
 
 export function BalancesScreen() {
   const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
+  const both = useAdminAccess(BALANCES_READ, "see balances or change your warnings");
+  const warn = useAdminAccess("admin:tenants", "change your warnings");
   const identityLoading = identityAnswerPending(useAdminMe());
   const balances = useBalances(!identityLoading && !access.refused);
   const data = balances.data;
@@ -95,10 +100,13 @@ export function BalancesScreen() {
         summaryPending={!access.refused && balances.isPending}
         summary={data ? verdict(data) : null}
       />
-      <RestrictionNote reason={access.refused ? access.reason : null} />
+      {/* One note for the page, whichever of its two halves is closed. */}
+      <RestrictionNote
+        reason={access.refused ? (warn.refused ? both.reason : access.reason) : warn.refused ? warn.reason : null}
+      />
       {access.refused ? null : balances.isPending ? (
         <Panel>
-          <Skeleton rows={6} />
+          <WaitingTable rows={10} label="Reading what is left at each service" />
         </Panel>
       ) : !data ? (
         <Panel>
@@ -120,7 +128,14 @@ export function BalancesScreen() {
           ) : null}
           <Panel>
             {used.length === 0 ? (
-              <p className="text-body text-ink-muted">Services appear here once their keys are saved.</p>
+              <EmptyState
+                message="Services appear here once their keys are saved."
+                action={
+                  <Link href={configHref("credentials")} className={SECONDARY_BUTTON_SM}>
+                    Save a key
+                  </Link>
+                }
+              />
             ) : (
               <ServiceTable label="Outside services" services={used} onOpen={setOpenKey} />
             )}
@@ -147,6 +162,12 @@ function ServiceTable({
   services: ServiceBalance[];
   onOpen: (key: string) => void;
 }) {
+  // Most of them stop the same thing. Below a desktop, where the column has no room, that is said
+  // once over the list and a row speaks only when its own answer differs.
+  const counts = new Map<string, number>();
+  for (const s of services) counts.set(s.stops, (counts.get(s.stops) ?? 0) + 1);
+  const [usual, times] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+  const common = times > 1 ? usual : null;
   const columns: DataColumn<ServiceBalance>[] = [
     {
       id: "service",
@@ -159,9 +180,11 @@ function ServiceTable({
             <p className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{s.name}</p>
             <span className="shrink-0 sm:hidden">{state(s)}</span>
           </div>
-          <p className="mt-0.5 text-meta font-normal text-ink-muted [overflow-wrap:anywhere] xl:hidden">
-            If it runs out: {s.stops}
-          </p>
+          {s.stops === common ? null : (
+            <p className="mt-0.5 text-meta font-normal text-ink-muted [overflow-wrap:anywhere] xl:hidden">
+              If it runs out: {s.stops}
+            </p>
+          )}
         </div>
       ),
     },
@@ -169,10 +192,11 @@ function ServiceTable({
     {
       id: "left",
       header: "Left",
+      align: "right",
       width: "fit",
       card: "block",
       cell: (s) => (
-        <div>
+        <div className="max-sm:text-left">
           <p className={`tabular-nums ${s.left_text ? "font-semibold text-ink" : "text-ink-muted"}`}>
             {s.left_text ?? "Not known"}
           </p>
@@ -213,11 +237,11 @@ function ServiceTable({
       width: "fit",
       card: "block",
       cell: (s) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 sm:justify-end">
           {/* One drawer either way: the set-up steps stand first in it while there are any. */}
           <button
             type="button"
-            className={`${SECONDARY_BUTTON_SM} min-w-21`}
+            className={SECONDARY_BUTTON_SM}
             aria-label={s.setup ? `Set up ${s.name}` : `Details of ${s.name}`}
             onClick={() => onOpen(s.key)}
           >
@@ -239,5 +263,15 @@ function ServiceTable({
       ),
     },
   ];
-  return <DataTable label={label} rows={services} getRowId={(s) => s.key} columns={columns} />;
+  return (
+    <>
+      {common ? (
+        <p className="mb-3 text-meta text-ink-muted xl:hidden">
+          If one runs out: {common}
+          {counts.size > 1 ? ", unless its row says otherwise" : ""}.
+        </p>
+      ) : null}
+      <DataTable label={label} rows={services} getRowId={(s) => s.key} columns={columns} />
+    </>
+  );
 }

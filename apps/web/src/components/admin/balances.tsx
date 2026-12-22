@@ -13,7 +13,7 @@ import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import { NOTICE_DOT, SITE_STRIP, type NoticeTone } from "@/components/ui";
+import { NOTICE_DOT, SITE_STRIP, formatIST, type NoticeTone } from "@/components/ui";
 import {
   callsAtRisk,
   cannotSayForCalls,
@@ -59,16 +59,43 @@ function leftLine(service: ServiceBalance): string {
 /** How many of the worst the home card names before it points at the page. */
 const HOME_ROWS = 3;
 
+type Balances = NonNullable<ReturnType<typeof useBalances>["data"]>;
+
+/** The services calls are waiting for, by name: the answer names them by key. */
+function stoppedNames({ calls_stopped: stopped, services }: Balances): string[] {
+  return (stopped?.services ?? []).map((key) => services.find((service) => service.key === key)?.name ?? key);
+}
+
+/** "Plivo and Sarvam. No calls since 13 Dec, 5:30 pm." */
+function stoppedLine(balances: Balances): string {
+  const names = stoppedNames(balances);
+  const since = balances.calls_stopped?.since;
+  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return [listed ? `${listed}.` : "", since ? `No calls since ${formatIST(since)}.` : "No calls are going through."]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** On the admin home: one quiet line while nothing runs out, the worst services when one does. */
 export function BalancesHomeCard() {
   const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
   const balances = useBalances(access.allowed);
-  if (!access.allowed || balances.isPending) return null;
+  if (!access.allowed) return null;
   const open = (
-    <Link href={BALANCES_HREF} className={TEXT_ACTION}>
+    // Pulled back by the height its touch target adds, so the panel's foot is not deeper than its head.
+    <Link href={BALANCES_HREF} className={`${TEXT_ACTION} touch:-my-2.5`}>
       Open balances
     </Link>
   );
+  if (balances.isPending) {
+    // The line's own place, so the list under it does not jump when the answer comes.
+    return (
+      <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="text-body text-ink-muted">Checking what is left at each service…</p>
+        {open}
+      </Panel>
+    );
+  }
   if (!balances.data) {
     return (
       <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -100,6 +127,14 @@ export function BalancesHomeCard() {
       title={stopped ? "Calls have stopped" : trouble.some(callsAtRisk) ? "Calls may stop soon" : "Running low"}
       action={open}
     >
+      {stopped ? (
+        // The title says calls have stopped; the dot is the red it needs.
+        <p className="flex gap-2.5 text-body text-ink">
+          <span aria-hidden className={`mt-2 size-2 shrink-0 rounded-full ${NOTICE_DOT.stop}`} />
+          {stoppedLine(balances.data)}
+        </p>
+      ) : null}
+      {trouble.length > 0 ? (
       <ActionRows label="Services running out">
         {trouble.slice(0, HOME_ROWS).map((service) => (
           <ActionRow
@@ -110,6 +145,7 @@ export function BalancesHomeCard() {
           />
         ))}
       </ActionRows>
+      ) : null}
       {rest > 0 ? <p className="mt-3 text-meta text-ink-muted">{`And ${rest} more.`}</p> : null}
     </Section>
   );
@@ -130,6 +166,7 @@ export function BalancesStrip() {
   );
   if (shown === null || pathname === "/admin" || pathname === BALANCES_HREF) return null;
   const more = risky.length - 1;
+  const stopped = data?.calls_stopped ? stoppedNames(data) : [];
   return (
     <div role="status" className={SITE_STRIP}>
       <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${NOTICE_DOT.stop}`} />
@@ -137,8 +174,11 @@ export function BalancesStrip() {
         <span className="font-semibold">
           {shown === "stopped" ? "Calls have stopped." : "Calls may stop soon."}
         </span>{" "}
-        {risky[0] ? stateSentence(risky[0]) : ""}
-        {more > 0 ? ` And ${more} more.` : ""}{" "}
+        {/* On a phone the bar is one line over every page, so it says only that and where to look. */}
+        <span className="max-sm:hidden">
+          {risky[0] ? stateSentence(risky[0]) : stopped.length > 0 ? stoppedLine(data!) : ""}
+          {more > 0 ? ` And ${more} more.` : ""}
+        </span>{" "}
         <Link
           href={BALANCES_HREF}
           className="font-semibold underline underline-offset-2 hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
