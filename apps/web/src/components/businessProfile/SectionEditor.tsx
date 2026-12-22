@@ -63,17 +63,8 @@ export function SectionEditor({
   );
 
   switch (step) {
-    case "hours": {
-      const local = hoursProblems(draft);
-      return (
-        <HoursEditor
-          draft={draft}
-          onChange={onChange}
-          disabled={disabled}
-          errorAt={(day) => local[day as keyof typeof local] ?? errorAt("hours")}
-        />
-      );
-    }
+    case "hours":
+      return <HoursEditor draft={draft} onChange={onChange} disabled={disabled} error={errorAt("hours")} />;
     case "branches":
       return (
         <RowList
@@ -107,10 +98,10 @@ export function SectionEditor({
             </p>
           ) : null}
           <RowList
-            noun={wording.offer_label}
+            noun={inSentence(wording.offer_label)}
             rows={draft.services}
             blank={blankService}
-            addLabel={`Add ${inSentence(wording.offer_label)}`}
+            addLabel={`Add ${withArticle(inSentence(wording.offer_label))}`}
             empty="Nothing listed yet."
             columns={1}
             disabled={disabled}
@@ -119,7 +110,7 @@ export function SectionEditor({
             {(row, i, patch) => (
               <>
                 {line(`services.${i}.name`, wording.offer_label, row.name, (name) => patch({ name }), example(eg.offer_name))}
-                <div className={priced ? "grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]" : undefined}>
+                <div className={priced ? "grid grid-cols-1 gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]" : undefined}>
                   {priced && (
                     <Field
                       id={profileFieldId(`services.${i}.price_inr`)}
@@ -155,7 +146,7 @@ export function SectionEditor({
           rows={draft.faqs}
           blank={blankFaq}
           addLabel="Add a question"
-          empty="No questions yet. You can skip this."
+          empty="No questions yet."
           columns={1}
           disabled={disabled}
           onChange={(faqs) => onChange({ ...draft, faqs })}
@@ -175,7 +166,7 @@ export function SectionEditor({
           rows={draft.staff}
           blank={blankStaff}
           addLabel="Add a person"
-          empty="Nobody yet. You can skip this."
+          empty="Nobody yet."
           columns={3}
           disabled={disabled}
           onChange={(staff) => onChange({ ...draft, staff })}
@@ -333,7 +324,7 @@ function FactsEditor({
         rows={own}
         blank={blankFact}
         addLabel="Add your own"
-        empty={fixed.length > 0 ? "Anything else callers ask? Add it here." : "Nothing yet. You can skip this."}
+        empty={fixed.length > 0 ? "Anything else callers ask? Add it here." : "Nothing yet."}
         columns={1}
         disabled={disabled}
         onChange={setOwn}
@@ -392,6 +383,11 @@ export function inSentence(label: string): string {
   return second === second.toUpperCase() && second !== second.toLowerCase()
     ? label
     : first.toLowerCase() + label.slice(1);
+}
+
+/** "a plan", "an order": the article an owner would say before their own word. */
+export function withArticle(noun: string): string {
+  return `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
 }
 
 /** Whether the draft for one section can be sent, or the sentence that says why not. */

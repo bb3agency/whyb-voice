@@ -3,6 +3,7 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
+import { TEXT_ACTION } from "@/components/console/section";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, formatPhone } from "@/components/ui";
 
@@ -135,6 +136,7 @@ export function RowList<T>({
   onChange: (rows: T[]) => void;
   children: (row: T, index: number, patch: (change: Partial<T>) => void) => ReactNode;
 }) {
+  const [removed, setRemoved] = useState<{ row: T; index: number } | null>(null);
   const grid = columns === 3 ? "sm:grid-cols-3" : columns === 2 ? "sm:grid-cols-2" : "";
   return (
     <div className="space-y-3">
@@ -153,7 +155,11 @@ export function RowList<T>({
                 type="button"
                 aria-label={`Remove ${noun} ${index + 1}`}
                 disabled={disabled}
-                onClick={() => onChange(rows.filter((_, i) => i !== index))}
+                onClick={() => {
+                  // An empty row is nothing to bring back.
+                  setRemoved(JSON.stringify(row) === JSON.stringify(blank()) ? null : { row, index });
+                  onChange(rows.filter((_, i) => i !== index));
+                }}
                 className="press inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 self-end rounded-md px-2 text-meta text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:mt-[calc(var(--field-note-line)+0.25rem)] sm:self-start touch:min-h-11 touch:sm:w-11"
               >
                 <Trash2 aria-hidden className="h-4 w-4" />
@@ -163,10 +169,29 @@ export function RowList<T>({
           ))}
         </div>
       )}
+      {removed ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 text-body text-ink-muted">
+          {`Removed ${noun} ${removed.index + 1}.`}
+          <button
+            type="button"
+            disabled={disabled}
+            className={TEXT_ACTION}
+            onClick={() => {
+              onChange([...rows.slice(0, removed.index), removed.row, ...rows.slice(removed.index)]);
+              setRemoved(null);
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      ) : null}
       <button
         type="button"
         disabled={disabled}
-        onClick={() => onChange([...rows, blank()])}
+        onClick={() => {
+          setRemoved(null);
+          onChange([...rows, blank()]);
+        }}
         className={SECONDARY_BUTTON_SM}
       >
         <Plus aria-hidden className="h-3.5 w-3.5" />

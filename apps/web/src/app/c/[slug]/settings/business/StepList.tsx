@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, Circle, SkipForward } from "lucide-react";
+import { Check, Circle, CircleDashed, SkipForward } from "lucide-react";
 
 import { StatusPill } from "@/components/console/statusPill";
 
 export type StepListItem = {
   id: string;
   label: string;
-  /** Absent for a topic that is never counted ("Other facts"). */
+  /** Absent for a topic that is never counted ("Other facts"): it wears an empty dotted ring. */
   state?: "done" | "skipped" | "todo";
   /** Agents cannot take calls until it is answered. */
   needed?: boolean;
@@ -60,5 +60,5 @@ function StepMark({ state }: { state: StepListItem["state"] }) {
   if (state === "skipped")
     return <SkipForward aria-label="Skipped" className="h-4 w-4 shrink-0 text-ink-faint" />;
   if (state === "todo") return <Circle aria-label="To do" className="h-4 w-4 shrink-0 text-ink/25" />;
-  return <span aria-hidden className="h-4 w-4 shrink-0" />;
+  return <CircleDashed aria-label="If you like" className="h-4 w-4 shrink-0 text-ink/25" />;
 }

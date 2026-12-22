@@ -1,7 +1,9 @@
 "use client";
 
-import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, FIELD_LABEL } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+
+import { FieldMessage } from "@/components/formValidation";
+import { FIELD, FIELD_LABEL, SECONDARY_BUTTON_SM } from "@/components/ui";
 import {
   DAYS,
   DAY_LABELS,
@@ -13,9 +15,11 @@ import {
 
 import { Field, TICK_BOX } from "./fields";
 
-/** From `sm` the two times are headed once above the week; on a phone each day names its own. */
+/** The two times are headed once above the week. On a phone a day is two lines: its name with
+ *  Closed at the end, then the two times. */
 const WEEK_COLUMNS = "sm:grid-cols-[9rem_1fr_1fr_5rem]";
-const DAY_LABEL = `${FIELD_LABEL} sm:sr-only`;
+/** The browser's clock button cuts the time short on a narrow phone, where a tap opens it anyway. */
+const TIME = `${FIELD} max-sm:[&::-webkit-calendar-picker-indicator]:hidden`;
 const WEEKDAYS: readonly Weekday[] = ["tue", "wed", "thu", "fri"];
 
 /**
@@ -26,13 +30,31 @@ export function HoursEditor({
   draft,
   onChange,
   disabled,
-  errorAt,
+  error,
 }: {
   draft: ProfileDraft;
   onChange: (next: ProfileDraft) => void;
   disabled: boolean;
-  errorAt: (path: string) => string | undefined;
+  /** The server's word on the whole week. */
+  error?: string;
 }) {
+  // A day with one time is unfinished, not wrong, until the person has gone on from it.
+  const [left, setLeft] = useState<ReadonlySet<Weekday>>(new Set());
+  const problems = hoursProblems(draft);
+  const list = useRef<HTMLUListElement>(null);
+
+  // A save asked for with a day unfinished marks it and goes to its empty box.
+  useEffect(() => {
+    const form = list.current?.closest("form");
+    if (!form) return;
+    const mark = () => {
+      setLeft(new Set(DAYS));
+      requestAnimationFrame(() => list.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+    };
+    form.addEventListener("submit", mark);
+    return () => form.removeEventListener("submit", mark);
+  }, []);
+
   const setDay = (day: Weekday, change: Partial<DayDraft>) =>
     onChange({
       ...draft,
@@ -54,44 +76,57 @@ export function HoursEditor({
 
   return (
     <div className="space-y-2">
-      <div aria-hidden className={`hidden gap-2 sm:grid ${WEEK_COLUMNS} ${FIELD_LABEL}`}>
-        <span className="col-start-2">Opens</span>
+      <div aria-hidden className={`grid grid-cols-2 gap-2 ${WEEK_COLUMNS} ${FIELD_LABEL}`}>
+        <span className="sm:col-start-2">Opens</span>
         <span>Closes</span>
       </div>
-      <ul className="divide-y divide-line">
+      <ul ref={list} className="divide-y divide-line">
         {draft.business_hours.map((row) => {
           const answered = row.closed || (row.opens !== "" && row.closes !== "");
+          const problem = left.has(row.day) ? problems[row.day] : undefined;
+          const problemId = profileFieldId(`business_hours.${row.day}.error`);
+          /** Only the box still empty is the wrong one. */
+          const wrong = (value: string) =>
+            problem && value === "" ? { "aria-invalid": true as const, "aria-describedby": problemId } : {};
           return (
-            <li key={row.day} className={`grid grid-cols-2 items-end gap-2 py-2.5 sm:items-center ${WEEK_COLUMNS}`}>
-              <p className="col-span-2 flex items-center gap-2 text-body font-semibold text-ink sm:col-span-1">
+            <li
+              key={row.day}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setLeft((days) => new Set(days).add(row.day));
+              }}
+              className={`grid grid-cols-2 items-start gap-2 py-2.5 ${WEEK_COLUMNS}`}
+            >
+              <p className="flex min-h-8 items-center gap-2 text-body font-semibold text-ink touch:min-h-11">
                 {DAY_LABELS[row.day]}
                 {!answered && <span className="whitespace-nowrap text-meta font-normal text-ink-faint">Not set</span>}
               </p>
-              <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label="Opens" labelClassName={DAY_LABEL} error={errorAt(row.day)}>
+              <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label="Opens" labelClassName="sr-only">
                 {(props) => (
                   <input
                     {...props}
+                    {...wrong(row.opens)}
                     type="time"
                     value={row.opens}
                     disabled={row.closed || disabled}
                     onChange={(e) => setDay(row.day, { opens: e.target.value })}
-                    className={FIELD}
+                    className={TIME}
                   />
                 )}
               </Field>
-              <Field id={profileFieldId(`business_hours.${row.day}.closes`)} label="Closes" labelClassName={DAY_LABEL}>
+              <Field id={profileFieldId(`business_hours.${row.day}.closes`)} label="Closes" labelClassName="sr-only">
                 {(props) => (
                   <input
                     {...props}
+                    {...wrong(row.closes)}
                     type="time"
                     value={row.closes}
                     disabled={row.closed || disabled}
                     onChange={(e) => setDay(row.day, { closes: e.target.value })}
-                    className={FIELD}
+                    className={TIME}
                   />
                 )}
               </Field>
-              <label className="col-span-2 flex items-center gap-2 text-body text-ink-muted sm:col-span-1 touch:min-h-11">
+              <label className="flex min-h-8 items-center gap-2 text-body text-ink-muted max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end touch:min-h-11">
                 <input
                   id={profileFieldId(`business_hours.${row.day}.closed`)}
                   type="checkbox"
@@ -102,15 +137,21 @@ export function HoursEditor({
                 />
                 Closed
               </label>
+              {problem ? (
+                <div className="col-span-full sm:col-start-2">
+                  <FieldMessage id={problemId}>{problem}</FieldMessage>
+                </div>
+              ) : null}
             </li>
           );
         })}
       </ul>
-      <div className="flex flex-wrap gap-x-5">
-        <button type="button" onClick={() => copyMonday(WEEKDAYS)} disabled={disabled} className={TEXT_ACTION}>
+      {error ? <FieldMessage id={profileFieldId("business_hours.error")}>{error}</FieldMessage> : null}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <button type="button" onClick={() => copyMonday(WEEKDAYS)} disabled={disabled} className={SECONDARY_BUTTON_SM}>
           Copy Monday to Tuesday–Friday
         </button>
-        <button type="button" onClick={() => copyMonday(DAYS)} disabled={disabled} className={TEXT_ACTION}>
+        <button type="button" onClick={() => copyMonday(DAYS)} disabled={disabled} className={SECONDARY_BUTTON_SM}>
           Copy Monday to every day
         </button>
       </div>
@@ -118,8 +159,7 @@ export function HoursEditor({
   );
 }
 
-/** A day that is neither closed nor has both times, by day — the reason a save would be
- *  refused, said before it is sent. */
+/** A day that has one of its two times, by day: a save would be refused for it. */
 export function hoursProblems(draft: ProfileDraft): Partial<Record<Weekday, string>> {
   const out: Partial<Record<Weekday, string>> = {};
   for (const row of draft.business_hours) {

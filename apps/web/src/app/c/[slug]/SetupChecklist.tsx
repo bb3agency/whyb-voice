@@ -5,9 +5,9 @@ import { STEPS, setupHref, stepStates, useBusinessProfile } from "@/lib/api/busi
 import { useClientRealm } from "@/lib/api/session";
 
 /**
- * What is answered of the business profile (D-695), on Business profile: each row opens its
- * question one at a time. Always shown there, so a finished list, or one hidden from the
- * dashboard's next steps, is never lost.
+ * What is left of the business profile (D-695), on Business profile: each row opens its question
+ * one at a time. Shown there whatever the dashboard shows, and gone once nothing is left: each
+ * answer under it carries its own "Done".
  *
  * Renders nothing while loading or on a failed read: the checklist is help, and a guess
  * about what is left would be worse than no list (§52).
@@ -19,7 +19,7 @@ export function SetupChecklist() {
 
   const data = profile.data;
   if (!data) return null;
-  const finished = data.setup.complete && data.blockers.length === 0;
+  if (data.setup.complete && data.blockers.length === 0) return null;
   const states = stepStates(data);
   const blocking = new Set(data.blockers.map((b) => b.step));
   // A blocker's own sentence first: this is the one list of what stops calls on Business
@@ -48,7 +48,7 @@ export function SetupChecklist() {
 
   return (
     <Checklist
-      label={finished ? "Your setup is complete" : "Your setup"}
+      label="Your setup"
       items={items}
       headingLevel={2}
       emphasizeNext

@@ -82,7 +82,7 @@ export const FACTS_SECTION: SectionCopy = {
   id: "facts",
   title: "What else do callers ask about?",
   hint: "What callers ask that the parts above do not cover.",
-  short: "More about your business",
+  short: "Other facts",
 };
 
 /** One topic per step, in the order the wizard asks them. Business facts only: what each
@@ -93,11 +93,11 @@ export const FACTS_SECTION: SectionCopy = {
  *  business by `stepsFor`; the text here is what a screen without the profile shows. */
 export const STEPS: readonly StepCopy[] = [
   { id: "hours", title: "When are you open?", hint: "Callers ask this first. Mark the days you are closed.", short: "Opening hours" },
-  { id: "branches", title: "Where are you?", hint: "Add each place callers can visit, or where you work from.", short: "Address" },
+  { id: "branches", title: "Where are you?", hint: "Add each place callers can visit, or where you work from.", short: "Branches and address" },
   { id: "services", title: "What do you offer?", hint: "What callers can ask about.", short: "What you offer" },
   { id: "faqs", title: "What do callers often ask?", hint: "Short questions with the answer you want given.", short: "Common questions" },
   { id: "staff", title: "Who works with you?", hint: "Names your agents may mention, and how to say them.", short: "Staff names" },
-  { id: "booking", title: "How do callers go ahead?", hint: "What a caller should know before they book, buy or sign up.", short: "How to go ahead" },
+  { id: "booking", title: "How do callers go ahead?", hint: "What a caller should know before they book, buy or sign up.", short: "Rules for callers" },
   { id: "contacts", title: "Who can take a call?", hint: "People callers can be put through to. Indian mobiles only; needed if an agent answers your calls or hands callers over.", short: "People who take calls" },
   { id: "languages", title: "Which languages do you serve?", hint: "New agents start out replying in these. Agents you already have keep theirs; open one to change it.", short: "Languages" },
 ];

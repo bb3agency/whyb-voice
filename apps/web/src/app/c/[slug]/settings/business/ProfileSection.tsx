@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -71,30 +72,34 @@ export function ProfileSection({
         <fieldset disabled={!canWrite || save.isPending} className="min-w-0">
           {render((path) => fieldMessage(fields, path))}
         </fieldset>
-        {problem && (
+        {/* The week says it on the day that is unfinished. */}
+        {problem && step.id !== "hours" && (
           <p role="alert" className="text-meta font-semibold text-danger">
             {problem}
           </p>
         )}
         {/* Each answer that needs a change says so under its own box. */}
         {save.error && <ProblemNotice error={save.error} shownAtField={fields?.map((f) => f.field)} />}
-        {canWrite && (
+        {/* Save comes with the first change; once saved, the words stay and the button goes. */}
+        {canWrite && dirty ? (
           <div className="flex flex-wrap items-center gap-3">
-            {/* Stays enabled while it shows "Saved", so the tick is not greyed out; a press
-                with nothing changed is ignored by the submit handler. */}
             <ActionButton
               type="submit"
               status={saveFeedback.status}
-              disabled={(!dirty && saveFeedback.status !== "success") || Boolean(problem)}
+              disabled={Boolean(problem) && step.id !== "hours"}
               successLabel="Saved"
             >
               Save
             </ActionButton>
-            {save.isSuccess && !dirty && (
-              <span className="text-meta text-ink-muted">Saved. Your agents use this now.</span>
-            )}
+            {saveFeedback.status === "idle" ? <span className="text-meta text-ink-muted">Not saved yet.</span> : null}
           </div>
-        )}
+        ) : null}
+        {save.isSuccess && !dirty ? (
+          <p role="status" className="flex items-center gap-1.5 text-meta text-ink-muted">
+            <Check aria-hidden className="h-4 w-4 text-brand-strong dark:text-brand-bright" />
+            Saved. Your agents use this now.
+          </p>
+        ) : null}
       </form>
     </Section>
   );

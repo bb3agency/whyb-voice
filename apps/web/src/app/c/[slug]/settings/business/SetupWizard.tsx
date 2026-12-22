@@ -3,7 +3,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { SkipForward } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PageColumns, Panel } from "@/components/console/panel";
@@ -186,6 +185,11 @@ function Wizard({
   const step = steps[index];
   const hint = step ? splitHint(step.hint) : null;
   const problem = step ? stepProblem(draft, step.id) : null;
+  // Answered before and not touched now: there is nothing to save and nothing to skip.
+  const kept =
+    step !== undefined &&
+    states[step.id] === "done" &&
+    JSON.stringify(toPatch(draft, step.id)) === JSON.stringify(toPatch(loaded.draft, step.id));
   const fields = save.error instanceof ApiProblem ? save.error.fields : undefined;
   const busy = save.isPending || setup.isPending;
   // Typing not yet saved on any step: a reload, or the switch to "All answers", would drop it.
@@ -193,6 +197,7 @@ function Wizard({
 
   const saveAndNext = () => {
     if (!step || problem || busy) return;
+    if (kept) return go(index + 1);
     // One refusal at a time: the one for the button just pressed.
     setup.reset();
     save.mutate(toPatch(draft, step.id), {
@@ -287,11 +292,14 @@ function Wizard({
             >
               <div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <StepHeading moved={moved}>{step.title}</StepHeading>
+                  {/* The name the list, the dashboard and Business profile give this step. */}
+                  <StepHeading moved={moved}>{step.short}</StepHeading>
                   {needed.has(step.id) ? <StatusPill tone="warn">{SETUP.needed}</StatusPill> : null}
                 </div>
                 {/* The hint's first sentence stays; anything after it waits behind "Why?". */}
-                <p className="mt-1 text-body text-ink-muted">{hint?.lead}</p>
+                <p className="mt-1 text-body text-ink-muted">
+                  {step.title} {hint?.lead}
+                </p>
                 {hint?.rest ? <Why className="-mb-2">{hint.rest}</Why> : null}
               </div>
               <fieldset disabled={!canWrite || busy} className="min-w-0">
@@ -305,7 +313,8 @@ function Wizard({
                   languages={languages}
                 />
               </fieldset>
-              {problem && (
+              {/* The week says it on the day that is unfinished. */}
+              {problem && step.id !== "hours" && (
                 <p role="alert" className="text-meta font-semibold text-danger">
                   {problem}
                 </p>
@@ -321,7 +330,7 @@ function Wizard({
                       Back
                     </ActionButton>
                   )}
-                  {canWrite ? (
+                  {canWrite && !kept ? (
                     <ActionButton
                       variant="secondary"
                       // The next question is the answer: a tick here would mark that one skipped.
@@ -329,20 +338,21 @@ function Wizard({
                       onClick={skip}
                       disabled={save.isPending}
                     >
-                      <SkipForward aria-hidden className="h-4 w-4" />
                       Skip
                     </ActionButton>
-                  ) : (
+                  ) : !canWrite ? (
                     <ActionButton variant="secondary" onClick={() => go(index + 1)}>
                       Next
                     </ActionButton>
-                  )}
+                  ) : null}
                 </div>
-                {canWrite ? (
+                {canWrite && kept ? (
+                  <ActionButton onClick={() => go(index + 1)}>{index === steps.length - 1 ? "Finish" : "Next"}</ActionButton>
+                ) : canWrite ? (
                   <ActionButton
                     type="submit"
                     status={saveFeedback.status}
-                    disabled={setup.isPending || Boolean(problem)}
+                    disabled={setup.isPending || (Boolean(problem) && step.id !== "hours")}
                     pendingLabel="Saving…"
                     successLabel="Saved"
                   >

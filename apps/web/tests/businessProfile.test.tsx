@@ -178,14 +178,14 @@ describe("the setup wizard", () => {
       "/v1/business-profile": profile(),
       "/v1/business-profile/setup": profile(),
     });
-    await screen.findByRole("heading", { name: "When are you open?" });
+    await screen.findByRole("heading", { name: "Opening hours" });
     fireEvent.click(await screen.findByRole("button", { name: /Skip/ }));
     await waitFor(() => {
       const skip = calls.find((call) => call.method === "POST" && call.path === "/v1/business-profile/setup");
       expect(skip).toBeTruthy();
       expect(JSON.parse(skip?.body ?? "{}")).toEqual({ action: "skip", step: "hours" });
     });
-    await screen.findByRole("heading", { name: "Where are you?" });
+    await screen.findByRole("heading", { name: "Branches and address" });
   });
 
   it("saves only the step's own topic and moves on", async () => {
@@ -194,7 +194,7 @@ describe("the setup wizard", () => {
       "/v1/business-profile": profile(),
       "PATCH /v1/business-profile": profile(),
     });
-    await screen.findByRole("heading", { name: "When are you open?" });
+    await screen.findByRole("heading", { name: "Opening hours" });
     const save = screen.getByRole("button", { name: "Save and continue" });
     await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(save);
@@ -203,7 +203,7 @@ describe("the setup wizard", () => {
       expect(patch).toBeTruthy();
       expect(Object.keys(JSON.parse(patch?.body ?? "{}"))).toEqual(["hours"]);
     });
-    await screen.findByRole("heading", { name: "Where are you?" });
+    await screen.findByRole("heading", { name: "Branches and address" });
   });
 
   it("lets go of the unsaved-changes guard once a step saves, though the server tidied it", async () => {
@@ -214,12 +214,12 @@ describe("the setup wizard", () => {
       // Stored trimmed, as the server stores every name.
       "PATCH /v1/business-profile": profile({ services: [{ name: "Scaling", price_inr: "8000", notes: null }] }),
     });
-    await screen.findByRole("heading", { name: "What do you offer?" });
+    await screen.findByRole("heading", { name: "What you offer" });
     const name = document.getElementById("profile-services-0-name") as HTMLInputElement;
     fireEvent.change(name, { target: { value: "Scaling " } });
     fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
     await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
-    await screen.findByRole("heading", { name: "What do callers often ask?" });
+    await screen.findByRole("heading", { name: "Common questions" });
     const leaving = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(false);
@@ -230,10 +230,16 @@ describe("the setup wizard", () => {
       "/v1/me": OWNER,
       "/v1/business-profile": profile({ hours: [] }),
     });
-    await screen.findByRole("heading", { name: "When are you open?" });
+    await screen.findByRole("heading", { name: "Opening hours" });
     const opens = document.getElementById("profile-business_hours-tue-opens") as HTMLInputElement;
     fireEvent.change(opens, { target: { value: "09:00" } });
-    expect(await screen.findAllByText(/Give both times, or tick Closed/)).not.toHaveLength(0);
+    // Half a day is not a mistake while it is being typed; asking to save it is.
+    expect(screen.queryByText("Give both times, or tick Closed.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findAllByText("Give both times, or tick Closed.")).toHaveLength(1);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(document.getElementById("profile-business_hours-tue-closes")),
+    );
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
@@ -243,10 +249,10 @@ describe("the setup wizard", () => {
       // No agent answers calls or hands them over, so people who take calls are not needed.
       "/v1/business-profile": profile({ required_steps: ["hours", "branches", "services"] }),
     });
-    await screen.findByRole("heading", { name: "When are you open?" });
+    await screen.findByRole("heading", { name: "Opening hours" });
     expect(screen.getByText("Needed for calls")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /People who take calls/ }));
-    await screen.findByRole("heading", { name: "Who can take a call?" });
+    await screen.findByRole("heading", { name: "People who take calls" });
     expect(screen.queryByText("Needed for calls")).toBeNull();
   });
 });
@@ -280,7 +286,7 @@ describe("the business profile screen", () => {
         branches: [{ label: "Main", address: "14 MG Road, Hyderabad" }],
       }),
     });
-    await screen.findAllByRole("button", { name: "Save" });
+    await screen.findByDisplayValue("12 MG Road, Hyderabad");
     const textboxesOf = (index: number) =>
       within(container.querySelectorAll("form")[index] as HTMLElement).getAllByRole("textbox");
     const address = textboxesOf(1).find(
@@ -324,7 +330,7 @@ describe("the business profile screen", () => {
       "/v1/me": OWNER,
       "/v1/business-profile": profile(),
     });
-    expect(await screen.findByRole("heading", { name: "When are you open?" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Opening hours" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "One at a time" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText("Your business")).toBeNull();
   });
@@ -393,7 +399,7 @@ describe("the setup steps say where they stand", () => {
       "PATCH /v1/business-profile": refusal("The save was refused."),
       "/v1/business-profile/setup": refusal("The skip was refused."),
     });
-    await screen.findByRole("heading", { name: "When are you open?" });
+    await screen.findByRole("heading", { name: "Opening hours" });
     fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
     await screen.findByText("The save was refused.");
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
@@ -416,5 +422,26 @@ describe("the setup steps say where they stand", () => {
       const patch = calls.find((call) => call.method === "PATCH");
       expect(JSON.parse(patch?.body ?? "{}").branches[0].address).toBe("1-8-303, Sindhi Colony, Secunderabad");
     });
+  });
+});
+
+describe("business profile answers", () => {
+  it("offers Save only once an answer has changed, and brings back a removed row", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business");
+    const held = profile();
+    await renderClientPage(<BusinessProfileScreen />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": { ...held, faqs: [{ question: "Is there parking?", answer: "Yes, behind the shop." }] },
+    });
+    const question = (await screen.findByDisplayValue("Is there parking?")) as HTMLTextAreaElement;
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove question 1" }));
+    expect(question.isConnected).toBe(false);
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByDisplayValue("Is there parking?")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 });

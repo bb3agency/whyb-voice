@@ -11,7 +11,7 @@ import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/pan
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
-import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { Disclosure, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import {
   FACTS_SECTION,
@@ -212,6 +212,18 @@ function Profile({
   const blocking = new Set<SectionId>(profile.blockers.map((blocker) => blocker.step));
   const sections = [...stepsFor(profile.wording), FACTS_SECTION];
 
+  const jumps = (
+    <StepList
+      items={sections.map((step) => ({
+        id: step.id,
+        label: step.short,
+        state: states[step.id],
+        needed: blocking.has(step.id),
+      }))}
+      onPick={(id) => document.getElementById(`answers-${id}`)?.scrollIntoView({ block: "start" })}
+    />
+  );
+
   return (
     <>
       {reason && <RestrictionNote reason={reason} />}
@@ -239,24 +251,18 @@ function Profile({
                         </Link>
                       )}
                     </dd>
-                    <dd className="text-meta text-ink-muted">From your verification.</dd>
+                    <dd className="text-meta text-ink-muted">
+                      {profile.legal_name ? "From your verification." : "We take it from your papers."}
+                    </dd>
                   </div>
                 </dl>
               </Section>
               {/* Only where it stands beside the answers: in one column it would be one more
                   screenful before the first of them. */}
               <nav aria-label="Jump to an answer" className="hidden @4xl:block">
-                <Panel>
-                  <StepList
-                    items={sections.map((step) => ({
-                      id: step.id,
-                      label: step.short,
-                      state: states[step.id],
-                      needed: blocking.has(step.id),
-                    }))}
-                    onPick={(id) => document.getElementById(`answers-${id}`)?.scrollIntoView({ block: "start" })}
-                  />
-                </Panel>
+                <Section panel title="On this page">
+                  {jumps}
+                </Section>
               </nav>
             </div>
           </InOrder>
@@ -269,6 +275,10 @@ function Profile({
         </InOrder>
         <InOrder place={3}>
           <div className="flex flex-col gap-(--panel-gap)">
+            {/* In one column the page is several screens long: the same jumps, folded away. */}
+            <nav aria-label="On this page" className="@4xl:hidden">
+              <Disclosure title="On this page">{jumps}</Disclosure>
+            </nav>
             {sections.map((step) => (
               <div key={step.id} id={`answers-${step.id}`} className="scroll-mt-5">
                 <ProfileSection
@@ -278,7 +288,13 @@ function Profile({
                   canWrite={canWrite}
                   onDraft={setDraft}
                   problem={stepProblem(draft, step.id)}
-                  mark={<AnswerMark state={states[step.id]} needed={blocking.has(step.id)} />}
+                  mark={
+                    <AnswerMark
+                      state={states[step.id]}
+                      needed={blocking.has(step.id)}
+                      open={step.id === "hours" ? daysNotSet(saved) : 0}
+                    />
+                  }
                   render={(errorAt) => (
                     <SectionEditor
                       step={step.id}
@@ -301,8 +317,16 @@ function Profile({
   );
 }
 
-function AnswerMark({ state, needed }: { state?: "done" | "skipped" | "todo"; needed: boolean }) {
+/** Days with no answer: neither closed nor given its times. */
+function daysNotSet(profile: ProfileDraft): number {
+  return profile.business_hours.filter((row) => !row.closed && (row.opens === "" || row.closes === "")).length;
+}
+
+function AnswerMark({ state, needed, open }: { state?: "done" | "skipped" | "todo"; needed: boolean; open: number }) {
   if (needed) return <StatusPill tone="warn">Needed</StatusPill>;
+  // The server counts the week as answered from its first day; the days it still lacks are said.
+  if (state === "done" && open > 0)
+    return <span className="text-meta text-ink-muted">{open === 1 ? "1 day not set" : `${open} days not set`}</span>;
   if (state === "done") return <StatusPill tone="ok">Done</StatusPill>;
   if (state === "skipped") return <StatusPill>Skipped</StatusPill>;
   return null;
