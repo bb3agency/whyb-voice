@@ -451,6 +451,15 @@ describe("Drawer", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
+
+  // jsdom lays nothing out, so this reads the class that makes the body, not the panel, the
+  // containing block of `sr-only` text. Without it the panel scrolls its own title away.
+  it("keeps hidden text inside the part that scrolls", async () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "Open details" }));
+    const scroller = (await screen.findByLabelText("Note")).closest(".overflow-y-auto");
+    expect(scroller?.classList.contains("relative")).toBe(true);
+  });
 });
 
 describe("Drawer: a form in the body, submitted from the footer", () => {

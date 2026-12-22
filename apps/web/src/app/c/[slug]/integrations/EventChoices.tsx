@@ -68,17 +68,21 @@ export function EventChoices({
         </button>
       )}
       {catalogue.filter((name) => hasKey(EVENT_LABELS, name)).map((name) => (
-        <label key={name} className="flex items-center gap-2 text-body">
+        <label key={name} className="flex items-start gap-2 text-body">
           <input
             type="checkbox"
+            className="mt-1 shrink-0"
             checked={hasKey(EVENT_LABELS, name) && selected.includes(name)}
             disabled={disabled}
             onChange={(e) => {
               if (hasKey(EVENT_LABELS, name)) onToggle(name, e.target.checked);
             }}
           />
-          <span className="text-ink-muted">{eventLabel(name)}</span>
-          <code className="text-meta text-ink-faint">{name}</code>
+          {/* The name drops under the words when both do not fit, instead of squeezing them. */}
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="text-ink-muted">{eventLabel(name)}</span>
+            <code className="text-meta text-ink-faint">{name}</code>
+          </span>
         </label>
       ))}
       {unknown.length > 0 && (
