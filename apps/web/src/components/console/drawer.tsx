@@ -260,7 +260,8 @@ function DrawerPanel({
         <div
           ref={body}
           onFocusCapture={typed.onFocusCapture}
-          className="relative flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+          // Room under the box being typed in, so it is never left against the pinned foot.
+          className="relative scroll-pb-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
         >
           <UnsavedRegistry.Provider value={registry}>
             <InDrawer.Provider value={true}>{children}</InDrawer.Provider>

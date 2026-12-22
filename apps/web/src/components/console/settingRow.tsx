@@ -14,11 +14,12 @@ import { InfoTip } from "./infoTip";
  * - `action` is the quiet "Change" link of a label–value summary (REDESIGN-2). It sits
  *   after the value, so a settings summary reads "Calendar   Google · sri@…   Change".
  *
- * From `sm` the value stands beside the name, in one column down the list, and the action or the
+ * Every width here is the row's own, not the window's: a narrow card on a wide screen reads as a
+ * phone does. From `@md` the value stands beside the name, in one column down the list, and the action or the
  * control at the row's end: a value at the far end of a page-wide row was read against the wrong
  * name.
  *
- * Below `sm` every row has one shape: the value or control on its own line under the label,
+ * Below that every row has one shape: the value or control on its own line under the label,
  * left-aligned. Letting a short value sit beside its label while a long one wrapped underneath
  * put the value in a different place on every row, so a list of them had no column to scan. The
  * action stands on the line of what it changes: the value, or the label of a row without one.
@@ -51,45 +52,45 @@ export function SettingRow({
 }) {
   const Label = htmlFor ? "label" : "span";
   const valued = value !== undefined;
-  // Below `sm` the right-hand group is `display: contents`, so its children wrap in this row: a
+  // Below `@md` the right-hand group is `display: contents`, so its children wrap in this row: a
   // wide button goes under words it would squeeze below 12rem.
   return (
-    <div
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3.5 sm:flex-nowrap sm:gap-x-6 ${className}`}
-    >
-      <div className={`min-w-0 ${valued ? "basis-full sm:max-w-md sm:shrink-0 sm:basis-2/5" : "flex-1 basis-48 sm:basis-0"}`}>
-        <div className="text-body [overflow-wrap:anywhere]">
-          {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
-          <Label {...(htmlFor ? { htmlFor } : {})} className="font-emphasis text-ink">
-            {label}
-          </Label>
-          {/* The word joiner keeps the ⓘ on the line of the label's last word. */}
-          {info && (
-            <>
-              {"\u2060"}
-              <InfoTip label={label} className="-my-1 ml-1">
-                {info}
-              </InfoTip>
-            </>
-          )}
+    <div data-setting-row className={`@container py-3.5 ${className}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 @md:flex-nowrap @md:gap-x-6">
+        <div className={`min-w-0 ${valued ? "basis-full @md:max-w-md @md:shrink-0 @md:basis-2/5" : "flex-1 basis-48 @md:basis-0"}`}>
+          <div className="text-body [overflow-wrap:anywhere]">
+            {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
+            <Label {...(htmlFor ? { htmlFor } : {})} className="font-emphasis text-ink">
+              {label}
+            </Label>
+            {/* The word joiner keeps the ⓘ on the line of the label's last word. */}
+            {info && (
+              <>
+                {"\u2060"}
+                <InfoTip label={label} className="-my-1 ml-1">
+                  {info}
+                </InfoTip>
+              </>
+            )}
+          </div>
+          {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
         </div>
-        {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
+        {(valued || control || action) && (
+          <div
+            className={`contents @md:flex @md:min-w-0 @md:flex-wrap @md:items-center @md:gap-x-4 @md:gap-y-1 ${
+              valued ? "@md:flex-1 @md:justify-between" : "@md:max-w-[65%] @md:shrink-0 @md:justify-end"
+            }`}
+          >
+            {valued && (
+              <div className="min-w-0 flex-1 basis-24 text-body text-ink [overflow-wrap:anywhere] @md:flex-initial @md:basis-auto">
+                {value}
+              </div>
+            )}
+            {control && <div className="order-1 min-w-0 basis-full @md:contents">{control}</div>}
+            {action && <div className={ACTION}>{action}</div>}
+          </div>
+        )}
       </div>
-      {(valued || control || action) && (
-        <div
-          className={`contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1 ${
-            valued ? "sm:flex-1 sm:justify-between" : "sm:max-w-[65%] sm:shrink-0 sm:justify-end"
-          }`}
-        >
-          {valued && (
-            <div className="min-w-0 flex-1 basis-24 text-body text-ink [overflow-wrap:anywhere] sm:flex-initial sm:basis-auto">
-              {value}
-            </div>
-          )}
-          {control && <div className="order-1 min-w-0 basis-full sm:contents">{control}</div>}
-          {action && <div className={ACTION}>{action}</div>}
-        </div>
-      )}
     </div>
   );
 }
@@ -100,7 +101,7 @@ export function SettingRow({
  * neighbours.
  */
 const ACTION =
-  "shrink-0 self-start has-[>.border]:self-center max-sm:[&>:is(a,button):not(.border)]:-my-1.5 max-sm:touch:[&>:is(a,button):not(.border)]:-my-3 sm:contents";
+  "shrink-0 self-start has-[>.border]:self-center @max-md:[&>:is(a,button):not(.border)]:-my-1.5 @max-md:touch:[&>:is(a,button):not(.border)]:-my-3 @md:contents";
 
 /** A list of `SettingRow`s with hairlines between them. */
 export function SettingRows({ children, className = "" }: { children: ReactNode; className?: string }) {

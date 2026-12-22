@@ -252,7 +252,7 @@ function EditForm({
       >
         <RestrictionNote reason={write.reason} />
 
-        <SettingRows className="-mt-3.5 border-b border-line">
+        <SettingRows className="border-b border-line">
           <SettingRow
             label={EDIT_FIELD_COPY.name.label}
             htmlFor="tenant-name"
