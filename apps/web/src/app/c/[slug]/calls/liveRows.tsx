@@ -2,7 +2,7 @@
 
 /**
  * LIVE ROWS IN THE CALL LOG (D-886). A call has its row from the moment it is dialled; while
- * it runs the row says so in words ("Live", "Ringing…", "On the call", "Call in progress"),
+ * it runs the row says so in words ("Live", "Ringing…", "On the line"),
  * counts its length up from when the person picked up, and carries a slow sheen. When the
  * call ends the same row turns into the ended call in place.
  *
@@ -82,14 +82,14 @@ export function endedReads(reads: readonly CallLive[] | undefined): CallLive[] {
 /** The outcome cell's words while the call runs. */
 export function liveWords(live: LiveView): string {
   if (live.state === "unreported") return "Ended — details coming";
-  if (live.status === "in_progress") return "On the call";
+  if (live.status === "in_progress") return "On the line";
   if (live.status === "ringing") return "Ringing…";
   return "Dialling…";
 }
 
-/** The second line of a live row. */
-export function liveLine(live: LiveView): string {
-  return live.state === "unreported" ? "Details are on their way" : "Call in progress";
+/** The second line of a live row; none while it runs, which "Live" and the outcome already say. */
+export function liveLine(live: LiveView): string | null {
+  return live.state === "unreported" ? "Details are on their way" : null;
 }
 
 /** Seconds since `from`, never negative (a clock a little behind the server's). */

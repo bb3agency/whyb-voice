@@ -40,6 +40,7 @@ import { EmptyState } from "@/components/console/emptyState";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { LoadMore } from "@/components/interior/load-more";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, istDateStamp } from "@/components/ui";
 import { canDialOut } from "@/lib/agentState";
@@ -96,6 +97,22 @@ import { wordsFor } from "@/lib/plainWords";
 /** Below `sm` the log is a swipeable list, not a table (different markup, so a query). */
 const PHONE = "(max-width: 639px)";
 
+const SWIPED_KEY = "whyb:calls-swiped";
+function readSwiped(): boolean {
+  try {
+    return window.localStorage.getItem(SWIPED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function keepSwiped(): void {
+  try {
+    window.localStorage.setItem(SWIPED_KEY, "1");
+  } catch {
+    // A browser that keeps nothing shows the hint again next time.
+  }
+}
+
 /** The assistant's "When" words, as the span of days they mean. */
 function rangeDays(value: string, today: string): DateRange | null {
   if (value === "today") return { start: today, end: today };
@@ -105,7 +122,10 @@ function rangeDays(value: string, today: string): DateRange | null {
 }
 
 /** "calls from the last 7 days, missed, incoming, not handled yet" — a view's line. */
-function describeCallView(filters: CallViewFilters): string | null {
+function describeCallView(
+  filters: CallViewFilters,
+  names: { agent?: string; campaign?: string; line?: string },
+): string | null {
   const parts: string[] = [];
   const when = describeViewDays(filters.when);
   if (when) parts.push(`calls from ${when}`);
@@ -118,9 +138,9 @@ function describeCallView(filters: CallViewFilters): string | null {
   if (filters.callback_open === true) parts.push("a call-back waiting");
   if (filters.callback_open === false) parts.push("no call-back waiting");
   if (filters.test_calls === false) parts.push("no test calls");
-  if (filters.agent_id) parts.push("one agent's");
-  if (filters.campaign_id) parts.push("one campaign's");
-  if (filters.inbound_line_id) parts.push("one Inbound line's");
+  if (filters.agent_id) parts.push(`agent ${names.agent ?? "no longer here"}`);
+  if (filters.campaign_id) parts.push(`campaign ${names.campaign ?? "no longer here"}`);
+  if (filters.inbound_line_id) parts.push(`line ${names.line ?? "no longer here"}`);
   return parts.length ? parts.join(", ") : null;
 }
 
@@ -278,6 +298,13 @@ export function CallsScreen({ slug }: { slug: string }) {
     callbackOpen !== undefined,
   );
   const phone = useMediaQuery(PHONE);
+  // The hint about swiping goes for good once this browser has swiped a call.
+  const [swiped, setSwiped] = useState(true);
+  useEffect(() => setSwiped(readSwiped()), []);
+  const markSwiped = () => {
+    setSwiped(true);
+    keepSwiped();
+  };
 
   /* SAVED VIEWS (D-893 L2): every filter on this screen, under a name only this person
      sees. Saving and applying are exact inverses, so a view puts back what it held and
@@ -530,6 +557,8 @@ export function CallsScreen({ slug }: { slug: string }) {
     setTestCalls(true);
     setFollowUpFilter(undefined);
     setCallbackOpen(undefined);
+    // Left chosen, its "Update" would save the emptied filters over it.
+    setActiveViewId(undefined);
   };
 
   const active: ActiveFilter[] = [
@@ -553,6 +582,12 @@ export function CallsScreen({ slug }: { slug: string }) {
     ...(status ? [{ id: "status", label: `Only ${wordsFor(STATUS_WORDS, status)} calls`, onRemove: () => setStatus(undefined) }] : []),
   ];
 
+  /** What the controls above the table already show is not said again in a chip under them. */
+  const shownByControl = new Set(["outcome", "dates", "direction", "follow-up", "callback", "tests"]);
+  const chips = phone ? active : active.filter((one) => !shownByControl.has(one.id));
+  const nothingYet = calls.data !== undefined && rows.length === 0 && !filtered;
+  const tests = rows.filter((call) => call.test_call).length;
+
   const needYou = rows.filter((call) => call.outcome_tag === "needs_you" && !call.follow_up_state).length;
   const toCallBack = rows.filter((call) => call.callback?.status === "scheduled").length;
 
@@ -568,7 +603,11 @@ export function CallsScreen({ slug }: { slug: string }) {
               {calls.hasNextPage ? "Showing the " : ""}
               <b className="tabular-nums">{formatCount(rows.length)}</b>{" "}
               {calls.hasNextPage ? "most recent" : rows.length === 1 ? "call" : "calls"}
-              {filtered ? " matching these filters" : ""}.
+              {filtered ? " matching these filters" : ""}
+              {!calls.hasNextPage && tests > 0 && tests < rows.length
+                ? `, ${formatCount(tests)} of them ${tests === 1 ? "a test" : "tests"}`
+                : ""}
+              .
               {!calls.hasNextPage && needYou + toCallBack > 0 ? (
                 <>
                   {" "}
@@ -581,14 +620,16 @@ export function CallsScreen({ slug }: { slug: string }) {
                   .
                 </>
               ) : null}
-              {phone && rows.length > 0 ? " Swipe a call for quick actions." : ""}
+              {phone && rows.length > 0 && !swiped ? " Swipe a call for quick actions." : ""}
             </span>
           ) : undefined
         }
-        actions={
+        // With no call yet there is nothing to summarise or export.
+        actions={nothingYet ? undefined : (
           <>
             <AskAssistant
               size="md"
+              label="Summarise my calls"
               prompt="Summarise my latest calls: what callers wanted, and what I should follow up."
             />
             {exportAccess.allowed && (
@@ -603,7 +644,7 @@ export function CallsScreen({ slug }: { slug: string }) {
               </ActionButton>
             )}
           </>
-        }
+        )}
       />
       {/* Retrying the unanswered: offered on the views that show them, the Missed filter (D-893 L1)
           and the dashboard's "missed calls" link, which is the same calls by their status. */}
@@ -612,11 +653,13 @@ export function CallsScreen({ slug }: { slug: string }) {
           <CallAgain
             session={session}
             dialers={dialers}
-            scope={{ direction, fromDay: dates?.start, toDay: dates?.end, testCalls, agentId, campaignId, inboundLineId }}
+            scope={{ direction, fromDay: dates?.start, toDay: dates?.end, testCalls, agentId, campaignId, inboundLineId, followUp: followUpFilter, callbackOpen }}
           />
         </Panel>
       ) : null}
       <Panel className="space-y-3">
+        {nothingYet ? null : (
+        <>
         <FilterToolbar
           filters={
             <>
@@ -636,14 +679,16 @@ export function CallsScreen({ slug }: { slug: string }) {
                 max={today}
                 placeholder="Any time"
                 clearLabel="Show calls from any time"
-                className="[&>div]:mt-0"
+                className="max-sm:w-full [&>div]:mt-0"
               />
+              {/* Two to a row on a phone, all one width: each on its own row was a ragged stack. */}
+              <div className="contents max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2">
               <label className="block">
                 <span className="sr-only">Which way</span>
                 <select
                   value={direction ?? ""}
                   onChange={(e) => setDirection(DIRECTIONS.find((d) => d.value === e.target.value)?.value)}
-                  className={`${FIELD} mt-0 w-auto`}
+                  className={`${FIELD} mt-0 w-full sm:w-auto`}
                 >
                   <option value="">Both ways</option>
                   {DIRECTIONS.map((d) => (
@@ -659,7 +704,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                   <select
                     value={sourceValue({ campaignId, inboundLineId })}
                     onChange={(e) => setSource(sourceOf(e.target.value))}
-                    className={`${FIELD} mt-0 w-auto max-w-full`}
+                    className={`${FIELD} mt-0 w-full max-w-full sm:w-auto`}
                   >
                     <option value="">Any line or campaign</option>
                     {lineChoices.length > 0 || inboundLineId ? (
@@ -697,7 +742,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                 <select
                   value={followUpFilter ?? ""}
                   onChange={(e) => setFollowUpFilter(FOLLOW_UP.find((f) => f.value === e.target.value)?.value)}
-                  className={`${FIELD} mt-0 w-auto`}
+                  className={`${FIELD} mt-0 w-full sm:w-auto`}
                 >
                   <option value="">Handled or not</option>
                   {FOLLOW_UP.map((f) => (
@@ -714,7 +759,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                   onChange={(e) =>
                     setCallbackOpen(e.target.value === "" ? undefined : e.target.value === "true")
                   }
-                  className={`${FIELD} mt-0 w-auto`}
+                  className={`${FIELD} mt-0 w-full sm:w-auto`}
                 >
                   <option value="">Any call-back</option>
                   <option value="true">Call-back waiting</option>
@@ -730,9 +775,15 @@ export function CallsScreen({ slug }: { slug: string }) {
                 />
                 Include test calls
               </label>
+              </div>
+              {filtered && !phone ? (
+                <button type="button" onClick={clearAll} className={TEXT_ACTION_SM}>
+                  Clear all
+                </button>
+              ) : null}
             </>
           }
-          active={active}
+          active={chips}
           onClearAll={clearAll}
           removeLabel={(filter) => `Remove the filter: ${filter.label}`}
         />
@@ -748,13 +799,21 @@ export function CallsScreen({ slug }: { slug: string }) {
           useSave={useSaveCallView}
           useRemove={useDeleteCallView}
           allLabel="All calls (no view)"
-          describe={(view) => describeCallView(view.filters)}
+          describe={(view) =>
+            describeCallView(view.filters, {
+              agent: agents.data?.find((one) => one.id === view.filters.agent_id)?.name,
+              campaign: campaigns.data?.find((one) => one.id === view.filters.campaign_id)?.name,
+              line: lines.data?.find((one) => one.id === view.filters.inbound_line_id)?.name,
+            })
+          }
           rollingNote={
             dates && endsToday(dates, today)
               ? `saved as the last ${daysBetween(dates.start, dates.end)} days, so it stays up to date`
               : null
           }
         />
+        </>
+        )}
         {live.isError ? (
           <p role="status" className="text-meta text-ink-muted">
             Live status paused. Rows update when calls end.
@@ -780,6 +839,7 @@ export function CallsScreen({ slug }: { slug: string }) {
           ) : rows.length && phone ? (
             <CallsPhoneList
               rows={rows}
+              onSwiped={markSwiped}
               callHref={(id) => href(`/c/${slug}/calls/${id}`)}
               readAhead={readAhead}
               actions={followUp}
@@ -802,7 +862,7 @@ export function CallsScreen({ slug }: { slug: string }) {
               }
             />
           ) : filtered ? (
-            <EmptyState variant="filtered" message="No calls match this filter" onClear={clearAll} clearLabel="Show all calls" />
+            <EmptyState variant="filtered" message="No calls match these filters." onClear={clearAll} clearLabel="Show all calls" />
           ) : (
             <EmptyState
               illustration={<EmptySketch kind="calls" />}
@@ -810,7 +870,7 @@ export function CallsScreen({ slug }: { slug: string }) {
               hint="Calls show here as they happen."
               action={
                 <Link href={href(`/c/${slug}/agents`)} className={SECONDARY_BUTTON_SM}>
-                  Make a test call
+                  Go to Agents
                 </Link>
               }
             />

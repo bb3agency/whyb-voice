@@ -43,7 +43,7 @@ export function callAt(call: Pick<CallSummary, "started_at" | "created_at">): st
   return call.started_at ?? call.created_at ?? null;
 }
 
-function wayWord(call: Pick<CallSummary, "direction">): string {
+export function wayWord(call: Pick<CallSummary, "direction">): string {
   return call.direction === "outbound" ? "Outgoing" : "Incoming";
 }
 
@@ -158,12 +158,7 @@ export function CallPreview({ call }: { call: CallSummary }) {
   const chips = call.captured_preview ?? [];
   return (
     <div className="space-y-2">
-      <div>
-        <p className="font-semibold text-ink">{callTitle(call)}</p>
-        {call.lead_name?.trim() && call.caller_e164 ? (
-          <p className="text-ink-muted"><MonoValue className="tabular-nums">{formatPhone(call.caller_e164)}</MonoValue></p>
-        ) : null}
-      </div>
+      <p className="font-semibold text-ink">{callTitle(call)}</p>
       <p className={line.pending ? "italic text-ink-faint" : "text-ink"}>{line.text}</p>
       {chips.length > 0 ? (
         <dl className="space-y-0.5">
@@ -175,12 +170,6 @@ export function CallPreview({ call }: { call: CallSummary }) {
           ))}
         </dl>
       ) : null}
-      <p className="text-ink-muted">
-        {[wayWord(call), call.agent_name ?? null, formatIST(call.started_at)]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      <FollowUpMark state={call.follow_up_state} />
     </div>
   );
 }
@@ -245,9 +234,10 @@ export function callColumns({
           {/* The name keeps at least 4rem and wraps rather than cutting: with a zero minimum
               the table sized this column around the number and tags alone, and the name was
               crushed to one clipped letter; an ellipsis hid a number the owner rings back. */}
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             {(live ? running : isLive(call)) && <LiveDot />}
-            {!opensOf(call) ? (
+            {/* Only where it adds something: over the rows it covers, a repeat of the row is noise. */}
+            {!opensOf(call) || !call.captured_preview?.length ? (
               rowLink
             ) : (
               <HoverCard trigger={rowLink} label={`Preview of the call with ${callTitle(call)}`}>
@@ -255,23 +245,37 @@ export function callColumns({
               </HoverCard>
             )}
             {named && call.caller_e164 && (
-              <MonoValue className={`hidden whitespace-nowrap text-meta tabular-nums sm:inline ${running ? "text-ink-muted" : "text-ink-faint"}`}>
+              <MonoValue className={`whitespace-nowrap text-meta tabular-nums max-xl:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
                 {formatPhone(call.caller_e164)}
               </MonoValue>
             )}
             {running && <LiveMark />}
             {call.test_call && <TestCallTag />}
           </div>
-          <p
-            title={line.pending ? undefined : line.text}
-            className={`mt-0.5 line-clamp-2 text-meta [overflow-wrap:anywhere] ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
-          >
-            {line.text}
+          {line.text ? (
+            <p
+              title={line.pending ? undefined : line.text}
+              className={`mt-0.5 line-clamp-2 text-meta [overflow-wrap:anywhere] ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
+            >
+              {line.text}
+            </p>
+          ) : null}
+          {/* The number, the way, the agent and the line, until each has room of its own: always
+              the same two lines, so every row is as tall as the next. */}
+          <p className={`mt-1 whitespace-nowrap text-meta xl:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
+            {named && call.caller_e164 ? (
+              <>
+                <MonoValue className="tabular-nums">{formatPhone(call.caller_e164)}</MonoValue> ·{" "}
+              </>
+            ) : null}
+            {wayWord(call)}
           </p>
-          {/* The agent and the way, until each has a column of its own. */}
-          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-muted xl:hidden">
-            {call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : null}
-            <span>{wayWord(call)}</span>
+          <p className="mt-0.5 flex min-w-0 items-center gap-x-2 text-meta text-ink-muted xl:hidden">
+            {call.agent_name ? (
+              <span title={call.agent_name} className="min-w-0 truncate">
+                <AgentName id={call.agent_id} name={call.agent_name} />
+              </span>
+            ) : null}
             {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
           </p>
           <p className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta md:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
@@ -291,7 +295,7 @@ export function callColumns({
             )}
             <span aria-hidden>·</span>
             <span className="tabular-nums">
-              {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : formatDuration(call.duration_s)}
+              {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : formatDuration(call.duration_s || null)}
             </span>
             <span aria-hidden>·</span>
             <span className="tabular-nums">{formatIST(callAt(call))}</span>
@@ -333,7 +337,7 @@ export function callColumns({
     id: "status",
     header: "Outcome",
     // Room for two ordinary words on one line; a longer outcome of the business's own wraps.
-    className: "min-w-40",
+    className: "min-w-48",
     hideBelow: "md", card: "none",
     flash: (call) => {
       const live = liveOf(call);
@@ -368,7 +372,7 @@ export function callColumns({
       const live = liveOf(call);
       return (
         <span className="whitespace-nowrap text-meta tabular-nums text-ink-muted">
-          {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : formatDuration(call.duration_s)}
+          {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : formatDuration(call.duration_s || null)}
         </span>
       );
     },

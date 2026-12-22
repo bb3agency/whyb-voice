@@ -104,7 +104,7 @@ describe("live rows, as data", () => {
   it("says what is happening on the line, and an overdue end plainly", () => {
     expect(liveWords({ state: "live", status: "queued", startedAt: null })).toBe("Dialling…");
     expect(liveWords({ state: "live", status: "ringing", startedAt: null })).toBe("Ringing…");
-    expect(liveWords({ state: "live", status: "in_progress", startedAt: null })).toBe("On the call");
+    expect(liveWords({ state: "live", status: "in_progress", startedAt: null })).toBe("On the line");
     expect(liveWords({ state: "unreported", status: "queued", startedAt: null })).toBe("Ended — details coming");
   });
 
@@ -115,14 +115,13 @@ describe("live rows, as data", () => {
 });
 
 describe("the call log's live rows", () => {
-  it("heads the log with a ringing call: Live, Ringing…, Call in progress, a sheen, no link", async () => {
+  it("heads the log with a ringing call: Live, Ringing…, a sheen, no link", async () => {
     const { container, calls } = await renderClientPage(
       page,
       routes([dialling(), call()], { "/v1/calls/live?ids=live1": [read()] }),
     );
     expect((await screen.findAllByText("Ringing…")).length).toBeGreaterThan(0);
     expect(screen.getByText("Live")).toBeTruthy();
-    expect(screen.getByText("Call in progress")).toBeTruthy();
     expect(container.querySelector("[data-live-sheen]")).not.toBeNull();
     const links = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href") ?? "");
     expect(links.some((href) => href.includes("/calls/live1"))).toBe(false);
@@ -137,7 +136,7 @@ describe("the call log's live rows", () => {
         "/v1/calls/live?ids=live1": [read({ status: "in_progress", started_at: ago(65) })],
       }),
     );
-    expect((await screen.findAllByText("On the call")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("On the line")).length).toBeGreaterThan(0);
     const counted = screen.getAllByText(/^1:0\d$/);
     expect(counted.length).toBeGreaterThan(0);
   });

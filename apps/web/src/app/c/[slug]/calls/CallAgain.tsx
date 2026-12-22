@@ -8,7 +8,7 @@ import { Field } from "@/components/arc/field";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { PlanCard } from "@/components/copilot/PlanCard";
 import { ModalDialog } from "@/components/modalDialog";
-import { FIELD, NoticeBox, ProblemNotice, PRIMARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 
 /** What the dialler picker reads from an agent. */
@@ -18,7 +18,7 @@ import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useProposePlan } from "@/lib/copilot/plans";
 
 /**
- * "CALL THEM AGAIN" — the Calls screen's retry of unanswered calls (D-893 L1, item 4).
+ * "CALL AGAIN" — the Calls screen's retry of unanswered calls (D-893 L1, item 4).
  *
  * Shown when the log is narrowed to calls nobody answered. It does not dial: it asks the
  * server for the same plan Pip's `calls_place_bulk` makes (`POST /v1/copilot/plans`), over
@@ -55,6 +55,9 @@ export type CallAgainScope = {
   agentId?: string;
   campaignId?: string;
   inboundLineId?: string;
+  /** Marked done or not, and whether a call-back is waiting. */
+  followUp?: "done" | "not_done";
+  callbackOpen?: boolean;
 };
 
 export function CallAgain({
@@ -75,25 +78,18 @@ export function CallAgain({
   }
   return (
     <>
-      <NoticeBox
-        tone="neutral"
-        title="Ring the ones who did not answer"
-        action={
-          <button
-            type="button"
-            className={PRIMARY_BUTTON_SM}
-            onClick={() => setOpen(true)}
-            disabled={!dialers?.length}
-          >
-            <PhoneOutgoing aria-hidden className="h-4 w-4" />
-            Call them again
-          </button>
-        }
-      >
-        {dialers && dialers.length === 0
-          ? "No agent can call out right now."
-          : "You see who and the cost first."}
-      </NoticeBox>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-body font-semibold text-ink">Call again the ones who did not answer</p>
+          <p className="text-meta text-ink-muted">
+            {dialers && dialers.length === 0 ? "No agent can call out right now." : "You see who and the cost first."}
+          </p>
+        </div>
+        <button type="button" className={SECONDARY_BUTTON} onClick={() => setOpen(true)} disabled={!dialers?.length}>
+          <PhoneOutgoing aria-hidden className="h-4 w-4" />
+          Call again
+        </button>
+      </div>
       {open && dialers && dialers.length > 0 ? (
         <CallAgainDialog
           session={session}
@@ -150,6 +146,8 @@ function CallAgainDialog({
             ...(scope.agentId ? { agent_id: scope.agentId } : {}),
             ...(scope.campaignId ? { campaign_id: scope.campaignId } : {}),
             ...(scope.inboundLineId ? { inbound_line_id: scope.inboundLineId } : {}),
+            ...(scope.followUp ? { follow_up: scope.followUp } : {}),
+            ...(scope.callbackOpen !== undefined ? { callback_open: scope.callbackOpen } : {}),
           },
           lead_ids: null,
           agent_id: agentId,
@@ -163,7 +161,7 @@ function CallAgainDialog({
 
   return (
     <ModalDialog
-      title="Call them again"
+      title="Call again"
       description="Next you see who, and the cost. Nothing runs until you approve."
       onClose={onClose}
       actions={
@@ -219,7 +217,7 @@ function CallAgainDialog({
             </select>
           )}
         </Field>
-        <ProblemNotice error={propose.error} />
+        <ProblemNotice what="The plan was not made." error={propose.error} />
       </form>
     </ModalDialog>
   );

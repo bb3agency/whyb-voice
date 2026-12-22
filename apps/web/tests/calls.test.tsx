@@ -103,7 +103,7 @@ describe("the call log", () => {
     // The empty state must NOT also render: "no calls yet" under an error is the
     // sentence that sends a client to check their phone line instead of ringing us.
     expect(container.textContent).not.toContain("No calls yet");
-    expect(container.textContent).not.toContain("No calls match this filter");
+    expect(container.textContent).not.toContain("No calls match these filters.");
   });
 
   it("says how many rows the filter matched, and only once it knows", async () => {
@@ -177,7 +177,7 @@ describe("the call log", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
-    await screen.findByText("No calls match this filter");
+    await screen.findByText("No calls match these filters.");
 
     // Server-side, not a client-side slice of a capped list — the difference decides
     // whether row 101 is findable at all.
@@ -191,7 +191,7 @@ describe("the call log", () => {
     );
     expect(await screen.findByText("Test call")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "Include test calls" }));
-    await screen.findByText("No calls match this filter");
+    await screen.findByText("No calls match these filters.");
     expect(calls.some((c) => c.path === "/v1/calls?test_calls=false&limit=100")).toBe(true);
   });
 
@@ -209,13 +209,15 @@ describe("the call log", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Call-back" }), {
       target: { value: "false" },
     });
-    await screen.findByText("No calls match this filter");
+    await screen.findByText("No calls match these filters.");
     expect(
       calls.some((c) => c.path === "/v1/calls?follow_up=not_done&callback_open=false&limit=100"),
     ).toBe(true);
-    // Each is a removable chip, in words.
-    expect(screen.getByRole("button", { name: "Remove the filter: Not handled yet" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove the filter: No call-back waiting" })).toBeTruthy();
+    // The boxes above say it, so no chip repeats it; one press clears them all.
+    expect(screen.queryByRole("button", { name: "Remove the filter: Not handled yet" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    await screen.findByText("+91 98765 43210");
+    expect((screen.getByRole("combobox", { name: "Handled" }) as HTMLSelectElement).value).toBe("");
   });
 
   it("renders a status it has never seen rather than dropping the row", async () => {
@@ -462,6 +464,22 @@ describe("saved views of the call log (D-893)", () => {
     );
   });
 
+  it("puts the view down when its filters are cleared, so Update cannot save an emptied one", async () => {
+    await renderClientPage(
+      page,
+      routes([call()], {
+        "/v1/calls/views": { items: [VIEW] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
+        "/v1/calls?outcome=needs_you&direction=inbound&test_calls=false&follow_up=not_done&limit=100": [call()],
+      }),
+    );
+    const picker = (await screen.findByLabelText("Saved view")) as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: "cv1" } });
+    await screen.findByText(/Shows needs you/);
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    await waitFor(() => expect(picker.value).toBe(""));
+    expect(screen.queryByText(/Shows needs you/)).toBeNull();
+  });
+
   it("saves the log's filters under a name", async () => {
     const { calls } = await renderClientPage(page, {
       ...routes([call()], { "/v1/me": writer }),
@@ -613,14 +631,16 @@ describe("calling the unanswered again from one campaign's calls", () => {
       "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
       "/v1/calls?campaign_id=cmp-1&limit=100": [call()],
       "/v1/calls?campaign_id=cmp-1&outcome=missed&limit=100": [call({ outcome_tag: "missed" })],
+      "/v1/calls?campaign_id=cmp-1&outcome=missed&follow_up=not_done&limit=100": [call({ outcome_tag: "missed" })],
       ...dltRegistrationRoute(),
       "POST /v1/copilot/plans": planFixture({ tool: "calls_place_bulk" }),
       [`/v1/copilot/plans/${PLAN_ID}`]: planFixture({ tool: "calls_place_bulk" }),
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Call them again" }));
-    const dialog = await screen.findByRole("dialog", { name: "Call them again" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Handled" }), { target: { value: "not_done" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Call again" }));
+    const dialog = await screen.findByRole("dialog", { name: "Call again" });
     fireEvent.change(within(dialog).getByLabelText(/How did these people agree/), {
       target: { value: "inbound_enquiry" },
     });
@@ -629,6 +649,6 @@ describe("calling the unanswered again from one campaign's calls", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/copilot/plans")).toBe(true));
     const posted = calls.find((c) => c.method === "POST" && c.path === "/v1/copilot/plans");
     const body = JSON.parse(posted?.body ?? "{}") as { args: { lens: Record<string, unknown> } };
-    expect(body.args.lens).toMatchObject({ last_outcome: "missed", campaign_id: "cmp-1" });
+    expect(body.args.lens).toMatchObject({ last_outcome: "missed", campaign_id: "cmp-1", follow_up: "not_done" });
   });
 });
