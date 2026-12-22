@@ -393,7 +393,7 @@ export function KindFields({
           label="Calendar"
           value={draft.calendar_id}
           onChange={set("calendar_id")}
-          hint="Leave “primary” for your main calendar. Times are in India time."
+          hint="“primary” is your main calendar. Times are in India time."
         />
       </div>
     );
@@ -532,7 +532,7 @@ export function KindFields({
           label="What fills the message's blanks, in order"
           value={draft.msg_body_values}
           onChange={set("msg_body_values")}
-          hint="Write link, amount or description, with commas. For example: amount, link."
+          hint="Use link, amount or description. For example: amount, link."
         />
         <p className={FIELD_HINT}>
           <span className="block">Paid into your own Razorpay account.</span>

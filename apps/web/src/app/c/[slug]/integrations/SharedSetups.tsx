@@ -185,29 +185,32 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
         width="md"
       >
         {adding === "choosing" ? (
-          <Chooser label="Things your agents can do">
-            {catalogue.map((job) => {
-              const unavailable = job.id === "booking" && status.data?.google_calendar === false;
-              const again = kinds.has(job.kind) && !REPEATABLE_JOBS.includes(job.id);
-              return (
-                <ChooserItem
-                  key={job.id}
-                  title={jobTitle(job, eg)}
-                  description={
-                    unavailable
-                      ? "Not on your account yet. Ask us."
-                      : again
-                        ? "You have one. Add another for a different account."
-                        : jobLine(job, eg)
-                  }
-                  icon={<IconTile service={jobLogo(job)} icon={JOB_ICONS[job.id]} />}
-                  disabled={unavailable}
-                  action={unavailable ? undefined : needsConnecting(job, creds.data) ? "Connect" : "Set up"}
-                  onSelect={() => setAdding(job)}
-                />
-              );
-            })}
-          </Chooser>
+          // The drawer's own line is above the first row, so the list draws none of its own.
+          <div className="-my-4 *:border-y-0">
+            <Chooser label="Things your agents can do">
+              {catalogue.map((job) => {
+                const unavailable = job.id === "booking" && status.data?.google_calendar === false;
+                const again = kinds.has(job.kind) && !REPEATABLE_JOBS.includes(job.id);
+                return (
+                  <ChooserItem
+                    key={job.id}
+                    title={jobTitle(job, eg)}
+                    description={
+                      unavailable
+                        ? "Not on your account yet. Ask us."
+                        : again
+                          ? "You have one. Add another for a different account."
+                          : jobLine(job, eg)
+                    }
+                    icon={<IconTile service={jobLogo(job)} icon={JOB_ICONS[job.id]} />}
+                    disabled={unavailable}
+                    action={unavailable ? undefined : needsConnecting(job, creds.data) ? "Connect" : "Set up"}
+                    onSelect={() => setAdding(job)}
+                  />
+                );
+              })}
+            </Chooser>
+          </div>
         ) : adding ? (
           <div className="space-y-4">
             <button type="button" className={TEXT_ACTION} onClick={() => setAdding("choosing")}>
