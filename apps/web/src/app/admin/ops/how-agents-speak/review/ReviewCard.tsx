@@ -371,7 +371,7 @@ export function ReviewCard({
       ) : null}
       {/* Under the words, not over them: it appears after the first answer, and nothing above moves. */}
       {waiting && item ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:pr-14">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ActionButton variant="secondary" onClick={onPublish}>
             Publish what is done
           </ActionButton>
@@ -412,7 +412,7 @@ const HOME_HREF = "/admin/ops/how-agents-speak";
 
 /** On a phone Keep takes two thirds, so the thumb finds it without looking. */
 const MAIN_ROW = "grid grid-cols-3 gap-2 sm:flex";
-const SIDE_ROW = "flex gap-2 pr-12 sm:flex-1 sm:gap-1.5 sm:pr-0";
+const SIDE_ROW = "flex gap-2 sm:flex-1 sm:gap-1.5";
 
 function Key({
   letter,
@@ -441,8 +441,7 @@ function Key({
 
 /**
  * Where the thumb is: under the words on a desk, held at the bottom of the screen on a phone. On
- * a phone the second row stops short of the corner Pip's button floats in, and the bar hangs into
- * the page's own bottom padding so it sits on the edge of the glass.
+ * a phone the bar hangs into the page's own bottom padding so it sits on the edge of the glass.
  */
 function Actions({ children }: { children: ReactNode }) {
   return (

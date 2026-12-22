@@ -159,7 +159,7 @@ function EntryForm({
       {kind === "swap" ? (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Formal word" error={form.message("formal")}>
+            <Field label="Formal word" error={form.message("formal")} className="flex flex-col sm:justify-end">
               {(control) => (
                 <input
                   {...control}
@@ -178,7 +178,7 @@ function EntryForm({
               label="What people say"
               hint="An instruction in brackets, like (leave it out), is fine."
               error={form.message("spoken")}
-              className="flex flex-col justify-end"
+              className="flex flex-col sm:justify-end"
             >
               {(control) => (
                 <input
