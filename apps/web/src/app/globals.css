@@ -1057,7 +1057,8 @@
 
   /* Where the browser can tie a value to the scroll position there are no covers, which showed
      as bands on any ground they did not match. With nothing to scroll the timeline is inactive
-     and both edges stay at 0. */
+     and both edges stay at 0. The 1ms is stretched over the whole scroll; with no duration the
+     browser reads 0s, which is over at once and left the shade on a list nobody had moved. */
   @supports (animation-timeline: scroll(self inline)) {
     background-image:
       radial-gradient(
@@ -1073,7 +1074,7 @@
     background-position: left center, right center;
     background-size: 0.75rem 100%;
     background-attachment: scroll;
-    animation: edge-start linear both, edge-end linear both;
+    animation: edge-start 1ms linear both, edge-end 1ms linear both;
     animation-timeline: scroll(self inline);
   }
 }
@@ -1094,7 +1095,7 @@
       #000 2.5rem calc(100% - 2.5rem),
       rgb(0 0 0 / calc(1 - var(--edge-end)))
     );
-    animation: edge-start linear both, edge-end linear both;
+    animation: edge-start 1ms linear both, edge-end 1ms linear both;
     animation-timeline: scroll(self inline);
   }
 }

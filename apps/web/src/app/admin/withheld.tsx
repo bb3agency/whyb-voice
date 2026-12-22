@@ -1,10 +1,11 @@
 "use client";
 
-
 import { Section } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
 import { Why } from "@/components/why";
 import { ApiProblem } from "@/lib/api/client";
+
+const TITLE = "Your admin account cannot see this";
 
 /**
  * A panel this admin session MAY NOT SEE — rendered in place of the panel, with the
@@ -57,9 +58,10 @@ export function WithheldPanel({
     <Section title={title}>
       <NoticeBox
         tone="neutral"
-        title="Your admin account cannot see this"
+        title={TITLE}
       >
-        <p className="mt-1">{reason}</p>
+        {/* The server's own sentence can be the title over again. */}
+        {reason.replace(/\.$/, "") === TITLE ? null : <p className="mt-1">{reason}</p>}
         <Why label="What is hidden?" className="mt-1">
           <p>{subject}</p>
         </Why>

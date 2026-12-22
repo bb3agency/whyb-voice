@@ -72,6 +72,8 @@ export type BarChartProps = ChartStateProps & {
 const MARGIN = { top: 8, right: 0, bottom: 22 };
 const MAX_BAR = 24;
 const GAP = 2;
+/** The room one name under the columns takes, with air beside it. */
+const LABEL_ROOM = 48;
 
 /** A bar with a 4px rounded top and a square foot, as a path. */
 function columnPath(x: number, y: number, w: number, h: number, round: boolean): string {
@@ -176,7 +178,10 @@ function Columns({
   const barW = Math.max(2, Math.min(maxBarWidth, (band * 0.7 - GAP * (lanes - 1)) / lanes));
   const groupW = barW * lanes + GAP * (lanes - 1);
   const y = (v: number) => margin.top + (1 - v / top) * plotH;
-  const every = Math.max(1, Math.ceil((categories.length * 48) / plotW));
+  const every = Math.max(1, Math.ceil((categories.length * LABEL_ROOM) / plotW));
+  const last = categories.length - 1;
+  // The last one is always named, so one that would run into it is left out.
+  const named = (i: number) => i === last || (i % every === 0 && band * (last - i) >= LABEL_ROOM);
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -211,8 +216,14 @@ function Columns({
                 if (stacked) base += v;
                 return d ? <path key={s.label} d={d} fill={fillOf(s, si)} /> : null;
               })}
-              {i % every === 0 || i === categories.length - 1 ? (
-                <text x={margin.left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-ink-faint text-[12px]">
+              {named(i) ? (
+                // On a narrow chart the last name would run past the edge under a middle anchor.
+                <text
+                  x={i === last && band < LABEL_ROOM ? width - margin.right : margin.left + band * i + band / 2}
+                  y={height - 6}
+                  textAnchor={i === last && band < LABEL_ROOM ? "end" : "middle"}
+                  className="fill-ink-faint text-[12px]"
+                >
                   {c}
                 </text>
               ) : null}

@@ -219,11 +219,15 @@ export function ChartFrame({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {heading ? (
           <figcaption className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-3">
-            <span className="flex min-w-0 items-center gap-1">
-              <Heading id={titleId} className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">
+            <span className="min-w-0 text-heading [overflow-wrap:anywhere]">
+              <Heading id={titleId} className="inline text-heading text-ink">
                 {title}
               </Heading>
-              {info ? <InfoTip label={title}>{info}</InfoTip> : null}
+                {info ? (
+                <InfoTip label={title} afterWords>
+                  {info}
+                </InfoTip>
+              ) : null}
             </span>
             {description ? <span className="text-meta text-ink-muted">{description}</span> : null}
           </figcaption>
