@@ -287,4 +287,17 @@ describe("outside the page", () => {
     await waitFor(() => expect(calls.some((c) => c.path === BALANCES_PATH)).toBe(true));
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("stands at once on the next visit, before the figures are read, and keeps no figure", async () => {
+    window.localStorage.setItem("whyb.last.admin.balances", JSON.stringify("soon"));
+    await renderAdminRoute(<BalancesStrip />, {
+      ...routes(null),
+      [BALANCES_PATH]: () => new Promise<Response>(() => undefined),
+    });
+    expect((await screen.findByRole("status")).textContent).toContain("Calls may stop soon.");
+    cleanup();
+    await renderAdminRoute(<BalancesStrip />, routes(balances([service({})])));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(window.localStorage.getItem("whyb.last.admin.balances")).toBeNull();
+  });
 });

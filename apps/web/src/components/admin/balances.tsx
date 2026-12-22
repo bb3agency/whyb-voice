@@ -24,6 +24,7 @@ import {
   type BalanceState,
   type ServiceBalance,
 } from "@/lib/api/balances";
+import { useLastAnswer } from "@/lib/lastAnswer";
 
 export const BALANCES_HREF = "/admin/balances";
 /** What `GET /v1/ops/balances` asks for. */
@@ -120,16 +121,21 @@ export function BalancesStrip() {
   const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
   const balances = useBalances(access.allowed);
   const data = balances.data;
-  if (!data || pathname === "/admin" || pathname === BALANCES_HREF) return null;
-  const risky = data.services.filter(callsAtRisk);
-  if (risky.length === 0 && !data.calls_stopped) return null;
+  const risky = data?.services.filter(callsAtRisk) ?? [];
+  const waiting = access.reason === null && !data && !balances.error;
+  // Only which of the two sentences it was: what is left at a service is not kept in the browser.
+  const shown = useLastAnswer<"stopped" | "soon">(
+    "admin.balances",
+    waiting ? undefined : data?.calls_stopped ? "stopped" : risky.length > 0 ? "soon" : null,
+  );
+  if (shown === null || pathname === "/admin" || pathname === BALANCES_HREF) return null;
   const more = risky.length - 1;
   return (
     <div role="status" className={SITE_STRIP}>
       <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${NOTICE_DOT.stop}`} />
       <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="font-semibold">
-          {data.calls_stopped ? "Calls have stopped." : "Calls may stop soon."}
+          {shown === "stopped" ? "Calls have stopped." : "Calls may stop soon."}
         </span>{" "}
         {risky[0] ? stateSentence(risky[0]) : ""}
         {more > 0 ? ` And ${more} more.` : ""}{" "}
