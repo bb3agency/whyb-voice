@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**943 faults: 21 A (broken or unreadable), 263 B (clearly wrong), 659 C (polish).** 9 of 21 areas are in.
+**1041 faults: 24 A (broken or unreadable), 287 B (clearly wrong), 730 C (polish).** 10 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -16,6 +16,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
 | [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
+| [19-admin-ops-b](19-admin-ops-b.md) | Admin: how agents speak, call mistakes, Pip quality, reply speed, voice response time (key 19-admin-ops-b) | 3 | 24 | 71 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -40,6 +41,9 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 17-2 | A | closure, closed with an erasure filed, all widths. Seen | The page contradicts itself about an irreversible act. | open |
 | 17-3 | A | ops/maintenance, read-only operator. Seen | An operator without the permission gets a live green "Schedule a window", and live Change / Call it off / End now. | open |
 | 18-1 | A | config, any Change drawer longer than the window (seen: Shared trial n | Save change and Use the default are cut by the bottom of the window: | open |
+| 19-1 | A | /admin/ops/reply-times · 1440 and 1024 · all eight tables (By client,  | Every table is wider than its panel, so the figure it is sorted by is off the screen. | open |
+| 19-2 | A | /admin/ops/reply-times · 375 · By client, By agent, By day, By voice,  | A phone shows no wait at all in the breakdowns. | open |
+| 19-3 | A | /admin/ops/how-agents-speak #words and #sound · every width · a save,  | The reason a save failed is shown far off screen. | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -303,6 +307,30 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-43 | B | voice comparison | No main action: | open |
 | 18-44 | B | voice comparison, a round | Two filled buttons at once: | open |
 | 18-45 | B | voice comparison, a round | What the scale means ("1 is robotic, 5 sounds like a person.") comes after both scales, just above Save | open |
+| 19-4 | B | /admin/ops/how-agents-speak #words and #sound · every width | Typed words are thrown away without asking. | open |
+| 19-5 | B | /admin/ops/how-agents-speak #words and #sound · every width | Remove acts at once and cannot be taken back. | open |
+| 19-6 | B | Both consoles, every screen that shows Telugu or Hindi without a langu | Telugu falls to whatever font the computer has. | open |
+| 19-7 | B | /admin/ops/how-agents-speak #listening · every width · list previews a | Telugu inside typewriter text is hard to read. | open |
+| 19-8 | B | /admin/ops/how-agents-speak #words, #sound · every width | English labels are drawn in the Telugu font and read out as Telugu. | open |
+| 19-9 | B | /admin/ops/how-agents-speak #words · 1440 and 375 | Two short words take a 90 px row. | open |
+| 19-10 | B | /admin/ops/how-agents-speak · no language in use · every width | An empty white box about 38 px high is the first thing on the page. | open |
+| 19-11 | B | /admin/ops/how-agents-speak #listening · Show: All lists · every width | 543 lists on one page, 65,510 px tall at 1440. | open |
+| 19-12 | B | /admin/ops/how-agents-speak #listening · every width | The rows speak code. | open |
+| 19-13 | B | /admin/ops/how-agents-speak #listening · every width | Two long paragraphs on every waiting list. | open |
+| 19-14 | B | /admin/ops/how-agents-speak #listening · six groups | Six groups have no written title and show their code name in small letters: | open |
+| 19-15 | B | /admin/ops/how-agents-speak and its review; the three folds of /admin/ | No Try again button when the page itself does not load. | open |
+| 19-16 | B | /admin/ops/pip-quality · Answers to review · every width | The one thing to act on cannot be opened. | open |
+| 19-17 | B | /admin/ops/pip-quality · By area · 1024 | The "Low" column is cut off at the right edge, and it is the reason the table exists: | open |
+| 19-18 | B | /admin/ops/pip-quality · figures · every width | "Answered by a backup model: | open |
+| 19-19 | B | /admin/ops/call-mistakes · Waiting for you · every width | One filled green button per ask: | open |
+| 19-20 | B | /admin/ops/call-mistakes · Use this rule dialog, both Take it out dial | The dialog does not show the rule. | open |
+| 19-21 | B | /admin/ops/call-mistakes · Script fixes and Rules tried · 1024 | The last columns are cut: | open |
+| 19-22 | B | /admin/ops/reply-speed · one client · every width | "1 clients had calls." | open |
+| 19-23 | B | /admin/ops/reply-speed · every width | The page says "per client" but has no client in it. | open |
+| 19-24 | B | /admin/ops/reply-times against /admin/ops/reply-speed · every width | The same waits are named and measured in two ways on two pages one menu apart. | open |
+| 19-25 | B | /admin/ops/reply-times · every table with a client, voice or setting n | Names are squeezed to one word a line while figures have room: | open |
+| 19-26 | B | /admin/ops/reply-times · 375 · every table card | One value is torn into two. | open |
+| 19-27 | B | /admin/ops/how-agents-speak, its review, /admin/ops/reply-times, /admi | Pip's round button covers things in use: | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -962,3 +990,74 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-182 | C | voice comparison, a round, 375 | 36 pair buttons of 44px fill 300px between Save and Finish | open |
 | 18-183 | C | voice comparison, results | The header button sits 5px higher than the panel padding (241 against 246) | open |
 | 18-184 | C | voices, voice comparison, no permission | The refusal is one bare line on an empty canvas; config words it another way ("Your admin account cannot see this") | open |
+| 19-28 | C | /admin/ops/how-agents-speak, /admin/ops/call-mistakes, review · deskto | Short buttons are wider than their neighbours for no visible reason. | open |
+| 19-29 | C | /admin/ops/call-mistakes (3 rows), /admin/ops/how-agents-speak forms,  | Buttons on one line differ in height: | open |
+| 19-30 | C | /admin/ops/how-agents-speak (4 folds), /admin/ops/reply-times (3 folds | The line beside a fold's title sits 3 px lower than the title: | open |
+| 19-31 | C | /admin/ops/how-agents-speak #words · every width | Add stands alone on a line of its own at the far right, under the filters: | open |
+| 19-32 | C | /admin/ops/how-agents-speak #words, #sound · Add form open · every wid | The form has no edge below it: | open |
+| 19-33 | C | /admin/ops/how-agents-speak #words, #sound · Add form, empty · every w | Add is grey and says nothing about why. | open |
+| 19-34 | C | /admin/ops/how-agents-speak #words, #sound · every width | Unchecked words carry no tag; only a missing "Checked" and an extra Keep button tell them apart, though the filter above calls them "Not checked". | open |
+| 19-35 | C | /admin/ops/how-agents-speak #words, #sound, #listening · every width | Tags do not sit level with the words beside them: | open |
+| 19-36 | C | /admin/ops/how-agents-speak #lines · line being edited · 1440 | The tag jumps 12 px left when Edit is pressed: | open |
+| 19-37 | C | /admin/ops/how-agents-speak and the review · every width | Three names for one thing: | open |
+| 19-38 | C | /admin/ops/how-agents-speak and the review · Publish · every width | Two names for one thing: | open |
+| 19-39 | C | /admin/ops/how-agents-speak #listening · every width | Every waiting list wears two tags, "Needs your words" and "As shipped"; the second adds nothing beside the first. | open |
+| 19-40 | C | /admin/ops/how-agents-speak #listening · edit form · 1440 | Fields in one form have different widths: | open |
+| 19-41 | C | /admin/ops/how-agents-speak #listening · 375 · list preview | Patterns break in the middle of a word ("id / u", "t / arvata"). | open |
+| 19-42 | C | /admin/ops/how-agents-speak #sound · every width | The line of help under an inner title takes a row of its own and repeats the title ("Tags and fillers / Spoken tags and light fillers, used where they | open |
+| 19-43 | C | /admin/ops/how-agents-speak · 375 · Show the words in | The select is 304 px wide in a 343 px column, so its right edge lines up with nothing. | open |
+| 19-44 | C | /admin/ops/how-agents-speak #words, #sound · desktop | Tick boxes are 13 px with the browser's own blue when ticked, on a green page. | open |
+| 19-45 | C | review/te-IN · an answer that fails · 1440 and 375 | The buttons move under the hand. | open |
+| 19-46 | C | review/te-IN · every width | Prices read as a loose sentence that repeats the two button names: | open |
+| 19-47 | C | review/te-IN and the publish form | A price of 100 paise or more stays in paise ("2729952 paise" in the sample), without even a comma. | open |
+| 19-48 | C | review/te-IN · publish step · every width | The heading is "11 kept, 3 changed"; nothing on the card but the button says this is publishing. | open |
+| 19-49 | C | review/te-IN · publish step · every width | Publish and "Carry on, 7 left" are 37 px apart on two rows; when nothing is left the empty row still takes 20 px. | open |
+| 19-50 | C | review/te-IN · publish step, last check line | Published before runs two sentences together: | open |
+| 19-51 | C | review/te-IN · the "how the language is spoken" item · every width | The Telugu inside the English instruction is drawn in a different, thinner Telugu from every other item. | open |
+| 19-52 | C | /admin/ops/call-mistakes · Waiting for you · every width | The line under the title is five figures joined by dots, wrapping to two lines: | open |
+| 19-53 | C | /admin/ops/call-mistakes · 375 · Waiting for you, Callers still hear t | On a phone the line under a panel's title goes behind an ⓘ, and here that line holds live figures (4 waiting for a person) or the rule that decides "L | open |
+| 19-54 | C | /admin/ops/call-mistakes · Waiting for you · every width | "Rules every agent has (3)" sits 32 px under the last ask's "What was tried", in the same style with no line between, so it reads as part of that ask. | open |
+| 19-55 | C | /admin/ops/call-mistakes · Rules every agent has open · 1440 | Take it out sits at 785 to 870 px, 517 px short of the right edge where the page's other row buttons are. | open |
+| 19-56 | C | /admin/ops/call-mistakes · What was tried open · every width | The sentence that explains Dismiss is hidden at the bottom of What was tried, after the button it explains; Dismiss itself asks nothing. | open |
+| 19-57 | C | /admin/ops/call-mistakes · What was tried open · every width | "What it should do" and "Our own rule" follow the last agent's tries with no gap, so they read as that agent's. | open |
+| 19-58 | C | /admin/ops/call-mistakes · every width | The same facts are set three ways: | open |
+| 19-59 | C | /admin/ops/call-mistakes · Script fixes, Rules tried, What was tried · | The client is shown by its address word ("sri-clinic"), not its name. | open |
+| 19-60 | C | /admin/ops/call-mistakes · Rules tried, Script fixes · 1440 and 1024 | In a 145 px row the agent and date float at mid height while the tag and story start at the top, so no two cells share a line. | open |
+| 19-61 | C | /admin/ops/call-mistakes, /admin/ops/pip-quality · every width | Folding panels stand 20 px apart here but 12 px apart on How agents speak and Voice response time. | open |
+| 19-62 | C | /admin/ops/call-mistakes · 375 · each ask | "Open the newest call" and "What was tried" each take a loose 44 px line with 25 px of empty space between them; one ask is about 370 px tall. | open |
+| 19-63 | C | /admin/ops/call-mistakes · folds · 1440 and 1024 | The ⓘ of a fold is at the far right beside its count, about 930 px from the title at 1440, while a plain panel's ⓘ is beside its title. | open |
+| 19-64 | C | /admin/ops/call-mistakes · repairs off · every width | "switched off in configuration" is code talk, and there is no way from here to the switch. | open |
+| 19-65 | C | /admin/ops/pip-quality · By area, By tool · every width | Three figures share a cell ("4 / 1 / 0") and are only read by going back to the head "Actions done / undone / failed"; a phone drops that column, and  | open |
+| 19-66 | C | /admin/ops/pip-quality · By tool · every width | Tools are named by their code ("lead_set_status"). | open |
+| 19-67 | C | /admin/ops/pip-quality · every width | The page's first line, its description and the first figure say the same 60%: | open |
+| 19-68 | C | /admin/ops/pip-quality · Answers to review · every width | The code sits about 2 px lower than the words on its line. | open |
+| 19-69 | C | /admin/ops/pip-quality · figure with no slow time · every width | A missing value is printed inside a sentence: | open |
+| 19-70 | C | /admin/ops/pip-quality · figures · 375 and 1024 | "Answered by a backup model" wraps to two lines, so its number drops 20 px below its neighbour's. | open |
+| 19-71 | C | /admin/ops/pip-quality · 375 | Two switches of different widths (178 and 209 px) stack at the left. | open |
+| 19-72 | C | /admin/ops/reply-speed · every width | "The console flag is on" and "(console flag off)" are code talk. | open |
+| 19-73 | C | /admin/ops/reply-speed · not public · every width | Said twice: | open |
+| 19-74 | C | /admin/ops/reply-speed · one language only · every width | The heavier line meant to group weeks falls on every row when each week has one language, so every row looks like a new block; on a phone it is a thic | open |
+| 19-75 | C | /admin/ops/reply-speed · 1024 and 1440 | About 30 px of white under the last row against 20 on the other sides. | open |
+| 19-76 | C | /admin/ops/reply-times · page ⓘ · 1440 | The note is five paragraphs in a 287 px box, 628 px tall: | open |
+| 19-77 | C | /admin/ops/reply-times · first line · every width | The line says two findings and a description; its red words stop mid-sentence ("3 of 10 calls with an answer time" red, then "over target" grey). | open |
+| 19-78 | C | /admin/ops/reply-times · targets · every width | The targets are said three times in 100 px: | open |
+| 19-79 | C | /admin/ops/reply-times · figures · 1440 | The two rows of figures do not line up: | open |
+| 19-80 | C | /admin/ops/reply-times · First word · 1024 and 375 | The fifth figure stands alone on a second row, leaving three quarters of it empty. | open |
+| 19-81 | C | /admin/ops/reply-times · hints under figures · 1440 | One hint wraps where its neighbours do not: | open |
+| 19-82 | C | /admin/ops/reply-times · Where the wait goes · 1440 and 1024 | A unit falls to a line of its own: | open |
+| 19-83 | C | /admin/ops/reply-times · jump row · every width | Nine equal buttons: | open |
+| 19-84 | C | /admin/ops/reply-times · every width | Words from the code: | open |
+| 19-85 | C | /admin/ops/reply-times · Where the wait goes · every width | Two tables under one title with 56 px between them and no name for the second (it is by agent). | open |
+| 19-86 | C | /admin/ops/reply-times (days) against /admin/ops/pip-quality and /admi | Choosing the period looks different on sister pages: | open |
+| 19-87 | C | /admin/ops/pip-quality, /admin/ops/reply-times · page ⓘ · 1024 and 144 | The note opens over the controls and figures just under it; at 1024 its left edge (274) also sticks out 13 px past the page's edge (287). | open |
+| 19-88 | C | /admin/ops/call-mistakes, /pip-quality, /reply-speed, /reply-times · p | The failure says one thing three times: | open |
+| 19-89 | C | review/te-IN · Suggest pressed · 1440 and 375 | The offers open between the words and the buttons, so Keep, Change and Remove move down 133 px just after a press, against the card's rule that they s | open |
+| 19-90 | C | review/te-IN · Suggest or Hear it that fails · 1440 | The reason appears in the far bottom corner while the button in the card only turns to Try again; and the message says its sentence twice (title, then | open |
+| 19-91 | C | /admin/ops/how-agents-speak #listening against #words · every width | Two search boxes in one page: | open |
+| 19-92 | C | /admin/ops/how-agents-speak #listening · 1440 | The note, the preview and the ask in one row have three widths (670, 760 and 1,080 px), so the row's right side is ragged. | open |
+| 19-93 | C | /admin/ops/pip-quality (thumbs, actions, proposals, provider, votes) a | Some thousands have a comma and their neighbours do not: | open |
+| 19-94 | C | /admin/ops/call-mistakes · ⓘ on Waiting for you · every width | Money with one decimal: | open |
+| 19-95 | C | /admin/ops/call-mistakes · Waiting for you with long agent names · 375 | Three agent names run together over five lines of grey, with only commas between names that hold commas and hyphens themselves. | open |
+| 19-96 | C | /admin/ops/reply-times, /admin/ops/pip-quality · while loading · 1440 | The page moves down 22 px when the figures arrive: | open |
+| 19-97 | C | /admin/ops/reply-times · calls but none with an answer time · every wi | The first line would read "Callers usually wait — for an answer. | open |
+| 19-98 | C | /admin/ops/pip-quality, /admin/ops/reply-times against each other · no | Empty states are set three ways: | open |
