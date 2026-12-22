@@ -98,8 +98,9 @@ export function InlineName({
   if (editing) {
     return (
       // Leaving the box saves, so cancelling needs a press that
-      // does not leave it first (`onMouseDown` keeps the focus where it is).
-      <span className="flex min-w-48 items-center gap-1">
+      // does not leave it first (`onMouseDown` keeps the focus where it is). The two buttons are
+      // under the box: beside it they stood over the next column, which holds the phone number.
+      <span className="flex min-w-40 flex-wrap items-center gap-1">
         <input
           ref={input}
           value={draft}
@@ -121,7 +122,7 @@ export function InlineName({
               cancel();
             }
           }}
-          className={`${FIELD_INLINE} w-full flex-1 px-2! font-normal`}
+          className={`${FIELD_INLINE} w-full px-2! font-normal`}
         />
         <button type="button" aria-label="Save the name" title="Save (Enter)" onMouseDown={(e) => e.preventDefault()} onClick={commit} className={ICON}>
           <Check aria-hidden className="size-4" />

@@ -359,7 +359,7 @@ export function LeadsScreen() {
             </>
           ) : undefined
         }
-        actions={
+        actions={nobodyYet ? undefined : (
           <>
             <AskAssistant
               size="md"
@@ -382,7 +382,7 @@ export function LeadsScreen() {
               note={exportNote}
             />
           </>
-        }
+        )}
       />
       <div className="space-y-2 empty:hidden">
         <RestrictionNote reason={exportAccess.reason} />

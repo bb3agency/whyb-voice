@@ -112,7 +112,8 @@ export function LeadsToolbar({
   const [panelId] = filtersPanelIds.split(" ");
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="min-w-0 flex-1 sm:max-w-56">
+      {/* A row of its own on the narrowest phones, where its placeholder was cut. */}
+      <div className="min-w-0 flex-1 max-[22.4375rem]:basis-full sm:max-w-56">
         {/* The lens debounces what reaches the API (`useLeadsLens`), so every keystroke
               goes to it. The API caps `search` at 60 characters and 422s beyond it. */}
         <SearchField

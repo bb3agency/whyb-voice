@@ -261,7 +261,9 @@ export function BulkActionBar({
           aria-label="Bulk action"
           value={chosenAct}
           onChange={(e) => setAct(e.target.value as BulkAct)}
-          className={FIELD_INLINE}
+          // On a phone it has a row to itself: beside the second picker and the button, both
+          // pickers are cut to two letters.
+          className={`${FIELD_INLINE} max-sm:min-w-full!`}
         >
           <option value="status">Change stage</option>
           <option value="assign">Change owner</option>

@@ -234,13 +234,22 @@ function routes(over: Record<string, unknown> = {}) {
  * into what looks like a broken button.
  */
 describe("the CSV export offers itself only to a session that may use it", () => {
+  // With nobody in the list there is nothing to export, and no button.
+  const SOMEBODY = { "POST /v1/leads/search": leadList([lead()]) };
+
+  it("is not there while the account has no leads", async () => {
+    await renderClientPage(<LeadsPage />, routes());
+    await screen.findByText(/Nobody here yet/);
+    expect(screen.queryByRole("button", { name: /Export CSV/ })).toBeNull();
+  });
+
   it("disables the button for a role without calls:read_raw", async () => {
     const staff = {
       ...ME,
       role: "staff",
       permissions: ["leads:read", "leads:write"],
     };
-    await renderClientPage(<LeadsPage />, routes({ "/v1/me": staff }));
+    await renderClientPage(<LeadsPage />, routes({ ...SOMEBODY, "/v1/me": staff }));
 
     const button = (await screen.findByRole("button", {
       name: /Export CSV/,
@@ -250,7 +259,7 @@ describe("the CSV export offers itself only to a session that may use it", () =>
   });
 
   it("enables it for a session the server would accept", async () => {
-    await renderClientPage(<LeadsPage />, routes());
+    await renderClientPage(<LeadsPage />, routes(SOMEBODY));
     const button = (await screen.findByRole("button", {
       name: /Export CSV/,
     })) as HTMLButtonElement;
@@ -265,7 +274,7 @@ describe("the CSV export offers itself only to a session that may use it", () =>
     // owner": a refusal we never received, stated about a permission they hold.
     await renderClientPage(
       <LeadsPage />,
-      routes({ "/v1/me": problem(503, { title: "Service unavailable" }) }),
+      routes({ ...SOMEBODY, "/v1/me": problem(503, { title: "Service unavailable" }) }),
     );
 
     const button = (await screen.findByRole("button", {

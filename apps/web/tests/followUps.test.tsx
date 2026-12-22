@@ -343,7 +343,7 @@ describe("the Follow-ups list", () => {
       "/v1/follow-ups": problem(500, { title: "Down", detail: "We could not load that." }),
       "/v1/follow-ups/starters": STARTERS,
     });
-    expect(await screen.findByText("We could not load that.")).toBeTruthy();
+    expect(await screen.findByText(/Your Follow-ups did not load/)).toBeTruthy();
     expect(screen.queryByText("No Follow-ups yet.")).toBeNull();
   });
 

@@ -73,7 +73,8 @@ function leadsRoutes() {
     "/v1/me": ME,
     "/v1/agents": [],
     "/v1/members": [{ id: "u1", name: "Priya Nair", role: "owner" }],
-    "POST /v1/leads/search": (call: ApiCall) => (lensOf(call).status === "new" ? list([lead()], 31) : list([])),
+    "POST /v1/leads/search": (call: ApiCall) =>
+      ["new", undefined].includes(lensOf(call).status as string | undefined) ? list([lead()], 31) : list([]),
     "PATCH /v1/leads/lead-a": lead({ status: "contacted" }),
     "/v1/leads/facets": { facets: [], omitted_field_count: 0 },
     "/v1/leads/views": { items: [] },
