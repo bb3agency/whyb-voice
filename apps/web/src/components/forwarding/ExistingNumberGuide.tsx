@@ -27,6 +27,7 @@ import { ForwardsToField } from "./ForwardsToField";
 import { ModeChoice } from "./ModeChoice";
 import { TestPanel } from "./TestPanel";
 import { asciiDigits } from "@/lib/phoneNumber";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Typed digits, the shape the server accepts: 10 digits, or 0/91 in front. */
@@ -81,6 +82,8 @@ export function ExistingNumberGuide({
   const [attestMissing, setAttestMissing] = useState(false);
   const numberInvalid = numberJudged && number.trim() !== "" && !looksLikeIndianNumber(number);
   const whybNumber = whybNumbers.find((option) => option.id === targetId)?.e164 ?? "";
+  // The codes take the form's place, and the pressed button goes with it.
+  const { ref: codesHeading, arrive } = useArrivalFocus<HTMLSpanElement>();
   useUnsavedGuard(saved === null && number.trim() !== "");
 
   if (saved) {
@@ -89,7 +92,11 @@ export function ExistingNumberGuide({
       <div className="flex flex-col gap-(--panel-gap,1.25rem)">
         <Section
           panel
-          title="Set it on your phone"
+          title={
+            <span ref={codesHeading} tabIndex={-1} className="focus:outline-none">
+              Set it on your phone
+            </span>
+          }
           description={`Forwarding ${formatPhone(saved.e164)} to ${formatPhone(target)}. ${modeSummary(saved.mode, saved.ring_seconds)}.`}
         >
           <ForwardingCodes
@@ -135,7 +142,12 @@ export function ExistingNumberGuide({
             whyb_number_id: targetId,
             attest,
           },
-          { onSuccess: (line) => setSaved(line) },
+          {
+            onSuccess: (line) => {
+              setSaved(line);
+              arrive();
+            },
+          },
         );
       }}
       steps={[

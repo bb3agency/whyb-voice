@@ -307,7 +307,8 @@ describe("Use your existing number (onboarding)", () => {
     expect(calls.some((call) => call.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Save and show my codes" }));
-    expect(await screen.findByText("Set it on your phone")).toBeTruthy();
+    // The form is gone, so a keyboard and a screen reader carry on at the codes.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Set it on your phone"));
     await waitFor(() => expect(calls.filter((call) => call.path === "/v1/forwarding").length).toBeGreaterThan(1));
     expect(screen.getByText("Set it on your phone")).toBeTruthy();
     expect(JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}")).toMatchObject({ whyb_number_id: "n2", carrier: "airtel" });
