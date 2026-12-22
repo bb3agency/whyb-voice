@@ -457,6 +457,31 @@ async def test_the_watch_alarms_on_refusals_and_on_emails_never_reported_on(
     assert ("webhook_silent", "whatsapp") not in board["ended"]
 
 
+async def test_a_recording_never_answered_alarms_until_the_next_one_is(
+    all_saved: None, board: dict[str, list[tuple[str, str]]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for key in ("plivo_speech_auth_id", "plivo_speech_auth_token"):
+        monkeypatch.setattr(get_settings(), key, "saved")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.hooks.test")
+    quiet_for = timedelta(hours=get_settings().webhook_silence_alarm_hours, minutes=5)
+    since = str(int((datetime.now(UTC) - quiet_for).timestamp()))
+    name = hook_health.note_key("plivo_heard")
+    try:
+        await get_redis().hset(name, hook_health.EXPECTED, since)
+        await webhook_watch.watch_webhooks({})
+        assert ("webhook_silent", "plivo_heard") in board["raised"]
+        await hook_health.note_received("plivo_heard")
+        await webhook_watch.watch_webhooks({})
+        assert ("webhook_silent", "plivo_heard") in board["ended"]
+    finally:
+        await get_redis().delete(name)
+
+
+async def test_an_address_that_is_its_own_proof_names_no_key(nothing_saved: None) -> None:
+    rows = await _listed()
+    assert [rows[key]["secret_key"] for key in ("plivo_heard", "bolna")] == [None, None]
+
+
 async def test_a_webhook_that_is_not_set_up_never_alarms(
     nothing_saved: None, board: dict[str, list[tuple[str, str]]]
 ) -> None:

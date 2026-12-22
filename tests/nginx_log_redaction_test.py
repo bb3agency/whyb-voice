@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import parse_qs
+from uuid import uuid4
 
 import pytest
 
@@ -54,6 +56,21 @@ def test_a_credential_in_the_query_is_not_logged(uri: str) -> None:
     logged = _logged("whyb_logged_uri", uri)
     assert "SECRET" not in logged
     assert logged.startswith(uri.split("?", 1)[0] + "?")
+
+
+def test_the_signed_address_of_a_heard_recording_is_in_neither_log() -> None:
+    """The signature alone proves it: whoever reads it in a log could send words of their own."""
+    from apps.api.reliability.heard_address import heard_address
+
+    address = heard_address("https://api.test", tenant_id=uuid4(), hearing_id=uuid4())
+    uri = address.removeprefix("https://api.test")
+    path, query = uri.split("?", 1)
+    signature = parse_qs(query)["signature"][0]
+    logged = _logged("whyb_logged_uri", uri)
+    assert signature not in logged and logged.startswith(path)
+    block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
+    hooks = block[block.index("location ^~ /hooks/v1/ {") :].split("\n    }")[0]
+    assert "error_log /var/log/nginx/error.log crit;" in hooks
 
 
 def test_a_callers_number_in_the_lookup_address_is_in_neither_log() -> None:

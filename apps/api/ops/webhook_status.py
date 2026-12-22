@@ -71,7 +71,8 @@ class HookDefinition:
     where: str
     missing: Callable[[Settings], list[str]]
     events: tuple[str, ...] = ()
-    #: The credential that proves a delivery, by its name in Credentials and keys.
+    #: The credential that proves a delivery, by its name in Credentials and keys. None where the
+    #: address we made is the proof (`heard_address`, `engine_intake.verify_source`).
     secret_key: str | None = None
     testable: bool = False
 
@@ -202,7 +203,6 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         missing=lambda s: _unset(
             s, "plivo_speech_auth_id", "plivo_speech_auth_token", "engine_actions_base_url"
         ),
-        secret_key="plivo_speech_auth_token",
     ),
     HookDefinition(
         key="kyc",
@@ -224,7 +224,6 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         set_by="automatic",
         where="We put it on each agent ourselves.",
         missing=lambda s: _unset(s, "bolna_api_key"),
-        secret_key="bolna_api_key",
     ),
     HookDefinition(
         key="lead_sources",

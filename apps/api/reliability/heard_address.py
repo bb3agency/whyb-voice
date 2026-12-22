@@ -1,8 +1,8 @@
 """The address the words of one recorded call are sent to (D-1175).
 
 Plivo's pages name no signature on that callback, so the address is the proof: it names one hearing
-of one client and when it ends, signed with the intake key. The signature is in the query because
-nginx keeps the query of `/hooks/v1/` out of its log.
+of one client and when it ends, signed with the intake key. The signature is in the query,
+where nginx's log format takes it out of the access log (`infra/nginx/00-log-format`).
 """
 
 from __future__ import annotations
