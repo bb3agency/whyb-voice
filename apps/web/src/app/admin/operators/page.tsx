@@ -1,17 +1,16 @@
 "use client";
 
 import { adminAccess, identityAnswerPending, useAdminMe } from "@/app/admin/access";
-import { WithheldPanel } from "@/app/admin/withheld";
 import { PageStack, Panel } from "@/components/console/panel";
 import { PageTop } from "@/components/console/pageTop";
-import { Skeleton } from "@/components/ui";
+import { RestrictionNote, Skeleton } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
-import { OperatorsScreen } from "./OperatorsScreen";
+import { ONLY_SUPER_ADMINS, OperatorsScreen } from "./OperatorsScreen";
 
 /**
- * Admin accounts — who may sign in to this console, and in which tier.
+ * Admin accounts — who may sign in to this console, and in which role.
  *
  * Every route behind it is `admin:operators`, which only `superadmin` holds
  * (`core/rbac.py`), and the READ carries it too, so a refused session is shown a withheld
@@ -74,11 +73,7 @@ export default function OperatorsPage() {
     return (
       <PageStack>
         <Panel>
-          <WithheldPanel
-            title="Admin accounts"
-            reason={access.reason ?? "Your admin account cannot manage who may use this console."}
-            subject="This screen would list who may sign in to this console and in which tier."
-          />
+          <RestrictionNote reason={ONLY_SUPER_ADMINS} />
         </Panel>
       </PageStack>
     );

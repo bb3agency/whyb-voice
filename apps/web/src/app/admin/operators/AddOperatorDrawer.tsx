@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { ShieldCheck, TriangleAlert, UserPlus } from "lucide-react";
+import { useId, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
+import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { useFormValidation } from "@/components/formValidation";
@@ -12,13 +13,14 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
+  SECONDARY_BUTTON,
 } from "@/components/ui";
 import {
   ADMIN_ROLES,
   ROLE_COPY,
   useAddOperator,
+  operatorLabel,
   type AdminRole,
-  type Operator,
 } from "@/lib/api/adminOperators";
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -29,19 +31,23 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
  * API mails a single-use link to the address typed here and has no response field it could
  * be put in (D-190: a token the inviter can see is an account squat).
  *
- * The typed phrase names the TIER, and the API's own header (`add_operator:<role>`, built in
- * `useAddOperator`) is bound to the same role, so changing the tier clears the phrase: one
+ * The typed phrase names the ROLE, and the API's own header (`add_operator:<role>`, built in
+ * `useAddOperator`) is bound to the same role, so changing the role clears the phrase: one
  * typed to add an admin must not confirm a second super admin.
  */
 export function AddOperatorDrawer({
   onClose,
-  onAdded,
 }: {
   onClose: () => void;
-  onAdded: (created: Operator) => void;
 }) {
   const add = useAddOperator();
-  const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
+  const addFeedback = useActionFeedback(add, {
+    errorDisplay: "inline",
+    successToast: (created) => `Setup link sent to ${created.email ?? operatorLabel(created)}`,
+    successDescription: "It works once, for an hour.",
+  });
+  const formId = useId();
+  const [leaving, setLeaving] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<AdminRole>("operator");
@@ -61,10 +67,36 @@ export function AddOperatorDrawer({
       dirty={dirty}
       open
       onClose={onClose}
-      title="Add an admin"
-      description="Choose their tier and say why they need access."
+      title="Add admin"
+      description="Choose their role and say why they need access."
+      formId={formId}
+      footer={
+        <>
+          {add.error != null && (
+            <div className="basis-full">
+              <WriteFailure error={add.error} actionLabel="Add" />
+            </div>
+          )}
+          <button type="button" className={SECONDARY_BUTTON} onClick={() => (dirty ? setLeaving(true) : onClose())}>
+            Cancel
+          </button>
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={addFeedback.status}
+            disabled={!ready}
+            waitingFor={ready ? null : `Type ${confirmPhrase} first.`}
+            pendingLabel="Adding…"
+            successLabel="Added"
+          >
+            Add admin
+          </ActionButton>
+        </>
+      }
     >
+      {leaving ? <LeaveDraftDialog onStay={() => setLeaving(false)} onLeave={onClose} /> : null}
       <form
+        id={formId}
         className="space-y-4"
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -77,7 +109,7 @@ export function AddOperatorDrawer({
               role,
               reason: reason.trim(),
             },
-            { onSuccess: onAdded },
+            { onSuccess: onClose },
           );
         })}
       >
@@ -115,7 +147,7 @@ export function AddOperatorDrawer({
         </p>
 
         <label className="block">
-          <span className={FIELD_LABEL}>Tier</span>
+          <span className={FIELD_LABEL}>Role</span>
           <select
             value={role}
             onChange={(event) => {
@@ -123,7 +155,7 @@ export function AddOperatorDrawer({
               setTyped("");
               resetIfSettled(add);
             }}
-            aria-label="Tier for the new admin"
+            aria-label="Role for the new admin"
             className={FIELD}
           >
             {ADMIN_ROLES.map((value) => (
@@ -134,28 +166,20 @@ export function AddOperatorDrawer({
           </select>
         </label>
 
-        {/* What the tier means, above the button: the sentence somebody is deciding on. */}
-        <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-          {role === "superadmin" ? (
-            <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-          ) : (
-            <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
+        {/* What the role means, above the button: the sentence somebody is deciding on. Red only for
+            the role that can take everything away. */}
+        <div className={`space-y-1.5 border-l-2 py-1 pl-4 text-body text-ink ${role === "superadmin" ? "border-danger" : "border-line"}`}>
+          <p>
+            {role === "superadmin" ? (
+              <TriangleAlert aria-hidden className="mr-1.5 inline h-4 w-4 align-text-bottom text-danger" />
+            ) : null}
+            <span className="font-semibold">Can</span> {copy?.can}
+          </p>
+          {copy?.cannot && (
+            <p>
+              <span className="font-semibold">Cannot</span> {copy.cannot}
+            </p>
           )}
-          <div className="min-w-0">
-            <p className="font-semibold text-ink">
-              {role === "superadmin"
-                ? "A super admin can do everything you can, including this screen"
-                : "An admin runs onboarding and support, and nothing platform-wide"}
-            </p>
-            <p className="mt-2 text-ink-muted">
-              <span className="font-medium text-ink">Can</span> {copy?.can}
-            </p>
-            {copy?.cannot && (
-              <p className="mt-1.5 text-ink-muted">
-                <span className="font-medium text-ink">Cannot</span> {copy.cannot}
-              </p>
-            )}
-          </div>
         </div>
 
         <label className="block">
@@ -179,26 +203,13 @@ export function AddOperatorDrawer({
 
         <TypedConfirmation
           phrase={confirmPhrase}
-          hint="The phrase names the tier you picked."
+          placeholder=""
           value={typed}
           onChange={(next) => {
             setTyped(next);
             resetIfSettled(add);
           }}
         />
-
-        {add.error != null && <WriteFailure error={add.error} actionLabel="Add" />}
-
-        <ActionButton
-          type="submit"
-          status={addFeedback.status}
-          disabled={!ready}
-          pendingLabel="Adding…"
-          successLabel="Added"
-        >
-          <UserPlus aria-hidden className="h-4 w-4" />
-          {`Add ${copy?.label.toLowerCase() ?? role}`}
-        </ActionButton>
       </form>
     </Drawer>
   );

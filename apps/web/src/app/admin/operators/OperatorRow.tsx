@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { Lock } from "lucide-react";
 
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
-import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
+import { TEXT_ACTION } from "@/components/console/section";
+import { formatIST } from "@/components/ui";
 import {
   ROLE_COPY,
   operatorLabel,
@@ -17,7 +18,7 @@ import { lookup } from "@/lib/lookup";
 import { EmailRetryPanel, EndStaySignedInPanel, ResendPanel, RevokePanel, RoleChangePanel } from "./rowConfirmations";
 import { StatusPill } from "@/components/console/statusPill";
 
-/** A tier as a badge, from the wire string, never from a guess about seniority. */
+/** A role as a badge, from the wire string, never from a guess about seniority. */
 function RoleBadge({ role }: { role: string }) {
   const copy = lookup(ROLE_COPY, role);
   // The top tier is amber, not green: it means the most power, not that something is well.
@@ -25,7 +26,7 @@ function RoleBadge({ role }: { role: string }) {
   return <StatusPill tone={role === "superadmin" ? "warn" : "neutral"}>{copy?.label ?? role}</StatusPill>;
 }
 
-/** Which inline confirmation, if any, this row has open. */
+/** Which confirmation, if any, this row has open. */
 type RowAction = "role" | "revoke" | "resend" | "stay" | "email";
 
 function LockLine({ children }: { children: string }) {
@@ -34,6 +35,33 @@ function LockLine({ children }: { children: string }) {
       <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       {children}
     </p>
+  );
+}
+
+/**
+ * The whole address on one line, cut before the @ when it does not fit; a press shows all of it,
+ * because two accounts at one domain must be told apart and a phone has no hover.
+ */
+function Address({ email }: { email: string }) {
+  const [whole, setWhole] = useState(false);
+  const at = email.lastIndexOf("@");
+  return (
+    <button
+      type="button"
+      aria-expanded={whole}
+      aria-label={email}
+      onClick={() => setWhole((was) => !was)}
+      className="flex max-w-full rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:py-3"
+    >
+      {whole || at < 1 ? (
+        <span className="[overflow-wrap:anywhere]">{email}</span>
+      ) : (
+        <>
+          <span className="min-w-12 truncate">{email.slice(0, at)}</span>
+          <span className="min-w-0 max-w-[75%] shrink-0 truncate">{email.slice(at)}</span>
+        </>
+      )}
+    </button>
   );
 }
 
@@ -58,16 +86,16 @@ export function OperatorRow({
   const close = () => {
     setOpen(null);
     const menu = row.current?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
-    // Your own row has no menu, only Try again.
+    // Your own row has no menu, only its address and Send again.
     (menu ?? row.current?.querySelector<HTMLElement>("button"))?.focus();
   };
 
   const items: RowMenuItem[] = [
     {
       id: "role",
-      label: "Change tier",
+      label: "Change role",
       disabled: target === null,
-      hint: target === null ? "Tier not recognised" : undefined,
+      hint: target === null ? "Role not recognised" : undefined,
       onSelect: () => setOpen("role"),
     },
     // Only for an account that never set a password: for anyone else it would be a
@@ -84,7 +112,7 @@ export function OperatorRow({
 
   return (
     <li ref={row} className="py-3 text-body first:pt-0 last:pb-0">
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">
@@ -93,35 +121,30 @@ export function OperatorRow({
             {selfBlock !== null && <span className="text-meta text-ink-muted">(you)</span>}
             <RoleBadge role={operator.role} />
             {!operator.activated && (
-              <StatusPill tone="warn">Setup link outstanding</StatusPill>
+              <StatusPill tone="warn">Not joined yet</StatusPill>
             )}
             {operator.stay_signed_in && (
               <span className="text-meta text-ink-muted">Stays signed in</span>
             )}
+            {/* On your own row too: it grants nothing, and no setup or reset link arrives until then. */}
+            {operator.email_blocked && <StatusPill tone="warn">Emails to them bounce</StatusPill>}
+            {operator.email_blocked && restriction === null && (
+              <button
+                type="button"
+                className={`${TEXT_ACTION} mx-0`}
+                aria-label={`Send again: emails to ${label}`}
+                onClick={() => setOpen("email")}
+              >
+                Send again
+              </button>
+            )}
           </div>
-          {/* The whole address: two accounts at one domain must be told apart before one is
-              revoked, and the confirmations are typed against it — so it wraps rather than
-              truncates, since a phone has no hover to read a title. */}
-          <span className="block font-mono text-meta text-ink-muted [overflow-wrap:anywhere]">
-            {operator.email ?? "no address on file"}
-          </span>
-          <span className="block text-meta text-ink-muted">Added {formatIST(operator.created_at)}</span>
-          {/* On your own row too: it grants nothing, and no setup or reset link arrives until then. */}
-          {operator.email_blocked && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <StatusPill tone="warn">Emails to them bounce</StatusPill>
-              {restriction === null && open !== "email" && (
-                <button
-                  type="button"
-                  className={SECONDARY_BUTTON_SM}
-                  aria-label={`Try again: emails to ${label}`}
-                  onClick={() => setOpen("email")}
-                >
-                  Try again
-                </button>
-              )}
-            </div>
+          {operator.email ? (
+            <Address email={operator.email} />
+          ) : (
+            <span className="block text-meta text-ink-muted">No address on file</span>
           )}
+          <span className="block text-meta text-ink-muted">Added {formatIST(operator.created_at)}</span>
           {/* The lockout sentence where the controls would be: the API refuses both acts on
               your own account outright, so a disabled control would never be available. */}
           {selfBlock !== null ? (
@@ -131,7 +154,7 @@ export function OperatorRow({
           ) : (
             target === null && (
               <p className="mt-2 text-meta text-ink-muted">
-                Unknown tier <span className="font-mono">{operator.role}</span>. Only revoking works.
+                Unknown role <span className="font-mono">{operator.role}</span>. Only revoking works.
               </p>
             )
           )}

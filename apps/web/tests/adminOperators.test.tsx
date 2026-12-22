@@ -132,7 +132,7 @@ function listOf(...operators: Operator[]): { operators: Operator[] } {
 
 /**
  * A row's Change tier / Resend setup link / Revoke access live in its "More actions" menu
- * (admin redesign, D-661); choosing one opens the same inline confirmation as before.
+ * (admin redesign, D-661); choosing one opens its confirmation.
  */
 async function chooseRowAction(account: string, item: RegExp): Promise<void> {
   await act(async () => {
@@ -155,8 +155,8 @@ async function rowMenuItems(account: string): Promise<HTMLElement[]> {
 
 /** The Add form lives in a drawer behind the page's primary button (D-661). */
 async function openAddAdmin(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Add an admin" }));
-  await screen.findByRole("dialog", { name: "Add an admin" });
+  fireEvent.click(await screen.findByRole("button", { name: "Add admin" }));
+  await screen.findByRole("dialog", { name: "Add admin" });
 }
 
 /** Fill a labelled box on the screen. */
@@ -175,13 +175,7 @@ describe("what a normal admin is shown", () => {
       routes(listOf(FOUNDER), NORMAL_ADMIN),
     );
 
-    await screen.findByText(/does not have permission to/);
-    expect(container.textContent).toContain(
-      "Your admin account cannot see this",
-    );
-    // The refusal names the action in plain words and points the reader at a super admin —
-    // the raw permission scope is engineer jargon and is deliberately not shown here.
-    expect(container.textContent).toContain("Ask a superadmin");
+    await screen.findByText("Only a super admin can manage admin accounts.");
     // NOT A DIRECTORY. Nothing about who holds an account leaks through the refusal —
     // no name, no address, no count.
     expect(container.textContent).not.toContain("founder@whybvoice.com");
@@ -194,7 +188,7 @@ describe("what a normal admin is shown", () => {
   it("offers no control at all — not a disabled one", async () => {
     renderAdminPage(<OperatorsPage />, routes(listOf(FOUNDER), NORMAL_ADMIN));
 
-    await screen.findByText(/does not have permission to/);
+    await screen.findByText("Only a super admin can manage admin accounts.");
     expect(screen.queryAllByRole("button")).toEqual([]);
     expect(screen.queryAllByRole("textbox")).toEqual([]);
   });
@@ -270,10 +264,10 @@ describe("what a normal admin is shown", () => {
         "has not been able to establish what you may do",
       ),
     );
-    // The add form is behind the page's "Add an admin" button now (D-661), and that button
+    // The add form is behind the page's "Add admin" button now (D-661), and that button
     // is what stays closed — so the form cannot even be opened, let alone submitted.
     expect(
-      (screen.getByRole("button", { name: "Add an admin" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "Add admin" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     expect(screen.queryByLabelText(/Email address of the admin to add/)).toBeNull();
@@ -294,11 +288,9 @@ describe("what a normal admin is shown", () => {
       ),
     );
 
-    await screen.findByText("Your admin account cannot see this");
     // The API's own sentence, verbatim: an authorization refusal is the server's to word.
-    expect(container.textContent).toContain(
-      "This account does not have the admin:operators permission.",
-    );
+    await screen.findByText("This account does not have the admin:operators permission.");
+    expect(container.textContent).not.toContain("did not load");
     expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   });
 });
@@ -364,10 +356,7 @@ describe("the account you are signed in as", () => {
     );
 
     await screen.findByText("Sri J");
-    expect(container.textContent).toContain("This is your own account");
-    expect(container.textContent).toContain(
-      "stops the last super admin removing themselves",
-    );
+    expect(container.textContent).toContain("Ask another super admin to change your account.");
     // The controls are ABSENT on that row, not disabled: the API refuses both acts
     // outright, so a greyed-out button would be one that is never available.
     // (The row actions live in a "More actions" menu; on your own row there is no menu.)
@@ -395,7 +384,7 @@ describe("the account you are signed in as", () => {
     const offered = items
       .filter((item) => item.getAttribute("aria-disabled") !== "true")
       .map((item) => item.textContent);
-    expect(offered).toContain("Change tier");
+    expect(offered).toContain("Change role");
     expect(offered).toContain("Revoke access");
   });
 
@@ -409,12 +398,12 @@ describe("the account you are signed in as", () => {
     );
 
     await screen.findByText("Asha Rao");
-    expect(container.textContent).toContain("Unknown tier");
+    expect(container.textContent).toContain("Unknown role");
     // In the row menu the tier change is shown but refused, with its reason, and cannot
     // be chosen; revoking needs no opinion about which tier they are in, so it stays — and
     // the row still renders the wire value rather than hiding an account it cannot classify.
     const items = await rowMenuItems("Asha Rao");
-    const change = items.find((item) => item.textContent?.startsWith("Change tier"));
+    const change = items.find((item) => item.textContent?.startsWith("Change role"));
     expect(change?.getAttribute("aria-disabled")).toBe("true");
     const revoke = items.find((item) => item.textContent === "Revoke access");
     expect(revoke?.getAttribute("aria-disabled")).toBeNull();
@@ -431,7 +420,7 @@ describe("the account you are signed in as", () => {
     // refused for exactly the same reason — they never reach the screen, but the block
     // does not depend on that.
     expect(selfAdministrationBlock(FOUNDER, FOUNDER_ID)).toContain(
-      "your own account",
+      "another super admin",
     );
     expect(selfAdministrationBlock(operator(), FOUNDER_ID)).toBeNull();
     // No viewer id (the identity read failed) is NOT a match: refusing every row on an
@@ -457,7 +446,7 @@ describe("the typed confirmation on a consequential act", () => {
     );
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Change tier/);
+    await chooseRowAction("Asha Rao", /^Change role/);
 
     // TWO STRINGS, AND THAT SEPARATION IS THE FEATURE. `phrase` is what a person reads
     // and types — the account's address. `wire` is what `X-Confirm-Action` carries, which
@@ -467,7 +456,7 @@ describe("the typed confirmation on a consequential act", () => {
     const phrase = operatorConfirmPhrase(operator());
     const wire = operatorRoleConfirmation(ASHA_ID);
     type(
-      /Why you are changing Asha Rao's tier/,
+      /Why you are changing Asha Rao's role/,
       "she is taking over the platform keys",
     );
     type(new RegExp(`Type ${phrase} to confirm`), phrase);
@@ -492,7 +481,7 @@ describe("the typed confirmation on a consequential act", () => {
     renderAdminPage(<OperatorsPage />, routes(listOf(FOUNDER, operator())));
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Change tier/);
+    await chooseRowAction("Asha Rao", /^Change role/);
     // TWO STRINGS, AND THAT SEPARATION IS THE FEATURE. `phrase` is what a person reads
     // and types — the account's address. `wire` is what `X-Confirm-Action` carries, which
     // the API builds and validates and which may never be an email, because headers land
@@ -509,12 +498,12 @@ describe("the typed confirmation on a consequential act", () => {
     // A reason of whitespace is not a reason: the API strips it and refuses anything
     // under three characters, so a form that lit up here would teach an operator the API
     // is flaky.
-    type(/Why you are changing Asha Rao's tier/, "   ");
+    type(/Why you are changing Asha Rao's role/, "   ");
     type(new RegExp(`Type ${phrase} to confirm`), phrase);
     expect(submit().disabled).toBe(true);
 
     type(
-      /Why you are changing Asha Rao's tier/,
+      /Why you are changing Asha Rao's role/,
       "she is taking over the platform keys",
     );
     expect(submit().disabled).toBe(false);
@@ -531,9 +520,9 @@ describe("the typed confirmation on a consequential act", () => {
     );
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Change tier/);
+    await chooseRowAction("Asha Rao", /^Change role/);
     type(
-      /Why you are changing Asha Rao's tier/,
+      /Why you are changing Asha Rao's role/,
       "swapping their responsibilities",
     );
     type(
@@ -570,16 +559,16 @@ describe("the typed confirmation on a consequential act", () => {
     );
     type(/Type ADMIN to confirm/, "ADMIN");
     expect(
-      (screen.getByRole("button", { name: /^Add admin$/ }) as HTMLButtonElement)
+      (within(screen.getByRole("dialog")).getByRole("button", { name: /^Add admin$/ }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
 
-    fireEvent.change(screen.getByLabelText(/Tier for the new admin/), {
+    fireEvent.change(screen.getByLabelText(/Role for the new admin/), {
       target: { value: "superadmin" },
     });
 
-    const submit = screen.getByRole("button", {
-      name: /^Add super admin$/,
+    const submit = within(screen.getByRole("dialog")).getByRole("button", {
+      name: /^Add admin$/,
     }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(
@@ -589,19 +578,19 @@ describe("the typed confirmation on a consequential act", () => {
   });
 
   it("says what promoting somebody actually gives them, before the click", async () => {
-    const { container } = renderAdminPage(
+    renderAdminPage(
       <OperatorsPage />,
       routes(listOf(FOUNDER, operator())),
     );
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Change tier/);
+    await chooseRowAction("Asha Rao", /^Change role/);
     // The three facts a super admin is actually agreeing to, in the order they matter.
-    expect(container.textContent).toContain("the vendor API keys");
-    expect(container.textContent).toContain(
-      "add and remove admins, including you",
-    );
-    expect(container.textContent).toContain("Give a reason below.");
+    const dialog = screen.getByRole("dialog", { name: "Make Asha Rao a super admin?" });
+    expect(dialog.textContent).toContain("the vendor API keys");
+    expect(dialog.textContent).toContain("add and remove admins, including you");
+    // Opened with the cursor in its first box.
+    expect(document.activeElement).toBe(screen.getByLabelText(/Why you are changing Asha Rao's role/));
   });
 });
 
@@ -646,17 +635,15 @@ describe("revoking an account", () => {
   });
 
   it("says the row survives, so nobody reads it as a data erasure", async () => {
-    const { container } = renderAdminPage(
+    renderAdminPage(
       <OperatorsPage />,
       routes(listOf(FOUNDER, operator())),
     );
 
     await screen.findByText("Asha Rao");
     await chooseRowAction("Asha Rao", /^Revoke access/);
-    expect(container.textContent).toContain("Their row is kept");
-    expect(container.textContent).toContain(
-      "Nothing about this is a data erasure",
-    );
+    const dialog = screen.getByRole("dialog", { name: "Revoke Asha Rao's access?" });
+    expect(dialog.textContent).toContain("Their name stays on what they decided; no record is erased.");
   });
 });
 
@@ -728,17 +715,16 @@ describe("the setup link", () => {
   });
 
   it("says it is not a password reset, at the control", async () => {
-    const { container } = renderAdminPage(
+    renderAdminPage(
       <OperatorsPage />,
       routes(listOf(FOUNDER, operator({ activated: false }))),
     );
 
     await screen.findByText("Asha Rao");
     await chooseRowAction("Asha Rao", /^Resend setup link/);
-    expect(container.textContent).toContain("never set a password");
-    expect(container.textContent).toContain(
-      "mails the link to them rather than to you",
-    );
+    const dialog = screen.getByRole("dialog", { name: "Send Asha Rao a new setup link?" });
+    expect(dialog.textContent).toContain("never set a password");
+    expect(dialog.textContent).toContain("reset from the sign-in page");
   });
 });
 
@@ -769,9 +755,10 @@ describe("adding an admin", () => {
       "joining as our second onboarding operator",
     );
     type(/Type ADMIN to confirm/, "ADMIN");
-    fireEvent.click(screen.getByRole("button", { name: /^Add admin$/ }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Add admin$/ }));
 
-    await screen.findByText(/Setup link sent to new@whybvoice.com/);
+    // Done: the drawer goes, and a toast (raised outside this harness) names the address.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const sent = calls.find((call) => call.method === "POST");
     expect(sent?.headers["X-Confirm-Action"]).toBe("add_operator:operator");
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({
@@ -780,9 +767,7 @@ describe("adding an admin", () => {
       role: "operator",
       reason: "joining as our second onboarding operator",
     });
-    // THE LINK IS NOT ON SCREEN AND CANNOT BE: the API has no field for one (D-190). What
-    // is reported is that it was mailed, and that we cannot show it.
-    expect(container.textContent).toContain("cannot show or forward the link");
+    // THE LINK IS NOT ON SCREEN AND CANNOT BE: the API has no field for one (D-190).
     expect(container.textContent).not.toMatch(/token/i);
   });
 
@@ -808,7 +793,7 @@ describe("adding an admin", () => {
       "adding her a second time by mistake",
     );
     type(/Type ADMIN to confirm/, "ADMIN");
-    fireEvent.click(screen.getByRole("button", { name: /^Add admin$/ }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Add admin$/ }));
 
     await screen.findByText(
       "A live operator account already uses that email address.",
@@ -833,7 +818,7 @@ describe("what the screen says when it has no answer", () => {
     // Awaited past the IDENTITY skeleton: until `/v1/admin/me` answers, what is on screen
     // is the "checking whether you may see this" shape and the assertion below would be
     // about the wrong loading state.
-    await screen.findByText("Add an admin");
+    await screen.findByRole("button", { name: "Add admin" });
     expect(container.querySelector('[role="status"]')).toBeTruthy();
     // A count is a statement about who can reach every client's data. There is none until
     // the server has sent a list, and no empty state either.
@@ -899,9 +884,7 @@ describe("what the screen says when it has no answer", () => {
 
     await screen.findByText("The database is unreachable.");
     expect(container.textContent).not.toContain("Asha Rao");
-    expect(container.textContent).toContain(
-      "would tell you somebody still has access",
-    );
+    expect(container.textContent).toContain("Admin accounts did not load.");
   });
 
   it("states an empty list only when the server actually sent one", async () => {
@@ -983,7 +966,7 @@ describe("the confirmation strings this console sends", () => {
    * a few lines up.
    */
   it("describe a narrow tier that the role table still describes the same way", () => {
-    expect(ROLE_COPY.operator?.cannot).toContain("cannot give credit or mark an account paid without a payment");
+    expect(ROLE_COPY.operator?.cannot).toContain("give credit or mark an account paid without a payment");
     expect(
       rbacStart,
       "core/rbac.py no longer spells the normal tier this way",
@@ -1054,7 +1037,7 @@ describe("naming an account on a control", () => {
 });
 
 describe("an operator our email service stopped delivering to (D-1130)", () => {
-  it("is said on the row, and Try again sends the operator-bound confirmation", async () => {
+  it("is said on the row, and Send again sends the operator-bound confirmation", async () => {
     const bouncing = operator({ email_blocked: true });
     const { calls } = renderAdminPage(
       <OperatorsPage />,
@@ -1063,11 +1046,11 @@ describe("an operator our email service stopped delivering to (D-1130)", () => {
       }),
     );
     expect(await screen.findByText("Emails to them bounce")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Try again: emails to Asha Rao" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send again: emails to Asha Rao" }));
     const phrase = operatorConfirmPhrase(bouncing);
     type(/Why you are sending to Asha Rao again/, "her mailbox was full");
     type(new RegExp(`Type ${phrase} to confirm`), phrase);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send again" }));
     await waitFor(() => {
       const sent = calls.find((call) => call.path.endsWith("/email-retry"));
       expect(sent?.method).toBe("POST");
@@ -1078,7 +1061,7 @@ describe("an operator our email service stopped delivering to (D-1130)", () => {
 
   it("is offered on your own row, where every other act is refused", async () => {
     renderAdminPage(<OperatorsPage />, routes(listOf({ ...FOUNDER, email_blocked: true })));
-    expect(await screen.findByRole("button", { name: "Try again: emails to Sri J" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Send again: emails to Sri J" })).toBeTruthy();
   });
 });
 

@@ -4,25 +4,25 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 
-import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
+import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { Why } from "@/components/why";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
 import {
   ADMIN_ROLES,
   ROLE_COPY,
-  operatorLabel,
   useOperators,
-  type Operator,
 } from "@/lib/api/adminOperators";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AddOperatorDrawer } from "./AddOperatorDrawer";
 import { OperatorRow } from "./OperatorRow";
+
+/** Said to a session that may not open this screen, in one sentence. */
+export const ONLY_SUPER_ADMINS = "Only a super admin can manage admin accounts.";
 
 /**
  * The screen proper, mounted once the identity read has settled on something other than a
@@ -40,7 +40,6 @@ export function OperatorsScreen({
 }) {
   const list = useOperators();
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<Operator | null>(null);
 
   /**
    * `.data`, never `.data ?? []`, and ERROR FIRST: a failed refetch keeps the previous
@@ -66,7 +65,7 @@ export function OperatorsScreen({
           { key: "accounts", label: "Accounts that may sign in", value: String(operators.length) },
           {
             key: "by_role",
-            label: "How many in each tier",
+            label: "How many in each role",
             value:
               ADMIN_ROLES.map(
                 (role) =>
@@ -103,14 +102,7 @@ export function OperatorsScreen({
     return (
       <PageStack>
         <Panel>
-        <WithheldPanel
-          title="Admin accounts"
-          reason={
-            forbiddenReason(list.error) ??
-            "Your admin role cannot see who may use this console."
-          }
-          subject="This screen would list who may sign in to this console and in which tier."
-        />
+          <RestrictionNote reason={forbiddenReason(list.error) ?? ONLY_SUPER_ADMINS} />
         </Panel>
       </PageStack>
     );
@@ -121,18 +113,18 @@ export function OperatorsScreen({
       <PageTop
         summaryPending={list.isLoading}
         summary={
-          <>
-            {operators ? (
-              <>
-                <b>
-                  {formatCount(signIn.length)} {signIn.length === 1 ? "person" : "people"}
-                </b>{" "}
-                can sign in, {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
-                {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}
-              </>
-            ) : null}
-            Who can sign in to this console, and in which tier.
-          </>
+          operators ? (
+            <>
+              <b>
+                {formatCount(signIn.length)} {signIn.length === 1 ? "person" : "people"}
+              </b>{" "}
+              can sign in, {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
+              {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}
+              <InfoTip label="this list">
+                Revoked accounts are not listed. Their names stay on what they decided.
+              </InfoTip>
+            </>
+          ) : undefined
         }
         actions={
           <button
@@ -142,7 +134,7 @@ export function OperatorsScreen({
             onClick={() => setAdding(true)}
           >
             <UserPlus aria-hidden className="h-4 w-4" />
-            Add an admin
+            Add admin
           </button>
         }
       />
@@ -157,51 +149,13 @@ export function OperatorsScreen({
         </NoticeBox>
       )}
 
-      {added && (
-        <NoticeBox
-          tone="ok"
-          title={`Setup link sent to ${added.email ?? operatorLabel(added)}`}
-        >
-          <p>It works once, for an hour.</p>
-          <Why label="Not arrived?" className="mt-1">
-            <p>
-              Use <span className="font-semibold">Resend setup link</span> on their row below. We
-              cannot show or forward the link: only its fingerprint is stored.
-            </p>
-          </Why>
-        </NoticeBox>
-      )}
-
       <Panel>
-      <section aria-labelledby="operators-list" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 id="operators-list" className="text-heading text-ink">
-            Admin accounts
-          </h2>
-          <InfoTip label="Admin accounts">
-            Revoked accounts are not listed. Their rows are kept as the record of what they
-            approved.
-          </InfoTip>
-          {/* No count until the server has sent a list: "1 account" in flight is a claim
-              about who can reach every client's data, made on no evidence. */}
-          {operators && (
-            <span className="text-meta text-ink-muted">
-              {formatCount(operators.length)} {operators.length === 1 ? "account" : "accounts"}
-            </span>
-          )}
-        </div>
-
         {list.error != null && (
-          <div className="space-y-2">
-            <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
-            <Why label="Why is the list hidden?">
-              <p>
-                No accounts are listed while that read is failing, including any this screen had
-                already shown: a list that is thirty seconds stale would tell you somebody still
-                has access after another super admin has taken it away.
-              </p>
-            </Why>
-          </div>
+          <ProblemNotice
+            error={list.error}
+            what="Admin accounts did not load."
+            onRetry={() => void list.refetch()}
+          />
         )}
 
         {/* No "you are the only admin" fallback: wrong, it answers "who else can reach every
@@ -209,7 +163,7 @@ export function OperatorsScreen({
         {list.isLoading ? (
           <Skeleton rows={3} />
         ) : !operators ? null : operators.length ? (
-          <ul className="divide-y divide-line">
+          <ul aria-label="Admin accounts" className="divide-y divide-line">
             {operators.map((operator) => (
               <OperatorRow
                 key={operator.id}
@@ -225,18 +179,9 @@ export function OperatorsScreen({
             hint="Reload the page. If still empty, treat it as an incident."
           />
         )}
-      </section>
       </Panel>
 
-      {adding && (
-        <AddOperatorDrawer
-          onClose={() => setAdding(false)}
-          onAdded={(created) => {
-            setAdded(created);
-            setAdding(false);
-          }}
-        />
-      )}
+      {adding && <AddOperatorDrawer onClose={() => setAdding(false)} />}
     </PageStack>
   );
 }

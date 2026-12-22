@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MailCheck, TimerOff, UserCog, UserMinus } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ModalDialog } from "@/components/modalDialog";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import { FIELD, FIELD_LABEL } from "@/components/ui";
 import {
-  ROLE_COPY,
   operatorConfirmPhrase,
   operatorLabel,
   useEndOperatorStaySignedIn,
@@ -19,10 +18,9 @@ import {
   type AdminRole,
   type Operator,
 } from "@/lib/api/adminOperators";
-import { lookup } from "@/lib/lookup";
 
 /**
- * The confirmation every consequential row action opens, inline under its row.
+ * The confirmation every consequential row action opens.
  *
  * One component rather than three near-copies: what differs is the heading, the
  * consequence and the phrase; what must not differ is the reason's bounds, the
@@ -36,12 +34,10 @@ function ConfirmBlock({
   actionLabel,
   pendingLabel,
   danger,
-  icon,
   status,
   error,
   onConfirm,
   onClose,
-  children,
 }: {
   heading: string;
   consequence: ReactNode;
@@ -56,19 +52,14 @@ function ConfirmBlock({
   actionLabel: string;
   pendingLabel: string;
   danger: boolean;
-  icon: ReactNode;
   /** The act's state from the panel's `useActionFeedback`; a success closes the block. */
   status: FeedbackStatus;
   error: unknown;
   onConfirm: (reason: string) => void;
   onClose: () => void;
-  children?: ReactNode;
 }) {
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
-  const panel = useRef<HTMLDivElement>(null);
-  // Opened from the row's menu, so focus follows into the block it opened.
-  useEffect(() => panel.current?.focus(), []);
   // Closed from an effect rather than the mutation's `onSuccess`, so the panel's feedback
   // hook has already raised its success toast when the block unmounts.
   useEffect(() => {
@@ -80,65 +71,53 @@ function ConfirmBlock({
   const ready = reason.trim().length >= 3 && confirmationMatches(typed, confirmPhrase);
 
   return (
-    <div
-      ref={panel}
-      tabIndex={-1}
-      role="group"
-      aria-label={heading}
-      className={`mt-3 w-full space-y-3 rounded-card border px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-brand ${danger ? "border-danger-line bg-danger-soft/40" : "border-line bg-surface-muted/60"}`}
+    <ModalDialog
+      title={heading}
+      description={consequence}
+      initialFocus="first-tabbable"
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      actions={
+        <>
+          <ActionButton variant="secondary" disabled={pending} onClick={onClose}>
+            Cancel
+          </ActionButton>
+          <ActionButton
+            status={status}
+            disabled={!ready}
+            variant={danger ? "danger" : "primary"}
+            pendingLabel={pendingLabel}
+            onClick={() => onConfirm(reason.trim())}
+          >
+            {actionLabel}
+          </ActionButton>
+        </>
+      }
     >
-      <div className="flex gap-3">
-        <span className={`mt-0.5 shrink-0 ${danger ? "text-danger" : "text-ink-faint"}`}>{icon}</span>
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">{heading}</p>
-          <div className="mt-1 text-ink-muted">{consequence}</div>
-          <p className="mt-1 text-meta text-ink-muted">Give a reason below.</p>
-        </div>
+      <div className="mt-4 space-y-4">
+        <label className="block">
+          <span className={FIELD_LABEL}>Why</span>
+          <input
+            required
+            minLength={3}
+            maxLength={500}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            aria-label={reasonLabel}
+            placeholder="e.g. 'left the company on Friday'"
+            className={FIELD}
+          />
+        </label>
+
+        {/* The address, not `revoke_operator:<uuid>`: nobody types a UUID, they copy it. The
+            address never leaves this page; the header the API validates is still the
+            id-bound string (hard rule 6 keeps mailboxes out of headers). */}
+        <TypedConfirmation phrase={confirmPhrase} placeholder="" value={typed} onChange={setTyped} />
+
+        {error != null && <WriteFailure error={error} actionLabel={actionLabel} />}
       </div>
-
-      {children}
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Why</span>
-        <input
-          required
-          minLength={3}
-          maxLength={500}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          aria-label={reasonLabel}
-          placeholder="e.g. 'left the company on Friday'"
-          className={FIELD}
-        />
-      </label>
-
-      {/* The address, not `revoke_operator:<uuid>`: nobody types a UUID, they copy it. The
-          address never leaves this page; the header the API validates is still the
-          id-bound string (hard rule 6 keeps mailboxes out of headers). */}
-      <TypedConfirmation
-        phrase={confirmPhrase}
-        hint="The phrase names this account."
-        value={typed}
-        onChange={setTyped}
-      />
-
-      {error != null && <WriteFailure error={error} actionLabel={actionLabel} />}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <ActionButton
-          status={status}
-          disabled={!ready}
-          variant={danger ? "danger" : "primary-sm"}
-          pendingLabel={pendingLabel}
-          onClick={() => onConfirm(reason.trim())}
-        >
-          {actionLabel}
-        </ActionButton>
-        <ActionButton variant="secondary" disabled={pending} onClick={onClose}>
-          Cancel
-        </ActionButton>
-      </div>
-    </div>
+    </ModalDialog>
   );
 }
 
@@ -153,7 +132,6 @@ export function RoleChangePanel({
   onClose: () => void;
 }) {
   const change = useSetOperatorRole();
-  const targetCopy = lookup(ROLE_COPY, target);
   const label = operatorLabel(operator);
   const promoting = target === "superadmin";
   const changeFeedback = useActionFeedback(change, {
@@ -163,37 +141,31 @@ export function RoleChangePanel({
 
   return (
     <ConfirmBlock
-      heading={promoting ? `Promoting ${label} to super admin` : `Demoting ${label} to admin`}
+      heading={promoting ? `Make ${label} a super admin?` : `Make ${label} an admin?`}
       consequence={
         promoting ? (
           <p>
-            They gain everything you can do: the vendor API keys, the platform configuration,
-            the incident switches, and this screen — so they will be able to add and remove
-            admins, including you, and to give credit without a payment. Their live sessions end, so the change is in force on their
-            next request.
+            They will be able to do everything you can: change the vendor API keys and platform settings, use the
+            incident switches, give credit without a payment, and add and remove admins, including you. Their open
+            sessions end now.
           </p>
         ) : (
           <p>
-            They keep onboarding and support across every client and lose what only a
-            super admin may do: the vendor API keys, the platform configuration, the incident
-            switches, giving credit without a payment, and this screen. Their live sessions end, so the change is in
-            force on their next request.
+            They keep setting up and supporting every client. They lose the vendor API keys, the platform settings,
+            the incident switches, credit without a payment, and this page. Their open sessions end now.
           </p>
         )
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
-      reasonLabel={`Why you are changing ${label}'s tier`}
+      reasonLabel={`Why you are changing ${label}'s role`}
       actionLabel={promoting ? "Promote to super admin" : "Demote to admin"}
       pendingLabel="Saving…"
       danger={promoting}
-      icon={<UserCog aria-hidden className="h-4 w-4" />}
       status={changeFeedback.status}
       error={change.error}
       onConfirm={(reason) => changeFeedback.run({ operatorId: operator.id, role: target, reason })}
       onClose={onClose}
-    >
-      <p className="text-meta text-ink-muted">{targetCopy?.can}</p>
-    </ConfirmBlock>
+    />
   );
 }
 
@@ -207,27 +179,18 @@ export function RevokePanel({ operator, onClose }: { operator: Operator; onClose
 
   return (
     <ConfirmBlock
-      heading={`Revoking ${label}'s access to this console`}
+      heading={`Revoke ${label}'s access?`}
       consequence={
-        <>
-          <p>
-            Their password, their live sessions and any outstanding setup link are destroyed,
-            and they cannot sign in from their next request onwards. There is no undo: adding
-            them again creates a new account and a new setup link.
-          </p>
-          <p className="mt-1">
-            Their row is kept and their name stays on what they decided — the campaigns they
-            approved, the identity checks they signed off, the credentials they installed.
-            Nothing about this is a data erasure.
-          </p>
-        </>
+        <p>
+          They are signed out now and cannot sign in again. There is no undo: adding them again makes a new account.
+          Their name stays on what they decided; no record is erased.
+        </p>
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are revoking ${label}'s access`}
       actionLabel="Revoke access"
       pendingLabel="Revoking…"
       danger
-      icon={<UserMinus aria-hidden className="h-4 w-4" />}
       status={revokeFeedback.status}
       error={revoke.error}
       onConfirm={(reason) => revokeFeedback.run({ operatorId: operator.id, reason })}
@@ -246,28 +209,20 @@ export function ResendPanel({ operator, onClose }: { operator: Operator; onClose
 
   return (
     <ConfirmBlock
-      heading={`Sending ${label} a fresh setup link`}
+      heading={`Send ${label} a new setup link?`}
       consequence={
-        <>
-          <p>
-            A new single-use link is mailed to{" "}
-            <span className="font-mono">{operator.email ?? "their address"}</span> and the
-            previous one stops working. It is not shown here and cannot be forwarded.
-          </p>
-          {/* Not a password reset, and the API refuses to let it become one. */}
-          <p className="mt-1">
-            This only works for an account that has never set a password. Somebody who has
-            forgotten theirs uses the sign-in page&apos;s reset, which mails the link to them
-            rather than to you.
-          </p>
-        </>
+        // Not a password reset, and the API refuses to let it become one.
+        <p>
+          It goes to <span className="[overflow-wrap:anywhere]">{operator.email ?? "their address"}</span> and the old
+          link stops working. We cannot show or forward it. It is only for someone who has never set a password; a
+          forgotten one is reset from the sign-in page.
+        </p>
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are re-sending ${label}'s setup link`}
       actionLabel="Send a new setup link"
       pendingLabel="Sending…"
       danger={false}
-      icon={<MailCheck aria-hidden className="h-4 w-4" />}
       status={resendFeedback.status}
       error={resend.error}
       onConfirm={(reason) => resendFeedback.run({ operatorId: operator.id, reason })}
@@ -287,14 +242,13 @@ export function EmailRetryPanel({ operator, onClose }: { operator: Operator; onC
 
   return (
     <ConfirmBlock
-      heading={`Sending email to ${label} again`}
+      heading={`Send email to ${label} again?`}
       consequence={<p>Do this once their mailbox works. If it still refuses our email, it shows here again.</p>}
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are sending to ${label} again`}
-      actionLabel="Try again"
-      pendingLabel="Trying…"
+      actionLabel="Send again"
+      pendingLabel="Sending…"
       danger={false}
-      icon={<MailCheck aria-hidden className="h-4 w-4" />}
       status={retryFeedback.status}
       error={retry.error}
       onConfirm={(reason) => retryFeedback.run({ operatorId: operator.id, reason })}
@@ -320,12 +274,11 @@ export function EndStaySignedInPanel({
 
   return (
     <ConfirmBlock
-      heading={`Switching off "Stay signed in" for ${label}`}
+      heading={`Switch off "Stay signed in" for ${label}?`}
       consequence={
         <p>
-          Their sessions go back to ending after 30 minutes without activity and 8 hours
-          after sign-in; any session already past those ends now. Only they can switch it on
-          again, from their own account page.
+          They will be signed out after 30 minutes without activity, or 8 hours after signing in. Any session already
+          past that ends now. Only they can switch it on again.
         </p>
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
@@ -333,7 +286,6 @@ export function EndStaySignedInPanel({
       actionLabel={'Switch off "Stay signed in"'}
       pendingLabel="Switching off…"
       danger={false}
-      icon={<TimerOff aria-hidden className="h-4 w-4" />}
       status={endFeedback.status}
       error={end.error}
       onConfirm={(reason) => endFeedback.run({ operatorId: operator.id, reason })}

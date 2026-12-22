@@ -335,14 +335,14 @@ export const ROLE_COPY: Record<
 > = {
   superadmin: {
     label: "Super admin",
-    can: "Everything on the platform, including the vendor API keys, the platform configuration, the big red switch, and adding or removing other admins.",
+    can: "do everything you can: the vendor API keys, the platform settings, the big red switch, and adding or removing admins.",
     cannot: null,
   },
   operator: {
     label: "Admin",
-    can: "Onboarding and support across every client: agents, calls, leads, knowledge bases, client settings, campaign dispatch, view-as — and, inside a view-as session, the unredacted transcript, the recording and the contact export, each of which writes an audit row naming them.",
+    can: "set up and support every client, including their full transcripts, recordings and contact lists. Each of those is recorded with their name.",
     cannot:
-      "Cannot see or change the vendor API keys, cannot change platform configuration, cannot use the incident switches, cannot give credit or mark an account paid without a payment, and cannot add or remove admins.",
+      "see or change the vendor API keys or platform settings, use the incident switches, give credit or mark an account paid without a payment, or add and remove admins.",
   },
 };
 
@@ -427,9 +427,5 @@ export function selfAdministrationBlock(
   viewerId: string | null,
 ): string | null {
   if (viewerId === null || operator.id !== viewerId) return null;
-  return (
-    "This is your own account. You cannot change your own role or revoke your own " +
-    "access — every change to this list names two different people, which is also what " +
-    "stops the last super admin removing themselves. Ask another super admin."
-  );
+  return "Ask another super admin to change your account.";
 }

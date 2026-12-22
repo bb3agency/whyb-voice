@@ -118,7 +118,7 @@ describe("an address that is not one", () => {
 /**
  * THE ADMIN REALM, driven the same way — because it was the realm this rule missed.
  *
- * "Add an admin" is the right screen to prove it on: it carries the two rule shapes the
+ * "Add admin" is the right screen to prove it on: it carries the two rule shapes the
  * admin console uses everywhere (an address and a minimum-length reason), and its button
  * used to go dead on BOTH of them at once, so an operator who left the reason blank got a
  * dead button beside a filled-in form and no sentence anywhere on the screen. That is the
@@ -143,7 +143,7 @@ describe("an admin form with two answers missing", () => {
   it("names both in our words, sends nothing, and focuses the first", async () => {
     const page = renderOperators();
     // The form opens in a drawer from the page's primary button (admin redesign, D-661).
-    fireEvent.click(await screen.findByRole("button", { name: "Add an admin" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add admin" }));
     const email = (await screen.findByLabelText(
       "Email address of the admin to add",
     )) as HTMLInputElement;
