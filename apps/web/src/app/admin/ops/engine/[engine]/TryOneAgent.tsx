@@ -40,7 +40,7 @@ export function TryOneAgent({
           {moving
             ? "Wait for the switch under way to finish."
             : engine.ready
-              ? `Its calls run on ${engineInSentence(engine.label)}. Every other agent stays on ${engineInSentence(inUse.label)}. Choose one of ours, not a client's.`
+              ? `Its calls run on ${engineInSentence(engine.label)}; every other agent stays on ${engineInSentence(inUse.label)}.`
               : "Finish the set-up steps first."}
         </p>
       </div>
@@ -84,7 +84,7 @@ function Trying({
             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
           >
             <div className="min-w-0">
-              <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{agent.agent}</p>
+              <p className="text-body font-emphasis text-ink [overflow-wrap:anywhere]">{agent.agent}</p>
               <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{agent.client}</p>
             </div>
             <div className="flex flex-wrap items-center gap-4">
@@ -144,10 +144,10 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
   const agent = preview.data.agents.find((found) => found.agent_id === chosen);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="space-y-3">
         <Combobox
-          className="min-w-0 flex-1 basis-64"
           label="Agent"
+          hint="One of ours, not a client's."
           placeholder="Type an agent or a client"
           value={chosen}
           onChange={setChosen}
@@ -162,9 +162,11 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
           status={feedback.status}
           pendingLabel="Moving…"
           successLabel="Moved"
-          disabled={agent === undefined || agent.blocked !== null}
+          disabled={agent !== undefined && agent.blocked !== null}
+          waitingFor={agent === undefined && feedback.status !== "success" ? "Choose an agent first." : null}
           onClick={() => {
-            if (agent) feedback.run({ to: engine.engine, agent });
+            // The box is emptied with the move: that agent is in the list above now.
+            if (agent) move.mutate({ to: engine.engine, agent }, { onSuccess: () => setChosen(null) });
           }}
         >
           Move this agent

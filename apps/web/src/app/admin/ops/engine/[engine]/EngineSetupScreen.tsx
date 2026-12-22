@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -21,6 +21,7 @@ import {
 import { useCheckSetup } from "@/lib/api/engineSetup";
 import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { SwitchDrawer } from "../SwitchDrawer";
 import { EngineGone } from "./EngineGone";
@@ -94,53 +95,62 @@ function Setup({
   const next = engine.checks.find((check) => !check.ok && !check.optional);
   const moving = state.run?.status === "running" || state.run?.status === "paused";
   const inUse = state.engines.find((other) => other.selected);
+  // The button that opened the switch goes with it; the page's own top then says "In use".
+  const { ref: top, arrive } = useArrivalFocus<HTMLDivElement>();
   return (
     <>
-      <PageTop
-        back={BACK}
-        title={engine.label}
-        status={
-          <>
-            {engine.selected && <StatusPill tone="ok">In use</StatusPill>}
-            {engine.ready && !engine.selected ? (
-              <StatusPill tone="ok">Ready</StatusPill>
+      <div
+        ref={top}
+        tabIndex={-1}
+        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
+      >
+        <PageTop
+          back={BACK}
+          title={engine.label}
+          status={
+            <>
+              {engine.selected && <StatusPill tone="ok">In use</StatusPill>}
+              {engine.ready && !engine.selected ? (
+                <StatusPill tone="ok">Ready</StatusPill>
+              ) : (
+                next && (
+                  <StatusPill tone={engine.selected ? "warn" : "neutral"}>
+                    {`${done} of ${engine.checks.length} done`}
+                  </StatusPill>
+                )
+              )}
+            </>
+          }
+          summary={
+            <>
+              {next && (
+                <>
+                  Next: <b>{next.label}</b>.{" "}
+                </>
+              )}
+              {engine.selected
+                ? "What this engine runs on. A change here reaches the next call."
+                : engine.agents > 0
+                  ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
+                  : "Nothing here changes a call until you switch to it."}
+            </>
+          }
+          actions={
+            !engine.selected && current && engine.ready ? (
+              <button type="button" className={PRIMARY_BUTTON} onClick={() => setSwitching(true)}>
+                Switch to {engineInSentence(engine.label)}
+              </button>
             ) : (
               next && (
-                <StatusPill tone={engine.selected ? "warn" : "neutral"}>
-                  {`${done} of ${engine.checks.length} done`}
-                </StatusPill>
+                <button type="button" className={PRIMARY_BUTTON} onClick={() => goTo(next.code)}>
+                  Go to the next step
+                </button>
               )
-            )}
-          </>
-        }
-        summary={
-          <>
-            {next && (
-              <>
-                Next: <b>{next.label}</b>.{" "}
-              </>
-            )}
-            {engine.selected
-              ? "What this engine runs on. A change here reaches the next call."
-              : engine.agents > 0
-                ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
-                : "Nothing here changes a call until you switch to it."}
-          </>
-        }
-        actions={
-          !engine.selected && current && engine.ready ? (
-            <button type="button" className={PRIMARY_BUTTON} onClick={() => setSwitching(true)}>
-              Switch to {engineInSentence(engine.label)}
-            </button>
-          ) : (
-            next && (
-              <button type="button" className={PRIMARY_BUTTON} onClick={() => goTo(next.code)}>
-                Go to the next step
-              </button>
             )
-          )
-        }
-      />
+          }
+        />
+
+      </div>
 
       <PageColumns
         side={
@@ -157,60 +167,78 @@ function Setup({
           </>
         }
       >
-        <Panel>
-          <ol aria-label="Set-up steps" className="divide-y divide-line">
-            {engine.checks.map((check, index) => (
-              <li
-                key={check.code}
-                id={stepId(check.code)}
-                className="relative scroll-mt-4 first:-mt-3.5 last:-mb-3.5"
-              >
-                <StepMark number={index + 1} done={check.ok} />
-                {/* The number stands where the chevron would; the button at the end says what a press does. */}
-                <Disclosure
-                  variant="row"
-                  title={check.label}
-                  subtitle={check.ok ? undefined : check.missing}
-                  status={
-                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
-                      <StatusPill tone={check.ok ? "ok" : check.optional ? "neutral" : "warn"}>
-                        {check.ok ? "Done" : check.optional ? "Optional" : "To do"}
-                      </StatusPill>
-                      <span aria-hidden className={`${SECONDARY_BUTTON_SM} pointer-events-none max-sm:hidden`}>
-                        <span className="group-open:hidden">{check.ok ? "Open" : "Set up"}</span>
-                        <span className="hidden group-open:inline">Close</span>
-                      </span>
-                    </span>
-                  }
-                  className="[&>div]:px-0! [&>summary]:-mx-2 [&>summary]:pr-2! [&>summary]:pl-11! [&>summary>svg]:hidden sm:[&>div]:pl-9!"
-                  defaultOpen={check.code === firstOpen}
+        {engine.checks.length > 0 && (
+          <Panel>
+            <ol aria-label="Set-up steps" className="divide-y divide-line">
+              {engine.checks.map((check, index) => (
+                <li
+                  key={check.code}
+                  id={stepId(check.code)}
+                  className="relative scroll-mt-4 first:-mt-3.5 last:-mb-3.5"
                 >
-                  <div className="space-y-5">
-                    <SetupStep engine={engine.engine} check={check} settings={settings} secrets={secrets} />
-                    {check.ok && next && (
-                      <button type="button" className={SECONDARY_BUTTON} onClick={() => goTo(next.code)}>
-                        Next: {next.label}
-                      </button>
-                    )}
-                  </div>
-                </Disclosure>
-              </li>
-            ))}
-          </ol>
-        </Panel>
+                  <StepMark number={index + 1} done={check.ok} />
+                  <Disclosure
+                    variant="row"
+                    title={check.label}
+                    subtitle={check.ok ? undefined : check.missing}
+                    status={
+                      <span className="flex items-center gap-x-3">
+                        {/* One width each, so the marks and the buttons stand in two columns. */}
+                        <span className="flex sm:w-20">
+                          <StatusPill tone={check.ok ? "ok" : check.optional ? "neutral" : "warn"}>
+                            {check.ok ? "Done" : check.optional ? "Optional" : "To do"}
+                          </StatusPill>
+                        </span>
+                        <span
+                          aria-hidden
+                          className={`${SECONDARY_BUTTON_SM} pointer-events-none w-[4.75rem] justify-center max-sm:hidden`}
+                        >
+                          <span className="group-open:hidden">{check.ok ? "Open" : "Set up"}</span>
+                          <span className="hidden group-open:inline">Close</span>
+                        </span>
+                      </span>
+                    }
+                    className={STEP_ROW}
+                    defaultOpen={check.code === firstOpen}
+                  >
+                    <div className="space-y-5">
+                      <SetupStep engine={engine.engine} check={check} settings={settings} secrets={secrets} />
+                      {check.ok && next && (
+                        <button type="button" className={SECONDARY_BUTTON} onClick={() => goTo(next.code)}>
+                          Next: {next.label}
+                        </button>
+                      )}
+                    </div>
+                  </Disclosure>
+                </li>
+              ))}
+            </ol>
+          </Panel>
+        )}
       </PageColumns>
 
-      {switching && <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} />}
+      {switching && (
+        <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} onSwitched={arrive} />
+      )}
     </>
   );
 }
 
-/** The step's number, or a tick once it is done. The word beside it says the same. */
+/**
+ * A step's row. Its number stands at the left edge. From `sm` the button at the end says what a
+ * press does, so the kit's arrow is drawn on a phone only, which has no room for a button. An open
+ * step's content starts 12px under its row and ends 20px above the next, whatever the first and
+ * last thing in it are.
+ */
+const STEP_ROW =
+  "[&>summary]:-mx-2 [&>summary]:pr-2! [&>summary]:pl-10! sm:[&>summary]:pl-11! sm:[&>summary>svg]:hidden [&>div]:px-0! [&>div]:pt-3! [&>div]:pb-5! sm:[&>div]:pl-9!";
+
+/** The step's number, or a tick once it is done, level with its title. The word beside it says the same. */
 function StepMark({ number, done }: { number: number; done: boolean }) {
   return (
     <span
       aria-hidden
-      className={`pointer-events-none absolute left-0 top-3.5 grid size-6 place-items-center rounded-full text-meta font-semibold tabular-nums ${
+      className={`pointer-events-none absolute left-0 top-3 sm:top-[19px] sm:touch:top-6 grid size-6 place-items-center rounded-full text-meta font-semibold tabular-nums ${
         done ? "bg-brand-strong text-white" : "border-[1.5px] border-ink/25 text-ink"
       }`}
     >
@@ -236,33 +264,28 @@ function stepId(code: string): string {
 function CheckNow({ engine }: { engine: SwitchEngine }) {
   const check = useCheckSetup(engine.engine);
   const feedback = useActionFeedback(check, { errorDisplay: "inline" });
+  // The answers come over the button, and are brought into view: on a phone this card is the last
+  // on the page and what it said would stand under the window's edge.
+  const said = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (check.data !== undefined || check.error !== null) said.current?.scrollIntoView?.({ block: "nearest" });
+  }, [check.data, check.error]);
   return (
     <section className="space-y-3" aria-labelledby="engine-check">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="engine-check" className="text-heading text-ink">
-            Does it answer?
-          </h2>
-          <p className="mt-0.5 text-body text-ink-muted">
-            Asks each account now. No call is placed.
-          </p>
-        </div>
-        <ActionButton
-          variant="secondary"
-          status={feedback.status}
-          pendingLabel="Asking…"
-          successLabel="Asked"
-          onClick={() => feedback.run()}
-        >
-          Check now
-        </ActionButton>
+      <div>
+        <h2 id="engine-check" className="text-heading text-ink">
+          Does it answer?
+        </h2>
+        <p className="mt-0.5 text-body text-ink-muted">Asks each account now. No call is placed.</p>
       </div>
-      {check.error !== null && <ProblemNotice error={check.error} />}
-      {check.data && (
-        <div role="status">
-          <ul className="divide-y divide-line">
+      <div ref={said} className="scroll-m-20 empty:hidden">
+        {check.error !== null && (
+          <ProblemNotice error={check.error} what="The accounts were not asked" />
+        )}
+        {check.data && (
+          <ul role="status" className="divide-y divide-line">
             {check.data.results.map((result) => (
-              <li key={result.label} className="flex items-start gap-2.5 py-3 text-body last:pb-0">
+              <li key={result.label} className="flex items-start gap-2.5 py-3 text-body first:pt-0">
                 {result.ok ? (
                   <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" />
                 ) : (
@@ -274,8 +297,17 @@ function CheckNow({ engine }: { engine: SwitchEngine }) {
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
+      <ActionButton
+        variant="secondary"
+        status={feedback.status}
+        pendingLabel="Asking…"
+        successLabel="Asked"
+        onClick={() => feedback.run()}
+      >
+        {check.data ? "Check again" : "Check now"}
+      </ActionButton>
     </section>
   );
 }

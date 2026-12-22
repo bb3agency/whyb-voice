@@ -281,7 +281,7 @@ describe("the engine set-up page", () => {
     expect(secretSet.closest("details")?.querySelector("summary")?.textContent).toContain("Advanced");
 
     fireEvent.click(screen.getByRole("button", { name: "Change Address of the call loop's other place" }));
-    const drawer = await screen.findByRole("dialog", { name: "Change Address of the call loop's other place" });
+    const drawer = await screen.findByRole("dialog", { name: "Address of the call loop's other place" });
     expect(within(drawer).getByDisplayValue(gateway)).toBeTruthy();
   });
 
@@ -301,6 +301,38 @@ describe("the engine set-up page", () => {
         offered: true,
       });
     });
+  });
+
+  it("answers a refused voice on that voice's row, and leaves the others alone", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`PUT ${BASE}/voices`]: problem(422, { title: "x", detail: "It has no sample yet." }),
+    });
+    fireEvent.click(await screen.findByRole("switch", { name: /Kavitha/ }));
+    const said = await screen.findByText(/It has no sample yet/);
+    const row = said.closest("li");
+    expect(within(row as HTMLElement).getByRole("switch", { name: /Kavitha/ })).toHaveProperty("checked", false);
+    expect(within(row as HTMLElement).queryByRole("switch", { name: /Priya/ })).toBeNull();
+    expect(screen.getByRole("switch", { name: /Priya/ })).toHaveProperty("disabled", false);
+  });
+
+  it("empties the agent box once that agent has moved", async () => {
+    const { calls } = await open({
+      "/v1/ops/engine-switch": ready(),
+      "/v1/ops/engine-switch/preview?to=pipecat": SWITCH_PREVIEW,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`POST ${BASE}/agents`]: { moved: true },
+    });
+    const box = (await screen.findByRole("combobox", { name: "Agent" })) as HTMLInputElement;
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "Front" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Front desk, Asha Stores/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Move this agent" }));
+    await waitFor(() => expect(calls.some((r) => r.method === "POST" && r.path === `${BASE}/agents`)).toBe(true));
+    await waitFor(() => expect(box.value).toBe(""));
   });
 
   it("shows both addresses an answering flow needs, only when asked", async () => {
@@ -435,12 +467,12 @@ describe("the engine set-up page", () => {
       },
       "POST /v1/ops/model-prices/gemini-3.1-flash-lite": { ...MODEL_PRICE, price_attested: true },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Enter the price" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record: Gemini 3.1 Flash Lite price" }));
     fireEvent.change(screen.getByLabelText(/^Input price/), { target: { value: "0.25" } });
     fireEvent.change(screen.getByLabelText(/^Output price/), { target: { value: "1.50" } });
-    fireEvent.change(screen.getByLabelText(/^Source/), { target: { value: "Google invoice, Nov 2026" } });
+    fireEvent.change(screen.getByLabelText(/^Read from/), { target: { value: "Google invoice, Nov 2026" } });
     fireEvent.change(screen.getByLabelText(/to confirm/), { target: { value: "CONFIRM" } });
-    fireEvent.click(screen.getByRole("button", { name: /Confirm price/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Record the price" }));
     await waitFor(() =>
       expect(calls.some((r) => r.method === "POST" && r.path.includes("/model-prices/gemini"))).toBe(true),
     );
@@ -462,7 +494,7 @@ describe("the engine set-up page", () => {
           ? problem(500, { title: "The server had a problem" })
           : { as_of: "2026-12-02T10:00:00Z", prices: [MODEL_PRICE], tts_prices: [], embedding_prices: [] },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Enter the price" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record: Gemini 3.1 Flash Lite price" }));
     fireEvent.change(screen.getByLabelText(/^Input price/), { target: { value: "0.25" } });
     failing = true;
     act(() => {
@@ -495,7 +527,7 @@ describe("the engine set-up page", () => {
         detail: "1 client has no other number.",
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close its old records" }));
     expect(calls.some((r) => r.path.endsWith("/gone"))).toBe(false);
     const asked = await screen.findByRole("dialog", { name: /gone for good/ });
     expect(within(asked).getByText(/2 agents and 1 number/)).toBeTruthy();
@@ -520,14 +552,15 @@ describe("the engine set-up page", () => {
       [`${BASE}/left`]: { working: 0, routes: 2, numbers: 1, numbers_in_use: 0 },
       [`POST ${BASE}/gone`]: problem(409, { title: "Agents still answer there", status: 409 }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close its old records" }));
     const first = await screen.findByRole("dialog", { name: /gone for good/ });
     fireEvent.click(within(first).getByRole("button", { name: "Close its records" }));
     expect(await within(first).findByText("Agents still answer there")).toBeTruthy();
-    fireEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+    // Pressing again cannot cure it, so the way out is all that is left.
+    fireEvent.click(within(first).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "This engine is gone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close its old records" }));
     const again = await screen.findByRole("dialog", { name: /gone for good/ });
     expect(within(again).queryByText("Agents still answer there")).toBeNull();
     expect(
@@ -543,14 +576,14 @@ describe("the engine set-up page", () => {
       [`${BASE}/left`]: { working: 1, routes: 1, numbers: 0 },
     });
     const button = await screen.findByRole<HTMLButtonElement>("button", {
-      name: "This engine is gone",
+      name: "Close its old records",
     });
     expect(button.disabled).toBe(true);
   });
 });
 
 describe("a step worth doing that holds nothing back", () => {
-  it("is marked optional, is never what comes next, and opens both of its forms", async () => {
+  it("is marked optional, is never what comes next, and holds what it needs", async () => {
     const engines = ready().engines.map((engine) =>
       engine.engine === "pipecat"
         ? {
@@ -592,6 +625,9 @@ describe("a step worth doing that holds nothing back", () => {
     fireEvent.click(step.querySelector("summary")!);
     expect(await within(step).findByText(/Calls work without this/)).toBeTruthy();
     expect(await within(step).findByText("Knowledge indexing prices")).toBeTruthy();
-    expect(await within(step).findByText("Dashboard AI data-use")).toBeTruthy();
+    // The rest of it is on the settings page, one press away.
+    expect(within(step).getByRole("link", { name: "Dashboard AI data use" }).getAttribute("href")).toContain(
+      "section=language-models",
+    );
   });
 });

@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { Panel } from "@/components/console/panel";
-import { SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
+import { formatCountOf } from "@/components/ui";
 import { useEngineGone, useLeftOnEngine, type EngineLeft } from "@/lib/api/engineSetup";
 import type { SwitchEngine } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
@@ -40,22 +40,22 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
       <section className="space-y-3" aria-labelledby="engine-gone">
         <div>
           <h2 id="engine-gone" className="text-heading text-ink">
-            Still recorded here
+            Its old records
           </h2>
           <p className="mt-0.5 max-w-prose text-body text-ink-muted">
             {inUse
               ? `Agents still work on ${engineInSentence(engine.label)}. If it has stopped for good, move them first.`
-              : `${listed(held)}. If ${engineInSentence(engine.label)} has stopped for good, close them.`}
+              : `${listed(held)} still recorded here. Close them if ${engineInSentence(engine.label)} has stopped for good.`}
           </p>
         </div>
-        <button
-          type="button"
-          className={SECONDARY_BUTTON}
-          disabled={inUse || moving}
+        <ActionButton
+          variant="secondary"
+          disabled={inUse}
+          waitingFor={moving && !inUse ? "Wait for the switch under way to finish." : null}
           onClick={() => setAsking(true)}
         >
-          This engine is gone
-        </button>
+          Close its old records
+        </ActionButton>
         {asking && (
           <GiveUpDialog
             title={`Is ${engineInSentence(engine.label)} gone for good?`}
@@ -68,14 +68,14 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
             onConfirm={(knowingly) => gone.mutate(knowingly, { onSuccess: () => setAsking(false) })}
           >
             <p className="text-ink">
-              We close {listed(held)} in our records. This cannot be undone.
+              We close {listed(held)} in our records and our checks stop asking it.
+              {held.numbers > 0 && " Clients stop paying for those numbers today."} This cannot be
+              undone.
             </p>
-            {held.numbers > 0 && <p>Clients stop paying for those numbers today.</p>}
             <p>
               {engine.label} is not told. If it still rents us a number, give that up in its own
               console.
             </p>
-            <p>Our checks stop asking it.</p>
           </GiveUpDialog>
         )}
       </section>

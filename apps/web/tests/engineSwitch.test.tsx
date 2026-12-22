@@ -12,7 +12,7 @@ import {
 import { ALL_LIVE_FAMILIES, familyOf } from "@/lib/live/topics";
 
 import { ENGINE_SWITCH, PIPECAT_READY, SWITCH_NUMBERS, SWITCH_PREVIEW } from "./engineSwitchFixture";
-import { renderAdminPage } from "./harness";
+import { problem, renderAdminPage } from "./harness";
 
 /**
  * The engine switch screen (D-1097). `tests/engine_switch_test.py` owns what a switch does;
@@ -47,14 +47,14 @@ describe("the engine switch screen", () => {
     expect(
       within(others).getByRole("link", { name: "Set up Our own call loop" }).getAttribute("href"),
     ).toBe("/admin/ops/engine/pipecat");
-    expect(within(others).queryByRole("button", { name: /Switch to this/ })).toBeNull();
+    expect(within(others).queryByRole("button", { name: /^Switch to/ })).toBeNull();
   });
 
   it("offers the other engine once it is ready", async () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: PIPECAT_READY, ...NUMBERS });
     const others = await screen.findByRole("region", { name: "Other engines" });
     expect(
-      within(others).getAllByRole("button", { name: "Switch to this: Our own call loop" }),
+      within(others).getAllByRole("button", { name: "Switch to our own call loop" }),
     ).toHaveLength(1);
   });
 
@@ -127,6 +127,7 @@ describe("the engine switch screen", () => {
     expect(within(dialog).getByText("Free-trial test calls will stop")).toBeTruthy();
     const go = within(dialog).getByRole("button", { name: "Switch to our own call loop" });
     expect(go).toHaveProperty("disabled", true);
+    expect(within(dialog).getByText("Say why to go on.")).toBeTruthy();
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
     fireEvent.click(go);
     await waitFor(() => {
@@ -136,6 +137,32 @@ describe("the engine switch screen", () => {
         "switch_engine:pipecat",
       );
     });
+    // The button that opened it is gone, so the reader is put on the switch it started.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe("engine-switch-run"),
+    );
+  });
+
+  it("keeps the reason and asks before closing after a switch was refused", async () => {
+    renderAdminPage(<EngineSwitchPage />, {
+      [PATH]: PIPECAT_READY,
+      ...NUMBERS,
+      [`${PATH}/preview?to=pipecat`]: SWITCH_PREVIEW,
+      [`POST ${PATH}`]: problem(409, { title: "A switch is already running", retryable: false }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Go back to our own call loop" }));
+    const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
+    await within(dialog).findByText("2 clients with a number our own call loop cannot use");
+    const why = within(dialog).getByRole("textbox");
+    fireEvent.change(why, { target: { value: "Bolna is down" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Switch to our own call loop" }));
+    expect(await within(dialog).findByText("Nothing was switched")).toBeTruthy();
+    expect(why).toHaveProperty("value", "Bolna is down");
+    // Cancel is an explicit choice; Escape and the cross ask before the reason is lost.
+    fireEvent.keyDown(why, { key: "Escape" });
+    expect(why.isConnected).toBe(true);
+    expect(screen.getByRole("dialog", { name: "Switch to our own call loop" })).toBeTruthy();
   });
 
   it("reads the numbers to replace again once a switch starts, since they follow the engine in use", async () => {

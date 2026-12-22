@@ -9,7 +9,8 @@ import { ChoiceCards } from "@/components/console/choiceCards";
 import { Disclosure } from "@/components/ui";
 import type { ConfigField, ConfigValue } from "@/lib/api/opsConfig";
 
-import { LoopHome } from "./LoopHome";
+import { LoopHome, type ServerLimits } from "./LoopHome";
+import { STEP_ROWS } from "./rows";
 
 /** The setting that says where the loop runs. A step that holds it is drawn by `WhereCallsRun`. */
 export const RUNS_ON = "voice_worker_runs_on";
@@ -19,9 +20,11 @@ const ADDRESS = "voice_worker_stream_url";
 const CLOUD_NAME = "voice_worker_service_host";
 const OTHER_ADDRESS = "voice_worker_standby_url";
 const STAND_IN = "voice_worker_stand_in";
+const DISK_ALARM = "voice_server_disk_percent";
+const STEAL_ALARM = "voice_server_steal_percent";
 const SERVER_ALARMS: readonly string[] = [
-  "voice_server_disk_percent",
-  "voice_server_steal_percent",
+  DISK_ALARM,
+  STEAL_ALARM,
   "voice_server_certificate_days",
 ];
 const SECRET_SET = "pipecat_cloud_env_set";
@@ -85,9 +88,16 @@ export function WhereCallsRun({
       />
     );
 
+  // The figures our server is judged by are the ones its own alarms use.
+  const limitOf = (key: string) => {
+    const value = Number(of(key)?.value ?? NaN);
+    return Number.isFinite(value) ? value : null;
+  };
+  const serverLimits: ServerLimits = { disk: limitOf(DISK_ALARM), steal: limitOf(STEAL_ALARM) };
+
   return (
     <div className="space-y-6">
-      <LoopHome access={settings} />
+      <LoopHome access={settings} limits={serverLimits} />
       {runsOn && (
         <ChoiceCards
           name="where-calls-run"
@@ -106,7 +116,7 @@ export function WhereCallsRun({
         />
       )}
 
-      <div className="divide-y divide-line">
+      <div className="[&>*+*]:border-t [&>*+*]:border-line">
         {row(address, cloud ? gateway : undefined)}
         {cloud && row(of(CLOUD_NAME))}
         {cloud && cloudKeys.length > 0 && keyRows(cloudKeys)}
@@ -121,7 +131,7 @@ export function WhereCallsRun({
             title="Advanced"
             subtitle="Leave the secret set at its default unless the deploy file names another."
           >
-            <div className="divide-y divide-line">{row(of(SECRET_SET))}</div>
+            <div className={STEP_ROWS}>{row(of(SECRET_SET))}</div>
           </Disclosure>
           <PipecatCloudPanel access={recover} headingLevel={3} />
         </>
@@ -133,7 +143,7 @@ export function WhereCallsRun({
             title="If our server is in trouble"
             subtitle="Pipecat Cloud in its place, and when to warn us."
           >
-            <div className="divide-y divide-line">{serverRows.map((field) => row(field))}</div>
+            <div className={STEP_ROWS}>{serverRows.map((field) => row(field))}</div>
           </Disclosure>
         )
       )}
@@ -145,7 +155,7 @@ export function WhereCallsRun({
           title="Limits on calls"
           subtitle="How many at once, and how long a caller put through may talk."
         >
-          <div className="divide-y divide-line">{limits.map((field) => row(field))}</div>
+          <div className={STEP_ROWS}>{limits.map((field) => row(field))}</div>
         </Disclosure>
       )}
     </div>

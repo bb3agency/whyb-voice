@@ -1,15 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import type { AdminAccess } from "@/app/admin/access";
 import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
-import { DashboardDataUsePanel } from "@/app/admin/ops/DashboardDataUsePanel";
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { EmbeddingPrices, ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { SecretRow } from "@/app/admin/ops/SecretsPanel";
 import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
 import { StatusPill } from "@/components/console/statusPill";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CopyButton } from "@/components/interior/copy-button";
 import { Disclosure, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
@@ -23,6 +25,7 @@ import { formatINR } from "@/lib/numberDisplay";
 import { useOpsConfig, type ConfigField } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
 
+import { STEP_ROWS } from "./rows";
 import { SetupVoices } from "./SetupVoices";
 import { RUNS_ON, WhereCallsRun } from "./WhereCallsRun";
 
@@ -56,8 +59,15 @@ export function SetupStep({
         <p className="max-w-prose text-body text-ink-muted">
           Calls work without this. Agents then search by words alone.
         </p>
-        <EmbeddingPrices access={settings} />
-        <DashboardDataUsePanel access={settings} />
+        <EmbeddingPrices access={settings} missingOnly />
+        <p className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link href={configHref("language-models", { panel: "model_pricing" })} className={TEXT_ACTION}>
+            Every price
+          </Link>
+          <Link href={configHref("language-models", { panel: "dashboard_data_use" })} className={TEXT_ACTION}>
+            Dashboard AI data use
+          </Link>
+        </p>
       </div>
     );
   }
@@ -96,7 +106,8 @@ export function SetupStep({
   return (
     <div className="space-y-5">
       {(needed.length > 0 || check.credentials.length > 0) && (
-        <div className="divide-y divide-line">
+        // A line between the settings and the keys, and none under whichever is alone.
+        <div className="[&>*+*]:border-t [&>*+*]:border-line">
           {needed.length > 0 && <SettingRows keys={needed} access={settings} />}
           {check.credentials.length > 0 && <KeyRows keys={check.credentials} access={secrets} />}
         </div>
@@ -132,7 +143,7 @@ function StepFields({
   if (config.error !== null && !config.data) {
     return <ProblemNotice error={config.error} onRetry={() => void config.refetch()} />;
   }
-  if (!config.data) return <Skeleton rows={keys.length} label="Reading the settings" />;
+  if (!config.data) return <Skeleton rows={Math.min(3, keys.length)} label="Reading the settings" />;
   const held = config.data.fields;
   return children(keys.flatMap((key) => held.filter((field) => field.key === key)));
 }
@@ -140,18 +151,20 @@ function StepFields({
 function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminAccess }) {
   return (
     <StepFields keys={keys}>
-      {(fields) => (
-        <div className="divide-y divide-line">
-          {fields.map((field) => (
-            // It is for this engine by being on its page, so "only for…" is not repeated per row.
-            <ConfigRow
-              key={field.key}
-              field={{ ...field, used_by_current_engine: true }}
-              access={access}
-            />
-          ))}
-        </div>
-      )}
+      {(fields) =>
+        fields.length > 0 && (
+          <div className={STEP_ROWS}>
+            {fields.map((field) => (
+              // It is for this engine by being on its page, so "only for…" is not said on each row.
+              <ConfigRow
+                key={field.key}
+                field={{ ...field, used_by_current_engine: true }}
+                access={access}
+              />
+            ))}
+          </div>
+        )
+      }
     </StepFields>
   );
 }
@@ -164,13 +177,13 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
   if (held.error !== null && !held.data) {
     return <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />;
   }
-  if (!held.data) return <Skeleton rows={keys.length} label="Reading which keys are saved" />;
+  if (!held.data) return <Skeleton rows={Math.min(3, keys.length)} label="Reading which keys are saved" />;
   const saved = held.data.secrets;
+  const rows = keys.flatMap((key) => saved.filter((secret) => secret.key === key));
+  if (rows.length === 0) return null;
   return (
-    <ul className="divide-y divide-line">
-      {keys
-        .flatMap((key) => saved.filter((secret) => secret.key === key))
-        .map((secret) => (
+    <ul className="divide-y divide-line first:[&>li:first-child>div]:pt-0 last:[&>li:last-child>div]:pb-0">
+      {rows.map((secret) => (
           <li key={secret.key}>
             <SecretRow secret={secret} access={access} />
           </li>
@@ -184,7 +197,8 @@ function PastedAddress({ step, value, label }: { step: string; value: string; la
     <div className="space-y-1">
       <p className="text-meta text-ink-muted">{step}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <code className="min-w-0 max-w-full rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [overflow-wrap:anywhere]">
+        {/* One line that fades out: the end is a secret nobody reads, and Copy takes all of it. */}
+        <code className="min-w-0 max-w-full flex-1 overflow-hidden whitespace-nowrap rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] max-sm:basis-full">
           {value}
         </code>
         <CopyButton variant="text" value={value} label={label} />
@@ -197,6 +211,12 @@ function PastedAddress({ step, value, label }: { step: string; value: string; la
 function AnswerAddress({ engine }: { engine: EngineName }) {
   const ask = useAnswerAddress(engine);
   const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
+  // The addresses stand where the button was, so the reader goes on to the first Copy.
+  const shown = useRef<HTMLDivElement>(null);
+  const answered = ask.data !== undefined;
+  useEffect(() => {
+    if (answered) shown.current?.querySelector("button")?.focus();
+  }, [answered]);
   return (
     <div className="space-y-3">
       <div>
@@ -208,7 +228,10 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
         </p>
       </div>
       {ask.data ? (
-        <div className="space-y-3">
+        <div ref={shown} className="space-y-3">
+          <p className="text-meta text-ink-muted">
+            They hold a secret. Paste them into the flow and nowhere else.
+          </p>
           <PastedAddress
             step="Voicebot step, and the second one after “If nobody answers”"
             value={ask.data.address}
@@ -219,21 +242,20 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
             value={ask.data.hand_over_address}
             label="Copy our hand-over address"
           />
-          <p className="text-meta text-ink-muted">
-            They hold a secret. Paste them into the flow and nowhere else.
-          </p>
         </div>
       ) : (
-        <ActionButton
-          variant="secondary"
-          status={feedback.status}
-          pendingLabel="Reading…"
-          onClick={() => feedback.run()}
-        >
-          Show our addresses
-        </ActionButton>
+        <>
+          {ask.error !== null && <ProblemNotice error={ask.error} what="We could not read the addresses" />}
+          <ActionButton
+            variant="secondary"
+            status={feedback.status}
+            pendingLabel="Reading…"
+            onClick={() => feedback.run()}
+          >
+            Show our addresses
+          </ActionButton>
+        </>
       )}
-      {ask.error !== null && <ProblemNotice error={ask.error} />}
     </div>
   );
 }
@@ -279,7 +301,7 @@ function CarrierBalance({ engine }: { engine: EngineName }) {
         </p>
       ) : (
         <p className="text-body text-ink [overflow-wrap:anywhere]">
-          <span className="font-medium tabular-nums">{held.shown}</span>{" "}
+          <span className="font-emphasis tabular-nums">{held.shown}</span>{" "}
           <span className="text-ink-muted">read {formatIST(held.read_at)} IST</span>
         </p>
       )}

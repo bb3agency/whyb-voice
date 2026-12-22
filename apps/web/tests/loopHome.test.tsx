@@ -51,6 +51,8 @@ describe("where calls go", () => {
       });
       expect(new Headers(sent?.headers).get("X-Confirm-Action")).toBe(moveLoopConfirmation("own_server"));
     });
+    // The button that was pressed is gone, so focus rests on the place calls went to.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Our own server"));
   });
 
   it("names the step that failed and does not offer the move", async () => {

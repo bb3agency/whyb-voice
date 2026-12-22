@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -26,17 +27,25 @@ import {
   type SwitchPreview,
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
-
+import { languageName } from "@/lib/languageNames";
 
 /** Agents named under each heading before "Show all". */
 const FIRST_SHOWN = 20;
 
-/** "Kavitha", or "Kavitha, a Telugu voice speaking Hindi" when it is not the agent's own. */
+/** A language as people say it, whether the server sent its name or its code ("hi"). */
+const spoken = (language: string): string => languageName(language) ?? language;
+
+/** "Kavitha", or "Kavitha, whose own language is Telugu, not Hindi" when it is not the agent's. */
 export function newVoice(
   agent: Pick<SwitchPreview["agents"][number], "new_voice" | "new_voice_language" | "language">,
 ): string {
   if (agent.new_voice_language === null || agent.language === null) return agent.new_voice ?? "";
-  return `${agent.new_voice}, whose own language is ${agent.new_voice_language}, not ${agent.language}`;
+  return `${agent.new_voice}, whose own language is ${spoken(agent.new_voice_language)}, not ${spoken(agent.language)}`;
+}
+
+/** "1 of them has no other yet", "2 of them have none on Bolna yet". */
+export function without(count: number, rest: string): string {
+  return `${count} of them ${count === 1 ? "has" : "have"} ${rest}`;
 }
 
 /** "Hindi", "Hindi or Tamil". */
@@ -47,64 +56,95 @@ function listed(names: readonly string[]): string {
 /**
  * What switching to one engine would do, then the switch itself. The preview is read when the
  * drawer opens and the button stays shut until it has answered, so nobody switches unseen.
+ *
+ * No toast: the page behind says it, and `onSwitched` puts the reader where it does.
  */
-export function SwitchDrawer({ engine, onClose }: { engine: SwitchEngine; onClose: () => void }) {
+export function SwitchDrawer({
+  engine,
+  onClose,
+  onSwitched,
+}: {
+  engine: SwitchEngine;
+  onClose: () => void;
+  onSwitched?: () => void;
+}) {
   const preview = useSwitchPreview(engine.engine);
   const start = useStartSwitch();
-  const feedback = useActionFeedback(start, {
-    errorDisplay: "inline",
-    successToast: `Switched to ${engineInSentence(engine.label)}`,
-    successDescription: "Agents are moving one at a time.",
-  });
+  const feedback = useActionFeedback(start, { errorDisplay: "inline" });
   const [reason, setReason] = useState("");
-  useEffect(() => {
-    if (feedback.status === "success") onClose();
-  }, [feedback.status, onClose]);
   const said = reason.trim();
   const name = engineInSentence(engine.label);
+  const waiting =
+    preview.data === undefined
+      ? preview.error !== null
+        ? "What would move must load first."
+        : "Checking what would move."
+      : said.length < 3
+        ? "Say why to go on."
+        : null;
   return (
     <Drawer
       open
       width="lg"
       onClose={onClose}
-      dirty={said.length > 0 && feedback.status === "idle"}
+      dirty={reason !== "" && !start.isPending && !start.isSuccess}
       title={`Switch to ${name}`}
       description="New calls go there as each agent is moved. Nothing is hung up."
-      footer={
-        <>
-          <ActionButton variant="secondary" onClick={onClose} disabled={start.isPending}>
-            Cancel
-          </ActionButton>
+    >
+      <form
+        className={DRAWER_FORM}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (waiting !== null || start.isPending) return;
+          start.mutate(
+            { to: engine.engine, reason: said },
+            {
+              onSuccess: () => {
+                onSwitched?.();
+                onClose();
+              },
+            },
+          );
+        }}
+      >
+        <div className={`${DRAWER_FIELDS} space-y-6!`}>
+          {preview.error !== null && (
+            <ProblemNotice
+              error={preview.error}
+              what="We could not load what would move"
+              onRetry={() => void preview.refetch()}
+            />
+          )}
+          {preview.isLoading && <Skeleton rows={4} label="Checking what would move" />}
+          {preview.data && <Preview preview={preview.data} onLeave={onClose} />}
+          <label className="block">
+            <span className={FIELD_LABEL}>Why are you switching?</span>
+            <input
+              type="text"
+              value={reason}
+              maxLength={300}
+              onChange={(event) => setReason(event.target.value)}
+              className={FIELD}
+            />
+            <span className={FIELD_HINT}>Kept in the audit log.</span>
+          </label>
+        </div>
+        <FormFoot
+          problem={start.error !== null && <ProblemNotice error={start.error} what="Nothing was switched" />}
+          note={start.isPending ? null : waiting}
+          onCancel={onClose}
+        >
           <ActionButton
+            type="submit"
             status={feedback.status}
             pendingLabel="Switching…"
-            disabled={preview.data === undefined || said.length < 3}
-            onClick={() => feedback.run({ to: engine.engine, reason: said })}
+            disabled={waiting !== null}
           >
             Switch to {name}
           </ActionButton>
-        </>
-      }
-    >
-      <div className="space-y-6">
-        {preview.error !== null && (
-          <ProblemNotice error={preview.error} onRetry={() => void preview.refetch()} />
-        )}
-        {preview.isLoading && <Skeleton rows={4} label="Checking what would move" />}
-        {preview.data && <Preview preview={preview.data} onLeave={onClose} />}
-        <label className="block">
-          <span className={FIELD_LABEL}>Why</span>
-          <input
-            type="text"
-            value={reason}
-            maxLength={300}
-            onChange={(event) => setReason(event.target.value)}
-            className={FIELD}
-          />
-          <span className={FIELD_HINT}>Kept in the audit log.</span>
-        </label>
-        {start.error !== null && <ProblemNotice error={start.error} />}
-      </div>
+        </FormFoot>
+      </form>
     </Drawer>
   );
 }
@@ -115,7 +155,11 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
   const blocked = preview.agents.filter((agent) => agent.blocked !== null);
   const voices = preview.agents.filter((agent) => agent.new_voice !== null);
   const accents = [
-    ...new Set(voices.flatMap((agent) => (agent.new_voice_language ? [agent.language ?? ""] : []))),
+    ...new Set(
+      voices.flatMap((agent) =>
+        agent.new_voice_language && agent.language ? [spoken(agent.language)] : [],
+      ),
+    ),
   ];
   const folded = Math.max(blocked.length, voices.length) > FIRST_SHOWN;
   return (
@@ -138,7 +182,7 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
         >
           <p className="mt-1">
             {preview.to_move.without > 0
-              ? `${preview.to_move.without} have none on ${to} yet. `
+              ? `${without(preview.to_move.without, `none on ${to} yet`)}. `
               : "Each has one there already. "}
             The old ones ring while their engine answers, and a campaign with no number on {to} stops.
           </p>
@@ -151,7 +195,7 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
             They ring from {formatPhone(preview.trial_number_left)}, which {to} does not hold. After switching,{" "}
             <Link
               href={configHref("calling-limits", { setting: "trial_caller_number" })}
-              className="font-medium text-ink underline underline-offset-4"
+              className="font-emphasis text-ink underline underline-offset-4"
             >
               choose a trial number
             </Link>{" "}
@@ -206,24 +250,24 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
             ))}
           </ul>
           <p className="text-meta text-ink-muted">Going back gives each its own voice again.</p>
-          {accents.length > 0 && (
-            <NoticeBox
-              tone="warn"
-              title={`No ${listed(accents)} voice is switched on for ${to}`}
-              action={
-                <Link
-                  href={`/admin/ops/engine/${preview.to}?step=voices`}
-                  className={SECONDARY_BUTTON}
-                  onClick={onLeave}
-                >
-                  Choose voices
-                </Link>
-              }
-            >
-              <p className="mt-1">Those agents will speak with another language&apos;s accent.</p>
-            </NoticeBox>
-          )}
         </section>
+      )}
+      {accents.length > 0 && (
+        <NoticeBox
+          tone="warn"
+          title={`No ${listed(accents)} voice is switched on for ${to}`}
+          action={
+            <Link
+              href={`/admin/ops/engine/${preview.to}?step=voices`}
+              className={SECONDARY_BUTTON}
+              onClick={onLeave}
+            >
+              Choose voices
+            </Link>
+          }
+        >
+          <p className="mt-1">Those agents will speak with another language&apos;s accent.</p>
+        </NoticeBox>
       )}
       {folded && !all && (
         <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>

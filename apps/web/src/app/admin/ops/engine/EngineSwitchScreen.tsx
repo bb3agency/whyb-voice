@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Checklist } from "@/components/console/checklist";
 import { PageTop } from "@/components/console/pageTop";
@@ -27,7 +27,7 @@ import {
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
-import { SwitchDrawer } from "./SwitchDrawer";
+import { SwitchDrawer, without } from "./SwitchDrawer";
 import { SwitchProgress } from "./SwitchProgress";
 
 /**
@@ -62,6 +62,15 @@ export function EngineSwitchScreen() {
 
 function Board({ state }: { state: EngineSwitch }) {
   const [choosing, setChoosing] = useState<SwitchEngine | null>(null);
+  // The button that opened the drawer goes with the switch it started, so the reader is put on
+  // the switch itself: its heading says which way and how far.
+  const progress = useRef<HTMLHeadingElement>(null);
+  const [switched, setSwitched] = useState(false);
+  useEffect(() => {
+    if (!switched || choosing !== null || !progress.current) return;
+    progress.current.focus();
+    setSwitched(false);
+  }, [switched, choosing, state.run]);
   const inUse = state.engines.find((engine) => engine.selected);
   const others = state.engines.filter((engine) => !engine.selected);
   const open = state.run?.status === "running" || state.run?.status === "paused";
@@ -85,13 +94,20 @@ function Board({ state }: { state: EngineSwitch }) {
         }
       >
         {inUse && (
-          <InUse engine={inUse} ready={ready} moving={open} onSwitch={setChoosing} />
+          <InUse
+            engine={inUse}
+            ready={ready}
+            moving={open}
+            paused={state.run?.status === "paused"}
+            onSwitch={setChoosing}
+          />
         )}
 
         {state.run && (
           <Panel>
             <SwitchProgress
               run={state.run}
+              heading={progress}
               goBack={others.find((engine) => engine.engine === state.run?.from_engine) ?? null}
               onGoBack={setChoosing}
             />
@@ -101,7 +117,13 @@ function Board({ state }: { state: EngineSwitch }) {
         {inUse && <NumbersToReplace inUse={inUse} />}
       </PageColumns>
 
-      {choosing && <SwitchDrawer engine={choosing} onClose={() => setChoosing(null)} />}
+      {choosing && (
+        <SwitchDrawer
+          engine={choosing}
+          onClose={() => setChoosing(null)}
+          onSwitched={() => setSwitched(true)}
+        />
+      )}
     </>
   );
 }
@@ -111,6 +133,7 @@ function InUse({
   engine,
   ready,
   moving,
+  paused,
   onSwitch,
 }: {
   engine: SwitchEngine;
@@ -118,6 +141,8 @@ function InUse({
   ready: SwitchEngine | undefined;
   /** A switch is under way, so another one is not offered here. */
   moving: boolean;
+  /** The switch under way is paused, and its Resume is then the page's main button. */
+  paused: boolean;
   onSwitch: (engine: SwitchEngine) => void;
 }) {
   const next = engine.checks.find((check) => !check.ok && !check.optional);
@@ -175,8 +200,8 @@ function InUse({
               action: (
                 <Link
                   href={step(check.code)}
-                  // One filled button a page: while it is down, that is the switch above.
-                  className={check === next && !engine.held ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM}
+                  // One filled button a page: while it is down, that is the switch above, and while a switch is paused, its Resume.
+                  className={check === next && !engine.held && !paused ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM}
                   aria-label={`${check.ok ? "Open" : "Set up"}: ${check.label}`}
                 >
                   {check.ok ? "Open" : "Set up"}
@@ -213,7 +238,7 @@ function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
             ? ""
             : left.data.without === left.data.clients
               ? ", and nobody has another yet"
-              : `, and ${left.data.without} of them have no other yet`}
+              : `, and ${without(left.data.without, "no other yet")}`}
           .
         </p>
         <Link href="/admin/new-numbers" className={SECONDARY_BUTTON}>
@@ -265,17 +290,16 @@ function EngineRow({
             type="button"
             className={SECONDARY_BUTTON}
             onClick={onChoose}
-            aria-label={`Switch to this: ${engine.label}`}
           >
-            Switch to this
+            Switch to {engineInSentence(engine.label)}
           </button>
         )}
         <Link
           href={`/admin/ops/engine/${engine.engine}`}
           className={engine.ready ? TEXT_ACTION : SECONDARY_BUTTON}
-          aria-label={`${engine.ready ? "Open" : "Set up"} ${engine.label}`}
+          aria-label={engine.ready ? `Its settings: ${engine.label}` : `Set up ${engine.label}`}
         >
-          {engine.ready ? "Open" : "Set up"}
+          {engine.ready ? "Its settings" : "Set up"}
         </Link>
       </div>
     </li>

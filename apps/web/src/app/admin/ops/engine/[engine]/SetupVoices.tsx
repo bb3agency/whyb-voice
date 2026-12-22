@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
+import { sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
@@ -44,6 +46,9 @@ export function SetupVoices({ engine }: { engine: EngineName }) {
       ) : (
         <VoicesByLanguage engine={engine} voices={query.data} />
       )}
+      {refresh.error !== null && (
+        <ProblemNotice error={refresh.error} what="The list was not read" />
+      )}
       <ActionButton
         variant={empty ? "primary-sm" : "secondary-sm"}
         status={feedback.status}
@@ -53,7 +58,6 @@ export function SetupVoices({ engine }: { engine: EngineName }) {
       >
         {empty ? "Get its voices" : "Read the list again"}
       </ActionButton>
-      {refresh.error !== null && <ProblemNotice error={refresh.error} />}
     </div>
   );
 }
@@ -61,6 +65,9 @@ export function SetupVoices({ engine }: { engine: EngineName }) {
 function speaks(voice: SetupVoice, language: string): boolean {
   return voice.language === null || voice.language === language;
 }
+
+/** Voices shown for a language before "Show all". */
+const FIRST_SHOWN = 8;
 
 function VoicesByLanguage({ engine, voices }: { engine: EngineName; voices: Voices }) {
   const onOffer = (tag: string) =>
@@ -70,8 +77,7 @@ function VoicesByLanguage({ engine, voices }: { engine: EngineName; voices: Voic
     () =>
       (voices.languages.find(({ tag }) => onOffer(tag) === 0) ?? voices.languages[0])?.tag ?? "",
   );
-  const offer = useOfferSetupVoice(engine);
-  useActionFeedback(offer, { errorTitle: "The voice was not changed" });
+  const [all, setAll] = useState(false);
   // One that speaks every language comes after the ones recorded for this language.
   const shown = voices.voices
     .filter((voice) => speaks(voice, language))
@@ -84,7 +90,10 @@ function VoicesByLanguage({ engine, voices }: { engine: EngineName; voices: Voic
         <select
           className={FIELD}
           value={language}
-          onChange={(event) => setLanguage(event.target.value)}
+          onChange={(event) => {
+            setLanguage(event.target.value);
+            setAll(false);
+          }}
         >
           {voices.languages.map(({ tag, name: label }) => {
             const on = onOffer(tag);
@@ -103,40 +112,67 @@ function VoicesByLanguage({ engine, voices }: { engine: EngineName; voices: Voic
           <p className="text-meta text-ink-muted">
             {formatCountOf(shown.length, "voice")}. Clients choose from the ones switched on.
           </p>
-          <ul
-            aria-label={`${name} voices`}
-            className={`divide-y divide-line border-y border-line max-h-96 overflow-x-hidden overflow-y-auto overscroll-contain`}
-          >
-            {shown.map((voice) => {
-              const saving = offer.isPending && offer.variables.voiceId === voice.voice_id;
-              const about = [voice.gender, voice.language === null ? "speaks every language" : null]
-                .filter(Boolean)
-                .join(", ");
-              return (
-                <li key={voice.voice_id} className="flex items-center gap-3 px-1 py-2.5">
-                  <ToggleSwitch
-                    className="min-w-0 flex-1"
-                    label={voice.label}
-                    hint={about || undefined}
-                    checked={saving ? offer.variables.offered : voice.offered}
-                    disabled={offer.isPending}
-                    onChange={(offered) => offer.mutate({ voiceId: voice.voice_id, offered })}
-                  />
-                  {voices.samples && (
-                    <VoicePreviewButton
-                      compact
-                      session={adminSession()}
-                      path={`${setupPath(engine, "voices/sample")}?language=${language}`}
-                      voiceId={voice.voice_id}
-                      label={voice.label}
-                    />
-                  )}
-                </li>
-              );
-            })}
+          <ul aria-label={`${name} voices`} className="divide-y divide-line border-y border-line">
+            {(all ? shown : shown.slice(0, FIRST_SHOWN)).map((voice) => (
+              <VoiceRow
+                key={voice.voice_id}
+                engine={engine}
+                voice={voice}
+                sample={voices.samples ? `${setupPath(engine, "voices/sample")}?language=${language}` : null}
+              />
+            ))}
           </ul>
+          {!all && shown.length > FIRST_SHOWN && (
+            <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
+              Show all {formatCount(shown.length)}
+            </button>
+          )}
         </>
       )}
     </div>
+  );
+}
+
+/** One voice with its own save, so switching one greys and answers on that row alone. */
+function VoiceRow({
+  engine,
+  voice,
+  sample,
+}: {
+  engine: EngineName;
+  voice: SetupVoice;
+  /** Where its sample is read, or null when this engine has none. */
+  sample: string | null;
+}) {
+  const offer = useOfferSetupVoice(engine);
+  const feedback = useActionFeedback(offer, { errorDisplay: "inline" });
+  const about = [voice.gender, voice.language === null ? "speaks every language" : null]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <li className="space-y-2 py-2.5">
+      <div className="flex items-center gap-3">
+        <ToggleSwitch
+          className="min-w-0 flex-1"
+          label={voice.label}
+          hint={about ? sentenceCase(about) : undefined}
+          checked={offer.isPending ? offer.variables.offered : voice.offered}
+          status={feedback.status}
+          onChange={(offered) => offer.mutate({ voiceId: voice.voice_id, offered })}
+        />
+        {sample !== null && (
+          <VoicePreviewButton
+            compact
+            session={adminSession()}
+            path={sample}
+            voiceId={voice.voice_id}
+            label={voice.label}
+          />
+        )}
+      </div>
+      {offer.error !== null && (
+        <ProblemNotice error={offer.error} what="The voice was not changed" />
+      )}
+    </li>
   );
 }
