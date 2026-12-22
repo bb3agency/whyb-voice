@@ -104,7 +104,17 @@ function sourceCells(row: SpeedSource, added: string | null): string[] {
  * read, so it asks the server nothing more; nothing is said until a lead has been called.
  */
 export function SpeedSentence({ session }: { session: Session }) {
-  const total = useSpeedToLead(session, "7d").data?.total;
+  const speed = useSpeedToLead(session, "7d");
+  const total = speed.data?.total;
+  // The sentence's room while it is read: a second line arriving moves the whole page.
+  if (speed.isLoading) {
+    return (
+      <span aria-hidden className="invisible">
+        {" "}
+        Half your new leads were called within 2 min in the last 7 days.
+      </span>
+    );
+  }
   if (!total || total.median_s === null) return null;
   return (
     <>
@@ -167,7 +177,9 @@ export function SpeedToLead({
       {speed.error && !data ? (
         <ProblemNotice what={SPEED_COPY.error} error={speed.error} onRetry={() => void speed.refetch()} />
       ) : !data ? (
-        <Skeleton rows={2} label={SPEED_COPY.loading} />
+        <div className="max-sm:min-h-228">
+          <Skeleton rows={10} label={SPEED_COPY.loading} />
+        </div>
       ) : data.total.leads === 0 ? (
         <EmptyState message={SPEED_COPY.empty} />
       ) : (

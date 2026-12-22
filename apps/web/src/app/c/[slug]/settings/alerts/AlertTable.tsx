@@ -57,7 +57,9 @@ export function AlertTable() {
       {prefs.error != null ? (
         <ProblemNotice error={prefs.error} what="Your alerts" onRetry={() => void prefs.refetch()} />
       ) : !prefs.data ? (
-        <Skeleton rows={14} label="Loading your alerts" />
+        <div className="max-sm:min-h-170">
+          <Skeleton rows={14} label="Loading your alerts" />
+        </div>
       ) : (
         <AlertForm key={JSON.stringify(prefs.data)} prefs={prefs.data} />
       )}

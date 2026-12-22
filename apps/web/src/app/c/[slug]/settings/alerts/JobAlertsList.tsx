@@ -46,7 +46,7 @@ export function JobAlertsList() {
           }}
         />
       ) : !campaigns.data || !lines.data ? (
-        <Skeleton rows={3} label="Loading campaigns and lines" />
+        <Skeleton rows={10} label="Loading campaigns and lines" />
       ) : jobs.length === 0 ? (
         <p className="text-body text-ink-muted">No campaigns or lines yet.</p>
       ) : (

@@ -30,6 +30,8 @@ import {
 } from "@/lib/api/leadCalling";
 import { useClientSession } from "@/lib/api/session";
 
+import { AfterNotices, answered } from "../_ui/afterNotices";
+
 import { AddSourceDrawer } from "./AddSourceDrawer";
 import { FieldsDrawer } from "./FieldsDrawer";
 import { CallingPlan } from "./CallingPlan";
@@ -212,51 +214,53 @@ export function LeadSourcesScreen() {
       {/* What needs a decision, then the proof that leads are called at once, then the
           sources, then the settings folded into rows: the five-part plan used to fill a
           phone screen before any source showed. */}
-      <HeldLeads
-        held={held}
-        holding={plan.data?.after_hours === "hold"}
-        canWrite={write.allowed}
-        statusOf={(id, action) => {
-          const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
-          return mutation.variables === id ? feedback.status : "idle";
-        }}
-        failure={
-          heldError == null
-            ? null
-            : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
-        }
-        onRelease={releaseFeedback.run}
-        onDrop={dropFeedback.run}
-      />
+      <AfterNotices ready={answered(held) && answered(plan)} label="Loading your lead sources">
+        <HeldLeads
+          held={held}
+          holding={plan.data?.after_hours === "hold"}
+          canWrite={write.allowed}
+          statusOf={(id, action) => {
+            const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
+            return mutation.variables === id ? feedback.status : "idle";
+          }}
+          failure={
+            heldError == null
+              ? null
+              : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
+          }
+          onRelease={releaseFeedback.run}
+          onDrop={dropFeedback.run}
+        />
 
-      {readsCalls ? <SpeedToLead session={session} added={added} /> : null}
+        {readsCalls ? <SpeedToLead session={session} added={added} /> : null}
 
-      <Section panel title="Where leads come from">
-          <SourcesList
-            sources={sources}
-            activity={activity.data}
-            canWrite={write.allowed}
-            switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
-            onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
-            onTest={openTest}
-            onRotate={setRotating}
-            onFields={setEditingFields}
-            onMeta={(item) => openMeta(item.id)}
-            onAdd={write.allowed ? () => setAdding(true) : undefined}
-          />
-      </Section>
+        <Section panel title="Where leads come from">
+            <SourcesList
+              sources={sources}
+              activity={activity.data}
+              canWrite={write.allowed}
+              switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
+              onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
+              onTest={openTest}
+              onRotate={setRotating}
+              onFields={setEditingFields}
+              onMeta={(item) => openMeta(item.id)}
+              onAdd={write.allowed ? () => setAdding(true) : undefined}
+            />
+        </Section>
 
-      <CallingPlan
-        plan={plan}
-        canWrite={write.allowed}
-        refusal={write.reason}
-        saveStatus={savePlanFeedback.status}
-        saveError={savePlan.error}
-        savedAgents={savePlan.data?.agents_updated ?? null}
-        onSave={(next) => savePlanFeedback.run(next)}
-      />
+        <CallingPlan
+          plan={plan}
+          canWrite={write.allowed}
+          refusal={write.reason}
+          saveStatus={savePlanFeedback.status}
+          saveError={savePlan.error}
+          savedAgents={savePlan.data?.agents_updated ?? null}
+          onSave={(next) => savePlanFeedback.run(next)}
+        />
 
-      <DeliveryLog activity={activity} added={added} />
+        <DeliveryLog activity={activity} added={added} />
+      </AfterNotices>
 
       <AddSourceDrawer
         open={adding}

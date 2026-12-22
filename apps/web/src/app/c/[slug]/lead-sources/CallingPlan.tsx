@@ -186,7 +186,7 @@ export function CallingPlan({
   if (plan.isLoading || (!draft && !plan.error)) {
     return (
       <Section panel title="How new leads are called">
-        <Skeleton rows={6} />
+        <Skeleton rows={8} />
       </Section>
     );
   }

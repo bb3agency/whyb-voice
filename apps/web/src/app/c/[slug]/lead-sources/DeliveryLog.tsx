@@ -133,7 +133,9 @@ export function DeliveryLog({
       }
     >
       {activity.isLoading ? (
-        <Skeleton rows={3} />
+        <div className="max-sm:min-h-146">
+          <Skeleton rows={6} />
+        </div>
       ) : !deliveries ? (
         <ProblemNotice
           what="Your recent deliveries did not load."

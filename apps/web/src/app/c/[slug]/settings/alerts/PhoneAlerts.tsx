@@ -40,7 +40,7 @@ export function PhoneAlerts() {
       {status.error != null ? (
         <ProblemNotice error={status.error} what="Phone alerts" onRetry={() => void status.refetch()} />
       ) : !status.data ? (
-        <Skeleton rows={2} label="Loading your phone alerts" />
+        <Skeleton rows={1} label="Loading your phone alerts" />
       ) : (
         <PhoneAlertRows status={status.data} />
       )}

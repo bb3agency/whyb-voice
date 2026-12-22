@@ -51,7 +51,7 @@ export function TeamList({ canWrite, reason }: { canWrite: boolean; reason: stri
   if (contacts.isLoading) {
     return (
       <li className="py-4">
-        <Skeleton rows={2} label="Checking your team" />
+        <Skeleton rows={10} label="Checking your team" />
       </li>
     );
   }

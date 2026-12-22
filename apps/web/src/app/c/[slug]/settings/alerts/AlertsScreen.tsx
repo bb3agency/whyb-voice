@@ -32,10 +32,12 @@ import { addMobileNumberPath } from "@/lib/authn/mobileNumber";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { useClientRealm } from "@/lib/api/session";
 import { useTeamContacts } from "@/lib/api/teamAlerts";
+import { useEmailHealth } from "@/lib/api/emailHealth";
 import { useMyAlertOptIn, useRecordMyAlertOptIn } from "@/lib/api/whatsappAlerts";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
+import { AfterNotices, answered } from "../../_ui/afterNotices";
 import { GrantControl, WithdrawControl } from "./consentControls";
 
 /** The read's refusal while the signed-in person's login holds no mobile number
@@ -88,6 +90,7 @@ export function AlertsScreen() {
   const current = state.data;
   // The read `TeamList` makes, from the cache.
   const contacts = useTeamContacts(session);
+  const health = useEmailHealth(session);
   const team = contacts.data?.contacts.filter((contact) => contact.verified).length;
 
   /*
@@ -157,126 +160,128 @@ export function AlertsScreen() {
 
       <EmailBouncing canWrite={write.allowed} reason={write.reason} />
 
-      <PageColumns
-        mixed
-        side={
-          <>
-            <InOrder place={1}>
-              <Section
-                panel
-                title={heading}
-                description={`Each person once per ${words.hotLead}, within two minutes.`}
-                info={
-                  <p>
-                    You get the caller&apos;s name and a link. Your team gets their full number too,
-                    so they can call back.
-                  </p>
-                }
-              >
-                <ul className="divide-y divide-line">
-                  <li className="space-y-3 pb-4">
-                    <div>
-                      <p className="text-body font-semibold text-ink">You</p>
-                      <p className="text-meta text-ink-muted">Email to your account email · Always on</p>
-                    </div>
-                    {needsANumber(state.error) ? (
-                      // A state, not a fault: the read refuses while the owner's login has no mobile
-                      // number. The number is added on Your account (D-976), so say "off" and give
-                      // that one way forward.
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex items-center gap-2 text-body text-ink">
-                          <ServiceLogo service="whatsapp" className="h-5 w-5" />
-                          <span>WhatsApp</span> <StatusPill>Off · needs your mobile number</StatusPill>
-                        </p>
-                        <Link className={SECONDARY_BUTTON_SM} href={href(addMobileNumberPath(session.orgSlug))}>
-                          Add your mobile number
-                        </Link>
+      <AfterNotices ready={answered(health)} label="Loading your alerts">
+        <PageColumns
+          mixed
+          side={
+            <>
+              <InOrder place={1}>
+                <Section
+                  panel
+                  title={heading}
+                  description={`Each person once per ${words.hotLead}, within two minutes.`}
+                  info={
+                    <p>
+                      You get the caller&apos;s name and a link. Your team gets their full number too,
+                      so they can call back.
+                    </p>
+                  }
+                >
+                  <ul className="divide-y divide-line">
+                    <li className="space-y-3 pb-4">
+                      <div>
+                        <p className="text-body font-semibold text-ink">You</p>
+                        <p className="text-meta text-ink-muted">Email to your account email · Always on</p>
                       </div>
-                    ) : state.error != null ? (
-                      <ProblemNotice error={state.error} what="Your WhatsApp alerts" onRetry={() => state.refetch()} />
-                    ) : !current ? (
-                      <Skeleton rows={1} label="Checking your WhatsApp alerts" />
-                    ) : (
-                      <div className="space-y-3">
+                      {needsANumber(state.error) ? (
+                        // A state, not a fault: the read refuses while the owner's login has no mobile
+                        // number. The number is added on Your account (D-976), so say "off" and give
+                        // that one way forward.
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="flex items-center gap-2 text-body text-ink">
                             <ServiceLogo service="whatsapp" className="h-5 w-5" />
-                            <span>WhatsApp</span>{" "}
-                            <StatusPill wrap tone={current.messageable ? "ok" : "neutral"}>
-                              {current.messageable
-                                ? current.captured_at
-                                  ? `On since ${formatIST(current.captured_at)}`
-                                  : "On"
-                                : "Off"}
-                            </StatusPill>
+                            <span>WhatsApp</span> <StatusPill>Off · needs your mobile number</StatusPill>
                           </p>
+                          <Link className={SECONDARY_BUTTON_SM} href={href(addMobileNumberPath(session.orgSlug))}>
+                            Add your mobile number
+                          </Link>
                         </div>
-                        {!current.delivery_available && !current.messageable ? (
-                          <NoticeBox tone="warn" title="WhatsApp is not ready yet">
-                            <p>Our side, not yours. Email still works.</p>
-                          </NoticeBox>
-                        ) : null}
-                        {current.messageable ? (
-                          <WithdrawControl
-                            allowed={write.allowed}
-                            status={feedbackFor("withdrawn")}
-                            onWithdraw={() =>
-                              record.mutate({
-                                status: "withdrawn",
-                                noticeVersion: current.current_notice_version,
-                              })
-                            }
-                          />
-                        ) : (
-                          // The agreement is the server's own sentence and a button that means it,
-                          // never a switch that records consent without the notice on screen.
-                          <GrantControl
-                            notice={current.current_notice_text}
-                            allowed={write.allowed && current.delivery_available}
-                            reason={current.delivery_available ? null : "Opens once WhatsApp is ready."}
-                            status={feedbackFor("granted")}
-                            onGrant={() =>
-                              record.mutate({
-                                status: "granted",
-                                noticeVersion: current.current_notice_version,
-                              })
-                            }
-                          />
-                        )}
-                        {record.error != null && <ProblemNotice error={record.error} />}
-                      </div>
-                    )}
-                  </li>
-                  <TeamList canWrite={write.allowed} reason={write.reason} />
-                </ul>
-                <p className="mt-4 flex flex-wrap items-center gap-x-3 border-t border-line pt-2 text-meta text-ink-muted">
-                  <span>Each agent sets what counts.</span>
-                  <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION_SM}>
-                    Open agents
-                  </Link>
-                </p>
-              </Section>
-            </InOrder>
-            <InOrder place={4}>
-              <DailySummary />
-            </InOrder>
-            {/* One column is a phone's width, where the phone's own panel comes first. */}
-            <InOrder place={6}>
-              <DesktopAlerts />
-            </InOrder>
-            <InOrder place={5}>
-              <PhoneAlerts />
-            </InOrder>
-          </>
-        }
-      >
-        <InOrder place={2}>
-          <AlertTable />
-        </InOrder>
-        <InOrder place={3}>
-          <JobAlertsList />
-        </InOrder>
-      </PageColumns>
+                      ) : state.error != null ? (
+                        <ProblemNotice error={state.error} what="Your WhatsApp alerts" onRetry={() => state.refetch()} />
+                      ) : !current ? (
+                        <Skeleton rows={1} label="Checking your WhatsApp alerts" />
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex items-center gap-2 text-body text-ink">
+                              <ServiceLogo service="whatsapp" className="h-5 w-5" />
+                              <span>WhatsApp</span>{" "}
+                              <StatusPill wrap tone={current.messageable ? "ok" : "neutral"}>
+                                {current.messageable
+                                  ? current.captured_at
+                                    ? `On since ${formatIST(current.captured_at)}`
+                                    : "On"
+                                  : "Off"}
+                              </StatusPill>
+                            </p>
+                          </div>
+                          {!current.delivery_available && !current.messageable ? (
+                            <NoticeBox tone="warn" title="WhatsApp is not ready yet">
+                              <p>Our side, not yours. Email still works.</p>
+                            </NoticeBox>
+                          ) : null}
+                          {current.messageable ? (
+                            <WithdrawControl
+                              allowed={write.allowed}
+                              status={feedbackFor("withdrawn")}
+                              onWithdraw={() =>
+                                record.mutate({
+                                  status: "withdrawn",
+                                  noticeVersion: current.current_notice_version,
+                                })
+                              }
+                            />
+                          ) : (
+                            // The agreement is the server's own sentence and a button that means it,
+                            // never a switch that records consent without the notice on screen.
+                            <GrantControl
+                              notice={current.current_notice_text}
+                              allowed={write.allowed && current.delivery_available}
+                              reason={current.delivery_available ? null : "Opens once WhatsApp is ready."}
+                              status={feedbackFor("granted")}
+                              onGrant={() =>
+                                record.mutate({
+                                  status: "granted",
+                                  noticeVersion: current.current_notice_version,
+                                })
+                              }
+                            />
+                          )}
+                          {record.error != null && <ProblemNotice error={record.error} />}
+                        </div>
+                      )}
+                    </li>
+                    <TeamList canWrite={write.allowed} reason={write.reason} />
+                  </ul>
+                  <p className="mt-4 flex flex-wrap items-center gap-x-3 border-t border-line pt-2 text-meta text-ink-muted">
+                    <span>Each agent sets what counts.</span>
+                    <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION_SM}>
+                      Open agents
+                    </Link>
+                  </p>
+                </Section>
+              </InOrder>
+              <InOrder place={4}>
+                <DailySummary />
+              </InOrder>
+              {/* One column is a phone's width, where the phone's own panel comes first. */}
+              <InOrder place={6}>
+                <DesktopAlerts />
+              </InOrder>
+              <InOrder place={5}>
+                <PhoneAlerts />
+              </InOrder>
+            </>
+          }
+        >
+          <InOrder place={2}>
+            <AlertTable />
+          </InOrder>
+          <InOrder place={3}>
+            <JobAlertsList />
+          </InOrder>
+        </PageColumns>
+      </AfterNotices>
     </PageStack>
   );
 }

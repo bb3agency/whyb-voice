@@ -119,7 +119,13 @@ export function SourcesList({
   /** Absent for a viewer who may not add one. */
   onAdd?: () => void;
 }) {
-  if (sources.isLoading) return <Skeleton rows={2} />;
+  if (sources.isLoading) {
+    return (
+      <div className="max-sm:min-h-247">
+        <Skeleton rows={9} />
+      </div>
+    );
+  }
   const items = sources.data?.items;
   if (!items) {
     return (

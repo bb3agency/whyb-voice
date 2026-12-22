@@ -35,7 +35,7 @@ export function GrantControl({
       <blockquote className="border-l-2 border-brand pl-4 text-body text-ink">{notice}</blockquote>
       {/* The accessible name stays "I agree…" through the write, so a screen reader never
           loses the control while it shows pending, then on or failed. */}
-      <ActionButton type="button" variant="secondary" status={status} successLabel="On" disabled={!allowed} onClick={onGrant} className="max-sm:w-full">
+      <ActionButton type="button" variant="secondary" status={status} successLabel="On" disabled={!allowed} onClick={onGrant} className="max-sm:w-full max-[22.4375rem]:[&_span]:whitespace-normal">
         <BellRing aria-hidden className="h-4 w-4 max-sm:hidden" />
         I agree, send me WhatsApp alerts
       </ActionButton>
