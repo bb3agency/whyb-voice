@@ -118,7 +118,7 @@ describe("TierComparison", () => {
 
   it("prints the server's rate string, marks the current tier and offers the other", () => {
     const onChoose = vi.fn();
-    render(<TierComparison tiers={tiers} currentId="clear" onChoose={onChoose} />);
+    render(<TierComparison title="Voices and rates" tiers={tiers} currentId="clear" onChoose={onChoose} />);
     expect(screen.getByText("₹4.5")).toBeTruthy();
     expect(screen.getByText("Your agents use this")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use Clear" })).toBeNull();
@@ -127,7 +127,7 @@ describe("TierComparison", () => {
   });
 
   it("shows the change's state on the button being chosen", () => {
-    render(<TierComparison tiers={tiers} currentId="clear" onChoose={() => {}} choosingId="studio" chooseStatus="pending" />);
+    render(<TierComparison title="Voices and rates" tiers={tiers} currentId="clear" onChoose={() => {}} choosingId="studio" chooseStatus="pending" />);
     expect(screen.getByRole("button", { name: "Use Studio" }).getAttribute("aria-busy")).toBe("true");
   });
 });

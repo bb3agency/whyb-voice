@@ -90,6 +90,7 @@ export function DonutChart({
       hideTitle={hideTitle}
       description={description}
       height={size}
+      tableButton={false}
       isEmpty={total <= 0}
       table={{ columns: [labelColumn, "Value", shareColumn], rows: parts.map((s) => [s.label, text(s), share(s.value, total)]) }}
       className={className}

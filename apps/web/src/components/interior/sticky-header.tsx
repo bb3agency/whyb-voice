@@ -155,7 +155,7 @@ export function StickyHeader({
                 transformOrigin: "left top",
               }}
             >
-              <h2 className="truncate text-[20px] font-medium leading-[1.2] tracking-[-0.03em] text-ink">
+              <h2 className="truncate text-[20px] font-semibold leading-[1.2] tracking-[-0.03em] text-ink">
                 {title}
               </h2>
               {subtitle ? (
@@ -167,7 +167,7 @@ export function StickyHeader({
             <motion.span
               aria-hidden
               style={{ opacity: smallOpacity, y: smallY }}
-              className="absolute inset-x-0 top-[3px] truncate text-[13px] font-medium leading-[1.4] text-ink"
+              className="absolute inset-x-0 top-[3px] truncate text-[13px] font-semibold leading-[1.4] text-ink"
             >
               {title}
             </motion.span>

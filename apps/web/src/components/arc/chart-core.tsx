@@ -174,6 +174,8 @@ export type ChartFrameProps = ChartStateProps & {
   isEmpty: boolean;
   /** Height of the plot, px; the loading skeleton takes the same room. */
   height: number;
+  /** False where the chart prints every figure in words of its own: the table is then only read aloud. */
+  tableButton?: boolean;
   showTableLabel?: string;
   hideTableLabel?: string;
   className?: string;
@@ -198,6 +200,7 @@ export function ChartFrame({
   error,
   empty = "Nothing to show yet.",
   loadingLabel,
+  tableButton = true,
   showTableLabel = "Show as table",
   hideTableLabel = "Hide table",
   heading,
@@ -232,10 +235,10 @@ export function ChartFrame({
             {description ? <p className="text-meta text-ink-muted">{description}</p> : null}
           </div>
         )}
-        {(heading && action) || plotState === "ready" ? (
+        {(heading && action) || (tableButton && plotState === "ready") ? (
           <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
             {heading ? action : null}
-            {plotState === "ready" ? (
+            {tableButton && plotState === "ready" ? (
               <button
                 type="button"
                 data-chart-toggle
@@ -261,7 +264,8 @@ export function ChartFrame({
           {error}
         </div>
       ) : plotState === "empty" ? (
-        <div className="grid place-items-center rounded-card border border-dashed border-line px-4 text-center text-body text-ink-muted" style={{ minHeight: height }}>
+        // As tall as its sentence: a tall empty box says no more than a short one.
+        <div className="rounded-card border border-dashed border-line px-4 py-6 text-center text-body text-ink-muted">
           {empty}
         </div>
       ) : (

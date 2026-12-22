@@ -244,7 +244,7 @@ export function StreamingText({
                 ? `Replay ${label}`
                 : "Skip to the end"
             }
-            className="inline-grid h-7 touch:h-9 place-items-center rounded-[6px] border border-line px-2.5 text-[11.5px] font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="inline-grid h-7 touch:h-9 place-items-center rounded-[6px] border border-line px-2.5 text-[11.5px] font-semibold text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <motion.span
               aria-hidden

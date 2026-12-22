@@ -106,7 +106,7 @@ export function UploadRow({
             <button
               type="button"
               onClick={() => setReading(true)}
-              className="min-w-0 break-words text-left text-body font-emphasis text-ink underline-offset-2 hover:underline touch:min-h-11"
+              className="min-w-0 break-words text-left text-body font-emphasis text-ink underline-offset-2 hover:underline touch:min-h-11 touch:py-2.5"
             >
               {shown.name}
             </button>
@@ -182,7 +182,7 @@ export function UploadRow({
                 steps={steps.steps}
                 current={steps.current}
                 // Waiting for the owner's look is not work of ours, so nothing turns.
-                hold={needsReview ? "paused" : undefined}
+                hold={needsReview ? "waiting" : undefined}
                 label={`Progress of ${shown.name}`}
               />
             </Disclosure>

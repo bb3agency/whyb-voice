@@ -37,6 +37,7 @@ import {
   type Ref,
 } from "react";
 import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
+import { FIELD_LABEL } from "@/components/ui";
 import { asciiDigits } from "@/lib/phoneNumber";
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
@@ -172,7 +173,7 @@ export function OtpInput({
 
   return (
     <div className={`w-full ${className}`}>
-      <label htmlFor={id} className="block text-sm font-emphasis text-ink">
+      <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
       <div ref={scope} className="relative mt-2 w-full max-w-[22rem]">

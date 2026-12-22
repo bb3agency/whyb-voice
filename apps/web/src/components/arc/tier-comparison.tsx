@@ -51,7 +51,6 @@ export type TierComparisonStrings = {
   current: string;
   includes: string;
   bestFor: string;
-  guidanceTitle: string;
   switched: string;
 };
 
@@ -60,7 +59,6 @@ const DEFAULT_STRINGS: TierComparisonStrings = {
   current: "Your agents use this",
   includes: "What you get",
   bestFor: "Best for",
-  guidanceTitle: "Which is right for me?",
   switched: "Switched",
 };
 
@@ -70,7 +68,6 @@ export function TierComparison({
   onChoose,
   chooseStatus,
   choosingId,
-  guidance,
   title,
   strings: overrides,
   className,
@@ -83,16 +80,14 @@ export function TierComparison({
   /** The change's state (`useActionFeedback(...).status`), shown on `choosingId`'s button. */
   chooseStatus?: FeedbackStatus;
   choosingId?: string;
-  /** "Which is right for me?" — a few plain sentences or a short list. */
-  guidance?: ReactNode;
-  title?: string;
+  title: string;
   strings?: Partial<TierComparisonStrings>;
   className?: string;
 }) {
   const strings = { ...DEFAULT_STRINGS, ...overrides };
   return (
-    <section aria-label={title ?? strings.guidanceTitle} className={clsx("space-y-4", className)}>
-      {title ? <h2 className="text-heading text-ink">{title}</h2> : null}
+    <section aria-label={title} className={clsx("space-y-4", className)}>
+      <h2 className="text-heading text-ink">{title}</h2>
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {tiers.map((tier) => {
           const current = tier.id === currentId;
@@ -164,12 +159,6 @@ export function TierComparison({
           );
         })}
       </ul>
-      {guidance ? (
-        <div className="rounded-card border border-line bg-surface-muted p-4">
-          <h3 className="text-body font-semibold text-ink">{strings.guidanceTitle}</h3>
-          <div className="mt-1 space-y-2 text-body text-ink-muted">{guidance}</div>
-        </div>
-      ) : null}
     </section>
   );
 }

@@ -39,6 +39,8 @@ export function ProgressBar({
     value === null || max <= 0 ? 0 : Math.min(1, Math.max(0, value / max));
   const percent = Math.round(fraction * 100);
   const complete = !indeterminate && fraction >= 1;
+  // "8 of 8 answered" is the figure already; "100%" beside it says it a second time.
+  const counted = !indeterminate && /\d of \d/.test(label);
 
   const measured: AriaAttributes = indeterminate
     ? {}
@@ -76,7 +78,7 @@ export function ProgressBar({
             animate={{ opacity: indeterminate ? 0 : 1 }}
             transition={reduced ? INSTANT : CROSSFADE}
           >
-            {percent}%
+            {counted ? null : `${percent}%`}
           </motion.span>
         </span>
       </div>

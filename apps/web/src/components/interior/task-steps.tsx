@@ -3,7 +3,7 @@
 // Adapted from interior.dev (github.com/ddoemonn/interior @3148000), MIT License,
 // Copyright (c) 2026 ozzy. Full notice: ./LICENSE.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 const POP = { type: "spring", stiffness: 640, damping: 22, mass: 0.7 } as const;
@@ -17,15 +17,16 @@ export type TaskStep = {
   meta?: string;
 };
 
-export type TaskStepStatus = "pending" | "active" | "done" | "error" | "paused" | "stopped";
+export type TaskStepStatus = "pending" | "active" | "done" | "error" | "paused" | "stopped" | "waiting";
 
 /**
  * A current step that is not moving and has not failed: "paused" (it will go on: a
- * campaign paused for credit) or "stopped" (it will not: a campaign stopped for good).
+ * campaign paused for credit), "stopped" (it will not: a campaign stopped for good) or "waiting"
+ * (it is the reader's turn: a document to look over).
  * Without these a held job had to be drawn as a spinner, which says it is working, or as
  * an error, which says something broke.
  */
-export type TaskStepHold = "paused" | "stopped";
+export type TaskStepHold = "paused" | "stopped" | "waiting";
 
 export type UseTaskStepsOptions = {
   steps: TaskStep[];
@@ -44,6 +45,7 @@ const STATUS_WORDS: Record<TaskStepStatus, string> = {
   error: "Failed",
   paused: "Paused",
   stopped: "Stopped",
+  waiting: "Waiting for you",
 };
 
 export function useTaskSteps({ steps, current, failed = false, hold }: UseTaskStepsOptions) {
@@ -63,7 +65,7 @@ export function useTaskSteps({ steps, current, failed = false, hold }: UseTaskSt
   }));
 
   const active = rows.find((r) => r.status === "active");
-  const held = rows.find((r) => r.status === "paused" || r.status === "stopped");
+  const held = rows.find((r) => r.status === hold);
   const sentence = failed
     ? `Failed at ${steps[Math.min(current, steps.length - 1)]?.label ?? "step"}`
     : held
@@ -112,6 +114,19 @@ const StopGlyph = (
     <rect x="2" y="2" width="12" height="12" rx="2" />
   </svg>
 );
+
+/** One dot, still: the step is the reader's. */
+const YourTurnGlyph = (
+  <svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden>
+    <circle cx="8" cy="8" r="4" />
+  </svg>
+);
+
+const HOLD_LOOK: Record<TaskStepHold, { glyph: ReactNode; tone: string }> = {
+  paused: { glyph: PauseGlyph, tone: "bg-warn-soft text-warn" },
+  stopped: { glyph: StopGlyph, tone: "bg-ink/[0.08] text-ink-muted" },
+  waiting: { glyph: YourTurnGlyph, tone: "bg-warn-soft text-warn" },
+};
 
 const Arc = ({ spin }: { spin: boolean }) => (
   <motion.svg
@@ -182,7 +197,7 @@ export function TaskSteps({
                 ? "font-emphasis text-ink"
                 : row.status === "error"
                   ? "font-emphasis text-danger"
-                  : row.status === "paused" || row.status === "stopped"
+                  : row.status === hold
                     ? "font-emphasis text-ink"
                     : md
                       ? "text-ink-muted"
@@ -220,18 +235,16 @@ export function TaskSteps({
                     >
                       {Cross}
                     </motion.span>
-                  ) : row.status === "paused" || row.status === "stopped" ? (
+                  ) : hold && row.status === hold ? (
                     <motion.span
                       key={row.status}
-                      className={`col-start-1 row-start-1 grid size-4 place-items-center rounded-[5px] ${
-                        row.status === "paused" ? "bg-warn-soft text-warn" : "bg-ink/[0.08] text-ink-muted"
-                      }`}
+                      className={`col-start-1 row-start-1 grid size-4 place-items-center rounded-[5px] ${HOLD_LOOK[hold].tone}`}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0, transition: STILL }}
                       transition={reduced ? STILL : CELL}
                     >
-                      {row.status === "paused" ? PauseGlyph : StopGlyph}
+                      {HOLD_LOOK[hold].glyph}
                     </motion.span>
                   ) : row.status === "active" ? (
                     <motion.span

@@ -137,6 +137,7 @@ export function ContentSection() {
         note="Sample rates and copy. A screen passes the server's rate strings and its own words."
       >
         <TierComparison
+          title="Voices and rates"
           currentId="clear"
           choosingId="studio"
           chooseStatus={choosing}
@@ -160,12 +161,6 @@ export function ContentSection() {
               cta: "Switch to Studio",
             },
           ]}
-          guidance={
-            <>
-              <p>Start on Clear: it suits most everyday calls.</p>
-              <p>Move to Studio when your calls are long or the voice is part of your brand.</p>
-            </>
-          }
         />
       </KitDemo>
 

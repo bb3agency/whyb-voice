@@ -190,10 +190,10 @@ export function CommandPalette({
             onKeyDown={onKeyDown}
             className="h-full min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-faint"
           />
-          <kbd className="hidden shrink-0 rounded border border-line px-1.5 font-mono text-meta text-ink-faint sm:inline">
+          <kbd className="hidden shrink-0 rounded border border-line px-1.5 font-mono text-meta text-ink-faint sm:inline touch:hidden">
             Esc
           </kbd>
-          <button type="button" aria-label="Close" onClick={onClose} className={`${QUIET_ICON_BUTTON} -mr-2 sm:hidden`}>
+          <button type="button" aria-label="Close" onClick={onClose} className={`${QUIET_ICON_BUTTON} -mr-2 sm:hidden touch:inline-flex`}>
             <X aria-hidden className="h-4 w-4" />
           </button>
         </div>

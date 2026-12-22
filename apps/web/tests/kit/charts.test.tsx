@@ -71,6 +71,12 @@ describe("LineChart", () => {
 });
 
 describe("A chart that is its own panel", () => {
+  it("offers no table where every figure is printed beside the ring, and still reads it aloud", () => {
+    render(<DonutChart title="How calls ended" segments={[{ label: "Booked", value: 3 }, { label: "Asked", value: 1 }]} />);
+    expect(screen.queryByRole("button", { name: "Show as table" })).toBeNull();
+    expect(screen.getByRole("table", { name: "How calls ended" })).toBeTruthy();
+  });
+
   it("carries its note and its switch on the heading's row, before Show as table", () => {
     render(
       <BarChart

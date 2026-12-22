@@ -250,7 +250,7 @@ export function WizardSteps({
       {showCurrentLabel && (
       <span
         aria-hidden
-        className="mb-2 grid select-none text-[13px] font-medium text-ink"
+        className="mb-2 grid select-none text-[13px] font-semibold text-ink"
       >
         {steps.map((s, i) => (
           <motion.span
@@ -277,7 +277,7 @@ export function WizardSteps({
           const tile = (
             <motion.span
               aria-hidden
-              className={`grid size-7 place-items-center rounded-md border text-[11.5px] font-medium tabular-nums transition-colors duration-150 ${
+              className={`grid size-7 place-items-center rounded-md border text-[11.5px] font-semibold tabular-nums transition-colors duration-150 ${
                 done
                   ? "border-brand-strong bg-brand-strong text-white"
                   : here
@@ -417,7 +417,7 @@ export function WizardSteps({
 
             {complete ? (
               <div className="flex h-full flex-col items-center justify-center gap-1.5">
-                <p className="text-[13px] font-medium text-ink">
+                <p className="text-[13px] font-semibold text-ink">
                   {completeLabel}
                 </p>
                 <p className="text-[12.5px] text-ink-faint">
