@@ -322,6 +322,21 @@ export function LeadsScreen() {
   const interested = stageCount("interested") ?? 0;
   const reached = stageCount("hot") ?? 0;
 
+  /** Which agent rings a person from this list, and the checks every such call passes: beside the
+      rows it qualifies, and never folded away. */
+  const dialerPicker = (
+    <DialerPicker
+      // Said once: with the list itself failed, its own notice is the one to act on.
+      unavailable={leads.error && !leads.data ? null : unavailable}
+      canCall={canCall}
+      dialers={dialers}
+      selectedAgentId={selectedAgentId}
+      onSelect={setAgentId}
+    />
+  );
+  /** The desk has no stage chips, so from `sm` up this stands where they were, not under a gap. */
+  const dialerBeside = desk && !phone;
+
   return (
     <PageStack>
       <PageTop
@@ -457,6 +472,7 @@ export function LeadsScreen() {
                   ))}
                 </select>
               </label>
+              {dialerBeside ? <div className="min-w-0 flex-1">{dialerPicker}</div> : null}
               <SegmentedControl
                 className="ml-auto shrink-0"
                 label="Show as"
@@ -526,16 +542,7 @@ export function LeadsScreen() {
               </div>
             )}
 
-            {/* Which agent rings a person from this table, and the checks every such call passes:
-              beside the rows it qualifies, and never folded away. */}
-            <DialerPicker
-              // Said once: with the list itself failed, its own notice is the one to act on.
-              unavailable={leads.error && !leads.data ? null : unavailable}
-              canCall={canCall}
-              dialers={dialers}
-              selectedAgentId={selectedAgentId}
-              onSelect={setAgentId}
-            />
+            {dialerBeside ? null : dialerPicker}
           </>
         )}
 

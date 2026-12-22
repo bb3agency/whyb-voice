@@ -31,8 +31,9 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
     {
       id: "step",
       header: "Step",
-      // Capped, so its count stands near the name it belongs to.
-      cell: (row) => <span className="block text-ink [overflow-wrap:anywhere] md:max-w-xs">{row.summary}</span>,
+      // Capped, so its count stands near the name it belongs to; with a floor, because "Then" takes
+      // all the room there is.
+      cell: (row) => <span className="block text-ink [overflow-wrap:anywhere] sm:min-w-56 md:max-w-xs">{row.summary}</span>,
     },
     {
       id: "reached",
@@ -68,21 +69,21 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
 
   return (
     <div className="space-y-5">
-      <p className="-mb-3 text-meta text-ink-muted">Last {data.days} days</p>
-      <dl className="grid grid-cols-3 gap-4">
-        <Fact label="Started">
-          <span className="tabular-nums">{formatCount(data.started)}</span>
-        </Fact>
-        <Fact label="Finished">
-          <span className="tabular-nums">{formatCount(data.finished)}</span>
-        </Fact>
-        <Fact label="Reached goal">
-          <span className={`tabular-nums `}>{formatCount(data.goal_reached)}</span>
-        </Fact>
-      </dl>
-      <div>
-        <DataTable label={`Each step, last ${data.days} days`} rows={rows} columns={columns} getRowId={(row) => row.step_id} />
+      <div className="space-y-2">
+        <p className="text-meta text-ink-muted">Last {data.days} days</p>
+        <dl className="grid grid-cols-3 gap-4">
+          <Fact label="Started">
+            <span className="tabular-nums">{formatCount(data.started)}</span>
+          </Fact>
+          <Fact label="Finished">
+            <span className="tabular-nums">{formatCount(data.finished)}</span>
+          </Fact>
+          <Fact label="Reached goal">
+            <span className="tabular-nums">{formatCount(data.goal_reached)}</span>
+          </Fact>
+        </dl>
       </div>
+      <DataTable label={`Each step, last ${data.days} days`} rows={rows} columns={columns} getRowId={(row) => row.step_id} />
     </div>
   );
 }
