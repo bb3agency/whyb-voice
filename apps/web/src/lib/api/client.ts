@@ -76,6 +76,12 @@ export class ApiProblem extends Error {
    * Read through `problemOf`, never by poking at keys here.
    */
   readonly body: Readonly<Record<string, unknown>>;
+  /**
+   * The request was a GET. Asking again changes nothing on the server, so a screen may offer
+   * it whatever `retryable` says: that flag answers for a write, where a repeat could do the
+   * thing twice.
+   */
+  wasRead = false;
 
   constructor(status: number, body: Record<string, unknown>, retryAfterSeconds?: number) {
     // `??` alone was not enough and the gap only opened in production: `??` falls
@@ -549,8 +555,9 @@ export interface RealmTransportHooks {
 }
 
 /** A non-2xx as its `ApiProblem`, telling the realm when the server says the session is gone. */
-async function refusalFrom(session: Session, response: Response): Promise<ApiProblem> {
+async function refusalFrom(session: Session, response: Response, method: Method): Promise<ApiProblem> {
   const problem = await problemFrom(response);
+  problem.wasRead = method === "GET";
   if (problem.status === 401 && problem.code === "unauthorized") session.realm?.sessionGone();
   return problem;
 }
@@ -878,7 +885,7 @@ export async function openEventStream(
     } finally {
       clearTimeout(headersTimer);
     }
-    if (!response.ok) throw await refusalFrom(session, response);
+    if (!response.ok) throw await refusalFrom(session, response, method);
     if (response.body === null) return;
 
     const reader = response.body.getReader();
@@ -1034,7 +1041,7 @@ export async function apiUpload<T>(
             void readBody(response).then((value) => resolve(value as T), reject);
             return;
           }
-          void refusalFrom(session, response).then(reject, reject);
+          void refusalFrom(session, response, "POST").then(reject, reject);
         });
         // XHR gives NO status and NO cause on a transport failure — `error` fires with an
         // empty `ProgressEvent`. `TransportProblem` classifies what it is handed, and what
@@ -1123,7 +1130,7 @@ async function sendRequest<T>(
       throw new TransportProblem(cause, { method, path, correlationId });
     }
 
-    if (!response.ok) throw await refusalFrom(session, response);
+    if (!response.ok) throw await refusalFrom(session, response, method);
     if (responseType === "blob") return (await response.blob()) as T;
     return (await readBody(response)) as T;
   }, { timeoutMs, signal });

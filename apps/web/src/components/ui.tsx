@@ -1014,11 +1014,14 @@ export function ProblemNotice({
   // and they are the most retryable failures there are, so the button must not depend
   // on it: without this, a client on a train watches a screen with no way forward
   // except reloading the page.
-  const canRetry = Boolean(onRetry) && (what !== undefined || problem === null || problem.retryable);
   // See the docstring: a reference is for a failure only WE can look into. A 4xx that
   // told the person what it needs is not one, and the id beside it only competes with the
   // instruction.
   const ours = problem !== null && REFERENCE_KINDS.has(problem.kind);
+  // A failed read of ours is offered again too, whatever `retryable` says (`ApiProblem.wasRead`).
+  const canRetry =
+    Boolean(onRetry) &&
+    (what !== undefined || problem === null || problem.retryable || (problem.wasRead && ours));
   // A RESPONSE THAT ARRIVED speaks for itself: its own headline above its own sentence.
   // Only a received problem (`status > 0`) gets the headline — the browser's own problems
   // (`status: 0`: no reply, a timeout, a local auth refusal) restate their title in their
