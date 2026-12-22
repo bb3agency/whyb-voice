@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2721 faults: 59 A (broken or unreadable), 719 B (clearly wrong), 1943 C (polish).** 25 of 21 areas are in.
+**2787 faults: 63 A (broken or unreadable), 748 B (clearly wrong), 1976 C (polish).** 26 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [30-after-save-settings](30-after-save-settings.md) | After a save: client shell, dashboard and results, client settings | 3 | 30 | 27 |
 | [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
 | [33-after-save-calls-leads](33-after-save-calls-leads.md) | After a save: Calls and Leads | 3 | 18 | 48 |
+| [36-after-save-admin-money](36-after-save-admin-money.md) | 36 After a save: admin main and admin money (second round) | 4 | 29 | 33 |
 | [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
 | # | Severity | Where | What is wrong | Status |
@@ -92,6 +93,10 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-1 | A | /callbacks, 375, several rows ticked far down, Move or Cancel them | The sheet closes, the ticks and the bar vanish, and nothing on the screen says it worked: | open |
 | 33-2 | A | /make-a-call, 375, Call now or Book the call works | The button is at the foot of a long form; the short result card takes the form's place above the screen, so the person sees only "Booked for later" an | open |
 | 33-3 | A | /follow-ups/<id>, 375, Start for leads | Opens /leads, which says "Tick the leads to start the Follow-up for.", but the phone list has no tick boxes: | open |
+| 36-1 | A | /admin/announcements, New or Change, refused (403, 409) / 1440, 375 | The refusal is drawn at the very end of the form, y=1295 of 900 and y=1482 of 812. | open |
+| 36-2 | A | /admin/announcements, New or Change, a field is wrong / 1440, 375 | Pressing Save does nothing you can see: | open |
+| 36-3 | A | T/credits, Refund, accepted / 375 | The form empties and the receipt starts at y=804 of 812. | open |
+| 36-47 | A | /admin when the server asks for two-step verification (rare) / 1440, 1 | A bare page and a dead end: | open |
 | 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | open |
 | 39-2 | A | /credits, /invoice, /spend, /usage, /setup, /setup/existing-number, /v | An old address opens an empty cream page in the old look with the wrong title ('Agents', 'Dashboard', 'Operations'), then the whole frame turns white  | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | fixed 9973f1a |
@@ -790,6 +795,35 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-19 | B | /lead-sources, Receiving switched off or on is refused, 375 | Nothing visible happens: | open |
 | 33-20 | B | /lead-sources, a source switched off | The toast says "New leads from it are turned away for now." while the row's chip says "Saved, not called". | open |
 | 33-21 | B | /lead-sources, Meta setup, Recover unread leads finds some | The button shows a tick and "Recovered" and the box a green bar when only 1 of 3 came back. | open |
+| 36-4 | B | T/credits, Give credit, done / 375 | Same as above: | open |
+| 36-5 | B | T/credits: Record, Correct, Restate, Refund, Give, Re-price, Start tri | After the save works the keyboard place is lost: | open |
+| 36-6 | B | T/credits, Record a payment, recorded / 1440, 375 | The red warning "This puts real money on Sri Clinic's wallet · There is no undo" stays above the green receipt, and "Type the bank's reference first." | open |
+| 36-7 | B | T/credits, Record a payment that was already recorded / 1440, 375 | The button shows a tick and "Recorded" while the notice beside it says "Already recorded. | open |
+| 36-8 | B | T/commercials, Agree new terms, nothing changed / 1440, 375 | A green tick "Recorded" beside "These are already the terms in effect. | open |
+| 36-9 | B | T/credits, Make a test call, call not placed / 1440, 375 | Amber "This test call was not placed" and, 20 px under it, a tick and "Done". | open |
+| 36-10 | B | T/credits receipts: Record, Correct, Restate / 1440, 375 | The receipt says the entry is "on the ledger below" while it stands in a drawer that covers the ledger; nothing is below. | open |
+| 36-11 | B | T/credits receipts: Record, Correct, Restate / 1440, 375 | Two or three raw 36-letter ids inside sentences ("Entry 0190a1b2-c3d4-…", "It opened lot 0190a1b2-…"). | open |
+| 36-12 | B | T/credits, Correct that empties the wallet / 375 | The worst news of the act, "Sri Clinic cannot place or answer calls until this wallet is topped up", comes last, under the ids: | open |
+| 36-13 | B | T/credits, Re-price a lot, done / 1440 | The receipt says "Re-priced. | open |
+| 36-14 | B | T/credits, where the receipt stands / all | Three places in one group of nine forms: | open |
+| 36-15 | B | T/credits, Make paid, done / 1440, 375 | The form stays full (reason, 500, 500) under a grey "Make paid and give ₹500.00" for good, with the red "becomes a paid account now" still above the g | open |
+| 36-16 | B | T/credits, Start trial, done / 1440, 375 | "Enter how many days this client was promised." stands under the green "On us for 14 days", as if the act had failed. | open |
+| 36-17 | B | Every refused save on these screens (403, 409) / 1440, 375 | The notice says "You may not do this. | open |
+| 36-18 | B | Refused save in a form without a footer / 375 | The refusal is inserted above the button and pushes it off the screen while it holds focus: | open |
+| 36-20 | B | /admin/new, client made / 375 | The form is replaced by the result but the page stays scrolled: | open |
+| 36-21 | B | /admin/new, client made / 1440, 375 | Focus is lost to the page body when the form goes. | open |
+| 36-23 | B | /admin/announcements, New, Cancel after typing / 1440, 375 | Cancel throws the typing away without asking; Escape, the X and the scrim do ask. | open |
+| 36-24 | B | T/commercials, Agree new terms, Escape after typing / 1440, 375 | The drawer closes at once and the typing is gone. | open |
+| 36-27 | B | T/commercials, Agree new terms, recorded / 1440, 375 | The drawer stays open, filled, with the green button live again: | open |
+| 36-28 | B | T/commercials, Record bank transfer / 1440, 375 | Real money is recorded with one word, "Done", for 2 seconds, and nothing after. | open |
+| 36-29 | B | T/commercials, Withdraw the waiver / 1440, 375 | One press starts charging the client again: | open |
+| 36-32 | B | /admin/call-complaints, Send proof, done / 1440, 375 | Said twice in two words, "Proof sent" and a button "Done"; the empty upload box and the grey button stay; focus is lost. | open |
+| 36-38 | B | /admin/new, no permission / 1440, 375 | The page is fully open: | open |
+| 36-39 | B | T/credits and T/commercials, no permission / 1440, 375 | "Record a payment", "Fix or adjust", "Start trial" and "Agree new terms" stay live and green; the refusal is inside the drawer, and in Record, Correct | open |
+| 36-48 | B | /admin/new-numbers, Documents drawer: Send to the phone company, Ask t | The drawer closes and nothing is said. | open |
+| 36-49 | B | /admin/new-numbers, Give up the old number, done / 1440, 375 | A number is given up for good and the dialog closes without one word. | open |
+| 36-53 | B | /admin/payments, Contest / 1440, 375 | Pressing Contest opens the form but focus is lost (the button is replaced), and it is lost again when the contest is sent. | open |
+| 36-55 | B | /admin/balances, a service's drawer, Escape after typing a figure / 14 | The drawer closes at once and the typed figure is gone, no question. | open |
 | 39-3 | B | Every dialog that opens with focus on its panel: campaign Delete draft | Shift+Tab as the first key leaves the dialog and lands on the page behind it. | open |
 | 39-4 | B | Add credit drawer (from Add credit and from Try again), 1440 | Tab goes amount, method, 'Details', then out of the drawer to nothing, on every round. | open |
 | 39-5 | B | T/numbers, 'Add a number' drawer, 1440 | After 8 Tabs focus leaves the drawer. | open |
@@ -2706,6 +2740,39 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-67 | C | /lead-sources, Meta setup, after Recover | "1 refused, see each row": | open |
 | 33-68 | C | /lead-sources, Meta setup, 375 | Both copy buttons drop to a line of their own under the thing they copy, 18px in from the edge; at 1440 they sit beside it | open |
 | 33-69 | C | /lead-sources, one source being switched | Every source's switch fades at once, and the one pressed goes on saying "On" with no sign of its own | open |
+| 36-19 | C | Refused save, the same jump / 1440 | Button moves 98 px down in the drawers, 116 px on New client; Send proof lands at y=894 and Revoke at y=867 of 900, half cut. | open |
+| 36-22 | C | /admin/new, refused / 375 | The refusal pushes "Try again" to y=795 of 812 and Pip's round button lies on the notice's corner. | open |
+| 36-25 | C | /admin/new, /admin/calling-numbers, /admin/qa-sampling/<id>, leaving w | No guard: | open |
+| 36-26 | C | T/commercials, Agree new terms, waiting / 1440, 375 | The button spins but still says "Record new terms"; every other form says "Recording…". | open |
+| 36-30 | C | T/commercials, Record bank transfer refused / 1440 | "Try again" is a grey button with a red ring and moves nothing, but the notice is under it, 416 px wide, beside nothing: | open |
+| 36-31 | C | One-line toast / 375 | The words sit at the top of the 66 px card, not level with the X. | open |
+| 36-33 | C | /admin/call-complaints, Show the callback address / 1440, 375 | The button goes and focus is lost; it should land on the copy button that replaces it. | open |
+| 36-34 | C | /admin/operators, Add an admin, done / 1440, 375 | "Setup link sent to …" stands on the bare tint, outside any panel, with no X; it stays until the page is left. | open |
+| 36-35 | C | /admin/operators, five acts, how success is said / 1440 | Resend, Change tier, Revoke, Stay signed in and emails use a toast; Add uses a standing notice. | open |
+| 36-36 | C | /admin/announcements, row menu, screen reader / all | The button is read as "More actions for Actions for the announcement …". | open |
+| 36-37 | C | /admin/announcements, One client, the picker's list / 1440, 375 | The list opens behind the footer: | open |
+| 36-40 | C | /admin/payments, no permission / 1440, 375 | "Run reconciliation now" is grey with the reason only in a hover title, and Accept and Contest are gone without a word. | open |
+| 36-41 | C | /admin/new-numbers, no permission / 1440 | "Put it right" and "Send its documents" stay green while every button around them is grey. | open |
+| 36-42 | C | /admin/calling-numbers, no permission / 1440, 375 | The same two-line sentence in every client's block, above a whole grey form each. | open |
+| 36-43 | C | /admin/balances, no permission / 1440, 375 | In "Warn me" the note's bar touches the word "Email" (0 px), and two notes of the same words stand on one screen. | open |
+| 36-44 | C | Idle prompt, Stay signed in / 1440, 1024, 375 | The prompt closes and focus falls to the page body, not to where the person was typing. | open |
+| 36-45 | C | T/invoice, Print / 1440, 375 | After printing, focus is left inside an invisible frame of 0 x 0. | open |
+| 36-46 | C | Offline bar with the balances bar / 375 | Two bars take 96 px and push the top bar down; "Saving waits until you reconnect." breaks over two lines. | open |
+| 36-50 | C | /admin/new-numbers, Check now / 1440, 375 | The answer is a green tick and "Has to verify its business.": | open |
+| 36-51 | C | Buttons that end on the bare word "Done" / 1440, 375 | "Done" does not say what: | open |
+| 36-52 | C | T/commercials, Waive the platform fee / 1440, 375 | Waiting: | open |
+| 36-54 | C | /admin/payments, Contest refused / 1440 | The refusal starts at y=860 of 900 and pushes "Try again" to y=958, off the screen: | open |
+| 36-56 | C | /admin/balances, saving a figure, sending a code, removing the number, | Focus is lost to the page body after each. | open |
+| 36-57 | C | /admin/balances, Remove number / 1440, 375 | One press takes your number away: | open |
+| 36-58 | C | /admin/calling-numbers, Mark filed, done / 1440, 375 | A tick for 2 seconds in a button that turns grey, then nothing; focus lost. | open |
+| 36-59 | C | Where the refusal stands, other forms / 1440, 375 | Calling numbers and Documents put it under the button (at 1440 the Documents one starts at y=873 of 900, one line visible); New client, Contest and Ba | open |
+| 36-60 | C | T/spend, Recompute the cap, done / 1440, 375 | "Recomputed. | open |
+| 36-61 | C | T/spend, Recompute refused / 1440 | "Try again" goes to y=916 of 900, off the screen, keeping focus. | open |
+| 36-62 | C | Confirm it is still you, over a refund / 1440, 375 | Behind the dialog the button says "Refunding…" with a spinner the whole time the person looks for the code, though no money has moved. | open |
+| 36-63 | C | Confirm it is still you / 1440, 375 | The dialog grows twice, 257 to 377 to 445 px, and at 1440 it is centred, so everything in it jumps up each time (top 321, 261, 227). | open |
+| 36-64 | C | Confirm it is still you, wrong code / 1440, 375 | "That code is not right" stands under the two buttons, not under the red boxes it is about. | open |
+| 36-65 | C | Confirm it is still you, checking the code / 1440, 375 | Two pictures in one button, spinner and key, and still "Confirm": | open |
+| 36-66 | C | /admin, renaming a pinned chart, saved / 375 | "Saved" is set beside the name and squeezes it to two lines, so the card's head jumps and jumps back. | open |
 | 39-26 | C | About 147 routes walked: the Wide / Mobile switch (62 pages), every sc | Tab draws the browser's own hard black line, tight against the letters, where the next control has our green ring. | open |
 | 39-27 | C | Kit and pages, focus rings | Eight ring recipes in use: | open |
 | 39-28 | C | 128 places: every table or strip that could scroll | Tab stops on an empty frame even when nothing scrolls. | open |
