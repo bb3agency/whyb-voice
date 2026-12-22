@@ -3,10 +3,7 @@
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useState } from "react";
 
-import { Receipt } from "lucide-react";
-
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -52,13 +49,13 @@ export function PlatformFeeCard({ session }: { session: Session }) {
   const fee = usePlatformFee(session);
   if (fee.isLoading || fee.error)
     return (
-      <Panel>
+      <Section panel title="Monthly platform fee">
         {fee.isLoading ? (
           <Skeleton rows={2} label="Loading the platform fee" />
         ) : (
           <ProblemNotice error={fee.error} onRetry={() => void fee.refetch()} />
         )}
-      </Panel>
+      </Section>
     );
   if (!fee.data) return null;
   if (!fee.data.enabled && fee.data.charges.length === 0) return null;
@@ -68,11 +65,11 @@ export function PlatformFeeCard({ session }: { session: Session }) {
 type PayStage =
   | { at: "idle" }
   | { at: "opening" }
-  | { at: "bank"; order: FeeOrder }
+  | { at: "bank"; chargeId: string; order: FeeOrder }
   | { at: "verifying" }
   | { at: "received"; awaited: AwaitedFee }
   /** Paid in the window, refused by our check: money may have moved, so no second try. */
-  | { at: "unverified"; chargeId: string; problem: ApiProblem }
+  | { at: "unverified"; chargeId: string; receipt: string; problem: ApiProblem }
   | { at: "failed"; problem: ApiProblem };
 
 function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
@@ -86,12 +83,17 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   const [stage, setStage] = useState<PayStage>({ at: "idle" });
   const landed = useFeeLanding(session, stage.at === "received" ? stage.awaited : null);
   const owed = oldestUnpaid(fee);
-  /* The month just paid keeps no live Pay button: until the record says paid it is a
-     second payment for one fee, and after an unverified confirmation it may be one. */
-  const justPaid =
+  /** The month whose payment is on its way but not on the record yet. */
+  const checking =
+    stage.at === "received" && !landed ? stage.awaited.chargeId : stage.at === "unverified" ? stage.chargeId : null;
+  /* The month just paid keeps no Pay button: until the record says paid it is a second payment
+     for one fee, and after an unverified confirmation it may be one. Nor does one whose bank
+     details are on screen, where it would only ask for the same details again. */
+  const answered =
     owed !== null &&
-    ((stage.at === "received" && stage.awaited.chargeId === owed.id) ||
-      (stage.at === "unverified" && stage.chargeId === owed.id));
+    (checking === owed.id ||
+      (stage.at === "received" && stage.awaited.chargeId === owed.id) ||
+      (stage.at === "bank" && stage.chargeId === owed.id));
   const amount = fee.amount_inr;
 
   /* One button covers the order, the checkout window and the confirmation; it is busy
@@ -113,7 +115,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
       onError: (error) => setStage({ at: "failed", problem: error as ApiProblem }),
       onSuccess: (data) => {
         if (data.provider_order_id === null) {
-          setStage({ at: "bank", order: data });
+          setStage({ at: "bank", chargeId, order: data });
           return;
         }
         void openRazorpayCheckout({
@@ -132,7 +134,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
                 refresh();
               },
               onError: (error) =>
-                setStage({ at: "unverified", chargeId, problem: error as ApiProblem }),
+                setStage({ at: "unverified", chargeId, receipt: data.receipt, problem: error as ApiProblem }),
             });
           },
           onDismissed: () => setStage((now) => (now.at === "opening" ? { at: "idle" } : now)),
@@ -147,43 +149,29 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   return (
     <Section panel title="Monthly platform fee">
       <div className="space-y-4">
-        {amount ? (
-          <div>
-            <p className="text-body text-ink-muted">
-              {formatPayableINR(amount)} a month · separate from credit
-            </p>
-            <Why>
-              <p>
-                It is paid separately from your calling credit. It never comes out of your
-                balance, and buying credit never pays it.
-              </p>
-            </Why>
-          </div>
-        ) : (
-          <p className="text-body text-ink-muted">Switched off. Nothing to pay.</p>
-        )}
-
         {fee.exemption === "trial" && (
           <NoticeBox tone="ok" title="Free during your trial" />
         )}
         {fee.exemption === "waiver" && (
           <NoticeBox tone="ok" title="We've waived this fee for you" />
         )}
+        {amount ? (
+          <p className="text-body text-ink-muted">
+            {formatPayableINR(amount)} a month · separate from credit
+          </p>
+        ) : (
+          <p className="text-body text-ink-muted">Switched off. Nothing to pay.</p>
+        )}
 
-        {fee.outbound_paused && (
+        {/* Once the payment is received its own notice speaks for the pause, which is about to lift. */}
+        {fee.outbound_paused && stage.at !== "received" && (
           <NoticeBox tone="stop" title="Outgoing calls are paused">
             <p>Fee unpaid. Incoming calls still answered.</p>
-            <Why>
-              <p>
-                This month&apos;s platform fee is unpaid, so your agents are not placing
-                outgoing calls. Pay the fee and calling resumes at once.
-              </p>
-            </Why>
           </NoticeBox>
         )}
 
         {owed && (
-          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
+          <div className="space-y-3 border-t border-line pt-4">
             <div className="space-y-1">
               <p className="text-meta text-ink-muted">{feeMonth(owed.period)}</p>
               <p className="text-title font-semibold">{formatPayableINR(owed.amount_inr)}</p>
@@ -192,30 +180,23 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
                   ? `Unpaid since ${formatIST(owed.grace_ends_at)}`
                   : `Pay by ${formatIST(owed.grace_ends_at)}`}
               </p>
-              {owed.status !== "overdue" && (
-                <Why>
-                  <p>
-                    Pay by then to keep outgoing calls running ({fee.grace_days}-day grace
-                    period).
-                  </p>
-                </Why>
-              )}
             </div>
-            <div className="w-full space-y-2 sm:w-auto [&>button]:w-full [&>button]:justify-center sm:[&>button]:w-auto">
+            {answered ? null : (
+              // Full width under the amount, so longer waiting words never move it.
               <ActionButton
+                className="w-full"
                 // The page's filled button is Add credit, except while this is what stops calls.
                 variant={fee.outbound_paused ? "primary" : "secondary"}
                 status={payStatus}
                 successLabel="Paid"
                 pendingLabel={stage.at === "verifying" ? "Checking the payment" : undefined}
-                disabled={!write.allowed || justPaid}
+                disabled={!write.allowed}
                 onClick={() => pay(owed.id)}
               >
-                <Receipt aria-hidden className="h-4 w-4" />
                 Pay {formatPayableINR(owed.amount_inr)}
               </ActionButton>
-              <RestrictionNote reason={write.reason} />
-            </div>
+            )}
+            <RestrictionNote reason={write.reason} />
           </div>
         )}
 
@@ -223,7 +204,9 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
           <NoticeBox tone="neutral" title="Pay by bank transfer">
             <p>
               Transfer {formatPayableINR(stage.order.amount_inr)}. Quote ref{" "}
-              <MonoValue>{stage.order.receipt}</MonoValue>.
+              <span className="whitespace-nowrap">
+                <MonoValue>{stage.order.receipt}</MonoValue>.
+              </span>
             </p>
             <Why label="How it works">
               <p>Online payment is not available yet. We record it as soon as it arrives.</p>
@@ -232,22 +215,31 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
         )}
         {stage.at === "received" && (
           <NoticeBox tone="ok" title="Payment received">
-            {landed ? <p role="status">Fee paid.</p> : <p>Shows as paid within about a minute.</p>}
+            {landed ? <p role="status">Fee paid.</p> : (
+              <p>
+                Shows as paid within about a minute.
+                {fee.outbound_paused ? " Outgoing calls start again then." : null}
+              </p>
+            )}
           </NoticeBox>
         )}
         {stage.at === "unverified" && (
-          <div className="space-y-2">
-            <ProblemNotice error={stage.problem} />
-            <NoticeBox tone="warn" title="Do not pay again">
-              <p>We couldn&rsquo;t confirm this payment here.</p>
-              <Why>
-                <p>
-                  If the money has left your account, the fee is marked paid when the payment
-                  is confirmed. Tell us if it still shows unpaid.
-                </p>
-              </Why>
-            </NoticeBox>
-          </div>
+          <NoticeBox tone="warn" role="alert" title="Do not pay again">
+            <p>{stage.problem.message}</p>
+            {stage.problem.remediation ? <p>{stage.problem.remediation}</p> : null}
+            <p>
+              Reference{" "}
+              <span className="whitespace-nowrap">
+                <MonoValue>{stage.receipt}</MonoValue>
+              </span>
+            </p>
+            <Why>
+              <p>
+                If the money has left your account, the fee is marked paid when the payment
+                is confirmed. Tell us the reference if it still shows unpaid.
+              </p>
+            </Why>
+          </NoticeBox>
         )}
         {stage.at === "failed" && <ProblemNotice error={stage.problem} />}
         {order.error != null && stage.at !== "failed" && <ProblemNotice error={order.error} />}
@@ -260,9 +252,9 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
             <caption className="sr-only">Platform fees by month</caption>
             <thead>
               <tr className="text-meta text-ink-muted">
-                <th scope="col" className="py-1 font-medium">Month</th>
-                <th scope="col" className="py-1 pr-3 text-right font-medium">Amount</th>
-                <th scope="col" className="py-1 font-medium">Status</th>
+                <th scope="col" className="py-1 font-semibold">Month</th>
+                <th scope="col" className="py-1 pr-3 text-right font-semibold">Amount</th>
+                <th scope="col" className="py-1 text-right font-semibold">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -272,16 +264,42 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
                   <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
                     {formatPayableINR(charge.amount_inr)}
                   </td>
-                  <td className="py-2">
-                    <StatusPill wrap tone={feeStatusCopy(charge.status).tone}>
-                      {feeStatusCopy(charge.status).label}
-                    </StatusPill>
+                  <td className="py-2 text-right">
+                    {checking === charge.id ? (
+                      <StatusPill tone="info">Checking</StatusPill>
+                    ) : (
+                      <StatusPill tone={feeStatusCopy(charge.status).tone}>
+                        {/* The notice above already says what an overdue fee stops. */}
+                        {charge.status === "overdue" ? "Overdue" : feeStatusCopy(charge.status).label}
+                      </StatusPill>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+
+        {amount ? (
+          <Why label="How this fee works">
+            <p>
+              It is paid separately from your calling credit. It never comes out of your
+              balance, and buying credit never pays it.
+            </p>
+            {owed && owed.status !== "overdue" ? (
+              <p>
+                Pay by the date shown to keep outgoing calls running ({fee.grace_days}-day grace
+                period).
+              </p>
+            ) : null}
+            {fee.outbound_paused ? (
+              <p>
+                This month&apos;s platform fee is unpaid, so your agents are not placing
+                outgoing calls. Pay the fee and calling resumes at once.
+              </p>
+            ) : null}
+          </Why>
+        ) : null}
       </div>
     </Section>
   );

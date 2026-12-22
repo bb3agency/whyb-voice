@@ -365,7 +365,7 @@ afterEach(() => {
 /** Choose "Other amount" in the picker, so its money field renders. */
 async function chooseOtherAmount(): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole("radio", { name: /^Other amount/ }));
-  return screen.findByLabelText("Other amount");
+  return screen.findByLabelText("Amount");
 }
 
 /** Start a ₹2,500.10 top-up from the custom amount and wait for the intent to land. */
@@ -531,14 +531,7 @@ describe("the top-up panel", () => {
     // prints the amount TWICE — once as the headline and once inside the transfer
     // instruction — so `toContain` was satisfied by either of them and a float in the
     // other went unnoticed. A sabotage of the headline alone proved that. Both, or neither.
-    // THREE now, not two, and the third is the point of the change that added it: the
-    // panel prints the amount as the headline, again inside the transfer instruction, and
-    // again in the sentence saying which rates this amount buys at BEFORE the button. A
-    // float anywhere on that path would drop the last paisa in one of the three, so the
-    // count is asserted rather than mere presence — `toContain` is answered by any one of
-    // them and a sabotage of the other two goes unnoticed. The rates line no longer repeats the
-    // amount (it names the rates only), and the "You pay" line beside the button says it: three.
-    expectTextCount(container, "₹2,500.10", 3);
+    expectTextCount(container, "₹2,500.10", 2);
     // The two shapes a `Number()` leaves behind: the dropped trailing paisa, and the
     // ungrouped digits.
     expect(container.textContent).not.toMatch(/2,?500\.1(?!0)/);
@@ -1093,7 +1086,7 @@ describe("the payment window", () => {
     ).toHaveLength(1);
   });
 
-  it("withdraws the order when the amount typed changes, so the old figure cannot be paid", async () => {
+  it("withdraws the order when the amount is changed, so the old figure cannot be paid", async () => {
     const opened = stubRazorpay();
     await renderBillingHub(routes({ [INTENT]: ORDER_INTENT }), "Credits");
     await payCustomAmount();
@@ -1103,8 +1096,11 @@ describe("the payment window", () => {
     });
     await screen.findByRole("button", { name: "Pay ₹2,500.10 now" });
 
-    fireEvent.change(screen.getByLabelText("Other amount"), { target: { value: "5000" } });
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^Pay .* now$/ })).toBeNull());
+    // The order takes the packs' place; going back drops it, with the amount still typed.
+    fireEvent.click(screen.getByRole("button", { name: "Change amount" }));
+    expect(screen.queryByRole("button", { name: /^Pay .* now$/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "5000" } });
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("reports a failed payment in our words, never the provider's string", async () => {
@@ -1176,7 +1172,11 @@ describe("the payment window", () => {
       opened[0].options.handler(CHECKOUT_RESPONSE);
     });
 
-    await screen.findByText("We could not confirm this payment was genuine.");
+    // One notice, with the focus, and nothing under it that says the opposite about the money.
+    expect(await screen.findAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByText("We could not confirm this payment was genuine.")).toBeTruthy();
+    expect(container.textContent).not.toContain("nothing charged yet");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("Do not pay again"));
     // The server owns this wording; a paraphrase would be a second implementation of it.
     expect(container.textContent).toContain(
       "Do not retry the payment. Contact us if it was debited.",
@@ -1188,8 +1188,69 @@ describe("the payment window", () => {
     // Nothing that reads as a completed payment.
     expect(screen.queryByText("Payment approved")).toBeNull();
     expect(container.textContent).not.toContain("— paid.");
-    // The money may have moved, so no second order may start from the pinned button.
-    expect(screen.getByRole("button", { name: "Continue" }).matches(":disabled")).toBe(true);
+    // The money may have moved, so no payment can be started from here.
+    expect(screen.queryByRole("button", { name: /^(Continue|Pay|Try again|Add more|Change amount)/ })).toBeNull();
+
+    // Closed and opened again, the warning and the reference are still there.
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Do not pay again")).toBeNull());
+    fireEvent.click(screen.getAllByRole("button", { name: "Add credit" })[0]!);
+    expect(await screen.findByText("Do not pay again")).toBeTruthy();
+    expect(screen.getByText(ORDER_INTENT.receipt)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+
+  it("lists the payment on the page once the window has answered, even when the check is refused", async () => {
+    const opened = stubRazorpay();
+    let reads = 0;
+    await renderBillingHub(
+      routes({
+        [INTENT]: ORDER_INTENT,
+        [ATTEMPTS]: () => {
+          reads += 1;
+          return [];
+        },
+        [CALLBACK]: problem(503, { title: "Service unavailable", detail: "Try again in a moment." }),
+      }),
+      "Credits",
+    );
+    await payCustomAmount();
+    await waitFor(() => expect(opened).toHaveLength(1));
+    const before = reads;
+    await act(async () => {
+      opened[0].options.handler(CHECKOUT_RESPONSE);
+    });
+    await screen.findByText("Do not pay again");
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+  });
+
+  it("ends a paid top-up with Done, and starts another only when asked", async () => {
+    const opened = stubRazorpay();
+    await renderBillingHub(
+      routes({
+        [INTENT]: ORDER_INTENT,
+        [CALLBACK]: {
+          verified: true,
+          payment_id: CHECKOUT_RESPONSE.razorpay_payment_id,
+          order_id: CHECKOUT_RESPONSE.razorpay_order_id,
+          credit_pending: true,
+        },
+      }),
+      "Credits",
+    );
+    await payCustomAmount();
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => {
+      opened[0].options.handler(CHECKOUT_RESPONSE);
+      // The window reports a close after every payment too.
+      opened[0].options.modal.ondismiss();
+    });
+    await screen.findByText("Payment approved");
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add more" }));
+    expect(await screen.findByText("Choose an amount")).toBeTruthy();
+    expect(screen.queryByText("Payment approved")).toBeNull();
   });
 
   it("says so when the provider's script will not load, and offers a way through", async () => {

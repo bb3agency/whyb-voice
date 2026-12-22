@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { PaymentsScreen } from "@/app/admin/payments/PaymentsScreen";
 import { AutoRechargePanel } from "@/app/c/[slug]/billing/AutoRechargePanel";
@@ -173,7 +174,7 @@ describe("auto-recharge card", () => {
       ],
     });
     expect(await screen.findByText(/Resume it there/)).toBeTruthy();
-    expect(screen.getByText(/Auto top-up is off/)).toBeTruthy();
+    expect(screen.getByText("The automatic payment approval was paused in your UPI app.")).toBeTruthy();
     expect(screen.getByText(/Did not go through/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Withdraw approval" })).toBeTruthy();
   });
@@ -261,6 +262,54 @@ describe("auto top-up keeps what the owner typed", () => {
     const put = calls.find((call) => call.method === "PUT");
     expect(JSON.parse(put?.body ?? "{}").amount_inr).toBe("3000.00");
   });
+
+  it("never says nothing was set up once an approval was sent, and offers no second one", async () => {
+    // The payment window reports a close after a payment too. "Nothing was set up" over an
+    // approval the bank already holds sends the owner to approve a second one.
+    const opened: { handler: Handler; modal: { ondismiss: () => void } }[] = [];
+    function FakeCheckout(options: { handler: Handler; modal: { ondismiss: () => void } }) {
+      opened.push(options);
+      return { open: () => undefined, on: () => undefined };
+    }
+    window.Razorpay = FakeCheckout as unknown as typeof window.Razorpay;
+    let status = "none";
+    await renderClientPage(
+      <ToastProvider>
+        <Panel />
+      </ToastProvider>,
+      {
+        "/v1/me": ME,
+        "/v1/billing/auto-recharge": () => ({ ...SETTINGS, mandate_status: status }),
+        "/v1/billing/auto-recharge/charges?limit=20": [],
+        ...NO_TERM,
+        "POST /v1/billing/auto-recharge/mandate": {
+          key_id: "rzp_test_ONLYFORTESTS",
+          order_id: "order_MANDATETEST1",
+          customer_id: "cust_TEST1",
+          amount_paise: 0,
+          notes: {},
+        },
+        "POST /v1/billing/auto-recharge/mandate/confirm": () => {
+          status = "pending";
+          return { ...SETTINGS, mandate_status: status };
+        },
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Approve a payment method/ }));
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => {
+      opened[0]!.handler({
+        razorpay_order_id: "order_MANDATETEST1",
+        razorpay_payment_id: "pay_MANDATETEST1",
+        razorpay_signature: "s1gnature",
+      });
+      opened[0]!.modal.ondismiss();
+    });
+    expect(await screen.findByText("Sent to your bank or UPI app")).toBeTruthy();
+    expect(screen.queryByText(/Nothing was set up/)).toBeNull();
+    expect(screen.queryByText("Payment method approved")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve a payment method/ })).toBeNull();
+  });
 });
 
 describe("payments page", () => {
@@ -307,7 +356,11 @@ describe("payments page", () => {
       ],
     });
     expect(await screen.findByText(/belongs to test mode, not live/)).toBeTruthy();
-    expect(await screen.findByText(/Sri Clinic · ₹390/)).toBeTruthy();
+    const row = within(await screen.findByRole("list", { name: "Disputes" })).getByRole("listitem");
+    // The amount stands on its own, not joined to the name.
+    expect(within(row).getByText("Sri Clinic")).toBeTruthy();
+    expect(within(row).getByText("₹390.00")).toBeTruthy();
+    expect(within(row).getByText("Reason: chargeback. ₹390.00 held.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Accept \(refunds the customer/ })).toBeTruthy();
   });
 
@@ -319,7 +372,7 @@ describe("payments page", () => {
       method: "upi",
       international: false,
       tenant_id: "t1",
-      created_at: "2026-10-09T00:00:00Z",
+      created_at: 1791504000,
     }));
     renderAdminPage(<PaymentsScreen />, {
       "/v1/admin/me": {
@@ -335,10 +388,15 @@ describe("payments page", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Load the last three days" }));
     expect(await screen.findByText(/The newest 50 are shown/)).toBeTruthy();
+    // The amount stands in its own column, and the day and method are said in words.
+    const paid = within(screen.getByRole("list", { name: "Recent payments" })).getAllByRole("listitem")[0]!;
+    expect(within(paid).getByText("₹500.00")).toBeTruthy();
+    expect(within(paid).getByText("UPI")).toBeTruthy();
+    expect(within(paid).getByText(/9 Oct/)).toBeTruthy();
     // The client is a link to its page, not its raw id.
     expect(screen.getAllByRole("link", { name: "Open client" })[0]?.getAttribute("href")).toBe("/admin/tenants/t1");
     expect(screen.queryByText(/client t1/)).toBeNull();
-    expect(screen.getAllByText(/^Captured ·/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Captured").length).toBeGreaterThan(0);
   });
 
   it("takes at most five evidence files and says so before anything is uploaded", async () => {
@@ -369,6 +427,14 @@ describe("payments page", () => {
       ],
     });
     fireEvent.click(await screen.findByRole("button", { name: "Contest" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Summary for the bank"));
+    expect(screen.getByText("Write at least 10 characters for the bank, and add a file.")).toBeTruthy();
+    // Cancel asks before it throws a written answer away.
+    fireEvent.change(screen.getByLabelText("Summary for the bank"), { target: { value: "They got the goods" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("dialog", { name: "Close without saving?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect((screen.getByLabelText("Summary for the bank") as HTMLTextAreaElement).value).toBe("They got the goods");
     expect(screen.getByText("Up to 5 files, PDF, JPEG or PNG, 5 MB each.")).toBeTruthy();
     // The route refuses a longer summary, after the evidence has been uploaded.
     expect((screen.getByLabelText("Summary for the bank") as HTMLTextAreaElement).maxLength).toBe(1000);

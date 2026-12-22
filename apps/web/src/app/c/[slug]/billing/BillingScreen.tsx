@@ -17,6 +17,7 @@ import {
 import { useCreditPacks, useTopUpCapability } from "@/lib/api/billing";
 import type { Session } from "@/lib/api/client";
 import { useMe } from "@/lib/api/hooks";
+import { oldestUnpaid, usePlatformFee } from "@/lib/api/platformFee";
 import { currentISTMonth } from "@/lib/api/invoice";
 import { useClientRealm } from "@/lib/api/session";
 import {
@@ -50,7 +51,9 @@ import { StatementsView } from "./StatementsView";
 import { TransactionsTab } from "./TransactionsTab";
 import { RefundsOnTheWay } from "./RefundsOnTheWay";
 import { UnfinishedPayments } from "./UnfinishedPayments";
+import { SpendLimit } from "./UsageTab";
 import { UsageView } from "./UsageView";
+import { useTopUpPayment } from "./useTopUpPayment";
 import { WalletHero, WalletNotice } from "./WalletHero";
 import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
 
@@ -146,6 +149,9 @@ export function BillingScreen({ slug }: { slug: string }) {
   const tabParam = searchParams.get("tab");
   const [initial] = useState(() => resolveBillingTab(tabParam));
   const [view, setView] = useState<BillingView>(initial.view);
+  const payment = useTopUpPayment(session);
+  const fee = usePlatformFee(session);
+  const feeOwed = fee.data ? oldestUnpaid(fee.data) !== null : false;
   const [addingCredit, setAddingCredit] = useState(initial.addCredit);
   const [followedTab, setFollowedTab] = useState(tabParam);
   if (tabParam !== followedTab) {
@@ -403,6 +409,7 @@ export function BillingScreen({ slug }: { slug: string }) {
             <Skeleton rows={3} label="Loading your balance" />
           ) : (
             <ProblemNotice
+              what="Your calling credit"
               error={wallet.error ?? new Error("Your balance did not load.")}
               onRetry={() => void wallet.refetch()}
             />
@@ -455,10 +462,8 @@ export function BillingScreen({ slug }: { slug: string }) {
           ) : undefined
         }
       />
-      {/* What stops calls and what did not finish lead the page, each in its own panel. */}
+      {/* What stops calls leads the page. */}
       {money ? <WalletNotice wallet={money} funded={funded} /> : null}
-      {money ? <UnfinishedPayments session={session} onAddCredit={() => setAddingCredit(true)} /> : null}
-      {money ? <RefundsOnTheWay session={session} /> : null}
       <PageColumns
         mixed
         // The balance is read before the views, by a keyboard and a screen reader too.
@@ -468,11 +473,12 @@ export function BillingScreen({ slug }: { slug: string }) {
             <InOrder place={1}>{credit()}</InOrder>
             {money && !billingRefused ? (
               <>
-                {/* D-707: the monthly platform fee, a separate payment from calling credit. */}
-                <InOrder place={2}>
+                {/* D-707: the monthly platform fee, a separate payment from calling credit. In one
+                    column it stands over the views only while there is a fee to pay. */}
+                <InOrder place={feeOwed ? 3 : 5}>
                   <PlatformFeeCard session={session} />
                 </InOrder>
-                <InOrder place={3}>
+                <InOrder place={6}>
                   <div className="flex flex-col gap-3">
                     <AutoTopUp session={session} />
                     <LowBalanceAlertPanel session={session} wallet={money} />
@@ -482,9 +488,33 @@ export function BillingScreen({ slug }: { slug: string }) {
                 </InOrder>
               </>
             ) : null}
+            {/* Its own read, so a failed month's figures never hide the control that caps them. */}
+            {billingRefused ? null : (
+              <InOrder place={7}>
+                <SpendLimit session={session} />
+              </InOrder>
+            )}
           </>
         }
       >
+        {/* Beside the balance, never above it: what did not finish comes after what is left. */}
+        {money ? (
+          <InOrder place={2}>
+            <UnfinishedPayments
+              session={session}
+              onAddCredit={() => {
+                // A new payment, whatever the drawer was left on: this row has had its answer.
+                payment.clear();
+                setAddingCredit(true);
+              }}
+            />
+          </InOrder>
+        ) : null}
+        {money ? (
+          <InOrder place={2}>
+            <RefundsOnTheWay session={session} />
+          </InOrder>
+        ) : null}
         {/* D-525 + D-655: three peer views of the account's money. */}
         <InOrder place={4}>
           <div className="flex flex-col gap-(--panel-gap)">
@@ -503,6 +533,7 @@ export function BillingScreen({ slug }: { slug: string }) {
       </PageColumns>
       <AddCreditDrawer
         session={session}
+        payment={payment}
         open={addingCredit}
         onClose={closeAddCredit}
         billingRefused={billingRefused}

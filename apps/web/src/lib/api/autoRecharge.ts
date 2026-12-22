@@ -92,6 +92,6 @@ export const MANDATE_STATUS_TEXT: Readonly<Record<string, string>> = {
   pending: "Waiting for your bank or UPI app to confirm the approval.",
   confirmed: "Approved for automatic top-ups.",
   rejected: "Your bank or UPI app did not approve it. Try again or use another method.",
-  cancelled: "The approval was withdrawn. Set it up again to use auto-recharge.",
-  paused: "Paused in your UPI app. Resume it there to use auto-recharge again.",
+  cancelled: "The approval was withdrawn. Set it up again to use auto top-up.",
+  paused: "Paused in your UPI app. Resume it there to use auto top-up again.",
 };

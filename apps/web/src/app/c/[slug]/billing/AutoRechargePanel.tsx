@@ -87,13 +87,18 @@ export function AutoRechargePanel({
   // This account's credit term, from the card the Add credit drawer states it from; none
   // until the Terms that set it are accepted (D-900).
   const expiryMonths = useCreditPacks(session).data?.credit_expiry_months ?? null;
-  // Every failure here is said in the one ProblemNotice under the fields, so none is toasted.
+  // Each failure is said under the button that was pressed, so none is toasted.
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
   const confirmFeedback = useActionFeedback(confirm, {
     errorDisplay: "inline",
-    successToast: "Payment method approved",
-    successDescription: "Turn on auto top-up when you are ready.",
+    // The bank can take a while to confirm, and nothing can be switched on until it has.
+    successToast: (saved) =>
+      saved.mandate_status === "confirmed" ? "Payment method approved" : "Sent to your bank or UPI app",
+    successDescription: (saved) =>
+      saved.mandate_status === "confirmed"
+        ? "Turn on auto top-up when you are ready."
+        : "You can turn on auto top-up once they confirm it.",
   });
   const withdrawFeedback = useActionFeedback(withdraw, {
     errorDisplay: "inline",
@@ -133,6 +138,7 @@ export function AutoRechargePanel({
         ) : (
           <ProblemNotice
             error={settings.error ?? new Error("Your auto top-up settings did not load.")}
+            what="Auto top-up"
             onRetry={() => void settings.refetch()}
           />
         )}
@@ -188,6 +194,9 @@ export function AutoRechargePanel({
     // A refused start is already on screen as `start.error`; nothing more to do with it here.
     const checkout = await start.mutateAsync({ method, max_debit_inr: amount }).catch(() => null);
     if (checkout === null) return;
+    // The window reports a close after every payment too, and after a failure, so a close
+    // means "nothing was set up" only when nothing was heard before it.
+    let answered = false;
     // The checkout script can fail to load; it rejects with a problem worth showing.
     await openRazorpayCheckout({
       keyId: checkout.key_id,
@@ -197,13 +206,25 @@ export function AutoRechargePanel({
       receipt: checkout.order_id,
       notes: checkout.notes,
       recurringCustomerId: checkout.customer_id,
-      onSuccess: (response) => confirmFeedback.run(response),
-      onDismissed: () => setWindowNote("The approval window was closed. Nothing was set up."),
-      onFailed: () =>
-        setWindowNote("The approval did not go through. You can try again or use another method."),
+      onSuccess: (response) => {
+        answered = true;
+        setWindowNote(null);
+        confirmFeedback.run(response);
+      },
+      onDismissed: () => {
+        if (!answered) setWindowNote("The approval window was closed. Nothing was set up.");
+      },
+      onFailed: () => {
+        answered = true;
+        setWindowNote("The approval did not go through. You can try again or use another method.");
+      },
     }).catch((problem: unknown) => setCheckoutProblem(problem));
   };
 
+  /* Approved in the window and with the bank now. Another approval beside it would be a second
+     one for the same thing, so the button goes until the bank has answered. */
+  const withTheBank = confirm.isSuccess && data.mandate_status === "pending";
+  const approvalProblem = checkoutProblem ?? latestFailure(start, confirm);
   const methodName = data.mandate_method === "card" ? "Card" : "UPI Autopay";
   return (
     <Disclosure
@@ -227,9 +248,7 @@ export function AutoRechargePanel({
     >
       <div className="settings-enter space-y-6">
         {data.disabled_reason && (
-          <NoticeBox tone="warn" title="Auto top-up is off">
-            <p>{data.disabled_reason}</p>
-          </NoticeBox>
+          <NoticeBox tone="warn" title={data.disabled_reason} />
         )}
 
         {/* 1. THE PAYMENT METHOD — the approval our payment provider holds; we never see
@@ -249,7 +268,7 @@ export function AutoRechargePanel({
               : wordsFor(MANDATE_STATUS_TEXT, data.mandate_status)}
           </p>
           {!available && <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>}
-          {canManage && available && !confirmed && (
+          {canManage && available && !confirmed && !withTheBank && (
             <div className="flex flex-wrap items-center gap-3">
               <SegmentedControl
                 label="Payment method to approve"
@@ -263,7 +282,7 @@ export function AutoRechargePanel({
               <ActionButton
                 variant="secondary"
                 status={approveStatus}
-                successLabel="Approved"
+                successLabel="Sent"
                 disabled={fieldProblem !== null}
                 onClick={() => void approve()}
               >
@@ -271,11 +290,22 @@ export function AutoRechargePanel({
               </ActionButton>
             </div>
           )}
-          {windowNote && <p className="text-meta text-ink-muted">{windowNote}</p>}
+          {windowNote && (
+            <p role="status" className="text-meta text-ink-muted">
+              {windowNote}
+            </p>
+          )}
+          <ProblemNotice error={approvalProblem} />
+          {start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT && (
+            // The approval needs the approver's mobile, added on Your account (D-976).
+            <Link className={SECONDARY_BUTTON_SM} href={addMobileNumberPath(session.orgSlug)}>
+              Add your mobile number
+            </Link>
+          )}
         </div>
 
         {/* 2. THE THREE AMOUNTS, whole rupees, in the order the rule reads aloud. */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <MoneyInput
             label="When credit falls below"
             paise={false}
@@ -302,7 +332,7 @@ export function AutoRechargePanel({
             )} each time.`}
           />
           <MoneyInput
-            label="Monthly limit"
+            label="Most in a month"
             paise={false}
             value={cap}
             onChange={setCap}
@@ -323,7 +353,8 @@ export function AutoRechargePanel({
               label="Top up automatically"
               hint={confirmed ? undefined : "Approve a payment method first."}
               checked={data.enabled}
-              disabled={!confirmed || fieldProblem !== null || saveFeedback.status === "pending"}
+              disabled={!confirmed || fieldProblem !== null}
+              status={savingAmounts ? "idle" : saveFeedback.status}
               onChange={(next) => {
                 setSavingAmounts(false);
                 persist(next);
@@ -351,13 +382,7 @@ export function AutoRechargePanel({
         </div>
 
         {fieldProblem && <p className="text-meta text-ink-muted">{fieldProblem}</p>}
-        <ProblemNotice error={checkoutProblem ?? latestFailure(save, start, confirm)} />
-        {start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT && (
-          // The approval needs the approver's mobile, added on Your account (D-976).
-          <Link className={SECONDARY_BUTTON_SM} href={addMobileNumberPath(session.orgSlug)}>
-            Add your mobile number
-          </Link>
-        )}
+        <ProblemNotice error={save.error} />
 
         <Why label="How this works">
           <p>
@@ -372,9 +397,9 @@ export function AutoRechargePanel({
             <h3 className="text-body font-semibold text-ink">Recent automatic top-ups</h3>
             <ul className="mt-2 divide-y divide-line text-body">
               {charges.data.map((charge) => (
-                <li key={charge.created_at} className="flex flex-wrap justify-between gap-x-4 py-2.5">
-                  <span className="text-ink-muted">{formatIST(charge.created_at)}</span>
-                  <span className="tabular-nums text-ink">
+                <li key={charge.created_at} className="flex justify-between gap-x-4 py-2.5">
+                  <span className="shrink-0 text-ink-muted">{formatIST(charge.created_at)}</span>
+                  <span className="text-right tabular-nums text-ink">
                     {formatPayableINR(charge.amount_inr)} ·{" "}
                     {charge.status === "captured"
                       ? "Added"

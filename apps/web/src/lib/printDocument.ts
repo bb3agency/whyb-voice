@@ -96,7 +96,13 @@ export async function printDocument(
     await (doc as Document & { fonts?: FontFaceSet }).fonts?.ready;
 
     let printed = false;
-    const cleanup = () => frame.remove();
+    // The print window needs the frame focused; afterwards the focus goes back to the button,
+    // or it stays in a hidden frame where Escape and Tab reach nothing on the page.
+    const pressed = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const cleanup = () => {
+      frame.remove();
+      pressed?.focus({ preventScroll: true });
+    };
     win.addEventListener(
       "afterprint",
       () => {
@@ -109,7 +115,10 @@ export async function printDocument(
     print(win);
     // Chrome blocks in `print()` and has fired `afterprint` by now. Browsers whose dialog
     // is asynchronous fire it later; the frame stays until they do, or a minute passes.
-    if (!printed) setTimeout(cleanup, 60_000);
+    if (!printed) {
+      pressed?.focus({ preventScroll: true });
+      setTimeout(() => frame.remove(), 60_000);
+    }
   } catch (error) {
     frame.remove();
     throw error;
@@ -126,13 +135,19 @@ export const PRINT_FAILED = "This could not be printed. Try again, or use your b
 export function usePrintDocument(): {
   print: (...args: Parameters<typeof printDocument>) => void;
   failed: boolean;
+  /** The page is being put together, which can take a moment before the print window opens. */
+  preparing: boolean;
 } {
   const [failed, setFailed] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const print = useCallback((...args: Parameters<typeof printDocument>) => {
     setFailed(false);
-    printDocument(...args).catch(() => setFailed(true));
+    setPreparing(true);
+    printDocument(...args)
+      .catch(() => setFailed(true))
+      .finally(() => setPreparing(false));
   }, []);
-  return { print, failed };
+  return { print, failed, preparing };
 }
 
 /**

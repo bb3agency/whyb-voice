@@ -45,13 +45,13 @@ const AGENT_COLUMNS: DataColumn<AgentDailySpend>[] = [
       row.agent_name ? (
         <AgentName id={row.agent_id} name={row.agent_name} />
       ) : (
-        <span className="text-ink-muted">Not attributed to an agent</span>
+        <span className="text-ink-muted">No agent</span>
       ),
     sort: { value: (row) => row.agent_name ?? "" },
   },
   {
     id: "calls_inr",
-    header: "Calls",
+    header: "Spent on calls",
     align: "right",
     cell: (row) => <span className="tabular-nums">{formatINR(row.calls_inr)}</span>,
     sort: { value: (row) => row.calls_inr, kind: "decimal", first: "desc" },
@@ -103,18 +103,9 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
         <EmptyState message={`No spending in the last ${days} days.`} />
       ) : (
         <div className="space-y-5">
+          {/* The total, a step larger than the parts it is made of. */}
+          <Metric label="Spent" value={formatINR(data.spent_inr)} className="[&_dd]:text-[1.75rem]" />
           <MetricRow className="gap-y-4">
-            {/* With all four parts the row of four left the fifth figure alone on a second line; the
-                total then stands above its parts instead. */}
-            <Metric
-              label="Spent"
-              value={formatINR(data.spent_inr)}
-              className={
-                [data.number_rental_inr, data.ai_assist_inr, data.adjustments_inr].every(hasNonZeroDigit)
-                  ? "col-span-full"
-                  : ""
-              }
-            />
             <Metric label="Calls" value={formatINR(data.calls_inr)} />
             {hasNonZeroDigit(data.number_rental_inr) && (
               <Metric label="Phone number rental" value={formatINR(data.number_rental_inr)} />
@@ -163,7 +154,7 @@ function DailyBars({ days }: { days: SpendDay[] }) {
         },
       ]}
       height={160}
-      empty="No spending on any day in this period."
+      empty={`No spending in the last ${days.length} days.`}
     />
   );
 }

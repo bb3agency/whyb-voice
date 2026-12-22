@@ -237,7 +237,7 @@ function Residual({ data }: { data: Spend }) {
   if (data.residual_reason === null) return null;
   const sentence =
     lookup(RESIDUAL_REASON_COPY, data.residual_reason) ??
-    `We can explain this month's breakdown (${data.residual_reason}).`;
+    "We can explain this month's breakdown. Ask us about it.";
   return (
     <div className={`${NOTICE_BASE} ${NOTICE_BAR.neutral}`}>
       <p className="font-semibold">
@@ -264,7 +264,7 @@ function Residual({ data }: { data: Spend }) {
  */
 /** One target per row (the DataTable rule): the row's link is stretched over the whole row. */
 const ROW_LINK =
-  "font-medium text-ink underline underline-offset-2 hover:text-brand-strong after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand";
+  "font-emphasis text-ink underline underline-offset-2 hover:text-brand-strong after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand";
 
 function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top: number }) {
   const { href } = useClientRealm();
@@ -279,7 +279,7 @@ function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top:
             </Link>
           </span>
         ) : (
-          <span className="text-ink-muted">Not attributed to an agent</span>
+          <span className="text-ink-muted">No agent</span>
         )}
       </td>
       <td data-label="Calls" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums ${CARD.field}`}>{formatCount(agent.calls)}</td>
@@ -287,8 +287,10 @@ function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top:
         {formatDecimal(agent.minutes)}
       </td>
       <td data-label="Charge" className={`px-3 py-3 first:pl-0 last:pr-0 text-right font-semibold tabular-nums ${CARD.field}`}>
-        {formatINR(agent.charged_inr)}
-        <ShareBar value={Number(agent.charged_inr) || 0} top={top} />
+        <span className="max-sm:inline-block">
+          {formatINR(agent.charged_inr)}
+          <ShareBar value={Number(agent.charged_inr) || 0} top={top} />
+        </span>
       </td>
     </tr>
   );
@@ -302,31 +304,37 @@ function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top:
 function ShareBar({ value, top }: { value: number; top: number }) {
   if (!(top > 0) || !(value > 0)) return null;
   return (
-    <span aria-hidden className="mt-1.5 ml-auto block h-1 w-full max-w-24 overflow-hidden rounded-full bg-ink/[0.08]">
+    <span aria-hidden className="mt-1.5 ml-auto block h-1 w-24 overflow-hidden rounded-full bg-ink/[0.08]">
       <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.min(1, value / top) * 100}%` }} />
     </span>
   );
 }
+
+const DIRECTION_WORD: Record<string, string> = { outbound: "Outgoing", inbound: "Incoming" };
 
 /** One call, and what it added to this month's bill. */
 function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
   const { href } = useClientRealm();
   return (
     <tr className={`relative ${CARD.row} max-sm:px-0!`}>
-      <td className={`px-3 py-3 first:pl-0 last:pr-0 ${CARD.title}`}>
+      <td className={`px-3 py-3 first:pl-0 last:pr-0 whitespace-nowrap ${CARD.title}`}>
         <Link
           href={href(`/c/${slug}/calls/${call.call_id}`)}
           className={ROW_LINK}
         >
-          {/* `formatIST` prints "—" for a call that never started, which is the honest
-              rendering of a nullable timestamp and keeps the link usable either way. */}
-          {formatIST(call.started_at)}
+          {call.started_at ? formatIST(call.started_at) : "Time not known"}
         </Link>
       </td>
       <td data-label="Agent" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>
-        {call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : "—"}
+        {call.agent_name ? (
+          <span className="inline-flex min-w-0">
+            <AgentName id={call.agent_id} name={call.agent_name} />
+          </span>
+        ) : (
+          "No agent"
+        )}
       </td>
-      <td data-label="Direction" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>{call.direction ?? "—"}</td>
+      <td data-label="Direction" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>{lookup(DIRECTION_WORD, call.direction ?? "") ?? "—"}</td>
       <td data-label="Minutes" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums text-ink-muted ${CARD.field}`}>{formatDecimal(call.minutes)}</td>
       <td data-label="Charge" className={`px-3 py-3 first:pl-0 last:pr-0 text-right font-semibold tabular-nums ${CARD.field}`}>
         {formatINR(call.charged_inr)}

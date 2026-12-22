@@ -143,6 +143,14 @@ export function useConfirmTopUp(session: Session) {
           razorpay_signature: fields.razorpay_signature,
         },
       }),
+    // Before the answer and after a refusal too: the window has said the bank took the payment,
+    // so the page must list it as unfinished whether or not this check succeeds.
+    onMutate: () => {
+      void queryClient.invalidateQueries({ queryKey: walletAttemptsKey(session.orgSlug) });
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: walletAttemptsKey(session.orgSlug) });
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["usage", session.orgSlug] });
       void queryClient.invalidateQueries({ queryKey: capsKey(session.orgSlug) });

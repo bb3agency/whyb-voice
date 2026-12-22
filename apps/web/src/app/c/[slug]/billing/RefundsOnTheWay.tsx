@@ -40,7 +40,7 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
             key={`${refund.requested_at}-${refund.amount_inr}`}
             className="py-3.5 text-body first:pt-0 last:pb-0"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
               <p className="flex items-center gap-2.5 font-semibold tabular-nums text-ink">
                 {formatPayableINR(refund.amount_inr)}
                 <StatusPill tone="info">On its way</StatusPill>
@@ -48,7 +48,7 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
               <p className="text-meta text-ink-muted">Asked {formatIST(refund.requested_at)}</p>
             </div>
             {refund.set_aside && (
-              <p className="mt-1 text-ink">Set aside from your balance.</p>
+              <p className="mt-1 text-ink-muted">Set aside from your balance.</p>
             )}
             <p className="mt-1 text-ink-muted">
               Reaches you within {refund.reaches_you_within_working_days} working days.

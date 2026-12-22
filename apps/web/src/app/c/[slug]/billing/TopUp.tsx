@@ -1,17 +1,20 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { Landmark } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/feedback";
 import { MoneyInput, compareMoney } from "@/components/arc/money-input";
 import { ChoiceCard } from "@/components/console/choiceCards";
+import { TEXT_ACTION } from "@/components/console/section";
+import { CopyButton } from "@/components/interior/copy-button";
+import { FormFoot } from "@/components/formFoot";
 import {
   FIELD_GROUP,
   FIELD_GROUP_INPUT,
-  FIELD_HINT,
+  FIELD_LABEL,
   MonoValue,
   NoticeBox,
+  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
@@ -21,10 +24,8 @@ import {
   formatISTDate,
 } from "@/components/ui";
 import {
-  useConfirmTopUp,
   useCreditPacks,
   useTopUpCapability,
-  useTopUpIntent,
   type CreditPack,
   type CreditPacks,
   type TopUpIntent,
@@ -33,9 +34,9 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatPayableINR } from "@/lib/numberDisplay";
-import { CREDIT_WAIT_MS, useCreditLanding, type AwaitedCredit, type CreditLanding } from "@/lib/api/wallet";
-import { openRazorpayCheckout, paymentFailedProblem } from "@/lib/razorpayCheckout";
-import type { ApiProblem, Session } from "@/lib/api/client";
+import type { CreditLanding } from "@/lib/api/wallet";
+import { paymentFailedProblem } from "@/lib/razorpayCheckout";
+import { ApiProblem, type Session } from "@/lib/api/client";
 
 import { Why } from "@/components/why";
 import {
@@ -48,6 +49,7 @@ import {
   tierLabels,
   type TierLabels,
 } from "./lots";
+import { CUSTOM, type TopUpPayment } from "./useTopUpPayment";
 
 /**
  * Adding credit — a picker, then a completed payment.
@@ -64,35 +66,26 @@ import {
  * server's, formatted by the shared formatters, and the pack a free amount buys at is the
  * server's rule (`packForAmount`). The server prices the intent and remains the authority.
  *
- * ## The four outcomes of a payment window, each with its own state
+ * ## The payment
  *
- * - **paid** → the three fields go to `POST /v1/billing/topups/callback`, which verifies
- *   the signature SERVER-SIDE. We never assert a new balance: the webhook is the single
- *   writer, so the sentence is "received, updating" and the balance reads are invalidated.
- * - **dismissed** → not an error: the panel returns to where it was, with the order still
- *   live so "Pay now" reopens it rather than minting a second order.
- * - **failed** → OUR sentence through `ProblemNotice`, never the vendor's string.
- * - **not verified** → the one outcome that must not look like success, and the one where
- *   money may have moved. The server's words, then the fact that is ours: the webhook
- *   still credits a real payment without this page.
- *
- * The state machine is MONOTONIC: Checkout fires `ondismiss` after a successful payment
- * too, so `dismissed` and `failed` may only move a stage that is still `opening`/`open`.
- * Once a payment exists we are `verifying` and nothing walks that back.
+ * Once the server has priced the choice, the order takes the packs' place: what happened to
+ * the payment, the amount and the reference, with one button at the foot for what comes next.
+ * One step at a time keeps the outcome in view on a phone, where it used to be drawn above a
+ * long list of packs. "Change amount" goes back. The payment's own states live in
+ * `useTopUpPayment`, which outlives this drawer.
  */
-export function TopUp({ session }: { session: Session }) {
+export function TopUp({
+  session,
+  payment,
+  onClose,
+}: {
+  session: Session;
+  payment: TopUpPayment;
+  onClose: () => void;
+}) {
   const capability = useTopUpCapability(session);
-  const intent = useTopUpIntent(session);
   const packs = useCreditPacks(session);
-  const confirm = useConfirmTopUp(session);
-  // Both outcomes are said on this panel, so neither is toasted.
-  const intentFeedback = useActionFeedback(intent, { errorDisplay: "inline" });
-  const confirmFeedback = useActionFeedback(confirm, { errorDisplay: "inline" });
-  const [stage, setStage] = useState<Stage>({ at: "idle" });
-  const landing = useCreditLanding(session, stage.at === "verified" ? stage.awaited : null);
-  /** A pack id, `CUSTOM`, or "" before anything is chosen. */
-  const [choice, setChoice] = useState("");
-  const [amount, setAmount] = useState("");
+  const { stage, landing, order, choice, amount } = payment;
   // `org:manage` is what the endpoint requires; staff see the prices and not a form that
   // will 403 them, and an operator viewing as the client cannot spend its money (D-22).
   const write = useWriteAccess(session, "org:manage", "add credit");
@@ -102,54 +95,22 @@ export function TopUp({ session }: { session: Session }) {
      they had in mind. */
   const labels = tierLabels(packs.data);
 
-  const startCheckout = (order: TopUpIntent & { provider_order_id: string }) => {
-    setStage({ at: "opening" });
-    // Every value handed over is the server's, copied and not computed — `amount_paise`
-    // above all (hard rule 7). Nothing is prefilled: the intent carries no contact detail.
-    void openRazorpayCheckout({
-      keyId: order.key_id,
-      orderId: order.provider_order_id,
-      amountPaise: order.amount_paise,
-      currency: order.currency,
-      receipt: order.receipt,
-      notes: order.notes,
-      onSuccess: (response) => {
-        // Unconditional, and above the guards below on purpose: a payment exists.
-        setStage({ at: "verifying" });
-        confirm.mutate(response, {
-          onSuccess: (confirmed) =>
-            setStage({
-              at: "verified",
-              awaited: {
-                receipt: order.receipt,
-                paymentId: confirmed.payment_id,
-                until: Date.now() + CREDIT_WAIT_MS,
-              },
-            }),
-          onError: () => setStage({ at: "unverified" }),
-        });
-      },
-      onDismissed: () => setStage(whileOpen({ at: "idle" })),
-      onFailed: () => setStage(whileOpen({ at: "failed" })),
-    })
-      .then(() => setStage(whileOpening({ at: "open" })))
-      .catch((error: unknown) => {
-        // The script did not load; `openRazorpayCheckout` rejects with an `ApiProblem` so
-        // this renders as a sentence with a way forward.
-        setStage({ at: "blocked", problem: error as ApiProblem });
-      });
-  };
-
-  const onIntent = (data: TopUpIntent) => {
-    const orderId = data.provider_order_id;
-    // No order means no checkout — the bank-transfer reference renders instead.
-    if (orderId === null) return;
-    startCheckout({ ...data, provider_order_id: orderId });
-  };
+  /* What just happened, brought into view and given the focus: the button pressed is at the
+     foot, or gone with the payment window, and the answer is at the top. */
+  const outcome = useRef<HTMLDivElement>(null);
+  const settled = landing === "landed" ? "landed" : stage.at;
+  const news = order ? settled : payment.intentError ? "refused" : null;
+  useEffect(() => {
+    if (news === null || news === "opening" || news === "open") return;
+    outcome.current?.scrollIntoView?.({ block: "nearest" });
+    outcome.current?.focus({ preventScroll: true });
+  }, [news]);
 
   if (capability.isLoading) return <PickerSkeleton />;
   if (capability.error) {
-    return <ProblemNotice error={capability.error} onRetry={() => void capability.refetch()} />;
+    return (
+      <ProblemNotice error={capability.error} what="Your ways to pay" onRetry={() => void capability.refetch()} />
+    );
   }
   if (!capability.data) return null;
 
@@ -160,165 +121,141 @@ export function TopUp({ session }: { session: Session }) {
   const bankOnly = !capability.data.online_payments_available;
   /** A RENDERING HINT for the button's words; the intent route is the authority (D-75). */
   const payable = capability.data.provider_orders_available;
-  /** "unverified" holds too: a checkout we could not confirm may already have taken the
-      money, so no second order may start until the drawer is reopened. */
-  const busy =
-    intent.isPending || stage.at === "opening" || stage.at === "open" || stage.at === "unverified";
-  const order = intent.data ?? null;
   const card = packs.data;
   /** The band the intent route enforces, from the same read (`billing/topup_band`). */
   const band: TopUpBand = {
     min: capability.data.min_topup_inr,
     max: capability.data.max_topup_inr,
   };
-  const selected = card ? selection(card.packs, choice, amount, band) : null;
-  const continueStatus: FeedbackStatus =
-    stage.at === "opening" || stage.at === "open" || stage.at === "verifying"
-      ? "pending"
-      : intentFeedback.status;
-  const payNowStatus: FeedbackStatus =
-    stage.at === "opening" || stage.at === "open" || stage.at === "verifying"
-      ? "pending"
-      : stage.at === "failed" || stage.at === "blocked"
-        ? "error"
-        : confirmFeedback.status;
 
-  const choose = (next: string) => {
-    setChoice(next);
-    // A changed choice withdraws an order prepared for the old one, unless money is moving
-    // on it now. A PAID order is withdrawn too, so its panel never offers it again (OB-16);
-    // the "Payment approved" notice stays until the next payment starts.
-    if (order && (stage.at === "idle" || stage.at === "failed" || stage.at === "blocked")) {
-      intent.reset();
-      setStage({ at: "idle" });
-    } else if (order && stage.at === "verified") {
-      intent.reset();
-    }
-  };
-
-  const proceed = () => {
-    if (!selected || busy) return;
-    setStage({ at: "idle" });
-    // A pack posts its id, never an amount, so the catalogue is the price.
-    intent.mutate(
-      selected.kind === "pack" ? { packId: selected.pack.pack_id } : { amountInr: selected.amount },
-      { onSuccess: onIntent },
-    );
-  };
-
-  return (
-    <div className="flex min-h-full flex-col">
-      <div className="flex-1 space-y-5">
-        <RestrictionNote reason={write.reason} />
-
-        {/* THE OUTCOME OF THE LAST PAYMENT, above the controls that would start another. */}
-        {stage.at === "verified" && landing !== null && <PaymentOutcome landing={landing} />}
-        {stage.at === "unverified" && (
-          <div className="space-y-2">
-            {/* The server owns this wording: a compliance-shaped refusal about money. */}
-            <ProblemNotice error={confirm.error} />
-            <NoticeBox tone="warn" title="Do not pay again">
-              <p>We couldn&rsquo;t confirm this payment here.</p>
-              <Why>
-                <p>
-                  If the money has left your account, the credit is added when the payment is
-                  confirmed. Send us the reference below if your balance does not move.
-                </p>
-              </Why>
-            </NoticeBox>
-          </div>
-        )}
-        {stage.at === "failed" && <ProblemNotice error={PAYMENT_FAILED} />}
-        {stage.at === "blocked" && <ProblemNotice error={stage.problem} />}
-        {intent.error && <ProblemNotice error={intent.error} />}
-
-        {order && (
+  if (order) {
+    const bank = order.provider_order_id === null;
+    const paid = stage.at === "verified" || landing === "landed";
+    const waiting = stage.at === "opening" || stage.at === "open" || stage.at === "verifying";
+    return (
+      <>
+        <div ref={outcome} tabIndex={-1} className="space-y-5 outline-none">
+          {paid && landing !== null ? <PaymentOutcome landing={landing} /> : null}
+          {stage.at === "unverified" && !paid ? <DoNotPayAgain error={payment.confirmError} /> : null}
+          {stage.at === "failed" && <ProblemNotice error={PAYMENT_FAILED} />}
+          {stage.at === "blocked" && <ProblemNotice error={stage.problem} />}
           <OrderPanel
             order={order}
-            paid={stage.at === "verified"}
-            payNow={
-              order.provider_order_id === null || stage.at === "verified" ? null : (
-                /* Reopens the SAME order, so a window closed by accident never becomes
-                   two orders for one top-up. */
-                <ActionButton
-                  status={payNowStatus}
-                  pendingLabel={
-                    stage.at === "opening"
-                      ? "Opening the payment window"
-                      : stage.at === "open"
-                        ? "Payment window is open"
-                        : "Confirming your payment"
-                  }
-                  successLabel="Paid"
-                  // Unverified means the money may have moved: the notice says not to pay again.
-                  disabled={!write.allowed || stage.at === "unverified"}
-                  onClick={() =>
-                    startCheckout({ ...order, provider_order_id: order.provider_order_id as string })
-                  }
-                >
-                  Pay {formatPayableINR(order.amount_inr)} now
-                </ActionButton>
-              )
+            /* "Nothing charged yet" only while that is known. Once the window has answered,
+               the money may have moved, whatever the answer was. */
+            state={
+              paid
+                ? "paid"
+                : stage.at === "verifying" || stage.at === "unverified" || stage.at === "failed"
+                  ? "unknown"
+                  : "unpaid"
             }
           />
-        )}
+        </div>
+        <FormFoot>
+          {paid || bank || stage.at === "unverified" ? (
+            <>
+              {/* No second payment is offered beside one that may have taken the money. */}
+              {stage.at === "unverified" && !paid ? null : (
+                <button type="button" className={`${TEXT_ACTION} mr-auto`} onClick={paid ? payment.clear : payment.back}>
+                  {paid ? "Add more" : "Change amount"}
+                </button>
+              )}
+              <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
+                Done
+              </button>
+            </>
+          ) : (
+            <>
+              {waiting ? null : (
+                <button type="button" className={`${TEXT_ACTION} mr-auto`} onClick={payment.back}>
+                  Change amount
+                </button>
+              )}
+              {/* Reopens the SAME order, so a window closed by accident never becomes two
+                  orders for one top-up. */}
+              <ActionButton
+                status={waiting ? "pending" : stage.at === "failed" || stage.at === "blocked" ? "error" : "idle"}
+                pendingLabel={
+                  stage.at === "opening"
+                    ? "Opening the payment window"
+                    : stage.at === "open"
+                      ? "Payment window is open"
+                      : "Confirming your payment"
+                }
+                disabled={!write.allowed}
+                onClick={() => payment.pay({ ...order, provider_order_id: order.provider_order_id as string })}
+              >
+                Pay {formatPayableINR(order.amount_inr)} now
+              </ActionButton>
+            </>
+          )}
+        </FormFoot>
+      </>
+    );
+  }
+
+  const selected = card ? selection(card.packs, choice, amount, band) : null;
+  const asking = payment.intentStatus === "pending";
+  /** The amount a bank transfer would be for, so the email we get already says it. */
+  const wanted = selected ? ` of ${formatPayableINR(selected.amount)}` : "";
+
+  return (
+    <>
+      <div className="space-y-5">
+        <RestrictionNote reason={write.reason} />
+        {payment.intentError ? (
+          <div ref={outcome} tabIndex={-1} className="outline-none">
+            <ProblemNotice error={payment.intentError} />
+          </div>
+        ) : null}
 
         {bankOnly && (
           /* The bank details come from us by email: the support mailbox for accounts and
              billing (`SUPPORT_EMAIL`), the channel every other "contact us" button on the
              client screens opens. Not Pip, which is off until the owner turns it on. */
-          <div
-            role="note"
-            aria-label="Pay by bank transfer"
-            className="flex gap-3 rounded-card border border-line bg-surface-muted px-4 py-3 text-body"
-          >
-            <Landmark aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
-            <div className="min-w-0 space-y-0.5">
-              <p className="font-medium text-ink">{TOPUP_COPY.bankTitle}</p>
-              <p className="text-ink-muted">{TOPUP_COPY.bankOff}</p>
-              <p className="text-ink-muted">{TOPUP_COPY.bankDetails}</p>
-              <a
-                className={`${SECONDARY_BUTTON} mt-2 w-full justify-center sm:w-auto`}
-                href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent(
-                  `Bank details for a top-up (${session.orgSlug})`,
-                )}`}
-              >
-                {TOPUP_COPY.bankAsk}
-              </a>
-              <Why label="How it works">
-                <p>The credit appears here once the transfer lands.</p>
-              </Why>
-            </div>
-          </div>
+          <NoticeBox tone="info" role="note" title={TOPUP_COPY.bankTitle}>
+            <p>{TOPUP_COPY.bankOff}</p>
+            <p>{selected ? TOPUP_COPY.bankDetails : TOPUP_COPY.bankPick}</p>
+            <a
+              className={`${SECONDARY_BUTTON} mt-2 w-full justify-center sm:w-auto`}
+              href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent(
+                `Bank details for a top-up${wanted} (${session.orgSlug})`,
+              )}`}
+            >
+              {TOPUP_COPY.bankAsk}
+            </a>
+            <Why label="How it works">
+              <p>The credit appears here once the transfer lands.</p>
+            </Why>
+          </NoticeBox>
         )}
 
         {packs.isLoading && <PickerSkeleton />}
-        {packs.error && <ProblemNotice error={packs.error} onRetry={() => void packs.refetch()} />}
+        {packs.error && (
+          <ProblemNotice error={packs.error} what="The credit packs" onRetry={() => void packs.refetch()} />
+        )}
         {card && (
           <PackPicker
             card={card}
             labels={labels}
             choice={choice}
-            onChoose={choose}
+            onChoose={payment.setChoice}
             amount={amount}
-            onAmount={(next) => {
-              setAmount(next);
-              // A new figure is a changed choice too: it withdraws the order for the old one.
-              if (next !== amount) choose(CUSTOM);
-            }}
+            onAmount={payment.setAmount}
+            monthly={payment.monthly}
+            onMonthly={payment.setMonthly}
             band={band}
-            disabled={!write.allowed || busy}
+            disabled={!write.allowed || asking}
             selected={selected}
           />
         )}
       </div>
 
-      {/* ONE BUTTON, pinned to the bottom of the drawer so it is in reach on a phone
-          whatever was scrolled. Not offered where card and UPI are off: the bank transfer
-          needs no order from us. */}
+      {/* Not offered where card and UPI are off: the bank transfer needs no order from us. */}
       {card && !bankOnly && (
-        <div className="sticky bottom-0 -mx-4 -mb-4 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:-mx-5 sm:px-5 sm:pb-3">
-          <p className="min-w-0 text-body text-ink-muted" aria-live="polite">
+        <FormFoot>
+          <div className="mr-auto min-w-0 text-body text-ink-muted max-sm:basis-full" aria-live="polite">
             {selected ? (
               <>
                 You pay{" "}
@@ -334,18 +271,50 @@ export function TopUp({ session }: { session: Session }) {
             ) : (
               "Choose an amount"
             )}
-          </p>
+          </div>
           <ActionButton
-            status={continueStatus}
-            successLabel={payable ? "Ready to pay" : "Details ready"}
-            disabled={!write.allowed || selected === null || busy}
-            onClick={proceed}
+            className="max-sm:w-full"
+            status={payment.intentStatus}
+            disabled={!write.allowed || selected === null}
+            onClick={() => {
+              if (!selected || asking) return;
+              // A pack posts its id, never an amount, so the catalogue is the price.
+              payment.start(
+                selected.kind === "pack" ? { packId: selected.pack.pack_id } : { amountInr: selected.amount },
+              );
+            }}
           >
             {payable ? "Continue" : "Get payment details"}
           </ActionButton>
-        </div>
+        </FormFoot>
       )}
-    </div>
+    </>
+  );
+}
+
+/**
+ * A payment we could not check. The server owns the refusal's words (a compliance-shaped
+ * sentence about money); the fact that is ours stands under it, in the same notice, because
+ * the webhook credits a real payment without this page.
+ */
+function DoNotPayAgain({ error }: { error: Error | null }) {
+  const problem = error instanceof ApiProblem ? error : null;
+  return (
+    <NoticeBox tone="warn" role="alert" title="Do not pay again">
+      <p>{problem?.message ?? "We couldn\u2019t confirm this payment here."}</p>
+      {problem?.remediation ? <p>{problem.remediation}</p> : null}
+      <Why>
+        <p>
+          If the money has left your account, the credit is added when the payment is
+          confirmed. Send us the reference below if your balance does not move.
+        </p>
+        {problem?.traceId ? (
+          <p>
+            Error code <MonoValue>{problem.traceId}</MonoValue>
+          </p>
+        ) : null}
+      </Why>
+    </NoticeBox>
   );
 }
 
@@ -385,11 +354,9 @@ export const TOPUP_COPY = {
   bankTitle: "Pay by bank transfer",
   bankOff: "Card and UPI payment isn't on yet.",
   bankDetails: "We send our bank details by email.",
+  bankPick: "Pick an amount and we send our bank details by email.",
   bankAsk: "Ask for bank details",
 } as const;
-
-/** The value of `choice` that means "Other amount", distinct from any pack id. */
-const CUSTOM = "__custom__";
 
 /** The smallest and largest amount one top-up may be, exact decimal strings. */
 type TopUpBand = { min: string; max: string };
@@ -422,27 +389,6 @@ function selection(
   return pack ? { kind: "pack", pack, amount: pack.amount_inr } : null;
 }
 
-/** Where a payment attempt has got to. `blocked` (Checkout would not load) is not `failed`. */
-type Stage =
-  | { at: "idle" }
-  | { at: "opening" }
-  | { at: "open" }
-  | { at: "verifying" }
-  | { at: "verified"; awaited: AwaitedCredit }
-  | { at: "unverified" }
-  | { at: "failed" }
-  | { at: "blocked"; problem: ApiProblem };
-
-/** A transition the provider's window may make only while it is still the live attempt. */
-function whileOpen(next: Stage): (current: Stage) => Stage {
-  return (current) => (current.at === "opening" || current.at === "open" ? next : current);
-}
-
-/** The same guard for the load→open step, which a fast dismissal can already have passed. */
-function whileOpening(next: Stage): (current: Stage) => Stage {
-  return (current) => (current.at === "opening" ? next : current);
-}
-
 /** Built once: the same sentence every time, without the vendor's own description. */
 const PAYMENT_FAILED: ApiProblem = paymentFailedProblem();
 
@@ -452,20 +398,19 @@ const PAYMENT_FAILED: ApiProblem = paymentFailedProblem();
  */
 function OrderPanel({
   order,
-  paid,
-  payNow,
+  state,
 }: {
   order: TopUpIntent;
-  paid: boolean;
-  payNow: ReactNode;
+  state: "unpaid" | "paid" | "unknown";
 }) {
+  const bank = order.provider_order_id === null;
   return (
     <div className="settings-enter rounded-card border border-line px-4 py-3.5 text-body text-ink-muted">
       <p className="font-semibold text-ink">
         {formatPayableINR(order.amount_inr)}
-        {paid ? " · paid" : " · nothing charged yet"}
+        {state === "paid" ? " · paid" : state === "unpaid" ? " · nothing charged yet" : null}
       </p>
-      {order.provider_order_id === null ? (
+      {bank ? (
         <>
           <p className="mt-1">
             Transfer{" "}
@@ -480,19 +425,19 @@ function OrderPanel({
             </p>
           </Why>
         </>
-      ) : paid ? (
-        <p className="mt-1">Quote the reference if you ask us about it.</p>
+      ) : state === "unpaid" ? (
+        <p className="mt-1">Pay in the window that opens here.</p>
       ) : (
-        <>
-          <p className="mt-1">Pay in the window that opens here.</p>
-          <div className="mt-3">{payNow}</div>
-        </>
+        <p className="mt-1">Quote the reference if you ask us about it.</p>
       )}
       {/* The statement's GST sentence, said again where the money is taken. */}
-      {!paid && <p className="mt-2 text-meta text-ink-muted">{GST_STATUS_SENTENCE}</p>}
+      {state === "unpaid" && <p className="mt-2 text-meta text-ink-muted">{GST_STATUS_SENTENCE}</p>}
       {/* Our reference only: the provider's own order id is ours to look up from it (OB-26). */}
-      <p className="mt-2 text-meta text-ink-faint">
-        Reference <MonoValue>{order.receipt}</MonoValue>
+      <p className="mt-2 flex items-center gap-1 text-meta text-ink-muted">
+        <span>
+          Reference <MonoValue>{order.receipt}</MonoValue>
+        </span>
+        <CopyButton value={order.receipt} label="Copy the reference" />
       </p>
     </div>
   );
@@ -523,6 +468,8 @@ function PackPicker({
   onChoose,
   amount,
   onAmount,
+  monthly,
+  onMonthly,
   band,
   disabled,
   selected,
@@ -533,13 +480,16 @@ function PackPicker({
   onChoose: (choice: string) => void;
   amount: string;
   onAmount: (amount: string) => void;
+  monthly: string;
+  onMonthly: (minutes: string) => void;
   band: TopUpBand;
   disabled: boolean;
   selected: Selection | null;
 }) {
-  const [monthly, setMonthly] = useState("");
   const fieldId = useId();
-  const hintId = useId();
+  const answerId = useId();
+  /** "Other amount" was pressed, not reached with the arrow keys, which stay on the choices. */
+  const [typeAmount, setTypeAmount] = useState(false);
   const name = useId();
   const wanted = wantedMinutes(monthly);
   const match = wanted === null ? null : suggestPack(card.packs, wanted);
@@ -556,23 +506,20 @@ function PackPicker({
       {/* Not a `<form>`: nothing is submitted. The answer is a rendering of the catalogue
           already on screen. */}
       <div>
-        <label htmlFor={fieldId} className="block text-body font-medium text-ink">
+        <label htmlFor={fieldId} className={FIELD_LABEL}>
           Minutes you call in a month
         </label>
-        <span id={hintId} className={FIELD_HINT}>
-          Optional. We&rsquo;ll pick a pack for you.
-        </span>
-        <div className={`${FIELD_GROUP} mt-2 w-full max-w-56`}>
+        <div className={`${FIELD_GROUP} mt-1 w-full max-w-56`}>
           <input
             id={fieldId}
-            aria-describedby={hintId}
+            aria-describedby={answerId}
             inputMode="numeric"
             autoComplete="off"
             value={monthly}
             placeholder="600"
             onChange={(event) => {
               const next = event.target.value;
-              setMonthly(next);
+              onMonthly(next);
               const minutes = wantedMinutes(next);
               const found = minutes === null ? null : suggestPack(card.packs, minutes);
               if (found) onChoose(found.pack.pack_id);
@@ -586,21 +533,22 @@ function PackPicker({
         {/* The live region EXISTS before it has anything to say: one inserted at the moment
             of the update is not reliably announced. */}
         <p
+          id={answerId}
           role="status"
           aria-label="Which pack covers your month"
-          className="answer-reveal mt-1.5 min-h-5 text-meta text-brand-strong dark:text-brand-bright"
+          className={`answer-reveal mt-1.5 min-h-5 text-meta ${match ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}
           key={match ? `${match.pack.pack_id}-${match.short}` : monthly.trim() === "" ? "empty" : "bad"}
         >
           {monthly.trim() !== "" && wanted === null
             ? "Digits only, like 600."
             : match && wanted !== null
               ? matchSentence(match, wanted)
-              : ""}
+              : "Optional. We\u2019ll pick a pack for you."}
         </p>
       </div>
 
       <fieldset className="min-w-0" disabled={disabled}>
-        <legend className="text-body font-medium text-ink">Amount to add</legend>
+        <legend className="text-body font-semibold text-ink">Amount to add</legend>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {card.packs.map((pack) => {
             const fits = match !== null && match.pack.pack_id === pack.pack_id;
@@ -611,7 +559,11 @@ function PackPicker({
                 value={pack.pack_id}
                 checked={choice === pack.pack_id}
                 disabled={disabled}
-                onChange={(on) => on && onChoose(pack.pack_id)}
+                onChange={(on) => {
+                  if (!on) return;
+                  setTypeAmount(false);
+                  onChoose(pack.pack_id);
+                }}
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="text-heading tabular-nums text-ink">
@@ -633,28 +585,22 @@ function PackPicker({
               </ChoiceCard>
             );
           })}
-          <ChoiceCard
-            name={name}
-            value={CUSTOM}
-            checked={choice === CUSTOM}
-            disabled={disabled}
-            onChange={(on) => on && onChoose(CUSTOM)}
-            label="Other amount"
-            hint={`${formatINR(band.min)} to ${formatINR(band.max)}`}
-          />
+          <div className="contents" onPointerDownCapture={() => setTypeAmount(true)}>
+            <ChoiceCard
+              name={name}
+              value={CUSTOM}
+              checked={choice === CUSTOM}
+              disabled={disabled}
+              onChange={(on) => on && onChoose(CUSTOM)}
+              label="Other amount"
+              hint={`${formatINR(band.min)} to ${formatINR(band.max)}`}
+            />
+          </div>
         </div>
       </fieldset>
 
       {choice === CUSTOM && (
-        <MoneyInput
-          label="Other amount"
-          value={amount}
-          onChange={onAmount}
-          min={band.min}
-          max={band.max}
-          disabled={disabled}
-          className="settings-enter"
-        />
+        <OwnAmount amount={amount} onAmount={onAmount} band={band} disabled={disabled} takeFocus={typeAmount} />
       )}
 
       {/* THE RATE, ONCE, for what is chosen — before the button, because the rates a
@@ -701,6 +647,38 @@ function PackPicker({
           </Why>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The box for a free amount, with the cursor in it when "Other amount" was just pressed. */
+function OwnAmount({
+  amount,
+  onAmount,
+  band,
+  disabled,
+  takeFocus,
+}: {
+  amount: string;
+  onAmount: (amount: string) => void;
+  band: TopUpBand;
+  disabled: boolean;
+  takeFocus: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (takeFocus) box.current?.querySelector("input")?.focus();
+  }, [takeFocus]);
+  return (
+    <div ref={box} className="settings-enter">
+      <MoneyInput
+        label="Amount"
+        value={amount}
+        onChange={onAmount}
+        min={band.min}
+        max={band.max}
+        disabled={disabled}
+      />
     </div>
   );
 }

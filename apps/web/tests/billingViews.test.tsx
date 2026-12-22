@@ -69,7 +69,7 @@ describe("what each result cost (D-944)", () => {
     expect(container.textContent).toContain("Calls billed in 30-second steps.");
     expect(screen.getAllByText("None yet").length).toBe(2);
     // The goal tile is named by the owner's own outcome, never by a word the screen chose.
-    expect(screen.getByText("Per Visit booked")).toBeTruthy();
+    expect(screen.getByText("Per visit booked")).toBeTruthy();
     expect(container.textContent).not.toContain("booking");
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "Period" })).getByRole("radio", { name: "7 days" }),

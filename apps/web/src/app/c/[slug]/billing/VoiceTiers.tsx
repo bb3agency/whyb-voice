@@ -95,25 +95,23 @@ export function VoiceTiers({ session, agentsHref }: { session: Session; agentsHr
   // never printed in its place.
   const recommended = data.tiers.find((tier) => tier.tier === data.recommended && tier.offered);
   return (
-        <TierComparison
-          title={TITLE}
-          tiers={data.tiers.map((tier) => toTier(tier, data.not_offered_notice))}
-          strings={{ guidanceTitle: "Which is right for me?" }}
-          guidance={
-            <>
-              <p>
-                {recommended ? (
-                  <span className="font-semibold text-ink">{recommended.label} suits you. </span>
-                ) : null}
-                {data.recommendation_reason}
-              </p>
-              <p>Change the voice on each agent.</p>
-              <Link href={agentsHref} className={`${SECONDARY_BUTTON_SM} w-full justify-center sm:w-auto`}>
-                Open your agents
-              </Link>
-            </>
-          }
-        />
+    <div className="space-y-4">
+      <TierComparison title={TITLE} tiers={data.tiers.map((tier) => toTier(tier, data.not_offered_notice))} />
+      {/* Under the two cards, not in a third box beside them. */}
+      <div className="space-y-2 text-body text-ink-muted">
+        <h3 className="text-body font-semibold text-ink">Which is right for me?</h3>
+        <p>
+          {recommended ? (
+            <span className="font-semibold text-ink">{recommended.label} suits you. </span>
+          ) : null}
+          {data.recommendation_reason}
+        </p>
+        <p>Change the voice on each agent.</p>
+        <Link href={agentsHref} className={`${SECONDARY_BUTTON_SM} w-full justify-center sm:w-auto`}>
+          Open your agents
+        </Link>
+      </div>
+    </div>
   );
 }
 

@@ -10,7 +10,7 @@ import {
   Sparkles,
   Waves,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Disclosure, formatINR } from "@/components/ui";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
@@ -119,6 +119,7 @@ export function WhatCallsCost({
   /** What a client calls each quality, from the same card. */
   labels: TierLabels | undefined;
 }) {
+  const titleId = useId();
   const months = card?.credit_expiry_months ?? null;
   // The step the debit bills in, from the server's card (G8-3); unstated while unknown.
   const step = card?.billing_step_seconds ?? null;
@@ -129,19 +130,17 @@ export function WhatCallsCost({
       ? workedMonthRows(card.worked_month, headlineVoice(card), labels).slice(0, 1)
       : [];
   return (
-    <Disclosure
-      title="What calls cost"
-      icon={<ReceiptText className="h-4 w-4" />}
-      subtitle={
-        step ? `1 credit = ₹1 · ${step}-second steps · missed calls free` : "1 credit = ₹1 · missed calls free"
-      }
-      showLabel="Show"
-      hideLabel="Hide"
-    >
-      {/* The per-minute rates themselves are on "Clear or Studio" above, from the server's
-          comparison; this panel explains how they are charged. The subtitle already says
-          1 credit = ₹1, so no lead paragraph repeats it. */}
-      <div className="border-t border-line/60">
+    <section aria-labelledby={titleId}>
+      {/* A plain part of "Voices and rates", never a second fold inside that one. The per-minute
+          rates themselves are on "Clear or Studio" above, from the server's comparison; this
+          explains how they are charged. */}
+      <h2 id={titleId} className="text-heading text-ink">
+        What calls cost
+      </h2>
+      <p className="mt-1 text-body text-ink-muted">
+        {step ? `1 credit = ₹1 · ${step}-second steps · missed calls free` : "1 credit = ₹1 · missed calls free"}
+      </p>
+      <div className="mt-3 border-t border-line">
         <Fact
           icon={<Waves className="h-4 w-4" aria-hidden />}
           claim={
@@ -246,14 +245,14 @@ export function WhatCallsCost({
           {card?.worked_month?.registered_buyer_note ?? "Input tax credit cannot be claimed on it."}
         </Fact>
       </div>
-    </Disclosure>
+    </section>
   );
 }
 
 /**
  * One fact: the claim on a line, the argument behind a click.
  *
- * `headingLevel={3}` because this sits inside `Card`&rsquo;s body, under its `h2` — a
+ * `headingLevel={3}` because this sits under the section's `h2` — a
  * heading list that reads h2 "What calls cost" then h3 per claim is the containment that
  * is actually on the screen. The claim is the `title` and never a `subtitle`: §3 wants the
  * closed state to carry the fact, and on a strip built to remove text a second line under

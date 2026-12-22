@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { MoneyInput } from "@/components/arc/money-input";
+import { MoneyInput, compareMoney, toPaise } from "@/components/arc/money-input";
 import { NumberField } from "@/components/arc/number-field";
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { UsageMeter } from "@/components/arc/usage-meter";
@@ -13,7 +13,7 @@ import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   Disclosure,
-  FIELD,
+  FIELD_INLINE,
   NOTICE_BAR,
   NOTICE_BASE,
   ProblemNotice,
@@ -31,6 +31,7 @@ import { useCaps, useSetCaps, type Caps } from "@/lib/api/caps";
 import { useClientRealm } from "@/lib/api/session";
 import { useUsage, useWriteAccess, type UsagePanel, type WriteAccess } from "@/lib/api/hooks";
 import { formatBillingMonth } from "@/lib/billingMonth";
+import { sameRupees } from "@/lib/api/credits";
 import type { Session } from "@/lib/api/client";
 
 import { SpendPanel } from "./SpendPanel";
@@ -126,7 +127,7 @@ export function UsageTab({
                 {/* The cap is a safety rail the client chose; explaining it beats a silent
                     stop, which reads as an outage. Inbound is unaffected — the gate is
                     outbound-only — and saying so prevents a needless support call. */}
-                <p className="font-medium">Outgoing calls paused. Spending limit reached.</p>
+                <p className="font-semibold">Outgoing calls paused. Spending limit reached.</p>
                 <p className="text-ink-muted">People calling you still get through.</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
                   <a href={`#${SPEND_LIMIT_ID}`} className={`${SECONDARY_BUTTON} w-full justify-center sm:w-auto`}>
@@ -134,7 +135,7 @@ export function UsageTab({
                   </a>
                   <Why>
                     <p>
-                      This month&apos;s cap is reached. If it is your plan&apos;s limit, talk to
+                      This month&apos;s limit is reached. If it is your plan&apos;s limit, talk to
                       us.
                     </p>
                   </Why>
@@ -190,13 +191,13 @@ export function UsageTab({
                 ) : null}
                 {data.cap_minutes !== null ? (
                   <UsageMeter
-                    label="Monthly cap"
+                    label="Your minutes limit"
                     used={Number(data.minutes_used)}
                     limit={data.cap_minutes}
                     usedText={`${formatDecimal(data.minutes_used)} min`}
                     limitText={`${formatCount(data.cap_minutes)} min`}
                     overTone="danger"
-                    stateWords={{ near: "Near the cap", over: "Cap reached" }}
+                    stateWords={{ near: "Near your limit", over: "Limit reached" }}
                     hint="Outgoing calls pause here. Incoming still work."
                   />
                 ) : null}
@@ -216,7 +217,7 @@ export function UsageTab({
               title="This month's charges"
               subtitle={`Total so far ${formatINR(data.month_charges_inr)}`}
             >
-              <dl className="divide-y divide-line text-body">
+              <dl className="-mt-3 divide-y divide-line text-body">
                 {/* A plan fee and extra usage exist only on an invoiced plan; a prepaid wallet
                     has neither, and a ₹0 row of each read as "calls are free" (OB-4). */}
                 {!isPrepaid(data.plan_tier) && (
@@ -331,18 +332,13 @@ export function UsageTab({
               type="month"
               value={month}
               onChange={(event) => onMonthChange(event.target.value)}
-              className={`${FIELD} mt-0 w-auto`}
+              className={`${FIELD_INLINE} mt-0`}
               aria-label="Billing month for the breakdown"
             />
             <SpendPanel session={session} slug={slug} month={month} />
           </div>
         </Disclosure>
       </div>
-
-      {/* Its own query and its own permission, so it is not hidden by a failed usage read:
-          the limit is the control an owner reaches for when spend surprises them, and that
-          is precisely the moment the panel above may be the thing that broke. */}
-      <SpendLimit session={session} />
     </div>
   );
 }
@@ -389,7 +385,7 @@ function ModelUpgradeLink({ slug }: { slug: string }) {
  * server-side with its own problem+json message, and a second copy of that rule in the
  * browser is a rule that drifts.
  */
-function SpendLimit({ session }: { session: Session }) {
+export function SpendLimit({ session }: { session: Session }) {
   const caps = useCaps(session);
   const save = useSetCaps(session);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
@@ -416,7 +412,7 @@ function SpendLimit({ session }: { session: Session }) {
         {caps.isLoading ? (
           <Skeleton rows={3} />
         ) : (
-          <ProblemNotice error={caps.error} onRetry={() => void caps.refetch()} />
+          <ProblemNotice error={caps.error} what="Your spending limit" onRetry={() => void caps.refetch()} />
         )}
       </Panel>
     );
@@ -425,6 +421,14 @@ function SpendLimit({ session }: { session: Session }) {
   const current = caps.data;
   const minutesField = minutes === undefined ? current.client_cap_minutes : minutes;
   const spendField = spend ?? current.client_cap_spend_inr ?? "";
+  const edited = minutes !== undefined || spend !== undefined;
+  // Two places are cut off, never rounded, so the comparison stays on the digits sent.
+  const used = current.spend_used_inr.replace(/(\.\d{2})\d+$/, "$1");
+  const belowSpent =
+    edited &&
+    !current.trial_active &&
+    ((minutesField !== null && minutesField < Number(current.minutes_used)) ||
+      (toPaise(spendField) !== null && toPaise(used) !== null && compareMoney(spendField, used) < 0));
 
   return (
     <div id={SPEND_LIMIT_ID} className="scroll-mt-5">
@@ -460,7 +464,7 @@ function SpendLimit({ session }: { session: Session }) {
         {current.effective_cap_spend_inr !== null && !current.trial_active && (
           <UsageMeter
             className="mt-5"
-            label="Spend against your limit"
+            label="Spent of your limit"
             used={Number(current.spend_used_inr)}
             limit={Number(current.effective_cap_spend_inr)}
             usedText={formatINR(current.spend_used_inr)}
@@ -472,10 +476,8 @@ function SpendLimit({ session }: { session: Session }) {
 
         <div className="mt-6 space-y-3">
           <RestrictionNote reason={write.reason} />
-          {saveFeedback.error ? <ProblemNotice error={saveFeedback.error} /> : null}
-
           <form
-            className="grid grid-cols-1 items-end gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,14rem)_auto]"
+            className="grid grid-cols-1 gap-3"
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -488,19 +490,29 @@ function SpendLimit({ session }: { session: Session }) {
             }}
           >
             <NumberField
-              label="Minutes"
+              label="Minutes a month"
               value={minutesField}
-              onChange={(next) => setMinutes(next)}
+              onChange={(next) => {
+                setMinutes(next);
+                save.reset();
+              }}
               optional
-              unit="minutes"
               disabled={!write.allowed}
             />
             <MoneyInput
-              label="Spend"
+              label="Spend a month"
               value={spendField}
-              onChange={setSpend}
+              onChange={(next) => {
+                setSpend(next);
+                save.reset();
+              }}
               disabled={!write.allowed}
             />
+            {belowSpent ? (
+              <p role="status" className="text-meta text-warn">
+                Below what you have used. Outgoing calls stop when you save.
+              </p>
+            ) : null}
             <ActionButton
               type="submit"
               variant="secondary"
@@ -508,11 +520,12 @@ function SpendLimit({ session }: { session: Session }) {
               pendingLabel="Saving…"
               successLabel="Saved"
               disabled={!write.allowed}
-              className="sm:mb-0.5"
+              className="w-full"
             >
               Save limit
             </ActionButton>
           </form>
+          {saveFeedback.error ? <ProblemNotice error={saveFeedback.error} /> : null}
 
           <p className="text-meta text-ink-muted">Leave empty to use your plan&apos;s limit.</p>
           <Why label="How this works">
@@ -522,9 +535,9 @@ function SpendLimit({ session }: { session: Session }) {
             </p>
           </Why>
 
-          {/* What the save put in force, which can be stricter than what was typed (the plan's
-              limit wins) — said once, beside the form, after a save. */}
-          {save.data && (
+          {/* Only when the save did something the button's "Saved" does not say: it stopped the
+              calls, or the plan's stricter limit beat what was typed. */}
+          {save.data && (save.data.capped || overruled(save.data, save.variables)) && (
             <div
               role="status"
               className={`${NOTICE_BASE} ${NOTICE_BAR[save.data.capped ? "warn" : "ok"]}`}
@@ -546,11 +559,22 @@ function SpendLimit({ session }: { session: Session }) {
  * is the meter's job, so this word does not guess at it.
  */
 function LimitState({ caps }: { caps: Caps }) {
+  // The bar says how close a rupee limit is, in its own word; a second word could disagree with it.
+  if (caps.effective_cap_spend_inr !== null && !caps.trial_active) return null;
   if (caps.capped) return <StatusPill tone="stop">Limit reached</StatusPill>;
   if (caps.effective_cap_minutes === null && caps.effective_cap_spend_inr === null) {
     return <StatusPill>No limit</StatusPill>;
   }
   return <StatusPill tone="ok">Within limit</StatusPill>;
+}
+
+/** Did the plan's stricter limit win over what was just typed? */
+function overruled(caps: Caps, typed: { capMinutes: number | null; capSpendInr: string | null } | undefined): boolean {
+  if (!typed) return false;
+  return (
+    (typed.capMinutes !== null && caps.effective_cap_minutes !== typed.capMinutes) ||
+    (typed.capSpendInr !== null && !sameRupees(typed.capSpendInr, caps.effective_cap_spend_inr ?? ""))
+  );
 }
 
 /** "no limit", "500 minutes", "₹5,000.00", or both — never an empty cell. */
@@ -607,13 +631,13 @@ export function monthTiles(data: UsagePanel): StatItem[] {
 
 function Row({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
   return (
-    <div className="flex flex-wrap justify-between gap-x-4 py-3">
-      <dt className="text-ink-muted">{label}</dt>
+    <div className="flex justify-between gap-x-4 py-3">
+      <dt className="min-w-0 text-ink-muted">{label}</dt>
       <dd
         className={
           emphasis
-            ? "shrink-0 font-semibold tabular-nums text-ink"
-            : "shrink-0 tabular-nums text-ink-muted"
+            ? "text-right font-semibold tabular-nums text-ink"
+            : "text-right tabular-nums text-ink-muted"
         }
       >
         {value}

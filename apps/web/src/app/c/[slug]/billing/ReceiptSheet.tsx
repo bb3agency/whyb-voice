@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef } from "react";
-import { Printer } from "lucide-react";
 
+import { ActionButton } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { ReceiptDocument } from "@/components/receiptDocument";
-import { PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import { usePaymentReceipt } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
 import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
@@ -40,18 +40,17 @@ export function ReceiptSheet({
       footer={
         receipt.data ? (
           <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
+          <ActionButton
+            status={printing.preparing ? "pending" : "idle"}
+            pendingLabel="Preparing…"
             onClick={() => {
               if (sheet.current) {
                 printing.print(sheet.current, { title: `Receipt ${paymentRef ?? ""}`.trim() });
               }
             }}
-            className={PRIMARY_BUTTON}
           >
-            <Printer className="h-4 w-4" aria-hidden />
             Print or save as PDF
-          </button>
+          </ActionButton>
           {printing.failed && <p role="alert" className="text-meta text-danger">{PRINT_FAILED}</p>}
           </div>
         ) : undefined

@@ -2,7 +2,7 @@
 
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useState, type ReactNode } from "react";
-import { Receipt } from "lucide-react";
+import { ChevronDown, Receipt } from "lucide-react";
 
 import { CARD } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -105,14 +105,8 @@ export function WalletLedgerPanel({
              designed rather than defaulted: it says what will appear here and why the
              table is empty, instead of showing headers over nothing. */
           <EmptyState illustration={<EmptySketch kind="deliveries" />}
-            message={
-              <>
-                <span className="block font-medium text-ink">
-                  Nothing has moved on your credit yet
-                </span>
-                <span className="mt-1 block">Payments and calls will show here.</span>
-              </>
-            }
+            message="Nothing has moved on your credit yet"
+            hint="Payments and calls will show here."
           />
         ) : (
           <>
@@ -201,13 +195,13 @@ function LedgerRow({
   const detailId = `${entry.id}-splits`;
   return (
     <>
-      <tr className={`border-b border-line/60 last:border-b-0 ${CARD.row} max-sm:px-0!`}>
+      <tr className={`border-b border-line/60 last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0!`}>
         <td className={`py-3 pr-3 whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
           {formatIST(entry.occurred_at, { year: true })}
         </td>
         <td className={`py-3 pr-3 text-ink ${CARD.title} max-sm:font-normal`}>
           {splits === undefined ? (
-            walletEntryLabel(entry)
+            <EntryName entry={entry} />
           ) : (
             /* A DISCLOSURE, not a link and not a second row always open: the splits are
                the answer to "why is this figure what it is", which most readers never ask
@@ -220,24 +214,28 @@ function LedgerRow({
               onClick={() => setOpen((was) => !was)}
               aria-expanded={open}
               aria-controls={detailId}
-              className="rounded-sm text-left underline decoration-dotted underline-offset-4 outline-none hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="press rounded-sm text-left outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand touch:min-h-11"
             >
-              {walletEntryLabel(entry)}{" "}
+              <EntryName entry={entry} />{" "}
               <span className="text-ink-muted">
                 ({drawnFrom(splits)})
+                <ChevronDown
+                  aria-hidden
+                  className={`ml-1 inline h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+                />
               </span>
             </button>
           )}
         </td>
         <td
           data-label="Amount"
-          className={`py-3 pr-3 text-right font-medium tabular-nums ${CARD.field} ${
+          className={`py-3 pr-3 text-right font-semibold whitespace-nowrap tabular-nums ${CARD.field} ${
             isCredit ? "text-brand-strong" : "text-ink"
           }`}
         >
           {formatINR(entry.delta_inr)}
         </td>
-        <td data-label="Balance after" className={`py-3 pr-3 text-right tabular-nums text-ink-muted ${CARD.field}`}>
+        <td data-label="Balance after" className={`py-3 pr-3 text-right whitespace-nowrap tabular-nums text-ink-muted ${CARD.field}`}>
           {formatINR(entry.balance_after_inr)}
         </td>
         <td className={`py-3 text-right ${CARD.block} max-sm:empty:hidden`}>
@@ -275,6 +273,21 @@ function LedgerRow({
       )}
     </>
   );
+}
+
+/** What moved the credit. A phone number in it stays on one line: broken, it reads as two. */
+function EntryName({ entry }: { entry: WalletEntry }) {
+  return walletEntryLabel(entry)
+    .split(/(\+\d[\d ]{6,}\d)/)
+    .map((part, index) =>
+      index % 2 === 1 ? (
+        <span key={index} className="whitespace-nowrap">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    );
 }
 
 /** How many purchases paid for a row, and whether part of it was owed. */

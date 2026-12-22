@@ -152,8 +152,8 @@ describe("after paying the fee in the checkout window", () => {
     await waitFor(() => expect(opened).toHaveLength(1));
     await act(async () => opened[0]!.handler(CHECKOUT_RESPONSE));
 
-    await screen.findByText("Shows as paid within about a minute.");
-    expect(screen.getByRole("button", { name: /Pay ₹1,999|Paid/ }).matches(":disabled")).toBe(true);
+    await screen.findByText(/Shows as paid within about a minute\./);
+    expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
 
     await waitFor(() => expect(screen.getByText("Fee paid.")).toBeTruthy(), { timeout: 8_000 });
     expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
@@ -178,8 +178,6 @@ describe("after paying the fee in the checkout window", () => {
 
     await screen.findByText("We could not confirm this payment was genuine.");
     expect(container.textContent).toContain("Do not pay again");
-    const pay = screen.getByRole("button", { name: /Pay ₹1,999/ });
-    expect(pay.matches(":disabled")).toBe(true);
-    expect(pay.getAttribute("data-status")).not.toBe("error");
+    expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
   });
 });

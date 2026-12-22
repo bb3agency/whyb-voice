@@ -1456,7 +1456,7 @@ describe("the explainer's claims about the money", () => {
       }),
     );
     const explainer = (await screen.findByText("What calls cost")).closest(
-      "details",
+      "section",
     ) as HTMLElement;
     expect(explainer.textContent).not.toMatch(
       /Nothing runs it down except your own calls/,
@@ -1478,7 +1478,7 @@ describe("the explainer's claims about the money", () => {
     // drawn down, at the other rate that was frozen on it at purchase.
     await renderBillingHub(routes());
     const explainer = (await screen.findByText("What calls cost")).closest(
-      "details",
+      "section",
     ) as HTMLElement;
     expect(explainer.textContent).toMatch(
       /Moving an agent to the other voice costs you nothing/,
@@ -1496,7 +1496,7 @@ describe("the explainer's claims about the money", () => {
     // control is can be acted on and one that says whose it is cannot.
     await renderBillingHub(routes());
     const explainer = (await screen.findByText("What calls cost")).closest(
-      "details",
+      "section",
     ) as HTMLElement;
     expect(explainer.textContent).toMatch(/you choose it yourself/i);
     expect(explainer.textContent).toMatch(

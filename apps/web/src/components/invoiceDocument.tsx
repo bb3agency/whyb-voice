@@ -13,8 +13,10 @@ import {
   PartyDetail,
   TotalsBlock,
 } from "@/components/billing/documentParts";
+import { groupTyped } from "@/components/arc/money-input";
 import { ScrollRegion, formatINRExact, formatIST, formatRupeeRateExact } from "@/components/ui";
 import type { Invoice } from "@/lib/api/invoice";
+import { formatBillingMonth } from "@/lib/billingMonth";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { PLACEHOLDERS } from "@/lib/legal/placeholders";
 
@@ -74,7 +76,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
   const issued = data.invoice_number !== null && data.issued_at !== null;
 
   return (
-    <DocumentSheet className="p-8 shadow">
+    <DocumentSheet>
       <Masthead
         title={isTaxInvoice ? "TAX INVOICE" : "INVOICE"}
         numberLabel="Invoice number"
@@ -83,7 +85,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
 
       <MetaRows
         rows={[
-          ["Billing month", data.month],
+          ["Billing month", formatBillingMonth(data.month)],
           data.issued_at !== null
             ? ["Date of issue", formatIST(data.issued_at, { year: true })]
             : ["Generated", formatIST(data.generated_at, { year: true })],
@@ -108,7 +110,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
           {data.supplier.gstin && (
             <PartyDetail>
               GSTIN <span className="font-mono">{data.supplier.gstin}</span>
-              {data.supplier.state_name ? ` · ${data.supplier.state_name}` : ""}
+              {data.supplier.state_name ? <span className="block">{data.supplier.state_name}</span> : null}
             </PartyDetail>
           )}
         </PartyCard>
@@ -145,10 +147,12 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
 
       <ScrollRegion
         label="Invoice line items"
-        className="-mx-4 mt-6 px-4 sm:mx-0 sm:px-0 print:mx-0 print:overflow-visible print:px-0"
+        className="mt-6 print:overflow-visible print:bg-none"
       >
-        <table className="w-full min-w-[600px] text-sm print:min-w-0">
-          <thead>
+        {/* On a phone each line is a name over "qty × unit" with its amount at the right, so nothing
+            has to be scrolled sideways to be checked. */}
+        <table className="w-full text-sm max-sm:block sm:min-w-[600px] print:min-w-0">
+          <thead className="max-sm:sr-only">
             <tr className="bg-slate-900 text-xs uppercase tracking-wide text-white">
               <th className="rounded-l px-3 py-2 text-left font-semibold">Description</th>
               {/* Rule 46(g): the SAC of the supply, on the line. */}
@@ -158,18 +162,25 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
               <th className="rounded-r px-3 py-2 text-right font-semibold">Amount ₹</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-sm:block max-sm:border-t max-sm:border-slate-200">
             {data.line_items.map((item, idx) => (
-              <tr key={idx} className="break-inside-avoid border-b border-slate-100 even:bg-slate-50">
-                <td className="px-3 py-2.5 font-medium">{item.description}</td>
-                <td className="px-3 py-2.5 font-mono text-xs">{item.sac ?? "—"}</td>
+              <tr key={idx} className="break-inside-avoid border-b border-slate-100 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-1.5 max-sm:py-2.5 sm:even:bg-slate-50">
+                <td className="px-3 py-2.5 font-medium max-sm:w-full max-sm:p-0">{item.description}</td>
+                <td
+                  data-label="SAC"
+                  className={`px-3 py-2.5 font-mono text-xs max-sm:w-full max-sm:p-0 max-sm:text-slate-600 max-sm:before:content-[attr(data-label)_"_"] ${
+                    item.sac ? "" : "max-sm:hidden"
+                  }`}
+                >
+                  {item.sac ?? "—"}
+                </td>
                 {/* Qty and unit as the server sent them — this is the multiplication a
                     client checks by hand. */}
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{item.qty}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                  {formatRupeeRateExact(item.unit_inr)}
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:p-0">{digits(item.qty)}</td>
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:mr-auto max-sm:p-0 max-sm:before:content-['×_']">
+                  {rate(item.unit_inr)}
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:p-0">
                   {formatINRExact(item.amount_inr)}
                 </td>
               </tr>
@@ -177,8 +188,8 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
             {data.line_items.length === 0 && (
               // Empty on purpose (no plan fee, no billable overage): the API still
               // returns totals so this renders as a usage-only statement.
-              <tr className="border-b border-slate-100">
-                <td colSpan={5} className="px-3 py-3 text-center text-slate-600">
+              <tr className="border-b border-slate-100 max-sm:block">
+                <td colSpan={5} className="px-3 max-sm:block py-3 text-center text-slate-600">
                   No charges this month — usage statement only.
                 </td>
               </tr>
@@ -226,6 +237,18 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
       </div>
     </DocumentSheet>
   );
+}
+
+/** The digits as sent, every decimal kept, with the Indian commas: "1234567.5" → "12,34,567.5". */
+function digits(value: string): string {
+  return /^\d+(\.\d+)?$/.test(value) ? groupTyped(value) : value;
+}
+
+/** A unit price with its minus before the ₹, where the amount beside it has its own. */
+function rate(value: string): string {
+  return value.startsWith("-")
+    ? `-${formatRupeeRateExact(digits(value.slice(1)))}`
+    : formatRupeeRateExact(digits(value));
 }
 
 /** A month whose invoice has not been issued: no number yet, and it may still change. */

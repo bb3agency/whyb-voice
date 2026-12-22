@@ -82,8 +82,8 @@ function goalSentence(labels: readonly string[]): string {
  *  as "leads are free" (e2e audit OB-14). */
 export const NOTHING_CHARGED = { value: "—", hint: "No charges in this period" } as const;
 
-function each(value: string | null | undefined, count: number, one: string, many: string, charged: boolean) {
-  if (value == null) return { value: "None yet", hint: `No ${many} in this period` };
+function each(value: string | null | undefined, count: number, one: string, many: string, charged: boolean, none = `No ${many} in this period`) {
+  if (value == null) return { value: "None yet", hint: none };
   if (!charged) return NOTHING_CHARGED;
   return { value: formatINR(value), hint: `${formatCount(count)} ${count === 1 ? one : many}` };
 }
@@ -125,8 +125,13 @@ function CostFigures({
   );
 }
 
+/** "Visit booked" inside a sentence: "visit booked". A word in capitals (an "EMI") stays as it is. */
+function midSentence(label: string): string {
+  return /^\p{Lu}\p{Ll}/u.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
+}
+
 function GoalFigure({ window, labels }: { window: CostWindow; labels: readonly string[] }) {
-  const goal = each(window.per_goal_inr, window.goals_reached, "call", "calls", hasNonZeroDigit(window.spent_inr));
-  const label = labels.length === 1 ? `Per ${labels[0]}` : "Per goal reached";
+  const goal = each(window.per_goal_inr, window.goals_reached, "call", "calls", hasNonZeroDigit(window.spent_inr), "None in this period");
+  const label = labels.length === 1 ? `Per ${midSentence(labels[0]!)}` : "Per goal reached";
   return <Metric label={label} value={goal.value} hint={goal.hint} />;
 }

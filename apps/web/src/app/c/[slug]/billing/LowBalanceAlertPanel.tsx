@@ -5,7 +5,9 @@ import { BellRing } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
-import { Disclosure, FIELD, FIELD_HINT, ProblemNotice, formatINR, hasNonZeroDigit } from "@/components/ui";
+import { MoneyInput } from "@/components/arc/money-input";
+import { TEXT_ACTION } from "@/components/console/section";
+import { Disclosure, FIELD_HINT, ProblemNotice, formatINR, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { rupeeFault, sameRupees } from "@/lib/api/credits";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -24,18 +26,14 @@ export type AlertLine = Pick<Wallet, "low_balance_threshold_inr" | "low_balance_
 export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wallet: AlertLine }) {
   const write = useWriteAccess(session, "org:manage", "change the low-credit warning");
   const save = useSetLowBalanceAlert(session);
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [line, setLine] = useState(wallet.low_balance_threshold_inr);
   useEffect(() => setLine(wallet.low_balance_threshold_inr), [wallet.low_balance_threshold_inr]);
 
   const fault = rupeeFault(line);
-  const problem =
-    fault === "missing"
-      ? "Enter an amount, or 0 to stop this warning."
-      : fault === "shape"
-        ? "Digits only, like 500 or 500.50 — no commas or ₹ sign."
-        : null;
+  const problem = fault === "missing" || fault === "shape" ? "Enter an amount, or 0 to stop this warning." : null;
   const off = fault === "zero";
+  const puttingBack = save.variables === null;
   const changed = problem !== null || !sameRupees(line, wallet.low_balance_threshold_inr);
 
   return (
@@ -55,53 +53,49 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
       hideLabel="Close"
     >
       <div className="settings-enter space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label htmlFor="low-balance-line" className="block text-meta font-medium text-ink">
-              Warn me below (₹)
-            </label>
-            <input
-              id="low-balance-line"
-              inputMode="decimal"
-              value={line}
-              disabled={!write.allowed}
-              aria-invalid={problem ? true : undefined}
-              aria-describedby="low-balance-line-hint"
-              onChange={(e) => setLine(e.target.value)}
-              className={`${FIELD} w-36 tabular-nums`}
-            />
-          </div>
-          {changed && (
-            <ActionButton
-              type="button"
-              status={feedback.status}
-              disabled={!write.allowed || problem !== null}
-              pendingLabel="Saving…"
-              successLabel="Saved"
-              onClick={() => feedback.run(line.trim())}
-            >
-              Save
-            </ActionButton>
-          )}
-          {wallet.low_balance_alert_chosen && write.allowed && (
-            <ActionButton
-              variant="text"
-              status={save.isPending && save.variables === null ? "pending" : "idle"}
-              disabled={save.isPending && save.variables !== null}
-              onClick={() => feedback.run(null)}
-            >
-              Use WHYB Voice&apos;s
-            </ActionButton>
-          )}
-        </div>
-        <p id="low-balance-line-hint" className={problem ? "text-meta text-warn" : FIELD_HINT}>
-          {problem ??
-            (off
+        <MoneyInput
+          label="Warn me below"
+          value={line}
+          onChange={setLine}
+          disabled={!write.allowed}
+          error={problem ?? undefined}
+          hint={
+            off
               ? "Only the warning that credit has run out will be sent."
               : wallet.low_balance_alert_chosen
                 ? "Your own choice. Running out is always emailed."
-                : `WHYB Voice's usual line, ${formatINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`)}
-        </p>
+                : `WHYB Voice's usual line, ${formatINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`
+          }
+        />
+        {write.allowed ? (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {/* Always here, greyed with nothing to save: if it went when it worked, the link
+                beside it would slide under the finger and undo the save. */}
+            <ActionButton
+              variant="secondary"
+              status={puttingBack ? "idle" : feedback.status}
+              disabled={!changed || problem !== null}
+              successLabel="Saved"
+              onClick={() => feedback.run(line)}
+            >
+              Save
+            </ActionButton>
+            {wallet.low_balance_alert_chosen && (
+              <button
+                type="button"
+                className={TEXT_ACTION}
+                aria-disabled={save.isPending || undefined}
+                onClick={() => {
+                  if (!save.isPending) feedback.run(null);
+                }}
+              >
+                {save.isPending && puttingBack ? "Saving…" : "Use the usual amount"}
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className={FIELD_HINT}>{write.reason}</p>
+        )}
         {save.error ? <ProblemNotice error={save.error} /> : null}
       </div>
     </Disclosure>

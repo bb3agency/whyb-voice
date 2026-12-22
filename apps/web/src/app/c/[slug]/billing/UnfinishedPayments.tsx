@@ -3,14 +3,12 @@
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { RotateCcw } from "lucide-react";
 
-import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   MonoValue,
   ProblemNotice,
   SECONDARY_BUTTON,
-  Skeleton,
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
@@ -59,12 +57,8 @@ export function UnfinishedPayments({
 }) {
   const attempts = useTopUpAttempts(session);
 
-  if (attempts.isLoading)
-    return (
-      <Panel>
-        <Skeleton rows={2} label="Checking for unfinished payments" />
-      </Panel>
-    );
+  // Most accounts have none, so nothing is drawn until there is something to say.
+  if (attempts.isLoading) return null;
   // `|| !attempts.data` and not `attempts.error` alone: TanStack PARKS a query rather than
   // starting it while the browser is offline, and a paused query reports
   // `isLoading === false` AND `error === null` with `data === undefined` — so an `?? []`
@@ -72,8 +66,8 @@ export function UnfinishedPayments({
   // this panel is the one claim it exists to avoid making (§52).
   if (attempts.error || !attempts.data) {
     return (
-      <Section panel title="Payments in progress">
-        <ProblemNotice error={attempts.error ?? new Error("Your payments in progress did not load.")} onRetry={() => void attempts.refetch()} />
+      <Section panel title="Unfinished payments">
+        <ProblemNotice error={attempts.error ?? new Error("Your unfinished payments did not load.")} onRetry={() => void attempts.refetch()} />
       </Section>
     );
   }
@@ -167,24 +161,24 @@ function AttemptRow({ attempt }: { attempt: TopUpAttempt }) {
   const copy = lookup(OUTCOMES, attempt.outcome);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
         <p className="flex items-center gap-2.5 font-semibold tabular-nums text-ink">
           {formatPayableINR(attempt.amount_inr)}
           <StatusPill tone={copy?.tone ?? "neutral"}>{copy?.title ?? UNKNOWN_OUTCOME}</StatusPill>
         </p>
         <p className="text-meta text-ink-muted">Started {formatIST(attempt.started_at)}</p>
       </div>
-      <p className="mt-1 text-ink-muted">{copy?.line ?? "No final answer yet."}</p>
       <div className="flex flex-wrap items-baseline gap-x-6">
+        <p className="text-ink-muted">{copy?.line ?? "No final answer yet."}</p>
         <Why label="Details">
           <p>
             {copy?.body ??
               "Send us the reference below and we will check it."}
           </p>
+          <p>
+            Reference <MonoValue>{attempt.receipt}</MonoValue>
+          </p>
         </Why>
-        <p className="mt-1 text-meta text-ink-muted">
-          Reference <MonoValue>{attempt.receipt}</MonoValue>
-        </p>
       </div>
     </>
   );

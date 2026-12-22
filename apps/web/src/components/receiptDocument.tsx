@@ -57,7 +57,7 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
   const supplierName = data.supplier_legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value;
 
   return (
-    <DocumentSheet className="p-6">
+    <DocumentSheet>
       <Masthead
         title={data.document_type === "receipt" ? "Receipt" : data.document_type}
         numberLabel="Reference"
@@ -71,7 +71,7 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
         ]}
       />
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <PartyCard heading="Paid by">
           <p className="font-medium">{data.organization_name}</p>
           {data.organization_billing_email !== null && (

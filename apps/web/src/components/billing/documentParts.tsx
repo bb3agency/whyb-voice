@@ -37,7 +37,7 @@ export function DocumentSheet({
   return (
     <div
       className={clsx(
-        "rounded-card bg-white text-slate-900 print:rounded-none print:p-0 print:shadow-none",
+        "rounded-card border border-slate-200 bg-white p-4 text-slate-900 sm:p-6 print:rounded-none print:border-0 print:p-0",
         className,
       )}
     >
@@ -114,7 +114,7 @@ export function TotalsBlock({
   total: string;
 }) {
   return (
-    <dl className="w-full space-y-1 text-body break-inside-avoid sm:max-w-xs">
+    <dl className="w-full space-y-1 text-body break-inside-avoid sm:w-auto sm:min-w-72">
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-center justify-between gap-4">
           <dt className="text-slate-600">{label}</dt>
@@ -127,7 +127,7 @@ export function TotalsBlock({
           rows.length > 0 && "mt-2 border-t border-slate-200 pt-2",
         )}
       >
-        <dt className="text-meta font-semibold uppercase tracking-wide">{totalLabel}</dt>
+        <dt className="whitespace-nowrap text-meta font-semibold uppercase tracking-wide">{totalLabel}</dt>
         <dd className="font-mono text-xl font-bold tracking-tight tabular-nums">{total}</dd>
       </div>
     </dl>

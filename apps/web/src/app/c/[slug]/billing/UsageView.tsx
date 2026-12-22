@@ -76,7 +76,7 @@ export function UsageView({
           {/* Reference, not this month's figures: closed until asked for, so a phone does
               not scroll past two rate tables to reach nothing (e2e audit OB-15). */}
           <Disclosure title={RATES_TITLE} subtitle={RATES_SUBTITLE}>
-            <div className="space-y-6">
+            <div className="space-y-8">
               {billingAllowed === true && (
                 <VoiceTiers session={session} agentsHref={href(`/c/${slug}/agents`)} />
               )}

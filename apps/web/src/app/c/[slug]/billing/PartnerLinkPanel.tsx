@@ -20,7 +20,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
   const link = usePartnerLink(session, true);
   const write = useWriteAccess(session, "org:manage", "make a partner link");
   const make = useMakePartnerLink(session);
-  const feedback = useActionFeedback(make, { errorDisplay: "inline", successToast: "Link made" });
+  const feedback = useActionFeedback(make, { errorDisplay: "inline" });
   const code = link.data?.code ?? null;
   const reward = link.data?.reward_inr ?? null;
 
@@ -29,39 +29,41 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
       narrow
       title="Partner link"
       icon={<Handshake className="h-4 w-4" />}
-      status={code ? <StatusPill tone="ok">Made</StatusPill> : <StatusPill>Not made</StatusPill>}
+      /* Nothing is claimed before the answer is in: a link may exist. */
+      status={link.data ? code ? <StatusPill tone="ok">Made</StatusPill> : <StatusPill>Not made</StatusPill> : undefined}
       subtitle="Refer a business and earn calling credit"
       showLabel="Open"
       hideLabel="Close"
     >
       <div className="settings-enter space-y-3">
         {link.error ? <ProblemNotice error={link.error} onRetry={() => void link.refetch()} /> : null}
-        <p className={FIELD_HINT}>
+        <p className="text-body text-ink-muted">
           {reward
             ? `When a business that signed up through your link first pays, ${formatINR(reward)} of calling credit is added here.`
             : "Rewards are being finalised. Businesses that sign up through your link are recorded from now."}{" "}
-          <Link href="/partners" className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright">
+          <Link href="/partners" className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright">
             The programme&apos;s terms
           </Link>
         </p>
         {code ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <code className="text-body text-ink [overflow-wrap:anywhere]">{partnerLinkUrl(code)}</code>
+          <div className="flex items-center gap-3">
+            <code className="min-w-0 truncate text-body text-ink" title={partnerLinkUrl(code)}>{partnerLinkUrl(code)}</code>
             <CopyButton value={partnerLinkUrl(code)} label="Copy link" variant="text" />
           </div>
-        ) : (
+        ) : link.data ? (
           <ActionButton
+            variant="secondary"
             type="button"
             status={feedback.status}
-            disabled={!write.allowed || link.isLoading}
+            disabled={!write.allowed}
             pendingLabel="Making…"
             successLabel="Made"
             onClick={() => feedback.run(undefined)}
           >
             Make my link
           </ActionButton>
-        )}
-        {!code && write.reason ? <p className={FIELD_HINT}>{write.reason}</p> : null}
+        ) : null}
+        {link.data && !code && write.reason ? <p className={FIELD_HINT}>{write.reason}</p> : null}
         {make.error ? <ProblemNotice error={make.error} /> : null}
       </div>
     </Disclosure>

@@ -447,7 +447,7 @@ describe("the usage panel", () => {
       "Usage",
     );
 
-    const minutes = await screen.findByLabelText("Minutes");
+    const minutes = await screen.findByLabelText(/^Minutes a month/);
     fireEvent.change(minutes, { target: { value: "1,000" } });
     fireEvent.blur(minutes);
     fireEvent.click(screen.getByRole("button", { name: "Save limit" }));

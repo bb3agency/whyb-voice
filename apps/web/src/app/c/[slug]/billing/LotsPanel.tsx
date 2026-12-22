@@ -84,23 +84,23 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
             </caption>
             <thead className={CARD.head}>
               <tr className="border-b border-line text-left text-meta text-ink-muted">
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-3 font-semibold">
                   Credit left
                 </th>
                 {lots.tiers.map((tier) => (
-                  <th key={tier.voice_tier} scope="col" className="py-2 pr-3 text-right font-medium">
+                  <th key={tier.voice_tier} scope="col" className="py-2 pr-3 text-right font-semibold">
                     {tier.label}
                   </th>
                 ))}
-                <th scope="col" className="py-2 text-right font-medium">
+                <th scope="col" className="py-2 text-right font-semibold">
                   Bought
                 </th>
               </tr>
             </thead>
             <tbody className={CARD.body}>
               {lots.lots.map((lot, index) => (
-                <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 ${CARD.row} max-sm:px-0!`}>
-                  <th scope="row" className={`py-3.5 pr-3 text-left font-medium tabular-nums text-ink ${CARD.title}`}>
+                <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0!`}>
+                  <th scope="row" className={`py-3.5 pr-3 text-left font-semibold tabular-nums text-ink ${CARD.title}`}>
                     {formatINR(lot.credits_remaining)}
                     {index === 0 && (
                       <span className="ml-2 text-meta font-normal text-ink-muted">
@@ -122,13 +122,13 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
                   <td data-label="Bought" className={`py-3.5 text-right text-ink-muted ${CARD.field}`}>
                     <span>
                     {formatIST(lot.opened_at, { year: true })}
-{/* Each purchase keeps the term it was bought on (Terms 6.1): one bought
+                    {/* Each purchase keeps the term it was bought on (Terms 6.1): one bought
                         before expiry was switched on has none, and says so beside one that does. */}
                     <span className="block text-meta">
                       {lot.expires_at ? `Expires ${formatISTDate(lot.expires_at) ?? "—"}` : "No expiry"}
                     </span>
                     </span>
-</td>
+                  </td>
                 </tr>
               ))}
             </tbody>

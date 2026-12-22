@@ -65,7 +65,9 @@ export function WalletHero({
       : negative && hasNonZeroDigit(wallet.balance_inr)
         ? wallet.balance_inr.trimStart().slice(1)
         : null;
-  const runway = runwayLine(wallet.runway);
+  // Nothing is left to last, so "about 0 days" would only repeat the balance.
+  const spent = owed !== null || !hasNonZeroDigit(wallet.balance_inr);
+  const runway = spent ? null : runwayLine(wallet.runway);
   const lapse = firstLapse(lots);
   const lapseDay = lapse ? formatISTDate(lapse.expires_at) : null;
 
@@ -84,7 +86,7 @@ export function WalletHero({
           </p>
           {owed !== null && (
             <div className="pt-1 text-body">
-              <p className="font-medium text-danger">You owe {formatINR(owed)}</p>
+              <p className="font-semibold text-danger">You owe {formatINR(owed)}</p>
               {/* Read off the SIGN of the server's string, never a parsed number. */}
               <p className="text-ink-muted">Your next top-up clears this first.</p>
               <Why>

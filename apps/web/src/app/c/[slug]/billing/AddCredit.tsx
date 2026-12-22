@@ -1,10 +1,11 @@
 "use client";
 
-import { Drawer } from "@/components/console/drawer";
+import { FootedDrawer } from "@/components/formFoot";
 import { RestrictionNote } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 
 import { TopUp } from "./TopUp";
+import type { TopUpPayment } from "./useTopUpPayment";
 
 /**
  * Adding credit, in a drawer over the summary card: the pack picker and the payment outcome
@@ -13,19 +14,26 @@ import { TopUp } from "./TopUp";
  */
 export function AddCreditDrawer({
   session,
+  payment,
   open,
   onClose,
   billingRefused,
 }: {
   session: Session;
+  payment: TopUpPayment;
   open: boolean;
   onClose: () => void;
   billingRefused: boolean;
 }) {
+  const close = () => {
+    onClose();
+    // A finished payment is not shown again; anything still open is, with its reference.
+    if (payment.landing === "landed") payment.clear();
+  };
   return (
-    <Drawer
+    <FootedDrawer
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="Add credit"
       description="1 credit = ₹1. Pick a pack."
       width="lg"
@@ -33,8 +41,8 @@ export function AddCreditDrawer({
       {billingRefused ? (
         <RestrictionNote reason="Only the account owner can add credit." />
       ) : (
-        <TopUp session={session} />
+        <TopUp session={session} payment={payment} onClose={close} />
       )}
-    </Drawer>
+    </FootedDrawer>
   );
 }

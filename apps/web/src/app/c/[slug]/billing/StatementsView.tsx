@@ -1,17 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Printer } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { InvoiceDocument } from "@/components/invoiceDocument";
 import {
-  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -51,8 +50,8 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       id: "month",
       header: "Month",
       cell: (row) => (
-        <span className="block">
-          <span className="font-medium text-ink">{formatBillingMonth(row.month)}</span>
+        <span className="block whitespace-nowrap">
+          <span className="font-emphasis text-ink">{formatBillingMonth(row.month)}</span>
           {!row.closed && <span className="ml-1.5 text-meta text-ink-muted">so far</span>}
           <span className="block font-mono text-meta text-ink-muted">
             {row.invoice_number ?? "Not issued yet"}
@@ -106,6 +105,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       id: "open",
       header: "Statement",
       align: "right",
+      card: "block",
       cell: (row) => (
         <button
           type="button"
@@ -120,7 +120,8 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
   ];
 
   return (
-    <Panel as="section" className="space-y-3">
+    <Section panel title="Your statements">
+      <div className="space-y-3">
       {statements.error ? (
         <ProblemNotice error={statements.error} onRetry={() => void statements.refetch()} />
       ) : !statements.data ? (
@@ -153,7 +154,8 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       {open !== null && (
         <StatementDrawer session={session} month={open} onClose={() => setOpen(null)} />
       )}
-    </Panel>
+      </div>
+    </Section>
   );
 }
 
@@ -182,23 +184,22 @@ function StatementDrawer({
       open
       onClose={onClose}
       title={`Statement for ${label}`}
-      description="Print it, or save it as a PDF."
+      description={`Your invoice for ${label}. Print it, or save it as a PDF.`}
       width="lg"
       initialFocus="container"
       footer={
         <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={!invoice.data}
-          onClick={() => {
-            if (sheet.current) printing.print(sheet.current, { title: `Statement ${month}` });
-          }}
-          className={PRIMARY_BUTTON}
-        >
-          <Printer className="h-4 w-4" aria-hidden />
-          Print or save as PDF
-        </button>
-        {printing.failed && <p role="alert" className="text-meta text-danger">{PRINT_FAILED}</p>}
+          <ActionButton
+            status={printing.preparing ? "pending" : "idle"}
+            pendingLabel="Preparing…"
+            disabled={!invoice.data}
+            onClick={() => {
+              if (sheet.current) printing.print(sheet.current, { title: `Statement ${month}` });
+            }}
+          >
+            Print or save as PDF
+          </ActionButton>
+          {printing.failed && <p role="alert" className="text-meta text-danger">{PRINT_FAILED}</p>}
         </div>
       }
     >
