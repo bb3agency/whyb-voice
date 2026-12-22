@@ -104,8 +104,10 @@ export function ServiceLogo({
   const key = serviceKeyFor(service);
   const file = key ? FILES[key] : undefined;
   if (!file) return null;
+  // AiSensy's file is a wide mark in a square of empty room: at its neighbours' size it drew half as
+  // tall as they do.
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a 16px static brand file; next/image adds nothing here
-    <img src={file} alt="" aria-hidden width={16} height={16} className={`inline-block shrink-0 object-contain ${className}`} />
+    <img src={file} alt="" aria-hidden width={16} height={16} className={`inline-block shrink-0 object-contain ${key === "aisensy" ? "scale-140" : ""} ${className}`} />
   );
 }

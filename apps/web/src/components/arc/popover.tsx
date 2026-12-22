@@ -43,6 +43,11 @@ export type PopoverProps = {
    * more than the trigger (a field with its label): classes for an empty, untouchable box.
    */
   anchorClassName?: string;
+  /**
+   * The panel is something to read, so focus goes to the panel and not to the first word in it that
+   * takes focus: a `Term` there opened its own bubble over the one just asked for.
+   */
+  toRead?: boolean;
   className?: string;
 };
 
@@ -57,6 +62,7 @@ export function Popover({
   align = "center",
   offset = 6,
   anchorClassName,
+  toRead = false,
   className,
 }: PopoverProps) {
   return (
@@ -73,6 +79,14 @@ export function Popover({
           align={align}
           sideOffset={offset}
           collisionPadding={8}
+          onOpenAutoFocus={
+            toRead
+              ? (event) => {
+                  event.preventDefault();
+                  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+                }
+              : undefined
+          }
           className={clsx(
             FLOATING_PANEL,
             "max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-3 text-meta text-ink",

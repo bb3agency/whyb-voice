@@ -1,9 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Info } from "lucide-react";
 
 import { Popover, type PopoverAlign } from "@/components/arc/popover";
+
+/** Which side of the ⓘ its note lines up with, for every tip in one place: a page's own line sits at
+ *  the page's left edge, where a centred note stands out past it. */
+export const TipAlign = createContext<PopoverAlign>("center");
 
 /**
  * THE ⓘ — where help prose goes when the line it explains stays on screen.
@@ -21,7 +25,7 @@ import { Popover, type PopoverAlign } from "@/components/arc/popover";
 export function InfoTip({
   label,
   children,
-  align = "center",
+  align,
   className = "",
 }: {
   /** What the tip is about — the button reads "About <label>". */
@@ -30,10 +34,12 @@ export function InfoTip({
   align?: PopoverAlign;
   className?: string;
 }) {
+  const usual = useContext(TipAlign);
   return (
     <Popover
+      toRead
       label={label}
-      align={align}
+      align={align ?? usual}
       className="w-72"
       trigger={
         // `touch:-my-2.5` keeps the 44px touch target while the button takes only 24px of

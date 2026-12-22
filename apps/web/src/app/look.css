@@ -310,7 +310,7 @@
 }
 
 /* A sideways scroller on a white sheet covers its edge shadow in white, on the canvas in the canvas. */
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="disclosure"], [data-slot="table"], [role="dialog"]) {
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="disclosure"], [data-slot="table"], [data-pip="panel"], [role="dialog"]) {
   --scroll-ground: var(--surface);
 }
 
@@ -580,5 +580,11 @@
   }
   :root:has([data-look="whyb"]) :is(a, button, input, select, textarea, summary, span, [tabindex]) {
     --tw-ring-offset-color: var(--ring-ground);
+  }
+  /* What names no ring of its own (a fold, a small link, a tick box, a table that scrolls) wears the
+     same one, not the browser's black line. */
+  :root:has([data-look="whyb"]) :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
   }
 }

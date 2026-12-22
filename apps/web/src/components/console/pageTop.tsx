@@ -13,6 +13,8 @@ import {
 import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 
+import { TipAlign } from "@/components/console/infoTip";
+
 /** The places in the shell's page top that a screen fills. */
 type Slots = { back: HTMLElement | null; name: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
 type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null, control?: boolean) => void };
@@ -164,7 +166,7 @@ export function PageTop(props: PageTopProps) {
         </span>
       </>
     ) : null;
-  const summary = held ? (
+  const line = held ? (
     <p className={SUMMARY}>
       {props.summary} {held}
     </p>
@@ -179,6 +181,7 @@ export function PageTop(props: PageTopProps) {
       />
     </p>
   ) : null;
+  const summary = line ? <TipAlign.Provider value="start">{line}</TipAlign.Provider> : null;
 
   if (frame) {
     if (!frame.on) return null;
