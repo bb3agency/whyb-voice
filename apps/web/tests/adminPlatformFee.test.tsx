@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -104,7 +104,7 @@ describe("the monthly platform fee panel", () => {
 
   it("waives the fee with the operator's reason, on an admin session", async () => {
     const { calls } = await render({ [`PUT ${FEE_PATH}/waiver`]: fee({ exemption: "waiver" }) });
-    fireEvent.change(await screen.findByLabelText(/Waive the fee for this client/), {
+    fireEvent.change(await screen.findByLabelText(/Why waive the fee for this client/), {
       target: { value: "lighthouse client" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Waive the platform fee/ }));
@@ -132,6 +132,20 @@ describe("the monthly platform fee panel", () => {
     });
     const post = calls.find((call) => call.method === "POST" && call.path === path);
     expect(JSON.parse(post?.body ?? "{}")).toEqual({ reference: "UTR123456" });
+  });
+
+  it("asks before it withdraws a waiver, since the client is charged again", async () => {
+    const waived = fee({
+      exemption: "waiver",
+      outbound_paused: false,
+      waiver: { reason: "lighthouse client", waived_at: "2026-10-01T00:00:00Z" } as AdminPlatformFee["waiver"],
+    });
+    const { calls } = await render({ [FEE_PATH]: waived, [`DELETE ${FEE_PATH}/waiver`]: fee() });
+    fireEvent.click(await screen.findByRole("button", { name: "Withdraw the waiver" }));
+    const dialog = await screen.findByRole("dialog", { name: "Charge this client the platform fee again?" });
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw the waiver" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "DELETE")).toBe(true));
   });
 
   it("offers no retainer terms on the agreement form", async () => {

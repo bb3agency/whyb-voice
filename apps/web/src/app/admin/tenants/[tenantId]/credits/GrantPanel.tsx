@@ -6,11 +6,13 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   FIELD,
   NoticeBox,
-  ProblemNotice,
   RestrictionNote,
   formatINRExact,
   formatRupeeRateExact,
 } from "@/components/ui";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
+import { Why } from "@/components/why";
 import { useAdminAccess } from "@/app/admin/access";
 import {
   LARGE_GRANT_INR,
@@ -83,11 +85,13 @@ export function GrantPanel({
   wallet,
   tenantId,
   session,
+  onClose,
 }: {
   clientName: string;
   wallet: Credits;
   tenantId: string;
   session: Parameters<typeof useGrantCredits>[0];
+  onClose?: () => void;
 }) {
   const grant = useGrantCredits(session, tenantId);
   const grantFeedback = useActionFeedback(grant, { errorDisplay: "inline" });
@@ -110,22 +114,30 @@ export function GrantPanel({
   // the ceremony would refuse the calls it exists to permit.
   const confirmWord = amountReady ? toTwoDecimals(amount) : "";
   const confirmed = amountReady && sameRupees(confirm, confirmWord);
+  const mismatch = confirm.trim() !== "" && amountReady && !confirmed;
   const reasonReady = reason.trim().length >= 3;
   const ready = write.allowed && amountReady && confirmed && reasonReady;
+
+  if (grant.data) {
+    return (
+      <WriteReceipt againLabel="Give more credit" onAgain={() => grant.reset()} onClose={onClose}>
+        <Granted result={grant.data} clientName={clientName} />
+      </WriteReceipt>
+    );
+  }
 
   return (
     <div>
       <p className="text-meta text-ink-muted">
-        Credit with <span className="font-semibold">no payment behind it</span> — an
-        apology, a pilot, a gesture. It is not a top-up and it is not a correction: it
-        lands under its own ledger reason and every statement reports it separately from
-        credit {clientName} has bought. It cannot be removed afterwards; a grant made in
-        error is taken back with a compensating adjustment.
+        Credit with <span className="font-semibold">no payment behind it</span>: an apology, a
+        pilot, a gesture. {clientName} is emailed and sees a notice on their dashboard; every
+        super admin is emailed.
       </p>
-      <p className="mt-2 text-meta text-ink-muted">
-        {clientName} is emailed and sees a notice on their dashboard; every super admin is
-        emailed.
-      </p>
+      <Why label="How it is recorded" className="mt-1">
+        It is not a top-up and it is not a correction: it lands under its own ledger reason and
+        every statement reports it separately from credit {clientName} has bought. It cannot be
+        removed afterwards; a grant made in error is taken back with a compensating adjustment.
+      </Why>
 
       <dl className="mt-3 grid grid-cols-2 gap-2">
         {/* THE TWO LIFETIME FIGURES, SIDE BY SIDE, at the moment one of them is about to
@@ -167,18 +179,14 @@ export function GrantPanel({
           );
         }}
       >
-        <RestrictionNote reason={write.reason} />
-
         <Field
           label="How much to give"
           id="grant-amount"
           hint={`Digits only, in rupees, from ${formatRupeeRateExact(MIN_GRANT_INR)}.`}
           error={amountProblem}
         >
-          <input
+          <RupeeInput
             id="grant-amount"
-            type="text"
-            inputMode="decimal"
             value={amountInr}
             disabled={!write.allowed}
             onChange={(event) => {
@@ -191,7 +199,7 @@ export function GrantPanel({
               resetIfSettled(grant);
             }}
             aria-describedby={describedBy("grant-amount", amountProblem !== null)}
-            className={FIELD}
+            aria-invalid={amountProblem !== null}
           />
         </Field>
 
@@ -227,37 +235,46 @@ export function GrantPanel({
           hint={
             amountReady
               ? large
-                ? `Type ${confirmWord}. Above ${formatRupeeRateExact(LARGE_GRANT_INR)} it is checked twice.`
-                : `Type ${confirmWord}, to two decimal places.`
-              : "Enter the amount above first."
+                ? `Type ${amount}. Above ${formatRupeeRateExact(LARGE_GRANT_INR)} it is checked twice.`
+                : `Type ${amount}.`
+              : "Enter the amount first."
           }
-          error={null}
+          error={mismatch ? "These do not match." : null}
         >
-          <input
+          <RupeeInput
             id="grant-confirm"
-            type="text"
-            inputMode="decimal"
             value={confirm}
             disabled={!write.allowed || !amountReady}
             onChange={(event) => setConfirm(event.target.value)}
-            aria-describedby={describedBy("grant-confirm", false)}
-            className={FIELD}
+            aria-describedby={describedBy("grant-confirm", mismatch)}
+            aria-invalid={mismatch}
           />
         </Field>
 
-        <ActionButton
-          type="submit"
-          status={grantFeedback.status}
-          pendingLabel="Granting…"
-          successLabel="Given"
-          disabled={!ready}
-        >
-          Give this credit
-        </ActionButton>
+        <FormEnd error={grant.error}>
+          <ActionButton
+            type="submit"
+            status={grantFeedback.status}
+            pendingLabel="Granting…"
+            successLabel="Given"
+            disabled={!ready}
+            waitingFor={
+              !write.allowed
+                ? null
+                : !amountReady
+                  ? "Enter the amount to give."
+                  : !reasonReady
+                    ? "Say why. It is kept on the entry."
+                    : !confirmed
+                      ? "Type the amount again to confirm."
+                      : null
+            }
+          >
+            Give this credit
+          </ActionButton>
+          <RestrictionNote reason={write.reason} />
+        </FormEnd>
       </form>
-
-      {grant.error != null && <ProblemNotice error={grant.error} />}
-      {grant.data && <Granted result={grant.data} clientName={clientName} />}
     </div>
   );
 }
@@ -269,9 +286,8 @@ function Granted({ result, clientName }: { result: GrantResult; clientName: stri
       <NoticeBox
         tone="neutral"
         title="That grant was already on this wallet"
-        className="mt-4"
       >
-        <p className="mt-1 text-meta opacity-90">
+        <p>
           {/* A REPLAY, AND IT MOVED NOTHING. Rendering it as a fresh grant would have an
               operator believe they had given the money twice; rendering it as a failure
               would have them give it again for real. */}
@@ -284,12 +300,11 @@ function Granted({ result, clientName }: { result: GrantResult; clientName: stri
     <NoticeBox
       tone="ok"
       title={`${formatINRExact(result.amount_inr)} given to ${clientName}`}
-      className="mt-4"
     >
-      <p className="mt-1 text-meta opacity-90">
+      <p>
         Balance is now {formatINRExact(result.balance_inr)}. Lifetime: paid{" "}
         {formatINRExact(result.paid_inr)}, given {formatINRExact(result.granted_inr)}. The entry is
-        on the ledger with your reason.
+        in Wallet history with your reason.
         {result.is_low && " The wallet is still below the low-balance threshold."}
       </p>
     </NoticeBox>

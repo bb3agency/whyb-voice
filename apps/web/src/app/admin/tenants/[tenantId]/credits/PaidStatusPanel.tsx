@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
@@ -17,6 +16,8 @@ import {
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { useAdminAccess } from "@/app/admin/access";
 import { adminSession } from "@/lib/api/admin";
@@ -67,6 +68,7 @@ export function PaidStatusPanel({
   clientName: string;
 }) {
   const status = usePaidStatus(adminSession(), tenantId);
+  const write = useAdminAccess("billing:comp", "make a client account paid");
   const [open, setOpen] = useState(false);
 
   if (status.isLoading) {
@@ -80,7 +82,7 @@ export function PaidStatusPanel({
   if (!status.data || (status.isError && !open)) {
     return (
       <Section panel headingLevel={3} title="Paid account">
-        <ProblemNotice error={status.error} onRetry={() => status.refetch()} />
+        <ProblemNotice what="The paid status did not load." error={status.error} onRetry={() => status.refetch()} />
       </Section>
     );
   }
@@ -95,7 +97,12 @@ export function PaidStatusPanel({
         state.paid ? (
           <StatusPill tone="ok">Paid</StatusPill>
         ) : (
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={write.reason !== null}
+            onClick={() => setOpen(true)}
+          >
             Make paid
           </button>
         )
@@ -103,7 +110,7 @@ export function PaidStatusPanel({
     >
       {state.paid ? (
         <p className="text-body text-ink">
-          Paid since {state.paid_at ? formatIST(state.paid_at) : "an unrecorded date"}, through{" "}
+          Paid since {state.paid_at ? formatIST(state.paid_at, { year: true }) : "an unrecorded date"}, through{" "}
           {lookup(PAID_VIA, state.via) ?? "an unrecorded route"}.
           {state.reason && <span className="text-ink-muted"> “{state.reason}”</span>}
         </p>
@@ -112,6 +119,11 @@ export function PaidStatusPanel({
           {clientName} has not paid yet. {TRIAL_LINE[state.trial]}
         </p>
       )}
+      {!state.paid && write.reason ? (
+        <div className="mt-3">
+          <RestrictionNote reason={write.reason} />
+        </div>
+      ) : null}
 
       <Drawer
         open={open}
@@ -120,7 +132,7 @@ export function PaidStatusPanel({
         description={clientName}
         width="lg"
       >
-        <MakePaidForm tenantId={tenantId} clientName={clientName} trial={state.trial} />
+        <MakePaidForm tenantId={tenantId} clientName={clientName} trial={state.trial} onClose={() => setOpen(false)} />
       </Drawer>
     </Section>
   );
@@ -130,10 +142,12 @@ function MakePaidForm({
   tenantId,
   clientName,
   trial,
+  onClose,
 }: {
   tenantId: string;
   clientName: string;
   trial: PaidStatus["trial"];
+  onClose: () => void;
 }) {
   const make = useMakePaid(adminSession(), tenantId);
   const feedback = useActionFeedback(make, { errorDisplay: "inline" });
@@ -153,9 +167,18 @@ function MakePaidForm({
   const giving = amount !== "" && amountProblem === null;
   const confirmWord = giving ? toTwoDecimals(amount) : "";
   const confirmed = !giving || sameRupees(confirm, confirmWord);
+  const mismatch = giving && confirm.trim() !== "" && !confirmed;
   const reasonReady = reason.trim().length >= 3;
   const ready =
     write.allowed && reasonReady && amountProblem === null && confirmed && !make.data;
+
+  if (make.data) {
+    return (
+      <WriteReceipt onClose={onClose}>
+        <MadePaid result={make.data} clientName={clientName} />
+      </WriteReceipt>
+    );
+  }
 
   return (
     <form
@@ -170,8 +193,6 @@ function MakePaidForm({
         });
       }}
     >
-      <RestrictionNote reason={write.reason} />
-
       <Field
         label="Why (required)"
         id="paid-reason"
@@ -196,13 +217,11 @@ function MakePaidForm({
       <Field
         label="Also give credit (optional)"
         id="paid-amount"
-        hint="Rupees. Leave empty to change the status only."
+        hint="Leave empty to change the status only."
         error={amountProblem}
       >
-        <input
+        <RupeeInput
           id="paid-amount"
-          type="text"
-          inputMode="decimal"
           value={amountInr}
           disabled={!write.allowed}
           onChange={(event) => {
@@ -211,7 +230,7 @@ function MakePaidForm({
             resetIfSettled(make);
           }}
           aria-describedby={describedBy("paid-amount", amountProblem !== null)}
-          className={FIELD}
+          aria-invalid={amountProblem !== null}
         />
       </Field>
 
@@ -219,50 +238,59 @@ function MakePaidForm({
         <Field
           label="Type the credit amount again"
           id="paid-amount-confirm"
-          hint={`Type ${confirmWord}.`}
-          error={null}
+          hint={`Type ${amount}.`}
+          error={mismatch ? "These do not match." : null}
         >
-          <input
+          <RupeeInput
             id="paid-amount-confirm"
-            type="text"
-            inputMode="decimal"
             value={confirm}
             disabled={!write.allowed}
             onChange={(event) => setConfirm(event.target.value)}
-            aria-describedby={describedBy("paid-amount-confirm", false)}
-            className={FIELD}
+            aria-describedby={describedBy("paid-amount-confirm", mismatch)}
+            aria-invalid={mismatch}
           />
         </Field>
       )}
 
-      <div className="flex gap-3 border-l-2 border-danger pl-3 text-body">
-        <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">
-            {clientName} becomes a paid account now, with no payment behind it
-          </p>
-          <p className="mt-1 text-ink-muted">
+      <NoticeBox
+        tone="stop"
+        title={`${clientName} becomes a paid account now, with no payment behind it`}
+      >
+          <p>
             {trial === "none"
               ? "Paid-only features open."
               : "Their trial is converted and nothing of theirs is erased."}{" "}
             Recorded as complimentary, not money received. It cannot be undone here.{" "}
             {clientName} and every super admin are emailed.
           </p>
-        </div>
-      </div>
+      </NoticeBox>
 
-      {make.error != null && <WriteFailure error={make.error} actionLabel="Make paid" />}
-      {make.data && <MadePaid result={make.data} clientName={clientName} />}
-
-      <ActionButton
-        type="submit"
-        status={feedback.status}
-        pendingLabel="Making paid…"
-        successLabel="Paid"
-        disabled={!ready}
+      <FormEnd
+        error={make.error}
+        failure={<WriteFailure error={make.error} actionLabel="Make paid" />}
       >
-        {giving ? `Make paid and give ${formatINRExact(confirmWord)}` : "Make paid"}
-      </ActionButton>
+        <ActionButton
+          type="submit"
+          status={feedback.status}
+          pendingLabel="Making paid…"
+          successLabel="Paid"
+          disabled={!ready}
+          waitingFor={
+            !write.allowed
+              ? null
+              : !reasonReady
+                ? "Say why."
+                : amountProblem !== null
+                  ? "The credit amount is not right yet."
+                  : !confirmed
+                    ? "Type the credit amount again to confirm."
+                    : null
+          }
+        >
+          {giving ? `Make paid and give ${formatINRExact(confirmWord)}` : "Make paid"}
+        </ActionButton>
+        <RestrictionNote reason={write.reason} />
+      </FormEnd>
     </form>
   );
 }

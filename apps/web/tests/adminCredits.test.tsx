@@ -228,15 +228,15 @@ async function openAct(title: string) {
 
 /**
  * The wallet history is one ledger with a type filter (redesign #2): "Payments" is a
- * filter chip showing one line per bank transfer; the lots are their own section and are
+ * choice showing one line per bank transfer; the lots are their own section and are
  * always on screen, so asking for them only waits for the heading.
  */
 async function showView(name: "Payments" | "Lots") {
   if (name === "Lots") {
-    await screen.findByText("Credit lots — what the balance is made of");
+    await screen.findByText("Credit lots");
     return;
   }
-  fireEvent.click(await screen.findByRole("button", { name: /^Payments$/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: /^Payments$/ }));
 }
 
 /** Fill the form the way an operator does: reference, reference again, amount. */
@@ -533,24 +533,16 @@ describe("the credits screen", () => {
       [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read", "billing:read"] },
     });
 
-    await openAct("Record a payment");
-    const button = (await screen.findByRole("button", {
-      name: /^Credit /,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(
-      (screen.getByLabelText("Bank reference (UTR / RRN)") as HTMLInputElement)
-        .disabled,
-    ).toBe(true);
-    // A RestrictionNote beside the dead control, not a 403 after the click — and one
-    // sentence PER control, so it is never ambiguous which button is being explained.
-    expect(
-      screen.getByText(/record a payment on this client's wallet/),
-    ).toBeDefined();
-    await openAct("Correct a wrong entry");
-    expect(
-      screen.getByText(/correct an entry on this client's wallet/),
-    ).toBeDefined();
+    // The page's own buttons say it, so nobody fills a form that can only be refused.
+    expect(await screen.findAllByText(/record a payment on this client's wallet/)).toHaveLength(1);
+    for (const name of ["Record a payment", "Fix or adjust"]) {
+      const button = screen.getByRole("button", { name }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      fireEvent.click(button);
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // No row offers a write either.
+    expect(screen.queryByRole("button", { name: /^Actions for|^More/ })).toBeNull();
   });
 
   it("routes each mistake to the remedy that repairs it", async () => {
@@ -891,20 +883,16 @@ describe("correcting a wrong entry", () => {
     ).toBe("600.01");
   });
 
-  it("disables the correction, with its reason, for a session that may not make it", async () => {
+  it("offers no way into the correction for a session that may not make it", async () => {
     await render({
       [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read", "billing:read"] },
     });
 
-    await openAct("Correct a wrong entry");
-    await screen.findByLabelText("Entry to correct");
-    expect(correctButton().disabled).toBe(true);
-    expect(
-      (screen.getByLabelText("Entry to correct") as HTMLSelectElement).disabled,
-    ).toBe(true);
-    expect(
-      (screen.getByLabelText("Why (required)") as HTMLInputElement).disabled,
-    ).toBe(true);
+    await screen.findByText(/record a payment on this client's wallet/);
+    const fixes = screen.getByRole("button", { name: "Fix or adjust" }) as HTMLButtonElement;
+    expect(fixes.disabled).toBe(true);
+    fireEvent.click(fixes);
+    expect(screen.queryByRole("button", { name: /^Correct a wrong entry/ })).toBeNull();
   });
 
   it("withholds the correction with the form when the ledger could not be read", async () => {
@@ -1151,22 +1139,16 @@ describe("restating an under-recorded payment", () => {
     expect(document.body.textContent).toContain("never creates one");
   });
 
-  it("disables the restatement, with its own reason, for a session that may not make it", async () => {
+  it("offers no way into the restatement for a session that may not make it", async () => {
     await render({
       [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read", "billing:read"] },
     });
 
-    await openAct("A payment was for more than we recorded");
-    await screen.findByLabelText("Payment to restate");
-    expect(restateButton().disabled).toBe(true);
-    expect(
-      (screen.getByLabelText("Payment to restate") as HTMLSelectElement)
-        .disabled,
-    ).toBe(true);
-    // One sentence PER control, so it is never ambiguous which button is explained.
-    expect(
-      screen.getByText(/restate a payment on this client's wallet/),
-    ).toBeDefined();
+    await screen.findByText(/record a payment on this client's wallet/);
+    const fixes = screen.getByRole("button", { name: "Fix or adjust" }) as HTMLButtonElement;
+    expect(fixes.disabled).toBe(true);
+    fireEvent.click(fixes);
+    expect(screen.queryByRole("button", { name: /^A payment was for more than we recorded/ })).toBeNull();
   });
 
   it("withholds the restatement with the other forms when the ledger could not be read", async () => {
@@ -1206,8 +1188,8 @@ describe("restating an under-recorded payment", () => {
     expect((await screen.findAllByText(`restated:${REF}:50000.00`)).length).toBe(1);
     // …and one line on the payments view.
     await showView("Payments");
-    await screen.findByText("Payments — one line per bank transfer");
-    expect(document.body.textContent).toContain("2 — restated");
+    await screen.findByText("Payments, one line per bank transfer");
+    expect(document.body.textContent).toContain("2, restated");
     expect(document.body.textContent).toContain("₹50,000.00");
   });
 
@@ -1292,8 +1274,8 @@ describe("what the balance is made of", () => {
     await render({ [CREDITS_READ]: walletWithLots() });
 
     await showView("Lots");
-    await screen.findByText("Credit lots — what the balance is made of");
-    expect(document.body.textContent).toContain("₹1,200.00 left of ₹2,000.00");
+    await screen.findByText("Credit lots");
+    expect(document.body.textContent).toContain("₹1,200.00of ₹2,000.00");
     // Named by RUNG, not vendor (D-687): which company speaks a rung depends on the engine.
     // The rate is the RUNG's and is frozen on the lot whoever speaks it.
     expect(document.body.textContent).toContain("Clear ₹5.0000/min");
@@ -1327,9 +1309,36 @@ describe("what the balance is made of", () => {
     submit();
 
     await screen.findByText(/Recorded: ₹2,500.10 credited/);
-    expect(document.body.textContent).toContain("It opened lot");
+    expect(document.body.textContent).toContain("It opened a lot");
     expect(document.body.textContent).toMatch(/₹2,500\.10 at Clear/);
     expect(document.body.textContent).toContain("Those rates are frozen on it");
+  });
+
+  it("puts the receipt in the form's place, takes focus to it, and drops the no-undo warning", async () => {
+    await render({ [`POST ${CREDITS_PATH}`]: result() });
+
+    await fillTopUp("UTR-900042", "2500.10");
+    expect(screen.getByText("There is no undo.")).toBeDefined();
+    submit();
+    await screen.findByText(/Recorded: ₹2,500.10 credited/);
+
+    const receipt = screen.getByRole("group", { name: "Result" });
+    expect(document.activeElement).toBe(receipt);
+    expect(screen.queryByText("There is no undo.")).toBeNull();
+    expect(screen.queryByLabelText("Bank reference (UTR / RRN)")).toBeNull();
+
+    // The next payment starts from an empty form.
+    fireEvent.click(screen.getByRole("button", { name: "Record another payment" }));
+    expect(((await screen.findByLabelText("Bank reference (UTR / RRN)")) as HTMLInputElement).value).toBe("");
+  });
+
+  it("goes back to the list of fixes, asking first when something was typed", async () => {
+    await render();
+    await openAct("Correct a wrong entry");
+    fireEvent.change(await screen.findByLabelText("Why (required)"), { target: { value: "wrong client" } });
+    fireEvent.click(screen.getByRole("button", { name: "All fixes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    expect(await screen.findByRole("button", { name: /^Refund a payment/ })).toBeDefined();
   });
 
   it("opens the form again without the last payment's receipt above it", async () => {
@@ -1354,7 +1363,7 @@ describe("what the balance is made of", () => {
 
     expect(await screen.findByText("Credit we gave")).toBeTruthy();
     const rows = screen.getAllByRole("row").length;
-    fireEvent.click(screen.getByRole("button", { name: "Given" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Given" }));
     await waitFor(() => expect(screen.getAllByRole("row").length).toBeLessThan(rows));
     expect(screen.getByText("Credit we gave")).toBeTruthy();
   });
@@ -1491,7 +1500,7 @@ describe("selling a lot at another pack's rates", () => {
     });
 
     await showView("Lots");
-    await screen.findByText("Credit lots — what the balance is made of");
+    await screen.findByText("Credit lots");
     expect(
       screen.queryByRole("button", { name: /^Re-price this lot$/ }),
     ).toBeNull();

@@ -6,17 +6,20 @@ import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedbac
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
+  RestrictionNote,
   SECONDARY_BUTTON,
-  formatINRExact,
   Skeleton,
 } from "@/components/ui";
+import { ChevronLeft } from "lucide-react";
+
+import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { Drawer } from "@/components/console/drawer";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
-import { minutesLine } from "@/components/admin/credit";
+import { TEXT_ACTION } from "@/components/console/section";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
   useCredits,
@@ -27,6 +30,7 @@ import {
 } from "@/lib/api/credits";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { ACT_TITLE, type Act } from "./acts";
 import { CorrectionForm } from "./CorrectionForm";
@@ -129,34 +133,30 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
     );
   const clientName = tenant.name;
 
-  const minutes = minutesLine(tenant);
-
+  // The balance and its minutes are the header's and the first panel's, so not said here again.
+  // A reason means the answer is in and it is no; while it is awaited nothing is greyed.
+  const refused = write.reason !== null;
   return (
     <PageStack>
       <PageTop
-        summary={
-          <>
-            {state.status === "read" ? (
-              <>
-                <b>{formatINRExact(state.wallet.balance_inr)}</b> on the wallet
-                {minutes ? (
-                  <>
-                    , about <b>{minutes}</b>
-                  </>
-                ) : null}
-                .{" "}
-              </>
-            ) : null}
-            Every line is permanent. Fix a mistake by adding an entry.
-          </>
-        }
+        summary="Every line is permanent. Fix a mistake by adding an entry."
         actions={
           state.status === "read" ? (
             <>
-              <button type="button" className={SECONDARY_BUTTON} onClick={() => open({ kind: "choose" })}>
+              <button
+                type="button"
+                className={SECONDARY_BUTTON}
+                disabled={refused}
+                onClick={() => open({ kind: "choose" })}
+              >
                 Fix or adjust
               </button>
-              <button type="button" className={PRIMARY_BUTTON} onClick={() => open({ kind: "record" })}>
+              <button
+                type="button"
+                className={PRIMARY_BUTTON}
+                disabled={refused}
+                onClick={() => open({ kind: "record" })}
+              >
                 Record a payment
               </button>
             </>
@@ -164,9 +164,15 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
         }
       />
 
+      {state.status === "read" && refused && (
+        <Panel>
+          <RestrictionNote reason={write.reason} />
+        </Panel>
+      )}
+
       {ledger.error && (
         <Panel>
-          <ProblemNotice error={ledger.error} onRetry={() => ledger.refetch()} />
+          <ProblemNotice what="The credit history did not load." error={ledger.error} onRetry={() => ledger.refetch()} />
         </Panel>
       )}
 
@@ -197,7 +203,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
             </InOrder>
           </PageColumns>
           {/* As broad as the page: seven columns, and a bank reference that must be read whole. */}
-          <WalletHistory wallet={state.wallet} onAct={open} />
+          <WalletHistory wallet={state.wallet} onAct={refused ? null : open} />
 
           <Drawer
             open={act !== null}
@@ -206,9 +212,13 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
             description={clientName}
             width="lg"
           >
+            {act && act.kind !== "choose" && act.kind !== "record" && (
+              <BackToChoices onBack={() => open({ kind: "choose" })} />
+            )}
             {act && (
               <ActBody
                 act={act}
+                onClose={() => setAct(null)}
                 wallet={state.wallet}
                 tenantId={tenantId}
                 clientName={clientName}
@@ -256,6 +266,24 @@ function ledgerState(
   return { status: "read", wallet: query.data };
 }
 
+/** The way back to the list of fixes, asking first when this one already holds typed words. */
+function BackToChoices({ onBack }: { onBack: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <div className="mb-3">
+      <button
+        type="button"
+        className={TEXT_ACTION}
+        onClick={() => (hasOpenDrafts() ? setAsking(true) : onBack())}
+      >
+        <ChevronLeft aria-hidden className="h-4 w-4" />
+        All fixes
+      </button>
+      {asking && <LeaveDraftDialog onStay={() => setAsking(false)} onLeave={onBack} />}
+    </div>
+  );
+}
+
 type Access = ReturnType<typeof useAdminAccess>;
 
 function ActBody({
@@ -264,11 +292,13 @@ function ActBody({
   tenantId,
   clientName,
   onAct,
+  onClose,
   mutations,
   statuses,
   access,
 }: {
   act: Act;
+  onClose: () => void;
   wallet: Credits;
   tenantId: string;
   clientName: string;
@@ -292,6 +322,7 @@ function ActBody({
           save={mutations.save}
           status={statuses.save}
           write={access.write}
+          onClose={onClose}
         />
       );
     case "correct":
@@ -303,6 +334,7 @@ function ActBody({
           status={statuses.correct}
           write={access.amend}
           initialEntryId={act.entryId}
+          onClose={onClose}
         />
       );
     case "restate":
@@ -314,6 +346,7 @@ function ActBody({
           status={statuses.restate}
           write={access.uprate}
           initialPaymentRef={act.paymentRef}
+          onClose={onClose}
         />
       );
     case "refund":
@@ -324,6 +357,7 @@ function ActBody({
           tenantId={tenantId}
           session={adminSession()}
           initialPaymentRef={act.paymentRef}
+          onClose={onClose}
         />
       );
     case "grant":
@@ -333,6 +367,7 @@ function ActBody({
           wallet={wallet}
           tenantId={tenantId}
           session={adminSession()}
+          onClose={onClose}
         />
       );
     case "reprice":
@@ -344,6 +379,7 @@ function ActBody({
           write={access.reprice}
           clientName={clientName}
           initialLotId={act.lotId}
+          onClose={onClose}
         />
       );
   }
@@ -356,7 +392,7 @@ function ActBody({
  */
 function FixChooser({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => void }) {
   const choices: { act: Act; line: string }[] = [
-    { act: { kind: "correct" }, line: "Too much was credited — the wrong client, or more than arrived." },
+    { act: { kind: "correct" }, line: "Too much was credited: the wrong client, or more than arrived." },
     { act: { kind: "restate" }, line: "Too little was credited against a bank transfer." },
     { act: { kind: "refund" }, line: "Send a captured payment back through the payment provider." },
     { act: { kind: "grant" }, line: "Credit with no payment behind it." },

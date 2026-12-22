@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { FIELD_HINT, FIELD_LABEL } from "@/components/ui";
+import { FIELD_HINT, FIELD_LABEL, FIELD_NOTE } from "@/components/ui";
 import { Why } from "@/components/why";
 
 /**
@@ -36,7 +36,8 @@ export function Field({
 }: {
   label: string;
   id: string;
-  hint: string;
+  /** Left out where the label says it all ("Type the amount again"). */
+  hint?: string;
   /** The reasoning behind the hint, opened by a "Why?" tap so the hint stays one line. */
   why?: string;
   error: string | null;
@@ -51,20 +52,17 @@ export function Field({
       <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
-      <div className="mt-1">{children}</div>
+      {/* The control brings its own 4px (`FIELD`). */}
+      {children}
       <span id={`${id}-hint`} className={FIELD_HINT}>
         {hint}
-        {why ? (
-          <>
-            {" "}
-            <Why inline>{why}</Why>
-          </>
-        ) : null}
+        {hint && why ? " " : null}
+        {why ? <Why inline>{why}</Why> : null}
       </span>
       {error && (
         <span
           id={`${id}-error`}
-          className="mt-1 block text-meta font-medium text-danger"
+          className={`mt-1 block ${FIELD_NOTE} font-semibold text-danger`}
         >
           {error}
         </span>
@@ -72,4 +70,3 @@ export function Field({
     </div>
   );
 }
-

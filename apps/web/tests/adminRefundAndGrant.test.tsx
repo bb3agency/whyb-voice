@@ -190,7 +190,8 @@ async function openAct(title: string) {
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${title}`) }));
 }
 
-const REFUND_SUBMIT = { name: /Refund this payment/ };
+/** It names the sum once the form holds one the server would accept. */
+const REFUND_SUBMIT = { name: /^Refund (this payment|₹[\d,.]+)$/ };
 const GRANT_SUBMIT = { name: /Give this credit/ };
 
 function button(query: { name: RegExp }): HTMLButtonElement {
@@ -601,27 +602,15 @@ describe("granting credit out of nothing", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === GRANT_PATH)).toBe(false);
   });
 
-  it("disables both controls, with their reasons, for a session that may not write", async () => {
-    const { calls } = await render({
-      [ADMIN_ME_PATH]: READER,
-      [`POST ${GRANT_PATH}`]: grantResult(),
-      [`POST ${REFUND_PATH}`]: refundResult(),
-    });
+  it("offers neither act to a session that may not write", async () => {
+    const { calls } = await render({ [ADMIN_ME_PATH]: READER });
 
-    // One drawer at a time (D-661): each control is checked in its own.
-    await openAct("Refund a payment");
-    await screen.findByText(/refund a payment/);
-    expect(button(REFUND_SUBMIT).disabled).toBe(true);
-    fireEvent.click(button(REFUND_SUBMIT));
-    await openAct("Give this client credit");
-    expect(await screen.findByText(/give a client credit/)).toBeDefined();
-    expect(button(GRANT_SUBMIT).disabled).toBe(true);
-    fireEvent.click(button(GRANT_SUBMIT));
-    expect(
-      calls.some(
-        (c) => c.method === "POST" && (c.path === REFUND_PATH || c.path === GRANT_PATH),
-      ),
-    ).toBe(false);
+    await screen.findByText(/record a payment on this client's wallet/);
+    const fixes = button({ name: /^Fix or adjust$/ });
+    expect(fixes.disabled).toBe(true);
+    fireEvent.click(fixes);
+    expect(screen.queryByRole("button", { name: /^(Refund a payment|Give this client credit)/ })).toBeNull();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 });
 

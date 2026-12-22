@@ -7,7 +7,6 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
-  FIELD_HINT,
   FIELD_LABEL,
   Disclosure,
   NoticeBox,
@@ -15,10 +14,13 @@ import {
   RestrictionNote,
   Skeleton,
   formatINRExact,
-  formatIST,
+  formatISTDate,
 } from "@/components/ui";
+import { FormEnd } from "@/components/admin/writeEnd";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { useAdminAccess } from "@/app/admin/access";
 import { adminSession } from "@/lib/api/admin";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import {
   feeMonth,
   feeStatusCopy,
@@ -49,7 +51,7 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
       {fee.isLoading ? (
         <Skeleton rows={3} />
       ) : fee.error || !fee.data ? (
-        <ProblemNotice error={fee.error ?? new Error("The platform fee did not load.")} onRetry={() => void fee.refetch()} />
+        <ProblemNotice what="The platform fee did not load." error={fee.error ?? new Error("No answer came back.")} onRetry={() => void fee.refetch()} />
       ) : (
         <FeeDetail tenantId={tenantId} fee={fee.data} />
       )}
@@ -84,7 +86,7 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
           ))}
         </ul>
       )}
-      <div className="border-t border-line empty:hidden">
+      <div className={fee.moved_to_credits_at ? "border-y border-line empty:hidden" : "border-t border-line empty:hidden"}>
         {earlier.length > 0 && (
           <Disclosure
             variant="inline"
@@ -107,7 +109,7 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
       {/* History, so it stands last: it changes nothing about what is owed today. */}
       {fee.moved_to_credits_at && (
         <NoticeBox tone="neutral" title="Moved from an invoiced retainer to credits">
-          On {formatIST(fee.moved_to_credits_at)}. Earlier invoices still stand; no new ones
+          On {formatISTDate(fee.moved_to_credits_at)}. Earlier invoices still stand; no new ones
           are raised.
         </NoticeBox>
       )}
@@ -122,28 +124,48 @@ function isOwed(charge: PlatformFeeCharge): boolean {
 
 function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee }) {
   const waiver = useSetFeeWaiver(adminSession(), tenantId);
-  const waiverFeedback = useActionFeedback(waiver, { errorDisplay: "inline" });
+  const waiverFeedback = useActionFeedback(waiver, {
+    errorDisplay: "inline",
+    successToast: (_, reason) => (reason === null ? "Fee waiver withdrawn" : "Platform fee waived"),
+  });
   const write = useAdminAccess("admin:tenants", "waive this client's platform fee");
   const [reason, setReason] = useState("");
+  const [asking, setAsking] = useState(false);
   const tooShort = reason.trim().length < 3;
+  useUnsavedGuard(reason.trim() !== "" && !waiver.isSuccess);
 
   if (fee.waiver) {
     return (
       <div className="space-y-2">
         <NoticeBox tone="ok" title="Waived for this client">
-          {fee.waiver.reason}, since {formatIST(fee.waiver.waived_at)}.
+          {fee.waiver.reason}, since {formatISTDate(fee.waiver.waived_at)}.
         </NoticeBox>
-        <RestrictionNote reason={write.reason} />
         <ActionButton
           type="button"
           variant="secondary"
-          status={waiverFeedback.status}
           disabled={!write.allowed}
-          onClick={() => waiver.mutate(null)}
+          onClick={() => setAsking(true)}
         >
           Withdraw the waiver
         </ActionButton>
-        {waiver.error != null && <ProblemNotice error={waiver.error} />}
+        <RestrictionNote reason={write.reason} />
+        {asking && (
+          <ConfirmDialog
+            title="Charge this client the platform fee again?"
+            confirmLabel="Withdraw the waiver"
+            pendingLabel="Withdrawing…"
+            successLabel="Withdrawn"
+            status={waiverFeedback.status}
+            error={waiver.error}
+            onCancel={() => setAsking(false)}
+            onConfirm={() => waiver.mutate(null, { onSuccess: () => setAsking(false) })}
+          >
+            <p>
+              The fee is raised for them again, like for every other client. You can waive it again
+              later, with a new reason.
+            </p>
+          </ConfirmDialog>
+        )}
       </div>
     );
   }
@@ -153,40 +175,50 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        waiver.mutate(reason.trim());
+        waiver.mutate(reason.trim(), { onSuccess: () => setReason("") });
       }}
     >
-      <RestrictionNote reason={write.reason} />
       <div>
         <label htmlFor="fee-waiver-reason" className={FIELD_LABEL}>
-          Waive the fee for this client — why
+          Why waive the fee for this client (required)
         </label>
-        <div className="mt-1">
-          <textarea
-            id="fee-waiver-reason"
-            rows={2}
-            maxLength={280}
-            value={reason}
-            disabled={!write.allowed}
-            onChange={(event) => setReason(event.target.value)}
-            className={FIELD}
-          />
-        </div>
-        <span className={FIELD_HINT}>Required.</span>
+        <textarea
+          id="fee-waiver-reason"
+          rows={2}
+          maxLength={280}
+          value={reason}
+          disabled={!write.allowed}
+          onChange={(event) => setReason(event.target.value)}
+          className={FIELD}
+        />
       </div>
-      <ActionButton type="submit" variant="secondary" status={waiverFeedback.status} disabled={tooShort || !write.allowed}>
-        Waive the platform fee
-      </ActionButton>
-      {waiver.error != null && <ProblemNotice error={waiver.error} />}
+      <FormEnd error={waiver.error}>
+        <ActionButton
+          type="submit"
+          variant="secondary"
+          status={waiverFeedback.status}
+          pendingLabel="Waiving…"
+          successLabel="Waived"
+          disabled={tooShort || !write.allowed}
+          waitingFor={write.allowed && tooShort ? "Say why." : null}
+        >
+          Waive the platform fee
+        </ActionButton>
+        <RestrictionNote reason={write.reason} />
+      </FormEnd>
     </form>
   );
 }
 
 function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFeeCharge }) {
   const record = useRecordFeePayment(adminSession(), tenantId);
-  const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
+  const recordFeedback = useActionFeedback(record, {
+    errorDisplay: "inline",
+    successToast: `${feeMonth(charge.period)} fee recorded as paid`,
+  });
   const write = useAdminAccess("admin:tenants", "record a platform fee payment");
   const [reference, setReference] = useState("");
+  useUnsavedGuard(reference.trim() !== "" && !record.isSuccess);
   const copy = feeStatusCopy(charge.status);
   const open = isOwed(charge);
   const inputId = `fee-ref-${charge.id}`;
@@ -202,9 +234,9 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
         </StatusPill>
       </div>
       <p className="text-meta text-ink-muted">
-        Raised {formatIST(charge.issued_at)}; grace ends {formatIST(charge.grace_ends_at)}.
-        {charge.paid_at &&
-          ` Paid ${formatIST(charge.paid_at)}${charge.payment_method === "manual" ? " by bank transfer" : " online"}.`}
+        {charge.paid_at
+          ? `Raised ${formatISTDate(charge.issued_at)}. Paid ${formatISTDate(charge.paid_at)}${charge.payment_method === "manual" ? " by bank transfer" : " online"}.`
+          : `Raised ${formatISTDate(charge.issued_at)}. Grace ends ${formatISTDate(charge.grace_ends_at)}.`}
       </p>
       {open && (
         <form
@@ -212,9 +244,18 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            record.mutate({ chargeId: charge.id, reference: reference.trim() });
+            record.mutate(
+              { chargeId: charge.id, reference: reference.trim() },
+              { onSuccess: () => setReference("") },
+            );
           }}
         >
+          {/* Above the row and as wide as the panel: beside the button it was a narrow column. */}
+          {record.error != null && (
+            <div className="basis-full">
+              <ProblemNotice error={record.error} />
+            </div>
+          )}
           <div className="min-w-0 flex-1 basis-40">
             <label htmlFor={inputId} className={FIELD_LABEL}>
               Bank transfer reference
@@ -232,11 +273,12 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
             type="submit"
             variant="secondary"
             status={recordFeedback.status}
+            pendingLabel="Recording…"
+            successLabel="Recorded"
             disabled={reference.trim().length < 3 || !write.allowed}
           >
             Record bank transfer
           </ActionButton>
-          {record.error != null && <ProblemNotice error={record.error} />}
         </form>
       )}
     </li>

@@ -11,8 +11,11 @@ import {
   istInputToInstant,
 } from "@/components/ui";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { MoneyInput } from "@/components/arc/money-input";
+import { InfoTip } from "@/components/console/infoTip";
 import { FieldMessage, wholeNumberProblem } from "@/components/formValidation";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import type { useAdminAccess } from "@/app/admin/access";
@@ -122,6 +125,7 @@ export function TermsForm({
   inEffect,
   confirmation,
   write,
+  onRecorded,
 }: {
   save: ReturnType<typeof useRecordTerms>;
   /** The write's state, from the feedback made where the mutation is. */
@@ -129,6 +133,8 @@ export function TermsForm({
   inEffect: PlanRow | null;
   confirmation: string;
   write: ReturnType<typeof useAdminAccess>;
+  /** A new agreement was recorded, so the form has nothing left to say. */
+  onRecorded: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => initialDraft(inEffect));
   // Whole-number problems show once a submit has been tried, then stay live so a fix
@@ -172,12 +178,22 @@ export function TermsForm({
   return (
     <div className="space-y-4">
       <p className="text-meta text-ink-muted">
-        Set this client&apos;s ceilings and AI model surcharge. Credits are prepaid at list
-        price, so there is no setup fee, retainer or overage.
-      </p>
-      <p className="text-meta text-ink-muted">
-        Records a NEW dated agreement. Empty dates apply now; a start date schedules it. A
-        date in a closed billing month is refused.
+        Records a new dated agreement.{" "}
+        <InfoTip label="a new agreement">
+          <p>
+            Credits are prepaid at list price, so there is no setup fee, retainer or overage.
+          </p>
+          <p>
+            Empty dates apply now; a start date schedules it. A date in a closed billing month is
+            refused.
+          </p>
+          {inEffect && (
+            <p>
+              The client&apos;s own spend cap does not carry over: a new agreement is terms they
+              have not seen, so the limit they set against the old one stays on the old row.
+            </p>
+          )}
+        </InfoTip>
       </p>
 
       <form
@@ -187,19 +203,20 @@ export function TermsForm({
           event.preventDefault();
           setAttempted(true);
           if (COUNT_FIELDS.some((key) => wholeNumberProblem(draft[key]) !== null)) return;
-          save.mutate({
-            terms: payload,
-            // Sent only for the dangerous direction, and bound to this tenant. The server
-            // refuses it if this preview was wrong, so nothing rests on it.
-            confirm: loosened.length > 0 ? confirmation : null,
-          });
+          save.mutate(
+            {
+              terms: payload,
+              // Sent only for the dangerous direction, and bound to this tenant. The server
+              // refuses it if this preview was wrong, so nothing rests on it.
+              confirm: loosened.length > 0 ? confirmation : null,
+            },
+            { onSuccess: (result) => result.changed && onRecorded() },
+          );
         }}
       >
-        <RestrictionNote reason={write.reason} />
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="AI model surcharge (₹ / minute)" id="terms-llm-surcharge" hint="Only on a model the client picked. Empty unless agreed.">
-            <input id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} inputMode="decimal" className={FIELD} />
+            <RupeeInput id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} />
           </Field>
           <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns. On our own call loop, also caps incoming calls answered at once.">
             <input id="terms-concurrency" value={draft.concurrency_ceiling} disabled={!write.allowed} onChange={(event) => set("concurrency_ceiling", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("concurrency_ceiling")} />
@@ -248,26 +265,31 @@ export function TermsForm({
 
         {inEffect && (
           <p className="text-meta text-ink-muted">
-            The client&apos;s own spend cap does not carry over: a new agreement is terms
-            they have not seen, so the limit they set against the old one stays on the old
-            row. They can set it again from their own screen.
+            The client sets their own spend cap again from their screen.
           </p>
         )}
 
-        {save.error != null && <WriteFailure error={save.error} actionLabel="Record new terms" />}
-        {save.data && (
-          <NoticeBox tone={save.data.changed ? "ok" : "neutral"}>
-            <p>
-              {save.data.changed
-                ? "Recorded as a new dated agreement. Nothing already billed was altered."
-                : "These are already the terms in effect. Nothing was changed."}
-            </p>
+        {save.data && !save.data.changed && (
+          <NoticeBox tone="neutral">
+            These are already the terms in effect. Nothing was changed.
           </NoticeBox>
         )}
 
-        <ActionButton type="submit" status={status} successLabel="Recorded" disabled={!write.allowed}>
-          Record new terms
-        </ActionButton>
+        <FormEnd
+          error={save.error}
+          failure={<WriteFailure error={save.error} actionLabel="Record new terms" />}
+        >
+          <ActionButton
+            type="submit"
+            // An unchanged write is said by the notice above; a tick beside it would claim a new row.
+            status={status === "success" ? "idle" : status}
+            pendingLabel="Recording…"
+            disabled={!write.allowed}
+          >
+            Record new terms
+          </ActionButton>
+          <RestrictionNote reason={write.reason} />
+        </FormEnd>
       </form>
     </div>
   );
@@ -289,8 +311,9 @@ function Field({
       <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
-      <div className="mt-1">{children}</div>
-      <span className={FIELD_HINT}>{hint}</span>
+      {/* Above the box, where the kit's ₹ and date fields put theirs, so boxes in one row line up. */}
+      <span className={`mt-0.5 block ${FIELD_HINT}`}>{hint}</span>
+      {children}
     </div>
   );
 }

@@ -197,10 +197,11 @@ describe("making an account paid", () => {
   it("is closed to an operator, with the reason beside it", async () => {
     const { calls } = await render({ [ADMIN_ME_PATH]: OPERATOR, [`POST ${PAID}`]: made() });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Make paid" }));
     expect(await screen.findByText(/make a client account paid/)).toBeDefined();
-    expect(submit().disabled).toBe(true);
-    fireEvent.click(submit());
+    const open = screen.getByRole("button", { name: "Make paid" }) as HTMLButtonElement;
+    expect(open.disabled).toBe(true);
+    fireEvent.click(open);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls.some((c) => c.method === "POST" && c.path === PAID)).toBe(false);
   });
 

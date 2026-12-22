@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
@@ -8,6 +8,7 @@ import {
   Disclosure,
   NoticeBox,
   ProblemNotice,
+  RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui";
 import { Drawer } from "@/components/console/drawer";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { adminSession } from "@/lib/api/admin";
 import {
   trialStatusLabel,
@@ -69,7 +71,13 @@ export function TrialPanel({
   const write = useAdminAccess("admin:tenants", "put this client on a trial");
   // Fixed when the drawer opens, so a trial that starts inside it keeps showing its own
   // receipt rather than swapping to the end form the moment the re-read lands.
-  const [mode, setMode] = useState<"start" | "end" | null>(null);
+  const [mode, setShown] = useState<"start" | "end" | null>(null);
+  /** What the last write answered belongs to it, and would stand in an empty form's place. */
+  const setMode = (next: "start" | "end" | null) => {
+    resetIfSettled(start);
+    resetIfSettled(end);
+    setShown(next);
+  };
 
   if (trial.isLoading) {
     return (
@@ -83,7 +91,7 @@ export function TrialPanel({
   if (trial.isError && mode === null) {
     return (
       <Section panel headingLevel={3} title="Trial period">
-        <ProblemNotice error={trial.error} onRetry={() => trial.refetch()} />
+        <ProblemNotice what="The trial did not load." error={trial.error} onRetry={() => trial.refetch()} />
         <NoticeBox
           className="mt-4"
           tone="warn"
@@ -111,16 +119,17 @@ export function TrialPanel({
         </p>
       }
       action={
-        <span className="flex flex-wrap gap-2">
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setMode("start")}>
-            {active ? "Set new terms" : "Start trial"}
+        // Two buttons do not fit beside the title in this narrow column; they stand under the facts.
+        active ? undefined : (
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={write.reason !== null}
+            onClick={() => setMode("start")}
+          >
+            Start trial
           </button>
-          {active && (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setMode("end")}>
-              End trial
-            </button>
-          )}
-        </span>
+        )
       }
     >
       <p className="text-meta text-ink-muted">
@@ -133,6 +142,32 @@ export function TrialPanel({
         <TrialFacts state={state} />
       )}
 
+      {active && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={write.reason !== null}
+            onClick={() => setMode("start")}
+          >
+            Set new terms
+          </button>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={write.reason !== null}
+            onClick={() => setMode("end")}
+          >
+            End trial
+          </button>
+        </div>
+      )}
+      {write.reason && (
+        <div className="mt-3">
+          <RestrictionNote reason={write.reason} />
+        </div>
+      )}
+
       <Drawer
         open={mode !== null}
         onClose={() => setMode(null)}
@@ -141,7 +176,13 @@ export function TrialPanel({
         width="lg"
       >
         {mode === "end" ? (
-          <EndTrialForm clientName={clientName} end={end} status={endFeedback.status} write={write} />
+          <EndTrialForm
+            clientName={clientName}
+            end={end}
+            status={endFeedback.status}
+            write={write}
+            onClose={() => setMode(null)}
+          />
         ) : (
           <StartTrialForm
             clientName={clientName}
@@ -149,6 +190,7 @@ export function TrialPanel({
             status={startFeedback.status}
             write={write}
             replacing={active}
+            onClose={() => setMode(null)}
           />
         )}
       </Drawer>
@@ -180,43 +222,56 @@ export function TrialCallPanel({ tenantId, clientName }: { tenantId: string; cli
  * to a day past its end date and `TrialState.is_active` reads the clock as well. */
 function TrialFacts({ state }: { state: TrialStatus }) {
   return (
-    <NoticeBox
-      className="mt-3"
-      tone={state.active ? "ok" : "neutral"}
-      title={
-        state.active
-          ? `On us for ${formatCountOf(state.days_remaining ?? 0, "more day", "more days")}, until ${formatIST(state.ends_at)}`
-          : `Their trial ended ${state.ended_at ? formatIST(state.ended_at) : ""} (${trialStatusLabel(state.status)})`
-      }
-    >
-      <p className="mt-1">
-        {formatCountOf(state.days, "day")} from {formatIST(state.started_at)}.
-        {state.ended_reason ? ` “${state.ended_reason}”` : ""}
-      </p>
-      <p className="mt-1">
-        {state.free_minutes === null
-          ? `${formatCountOf(state.minutes_used, "test-call minute")} used; this trial has no minute limit.`
-          : `${formatCount(state.minutes_used)} of ${formatCountOf(state.free_minutes, "free test-call minute")} used.`}
-      </p>
-      {/* OUR SUPPLIER COST: there is no spend ceiling on a trial by explicit choice, so this
-          figure is the visibility that makes that choice survivable. Operator-only — no
-          client surface has ever shown `unit_cost_paid`. */}
-      <p className="mt-2 text-meta">
-        Cost to WHYB Voice so far:{" "}
-        <span className="font-semibold tabular-nums">{formatINRExact(state.cost_to_us_inr)}</span>{" "}
-        at our supplier rates. This figure is never shown to the client.
+    <div className="mt-3 space-y-3">
+      <NoticeBox
+        tone={state.active ? "ok" : "neutral"}
+        title={
+          state.active
+            ? `On us for ${formatCountOf(state.days_remaining ?? 0, "more day", "more days")}, until ${formatIST(state.ends_at, { year: true })}`
+            : `Their trial ended ${state.ended_at ? formatIST(state.ended_at, { year: true }) : ""} (${trialStatusLabel(state.status)})`
+        }
+      >
+        {state.ended_reason ? `“${state.ended_reason}”` : null}
+      </NoticeBox>
+      <dl className="space-y-1.5 text-body">
+        <TrialFact label="Length">
+          {formatCountOf(state.days, "day")} from {formatIST(state.started_at, { year: true })}
+        </TrialFact>
+        <TrialFact label="Test calls">
+          {state.free_minutes === null
+            ? `${formatCountOf(state.minutes_used, "test-call minute")} used; this trial has no minute limit.`
+            : `${formatCount(state.minutes_used)} of ${formatCountOf(state.free_minutes, "free test-call minute")} used.`}
+        </TrialFact>
+        {/* OUR SUPPLIER COST: there is no spend ceiling on a trial by explicit choice, so this
+            figure is the visibility that makes that choice survivable. Operator-only: no
+            client surface has ever shown `unit_cost_paid`. */}
+        <TrialFact label="Cost to WHYB Voice so far">
+          <span className="font-semibold tabular-nums">{formatINRExact(state.cost_to_us_inr)}</span>
+        </TrialFact>
+      </dl>
+      <p className="text-meta text-ink-muted">
+        The cost is at our supplier rates and is never shown to the client.
       </p>
       {state.cost_breakdown && (
-        <Disclosure variant="inline" headingLevel={4} title="What it was spent on" className="-mb-2 mt-1">
+        <Disclosure variant="inline" headingLevel={4} title="What it was spent on" className="-mb-2">
           <CostBreakdownList breakdown={state.cost_breakdown} />
         </Disclosure>
       )}
       {state.erase_after && !state.active && (
-        <p className="mt-2 text-meta">
+        <p className="text-meta text-ink-muted">
           They did not convert, so their leads, calls and transcripts become erasable on{" "}
-          {formatIST(state.erase_after)}.
+          {formatIST(state.erase_after, { year: true })}.
         </p>
       )}
-    </NoticeBox>
+    </div>
+  );
+}
+
+function TrialFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
   );
 }

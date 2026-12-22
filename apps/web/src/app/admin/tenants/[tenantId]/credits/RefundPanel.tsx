@@ -6,11 +6,13 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   FIELD,
   NoticeBox,
-  ProblemNotice,
   RestrictionNote,
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
+import { CopyButton } from "@/components/interior/copy-button";
 import { useAdminAccess } from "@/app/admin/access";
 import type { Credits, Payment } from "@/lib/api/credits";
 import {
@@ -80,6 +82,7 @@ export function RefundPanel({
   tenantId,
   session,
   initialPaymentRef,
+  onClose,
 }: {
   clientName: string;
   wallet: Credits;
@@ -87,6 +90,7 @@ export function RefundPanel({
   session: Parameters<typeof useIssueRefund>[0];
   /** Pre-selected from a payment row's menu. Still visible and changeable in the select. */
   initialPaymentRef?: string;
+  onClose?: () => void;
 }) {
   const refund = useIssueRefund(session, tenantId);
   const refundFeedback = useActionFeedback(refund, { errorDisplay: "inline" });
@@ -99,6 +103,14 @@ export function RefundPanel({
   useUnsavedGuard(`${amountInr}${reason}${confirm}`.trim() !== "");
 
   const payment = wallet.payments.find((row) => row.payment_ref === paymentRef) ?? null;
+
+  if (refund.data) {
+    return (
+      <WriteReceipt againLabel="Refund another payment" onAgain={() => refund.reset()} onClose={onClose}>
+        <Refunded result={refund.data} clientName={clientName} />
+      </WriteReceipt>
+    );
+  }
 
   if (wallet.payments.length === 0) {
     // Not a disabled form. There is genuinely no payment on this wallet to refund, and a
@@ -123,6 +135,10 @@ export function RefundPanel({
   const confirmed = payment !== null && confirm.trim() === confirmWord;
   const ready =
     write.allowed && draft !== null && blocked === null && confirmed;
+  // The figure on the button is one the server would accept: what was typed, or the whole
+  // payment when the box is empty and all of it can go back.
+  const leaving =
+    payment !== null && blocked === null ? formatINRExact(amountInr.trim() || payment.credited_inr) : null;
 
   return (
     <div>
@@ -150,9 +166,8 @@ export function RefundPanel({
           if (!ready || draft === null) return;
           refund.mutate(draft, {
             onSuccess: () => {
-              // Cleared on success only: a form still holding the refund the server has
-              // answered for invites a second click, and the second click of a refund is
-              // the mistake this whole panel is arranged around.
+              // The receipt takes the form's place, so nothing is left to press again: the
+              // second click of a refund is the mistake this whole panel is arranged around.
               setPaymentRef("");
               setAmountInr("");
               setReason("");
@@ -161,8 +176,6 @@ export function RefundPanel({
           });
         }}
       >
-        <RestrictionNote reason={write.reason} />
-
         <Field
           label="Payment to refund"
           id="refund-payment"
@@ -184,7 +197,7 @@ export function RefundPanel({
             aria-describedby={describedBy("refund-payment", false)}
             className={FIELD}
           >
-            <option value="">— choose a payment —</option>
+            <option value="">Choose a payment…</option>
             {wallet.payments.map((option: Payment) => (
               <option key={option.payment_ref} value={option.payment_ref}>
                 {option.payment_ref} · {formatINRExact(option.credited_inr)} ·{" "}
@@ -206,10 +219,8 @@ export function RefundPanel({
           }
           error={null}
         >
-          <input
+          <RupeeInput
             id="refund-amount"
-            type="text"
-            inputMode="decimal"
             value={amountInr}
             disabled={!write.allowed || payment === null}
             onChange={(event) => {
@@ -217,7 +228,6 @@ export function RefundPanel({
               resetIfSettled(refund);
             }}
             aria-describedby={describedBy("refund-amount", false)}
-            className={FIELD}
           />
         </Field>
 
@@ -249,7 +259,7 @@ export function RefundPanel({
           hint={
             payment
               ? `Type ${confirmWord}. Money leaves at once, for good.`
-              : "Choose a payment above first."
+              : "Choose a payment first."
           }
           error={null}
         >
@@ -267,25 +277,27 @@ export function RefundPanel({
           />
         </Field>
 
-        {blocked && (
-          <NoticeBox tone="warn">
-            <p className="text-meta">{blocked}</p>
-          </NoticeBox>
-        )}
-
-        <ActionButton
-          type="submit"
-          status={refundFeedback.status}
-          pendingLabel="Refunding…"
-          successLabel="Issued"
-          disabled={!ready}
-        >
-          Refund this payment
-        </ActionButton>
+        <FormEnd error={refund.error}>
+          <ActionButton
+            type="submit"
+            variant="danger"
+            status={refundFeedback.status}
+            pendingLabel="Refunding…"
+            successLabel="Issued"
+            disabled={!ready}
+            waitingFor={
+              !write.allowed
+                ? null
+                : payment === null
+                  ? "Choose the payment first."
+                  : (blocked ?? (confirmed ? null : "Type the payment reference again to confirm."))
+            }
+          >
+            {leaving ? `Refund ${leaving}` : "Refund this payment"}
+          </ActionButton>
+          <RestrictionNote reason={write.reason} />
+        </FormEnd>
       </form>
-
-      {refund.error != null && <ProblemNotice error={refund.error} />}
-      {refund.data && <Refunded result={refund.data} clientName={clientName} />}
     </div>
   );
 }
@@ -304,9 +316,8 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
         <NoticeBox
           tone="ok"
           title={`${formatINRExact(result.amount_inr)} refunded to ${clientName}`}
-          className="mt-4"
         >
-          <p className="mt-1 text-meta opacity-90">
+          <p>
             Done, and on this wallet.
             {result.balance_inr !== null
               ? ` Balance is now ${formatINRExact(result.balance_inr)}.`
@@ -319,9 +330,7 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
             Their bank shows it within about {result.processing_days} days. Do not issue it
             again.
           </p>
-          <p className="mt-2 text-meta opacity-90">
-            Provider reference <span className="font-mono">{result.refund_id}</span>.
-          </p>
+          <ProviderReference id={result.refund_id} />
         </NoticeBox>
       );
     case "accepted":
@@ -329,9 +338,8 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
         <NoticeBox
           tone="ok"
           title={`${formatINRExact(result.amount_inr)} accepted by the provider`}
-          className="mt-4"
         >
-          <p className="mt-1 text-meta opacity-90">
+          <p>
             {/* THE SENTENCE THIS WHOLE PANEL IS ARRANGED AROUND. It is not a failure and
                 it is not a partial success: the refund is issued and in flight, and the
                 wallet entry is written automatically when the provider confirms it. */}
@@ -341,15 +349,23 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
             twice.
           </p>
           {result.set_aside_inr !== null && (
-            <p className="mt-2 text-meta opacity-90">
+            <p className="mt-1">
               {formatINRExact(result.set_aside_inr)} is set aside on this wallet now, so{" "}
               {clientName} cannot spend it meanwhile. It comes back if the refund fails.
             </p>
           )}
-          <p className="mt-2 text-meta opacity-90">
-            Provider reference <span className="font-mono">{result.refund_id}</span>.
-          </p>
+          <ProviderReference id={result.refund_id} />
         </NoticeBox>
       );
   }
+}
+
+/** In view, not behind "Details": it is the one figure a client's bank asks for. */
+function ProviderReference({ id }: { id: string }) {
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-1">
+      Provider reference <span className="break-all font-mono text-ink">{id}</span>
+      <CopyButton value={id} label="Copy the provider reference" />
+    </p>
+  );
 }

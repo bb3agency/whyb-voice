@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import {
@@ -11,6 +10,7 @@ import {
   formatCountOf,
   formatIST,
 } from "@/components/ui";
+import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { useAdminAccess } from "@/app/admin/access";
 import { Term } from "@/lib/glossary";
@@ -81,6 +81,7 @@ export function StartTrialForm({
   status,
   write,
   replacing = false,
+  onClose,
 }: {
   clientName: string;
   start: ReturnType<typeof useStartTrial>;
@@ -89,6 +90,7 @@ export function StartTrialForm({
   write: ReturnType<typeof useAdminAccess>;
   /** A trial is running, and this one replaces it (D-853). */
   replacing?: boolean;
+  onClose?: () => void;
 }) {
   const [draft, setDraft] = useState<StartDraft>(NO_START);
   useUnsavedGuard(draft !== NO_START);
@@ -123,6 +125,20 @@ export function StartTrialForm({
   const ready =
     write.allowed && confirmed && graceReady && minutesReady && reasonReady;
   const days = daysReady ? Number(draft.days.trim()) : null;
+  const mismatch = draft.confirm.trim() !== "" && daysReady && !confirmed;
+
+  if (start.data) {
+    return (
+      <WriteReceipt onClose={onClose}>
+        <NoticeBox
+          tone="ok"
+          title={`On us for ${formatCountOf(start.data.days, "day")}, until ${formatIST(start.data.ends_at, { year: true })}`}
+        >
+          Nothing was credited to their wallet. A trial is a period we fund, not money.
+        </NoticeBox>
+      </WriteReceipt>
+    );
+  }
 
   return (
     <form
@@ -166,13 +182,8 @@ export function StartTrialForm({
         <Field
           label="Type the number of days again"
           id="trial-days-confirm"
-          hint="Type the days again."
           why="The days are the only limit on this trial, and 14 and 140 are one keystroke apart."
-          error={
-            draft.confirm.trim() !== "" && daysReady && !confirmed
-              ? "These do not match. Check the agreement; do not paste."
-              : null
-          }
+          error={mismatch ? "These do not match. Check the agreement; do not paste." : null}
         >
           <input
             id="trial-days-confirm"
@@ -181,10 +192,8 @@ export function StartTrialForm({
             onChange={(event) => set("confirm", event.target.value)}
             inputMode="numeric"
             autoComplete="off"
-            aria-describedby={describedBy(
-              "trial-days-confirm",
-              draft.confirm.trim() !== "" && daysReady && !confirmed,
-            )}
+            aria-describedby={describedBy("trial-days-confirm", mismatch)}
+            aria-invalid={mismatch}
             className={FIELD}
           />
         </Field>
@@ -213,7 +222,7 @@ export function StartTrialForm({
       <Field
         label="Why this client is being carried (required)"
         id="trial-reason"
-        hint="Required. Say who agreed to this, and why."
+        hint="Who agreed to this, and why."
         error={
           draft.reason.trim() !== "" && !reasonReady ? "Say why in at least a few words." : null
         }
@@ -253,18 +262,18 @@ export function StartTrialForm({
       {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON — the act, for how long, what it does NOT
           suspend, then that it is recorded. An operator who reads only the first line has
           read the part that matters. */}
-      <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-        <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">
-            {days === null
-              ? `This puts ${clientName} on a trial — their calling is on us for the days you enter`
-              : `This carries ${clientName} for ${formatCountOf(days, "day")}, starting the moment you press it`}
-          </p>
-          <p className="mt-1 text-ink-muted">
+      <NoticeBox
+        tone="stop"
+        title={
+          days === null
+            ? `This puts ${clientName} on a trial — their calling is on us for the days you enter`
+            : `This carries ${clientName} for ${formatCountOf(days, "day")}, starting the moment you press it`
+        }
+      >
+          <p>
             Test calls only, until their first top-up. Every minute is still metered.
           </p>
-          <Why label="What they can do" className="mt-1 text-ink-muted">
+          <Why label="What they can do" className="mt-1">
             A client that has not paid builds agents and places outbound test calls from the
             shared trial number, nothing else: no inbound, campaigns, numbers,{" "}
             <Term id="kyc" audience="operator" /> or live calling until their first top-up,
@@ -272,10 +281,10 @@ export function StartTrialForm({
             minutes are used, whichever comes first. What it has cost appears above while it
             runs.
           </Why>
-          <p className="mt-1 text-ink-muted">
+          <p className="mt-1">
             <span className="font-semibold">A trial is a billing state, not a licence.</span>
           </p>
-          <Why label="What still applies" className="mt-1 text-ink-muted">
+          <Why label="What still applies" className="mt-1">
             The no-cold-calls pledge, the signed agreements, this client&apos;s own spend
             cap, do-not-call, consent and the AI disclosure still apply to every test call,
             and so do calling hours unless the owner ticks that the number is their own. A
@@ -288,55 +297,43 @@ export function StartTrialForm({
               again from the moment you press it.
             </p>
           )}
-          <p className="mt-1 text-meta text-ink-muted">
+          <p className="mt-1">
             Their agents are told at once, so a line stopped for an empty wallet starts
             answering again.
           </p>
-        </div>
-      </div>
+      </NoticeBox>
 
-      {start.error != null && (
-        <WriteFailure error={start.error} actionLabel="Start this trial" />
-      )}
-      {start.data && (
-        <NoticeBox
-          tone="ok"
-          title={`On us for ${formatCountOf(start.data.days, "day")}, until ${formatIST(start.data.ends_at)}`}
-        >
-          <p className="mt-1">
-            Nothing was credited to their wallet. A trial is a period we fund, not money.
-          </p>
-        </NoticeBox>
-      )}
-
-      <ActionButton
-        type="submit"
-        title={write.reason ?? undefined}
-        status={status}
-        pendingLabel="Starting…"
-        successLabel="Started"
-        disabled={!ready}
+      <FormEnd
+        error={start.error}
+        failure={<WriteFailure error={start.error} actionLabel="Start this trial" />}
       >
-        {days === null ? "Start a trial" : `Carry ${clientName} for ${formatCountOf(days, "day")}`}
-      </ActionButton>
-
-      <RestrictionNote reason={write.reason} />
-
-      {write.allowed && (
-        <p className="text-meta text-ink-muted">
-          {!daysReady
-            ? "Enter how many days this client was promised."
-            : !confirmed
-              ? "Type the days again to confirm."
-              : !reasonReady
-                ? "Say why."
-                : !graceReady
-                  ? "Enter how long to keep their data if they do not buy."
+        <ActionButton
+          type="submit"
+          title={write.reason ?? undefined}
+          status={status}
+          pendingLabel="Starting…"
+          successLabel="Started"
+          disabled={!ready}
+          waitingFor={
+            !write.allowed
+              ? null
+              : !daysReady
+                ? "Enter how many days this client was promised."
+                : !confirmed
+                  ? "Type the days again to confirm."
                   : !minutesReady
                     ? "Enter the free test-call minutes this client was promised."
-                    : "Ready. Their test calls are on us from the moment you press this."}
-        </p>
-      )}
+                    : !reasonReady
+                      ? "Say why."
+                      : !graceReady
+                        ? "Enter how long to keep their data if they do not buy."
+                        : null
+          }
+        >
+          {days === null ? "Start a trial" : `Carry ${clientName} for ${formatCountOf(days, "day")}`}
+        </ActionButton>
+        <RestrictionNote reason={write.reason} />
+      </FormEnd>
     </form>
   );
 }

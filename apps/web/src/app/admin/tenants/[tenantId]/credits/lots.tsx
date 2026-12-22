@@ -1,5 +1,7 @@
 "use client";
 
+import { InfoTip } from "@/components/console/infoTip";
+import { CopyButton } from "@/components/interior/copy-button";
 import { formatINRExact, formatIST, formatRupeeRateExact } from "@/components/ui";
 import type { RestatementResult } from "@/lib/api/credits";
 import type { CreditLot } from "@/lib/api/creditLots";
@@ -18,6 +20,11 @@ export function lotRates(lot: CreditLot): string {
   return `${lot.clear_label} ${formatRupeeRateExact(lot.clear_inr_per_min)}/min · ${lot.studio_label} ${formatRupeeRateExact(lot.studio_inr_per_min)}/min`;
 }
 
+/** The lot's id as a line of a receipt's details, or nothing when the write opened none. */
+export function lotIds(lot: CreditLot | null): { label: string; value: string }[] {
+  return lot === null ? [] : [{ label: "Lot", value: lot.lot_id }];
+}
+
 /**
  * THE LOT A WRITE OPENED, on the receipt for that write.
  *
@@ -29,8 +36,8 @@ export function lotRates(lot: CreditLot): string {
 export function LotReceipt({ lot, lead }: { lot: CreditLot | null; lead: string }) {
   if (lot === null) return null;
   return (
-    <p className="mt-2 text-meta">
-      {lead} <span className="font-mono">{lot.lot_id}</span> — {formatINRExact(lot.credits_total)} at{" "}
+    <p>
+      {lead} of {formatINRExact(lot.credits_total)} at{" "}
       {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min and {lot.studio_label}{" "}
       {formatRupeeRateExact(lot.studio_inr_per_min)}/min. Those rates are frozen on it: a later change to the rate
       card does not move them.
@@ -51,15 +58,14 @@ export function LotRestatementReceipt({ result }: { result: RestatementResult })
   const shortfall_inr = result.lot_shortfall_inr;
   return (
     <>
-      <p className="mt-2 text-meta">
-        Lot <span className="font-mono">{lot.lot_id}</span> now holds{" "}
-        {formatINRExact(lot.credits_remaining)} of {formatINRExact(lot.credits_total)}. Its rates are
+      <p className="mt-1">
+        Its lot now holds {formatINRExact(lot.credits_remaining)} of {formatINRExact(lot.credits_total)}. Its rates are
         unchanged at {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min and{" "}
-        {lot.studio_label} {formatRupeeRateExact(lot.studio_inr_per_min)}/min —{" "}
+        {lot.studio_label} {formatRupeeRateExact(lot.studio_inr_per_min)}/min:{" "}
         <span className="font-semibold">a restatement moves totals, never rates.</span>
       </p>
       {shortfall_inr && (
-        <p className="mt-2 text-meta">
+        <p className="mt-1">
           {formatINRExact(shortfall_inr)} of the correction was more than the lot had left, so it
           became overdraft on the wallet. The next payment repays that before it opens a new
           lot.
@@ -79,19 +85,33 @@ const LOT_SOURCE: Readonly<Record<string, string>> = {
   override: "set by us",
 };
 
-/** The lot's provenance line: when it opened, from what, and any operator re-pricing. */
+/** The lot's provenance: when it opened and from what, its ids behind an ⓘ. */
 export function LotOrigin({ lot }: { lot: CreditLot }) {
   return (
     <>
-      opened {formatIST(lot.opened_at)} · {lookup(LOT_SOURCE, lot.source) ?? lot.source}
-      {lot.pack_id ? ` · ${lot.pack_id}` : ""}
-      {lot.override_of_pack_id ? (
-        <>
-          {" "}
-          · sold at <span className="font-mono">{lot.override_of_pack_id}</span>&apos;s rates by an
-          operator
-        </>
-      ) : null}
+      {formatIST(lot.opened_at, { year: true })}, {lookup(LOT_SOURCE, lot.source) ?? lot.source}
+      {lot.override_of_pack_id ? ", re-priced by us" : ""}{" "}
+      <InfoTip label="this lot's ids">
+        <dl className="space-y-1">
+          <LotId label="Lot" value={lot.lot_id} />
+          {lot.pack_id ? <LotId label="Pack" value={lot.pack_id} /> : null}
+          {lot.override_of_pack_id ? (
+            <LotId label="Sold at the rates of pack" value={lot.override_of_pack_id} />
+          ) : null}
+        </dl>
+      </InfoTip>
     </>
+  );
+}
+
+function LotId({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className="flex items-center gap-1">
+        <span className="min-w-0 break-all font-mono">{value}</span>
+        <CopyButton value={value} label={`Copy ${label.toLowerCase()} id`} />
+      </dd>
+    </div>
   );
 }

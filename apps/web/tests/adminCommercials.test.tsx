@@ -284,12 +284,12 @@ describe("the commercials screen", () => {
     });
     fireEvent.change(await screen.findByLabelText(/Spend ceiling/), { target: { value: "10000.00" } });
     fireEvent.click(screen.getByRole("button", { name: /Record new terms/ }));
-    await screen.findByText(/Recorded as a new dated agreement/);
+    // Recorded: the drawer closes by itself; the toast says so.
+    await waitFor(() => expect(screen.queryByLabelText(/Spend ceiling/)).toBeNull());
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Agree new terms" }));
     await screen.findByLabelText(/Spend ceiling/);
-    expect(screen.queryByText(/Recorded as a new dated agreement/)).toBeNull();
+    expect(screen.queryByText(/already the terms in effect/)).toBeNull();
   });
 
   it("warns before a raise and sends the confirmation bound to THIS tenant", async () => {
@@ -435,15 +435,13 @@ describe("the commercials screen", () => {
   });
 
   it("disables the write, with its reason, for a session that may not make it", async () => {
-    await renderWithTerms({
-      [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read", "billing:read"] },
-    });
+    await render({ [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read", "billing:read"] } });
 
-    const button = (await screen.findByRole("button", {
-      name: /Record new terms/,
-    })) as HTMLButtonElement;
+    expect(await screen.findAllByText(/record commercial terms/)).toHaveLength(1);
+    const button = screen.getByRole("button", { name: "Agree new terms" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(screen.getByText(/record commercial terms/)).toBeDefined();
+    fireEvent.click(button);
+    expect(screen.queryByRole("button", { name: /Record new terms/ })).toBeNull();
   });
 });
 

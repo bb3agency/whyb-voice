@@ -10,6 +10,7 @@ import {
   NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
+  RestrictionNote,
   Skeleton,
   formatIST,
 } from "@/components/ui";
@@ -58,7 +59,12 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
   // the re-read remounts would lose its own receipt.
   const save = useRecordTerms(adminSession(), tenantId);
   // `WriteFailure` in the form owns the refusal, which may be a step-up answer.
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const saveFeedback = useActionFeedback(save, {
+    errorDisplay: "inline",
+    // An unchanged write is answered in the form, which stays open for it.
+    successToast: (result) => (result.changed ? "New terms recorded" : null),
+    successDescription: "Nothing already billed was altered.",
+  });
   const write = useAdminAccess("admin:tenants", "record commercial terms");
   const [open, setOpen] = useState(false);
   const inEffect = terms.data?.in_effect ?? null;
@@ -76,24 +82,35 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
         summary="Fee, ceilings and model surcharge. Each change is a new dated agreement."
         actions={
           terms.data ? (
-            <button type="button" className={PRIMARY_BUTTON} onClick={() => {
-                // The last agreement's receipt is not about the one about to be typed.
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
+              disabled={write.reason !== null}
+              onClick={() => {
+                // The last agreement's answer is not about the one about to be typed.
                 resetIfSettled(save);
                 setOpen(true);
-              }}>
+              }}
+            >
               Agree new terms
             </button>
           ) : undefined
         }
       />
 
+      {terms.data && write.reason && (
+        <Panel>
+          <RestrictionNote reason={write.reason} />
+        </Panel>
+      )}
+
       {/* Two equal halves rather than a side column: the terms and the fee are as long as each other. */}
       <div className="@container">
-      <div className="grid items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       {terms.error && (
         <Panel>
-          <ProblemNotice error={terms.error} onRetry={() => terms.refetch()} />
+          <ProblemNotice what="The client's terms did not load." error={terms.error} onRetry={() => terms.refetch()} />
         </Panel>
       )}
 
@@ -128,6 +145,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
             <TermsForm
               key={inEffect?.id ?? "none"}
               save={save}
+              onRecorded={() => setOpen(false)}
               status={saveFeedback.status}
               inEffect={inEffect}
               confirmation={terms.data.loosening_confirmation}
@@ -195,9 +213,6 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
   // Unset terms are ABSENT, never zero: a rate of ₹0 is free minutes, an unset rate is a
   // plan that quotes none.
   const rows: { label: string; value: string | null }[] = [
-    // Retainer terms ended with D-707; a row written before then still shows them.
-    { label: "Setup fee (retired)", value: money(row.setup_fee_inr) },
-    { label: "Monthly retainer (retired)", value: money(row.monthly_fee_inr) },
     { label: "Included minutes", value: row.included_minutes === null ? null : String(row.included_minutes) },
     // Named for the COLUMN, not a tier: `overage_rate_second` is a founder pricing lever,
     // "independent of the single voice quality" (`billing/service.py::OverageRung`).
@@ -209,8 +224,11 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
     { label: "Minute ceiling (ours)", value: row.hard_cap_minutes === null ? null : String(row.hard_cap_minutes) },
     { label: "Client's own spend cap", value: money(row.client_cap_spend_inr) },
     { label: "Most campaign calls at once", value: String(row.concurrency_ceiling) },
-    { label: "In effect from", value: row.effective_from ? formatIST(row.effective_from) : "always" },
-    { label: "Until", value: row.effective_to ? formatIST(row.effective_to) : "further notice" },
+    { label: "In effect from", value: row.effective_from ? formatIST(row.effective_from, { year: true }) : "always" },
+    { label: "Until", value: row.effective_to ? formatIST(row.effective_to, { year: true }) : "further notice" },
+    // Retainer terms ended with D-707; a row written before then still shows them, last.
+    { label: "Setup fee (retired)", value: money(row.setup_fee_inr) },
+    { label: "Monthly retainer (retired)", value: money(row.monthly_fee_inr) },
   ].filter((entry) => entry.value !== null);
 
   return (
@@ -220,8 +238,22 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
       title="In effect now"
       info="Unset is not zero: ₹0 means free minutes, unset means no rate quoted."
     >
-      <StateBanner state={state} />
-      <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+      {/* "Terms in effect" is what the title says already; any other state is news. */}
+      {state !== "set" && (
+        <div className="mb-5">
+          <StateBanner state={state} />
+        </div>
+      )}
+      {/* On a phone the labels are longer than half a line, so a fact is a row, not a cell. */}
+      <dl className="space-y-2 sm:hidden">
+        {rows.map((entry) => (
+          <div key={entry.label} className="flex justify-between gap-4 text-body">
+            <dt className="text-ink-muted">{entry.label}</dt>
+            <dd className="text-right tabular-nums text-ink">{entry.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <dl className="hidden grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-4 sm:grid">
         {rows.map((entry) => (
           <Fact key={entry.label} label={entry.label}>
             <span className="tabular-nums">{entry.value}</span>
@@ -247,12 +279,12 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
       cell: (row) => (
         // Under the date: beside it, this table was cut at the panel's edge at 1440px.
         <span className="flex flex-col items-start gap-1 whitespace-nowrap">
-          {row.effective_from ? formatIST(row.effective_from) : "always"}
+          {row.effective_from ? formatIST(row.effective_from, { year: true }) : "always"}
           {row.id === inEffectId && <StatusPill tone="ok">In effect</StatusPill>}
         </span>
       ),
     },
-    { id: "until", header: "Until", className: "whitespace-nowrap", cell: (row) => (row.effective_to ? formatIST(row.effective_to) : "—") },
+    { id: "until", header: "Until", className: "whitespace-nowrap", cell: (row) => (row.effective_to ? formatIST(row.effective_to, { year: true }) : "—") },
     { id: "retainer", className: "whitespace-nowrap", header: "Retainer (retired)", align: "right", cell: (row) => money(row.monthly_fee_inr) ?? "—" },
     {
       id: "included",
@@ -263,7 +295,7 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
     { id: "base", className: "whitespace-nowrap", header: "Base overage / min", align: "right", cell: (row) => rate(row.overage_rate_inr) ?? "—" },
     { id: "second", className: "whitespace-nowrap", header: "Second overage / min", align: "right", cell: (row) => rate(secondOverageRate(row)) ?? "—" },
     { id: "surcharge", className: "whitespace-nowrap", header: "Model surcharge / min", align: "right", cell: (row) => rate(row.llm_model_surcharge_inr) ?? "—" },
-    { id: "recorded", header: "Recorded", cell: (row) => <span className="whitespace-nowrap">{formatIST(row.created_at)}</span> },
+    { id: "recorded", header: "Recorded", cell: (row) => <span className="whitespace-nowrap">{formatIST(row.created_at, { year: true })}</span> },
   ];
   return (
     <FoldedPanel

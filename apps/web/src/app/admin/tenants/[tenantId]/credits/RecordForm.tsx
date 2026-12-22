@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, TriangleAlert } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import {
   FIELD,
   NoticeBox,
-  ProblemNotice,
   RestrictionNote,
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd, ReceiptIds, WriteReceipt } from "@/components/admin/writeEnd";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
   normalizeReference,
@@ -30,7 +30,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
-import { LotReceipt } from "./lots";
+import { LotReceipt, lotIds } from "./lots";
 
 /**
  * RECORD A PAYMENT — money that has already arrived by bank transfer, read off a statement.
@@ -75,6 +75,7 @@ export function RecordForm({
   save,
   status,
   write,
+  onClose,
 }: {
   clientName: string;
   wallet: Credits;
@@ -82,6 +83,7 @@ export function RecordForm({
   /** The write's state, from the feedback made beside the mutation on the screen. */
   status: FeedbackStatus;
   write: ReturnType<typeof useAdminAccess>;
+  onClose?: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   useUnsavedGuard(draft !== EMPTY);
@@ -150,6 +152,7 @@ export function RecordForm({
   const amountReady = amount !== "" && amountProblem === null;
   const referenceReady = reference !== "" && referenceIssue === null;
   const confirmed = referenceReady && normalizeReference(draft.confirm) === reference;
+  const mismatch = draft.confirm.trim() !== "" && !confirmed;
 
   // Already on the ledger we can SEE — a preview, never the enforcement. One-directional:
   // the list is the newest entries and the server checks the whole ledger, so this warns
@@ -160,17 +163,29 @@ export function RecordForm({
 
   const ready = write.allowed && amountReady && confirmed;
 
-  // Which step is outstanding, beside the button. The permission case is absent because
-  // `RestrictionNote` renders it directly under the button.
+  // Which step is outstanding, under the button. The permission case is absent because
+  // `RestrictionNote` says it there.
   const outstanding = !write.allowed
     ? null
     : !referenceReady
-      ? "Type the bank's reference first."
+      ? reference === ""
+        ? "Type the bank's reference first."
+        : "The bank's reference is too short."
       : !confirmed
         ? "Type the reference again to confirm."
         : !amountReady
-          ? "Enter the amount to credit."
+          ? amount === ""
+            ? "Enter the amount to credit."
+            : "The amount is not right yet."
           : null;
+
+  if (save.data) {
+    return (
+      <WriteReceipt againLabel="Record another payment" onAgain={() => save.reset()} onClose={onClose}>
+        <Outcome result={save.data} />
+      </WriteReceipt>
+    );
+  }
 
   return (
     <div>
@@ -191,9 +206,9 @@ export function RecordForm({
               paymentRef: reference,
               note: draft.note.trim() === "" ? null : draft.note.trim(),
             },
-            // The result panel carries everything that was sent: a form still holding a
-            // reference the server has answered for invites a second click that can only
-            // be a replay.
+            // The receipt takes the form's place. "Record another" opens an empty one: a form
+            // still holding a reference the server has answered for invites a second click
+            // that can only be a replay.
             { onSuccess: () => setDraft(EMPTY) },
           );
         }}
@@ -223,13 +238,8 @@ export function RecordForm({
           <Field
             label="Type the reference again"
             id="topup-ref-confirm"
-            hint="Type the reference again."
             why="A wrong reference is credited anyway, and the right one later lands on top of it."
-            error={
-              draft.confirm.trim() !== "" && !confirmed
-                ? "These do not match. Check the statement; do not paste."
-                : null
-            }
+            error={mismatch ? "These do not match. Check the statement; do not paste." : null}
           >
             <input
               id="topup-ref-confirm"
@@ -239,10 +249,8 @@ export function RecordForm({
               maxLength={120}
               autoComplete="off"
               spellCheck={false}
-              aria-describedby={describedBy(
-                "topup-ref-confirm",
-                draft.confirm.trim() !== "" && !confirmed,
-              )}
+              aria-describedby={describedBy("topup-ref-confirm", mismatch)}
+              aria-invalid={mismatch}
               className={`${FIELD} font-mono`}
             />
           </Field>
@@ -250,27 +258,24 @@ export function RecordForm({
           <Field
             label="Amount received (₹)"
             id="topup-amount"
-            hint="Rupees and paise, as digits, like 2500.10."
+            hint="Digits only, like 2500.10."
             why="Never rounded. It is saved exactly as typed."
             error={amountProblem}
           >
-            <input
+            <RupeeInput
               id="topup-amount"
               value={draft.amount}
               disabled={!write.allowed}
               onChange={(event) => set("amount", event.target.value)}
-              inputMode="decimal"
-              autoComplete="off"
               aria-describedby={describedBy("topup-amount", amountProblem !== null)}
               aria-invalid={amountProblem !== null}
-              className={FIELD}
             />
           </Field>
 
           <Field
             label="Note (optional)"
             id="topup-note"
-            hint="The statement date, or which transfer this was."
+            hint="The statement date, say."
             why="Kept on the entry for the next person who reads this wallet."
             error={null}
           >
@@ -308,47 +313,36 @@ export function RecordForm({
         {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON: the act, then that it cannot be undone,
             then that it is recorded — an operator who reads only the first line has read
             the part that matters. */}
-        <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-          <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-          <div className="min-w-0">
-            <p className="font-semibold text-ink">
-              {amountReady
-                ? `This puts ${formatINRExact(amount)} of real money on ${clientName}'s wallet`
-                : `This puts real money on ${clientName}'s wallet`}
-            </p>
-            <p className="mt-1 text-ink-muted">
-              They can spend it on their next call.
-            </p>
-            <p className="mt-1 text-ink-muted">
-              <span className="font-semibold">There is no undo.</span> A mistake is fixed with
-              “Correct a wrong entry”, under Fix or adjust, and the client may have spent it by
-              then.
-            </p>
-          </div>
-        </div>
-
-        {save.error != null && <ProblemNotice error={save.error} />}
-        {save.data && <Outcome result={save.data} />}
-
-        <ActionButton
-          type="submit"
-          title={write.reason ?? undefined}
-          status={status}
-          pendingLabel="Recording…"
-          successLabel="Recorded"
-          disabled={!ready}
+        <NoticeBox
+          tone="stop"
+          title={
+            amountReady
+              ? `This puts ${formatINRExact(amount)} of real money on ${clientName}'s wallet`
+              : `This puts real money on ${clientName}'s wallet`
+          }
         >
-          {amountReady ? `Credit ${formatINRExact(amount)} to ${clientName}` : "Credit this payment"}
-        </ActionButton>
-
-        <RestrictionNote reason={write.reason} />
-
-        {outstanding && (
-          <p className="flex items-start gap-2 text-meta text-ink-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {outstanding}
+          <p>They can spend it on their next call.</p>
+          <p className="mt-1">
+            <span className="font-semibold">There is no undo.</span> A mistake is fixed with
+            “Correct a wrong entry”, under Fix or adjust, and the client may have spent it by
+            then.
           </p>
-        )}
+        </NoticeBox>
+
+        <FormEnd error={save.error}>
+          <ActionButton
+            type="submit"
+            title={write.reason ?? undefined}
+            status={status}
+            pendingLabel="Recording…"
+            successLabel="Recorded"
+            disabled={!ready}
+            waitingFor={outstanding}
+          >
+            {amountReady ? `Credit ${formatINRExact(amount)} to ${clientName}` : "Credit this payment"}
+          </ActionButton>
+          <RestrictionNote reason={write.reason} />
+        </FormEnd>
       </form>
     </div>
   );
@@ -372,11 +366,8 @@ function Outcome({ result }: { result: TopUpResult }) {
           {formatINRExact(result.balance_inr)}.{" "}
           <span className="font-semibold">The client was not credited twice.</span>
         </p>
-        <p className="mt-2 text-meta">
-          The entry that already existed:{" "}
-          <span className="font-mono">{result.entry_id}</span>. Expected a new payment? Check
-          the statement before recording more.
-        </p>
+        <p className="mt-1">Expected a new payment? Check the statement before recording more.</p>
+        <ReceiptIds ids={[{ label: "Entry that already existed", value: result.entry_id }]} />
       </NoticeBox>
     );
   }
@@ -386,15 +377,14 @@ function Outcome({ result }: { result: TopUpResult }) {
       title={`Recorded: ${formatINRExact(result.amount_inr)} credited`}
     >
       <p className="mt-1">
-        Against <span className="font-mono">{result.payment_ref}</span>. The wallet now
+        Against <span className="break-all font-mono">{result.payment_ref}</span>. The wallet now
         holds {formatINRExact(result.balance_inr)}
         {result.is_low ? ", which is still under the low-balance line." : "."}
       </p>
-      <p className="mt-2 text-meta">
-        Entry <span className="font-mono">{result.entry_id}</span>, on the ledger below
-        and there permanently.
-      </p>
-      <LotReceipt lot={result.lot} lead="It opened lot" />
+      <p className="mt-1">It is in Wallet history, there permanently.</p>
+      <ReceiptIds ids={[{ label: "Entry", value: result.entry_id }, ...lotIds(result.lot)]}>
+        <LotReceipt lot={result.lot} lead="It opened a lot" />
+      </ReceiptIds>
     </NoticeBox>
   );
 }

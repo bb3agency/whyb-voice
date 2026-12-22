@@ -4,7 +4,8 @@ import { EmptySketch } from "@/components/console/emptySketch";
 import { useState } from "react";
 
 import { Section } from "@/components/console/section";
-import { FilterChip, ScrollRegion, formatINRExact, formatIST } from "@/components/ui";
+import { formatINRExact, formatIST } from "@/components/ui";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
@@ -49,7 +50,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "payments", label: "Payments" },
   { value: "usage", label: CREDIT_REASON_LABEL.usage },
   { value: "adjustment", label: "Adjustments" },
-  { value: "refund", label: CREDIT_REASON_LABEL.refund },
+  { value: "refund", label: "Refunds" },
   { value: "grant", label: "Given" },
 ];
 
@@ -58,26 +59,20 @@ export function WalletHistory({
   onAct,
 }: {
   wallet: Credits;
-  onAct: (act: Act) => void;
+  /** Null for a person who may not write: their rows carry no menu. */
+  onAct: ((act: Act) => void) | null;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   return (
     <div className="flex flex-col gap-(--panel-gap,1.25rem)">
       <Section panel headingLevel={3} title="Wallet history" description="Every entry on this client's wallet, newest first.">
-        {/* Scrolls behind an edge shadow on a phone; wraps from `sm`, where a mouse has no
-            sideways swipe to reach chips past a hidden scrollbar. */}
-        <ScrollRegion label="Filter the history" className="-mx-1 px-1 pb-3 [scrollbar-width:none] max-sm:scroll-shadow-x">
-          <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
-            {FILTERS.map((option) => (
-              <FilterChip
-                key={option.value}
-                label={option.label}
-                active={filter === option.value}
-                onClick={() => setFilter(option.value)}
-              />
-            ))}
-          </div>
-        </ScrollRegion>
+        <SegmentedControl
+          label="Filter the history"
+          className="pb-3"
+          options={FILTERS}
+          value={filter}
+          onValueChange={(next) => setFilter(next as Filter)}
+        />
         {filter === "payments" ? (
           <PaymentsView wallet={wallet} onAct={onAct} />
         ) : (
@@ -86,8 +81,10 @@ export function WalletHistory({
       </Section>
       {/* Opened to re-price one lot; the balance it adds up to is at the top of the page. */}
       <FoldedPanel
-        title="Credit lots — what the balance is made of"
-        subtitle={wallet.lots.length === 0 ? "None open" : `${wallet.lots.length} open, the oldest spent first`}
+        title="Credit lots"
+        subtitle={`What the balance is made of. ${
+          wallet.lots.length === 0 ? "None open." : `${wallet.lots.length} open, the oldest spent first.`
+        }`}
       >
         <LotsView wallet={wallet} onAct={onAct} />
       </FoldedPanel>
@@ -115,7 +112,7 @@ function LedgerView({
   reason,
 }: {
   wallet: Credits;
-  onAct: (act: Act) => void;
+  onAct: ((act: Act) => void) | null;
   /** The one entry type shown, or null for every entry. */
   reason: string | null;
 }) {
@@ -192,7 +189,7 @@ function LedgerView({
       pin: "right-0",
       align: "right",
       cell: (entry) =>
-        correctable.has(entry.id) ? (
+        onAct && correctable.has(entry.id) ? (
           <RowMenu
             label={`${creditReasonLabel(entry.reason)} ${formatIST(entry.occurred_at, { year: true })}`}
             items={[
@@ -224,7 +221,7 @@ function LedgerView({
   );
 }
 
-function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => void }) {
+function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => void) | null }) {
   if (wallet.payments.length === 0) {
     return <EmptyState message="No payment has been recorded on this wallet yet." />;
   }
@@ -255,7 +252,7 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) =>
       hideBelow: "sm",
       cell: (payment) => (
         <span className="tabular-nums text-ink-muted">
-          {payment.entries === 1 ? "1" : `${payment.entries} — restated`}
+          {payment.entries === 1 ? "1" : `${payment.entries}, restated`}
         </span>
       ),
     },
@@ -263,7 +260,7 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) =>
       id: "menu",
       header: "Actions",
       align: "right",
-      cell: (payment) => (
+      cell: (payment) => onAct && (
         <RowMenu
           label={payment.payment_ref}
           items={[
@@ -284,10 +281,10 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) =>
   ];
   return (
     <>
-      <ViewCaption title="Payments — one line per bank transfer">
+      <ViewCaption title="Payments, one line per bank transfer">
         <InfoTip label="Why payments and ledger rows differ">
           A payment restated after being entered for too little occupies more than one row
-          on the ledger and still exactly one line here — that is what keeps the reference
+          on the ledger and still exactly one line here. That is what keeps the reference
           usable as the thing reconciliation keys on.
         </InfoTip>
       </ViewCaption>
@@ -305,16 +302,20 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) =>
   );
 }
 
-function LotsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => void }) {
+function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => void) | null }) {
   const lots = wallet.lots;
   const canReprice = wallet.override_packs.length > 0;
   const columns: DataColumn<CreditLot>[] = [
     {
       id: "left",
       header: "Credit left",
+      align: "right",
       cell: (lot) => (
         <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
-          {formatINRExact(lot.credits_remaining)} left of {formatINRExact(lot.credits_total)}
+          {formatINRExact(lot.credits_remaining)}
+          <span className="block text-meta font-normal text-ink-muted">
+            of {formatINRExact(lot.credits_total)}
+          </span>
         </span>
       ),
     },
@@ -330,7 +331,6 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => voi
       cell: (lot) => (
         <span className="text-meta text-ink-muted">
           <LotOrigin lot={lot} />
-          <span className="mt-0.5 block font-mono text-meta [overflow-wrap:anywhere]">{lot.lot_id}</span>
         </span>
       ),
     },
@@ -339,7 +339,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => voi
       header: "Actions",
       align: "right",
       cell: (lot) =>
-        canReprice ? (
+        canReprice && onAct ? (
           <RowMenu
             label={`lot ${lot.lot_id}`}
             items={[

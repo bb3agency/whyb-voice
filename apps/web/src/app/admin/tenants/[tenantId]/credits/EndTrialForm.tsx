@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { FIELD, NoticeBox, RestrictionNote, formatIST } from "@/components/ui";
+import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { useAdminAccess } from "@/app/admin/access";
 import { trialStatusLabel, useEndTrial, type TrialOutcome } from "@/lib/api/trials";
@@ -43,12 +43,14 @@ export function EndTrialForm({
   end,
   status,
   write,
+  onClose,
 }: {
   clientName: string;
   end: ReturnType<typeof useEndTrial>;
   /** The write's state, from the feedback made beside the mutation in `TrialPanel`. */
   status: FeedbackStatus;
   write: ReturnType<typeof useAdminAccess>;
+  onClose?: () => void;
 }) {
   const comp = useAdminAccess("billing:comp", "mark a trial converted");
   const [draft, setDraft] = useState<EndDraft>(NO_END);
@@ -59,6 +61,20 @@ export function EndTrialForm({
   };
   const reason = draft.reason.trim();
   const ready = write.allowed && draft.outcome !== "" && reason.length >= 3;
+
+  if (end.data) {
+    return (
+      <WriteReceipt onClose={onClose}>
+        <NoticeBox tone="ok" title={`Trial ended: ${trialStatusLabel(end.data.status)}`}>
+          {end.data.erase_after
+            ? `They did not convert, so their data becomes erasable on ${formatIST(end.data.erase_after, { year: true })}.`
+            : end.data.status === "converted"
+              ? "They bought, so their leads, calls and transcripts are kept."
+              : "They have paid before, so their leads, calls and transcripts are kept."}
+        </NoticeBox>
+      </WriteReceipt>
+    );
+  }
 
   return (
     <form
@@ -96,7 +112,7 @@ export function EndTrialForm({
       <Field
         label="Why this trial is ending (required)"
         id="trial-end-reason"
-        hint="Required. Stored on the trial."
+        hint="Stored on the trial."
         error={
           draft.reason.trim() !== "" && reason.length < 3
             ? "Say why in at least a few words."
@@ -113,58 +129,52 @@ export function EndTrialForm({
             "trial-end-reason",
             draft.reason.trim() !== "" && reason.length < 3,
           )}
+          aria-invalid={draft.reason.trim() !== "" && reason.length < 3}
           className={FIELD}
         />
       </Field>
 
-      <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-        <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">
-            This ends {clientName}&apos;s trial now and starts a fresh counting period
-          </p>
-          <p className="mt-1 text-ink-muted">
+      <NoticeBox
+        tone="stop"
+        title={`This ends ${clientName}'s trial now and starts a fresh counting period`}
+      >
+          <p>
             Usage restarts from zero. Nothing is deleted. With an empty wallet, outgoing calls
             and answering stop from the next call, so record any payment first.
           </p>
-          <p className="mt-1 text-ink-muted">
+          <p className="mt-1">
             <span className="font-semibold">Converted</span> keeps this client&apos;s
             leads, calls and transcripts for good.{" "}
             <span className="font-semibold">Stopped</span> erases their data after the agreed
             grace period, unless they have paid before.
           </p>
-        </div>
-      </div>
+      </NoticeBox>
 
-      {end.error != null && <WriteFailure error={end.error} actionLabel="End this trial" />}
-      {end.data && (
-        <NoticeBox
-          tone="ok"
-          title={`Trial ended: ${trialStatusLabel(end.data.status)}`}
-        >
-          <p className="mt-1">
-            {end.data.erase_after
-              ? `They did not convert, so their data becomes erasable on ${formatIST(end.data.erase_after)}.`
-              : end.data.status === "converted"
-                ? "They bought, so their leads, calls and transcripts are kept."
-                : "They have paid before, so their leads, calls and transcripts are kept."}
-          </p>
-        </NoticeBox>
-      )}
-
-      <ActionButton
-        type="submit"
-        variant="secondary"
-        title={write.reason ?? undefined}
-        status={status}
-        pendingLabel="Ending…"
-        successLabel="Ended"
-        disabled={!ready}
+      <FormEnd
+        error={end.error}
+        failure={<WriteFailure error={end.error} actionLabel="End this trial" />}
       >
-        End this trial
-      </ActionButton>
-
-      <RestrictionNote reason={write.reason} />
+        <ActionButton
+          type="submit"
+          title={write.reason ?? undefined}
+          status={status}
+          pendingLabel="Ending…"
+          successLabel="Ended"
+          disabled={!ready}
+          waitingFor={
+            !write.allowed
+              ? null
+              : draft.outcome === ""
+                ? "Choose how it ended."
+                : reason.length < 3
+                  ? "Say why."
+                  : null
+          }
+        >
+          End this trial
+        </ActionButton>
+        <RestrictionNote reason={write.reason} />
+      </FormEnd>
     </form>
   );
 }

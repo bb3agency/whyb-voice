@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, TriangleAlert } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import {
@@ -11,6 +10,8 @@ import {
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd, ReceiptIds, WriteReceipt } from "@/components/admin/writeEnd";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
@@ -26,7 +27,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
-import { LotRestatementReceipt } from "./lots";
+import { LotRestatementReceipt, lotIds } from "./lots";
 
 /**
  * PUT RIGHT A PAYMENT RECORDED FOR LESS THAN THE BANK MOVED (D-89).
@@ -63,6 +64,7 @@ export function RestatementForm({
   status,
   write,
   initialPaymentRef,
+  onClose,
 }: {
   clientName: string;
   wallet: Credits;
@@ -72,6 +74,7 @@ export function RestatementForm({
   write: ReturnType<typeof useAdminAccess>;
   /** Pre-selected from a payment row's menu. Still visible and changeable in the select. */
   initialPaymentRef?: string;
+  onClose?: () => void;
 }) {
   const [draft, setDraft] = useState<Restatement>(() => ({
     ...NO_RESTATEMENT,
@@ -88,10 +91,19 @@ export function RestatementForm({
   const totalProblem = total === "" ? null : restatementAmountProblem(draft.total);
   const totalReady = total !== "" && totalProblem === null;
   const confirmed = totalReady && sameRupees(draft.confirm, total);
+  const mismatch = draft.confirm.trim() !== "" && totalReady && !confirmed;
   const reason = draft.reason.trim();
   const reasonReady = reason.length >= 3;
   const ready =
     write.allowed && payment !== null && confirmed && reasonReady;
+
+  if (restate.data) {
+    return (
+      <WriteReceipt againLabel="Restate another payment" onAgain={() => restate.reset()} onClose={onClose}>
+        <RestatementOutcome result={restate.data} clientName={clientName} />
+      </WriteReceipt>
+    );
+  }
 
   if (wallet.payments.length === 0) {
     // A restatement always names a payment we have already recorded — it cannot create one.
@@ -176,42 +188,29 @@ export function RestatementForm({
             why="The whole amount on the statement line, not only the part that is missing. Digits only, saved exactly as typed."
             error={totalProblem}
           >
-            <input
+            <RupeeInput
               id="restate-total"
               value={draft.total}
               disabled={!write.allowed}
               onChange={(event) => set("total", event.target.value)}
-              inputMode="decimal"
-              autoComplete="off"
               aria-describedby={describedBy("restate-total", totalProblem !== null)}
               aria-invalid={totalProblem !== null}
-              className={FIELD}
             />
           </Field>
 
           <Field
             label="Type the total again"
             id="restate-total-confirm"
-            hint="Type the total again."
             why="This figure decides how much money lands on the client's wallet."
-            error={
-              draft.confirm.trim() !== "" && totalReady && !confirmed
-                ? "These do not match. Check the statement; do not paste."
-                : null
-            }
+            error={mismatch ? "These do not match. Check the statement; do not paste." : null}
           >
-            <input
+            <RupeeInput
               id="restate-total-confirm"
               value={draft.confirm}
               disabled={!write.allowed}
               onChange={(event) => set("confirm", event.target.value)}
-              inputMode="decimal"
-              autoComplete="off"
-              aria-describedby={describedBy(
-                "restate-total-confirm",
-                draft.confirm.trim() !== "" && totalReady && !confirmed,
-              )}
-              className={FIELD}
+              aria-describedby={describedBy("restate-total-confirm", mismatch)}
+              aria-invalid={mismatch}
             />
           </Field>
         </div>
@@ -219,7 +218,7 @@ export function RestatementForm({
         <Field
           label="Why this was under-recorded (required)"
           id="restate-reason"
-          hint="Required. Say why the client is owed this."
+          hint="Why the client is owed this."
           error={
             draft.reason.trim() !== "" && !reasonReady
               ? "Say why in at least a few words."
@@ -243,59 +242,54 @@ export function RestatementForm({
 
         {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON: the act, that it cannot be undone, the
             mistake this control admits and how it is recovered, then that it is recorded. */}
-        <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-          <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-          <div className="min-w-0">
-            <p className="font-semibold text-ink">
-              {payment && totalReady
-                ? `This makes ${payment.payment_ref} credit ${formatINRExact(total)} on ${clientName}'s wallet`
-                : `This puts more real money on ${clientName}'s wallet`}
-            </p>
-            <p className="mt-1 text-ink-muted">
-              The difference is added as a second entry. They can spend it on their next
-              call.
-            </p>
-            <p className="mt-1 text-ink-muted">
-              <span className="font-semibold">This cannot be undone.</span> Type the total, not
-              the difference. Too much is taken back with “Correct a wrong entry”.
-            </p>
-          </div>
-        </div>
-
-        {restate.error != null && (
-          <WriteFailure error={restate.error} actionLabel="Restate this payment" />
-        )}
-        {restate.data && <RestatementOutcome result={restate.data} clientName={clientName} />}
-
-        <ActionButton
-          type="submit"
-          title={write.reason ?? undefined}
-          status={status}
-          pendingLabel="Restating…"
-          successLabel="Restated"
-          disabled={!ready}
+        <NoticeBox
+          tone="stop"
+          title={
+            payment && totalReady
+              ? `This makes ${payment.payment_ref} credit ${formatINRExact(total)} on ${clientName}'s wallet`
+              : `This puts more real money on ${clientName}'s wallet`
+          }
         >
-          {payment && totalReady
-            ? `Restate ${payment.payment_ref} to ${formatINRExact(total)}`
-            : "Restate this payment"}
-        </ActionButton>
-
-        <RestrictionNote reason={write.reason} />
-
-        {write.allowed && (
-          <p className="flex items-start gap-2 text-meta text-ink-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {!payment
-              ? "Pick the under-recorded payment first."
-              : !totalReady
-                ? "Enter the TOTAL the bank moved, not the difference."
-                : !confirmed
-                  ? "Type the total again to confirm."
-                  : !reasonReady
-                    ? "Say why. It is stored on the entry."
-                    : "Ready. This cannot be taken back once it is written."}
+          <p>
+            The difference is added as a second entry. They can spend it on their next call.
           </p>
-        )}
+          <p className="mt-1">
+            <span className="font-semibold">This cannot be undone.</span> Type the total, not
+            the difference. Too much is taken back with “Correct a wrong entry”.
+          </p>
+        </NoticeBox>
+
+        <FormEnd
+          error={restate.error}
+          failure={<WriteFailure error={restate.error} actionLabel="Restate this payment" />}
+        >
+          <ActionButton
+            type="submit"
+            title={write.reason ?? undefined}
+            status={status}
+            pendingLabel="Restating…"
+            successLabel="Restated"
+            disabled={!ready}
+            waitingFor={
+              !write.allowed
+                ? null
+                : !payment
+                  ? "Pick the under-recorded payment first."
+                  : !totalReady
+                    ? "Enter the TOTAL the bank moved, not the difference."
+                    : !confirmed
+                      ? "Type the total again to confirm."
+                      : !reasonReady
+                        ? "Say why. It is stored on the entry."
+                        : null
+            }
+          >
+            {payment && totalReady
+              ? `Restate ${payment.payment_ref} to ${formatINRExact(total)}`
+              : "Restate this payment"}
+          </ActionButton>
+          <RestrictionNote reason={write.reason} />
+        </FormEnd>
       </form>
     </div>
   );
@@ -324,11 +318,8 @@ function RestatementOutcome({
           {formatINRExact(result.balance_inr)}.{" "}
           <span className="font-semibold">The client was not credited twice.</span>
         </p>
-        <p className="mt-2 text-meta">
-          The entry that already existed:{" "}
-          <span className="font-mono">{result.entry_id}</span>. If the statement shows more,
-          restate to the higher total.
-        </p>
+        <p className="mt-1">If the statement shows more, restate to the higher total.</p>
+        <ReceiptIds ids={[{ label: "Entry that already existed", value: result.entry_id }]} />
       </NoticeBox>
     );
   }
@@ -338,17 +329,23 @@ function RestatementOutcome({
       title={`Restated: ${formatINRExact(result.added_inr)} credited to ${clientName}`}
     >
       <p className="mt-1">
-        <span className="font-mono">{result.payment_ref}</span> now credits{" "}
-        {formatINRExact(result.credited_inr)}. One bank transfer, whatever it took on the
-        ledger to record it. The wallet holds {formatINRExact(result.balance_inr)}
+        <span className="break-all font-mono">{result.payment_ref}</span> now credits{" "}
+        {formatINRExact(result.credited_inr)}. One bank transfer, whatever it took to record it.
+        The wallet holds {formatINRExact(result.balance_inr)}
         {result.is_low ? ", which is still under the low-balance line." : "."}
       </p>
-      <p className="mt-2 text-meta">
-        The second entry is <span className="font-mono">{result.entry_id}</span>, on the
-        ledger below as <span className="font-mono">{result.ref}</span> and there
-        permanently. The entry it completes is still there too.
+      <p className="mt-1">
+        The second entry is in Wallet history, there permanently. The entry it completes is
+        still there too.
       </p>
       <LotRestatementReceipt result={result} />
+      <ReceiptIds
+        ids={[
+          { label: "Second entry", value: result.entry_id },
+          { label: "Its reference", value: result.ref },
+          ...lotIds(result.lot),
+        ]}
+      />
     </NoticeBox>
   );
 }

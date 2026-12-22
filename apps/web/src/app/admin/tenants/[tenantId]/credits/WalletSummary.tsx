@@ -65,7 +65,7 @@ export function WalletSummary({
             tone={spent ? "danger" : wallet.is_low ? "warn" : "default"}
             hint={
               newest
-                ? `Newest entry ${formatIST(newest.occurred_at)}`
+                ? `Newest entry ${formatIST(newest.occurred_at, { year: true })}`
                 : "No entries yet."
             }
           />
@@ -117,7 +117,8 @@ export function LedgerUnreadable() {
         </InfoTip>
       </p>
       <p className="mt-2 text-meta">
-        Client blocked and this will not load? Use the top-up payments runbook.
+        Client blocked and this will not load? Use the top-up payments runbook:{" "}
+        <span className="break-all font-mono">runbooks/topup-payments.md</span>.
       </p>
     </NoticeBox>
     </Panel>
@@ -172,7 +173,8 @@ export function CorrectionCard() {
         </li>
       </ul>
       <p className="mt-3 text-meta text-ink-muted">
-        Full list: the top-up payments runbook, &ldquo;What NOT to do&rdquo;.
+        Full list: &ldquo;What NOT to do&rdquo; in the top-up payments runbook,{" "}
+        <span className="break-all font-mono">runbooks/topup-payments.md</span>.
       </p>
     </FoldedPanel>
   );

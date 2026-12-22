@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, TriangleAlert } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import {
@@ -11,6 +10,8 @@ import {
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { RupeeInput } from "@/components/admin/rupeeInput";
+import { FormEnd, ReceiptIds, WriteReceipt } from "@/components/admin/writeEnd";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
@@ -29,7 +30,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
-import { LotReceipt } from "./lots";
+import { LotReceipt, lotIds } from "./lots";
 
 /**
  * TAKE A WRONG ENTRY BACK — by APPENDING a compensating `adjustment`, never by editing.
@@ -69,6 +70,7 @@ export function CorrectionForm({
   status,
   write,
   initialEntryId,
+  onClose,
 }: {
   clientName: string;
   wallet: Credits;
@@ -78,6 +80,7 @@ export function CorrectionForm({
   write: ReturnType<typeof useAdminAccess>;
   /** Pre-selected from a ledger row's menu. Still visible and changeable in the select. */
   initialEntryId?: string;
+  onClose?: () => void;
 }) {
   const [draft, setDraft] = useState<Correction>(() => ({
     ...NO_CORRECTION,
@@ -96,12 +99,21 @@ export function CorrectionForm({
   const amountProblem = amount === "" ? null : adjustmentAmountProblem(draft.amount);
   const amountReady = amount !== "" && amountProblem === null;
   const confirmed = amountReady && sameRupees(draft.confirm, amount);
+  const mismatch = draft.confirm.trim() !== "" && amountReady && !confirmed;
   const reason = draft.reason.trim();
   const reasonReady = reason.length >= 3;
   const ready =
     write.allowed && entry !== null && confirmed && reasonReady;
   // The DIRECTION, read off the entry exactly as the route derives it.
   const debit = entry !== null && takesCreditAway(entry);
+
+  if (correct.data) {
+    return (
+      <WriteReceipt againLabel="Correct another entry" onAgain={() => correct.reset()} onClose={onClose}>
+        <CorrectionOutcome result={correct.data} clientName={clientName} />
+      </WriteReceipt>
+    );
+  }
 
   if (wallet.entries.length === 0) {
     // Not a disabled form: a form over an empty ledger reads as "a correction is a thing
@@ -133,8 +145,8 @@ export function CorrectionForm({
             if (entry === null) return;
             correct.mutate(
               { entry, amountInr: amount, reason },
-              // Cleared on success only: a form still holding the correction the server
-              // has answered for invites a second click that can only be a replay.
+              // Cleared on success only, so the next correction starts from an empty form
+              // rather than from one the server has already answered for.
               { onSuccess: () => setDraft(NO_CORRECTION) },
             );
           }}
@@ -192,46 +204,33 @@ export function CorrectionForm({
             <Field
               label="Amount to take back (₹)"
               id="adjust-amount"
-              hint="Rupees and paise, as digits, like 50000.00."
+              hint="Digits only, like 50000.00."
               why="Never more than what is left of the entry, and no minus sign. It is saved exactly as typed."
               error={amountProblem}
             >
-              <input
+              <RupeeInput
                 id="adjust-amount"
                 value={draft.amount}
                 disabled={!write.allowed}
                 onChange={(event) => set("amount", event.target.value)}
-                inputMode="decimal"
-                autoComplete="off"
                 aria-describedby={describedBy("adjust-amount", amountProblem !== null)}
                 aria-invalid={amountProblem !== null}
-                className={FIELD}
               />
             </Field>
 
             <Field
               label="Type the amount again"
               id="adjust-amount-confirm"
-              hint="Type the amount again."
               why="This decides how much money moves, and no entry can be taken back."
-              error={
-                draft.confirm.trim() !== "" && amountReady && !confirmed
-                  ? "These do not match. Read it off the entry; do not paste."
-                  : null
-              }
+              error={mismatch ? "These do not match. Read it off the entry; do not paste." : null}
             >
-              <input
+              <RupeeInput
                 id="adjust-amount-confirm"
                 value={draft.confirm}
                 disabled={!write.allowed}
                 onChange={(event) => set("confirm", event.target.value)}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-describedby={describedBy(
-                  "adjust-amount-confirm",
-                  draft.confirm.trim() !== "" && amountReady && !confirmed,
-                )}
-                className={FIELD}
+                aria-describedby={describedBy("adjust-amount-confirm", mismatch)}
+                aria-invalid={mismatch}
               />
             </Field>
           </div>
@@ -239,7 +238,7 @@ export function CorrectionForm({
           <Field
             label="Why (required)"
             id="adjust-reason"
-            hint="Required. Say who asked for this, and why."
+            hint="Who asked for this, and why."
             error={
               draft.reason.trim() !== "" && !reasonReady
                 ? "Say why in at least a few words."
@@ -263,75 +262,66 @@ export function CorrectionForm({
 
           {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON: the act, that it cannot be undone, the
               consequence nobody can preview, then that it is recorded. */}
-          <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-            <TriangleAlert
-              aria-hidden
-              className={`mt-0.5 h-4 w-4 shrink-0 ${debit ? "text-danger" : "text-ink-faint"}`}
-            />
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">
-                {!entry
-                  ? `This corrects one entry on ${clientName}'s wallet`
-                  : debit
-                    ? `This takes ${amountReady ? formatINRExact(amount) : "credit"} back off ${clientName}'s wallet`
-                    : `This puts ${amountReady ? formatINRExact(amount) : "credit"} back on ${clientName}'s wallet`}
-              </p>
-              <p className="mt-1 text-ink-muted">
+          <NoticeBox
+            tone="stop"
+            title={
+              !entry
+                ? `This corrects one entry on ${clientName}'s wallet`
+                : debit
+                  ? `This takes ${amountReady ? formatINRExact(amount) : "credit"} back off ${clientName}'s wallet`
+                  : `This puts ${amountReady ? formatINRExact(amount) : "credit"} back on ${clientName}'s wallet`
+            }
+          >
+              <p>
                 <span className="font-semibold">There is no undo.</span> The wrong entry stays
                 as the record; the correction is a new line.
               </p>
               {/* Every client (D-707: one pricing model), and both directions; `prepaid` is the default tier
                   and is in `PREPAID_TIERS`, and inbound answering stops too (D-551).
                   Guarded by `tests/credit_stop_copy_test.py`. */}
-              <p className="mt-1 text-ink-muted">
+              <p className="mt-1">
                 A correction may take the balance <span className="font-semibold">below
                 zero</span>. That stops their outgoing calls and their agents stop answering
                 incoming ones, until you add credit back.
               </p>
               {debit && (
-                <p className="mt-1 text-meta text-ink-muted">
-                  Taking credit away sends an extra confirmation.
-                </p>
+                <p className="mt-1">Taking credit away sends an extra confirmation.</p>
               )}
-            </div>
-          </div>
+          </NoticeBox>
 
-          {correct.error != null && (
-            <WriteFailure error={correct.error} actionLabel="Correct this entry" />
-          )}
-          {correct.data && <CorrectionOutcome result={correct.data} clientName={clientName} />}
-
-          <ActionButton
-            type="submit"
-            title={write.reason ?? undefined}
-            status={status}
-            pendingLabel="Correcting…"
-            successLabel="Corrected"
-            disabled={!ready}
+          <FormEnd
+            error={correct.error}
+            failure={<WriteFailure error={correct.error} actionLabel="Correct this entry" />}
           >
-            {entry && amountReady
-              ? debit
-                ? `Take ${formatINRExact(amount)} back off ${clientName}'s wallet`
-                : `Put ${formatINRExact(amount)} back on ${clientName}'s wallet`
-              : "Correct this entry"}
-          </ActionButton>
-
-          <RestrictionNote reason={write.reason} />
-
-          {write.allowed && (
-            <p className="flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {!entry
-                ? "Pick the wrong entry first."
-                : !amountReady
-                  ? "Enter how much of that entry to take back."
-                  : !confirmed
-                    ? "Type the amount again to confirm."
-                    : !reasonReady
-                      ? "Say why. It is stored on the entry."
-                      : "Ready. This cannot be taken back once it is written."}
-            </p>
-          )}
+            <ActionButton
+              type="submit"
+              title={write.reason ?? undefined}
+              status={status}
+              pendingLabel="Correcting…"
+              successLabel="Corrected"
+              disabled={!ready}
+              waitingFor={
+                !write.allowed
+                  ? null
+                  : !entry
+                    ? "Pick the wrong entry first."
+                    : !amountReady
+                      ? "Enter how much of that entry to take back."
+                      : !confirmed
+                        ? "Type the amount again to confirm."
+                        : !reasonReady
+                          ? "Say why. It is stored on the entry."
+                          : null
+              }
+            >
+              {entry && amountReady
+                ? debit
+                  ? `Take ${formatINRExact(amount)} back off ${clientName}'s wallet`
+                  : `Put ${formatINRExact(amount)} back on ${clientName}'s wallet`
+                : "Correct this entry"}
+            </ActionButton>
+            <RestrictionNote reason={write.reason} />
+          </FormEnd>
         </form>
       )}
     </div>
@@ -353,39 +343,7 @@ function CorrectionOutcome({
   const tookCredit = result.delta_inr.startsWith("-");
   return (
     <div className="space-y-3">
-      <NoticeBox
-        tone={result.recorded ? "ok" : "neutral"}
-        title={
-          result.recorded
-            ? `Corrected: ${formatINRExact(result.delta_inr)} ${tookCredit ? "taken back" : "credited back"}`
-            : "Already corrected. Nothing moved"
-        }
-      >
-        {result.recorded ? (
-          <>
-            <p className="mt-1">
-              Against entry <span className="font-mono">{result.corrects_entry_id}</span>.
-              The wallet now holds {formatINRExact(result.balance_inr)}
-              {result.is_low ? ", which is under the low-balance line." : "."}
-            </p>
-            <p className="mt-2 text-meta">
-              The compensating entry is{" "}
-              <span className="font-mono">{result.entry_id}</span>, on the ledger below
-              and there permanently. The entry it cancels is still there too.
-            </p>
-            {/* A correction that CREDITS BACK opens a lot at the list rates (plan §0 Q4);
-                one that takes credit away restates the corrected entry's own lot. */}
-            <LotReceipt lot={result.lot} lead="It opened lot" />
-          </>
-        ) : (
-          <p className="mt-1">
-            This correction was already made (<span className="font-mono">{result.entry_id}</span>).
-            Nothing moved; the balance is {formatINRExact(result.balance_inr)}.{" "}
-            <span className="font-semibold">The client was not charged twice.</span>
-          </p>
-        )}
-      </NoticeBox>
-
+      {/* First: it is the one line of this receipt that somebody has to act on. */}
       {result.stops_dialling && (
         <NoticeBox
           tone="stop"
@@ -402,6 +360,48 @@ function CorrectionOutcome({
           </p>
         </NoticeBox>
       )}
+
+      <NoticeBox
+        tone={result.recorded ? "ok" : "neutral"}
+        title={
+          result.recorded
+            ? `Corrected: ${formatINRExact(result.delta_inr)} ${tookCredit ? "taken back" : "credited back"}`
+            : "Already corrected. Nothing moved"
+        }
+      >
+        {result.recorded ? (
+          <>
+            <p className="mt-1">
+              The wallet now holds {formatINRExact(result.balance_inr)}
+              {result.is_low ? ", which is under the low-balance line." : "."}
+            </p>
+            <p className="mt-1">
+              The opposite entry is in Wallet history, there permanently. The entry it cancels is
+              still there too.
+            </p>
+            {/* A correction that CREDITS BACK opens a lot at the list rates (plan §0 Q4);
+                one that takes credit away restates the corrected entry's own lot. */}
+            <ReceiptIds
+              ids={[
+                { label: "New entry", value: result.entry_id },
+                { label: "Entry corrected", value: result.corrects_entry_id },
+                ...lotIds(result.lot),
+              ]}
+            >
+              <LotReceipt lot={result.lot} lead="It opened a lot" />
+            </ReceiptIds>
+          </>
+        ) : (
+          <>
+            <p className="mt-1">
+              This correction was already made. Nothing moved; the balance is{" "}
+              {formatINRExact(result.balance_inr)}.{" "}
+              <span className="font-semibold">The client was not charged twice.</span>
+            </p>
+            <ReceiptIds ids={[{ label: "Entry that already existed", value: result.entry_id }]} />
+          </>
+        )}
+      </NoticeBox>
     </div>
   );
 }

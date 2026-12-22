@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { FormEnd } from "@/components/admin/writeEnd";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FIELD, NoticeBox, ProblemNotice, Skeleton, formatPhone } from "@/components/ui";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
@@ -44,10 +45,10 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
   const [confirming, setConfirming] = useState(false);
 
   if (tenant.error) {
-    return <ProblemNotice error={tenant.error} onRetry={() => void tenant.refetch()} />;
+    return <ProblemNotice what="The client did not load." error={tenant.error} onRetry={() => void tenant.refetch()} />;
   }
   if (agents.error) {
-    return <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />;
+    return <ProblemNotice what="The agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />;
   }
   if (!tenant.data || !agents.data) return <Skeleton rows={2} label="Loading agents" />;
   const ready = agents.data.filter((agent) => DIALLABLE.has(agent.status));
@@ -115,7 +116,6 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
           autoComplete="off"
           value={number}
           maxLength={20}
-          placeholder="+91 98765 43210"
           onChange={(event) => {
             setNumber(event.target.value);
             resetIfSettled(call);
@@ -141,16 +141,19 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
         </NoticeBox>
       )}
 
+      <FormEnd error={confirming ? null : call.error}>
       <ActionButton
         type="submit"
         variant="secondary"
-        status={confirming ? "idle" : feedback.status}
+        // The notice above says whether the phone rings or the call was refused; a tick here
+        // would say "done" beside "not placed".
+        status={confirming || feedback.status === "success" ? "idle" : feedback.status}
         pendingLabel="Calling…"
-        successLabel="Done"
         disabled={!canCall}
       >
         Make a test call
       </ActionButton>
+      </FormEnd>
 
       {confirming && agent && phone && (
         <ConfirmDialog
