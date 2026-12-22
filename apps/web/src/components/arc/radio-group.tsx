@@ -77,7 +77,9 @@ export function RadioGroup({
             <label
               key={option.value}
               className={clsx(
-                "flex min-h-9 cursor-pointer items-start gap-2.5 rounded-md py-1.5 touch:min-h-11",
+                "flex min-h-9 cursor-pointer gap-2.5 rounded-md py-1.5 touch:min-h-11",
+                // A choice of one line stands level with its circle, which a phone draws taller than the words.
+                option.hint ? "items-start" : "items-center",
                 (option.disabled || disabled) && "cursor-not-allowed opacity-60",
               )}
             >
@@ -89,10 +91,13 @@ export function RadioGroup({
                 disabled={option.disabled}
                 aria-describedby={optionHint}
                 onChange={() => onChange(option.value)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-(--brand-strong) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                className={clsx(
+                  "h-4 w-4 shrink-0 accent-(--brand-strong) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
+                  option.hint && "mt-0.5 touch:mt-0",
+                )}
               />
               <span className="min-w-0">
-                <span className="block text-sm text-ink">{option.label}</span>
+                <span className={clsx("block text-sm text-ink", option.hint && "touch:mt-0.5")}>{option.label}</span>
                 {option.hint ? (
                   <span id={optionHint} className="block text-(length:--field-note) leading-(--field-note-line) text-ink-muted">
                     {option.hint}

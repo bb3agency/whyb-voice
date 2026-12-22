@@ -155,7 +155,10 @@ export function InlineEdit({
 
   const busy = status === "pending" && awaiting;
   if (!editing) {
-    const pencil = (
+    // A save's tick takes the pencil's own place, so the name keeps its width and its lines.
+    const mark = saved ? (
+      <Check aria-hidden className="inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-brand-strong" />
+    ) : (
       <Pencil
         aria-hidden
         className="inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-ink-faint opacity-60 group-hover:opacity-100"
@@ -183,17 +186,12 @@ export function InlineEdit({
             {value || placeholder}
             {/* In the text's own line, held to its last word: a wrapped name fills its box, so a
                 pencil beside the box stands far from the words. */}
-            {wrap && !disabled ? <>&nbsp;{pencil}</> : null}
+            {wrap && !disabled ? <>&nbsp;{mark}</> : null}
           </span>
-          {wrap || disabled ? null : pencil}
+          {wrap || disabled ? null : mark}
         </button>
-        <span role="status" className="inline-flex items-center gap-1 text-meta text-brand-strong">
-          {saved ? (
-            <>
-              <Check aria-hidden className="h-3.5 w-3.5" />
-              {savedLabel}
-            </>
-          ) : null}
+        <span role="status" className="sr-only">
+          {saved ? savedLabel : null}
         </span>
       </Tag>
     );

@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnnouncementBar } from "@/components/arc/announcement-bar";
 import { releaseCloses, rubberBand } from "@/components/arc/bottom-sheet";
 import { ButtonGroup, SplitButton } from "@/components/arc/button-group";
-import { FilterToolbar, SelectionBar } from "@/components/arc/filter-toolbar";
+import { FilterSelect, FilterToolbar, SelectionBar } from "@/components/arc/filter-toolbar";
 import { HoverCard } from "@/components/arc/hover-card";
 import { NotificationCenter } from "@/components/arc/notification-center";
 import { SwipeActions } from "@/components/arc/swipe-actions";
+import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -348,6 +349,25 @@ describe("ButtonGroup and SplitButton", () => {
 });
 
 describe("FilterToolbar and SelectionBar", () => {
+  it("shows a filter choice's words at the chips' size over a select that keeps its own", () => {
+    const change = vi.fn();
+    render(
+      <FilterSelect
+        label="State"
+        value="all"
+        options={[
+          { value: "all", label: "Any state" },
+          { value: "on", label: "Offered" },
+        ]}
+        onChange={change}
+      />,
+    );
+    const select = screen.getByRole("combobox", { name: "State" });
+    expect(select.previousElementSibling?.previousElementSibling?.textContent).toBe("Any state");
+    fireEvent.change(select, { target: { value: "on" } });
+    expect(change).toHaveBeenCalledWith("on");
+  });
+
   it("keeps a row reached with Tab clear of the bar while rows are chosen", () => {
     const bar = (count: number) => (
       <main>
@@ -502,5 +522,17 @@ describe("ConfirmDialog's confirm button says whether something is taken away", 
     first.unmount();
     ask("primary");
     expect(screen.getByRole("button", { name: "Do it" }).className).not.toContain("bg-danger");
+  });
+});
+
+describe("WaitingTable and WaitingFigures", () => {
+  it("say what is on its way once, and keep the drawing from a screen reader", () => {
+    render(
+      <>
+        <WaitingFigures label="Loading the report" />
+        <WaitingTable rows={2} columns={3} />
+      </>,
+    );
+    expect(screen.getAllByRole("status").map((said) => said.textContent)).toEqual(["Loading the report"]);
   });
 });

@@ -250,6 +250,27 @@ describe("combobox", () => {
     fireEvent.change(box, { target: { value: "zzz" } });
     expect(screen.getByRole("listbox").textContent).toContain("Nothing matches “zzz”");
   });
+
+  it("opens over its box where the foot of what it stands in would cover it", () => {
+    const at = (top: number, bottom: number) => ({ top, bottom, height: bottom - top }) as DOMRect;
+    render(
+      <div data-testid="body" style={{ overflowY: "auto" }}>
+        <Combobox label="Client" options={OPTIONS} value={null} onChange={() => {}} />
+      </div>,
+    );
+    const box = screen.getByRole("combobox", { name: "Client" });
+    const list = screen.getByRole("listbox", { hidden: true });
+    vi.spyOn(list, "scrollHeight", "get").mockReturnValue(200);
+    vi.spyOn(screen.getByTestId("body"), "getBoundingClientRect").mockReturnValue(at(0, 500));
+    const place = vi.spyOn(list.parentElement!, "getBoundingClientRect").mockReturnValue(at(400, 440));
+    fireEvent.focus(box);
+    expect(list.className).toContain("bottom-full");
+
+    fireEvent.keyDown(box, { key: "Escape" });
+    place.mockReturnValue(at(100, 140));
+    fireEvent.focus(box);
+    expect(list.className).toContain("top-full");
+  });
 });
 
 describe("chips, tags, radios and the period", () => {
@@ -384,6 +405,9 @@ describe("inline edit follows the feedback standard", () => {
     fireEvent.submit(box.closest("form") as HTMLFormElement);
     await screen.findByRole("button", { name: "Edit Agent name: Front desk" });
     expect(screen.getByText("Saved")).toBeTruthy();
+    // The tick stands where the pencil stood, so the name does not lose width to a word beside it.
+    expect(screen.getByRole("button", { name: /Edit Agent name/ }).querySelectorAll("svg")).toHaveLength(1);
+    expect(screen.getByText("Saved").className).toContain("sr-only");
   });
 
   it("stays open with the text and the reason on failure", async () => {
@@ -412,6 +436,6 @@ describe("inline edit follows the feedback standard", () => {
 describe("FIELD_FLUSH", () => {
   it("has no top margin of its own: its wrapper carries the gap under the label", () => {
     expect(FIELD_FLUSH).not.toMatch(/mt-1(?:\s|$)/);
-    expect(FIELD_FLUSH).toMatch(/^w-full /);
+    expect(FIELD_FLUSH).toMatch(/(?:^| )w-full /);
   });
 });

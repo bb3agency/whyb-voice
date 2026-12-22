@@ -14,7 +14,7 @@
  */
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import clsx from "clsx";
 
 import { SECONDARY_BUTTON, formatCount } from "@/components/ui";
@@ -71,7 +71,8 @@ export function FilterToolbar({
 
   return (
     <div className={clsx("space-y-2", className)}>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* From the top: chips that run to a second line leave the search level with the first. */}
+      <div className="flex flex-wrap items-start gap-2">
         {search ? <div className="w-full min-w-0 sm:w-auto sm:flex-none">{search}</div> : null}
         {filters ? (
           <button
@@ -89,7 +90,7 @@ export function FilterToolbar({
         {filters ? (
           <div
             id={panelId}
-            className={clsx(open ? "flex" : "hidden", "w-full min-w-0 flex-wrap items-center gap-2 sm:flex sm:w-auto sm:flex-1")}
+            className={clsx(open ? "flex" : "hidden", "w-full min-w-0 flex-wrap items-center gap-2 sm:flex sm:w-auto sm:flex-1 sm:pt-0.75 touch:pt-0")}
           >
             {filters}
           </div>
@@ -97,7 +98,7 @@ export function FilterToolbar({
         {/* On a phone the tools flow on after "Filters" instead of wrapping as a block to a
             right-aligned row of their own. */}
         {tools ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:contents sm:ml-auto">{tools}</div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:contents sm:ml-auto sm:min-h-9">{tools}</div>
         ) : null}
       </div>
 
@@ -137,6 +138,46 @@ export function FilterToolbar({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A choice in the filter row, as tall and as small as the `FilterChip`s it stands among.
+ *
+ * The browser's own select lies unseen over the words it shows. A select under 16px makes an iPhone
+ * zoom the page when it is touched (globals.css raises every one), which beside 12px chips read as a
+ * different kind of control; this way the select keeps its 16px and the row its one size.
+ */
+export function FilterSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <span className="press relative inline-flex min-h-7.5 max-w-full items-center gap-1 rounded-full border border-line bg-surface pl-3 pr-2 text-xs text-ink-muted hover:bg-ink/[0.05] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11 dark:hover:bg-white/5">
+      <span aria-hidden className="truncate">
+        {options.find((option) => option.value === value)?.label}
+      </span>
+      <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 
