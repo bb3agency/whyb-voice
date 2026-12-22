@@ -8,7 +8,7 @@
  * where it was. `?tour=1` opens it once from a link the owner clicked (`TOUR_PARAM`).
  *
  * WHY A MANUAL POPOVER AND NOT `<dialog showModal>`. The step card sits beside the thing
- * it points at with the page readable around it, which is the non-modal tour pattern
+ * it points at, which is left clear while the page around it is dimmed but readable: the tour pattern
  * (modern-web-guidance "persistent-app-tours"). `popover="manual"` puts the layer in the
  * top layer, above the sticky header and any page stacking context, without light-dismiss
  * (a click elsewhere must not end the tour). Focus is held by `useFocusTrap`, the one
@@ -37,12 +37,13 @@ import {
   type CSSProperties,
 } from "react";
 
-import { PRIMARY_BUTTON_SM, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { PRIMARY_BUTTON, PRIMARY_BUTTON_SM, QUIET_ICON_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { useMe } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
 import {
+  BOTTOM_TABS_ATTR,
   placeCard,
   readSeen,
   SHEET_BELOW_PX,
@@ -121,7 +122,8 @@ export function AgentTour() {
 /** The highlight's distance outside the target, so the ring never covers its edge. */
 const RING_PAD = 4;
 
-type Geometry = { ring: Box | null; place: Placement };
+/** `above`: the height of the bottom tabs the target is one of, which the phone sheet stands on. */
+type Geometry = { ring: Box | null; place: Placement; above: number };
 
 /**
  * The step card and its highlight, for any owner-started tour: the agent page's above and
@@ -149,6 +151,7 @@ export function TourLayer({
   // Starts in the shape the viewport calls for, so the first measurement is of that shape.
   const [geometry, setGeometry] = useState<Geometry>(() => ({
     ring: null,
+    above: 0,
     place:
       window.innerWidth < SHEET_BELOW_PX ? { mode: "sheet" } : { mode: "float", top: 0, left: 0, origin: "center" },
   }));
@@ -179,7 +182,8 @@ export function TourLayer({
   useEffect(() => {
     if (announced.current === step) return;
     announced.current = step;
-    setAnnouncement(`Step ${step + 1} of ${steps.length}. ${current.title}. ${current.body}`);
+    const where = current.note?.(document);
+    setAnnouncement(`Step ${step + 1} of ${steps.length}. ${current.title}. ${current.body}${where ? ` ${where}` : ""}`);
   }, [step, current, steps.length]);
 
   useLayoutEffect(() => {
@@ -196,8 +200,10 @@ export function TourLayer({
       const box = boxOf(current.target(document));
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const page = current.target(document)?.closest("main")?.getBoundingClientRect().left ?? 0;
+      const tabs = current.target(document)?.closest(`[${BOTTOM_TABS_ATTR}]`)?.getBoundingClientRect();
+      const above = tabs ? Math.max(0, viewport.height - tabs.top) : 0;
       const place = placeCard(box, { width: card?.width ?? 0, height: card?.height ?? 0 }, viewport, page);
-      setGeometry({ ring: box, place });
+      setGeometry({ ring: box, place, above });
       // The card was measured in the other shape (sheet and card differ in width), so
       // measure again once it has been drawn in this one.
       if (place.mode !== shape.current) {
@@ -223,9 +229,13 @@ export function TourLayer({
   };
   const next = () => (last ? onClose() : onStep(step + 1));
 
-  const { place, ring } = geometry;
-  const cardStyle: CSSProperties | undefined =
-    place.mode === "float" ? { top: place.top, left: place.left, transformOrigin: place.origin } : undefined;
+  const { place, ring, above } = geometry;
+  const sheet = place.mode === "sheet";
+  const cardStyle: CSSProperties =
+    place.mode === "float" ? { top: place.top, left: place.left, transformOrigin: place.origin } : { bottom: above };
+  // The layer is only ever drawn in the browser, after a press.
+  const note = current.note?.(document) ?? null;
+  const words = note ? `${current.body} ${note}` : current.body;
 
   return (
     <div
@@ -235,14 +245,18 @@ export function TourLayer({
       popover={supportsPopover() ? "manual" : undefined}
       className="pointer-events-none fixed inset-0 z-modal m-0 size-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0"
     >
-      {ring && (
+      {ring === null ? (
+        <div aria-hidden className="scrim-enter fixed inset-0 bg-ink/40" />
+      ) : (
+        // The dim is the ring's own outline, so the one thing it points at stays clear.
         <div
           aria-hidden
-          className="fixed left-0 top-0 rounded-lg ring-2 ring-brand-strong transition-transform duration-(--duration-base) ease-(--ease-out-strong) motion-reduce:transition-none"
+          className="fixed left-0 top-0 rounded-lg outline outline-offset-2 outline-ink/40 ring-2 ring-brand-strong transition-transform duration-(--duration-base) ease-(--ease-out-strong) motion-reduce:transition-none"
           style={{
             width: ring.width + RING_PAD * 2,
             height: ring.height + RING_PAD * 2,
             transform: `translate(${ring.left - RING_PAD}px, ${ring.top - RING_PAD}px)`,
+            outlineWidth: "200vmax",
           }}
         />
       )}
@@ -255,8 +269,8 @@ export function TourLayer({
         tabIndex={-1}
         style={cardStyle}
         className={`modal-enter pointer-events-auto fixed border border-line bg-surface p-4 text-ink shadow-overlay outline-none ${
-          place.mode === "sheet"
-            ? "inset-x-0 bottom-0 rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+          sheet
+            ? `inset-x-0 rounded-t-2xl ${above > 0 ? "" : "pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"}`
             : "w-[22rem] max-w-[calc(100vw-2rem)] rounded-card"
         }`}
       >
@@ -273,16 +287,16 @@ export function TourLayer({
             {current.title}
           </h2>
           <p id={bodyId} className="mt-1 break-words text-body text-ink-muted">
-            {current.body}
+            {words}
           </p>
         </div>
         <div className="mt-4 flex justify-end gap-2 max-sm:*:flex-1 max-sm:*:justify-center">
           {step > 0 && (
-            <button type="button" onClick={back} className={SECONDARY_BUTTON_SM}>
+            <button type="button" onClick={back} className={sheet ? SECONDARY_BUTTON : SECONDARY_BUTTON_SM}>
               Back
             </button>
           )}
-          <button ref={nextRef} type="button" onClick={next} className={PRIMARY_BUTTON_SM}>
+          <button ref={nextRef} type="button" onClick={next} className={sheet ? PRIMARY_BUTTON : PRIMARY_BUTTON_SM}>
             {last ? "Done" : "Next"}
           </button>
         </div>

@@ -22,6 +22,7 @@ import {
   formatCountOf,
   formatINR,
 } from "@/components/ui";
+import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU } from "@/lib/accountTour";
 import { useAttention } from "@/lib/api/attention";
 import { useCalls, useWriteAccess } from "@/lib/api/hooks";
 import {
@@ -86,6 +87,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
               type="button"
               onClick={onMenuToggle}
               aria-label="Open navigation"
+              {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
               className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden dark:hover:bg-white/5"
             >
               <Menu className="h-5 w-5" />

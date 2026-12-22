@@ -15,6 +15,7 @@ import { LeaveGuard } from "@/components/leaveGuard";
 import { MainFocus } from "@/lib/mainFocus";
 import { ClientRealmProvider } from "@/lib/api/session";
 
+import { AccountTour } from "./AccountTour";
 import { ClientAnnouncements } from "./ClientAnnouncements";
 import { ClientAgentRoster, ClientPageTop } from "./ClientPageTop";
 import { ClientShellFallback } from "./ClientShellFallback";
@@ -127,6 +128,7 @@ export default function ClientRealmLayout({
               </main>
               {/* Under 768px: Home, Leads, Calls, Pip and the menu (W12.5). */}
               <PhoneBar slug={slug} onMore={() => setIsMobileOpen(true)} />
+              <AccountTour />
             </div>
             </div>
             </PaperworkProvider>

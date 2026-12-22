@@ -27,6 +27,9 @@ type TourTab = "script" | "knowledge" | "voice";
  */
 export const TOUR_PARAM = "tour";
 
+/** On a bar of tabs at the screen's foot: a sheet over it would cover what it points at. */
+export const BOTTOM_TABS_ATTR = "data-bottom-tabs";
+
 /** The "Try it" link in the agent header carries this, so the tour can point at it. */
 export const TRY_IT_ANCHOR = "try-it";
 
@@ -36,6 +39,8 @@ export type AnyTourStep = {
   title: string;
   body: string;
   target: (doc: Document) => HTMLElement | null;
+  /** One more sentence for where the target is on this screen, or null. */
+  note?: (doc: Document) => string | null;
 };
 
 export type TourStep = AnyTourStep & {

@@ -8,6 +8,9 @@
  * home-indicator inset (`env(safe-area-inset-bottom)`). A window under 500px tall (a laptop at
  * 200%, a phone on its side) has no height for it: there the top bar's menu button stands in.
  *
+ * The first agent's guide (`/agents/first`) keeps the foot of the screen for its own button, and
+ * has its own way out, so the bar is not drawn there.
+ *
  * Pip opens the same panel as the header's launcher (`openAssistant`); More opens the
  * sidebar drawer, which holds every other screen.
  */
@@ -19,14 +22,16 @@ import type { ComponentType } from "react";
 
 import { PipIcon } from "@/components/illustration/pip";
 import { useClientRealm } from "@/lib/api/session";
-import { ACCOUNT_TOUR_ATTR, type AccountTourId } from "@/lib/accountTour";
+import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, type AccountTourId } from "@/lib/accountTour";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
 
+import { BOTTOM_TABS_ATTR } from "./agents/[agentId]/tour/tourModel";
+
 const TAB =
-  "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+  "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-0.5 text-meta leading-none font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 type Tab = { path: string; label: string; icon: ComponentType<{ className?: string }>; tour?: AccountTourId };
 
@@ -47,9 +52,11 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
     { path: "/calls", label: "Calls", icon: PhoneCall },
   ];
   const onPip = phoneTabActive(pathname, slug, "/assistant");
+  if (phoneTabActive(pathname, slug, "/agents/first")) return null;
   return (
     <nav
       aria-label="Quick links"
+      {...{ [BOTTOM_TABS_ATTR]: "" }}
       className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] md:hidden [@media(max-height:500px)]:hidden"
     >
       {tabs.map((tab) => {
@@ -79,7 +86,13 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
         {ASSISTANT_NAME}
         {onPip ? <span className="sr-only"> (this page)</span> : null}
       </button>
-      <button type="button" onClick={onMore} aria-label="More: open the menu" className={`${TAB} text-ink-muted`}>
+      <button
+        type="button"
+        onClick={onMore}
+        aria-label="More: open the menu"
+        {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
+        className={`${TAB} text-ink-muted`}
+      >
         <MenuIcon aria-hidden className="h-5 w-5 text-ink-faint" />
         More
       </button>
