@@ -128,7 +128,7 @@ describe("the calling numbers card", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Change" }));
     // A way back without sending anything.
-    fireEvent.click(screen.getByRole("button", { name: "Keep these numbers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("button", { name: "Confirm numbers" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Change" }));

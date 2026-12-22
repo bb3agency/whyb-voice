@@ -101,7 +101,7 @@ describe("the business certificate's kind", () => {
       "acme",
       client,
     );
-    await screen.findByText("Upload the GST registration certificate.");
+    await screen.findByText("Your GST registration certificate.");
 
     // Step 1 is answered again: not GST registered.
     act(() => {

@@ -182,7 +182,7 @@ describe("what the page offers", () => {
     // false statement about our own processing: empty fields are dropped, never dashed.
     const { container } = await render(NOTHING_ON_FILE);
 
-    await screen.findByText("Outgoing calls open after these steps");
+    await screen.findByText("Not open yet");
     const held = container.querySelector('[data-section="on-file"]');
     expect(held?.textContent).not.toContain("Signed for the business by");
     expect(held?.textContent).not.toContain("Our file reference");
@@ -210,7 +210,7 @@ describe("what the page offers", () => {
 describe("the refusals stated on the page", () => {
   async function unverified() {
     const rendered = await render(NOTHING_ON_FILE);
-    await screen.findByText("Outgoing calls open after these steps");
+    await screen.findByText("Not open yet");
     return rendered;
   }
 

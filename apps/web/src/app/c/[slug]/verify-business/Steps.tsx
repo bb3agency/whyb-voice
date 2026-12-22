@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, Clock3 } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
@@ -21,11 +21,12 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
-  formatISTDay,
+  istDateStamp,
   type NoticeTone,
 } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { ENTITY_TYPES, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
+import { shortDay } from "@/lib/api/autodialerNotice";
 import { ApiProblem, type Session, type UploadProgress } from "@/lib/api/client";
 import { ViewerBlockedError } from "@/lib/api/protectedFile";
 import {
@@ -47,10 +48,12 @@ import {
   useStartDigiLocker,
   useSubmitForReview,
   useUploadKycDocument,
+  type CompleteVerificationOut,
   type OutboundPledge,
 } from "@/lib/api/verifyBusiness";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { lookup } from "@/lib/lookup";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 /** Who may change what, as the server will rule it. Uploads and the pledge are the
  *  business's own acts: a view-as operator is refused those even holding `org:manage`. */
@@ -67,7 +70,7 @@ const STEP_TITLES: Record<StepId, string> = {
   pledge: "No-cold-calls pledge and calling disclosure",
 };
 
-function inReview(record: KycRecord): boolean {
+export function inReview(record: KycRecord): boolean {
   return record.status === "submitted" || record.status === "in_review";
 }
 
@@ -77,6 +80,16 @@ function detailsSaved(record: KycRecord): boolean {
 
 function businessDocument(record: KycRecord) {
   return record.documents.find((document) => document.slot === "business");
+}
+
+/**
+ * We sent the file back, and it is still the file we sent back. One uploaded since is an answer
+ * to the refusal, though the record stays refused until it is sent for review again.
+ */
+function certificateRefused(record: KycRecord): boolean {
+  const current = businessDocument(record);
+  if (record.status !== "rejected" || !current) return false;
+  return record.submitted_at === null || Date.parse(current.uploaded_at) <= Date.parse(record.submitted_at);
 }
 
 /**
@@ -106,6 +119,8 @@ export function stepStatuses(record: KycRecord, pledge: OutboundPledge | undefin
         : step("details", 1, "todo", "To do"),
     verified
       ? step("certificate", 2, "done", "Done")
+      : certificateRefused(record)
+        ? step("certificate", 2, "todo", "Needs another")
       : certificate
         ? step("certificate", 2, "done", reviewing ? "Sent" : "Uploaded")
         : saved
@@ -141,6 +156,7 @@ export function VerificationSteps({
   pledgeError,
   onPledgeRetry,
   access,
+  leads,
 }: {
   session: Session;
   record: KycRecord;
@@ -148,9 +164,12 @@ export function VerificationSteps({
   pledgeError: unknown;
   onPledgeRetry: () => void;
   access: Access;
+  /** False while something above the steps must be done first and holds the filled button. */
+  leads: boolean;
 }) {
   const statuses = stepStatuses(record, pledge);
   const nextId = statuses.find((status) => status.state === "todo")?.id;
+  const fill = (id: StepId) => (leads && id === nextId ? "primary" : "secondary");
   const done = statuses.filter((status) => status.state === "done").length;
   const locked = record.is_verified || inReview(record);
   const byId = Object.fromEntries(statuses.map((status) => [status.id, status])) as Record<StepId, StepStatus>;
@@ -181,20 +200,26 @@ export function VerificationSteps({
               // one tap away, so a finished step does not cost a phone a screen of fields.
               <div className="space-y-2">
                 <SavedDetails record={record} />
-                <Disclosure variant="inline" headingLevel={4} title="Change the details" showLabel="Open" hideLabel="Close">
+                <Disclosure variant="inline" headingLevel={4} title="Change the details">
                   <div className="pt-2">
-                    <DetailsForm session={session} record={record} access={access.write} />
+                    <DetailsForm session={session} record={record} access={access.write} fill={fill("details")} />
                   </div>
                 </Disclosure>
               </div>
             ) : (
-              <DetailsForm session={session} record={record} access={access.write} />
+              <DetailsForm session={session} record={record} access={access.write} fill={fill("details")} />
             )}
           </Step>
           <Step
             status={byId.certificate}
             next={nextId === "certificate"}
-            needed="GST, Incorporation or Udyam certificate."
+            needed={
+              record.gst_registered === null
+                ? "GST, Incorporation or Udyam certificate."
+                : record.gst_registered
+                  ? "Your GST registration certificate."
+                  : "Your Incorporation or Udyam certificate."
+            }
           >
             <BusinessDocument session={session} record={record} access={access.upload} />
           </Step>
@@ -203,7 +228,7 @@ export function VerificationSteps({
             next={nextId === "owner"}
             needed="The owner's PAN card, or DigiLocker."
           >
-            <OwnerStep session={session} record={record} access={access} />
+            <OwnerStep session={session} record={record} access={access} fill={fill("owner")} />
           </Step>
           <Step
             status={byId.pledge}
@@ -212,9 +237,16 @@ export function VerificationSteps({
             last
           >
             {pledge ? (
-              <PledgeBody session={session} pledge={pledge} access={access.pledge} />
+              <PledgeBody
+                session={session}
+                pledge={pledge}
+                access={access.pledge}
+                // Someone who may change nothing here is told so once, above the steps.
+                sayWhy={locked || access.write.allowed || !access.write.reason}
+                fill={fill("pledge")}
+              />
             ) : (
-              <ProblemNotice error={pledgeError ?? new Error("The pledge did not load.")} onRetry={onPledgeRetry} />
+              <ProblemNotice what="The pledge did not load." error={pledgeError ?? new Error("Try again in a moment.")} onRetry={onPledgeRetry} />
             )}
           </Step>
         </ol>
@@ -256,6 +288,9 @@ const PILL_TONE: Record<StepState, NoticeTone> = {
   locked: "neutral",
 };
 
+/** Called when a step's own save succeeds, so its heading takes the place of the form it replaces. */
+const StepArrival = createContext<() => void>(() => undefined);
+
 /** One step: a marker on a rail, the title with its state, what we need, and the form. */
 function Step({
   status,
@@ -271,6 +306,7 @@ function Step({
   children: ReactNode;
 }) {
   const headingId = useId();
+  const { ref: heading, arrive } = useArrivalFocus();
   const quiet = status.state === "done" || status.state === "locked";
   return (
     <li id={`step-${status.id}`} aria-labelledby={headingId} className="relative flex scroll-mt-5 gap-3 sm:gap-4">
@@ -280,14 +316,16 @@ function Step({
       </div>
       <div className={`min-w-0 flex-1 ${last ? "" : "pb-8"}`}>
         <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 id={headingId} className={`text-body font-semibold ${quiet ? "text-ink-muted" : "text-ink"}`}>
+          <h3 ref={heading} id={headingId} tabIndex={-1} className={`scroll-mt-24 focus:outline-none text-body font-semibold ${quiet ? "text-ink-muted" : "text-ink"}`}>
             <span className="sr-only">Step {status.number}: </span>
             {status.title}
           </h3>
-          <StatusPill tone={next ? "warn" : PILL_TONE[status.state]}>{next ? "Next" : status.word}</StatusPill>
+          <StatusPill tone={next ? "warn" : PILL_TONE[status.state]}>{next && status.word === "To do" ? "Next" : status.word}</StatusPill>
         </div>
         {status.state !== "done" && <p className="mt-0.5 max-w-prose text-body text-ink-muted">{needed}</p>}
-        <div className="mt-3">{children}</div>
+        <div className="mt-3 empty:hidden">
+          <StepArrival.Provider value={arrive}>{children}</StepArrival.Provider>
+        </div>
       </div>
     </li>
   );
@@ -322,23 +360,41 @@ function Marker({ status, next }: { status: StepStatus; next: boolean }) {
 /** The details as saved, once they can no longer be changed (with us, or verified). */
 function SavedDetails({ record }: { record: KycRecord }) {
   const rows = [
-    { label: "Legal name", value: record.legal_business_name },
+    { label: "Legal name", value: record.legal_business_name, wide: true },
     { label: "Registered as", value: entityTypeLabel(record.entity_type) },
     { label: "GSTIN", value: record.gst_registered ? record.gstin : record.gst_registered === false ? "Not registered for GST" : null },
+    { label: "Owner or signatory", value: record.signatory_name },
   ].filter((row) => row.value);
   if (rows.length === 0) return <p className="text-body text-ink">Checked by our team.</p>;
   return (
-    <dl className="grid max-w-md grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-3">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-3">
       {rows.map((row) => (
-        <Fact key={row.label} label={row.label}>
-          {row.value}
-        </Fact>
+        <div key={row.label} className={row.wide ? "col-span-full" : undefined}>
+          <Fact label={row.label}>{row.value}</Fact>
+        </div>
       ))}
     </dl>
   );
 }
 
-function DetailsForm({ session, record, access }: { session: Session; record: KycRecord; access: WriteAccess }) {
+/** The one filled button on the page belongs to the step that comes next. */
+type Fill = "primary" | "secondary";
+
+/** What each box of the details form still needs, in the order they stand. */
+type DetailsProblems = Partial<Record<"name" | "entity" | "gst" | "gstin" | "owner", string>>;
+
+function DetailsForm({
+  session,
+  record,
+  access,
+  fill,
+}: {
+  session: Session;
+  record: KycRecord;
+  access: WriteAccess;
+  fill: Fill;
+}) {
+  const arrive = useContext(StepArrival);
   const save = useSaveBusinessDetails(session);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [entityType, setEntityType] = useState(record.entity_type ?? "");
@@ -347,64 +403,102 @@ function DetailsForm({ session, record, access }: { session: Session; record: Ky
   const [gstin, setGstin] = useState(record.gstin ?? "");
   const [gstinTouched, setGstinTouched] = useState(false);
   const [owner, setOwner] = useState(record.signatory_name ?? "");
+  // Marked once Save is pressed, then kept true to what is typed.
+  const [pressed, setPressed] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const gstinBad = gst === true && !GSTIN_PATTERN.test(gstin.trim().toUpperCase());
-  const ready = entityType && name.trim().length >= 2 && gst !== null && owner.trim().length >= 2 && !gstinBad;
-  const gstinErrorId = useId();
-  // Said once the field is left (or on a save attempt), not on every keystroke of a
-  // 15-character code the person is still typing.
-  const showGstinError = gstinBad && gstin !== "" && gstinTouched;
+  const missing: DetailsProblems = {
+    ...(name.trim().length < 2 ? { name: "Enter the legal name." } : {}),
+    ...(entityType ? {} : { entity: "Choose how it is registered." }),
+    ...(gst === null ? { gst: "Choose Yes or No." } : {}),
+    ...(gstinBad ? { gstin: "A GSTIN is 15 characters, like 36AABCT1234C1Z5." } : {}),
+    ...(owner.trim().length < 2 ? { owner: "Enter the owner's name." } : {}),
+  };
+  const shown: DetailsProblems = pressed
+    ? missing
+    // Said once the field is left, not on every keystroke of a 15-character code.
+    : { gstin: gstin !== "" && gstinTouched ? missing.gstin : undefined };
+  const id = useId();
+  const mark = (field: keyof DetailsProblems) =>
+    shown[field] ? { "aria-invalid": true as const, "aria-describedby": `${id}-${field}` } : {};
+  const said = (field: keyof DetailsProblems) =>
+    shown[field] ? <FieldMessage id={`${id}-${field}`}>{shown[field]}</FieldMessage> : null;
 
   return (
     <form
+      ref={form}
       noValidate
       className="max-w-md space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        setGstinTouched(true);
-        if (!ready || gst === null) return;
-        saveFeedback.run({
-          entity_type: entityType,
-          legal_business_name: name.trim(),
-          gst_registered: gst,
-          gstin: gst ? gstin.trim().toUpperCase() : null,
-          owner_name: owner.trim(),
-        });
+        setPressed(true);
+        const first = (Object.keys(missing) as (keyof DetailsProblems)[])[0];
+        if (first) {
+          form.current?.querySelector<HTMLElement>(`[data-field="${first}"] :is(input, select)`)?.focus();
+          return;
+        }
+        if (gst === null) return;
+        save.mutate(
+          {
+            entity_type: entityType,
+            legal_business_name: name.trim(),
+            gst_registered: gst,
+            gstin: gst ? gstin.trim().toUpperCase() : null,
+            owner_name: owner.trim(),
+          },
+          { onSuccess: arrive },
+        );
       }}
     >
-      <label className="block">
-        <span className={FIELD_LABEL}>Legal name, as on the certificate</span>
-        <input
-          className={FIELD}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={200}
-          autoComplete="organization"
+      <div data-field="name">
+        <label className="block">
+          <span className={FIELD_LABEL}>Legal name, as on the certificate</span>
+          <input
+            className={FIELD}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={200}
+            autoComplete="organization"
+            {...mark("name")}
+          />
+        </label>
+        {said("name")}
+      </div>
+      <div data-field="entity">
+        <label className="block">
+          <span className={FIELD_LABEL}>How the business is registered</span>
+          <select
+            className={FIELD}
+            value={entityType}
+            onChange={(event) => setEntityType(event.target.value)}
+            {...mark("entity")}
+          >
+            <option value="">Choose…</option>
+            {Object.entries(ENTITY_TYPES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {said("entity")}
+      </div>
+      <div data-field="gst">
+        <RadioGroup
+          label="Registered for GST?"
+          name="gst"
+          inline
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+          value={gst === null ? null : gst ? "yes" : "no"}
+          onChange={(value) => setGst(value === "yes")}
         />
-      </label>
-      <label className="block">
-        <span className={FIELD_LABEL}>How the business is registered</span>
-        <select className={FIELD} value={entityType} onChange={(event) => setEntityType(event.target.value)}>
-          <option value="">Choose…</option>
-          {Object.entries(ENTITY_TYPES).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <RadioGroup
-        label="Registered for GST?"
-        name="gst"
-        inline
-        options={[
-          { value: "yes", label: "Yes" },
-          { value: "no", label: "No" },
-        ]}
-        value={gst === null ? null : gst ? "yes" : "no"}
-        onChange={(value) => setGst(value === "yes")}
-      />
+        {said("gst")}
+      </div>
       {gst && (
-        <div>
+        <div data-field="gstin">
           <label className="block">
             <span className={FIELD_LABEL}>GSTIN</span>
             <input
@@ -416,41 +510,40 @@ function DetailsForm({ session, record, access }: { session: Session; record: Ky
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}
-              aria-invalid={showGstinError}
-              aria-describedby={showGstinError ? gstinErrorId : undefined}
+              {...mark("gstin")}
             />
           </label>
-          {showGstinError && (
-            <FieldMessage id={gstinErrorId}>A GSTIN is 15 characters, like 36AABCT1234C1Z5.</FieldMessage>
-          )}
+          {said("gstin")}
         </div>
       )}
-      <label className="block">
-        <span className={FIELD_LABEL}>Owner or authorised signatory, as on their ID</span>
-        <input
-          className={FIELD}
-          value={owner}
-          onChange={(event) => setOwner(event.target.value)}
-          maxLength={120}
-          autoComplete="name"
-        />
-      </label>
-      <div>
+      <div data-field="owner">
+        <label className="block">
+          <span className={FIELD_LABEL}>Owner or authorised signatory, as on their ID</span>
+          <input
+            className={FIELD}
+            value={owner}
+            onChange={(event) => setOwner(event.target.value)}
+            maxLength={120}
+            autoComplete="name"
+            {...mark("owner")}
+          />
+        </label>
+        {said("owner")}
+      </div>
+      <div className="space-y-3">
+        <ProblemNotice error={save.error} />
         <ActionButton
           type="submit"
+          variant={fill}
           status={saveFeedback.status}
           disabled={!access.allowed}
           title={access.reason ?? undefined}
-          waitingFor={
-            !access.allowed || ready ? null : gstinBad && gstin !== "" ? "Check the GSTIN above." : "Fill in each field above."
-          }
           className={PHONE_WIDE}
           pendingLabel="Saving…"
           successLabel="Saved"
         >
           Save details
         </ActionButton>
-        <ProblemNotice error={save.error} />
       </div>
     </form>
   );
@@ -466,9 +559,12 @@ const PHONE_WIDE = "w-full justify-center sm:w-auto";
 function KycFileDrop({
   label,
   disabled,
+  compact = false,
   onPick,
 }: {
   label: string;
+  /** A file is already on record: replacing it is one row, not a second full drop area. */
+  compact?: boolean;
   disabled: boolean;
   onPick: (file: File, onProgress: (progress: UploadProgress) => void) => Promise<unknown>;
 }) {
@@ -481,6 +577,7 @@ function KycFileDrop({
       validate={fileProblem}
       disabled={disabled || sending !== null}
       sending={sending}
+      compact={compact}
       onFiles={([file]) => {
         setSending({ file, percent: 0 });
         // Cleared on both outcomes: a bar left at 100% under a refusal says the file arrived.
@@ -498,11 +595,12 @@ function KycFileDrop({
 function certificateStatus(record: KycRecord): string {
   if (record.is_verified) return "Verified";
   if (inReview(record)) return "With our review team";
-  if (record.status === "rejected") return "Not accepted. See the note at the top.";
+  if (certificateRefused(record)) return "Not accepted";
   return "Not sent for review yet";
 }
 
 function BusinessDocument({ session, record, access }: { session: Session; record: KycRecord; access: WriteAccess }) {
+  const arrive = useContext(StepArrival);
   const upload = useUploadKycDocument(session);
   // The drop zone shows the upload's progress, and the notice under it any refusal.
   useActionFeedback(upload, { errorDisplay: "inline" });
@@ -519,6 +617,8 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
   const replaceable = !record.is_verified && !reviewing;
 
   if (!current && record.is_verified) return <p className="text-body text-ink">Checked by our team.</p>;
+  // The step's own chip says what comes first.
+  if (!current && record.gst_registered === null) return null;
 
   return (
     <div className="space-y-3">
@@ -530,7 +630,7 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
           meta={
             <>
               {lookup(BUSINESS_DOCUMENT_KINDS, current.kind) ?? "Certificate"} · uploaded {formatIST(current.uploaded_at)}
-              <span className="mt-1 block font-medium text-ink">{certificateStatus(record)}</span>
+              <span className="mt-1 block font-semibold text-ink">{certificateStatus(record)}</span>
             </>
           }
           action={
@@ -547,15 +647,12 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
             )
           }
         />
-      ) : record.gst_registered === null ? (
-        <p className="text-body text-ink-muted">Finish step 1 first.</p>
-      ) : (
+      ) : null}
+      {certificateRefused(record) && record.rejection_reason ? (
         <p className="text-body text-ink">
-          {record.gst_registered
-            ? "Upload the GST registration certificate."
-            : "Upload the Incorporation or Udyam certificate."}
+          <span className="font-semibold">What we said:</span> {record.rejection_reason}
         </p>
-      )}
+      ) : null}
       {openError instanceof ViewerBlockedError ? (
         <p role="alert" className="text-body text-danger">
           {openError.message}
@@ -586,8 +683,9 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
           <KycFileDrop
             disabled={!access.allowed || upload.isPending}
             label={current ? "Replace the certificate" : "Choose the certificate"}
+            compact={Boolean(current)}
             onPick={(file, onProgress) =>
-              upload.mutateAsync({ slot: "business", kind, file, onProgress })
+              upload.mutateAsync({ slot: "business", kind, file, onProgress }).then(arrive)
             }
           />
           <ProblemNotice error={upload.error} />
@@ -597,7 +695,17 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
   );
 }
 
-function OwnerStep({ session, record, access }: { session: Session; record: KycRecord; access: Access }) {
+function OwnerStep({
+  session,
+  record,
+  access,
+  fill,
+}: {
+  session: Session;
+  record: KycRecord;
+  access: Access;
+  fill: Fill;
+}) {
   const locked = record.is_verified || inReview(record);
   const ready = detailsSaved(record) && Boolean(businessDocument(record));
   const [path, setPath] = useState<"manual" | "digilocker">(record.kyc_path === "digilocker" ? "digilocker" : "manual");
@@ -618,9 +726,7 @@ function OwnerStep({ session, record, access }: { session: Session; record: KycR
       </div>
     );
   }
-  if (!record.digilocker_outstanding && !ready) {
-    return <p className="text-body text-ink-muted">Opens after steps 1 and 2.</p>;
-  }
+  if (!record.digilocker_outstanding && !ready) return null;
   return (
     <div className="max-w-md space-y-4">
       {record.digilocker_outstanding && record.digilocker_required_reason && (
@@ -642,15 +748,26 @@ function OwnerStep({ session, record, access }: { session: Session; record: KycR
       )}
       {locked && <RestrictionNote reason={access.write.reason} />}
       {path === "manual" && !record.digilocker_outstanding ? (
-        <ManualPath session={session} record={record} access={access} />
+        <ManualPath session={session} record={record} access={access} fill={fill} />
       ) : (
-        <DigiLockerPath session={session} record={record} access={access.write} />
+        <DigiLockerPath session={session} record={record} access={access.write} fill={fill} />
       )}
     </div>
   );
 }
 
-function ManualPath({ session, record, access }: { session: Session; record: KycRecord; access: Access }) {
+function ManualPath({
+  session,
+  record,
+  access,
+  fill,
+}: {
+  session: Session;
+  record: KycRecord;
+  access: Access;
+  fill: Fill;
+}) {
+  const arrive = useContext(StepArrival);
   const upload = useUploadKycDocument(session);
   useActionFeedback(upload, { errorDisplay: "inline" });
   const submit = useSubmitForReview(session);
@@ -672,7 +789,7 @@ function ManualPath({ session, record, access }: { session: Session; record: Kyc
         <p>We check it with the Income Tax Department.</p>
         {record.self_verification_available && <p>For Aadhaar, use DigiLocker instead.</p>}
       </div>
-      <Disclosure variant="inline" headingLevel={4} title="How we use it" showLabel="Open" hideLabel="Close">
+      <Disclosure variant="inline" headingLevel={4} title="How we use it">
         <p className="pt-2 text-body text-ink-muted">
           We check the PAN, the name and the date of birth with the Income Tax Department. We
           keep only a masked form, like XXXXX1234X. The PAN card file is deleted as soon as our
@@ -683,30 +800,35 @@ function ManualPath({ session, record, access }: { session: Session; record: Kyc
       <KycFileDrop
         disabled={!access.upload.allowed || upload.isPending}
         label={owner ? "Replace the PAN card" : "Choose the PAN card"}
+        compact={Boolean(owner)}
         onPick={(file, onProgress) => upload.mutateAsync({ slot: "owner_id", kind: OWNER_ID_KIND, file, onProgress })}
       />
       <ProblemNotice error={upload.error} />
-      <label className="block">
-        <span className={FIELD_LABEL}>PAN</span>
-        <input
-          className={`${FIELD} font-mono uppercase`}
-          value={number}
-          onChange={(event) => setNumber(event.target.value)}
-          onBlur={() => setNumberTouched(true)}
-          maxLength={10}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          aria-invalid={showProblem}
-          aria-describedby={showProblem ? `${panHintId} ${panErrorId}` : panHintId}
-        />
+      <div>
+        <label className="block">
+          <span className={FIELD_LABEL}>PAN</span>
+          <input
+            className={`${FIELD} font-mono uppercase`}
+            value={number}
+            onChange={(event) => setNumber(event.target.value)}
+            onBlur={() => setNumberTouched(true)}
+            maxLength={10}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-invalid={showProblem}
+            aria-describedby={showProblem ? `${panErrorId} ${panHintId}` : panHintId}
+          />
+        </label>
+        {showProblem && <FieldMessage id={panErrorId}>{numberProblem}</FieldMessage>}
         <span id={panHintId} className={FIELD_HINT}>
           <span className="block">We keep only a masked PAN, like XXXXX1234X.</span>
           <span className="block">The file is deleted after review, or after 30 days.</span>
         </span>
-      </label>
-      {showProblem && <FieldMessage id={panErrorId}>{numberProblem}</FieldMessage>}
+      </div>
+      <ProblemNotice error={submit.error} />
       <ActionButton
+        variant={fill}
         status={submitFeedback.status}
         disabled={!access.write.allowed}
         waitingFor={
@@ -720,19 +842,33 @@ function ManualPath({ session, record, access }: { session: Session; record: Kyc
                   ? "Check the PAN above."
                   : null
         }
-        onClick={() => submitFeedback.run({ owner_id_type: "pan", owner_id_number: number.trim().toUpperCase() })}
+        onClick={() =>
+          submit.mutate(
+            { owner_id_type: "pan", owner_id_number: number.trim().toUpperCase() },
+            { onSuccess: arrive },
+          )
+        }
         className={PHONE_WIDE}
         pendingLabel="Sending…"
         successLabel="Sent"
       >
         Send for review
       </ActionButton>
-      <ProblemNotice error={submit.error} />
     </div>
   );
 }
 
-function DigiLockerPath({ session, record, access }: { session: Session; record: KycRecord; access: WriteAccess }) {
+function DigiLockerPath({
+  session,
+  record,
+  access,
+  fill,
+}: {
+  session: Session;
+  record: KycRecord;
+  access: WriteAccess;
+  fill: Fill;
+}) {
   const start = useStartDigiLocker(session);
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
   const [document, setDocument] = useState<"aadhaar" | "pan">("aadhaar");
@@ -774,7 +910,9 @@ function DigiLockerPath({ session, record, access }: { session: Session; record:
         value={document}
         onChange={(value) => setDocument(value === "pan" ? "pan" : "aadhaar")}
       />
+      <ProblemNotice error={start.error} />
       <ActionButton
+        variant={fill}
         // Success hands the page to DigiLocker, so the tick reads as the redirect starting.
         status={startFeedback.status}
         disabled={!access.allowed}
@@ -797,16 +935,28 @@ function DigiLockerPath({ session, record, access }: { session: Session; record:
       >
         Continue to DigiLocker
       </ActionButton>
-      <ProblemNotice error={start.error} />
     </div>
   );
 }
 
-function PledgeBody({ session, pledge, access }: { session: Session; pledge: OutboundPledge; access: WriteAccess }) {
+function PledgeBody({
+  session,
+  pledge,
+  access,
+  sayWhy,
+  fill,
+}: {
+  session: Session;
+  pledge: OutboundPledge;
+  access: WriteAccess;
+  sayWhy: boolean;
+  fill: Fill;
+}) {
+  const arrive = useContext(StepArrival);
   const accept = useAcceptPledge(session);
   const acceptFeedback = useActionFeedback(accept, { errorDisplay: "inline" });
   const [read, setRead] = useState(false);
-  const acceptedOn = formatISTDay(pledge.accepted_at);
+  const acceptedOn = pledge.accepted_at ? shortDay(istDateStamp(new Date(pledge.accepted_at))) : null;
   return (
     <div className="space-y-3">
       {/* The server separates the pledge and the disclosure with a blank line (D-762). A rule
@@ -823,7 +973,7 @@ function PledgeBody({ session, pledge, access }: { session: Session; pledge: Out
               The pledge changed since version {pledge.accepted_version}. Please accept again.
             </p>
           )}
-          <RestrictionNote reason={access.reason} />
+          {sayWhy ? <RestrictionNote reason={access.reason} /> : null}
           <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
             <input
               type="checkbox"
@@ -834,18 +984,19 @@ function PledgeBody({ session, pledge, access }: { session: Session; pledge: Out
             />
             I have read the pledge and the disclosure, and accept them on behalf of the business.
           </label>
+          <ProblemNotice error={accept.error} />
           <ActionButton
+            variant={fill}
             status={acceptFeedback.status}
             disabled={!access.allowed}
             waitingFor={access.allowed && !read ? "Tick the box above first." : null}
-            onClick={() => acceptFeedback.run(pledge)}
+            onClick={() => accept.mutate(pledge, { onSuccess: arrive })}
             className={PHONE_WIDE}
             pendingLabel="Accepting…"
             successLabel="Accepted"
           >
             Accept the pledge
           </ActionButton>
-          <ProblemNotice error={accept.error} />
         </div>
       )}
     </div>
@@ -859,6 +1010,10 @@ export function DigiLockerReturn({ session }: { session: Session }) {
   const completeFeedback = useActionFeedback(complete, { errorDisplay: "inline" });
   const asked = useRef(false);
   const [ref, setRef] = useState<string | null>(null);
+  // The ask made on arrival and the one made by "Check again" are one save: only a press is
+  // answered on the button.
+  const [pressed, setPressed] = useState(false);
+  const { ref: answer, arrive } = useArrivalFocus<HTMLDivElement>();
 
   const org = session.orgSlug;
   const { mutate } = complete;
@@ -893,10 +1048,14 @@ export function DigiLockerReturn({ session }: { session: Session }) {
     askAbout(run);
   }, [askAbout, org]);
 
+  // The last answer stays up while it is asked again, so the notice does not blink away.
+  const [last, setLast] = useState<CompleteVerificationOut | null>(null);
+  if (complete.data && complete.data !== last) setLast(complete.data);
+
   if (!ref) return null;
-  if (complete.isPending) return <Skeleton rows={2} />;
   if (complete.error) return <ProblemNotice error={complete.error} onRetry={() => askAbout(ref)} />;
-  if (complete.data?.status === "pending") {
+  if (last === null) return complete.isPending ? <Skeleton rows={2} /> : null;
+  if (last.status === "pending") {
     return (
       <NoticeBox
         tone="warn"
@@ -904,8 +1063,13 @@ export function DigiLockerReturn({ session }: { session: Session }) {
         action={
           <ActionButton
             variant="secondary"
-            status={completeFeedback.status}
-            onClick={() => askAbout(ref)}
+            status={pressed ? completeFeedback.status : "idle"}
+            onClick={() => {
+              setPressed(true);
+              arrive();
+              askAbout(ref);
+            }}
+            pendingLabel="Checking…"
             successLabel="Checked"
           >
             Check again
@@ -916,15 +1080,35 @@ export function DigiLockerReturn({ session }: { session: Session }) {
       </NoticeBox>
     );
   }
-  const outcome = complete.data ? lookup(DIGILOCKER_OUTCOME, complete.data.status) : undefined;
-  if (outcome) {
-    return (
+  const outcome = lookup(DIGILOCKER_OUTCOME, last.status) ?? appliedOutcome(last.record);
+  return (
+    <div ref={answer} tabIndex={-1} role="status" className="focus:outline-none">
       <NoticeBox tone={outcome.tone} title={outcome.title}>
         {outcome.body}
       </NoticeBox>
-    );
-  }
-  return null;
+    </div>
+  );
+}
+
+/**
+ * A finished run the server recorded: `applied` covers one that proved nothing too (the owner
+ * closed DigiLocker, the record did not match), so the business's own record says which it was.
+ */
+function appliedOutcome(record: KycRecord): { tone: NoticeTone; title: string; body: string } {
+  const confirmed =
+    !record.digilocker_outstanding &&
+    (record.is_verified || (inReview(record) && record.kyc_path === "digilocker"));
+  return confirmed
+    ? {
+        tone: "ok",
+        title: "DigiLocker confirmed you",
+        body: record.is_verified ? "Your business is verified." : "We are checking the business now.",
+      }
+    : {
+        tone: "warn",
+        title: "DigiLocker did not confirm you",
+        body: "Nothing changed. You can try again below.",
+      };
 }
 
 /** The run has an outcome: forget it, and drop the reference from the address so a reload

@@ -10,9 +10,9 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
-  PRIMARY_BUTTON_SM,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatPhone,
@@ -28,6 +28,7 @@ import { useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill, type CopilotFact } from "@/lib/copilot/types";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 /** The anchor the announcement, the readiness rows and the launch screen link to. */
 export const CALLING_NUMBERS_ANCHOR = "calling-numbers";
@@ -44,7 +45,17 @@ export const WE_REGISTER = "We register them with the telephone company for you.
  * dial gate's own predicate. Shown to an account whose agents place calls, or that has
  * confirmed before; an answering-only account has nothing to confirm.
  */
-export function CallingNumbers({ pageFacts }: { pageFacts: CopilotFact[] }) {
+export function CallingNumbers({
+  pageFacts,
+  leads = false,
+  sayWhy = true,
+}: {
+  pageFacts: CopilotFact[];
+  /** Calls wait on this, so its button is the page's filled one. */
+  leads?: boolean;
+  /** False where the page has already said who may change these. */
+  sayWhy?: boolean;
+}) {
   const { session } = useClientRealm();
   const declaration = useCallingNumbers(session);
   const write = useWriteAccess(session, "org:manage", "confirm calling numbers");
@@ -64,7 +75,8 @@ export function CallingNumbers({ pageFacts }: { pageFacts: CopilotFact[] }) {
       <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
         <Panel>
           <ProblemNotice
-            error={declaration.error ?? new Error("Your calling numbers did not load.")}
+            what="Your calling numbers did not load."
+            error={declaration.error ?? new Error("Try again in a moment.")}
             onRetry={() => void declaration.refetch()}
           />
         </Panel>
@@ -76,7 +88,14 @@ export function CallingNumbers({ pageFacts }: { pageFacts: CopilotFact[] }) {
   return (
     <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
       <Section panel title="Calling numbers">
-        <DeclarationBody session={session} data={data} access={access} pageFacts={pageFacts} />
+        <DeclarationBody
+          session={session}
+          data={data}
+          access={access}
+          pageFacts={pageFacts}
+          leads={leads}
+          sayWhy={sayWhy || session.impersonateOrg !== undefined}
+        />
       </Section>
     </div>
   );
@@ -87,18 +106,23 @@ function DeclarationBody({
   data,
   access,
   pageFacts,
+  leads,
+  sayWhy,
 }: {
   session: Session;
   data: CallingNumberDeclaration;
   access: WriteAccess;
   pageFacts: CopilotFact[];
+  leads: boolean;
+  sayWhy: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const { ref: numbers, arrive } = useArrivalFocus<HTMLUListElement>();
   const confirmed = data.effective && data.blocker === null;
   if (confirmed && !editing) {
     return (
       <div className="space-y-3">
-        <ul className="space-y-1 text-body text-ink">
+        <ul ref={numbers} tabIndex={-1} aria-label="Confirmed calling numbers" className="scroll-mt-24 space-y-1 text-body text-ink focus:outline-none">
           {data.declared_clis.map((number) => (
             <li key={number} className="tabular-nums">
               {formatPhone(number)}
@@ -124,6 +148,9 @@ function DeclarationBody({
         data={data}
         access={access}
         pageFacts={pageFacts}
+        leads={leads}
+        sayWhy={sayWhy}
+        onConfirmed={arrive}
         // Change reopens a confirmed list, so a confirmation (or leaving it) closes it again.
         onClose={editing ? () => setEditing(false) : undefined}
       />
@@ -137,17 +164,12 @@ function DeclarationBody({
 function NoNumberYet({ session }: { session: Session }) {
   const { href } = useClientRealm();
   return (
-    <NoticeBox
-      tone="neutral"
-      title="No calling number yet"
-      action={
-        <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={PRIMARY_BUTTON_SM}>
-          Get a number
-        </Link>
-      }
-    >
-      <p>Confirm it here once you have one.</p>
-    </NoticeBox>
+    <div className="space-y-3">
+      <p className="text-body text-ink">No calling number yet. Confirm it here once you have one.</p>
+      <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
+        Get a number
+      </Link>
+    </div>
   );
 }
 
@@ -198,12 +220,18 @@ function DeclarationForm({
   data,
   access,
   pageFacts,
+  leads,
+  sayWhy,
+  onConfirmed,
   onClose,
 }: {
   session: Session;
   data: CallingNumberDeclaration;
   access: WriteAccess;
   pageFacts: CopilotFact[];
+  leads: boolean;
+  sayWhy: boolean;
+  onConfirmed: () => void;
   /** Set when the form was opened from a confirmed list by Change. */
   onClose?: () => void;
 }) {
@@ -246,7 +274,7 @@ function DeclarationForm({
 
   return (
     <div className="space-y-4">
-      <RestrictionNote reason={access.reason} />
+      {sayWhy ? <RestrictionNote reason={access.reason} /> : null}
       <fieldset className="space-y-2" aria-describedby={numbersId}>
         <legend className={FIELD_LABEL}>Numbers your calls come from</legend>
         {candidates.length === 0 ? (
@@ -271,11 +299,11 @@ function DeclarationForm({
           </label>
         ))}
         {missing.length > 0 && (
-          <p className="text-body text-warn">
+          <NoticeBox tone="warn">
             {missing.length === 1
               ? "An agent's number is unticked. Its calls will be refused."
               : `${missing.length} agent numbers are unticked. Their calls stop.`}
-          </p>
+          </NoticeBox>
         )}
       </fieldset>
       <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
@@ -288,8 +316,11 @@ function DeclarationForm({
         />
         <span className="max-w-prose">{data.attestation_text}</span>
       </label>
+      <ProblemNotice error={declare.error} />
       <div className="space-y-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
         <ActionButton
+          variant={leads ? "primary" : "secondary"}
           status={feedback.status}
           disabled={!access.allowed}
           waitingFor={
@@ -308,7 +339,12 @@ function DeclarationForm({
                 attestationVersion: data.attestation_version,
                 attestationSha256: data.attestation_sha256,
               },
-              { onSuccess: () => onClose?.() },
+              {
+                onSuccess: () => {
+                  onConfirmed();
+                  onClose?.();
+                },
+              },
             )
           }
           className="w-full justify-center sm:w-auto"
@@ -320,15 +356,15 @@ function DeclarationForm({
         {onClose && (
           <button
             type="button"
-            className={`${SECONDARY_BUTTON_SM} w-full justify-center sm:ml-3 sm:w-auto`}
+            className={`${SECONDARY_BUTTON} w-full justify-center sm:w-auto`}
             onClick={onClose}
           >
-            Keep these numbers
+            Cancel
           </button>
         )}
+        </div>
         <p className={FIELD_HINT}>{WE_REGISTER}</p>
       </div>
-      <ProblemNotice error={declare.error} />
     </div>
   );
 }

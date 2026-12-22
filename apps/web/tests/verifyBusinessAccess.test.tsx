@@ -103,8 +103,9 @@ describe("who may act on Verify your business", () => {
 
   it("disables every action for a read-only member and says why", async () => {
     await renderClientPage(<VerifyBusinessPage />, routes(READER));
-    expect(await screen.findByText("Only an account owner can accept the pledge.")).toBeTruthy();
-    expect(screen.getByText("Only an account owner can verify the business.")).toBeTruthy();
+    // Said once, above the steps, rather than again beside each form.
+    expect(await screen.findByText("Only an account owner can verify the business.")).toBeTruthy();
+    expect(screen.getAllByText(/Only an account owner can/)).toHaveLength(1);
     expect((screen.getByRole("button", { name: "Save details" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
   });
@@ -120,6 +121,60 @@ describe("who may act on Verify your business", () => {
     }
     // Saving the details is not withheld from an operator: no reason is attached to it.
     expect(screen.getByRole("button", { name: "Save details" }).getAttribute("title")).toBeNull();
+  });
+});
+
+describe("sending the details and the certificate", () => {
+  it("can be pressed half filled, and then marks and focuses the first box left empty", async () => {
+    const { calls } = await renderClientPage(<VerifyBusinessPage />, routes(OWNER));
+    const save = await screen.findByRole("button", { name: "Save details" });
+    fireEvent.change(screen.getByLabelText(/Legal name/), { target: { value: "Acme Traders" } });
+    fireEvent.click(save);
+    const registered = screen.getByLabelText(/How the business is registered/);
+    expect(registered.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(registered);
+    expect(screen.getByText("Enter the owner's name.")).toBeTruthy();
+    expect(calls.some((call) => call.method !== "GET")).toBe(false);
+  });
+
+  it("does not count a certificate we sent back, and says why beside it", async () => {
+    const refused = {
+      ...READY_FOR_OWNER,
+      recorded: true,
+      status: "rejected",
+      rejection_reason: "The certificate is cut off at the edge.",
+      submitted_at: "2026-10-09T09:00:00Z",
+    };
+    await renderClientPage(<VerifyBusinessPage />, routes(OWNER, refused));
+    const chip = await screen.findByText("Needs another");
+    expect(within(chip.closest("li") as HTMLElement).getByText(/cut off at the edge/)).toBeTruthy();
+    expect(screen.getByText("1 of 4 done")).toBeTruthy();
+  });
+
+  it("counts a file uploaded since the refusal", async () => {
+    const answered = { ...READY_FOR_OWNER, recorded: true, status: "rejected", submitted_at: "2026-10-07T09:00:00Z" };
+    await renderClientPage(<VerifyBusinessPage />, routes(OWNER, answered));
+    expect(await screen.findByText("2 of 4 done")).toBeTruthy();
+  });
+
+  it("puts focus on the step's heading once the pledge gives way to its answer", async () => {
+    let accepted = false;
+    await renderClientPage(
+      <VerifyBusinessPage />,
+      routes(OWNER, KYC_NOT_STARTED, {
+        [PLEDGE_PATH]: () => ({ ...PLEDGE, is_current: accepted }),
+        [`POST ${PLEDGE_PATH}`]: () => {
+          accepted = true;
+          return { ...PLEDGE, is_current: true };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: /I have read the pledge/ }));
+    const accept = screen.getByRole("button", { name: "Accept the pledge" });
+    accept.focus();
+    fireEvent.click(accept);
+    const heading = screen.getByRole("heading", { name: /No-cold-calls pledge/ });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });
 
@@ -274,6 +329,34 @@ describe("the DigiLocker return", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Check again" }));
     expect(await screen.findByText("That DigiLocker visit was already recorded")).toBeTruthy();
     expect(window.sessionStorage.getItem(pendingRunKey("acme"))).toBeNull();
+  });
+});
+
+describe("what DigiLocker answered", () => {
+  const COMPLETE = `POST ${KYC_PATH}/verification/complete`;
+  const VERIFIED = { ...READY_FOR_OWNER, recorded: true, status: "verified", is_verified: true };
+
+  it.each([
+    ["a confirmed owner", VERIFIED, "DigiLocker confirmed you"],
+    // `applied` is also how the server records a run that proved nothing.
+    ["a run that proved nothing", READY_FOR_OWNER, "DigiLocker did not confirm you"],
+  ])("says %s in words", async (_, record, title) => {
+    window.sessionStorage.setItem(pendingRunKey("acme"), "run-4");
+    await renderClientPage(
+      <VerifyBusinessPage />,
+      routes(OWNER, record, { [COMPLETE]: { status: "applied", record } }),
+    );
+    expect(await screen.findByText(title)).toBeTruthy();
+  });
+
+  it("does not answer a press nobody made", async () => {
+    window.sessionStorage.setItem(pendingRunKey("acme"), "run-5");
+    await renderClientPage(
+      <VerifyBusinessPage />,
+      routes(OWNER, KYC_NOT_STARTED, { [COMPLETE]: { status: "pending", record: KYC_NOT_STARTED } }),
+    );
+    const again = await screen.findByRole("button", { name: "Check again" });
+    expect(again.getAttribute("data-status")).toBe("idle");
   });
 });
 

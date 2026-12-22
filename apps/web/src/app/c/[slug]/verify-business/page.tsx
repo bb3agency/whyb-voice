@@ -6,13 +6,14 @@ import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
-import { useCallingNumbers } from "@/lib/api/autodialerNotice";
+import { useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { useActAccess, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 import { useShellWallet } from "@/lib/api/wallet";
 import { useKycRecord, type KycRecord } from "@/lib/api/kyc";
 import { useClientSession } from "@/lib/api/session";
 import { outboundSteps, useOutboundPledge, type OutboundPledge } from "@/lib/api/verifyBusiness";
 import { useScrollToHash } from "@/lib/scrollToHash";
+import { useBackToGoLive } from "@/lib/useBackToGoLive";
 
 import { AboutVerification } from "./About";
 import { CallingNumbers } from "./CallingNumbers";
@@ -20,7 +21,7 @@ import { UNNAMED_STATUS, describeVerification, verdictCopy } from "./copy";
 import { useVerifyBusinessCopilot } from "./copilot";
 import { DltDetails } from "./DltRegistration";
 import { PhoneNumbersNext } from "./PhoneNumbersNext";
-import { DigiLockerReturn, VerificationSteps, stepStatuses, type Access, type StepStatus } from "./Steps";
+import { DigiLockerReturn, VerificationSteps, inReview, stepStatuses, type Access, type StepStatus } from "./Steps";
 import { TRIAL_LOCK_COPY, TrialLockNotice } from "../TrialLockNotice";
 
 /**
@@ -68,6 +69,7 @@ export default function VerifyBusinessPage() {
   const session = useClientSession();
   const kyc = useKycRecord(session);
   const pledge = useOutboundPledge(session);
+  const backToGoLive = useBackToGoLive();
   const dlt = usePeRegistration(session);
   // A free trial may accept the pledge; verification opens on a trial only once
   // self-serve verification is live (W1.6, `trial_access.kyc_open_on_trial`, read here
@@ -84,9 +86,8 @@ export default function VerifyBusinessPage() {
     pledge: useActAccess(session, "org:manage", "compliance.outbound_pledge", "accept the pledge"),
   };
   const record = kyc.data;
-  const outgoingOpen = record ? outgoingState(record, pledge.data) : null;
-
   const declaration = useCallingNumbers(session);
+  const outgoingOpen = record ? outgoingState(record, pledge.data, declaration.data) : null;
   const pageFacts = useVerifyBusinessCopilot(kyc, pledge, dlt, outgoingOpen, declaration);
 
   // "Confirm it" and "Accept the pledge" elsewhere name a section further down this page.
@@ -107,22 +108,24 @@ export default function VerifyBusinessPage() {
     declaration.data?.enforced === true &&
     declaration.data.blocker != null &&
     declaration.data.blocker.rule !== "a2p_declaration_not_yet_effective";
-  const callingNumbers = <CallingNumbers pageFacts={pageFacts} />;
+  const callingNumbers = (
+    <CallingNumbers
+      pageFacts={pageFacts}
+      leads={numbersStopCalls}
+      // While the steps are open they say who may change this account's verification.
+      sayWhy={access.write.allowed || !record || record.is_verified || inReview(record)}
+    />
+  );
 
   return (
     <PageStack>
       <PageTop
+        back={backToGoLive}
         summary={
           <>
-            Finish these steps to make outgoing calls.
-            {record ? (
-              <>
-                {" "}
-                <b>
-                  {statuses.filter((step) => step.state === "done").length} of {statuses.length} steps done.
-                </b>
-              </>
-            ) : null}
+            {statuses.length > 0 && statuses.every((step) => step.state === "done")
+              ? "Your business is verified."
+              : "Finish these steps to make outgoing calls."}
           </>
         }
         // A jump on this page stays quiet: the filled button is the step's own.
@@ -138,7 +141,8 @@ export default function VerifyBusinessPage() {
         <DigiLockerReturn session={session} />
         {kyc.error || !record ? (
           <ProblemNotice
-            error={kyc.error ?? new Error("The verification record did not load.")}
+            what="Your verification did not load."
+            error={kyc.error ?? new Error("Try again in a moment.")}
             onRetry={() => void kyc.refetch()}
           />
         ) : null}
@@ -157,17 +161,23 @@ export default function VerifyBusinessPage() {
           <>
             {record ? (
               <InOrder place={1}>
-                <OutgoingSummary record={record} pledge={pledge.data} open={outgoingOpen} />
+                <OutgoingSummary
+                  record={record}
+                  pledge={pledge.data}
+                  open={outgoingOpen}
+                  numbers={declaration.data?.enforced ? declaration.data.blocker : null}
+                />
               </InOrder>
             ) : null}
-            {numbersStopCalls ? null : <InOrder place={4}>{callingNumbers}</InOrder>}
+            {/* One failed read is one notice: with no record there is nothing for the rest to add to. */}
+            {numbersStopCalls || (!record && declaration.error) ? null : <InOrder place={4}>{callingNumbers}</InOrder>}
             <InOrder place={5}>
               <PhoneNumbersNext />
             </InOrder>
             <InOrder place={6}>
-              {dlt.error ? (
+              {dlt.error && record ? (
                 <Panel>
-                  <ProblemNotice error={dlt.error} onRetry={() => void dlt.refetch()} />
+                  <ProblemNotice what="Your DLT registration did not load." error={dlt.error} onRetry={() => void dlt.refetch()} />
                 </Panel>
               ) : (
                 // Only a registration somebody filed: since D-692 none is needed to call.
@@ -187,6 +197,7 @@ export default function VerifyBusinessPage() {
               pledgeError={pledge.error}
               onPledgeRetry={() => void pledge.refetch()}
               access={access}
+              leads={!numbersStopCalls}
             />
           </InOrder>
         )}
@@ -204,11 +215,17 @@ const TRIAL_SHUT: WriteAccess = {
 
 /**
  * `true` when outgoing calls are open, `false` when something is left, `null` when the
- * answer rests on a record that did not load (the pledge): never "open" on a failed read.
+ * answer rests on a record that did not load (the pledge, the calling numbers): never "open"
+ * on a failed read.
  */
-function outgoingState(record: KycRecord, pledge: OutboundPledge | undefined): boolean | null {
+function outgoingState(
+  record: KycRecord,
+  pledge: OutboundPledge | undefined,
+  numbers: CallingNumberDeclaration | undefined,
+): boolean | null {
   if (outboundSteps(record, pledge).length > 0) return false;
-  return pledge === undefined ? null : true;
+  if (numbers?.enforced && numbers.blocker) return false;
+  return pledge === undefined || numbers === undefined ? null : true;
 }
 
 /** The sentence for the one next thing, in the owner's words. */
@@ -217,7 +234,9 @@ function nextSentence(step: StepStatus, record: KycRecord, pledge: OutboundPledg
     case "details":
       return "Next: add your business details.";
     case "certificate":
-      return "Next: upload the business certificate.";
+      return record.documents.some((document) => document.slot === "business")
+        ? "Next: send another business certificate."
+        : "Next: upload the business certificate.";
     case "owner":
       if (record.digilocker_outstanding) return "Next: finish the DigiLocker check.";
       return record.status === "rejected" ? "Next: correct it and send the owner's ID again." : "Next: verify the owner's identity.";
@@ -248,10 +267,13 @@ function OutgoingSummary({
   record,
   pledge,
   open,
+  numbers,
 }: {
   record: KycRecord;
   pledge: OutboundPledge | undefined;
   open: boolean | null;
+  /** What the calling numbers are refused for, once that rule is in force; null when nothing. */
+  numbers: CallingNumberDeclaration["blocker"];
 }) {
   if (open === null) return null;
   if (open) {
@@ -266,12 +288,13 @@ function OutgoingSummary({
   }
   const next = stepStatuses(record, pledge).find((step) => step.state === "todo");
   const verdict = record.is_verified ? null : verdictCopy(record);
-  const paused = wasOpen(record, pledge);
+  const stepsLeft = outboundSteps(record, pledge).length > 0;
+  const paused = wasOpen(record, pledge) || !stepsLeft;
   const refused = record.status === "rejected" && !record.is_verified;
   return (
     <Section
       panel
-      title={paused ? "Outgoing calls are paused" : "Outgoing calls open after these steps"}
+      title={paused ? "Outgoing calls are paused" : "Outgoing calls"}
       action={
         <StatusPill tone={paused || refused ? "stop" : "warn"}>
           {refused ? "Not accepted" : paused ? "Paused" : "Not open yet"}
@@ -294,7 +317,11 @@ function OutgoingSummary({
         <p className="text-ink-muted">
           {next
             ? nextSentence(next, record, pledge)
-            : "Nothing to do. We will tell you when it is reviewed."}
+            : stepsLeft || numbers === null
+              ? "Nothing to do. We will tell you when it is reviewed."
+              : numbers.rule === "a2p_declaration_not_yet_effective"
+                ? numbers.reason
+                : "Next: confirm your calling numbers."}
         </p>
       </div>
     </Section>

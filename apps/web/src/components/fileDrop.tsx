@@ -113,6 +113,8 @@ export function FileDrop({
           compact
             ? "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left"
             : "flex flex-col items-center gap-2 px-4 py-5 text-center",
+          // Nothing more can be chosen until this one has gone; its own row says how far it is.
+          sending && !multiple && "hidden",
           "rounded-card border border-dashed transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app",
           dragging ? "border-brand bg-brand-soft" : "border-line bg-app",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
@@ -132,7 +134,7 @@ export function FileDrop({
           onChange={(event) => take(event.target.files)}
         />
         <Upload aria-hidden className="h-5 w-5 text-ink-faint" />
-        <span id={titleId} className="text-sm font-medium text-ink [overflow-wrap:anywhere]">
+        <span id={titleId} className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
           {label}
         </span>
         {/* A span styled as the button: the label is the control, so a nested <button>
@@ -175,8 +177,7 @@ export function FileDrop({
             />
           </div>
           <p className="mt-1 text-xs text-ink-muted">
-            Sending {sending.file.name}
-            {sending.percent === null ? "…" : ` — ${sending.percent}%`}
+            Sending…{sending.percent === null ? "" : ` ${sending.percent}%`}
           </p>
         </FileSummary>
       )}
@@ -236,16 +237,17 @@ export function FileSummary({
   const Icon = iconFor(type, name);
   const facts = [kindLabel(type, name), formatFileSize(size)].filter(Boolean).join(" · ");
   return (
-    <div className="flex items-start gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-line bg-surface px-3 py-2.5">
       <Icon aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ink-faint" />
-      <div className="min-w-0 flex-1">
+      {/* The name keeps at least 8rem: a worded button that does not fit beside it goes under. */}
+      <div className="min-w-0 grow shrink-0 basis-[8rem] max-w-[calc(100%-2rem)]">
         {/* `anywhere`: a scanner's filename is one unbroken 60-character token. */}
-        <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]">{name}</p>
+        <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{name}</p>
         {facts && <p className="text-xs text-ink-muted">{facts}</p>}
         {meta && <div className="text-xs text-ink-muted">{meta}</div>}
         {children}
       </div>
-      {action && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{action}</div>}
+      {action && <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">{action}</div>}
     </div>
   );
 }

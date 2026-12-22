@@ -28,13 +28,13 @@ import { DLT_NOT_RECORDED, OWNER_ME } from "./fixtures/sharedReads";
  */
 
 /**
- * The lead paragraph — present on every state, and only after the query has answered.
+ * The steps' heading — present on every state, and only after the query has answered.
  *
- * Anchoring on it rather than on a heading: the app shell renders the page title from
- * the nav list, so the screen deliberately has no `<h1>` of its own to wait for.
+ * The app shell renders the page title from the nav list, so the screen deliberately has no
+ * `<h1>` of its own to wait for.
  */
-// Anchored to the header sentence, which is on screen whatever the records say.
-const SCREEN = /Finish these steps to make outgoing calls/;
+// Anchored to the steps' own heading, which is on screen whatever the records say.
+const SCREEN = "Steps to open outgoing calls";
 
 function record(over: Partial<KycRecord> = {}): KycRecord {
   return {

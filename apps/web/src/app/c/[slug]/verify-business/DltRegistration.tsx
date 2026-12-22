@@ -43,7 +43,7 @@ export function DltDetails({ registration }: { registration: PeRegistration }) {
           <p className="text-body font-semibold text-ink">{verdict}</p>
           {/* Kept for the record, and outgoing calls do not depend on it (D-692), so the detail
               is one tap away rather than a screen of statuses nobody acts on. */}
-          <Disclosure variant="inline" headingLevel={3} title="Details" showLabel="Open" hideLabel="Close">
+          <Disclosure variant="inline" headingLevel={3} title="Details">
             <div className="space-y-3 pt-2">
               <p className="text-body text-ink-muted">
                 Kept for the record. Outgoing calls don&apos;t need it.
