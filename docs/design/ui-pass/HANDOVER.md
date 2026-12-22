@@ -39,7 +39,8 @@ green for the main button and the chosen row, soft chips for results. Light only
 - Padding faults are the complaint raised most often. Even padding, buttons whose words are centred and stay on one line
   where there is room, equal column widths in lists of the same kind, and nothing cut off or touching an edge.
 - The sidebar lists sections only, never the agents by name (22 Dec 2026).
-- The logo and the balance live in the sidebar, not in the top bar.
+- The logo stays in the top bar (founder, 22 Dec 2026, asked again and answered in the UI session). The balance lives in
+  the sidebar, not in the top bar.
 - Original work: never copy a competitor's layout or words.
 
 **Campaigns.** The set-up sections keep their coloured fold tabs on tinted cards, with Collapse all and Expand all. The

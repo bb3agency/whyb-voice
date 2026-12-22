@@ -67,7 +67,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-1 | A | /legal/* tables, all widths; /pricing rate table left edge from 768px; | A grey-green band about 40px wide lies over the first and last words of the text on white, full height. | open |
 | 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | open |
 | 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
-| 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
+| 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open: the logo stays in the bar (founder, 22 Dec 2026), only the balance moves |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
 | 01-7 | B | /assistant, a task running, all widths | The running task is a floating card inside the panel: | open |
