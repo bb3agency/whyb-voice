@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Fact } from "@/components/ui";
+
 /** A block heading inside a card: sentence case, no icon tile (the shared one has both). */
 export function SubHeading({ children }: { children: ReactNode }) {
   return <h4 className="mb-1.5 text-body font-semibold text-ink">{children}</h4>;
@@ -15,10 +17,9 @@ export function FactList({ rows }: { rows: { label: string; value: string | null
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
       {shown.map((row) => (
-        <div key={row.label} className="min-w-0 text-meta">
-          <dt className="text-ink-muted">{row.label}</dt>
-          <dd className="mt-0.5 font-semibold [overflow-wrap:anywhere] text-ink">{row.value}</dd>
-        </div>
+        <Fact key={row.label} label={row.label}>
+          {row.value}
+        </Fact>
       ))}
     </dl>
   );

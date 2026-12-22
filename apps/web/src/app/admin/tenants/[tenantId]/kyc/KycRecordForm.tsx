@@ -31,6 +31,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
+import { FactList } from "./FactList";
 import { initialDraft } from "./kycDraft";
 
 const STATUSES = Object.keys(KYC_STATUS_COPY) as KycStatus[];
@@ -169,7 +170,7 @@ export function KycRecordForm({
   const blocked = recordBlockReason(draft);
   const aadhaarTyped = looksLikeAadhaar(draft.document_ref);
   // The empty option sends null, and null means "leave as filed" only if a row exists.
-  const unsetLabel = record.recorded ? "— leave as filed —" : "— not recorded —";
+  const unsetLabel = record.recorded ? "Leave as filed" : "Not recorded";
 
   return (
     <form
@@ -185,7 +186,7 @@ export function KycRecordForm({
     >
       <RestrictionNote reason={write.reason} />
 
-      <Field label="Status" htmlFor="kyc-status" hint="What this check concluded.">
+      <Field label="Status" htmlFor="kyc-status" hint={statusMeaning(draft.status)}>
         <select
           id="kyc-status"
           value={draft.status}
@@ -195,7 +196,7 @@ export function KycRecordForm({
         >
           {STATUSES.map((value) => (
             <option key={value} value={value}>
-              {KYC_STATUS_COPY[value].operator}
+              {KYC_STATUS_COPY[value].label}
             </option>
           ))}
         </select>
@@ -348,36 +349,44 @@ export function KycRecordForm({
   );
 }
 
+/** The chosen status in words, under the list: inside it the sentence was cut at the box's edge. */
+function statusMeaning(status: KycStatus): string {
+  const text = KYC_STATUS_COPY[status].operator;
+  const after = text.slice(text.indexOf(": ") + 2);
+  return `${after.charAt(0).toUpperCase()}${after.slice(1)}.`;
+}
+
 /** What this write will put in the record, said before it is made. */
 function WillRecord({ draft, tenantName }: { draft: KycRecordIn; tenantName: string }) {
   const verified = draft.status === "verified";
   return (
     <div className="border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
       <p className="font-semibold text-ink">This will record, against {tenantName}:</p>
-      <ul className="mt-1.5 space-y-1">
-        <li>
-          <span className="text-ink-muted">Outcome</span> —{" "}
-          {KYC_STATUS_COPY[draft.status].label.toLowerCase()}
-          {verified
-            ? ". Unlocks numbers, and outgoing calls on self-serve and trial."
-            : ". Any verification date and verifier on file are cleared."}
-        </li>
-        <li>
-          <span className="text-ink-muted">Checked against</span> —{" "}
-          {draft.document_kind
-            ? `${DOCUMENT_KINDS[draft.document_kind].label} ${(draft.document_ref ?? "").trim() || "(no reference yet)"}.`
-            : "nothing yet; blank keeps what is on file."}
-        </li>
-        <li>
-          <span className="text-ink-muted">Verified by</span> — your admin account, from your
-          session rather than this form.
-          {verified && " The time is stamped by the database."}
-        </li>
-        <li>
-          <span className="text-ink-muted">Blank fields</span> — optional fields left blank
-          keep what is filed; only the rejection reason is replaced outright.
-        </li>
-      </ul>
+      <div className="mt-2">
+        <FactList
+          rows={[
+            {
+              label: "Outcome",
+              value: `${KYC_STATUS_COPY[draft.status].label}. ${
+                verified
+                  ? "Unlocks numbers, and outgoing calls on self-serve and trial."
+                  : "Any verification date and verifier on file are cleared."
+              }`,
+            },
+            {
+              label: "Checked against",
+              value: draft.document_kind
+                ? `${DOCUMENT_KINDS[draft.document_kind].label} ${(draft.document_ref ?? "").trim() || "(no reference yet)"}`
+                : "Nothing yet",
+            },
+            { label: "Verified by", value: "Your admin account" },
+            {
+              label: "Blank fields",
+              value: "Keep what is filed. Only the rejection reason is replaced.",
+            },
+          ]}
+        />
+      </div>
     </div>
   );
 }

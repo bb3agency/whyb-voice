@@ -11,7 +11,7 @@ import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
 import { MarginPanel } from "@/app/admin/tenants/[tenantId]/MarginPanel";
 import { LotOrigin } from "@/app/admin/tenants/[tenantId]/credits/lots";
 import { KnowledgeQueue } from "@/app/admin/tenants/[tenantId]/KnowledgeQueue";
-import { KycReviewPanel } from "@/app/admin/tenants/[tenantId]/kyc/KycReviewPanel";
+import { KycReviewPanel, ReviewPill } from "@/app/admin/tenants/[tenantId]/kyc/KycReviewPanel";
 import type { AdminKyc } from "@/lib/api/kycReview";
 import { planLabel, useRevokeTenantInvitation, type Margin, type TenantSummary } from "@/lib/api/admin";
 import { FILING_BOARD_PATH, type FilingBoard } from "@/lib/api/callingNumberFilings";
@@ -106,7 +106,7 @@ describe("admin wire codes shown as the console's own words", () => {
       </TenantLayout>,
       { [ADMIN_ME_PATH]: ME, [`/v1/admin/tenants/${TENANT}`]: tenant() },
     );
-    expect(await screen.findByText(/\/c\/sri-traders · Credits \(signed up online\) · Real estate/)).toBeTruthy();
+    expect(await screen.findByText(/\/c\/sri-traders · On credits \(signed up online\) · Real estate/)).toBeTruthy();
     expect(screen.queryByText(/self serve|real estate\b/)).toBeNull();
   });
 
@@ -220,10 +220,20 @@ describe("the KYC review card", () => {
       pledge_accepted_at: "2026-10-30T05:30:00Z",
       pledge_current_version: 1,
     };
-    renderAdminPage(<KycReviewPanel tenantId={TENANT} access={{ allowed: true, refused: false, reason: null }} />, {
-      [ADMIN_ME_PATH]: ME,
-      [`/v1/admin/tenants/${TENANT}/kyc`]: kyc,
-    });
+    renderAdminPage(
+      <>
+        <ReviewPill status={kyc.status} />
+        <KycReviewPanel
+          tenantId={TENANT}
+          tenantName="Sri Traders"
+          access={{ allowed: true, refused: false, reason: null }}
+        />
+      </>,
+      {
+        [ADMIN_ME_PATH]: ME,
+        [`/v1/admin/tenants/${TENANT}/kyc`]: kyc,
+      },
+    );
     expect(await screen.findByText("In review")).toBeTruthy();
     expect(screen.queryByText("in_review")).toBeNull();
   });
@@ -272,6 +282,6 @@ describe("the knowledge approval queue", () => {
       ],
       "/v1/kb/sources?status=approved": [],
     });
-    expect(await screen.findByText("4 chunks · Link")).toBeTruthy();
+    expect(await screen.findByText("4 parts · Link")).toBeTruthy();
   });
 });

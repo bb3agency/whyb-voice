@@ -4,9 +4,22 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PanelSections, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
-import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatIST } from "@/components/ui";
+import { TICK_BOX } from "@/components/businessProfile/fields";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import {
+  FIELD,
+  FIELD_HINT,
+  FIELD_LABEL,
+  Fact,
+  NoticeBox,
+  ProblemNotice,
+  RestrictionNote,
+  SECONDARY_BUTTON,
+  Skeleton,
+  formatIST,
+} from "@/components/ui";
 import type { AdminAccess } from "@/app/admin/access";
 import { KYC_STATUS_COPY, isKnownKycStatus } from "@/lib/api/kyc";
 import { lookup } from "@/lib/lookup";
@@ -20,6 +33,9 @@ import {
 } from "@/lib/api/kycReview";
 
 import { FoldedPanel } from "../FoldedPanel";
+
+/** Said under the two buttons and again in the question each one asks. */
+const FILE_GOES = "Either decision deletes the owner's ID file.";
 
 const ID_TYPE_LABEL: Record<string, string> = { aadhaar: "Aadhaar", pan: "PAN" };
 const KIND_LABEL: Record<string, string> = {
@@ -39,12 +55,20 @@ export const VERIFY_PAN_URL = "https://eportal.incometax.gov.in/iec/foservices/#
  * PAN, name and date of birth at Income Tax and ticked that it matched (D-696). The owner's ID file is deleted by the server the moment a decision
  * is recorded, so the reviewer opens it before deciding.
  */
-export function KycReviewPanel({ tenantId, access }: { tenantId: string; access: AdminAccess }) {
+export function KycReviewPanel({
+  tenantId,
+  tenantName,
+  access,
+}: {
+  tenantId: string;
+  tenantName: string;
+  access: AdminAccess;
+}) {
   const kyc = useAdminTenantKyc(tenantId);
   if (kyc.error)
     return (
       <Panel>
-        <ProblemNotice error={kyc.error} onRetry={() => void kyc.refetch()} />
+        <ProblemNotice what="The client's documents did not load." error={kyc.error} onRetry={() => void kyc.refetch()} />
       </Panel>
     );
   if (!kyc.data)
@@ -53,7 +77,7 @@ export function KycReviewPanel({ tenantId, access }: { tenantId: string; access:
         <Skeleton rows={6} label="Loading the verification review" />
       </Panel>
     );
-  return <ReviewCard tenantId={tenantId} record={kyc.data} access={access} />;
+  return <ReviewCard tenantId={tenantId} tenantName={tenantName} record={kyc.data} access={access} />;
 }
 
 /** "Require DigiLocker", beside the review. Says nothing while unread: the review says why. */
@@ -74,67 +98,79 @@ function kycStatusLabel(status: string | null): string {
   return isKnownKycStatus(status) ? KYC_STATUS_COPY[status].label : status;
 }
 
-function ReviewCard({ tenantId, record, access }: { tenantId: string; record: AdminKyc; access: AdminAccess }) {
+/** Where the client's submission stands, beside the page's title. */
+export function ReviewPill({ status }: { status: string | null }) {
+  const known = status !== null && isKnownKycStatus(status) ? KYC_STATUS_COPY[status] : null;
+  return <StatusPill tone={known?.tone ?? "neutral"}>{kycStatusLabel(status)}</StatusPill>;
+}
+
+function ReviewCard({
+  tenantId,
+  tenantName,
+  record,
+  access,
+}: {
+  tenantId: string;
+  tenantName: string;
+  record: AdminKyc;
+  access: AdminAccess;
+}) {
   const review = useReviewKyc(tenantId);
-  const reviewFeedback = useActionFeedback(review, { errorDisplay: "inline" });
-  // One mutation behind two buttons: only the decision that was sent wears its state.
-  const reviewStatus = (decision: "approve" | "reject") =>
-    review.variables?.decision === decision ? reviewFeedback.status : "idle";
+  // The controls go with the decision, so what happened is said in a toast.
+  const reviewFeedback = useActionFeedback(review, {
+    errorDisplay: "inline",
+    successToast: (_data, vars) =>
+      vars.decision === "approve" ? `${tenantName} approved` : `${tenantName} rejected. The client is told why.`,
+  });
+  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
   const [documentRef, setDocumentRef] = useState("");
   const [reason, setReason] = useState("");
   const [panChecked, setPanChecked] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [openError, setOpenError] = useState<unknown>(null);
   const waiting = awaitsDecision(record);
-  const known = record.status !== null && isKnownKycStatus(record.status) ? KYC_STATUS_COPY[record.status] : null;
   const business = record.documents.find((document) => document.slot === "business");
   const documentReview = record.kyc_path === "manual";
 
   return (
-    <Section panel headingLevel={3} title="Verification review">
+    <Section panel headingLevel={3} title="What the client sent">
       <PanelSections>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-body sm:grid-cols-3">
-        <Fact
-          label="Status"
-          value={<StatusPill tone={known?.tone ?? "neutral"}>{kycStatusLabel(record.status)}</StatusPill>}
-        />
-        <Fact label="Path" value={record.kyc_path === "digilocker" ? "DigiLocker" : record.kyc_path === "manual" ? "Document review" : "—"} />
-        <Fact label="Legal name" value={record.legal_business_name ?? "—"} />
-        <Fact label="GST" value={record.gst_registered === null ? "—" : record.gst_registered ? `Yes, ${record.gstin ?? ""}` : "No"} />
-        <Fact label="Owner" value={record.owner_name ?? "—"} />
-        <Fact
-          label="Owner ID"
-          value={record.owner_id_type ? `${lookup(ID_TYPE_LABEL, record.owner_id_type) ?? record.owner_id_type} ${record.owner_id_masked ?? ""}` : "—"}
-        />
+        <Fact label="Checked by">
+          {record.kyc_path === "digilocker" ? "DigiLocker" : record.kyc_path === "manual" ? "Document review" : "—"}
+        </Fact>
+        <Fact label="Legal name">{record.legal_business_name ?? "—"}</Fact>
+        <Fact label="GST">{record.gst_registered === null ? "—" : record.gst_registered ? `Yes, ${record.gstin ?? ""}` : "No"}</Fact>
+        <Fact label="Owner">{record.owner_name ?? "—"}</Fact>
+        <Fact label="Owner ID">
+          {record.owner_id_type ? `${lookup(ID_TYPE_LABEL, record.owner_id_type) ?? record.owner_id_type} ${record.owner_id_masked ?? ""}` : "—"}
+        </Fact>
         {record.owner_pan_checked && (
-          <Fact
-            label="PAN check"
-            value={[
+          <Fact label="PAN check">
+            {[
               "PAN details matched at Income Tax",
               record.owner_pan_checked_by && `checked by ${record.owner_pan_checked_by}`,
               record.owner_pan_checked_at && `on ${formatIST(record.owner_pan_checked_at)}`,
             ]
               .filter(Boolean)
               .join(", ")}
-          />
+          </Fact>
         )}
         {record.verified_name && (
-          <Fact
-            label="DigiLocker name"
-            tone={record.name_match === false ? "danger" : undefined}
-            value={`${record.verified_name}${record.name_match === false ? " — does not match the owner" : record.name_match ? " — matches" : ""}`}
-          />
+          <Fact label="DigiLocker name">
+            <span className={record.name_match === false ? "font-semibold text-danger" : undefined}>
+              {record.verified_name}
+              {record.name_match === false ? ". Does not match the owner" : record.name_match ? ". Matches" : ""}
+            </span>
+          </Fact>
         )}
-        <Fact
-          label="Pledge"
-          value={
-            record.pledge_accepted_version === null
+        <Fact label="Pledge">
+          {record.pledge_accepted_version === null
               ? "Not accepted"
               : record.pledge_accepted_version === record.pledge_current_version
                 ? `Accepted (version ${record.pledge_accepted_version})`
-                : `Outdated (version ${record.pledge_accepted_version} of ${record.pledge_current_version})`
-          }
-        />
+                : `Outdated (version ${record.pledge_accepted_version} of ${record.pledge_current_version})`}
+        </Fact>
       </dl>
 
       <div>
@@ -162,7 +198,7 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
                   Open
                 </button>
               ) : (
-                <span className="text-ink-muted">deleted after review</span>
+                <span className="text-ink-muted">Deleted after review</span>
               )}
             </li>
           ))}
@@ -179,6 +215,7 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
 
       {waiting && (
         <div className="space-y-3">
+          <RestrictionNote reason={access.reason} />
           {documentReview && (
             <NoticeBox tone="neutral" title="Check the PAN at Income Tax before approving">
               <ol className="mt-1 list-decimal space-y-1 pl-5">
@@ -203,6 +240,7 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
               <input
                 className={FIELD}
                 value={documentRef}
+                disabled={!access.allowed}
                 onChange={(event) => setDocumentRef(event.target.value)}
                 autoComplete="off"
                 autoCapitalize="characters"
@@ -215,8 +253,9 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
             <label className="flex items-start gap-2 text-body text-ink">
               <input
                 type="checkbox"
-                className="mt-1"
+                className={`${TICK_BOX} mt-1`}
                 checked={panChecked}
+                disabled={!access.allowed}
                 onChange={(event) => setPanChecked(event.target.checked)}
               />
               <span>PAN details matched at Income Tax (PAN, full name and date of birth)</span>
@@ -224,46 +263,57 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
           )}
           <label className="block">
             <span className={FIELD_LABEL}>Reason (required to reject; shown to the client)</span>
-            <textarea className={FIELD} value={reason} onChange={(event) => setReason(event.target.value)} rows={2} />
+            <textarea className={FIELD} value={reason} disabled={!access.allowed} onChange={(event) => setReason(event.target.value)} rows={2} />
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <ActionButton
-              status={reviewStatus("approve")}
-              successLabel="Approved"
               disabled={!access.allowed || (documentReview && !panChecked)}
-              waitingFor={
-                review.isPending && review.variables?.decision !== "approve" ? "Waiting for the rejection to save." : null
-              }
-              onClick={() =>
-                review.mutate({
-                  decision: "approve",
-                  document_ref: documentRef.trim() || null,
-                  reason: null,
-                  pan_checked: documentReview && panChecked,
-                })
-              }
+              onClick={() => setDeciding("approve")}
             >
               Approve
             </ActionButton>
             <ActionButton
               variant="secondary"
-              status={reviewStatus("reject")}
-              successLabel="Rejected"
               disabled={!access.allowed || !reason.trim()}
-              waitingFor={
-                review.isPending && review.variables?.decision !== "reject" ? "Waiting for the approval to save." : null
-              }
-              onClick={() => review.mutate({ decision: "reject", document_ref: null, reason: reason.trim(), pan_checked: false })}
+              onClick={() => setDeciding("reject")}
             >
               Reject
             </ActionButton>
+            {access.allowed && documentReview && !panChecked && (
+              <span className="text-meta text-ink-muted">Tick the PAN check before you approve.</span>
+            )}
           </div>
-          <p className={FIELD_HINT}>Either decision deletes the owner&apos;s ID file.</p>
-          {access.reason && <p className="text-body text-ink-muted">{access.reason}</p>}
-          <ProblemNotice error={review.error} />
+          <p className={FIELD_HINT}>{FILE_GOES}</p>
         </div>
       )}
       </PanelSections>
+      {deciding && (
+        <ConfirmDialog
+          title={deciding === "approve" ? `Approve ${tenantName}?` : `Reject ${tenantName}?`}
+          confirmLabel={deciding === "approve" ? "Approve" : "Reject"}
+          pendingLabel={deciding === "approve" ? "Approving…" : "Rejecting…"}
+          tone={deciding === "approve" ? "primary" : "danger"}
+          status={reviewFeedback.status}
+          error={review.error}
+          onCancel={() => setDeciding(null)}
+          onConfirm={() =>
+            review.mutate(
+              deciding === "approve"
+                ? {
+                    decision: "approve",
+                    document_ref: documentRef.trim() || null,
+                    reason: null,
+                    pan_checked: documentReview && panChecked,
+                  }
+                : { decision: "reject", document_ref: null, reason: reason.trim(), pan_checked: false },
+              { onSuccess: () => setDeciding(null) },
+            )
+          }
+        >
+          {deciding === "reject" && <p className="mb-2">The client reads: “{reason.trim()}”</p>}
+          <p>{FILE_GOES}</p>
+        </ConfirmDialog>
+      )}
     </Section>
   );
 }
@@ -272,6 +322,9 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
   const set = useSetDigiLockerRequirement(tenantId);
   const setFeedback = useActionFeedback(set, { errorDisplay: "inline" });
   const [reason, setReason] = useState("");
+  const [stopping, setStopping] = useState(false);
+  // One button takes the other's place as the save lands, so the tick says what was sent.
+  const said = set.variables?.required ? "Required" : "Stopped";
   return (
     <FoldedPanel
       title="Require DigiLocker"
@@ -284,15 +337,17 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
       {record.digilocker_required ? (
         <div className="mt-3 space-y-2">
           <p className="text-body text-ink">
-            Required{record.digilocker_required_reason ? `: ${record.digilocker_required_reason}` : ""}.{" "}
             {record.digilocker_outstanding ? "Not done yet. Outgoing calls paused." : "Completed."}
           </p>
+          {record.digilocker_required_reason && (
+            <p className="text-body text-ink-muted">Why: {record.digilocker_required_reason}</p>
+          )}
           <ActionButton
             variant="secondary"
-            status={setFeedback.status}
-            successLabel="Stopped"
+            status={stopping ? "idle" : setFeedback.status}
+            successLabel={said}
             disabled={!access.allowed}
-            onClick={() => set.mutate({ required: false, reason: null })}
+            onClick={() => setStopping(true)}
           >
             Stop requiring DigiLocker
           </ActionButton>
@@ -301,29 +356,40 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
         <div className="mt-3 space-y-2">
           <label className="block">
             <span className={FIELD_LABEL}>Why</span>
-            <input className={FIELD} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} />
+            <input className={FIELD} value={reason} disabled={!access.allowed} onChange={(event) => setReason(event.target.value)} maxLength={500} />
           </label>
           <ActionButton
             variant="secondary"
             status={setFeedback.status}
-            successLabel="Required"
+            successLabel={said}
             disabled={!access.allowed || !reason.trim()}
-            onClick={() => set.mutate({ required: true, reason: reason.trim() })}
+            onClick={() =>
+              set.mutate({ required: true, reason: reason.trim() }, { onSuccess: () => setReason("") })
+            }
           >
             Require DigiLocker
           </ActionButton>
         </div>
       )}
-      <ProblemNotice error={set.error} />
+      {!stopping && <ProblemNotice error={set.error} />}
+      {stopping && (
+        <ConfirmDialog
+          title="Stop requiring DigiLocker?"
+          confirmLabel="Stop requiring it"
+          pendingLabel="Stopping…"
+          tone="primary"
+          status={setFeedback.status}
+          error={set.error}
+          onCancel={() => setStopping(false)}
+          onConfirm={() =>
+            set.mutate({ required: false, reason: null }, { onSuccess: () => setStopping(false) })
+          }
+        >
+          {record.digilocker_outstanding
+            ? "Their outgoing calls are paused until they finish it. This lets them call again."
+            : "They have already finished it. Their calls do not change."}
+        </ConfirmDialog>
+      )}
     </FoldedPanel>
-  );
-}
-
-function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: "danger" }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-meta text-ink-muted">{label}</dt>
-      <dd className={`mt-0.5 [overflow-wrap:anywhere] ${tone === "danger" ? "font-semibold text-danger" : "text-ink"}`}>{value}</dd>
-    </div>
   );
 }

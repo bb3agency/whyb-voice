@@ -3,7 +3,7 @@
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 
-import { Disclosure, NoticeBox, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { Disclosure, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
@@ -18,10 +18,10 @@ import {
 } from "@/lib/api/kyc";
 import { useAdminTenantKyc } from "@/lib/api/kycReview";
 
-import { StatusPill } from "@/components/admin/kit";
+import { SavedNote, StatusPill } from "@/components/admin/kit";
 import { FactList, SubHeading } from "./FactList";
 import { KycRecordForm } from "./KycRecordForm";
-import { DigiLockerPanel, KycReviewPanel, awaitsDecision } from "./KycReviewPanel";
+import { DigiLockerPanel, KycReviewPanel, ReviewPill, awaitsDecision } from "./KycReviewPanel";
 import { recordStamp } from "./kycDraft";
 
 /**
@@ -52,18 +52,12 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
   return (
     <PageStack>
       <PageTop
-        title="Identity verification"
-        // Not a plain title: the term explains itself on hover.
-        titleControl={
-          <span>
-            Identity verification (<Term id="kyc" audience="operator" />)
-          </span>
-        }
-        status={record.data && <OurPill record={record.data} />}
+        // The client's own submission only: our check says its state in its own card.
+        status={review.data && <ReviewPill status={review.data.status} />}
         summary={
           <>
             {review.data && awaitsDecision(review.data) ? <b>Their papers wait for your decision. </b> : null}
-            Needed before they get a number.
+            <Term id="kyc" audience="operator" /> is needed before they get a number.
           </>
         }
       />
@@ -78,36 +72,30 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
         description="Verified unlocks numbers, and outgoing calls on self-serve and trial."
         info={
           <p>
-            Saving records or updates the check — re-recording is what happens on every
-            re-verification, and moving off verified clears the verification date and the
-            verifier with it.
+            Saving replaces what is on file. Any status but Verified also clears who checked it
+            and when.
           </p>
         }
       >
         <div className="space-y-4">
-          {record.error && <ProblemNotice error={record.error} onRetry={() => record.refetch()} />}
-
           {record.isLoading ? (
             <Skeleton rows={4} />
           ) : !record.data ? (
             /* Withheld, not merely unpopulated: `status` is assigned outright by the upsert,
                so recording while the state is unreadable is a blind write that could close
                a telecom gate nobody saw open. A retry is the cheaper failure. */
-            <NoticeBox
-              tone="warn"
-              title="Cannot record while the current state is unreadable"
-            >
-              <p className="mt-1 text-meta opacity-90">
-                We could not read what is on file for this client. Recording a verification
-                replaces the status outright, so doing it now could close a gate that is
-                currently open without anyone seeing it happen. Retry the read above; the
-                form comes back with it.
-              </p>
-            </NoticeBox>
+            <ProblemNotice
+              what="Our identity check did not load."
+              error={record.error ?? new Error("No answer came back.")}
+              onRetry={() => record.refetch()}
+              note="You can record a check once it loads: saving blind could close a gate that is open."
+            />
           ) : (
             <>
               <OnFile record={record.data} />
               <Disclosure
+                // A new record folds the form away: its receipt stands under it.
+                key={recordStamp(record.data)}
                 variant="inline"
                 headingLevel={4}
                 title="Record a verification"
@@ -128,20 +116,15 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
               </Disclosure>
               {save.error != null && <ProblemNotice error={save.error} />}
               {save.data && (
-                <NoticeBox tone="ok">
-                  <p>
-                    Recorded as{" "}
-                    <span className="font-semibold">
-                      {/* `status` is a plain string on the wire, so an unnameable member
-                          prints as sent rather than blanking the confirmation. */}
-                      {isKnownKycStatus(save.data.status)
-                        ? KYC_STATUS_COPY[save.data.status].label
-                        : save.data.status}
-                    </span>
-                    . The record above has been re-read, and the client&apos;s own screen and
-                    their dial gate reflect it from the next request.
-                  </p>
-                </NoticeBox>
+                <SavedNote>
+                  {/* `status` is a plain string on the wire, so an unnameable member prints as
+                      sent rather than blanking the confirmation. */}
+                  Recorded as{" "}
+                  {isKnownKycStatus(save.data.status)
+                    ? KYC_STATUS_COPY[save.data.status].label
+                    : save.data.status}
+                  .
+                </SavedNote>
               )}
             </>
           )}
@@ -151,21 +134,19 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           </>
         }
       >
-        <KycReviewPanel tenantId={tenantId} access={write} />
+        <KycReviewPanel tenantId={tenantId} tenantName={tenant.name} access={write} />
       </PageColumns>
     </PageStack>
   );
 }
 
-/** Our verdict in a few words. `is_verified` is the server's predicate, never recomputed. */
+/** Our verdict in a few words, on our own card. `is_verified` is the server's predicate, never recomputed. */
 function OurPill({ record }: { record: KycRecord }) {
-  if (!record.recorded) return <StatusPill tone="neutral">Our check: nothing on file</StatusPill>;
   const status = record.status;
   const copy = status !== null && isKnownKycStatus(status) ? KYC_STATUS_COPY[status] : null;
   return (
-    <StatusPill tone={record.is_verified ? "ok" : (copy?.tone ?? "warn")}>
-      Our check: {copy?.label ?? status ?? "unknown"} ·{" "}
-      {record.is_verified ? "gates open" : "gates closed"}
+    <StatusPill wrap tone={record.is_verified ? "ok" : (copy?.tone ?? "warn")}>
+      {copy?.label ?? status ?? "Unknown"} · {record.is_verified ? "numbers allowed" : "numbers held"}
     </StatusPill>
   );
 }
@@ -187,7 +168,9 @@ function OnFile({ record }: { record: KycRecord }) {
   }
   return (
     <div>
-      <SubHeading>On file</SubHeading>
+      <div className="mb-3">
+        <OurPill record={record} />
+      </div>
       <FactList
         rows={[
           { label: "Entity type", value: entityTypeLabel(record.entity_type) },
