@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**410 faults: 9 A (broken or unreadable), 98 B (clearly wrong), 303 C (polish).** 5 of 21 areas are in.
+**527 faults: 14 A (broken or unreadable), 149 B (clearly wrong), 364 C (polish).** 6 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
+| [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 
 | # | Severity | Where | What is wrong | Status |
@@ -22,6 +23,11 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
+| 11-1 | A | `/integrations`, any width, when one WhatsApp field is missing | The whole page is replaced by the error screen ("Cannot destructure property 'total' of 'e.messages'"): | open |
+| 11-2 | A | `/integrations`, Send results to, 1024 | The words run out of the buttons: | open |
+| 11-3 | A | `/integrations/developers`, Make an API key drawer, 1440 and 375 | The drawer's one main action, "Make the key", is plain black text, not a button: | open |
+| 11-4 | A | `/integrations`, Recent deliveries, View, 1440 and 375 | Pressing View changes the word to Hide and nothing else on the screen moves: | open |
+| 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
 | 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
@@ -99,6 +105,57 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-22 | B | /inbound/<line>, a script exists, all widths | "Let Pip write it" stays the only filled button and the loudest thing in the section when the owner most likely came to edit | open |
 | 06-23 | B | Every row where a box sits beside a button | The box is 4px lower and the row is out of line: | open |
 | 06-24 | B | /knowledge, saving a "staff may add" change that failed, 375 | The notice opens under the switch behind the bottom bar | open |
+| 11-6 | B | `/integrations`, Accounts your agents use; all widths | "Connect each one once. | open |
+| 11-7 | B | `/integrations`, page top and Used on calls; agent Actions tab; campai | The three steps (set up once here, allow per agent, switch on per campaign and line) are never said together. | open |
+| 11-8 | B | `/integrations`, set-up drawer; agent Actions tab after switching on;  | "For campaigns and lines you have, switch it on there." names no place and links to none; the owner has to find each campaign alone. | open |
+| 11-9 | B | `/integrations`, every section, 375 | The section explanations are hidden behind ⓘ on a phone, so the line that says what each part is for (including the D-1178 lines) is not on the screen | open |
+| 11-10 | B | `/integrations`, the after-the-call set-up drawer | "Saves the caller as a lead while on the call." stands directly above "This runs after each call". | open |
+| 11-11 | B | `/integrations`, set-up drawer, Agents that may use it | An agent shown "On" can only be "Open"ed, so switching off means another page, while switching on is one press here. | open |
+| 11-12 | B | `/integrations`, set-up drawer | "Switch on" next to an agent only allows it; nothing runs until a campaign or line is switched on. | open |
+| 11-13 | B | `/integrations`, set-up drawer | "Every agent, new ones too" shows off although all three agents are on, so the switch seems wrong. | open |
+| 11-14 | B | `/integrations`, set-up drawer, when an agent uses it | Delete is simply missing and nothing says why or what to do first. | open |
+| 11-15 | B | `/integrations`, whole page | Very long: | open |
+| 11-16 | B | `/integrations`, WhatsApp from your own number, connected | About 1,900 px at 1440 when everything is fine: | open |
+| 11-17 | B | `/integrations`, Accounts your agents use, connected rows | Each connected account takes about 157 px at 1440 and 260 px at 375: | open |
+| 11-18 | B | `/integrations`, Accounts, 375 | The account, "Used by" and buttons start at x=33 while the name and line above them start at x=89: | open |
+| 11-19 | B | `/integrations`, Google Calendar row, Why? open, 1440 | Opening Why? squeezes the account column: | open |
+| 11-20 | B | `/integrations`, Send results to, 375 | A card says neither what is sent nor for which campaigns, nor the key's age: | open |
+| 11-21 | B | `/integrations`, Recent deliveries, all widths | A row never says where it was sent. | open |
+| 11-22 | B | `/integrations`, Recent deliveries, Destination filter and Paused noti | Every sheet is called "Google Sheet", so two sheets are the same choice twice and the Paused notice cannot say which. | open |
+| 11-23 | B | `/integrations`, sheet row "Not connected" | "Not connected to Google. | open |
+| 11-24 | B | `/integrations`, after a failed Test or Disconnect | The button turns to a red-edged "Try again" and the reason is printed three sections lower, after WhatsApp and Messages to your callers, off the scree | open |
+| 11-25 | B | `/integrations`, after a sign-in that fails or succeeds | The notice appears under all five accounts, not beside the pressed one. | open |
+| 11-26 | B | Campaign Settings, inbound line, agent Actions: a switch that is refus | The reason is printed under the whole list (six or seven rows down). | open |
+| 11-27 | B | Agent Actions tab after switching on | "... | open |
+| 11-28 | B | `/integrations`, after connecting an account | "... | open |
+| 11-29 | B | `/integrations`, account not available | "Why not yet?" opens to "We have not switched this on yet.": | open |
+| 11-30 | B | Agent Actions, campaign, line; 375 | The words get about 155 px between the logo and the switch, so one row wraps to 8 to 10 lines and an email breaks mid-word ("sri.clinic.frontdesk@gm / | open |
+| 11-31 | B | Agent Actions, campaign, line; 375 | The word (Customise, Details) is hidden on a phone and only a chevron is left, so nothing says the row can be changed for this campaign. | open |
+| 11-32 | B | Agent Actions tab, WhatsApp row, 375 | "Has its own settings. | open |
+| 11-33 | B | `/integrations`, Message templates, 375 | Status, Read and Edit never drop below the name, so a long name gets about 80 px and runs to 6 lines. | open |
+| 11-34 | B | `/integrations`, Recent deliveries, 375 | The Result cell is a loose stack: | open |
+| 11-35 | B | `/integrations`, Add destination and Change drawers, What to send | Every owner is shown machine codes ("lead.created", "call.completed") beside the words, even for a Google Sheet. | open |
+| 11-36 | B | `/integrations` drawers and `/integrations/developers` drawer | Browser-blue tick boxes and round choices, off our green look: | open |
+| 11-37 | B | `/integrations`, Add destination | Four words for one thing: | open |
+| 11-38 | B | `/integrations`, Add destination drawer, 375 | Three 122 px cards push the first box down to y = 536 of 812; the button is only reached after scrolling 1,362 px (own system), 1,666 (sheet), 1,142 ( | open |
+| 11-39 | B | `/integrations`, Add destination, set-up and Customise drawers | Where the main button sits changes: | open |
+| 11-40 | B | `/integrations`, Add destination drawer | No Cancel; the only way out is the cross. | open |
+| 11-41 | B | `/integrations`, Change what is sent drawer | Save comes first and Cancel second, the reverse of every other drawer here (Cancel then Save). | open |
+| 11-42 | B | `/integrations`, Add destination and set-up drawers | Closing with the cross, Esc or a press outside throws away a half-filled form without asking. | open |
+| 11-43 | B | `/integrations`, Send to this address, Send to this sheet | The button is grey and nothing says what is missing. | open |
+| 11-44 | B | `/integrations`, LeadSquared, Zoho/HubSpot and own API forms | The opposite: | open |
+| 11-45 | B | `/integrations`, Your signing secret; Your new signing secret; `/integ | Shown once only, yet the cross, Esc or a press outside closes it with no warning. | open |
+| 11-46 | B | `/integrations`, Send a payment link form | Sends with AiSensy by default although the clinic's own WhatsApp number is connected, then blocks Save with "Choose a WhatsApp account first". | open |
+| 11-47 | B | `/integrations`, Know who is calling form, only keys connected | Starts on Zoho, which is not connected, whatever is. | open |
+| 11-48 | B | `/integrations`, Send a payment link form | Reads like a developer's form: | open |
+| 11-49 | B | `/integrations`, owner forms and rows | More developer words shown to owners: | open |
+| 11-50 | B | Links that promise Send results to: agent Actions, campaign and line,  | All land at the top of Integrations, one to two screens above the section. | open |
+| 11-51 | B | `/integrations`, LeadSquared form | An extra field cannot be removed once added, and the first is called "field 2". | open |
+| 11-52 | B | `/integrations`, WhatsApp section with only an AiSensy key | The accounts row says Connected, while the section below still asks how to start ("I'm new to WhatsApp Business"...). | open |
+| 11-53 | B | `/integrations`, WhatsApp not connected | Two overlapping ways for the same person: | open |
+| 11-54 | B | `/integrations`, WhatsApp set-up, after Continue, 1440 and 375 | The next step opens with its heading hidden behind the top bar (at 1440 "Start" is half cut at y = 96) because the page stays where it was scrolled. | open |
+| 11-55 | B | `/integrations`, WhatsApp signed out by Meta | One fact said seven times: | open |
+| 11-56 | B | `/integrations`, WhatsApp with several problems | Four notices stack, and the header's one word is "One step not finished" while Meta has restricted the account, which is worse. | open |
 | 16-3 | B | prompt, every part except Live and Script | The line under the agent's name says "Each save waits for Apply to live calls." on Voice, Call handling and Reply length, where a save works at once ( | open |
 | 16-4 | B | prompt `?section=test`, running test | "Promote A", "Promote B" and "Stop, keep the control" change what callers hear on one press, though "Roll back to this", which does the same thing, as | open |
 | 16-5 | B | KYC, submitted | Approve and Reject act on one press. | open |
@@ -350,6 +407,67 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-129 | C | "Add a detail" empty box under What it notes, /inbound/<line> | "No details yet." has 48px on the left and 24 on the right | open |
 | 06-130 | C | This area's code, 35 uses in 20 files | `font-medium` asks for a weight the Nilo face does not have, so it looks like regular text | open |
 | 06-131 | C | Code comments | Two say what is no longer so: | open |
+| 11-57 | C | `/integrations`, account names, 1440 and 375 | A long email splits mid-word anywhere it does not fit. | open |
+| 11-58 | C | `/integrations`, Send results to, 1440 | The three buttons of a row stack three high, making each row about 130 px. | open |
+| 11-59 | C | `/integrations`, Send results to | "Google connection ready" and "LeadSquared keys saved" stand under a heading "Key". | open |
+| 11-60 | C | `/integrations`, Send results to, 1440 | The table's lines run from x = 66 to 1169 while every other line on the page runs 78 to 1157 (12 px further each side). | open |
+| 11-61 | C | `/integrations`, Send results to, 1440 against 375 | The address is regular weight at 1440 and bold on a phone card. | open |
+| 11-62 | C | `/integrations`, Keys panel | "Add a key" sits 2 to 4 px above the line under the title and nearly touches it. | open |
+| 11-63 | C | `/integrations`, an account that needs reconnecting | Two filled buttons on one screen: | open |
+| 11-64 | C | `/integrations`, Used on calls and set-up drawer | "Set up" is a button word on one screen and a label in front of the settings on the next. | open |
+| 11-65 | C | `/integrations`, set-up drawer | The row's button is Change; it opens a drawer whose first action is again Change. | open |
+| 11-66 | C | `/integrations`, Used on calls ⓘ | Says "Switch one on or off for an agent on the agent's own page" although the drawer opened here also switches it on. | open |
+| 11-67 | C | `/integrations`, Send results to, empty; campaign and line | "Results go nowhere yet." and "Its results go nowhere yet." sound as if results are lost; they are kept in WHYB. | open |
+| 11-68 | C | `/integrations` and `/integrations/developers`, one-time secret | Two wordings for one warning: | open |
+| 11-69 | C | `/integrations`, Add a key and Replace | "Shown once, here. | open |
+| 11-70 | C | `/integrations`, Add a key, Name | The example says "Main WhatsApp number" for every kind, Razorpay and own API key included. | open |
+| 11-71 | C | `/integrations`, WhatsApp not connected | The three choices stand with no question above them. | open |
+| 11-72 | C | `/integrations`, WhatsApp set-up steps, 1440 | The filled button ends at x = 980 in a panel that ends at 1387, so it floats in the middle with nothing under or over it. | open |
+| 11-73 | C | `/integrations`, WhatsApp header and profile card | The initials SC are 11 px in circles of 48 and 80 px; they look lost. | open |
+| 11-74 | C | `/integrations`, WhatsApp | Three names for one thing: | open |
+| 11-75 | C | Agent Actions, campaign, line, Used on calls | Raw template names shown: | open |
+| 11-76 | C | `/integrations`, Send a payment link and Know who is calling forms | Boxes with a logo sit 4 px lower than their neighbours (Sent with at y = 401, WhatsApp account 397) and 4 px further from their label. | open |
+| 11-77 | C | `/integrations`, AiSensy and Google Sheets logos | The AiSensy logo is a smudge at 20 px; the Google Sheets tile does not look like Sheets. | open |
+| 11-78 | C | All drawers opening on a settings list: set-up, Details, Customise; 14 | A second line sits 17 px under the header's own line with nothing between them. | open |
+| 11-79 | C | The same drawers, 375 | The action sits 11 px lower than its label ("Account" at y = 369, "Change" at 380), and the value falls 50 px under the label. | open |
+| 11-80 | C | Cancel in set-up and Customise forms | Green text, while in every other drawer here Cancel is an outlined button. | open |
+| 11-81 | C | Drawer foots: spreadsheet, Edit details, New message, 1440 | Cancel is 35 px tall beside a 37 px main button. | open |
+| 11-82 | C | Drawers on Integrations | Two widths with no pattern: | open |
+| 11-83 | C | `/integrations`, set-up drawer, Delete | Asked inside the drawer in plain text ("Delete it? This cannot be undone."), while every other removal here opens a dialog. | open |
+| 11-84 | C | `/integrations`, set-up drawer, Delete | "Delete" starts 23 px in from the left edge of everything above it. | open |
+| 11-85 | C | `/integrations` and `/integrations/developers`, small buttons | Buttons are wider than their word needs and uneven: | open |
+| 11-86 | C | `/integrations`, WhatsApp and Messages panels | 36 to 39 px under the last text action against 20 to 22 px at the top of the panel. | open |
+| 11-87 | C | `/integrations`, account rows | 38 px empty under "Connect another" against 16 px above the next row's first line. | open |
+| 11-88 | C | Campaign and line section, 1440 | Switches in "After the call" stand at x 1069-1105, those in "During the call" at 956-992: | open |
+| 11-89 | C | Campaign and line section, 1440 | "During the call" rows end 12 px short of the line above and below them. | open |
+| 11-90 | C | Campaign and line section, After the call | "Shared by every call" and "Other campaigns or lines use it too" are also printed under a place that is switched off here, which reads as if it were o | open |
+| 11-91 | C | Campaign and line section | "Changed here: | open |
+| 11-92 | C | Campaign and line section; agent Actions | Pressing one switch greys every switch while it saves, and Put back to shared shows its busy word on every changed row at once. | open |
+| 11-93 | C | Campaign and line section, a CRM destination | No link to Integrations when sheets are available, so a CRM place can be switched here but not found or changed. | open |
+| 11-94 | C | Campaign and line section | The "off for this agent" link is styled by hand rather than with the kit's text link. | open |
+| 11-95 | C | Campaign and line section, staff | The reason the switches are greyed comes after all the rows, so a staff member meets eight dead switches first. | open |
+| 11-96 | C | Agent Details drawer, Try it | "Check this time" is grey with no reason until a time is picked. | open |
+| 11-97 | C | Agent Details drawer, On in | Links to campaigns wrap unevenly, two on one line and a long one on the next, with wide gaps instead of commas. | open |
+| 11-98 | C | `/integrations`, staff | Two restriction notes one after the other, then every button greyed, including a pale red Disconnect that looks half available. | open |
+| 11-99 | C | `/integrations`, Recent deliveries | A table made by hand instead of the shared one, so its phone cards, line ends and spacing differ from Send results to on the same page. | open |
+| 11-100 | C | `/integrations`, Recent deliveries | The column and filter are headed "Event", a developer's word; the choices themselves are plain. | open |
+| 11-101 | C | `/integrations`, Recent deliveries | "— No copy kept: | open |
+| 11-102 | C | `/integrations`, Recent deliveries | Two facts are only in a hover label, which a phone cannot show: | open |
+| 11-103 | C | `/integrations`, What we sent | One unbroken block of text: | open |
+| 11-104 | C | `/integrations`, What we sent | "The full body was 8,12,341 bytes." | open |
+| 11-105 | C | Times on every list here | "09:50 am" with a leading zero beside "10:50 am"; hour choices in the booking form say "9 am". | open |
+| 11-106 | C | `/integrations`, Used by with long names, 1440 and 375 | Three long agent names take three lines in every row. | open |
+| 11-107 | C | Emphasised words on these screens | Words meant to stand out show as ordinary: | open |
+| 11-108 | C | `/integrations/developers`, 1440 and 375 | The panel's title "API keys" repeats the page's title right above it. | open |
+| 11-109 | C | `/integrations/developers`, First request | The example breaks inside words: | open |
+| 11-110 | C | `/integrations/developers`, Recent requests | "1109 ms" and "1290 ms" raw. | open |
+| 11-111 | C | `/integrations/developers`, Recent requests | Key choices and "Refused only" share one row though they are two different filters; the row is also shown when there is nothing to filter. | open |
+| 11-112 | C | `/integrations/developers`, Recent requests, 375 | Filter buttons are 30 px tall. | open |
+| 11-113 | C | `/integrations/developers`, Recent requests, a refused one | Uses the browser's own fold (black triangle) instead of our "Why?" one, with the machine code as its title. | open |
+| 11-114 | C | `/integrations/developers`, agent pick list | 11 px initials A, R, L in the agent badges. | open |
+| 11-115 | C | Error screen of the client console | "Try again" is 37 px tall beside a 35 px button. | open |
+| 11-116 | C | `/oauth/callback/google`, cancelled, 1440 and 375 | "Not connected. | open |
+| 11-117 | C | `/integrations`, set-up drawer, two the same | "You have set this up more than once ... | open |
 | 16-24 | C | numbers rows | "Answered by" is said three ways in a row (sentence, label, select). | open |
 | 16-25 | C | numbers, 1440 | The side column runs about 580px past the list, leaving the left empty; more so with no numbers. | open |
 | 16-26 | C | numbers, limited permission | "Answered by" selects look exactly like live ones though they are off. | open |
