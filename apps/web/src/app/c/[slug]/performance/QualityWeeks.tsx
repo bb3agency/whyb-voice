@@ -13,7 +13,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
 
 export const QUALITY_COPY = {
-  title: "How calls went, week by week",
+  title: "Goals and mistakes by week",
   info:
     "Every answered call is read once after it ends. Goal reached counts calls with a clear yes or no. Your own test calls are left out. India time, weeks start on Monday.",
   loading: "Reading the weeks",

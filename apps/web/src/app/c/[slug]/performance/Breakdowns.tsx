@@ -22,8 +22,11 @@ import {
   type SummaryRow,
 } from "@/lib/api/analytics";
 import { useClientRealm } from "@/lib/api/session";
+import { useAccountCapabilities } from "@/lib/businessCapabilities";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
 import { OUTCOME_ORDER, callOutcome, endingLabel } from "@/lib/callReview";
+
+import { metricLabel } from "../analyticsFigures";
 
 import { PERFORMANCE_COPY as COPY } from "./copy";
 
@@ -65,11 +68,13 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
   const data = summary.data;
   const showSpend = data !== undefined && data.spend_withheld === null;
 
+  const leadsLabel = metricLabel("leads", useAccountCapabilities());
+
   const columns: DataColumn<SummaryRow>[] = [
     { id: "period", header: bucket === "day" ? "Day" : bucket === "week" ? "Week" : "Month", cell: (row) => rowLabel(row, bucket) },
     { id: "calls", header: "Calls", align: "right", cell: (row) => formatCount(row.calls), sort: { value: (row) => row.calls, kind: "number" } },
     { id: "answered", header: "Answered", align: "right", cell: (row) => formatCount(row.answered), sort: { value: (row) => row.answered, kind: "number" } },
-    { id: "leads", header: "New leads", align: "right", cell: (row) => formatCount(row.leads), sort: { value: (row) => row.leads, kind: "number" } },
+    { id: "leads", header: leadsLabel, align: "right", cell: (row) => formatCount(row.leads), sort: { value: (row) => row.leads, kind: "number" } },
     ...(showSpend
       ? [
           {
@@ -114,13 +119,14 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="text-meta text-ink-muted">
               {formatCount(data.calls)} {data.calls === 1 ? "call" : "calls"}, {formatCount(data.answered)} answered,{" "}
-              {formatCount(data.leads)} {data.leads === 1 ? "new lead" : "new leads"}
+              {formatCount(data.leads)}{" "}
+              {data.leads === 1 ? leadsLabel.toLowerCase().replace(/s$/, "") : leadsLabel.toLowerCase()}
               {data.spent_inr !== null ? `, ${formatINR(data.spent_inr)} spent` : ""}.
             </p>
             <button
               type="button"
               className={SECONDARY_BUTTON_SM}
-              onClick={() => saveCsv(periodCsv(data.rows, bucket, showSpend), `performance-by-${bucket}`)}
+              onClick={() => saveCsv(periodCsv(data.rows, bucket, showSpend, leadsLabel), `performance-by-${bucket}`)}
             >
               <Download aria-hidden className="h-3.5 w-3.5" />
               {COPY.download}
@@ -130,7 +136,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
             rows={[...data.rows].reverse()}
             columns={columns}
             getRowId={(row) => row.from_date}
-            label={`Calls, answered calls and new leads by ${bucket}, newest first`}
+            label={`Calls, answered calls and ${leadsLabel.toLowerCase()} by ${bucket}, newest first`}
           />
           {data.spend_withheld === "no_billing_access" ? (
             <p className="text-meta text-ink-muted">{COPY.spendNoAccess}</p>
@@ -150,8 +156,8 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
 }
 
 /** The period table as CSV, oldest first, with spend only where the screen shows it. */
-export function periodCsv(rows: SummaryRow[], bucket: SummaryBucket, withSpend: boolean): string {
-  const headers = [bucket === "day" ? "Day" : bucket === "week" ? "Week" : "Month", "Calls", "Answered", "New leads"];
+export function periodCsv(rows: SummaryRow[], bucket: SummaryBucket, withSpend: boolean, leadsLabel: string): string {
+  const headers = [bucket === "day" ? "Day" : bucket === "week" ? "Week" : "Month", "Calls", "Answered", leadsLabel];
   return tableCsv(
     withSpend ? [...headers, "Spent (INR)"] : headers,
     rows.map((row) => {

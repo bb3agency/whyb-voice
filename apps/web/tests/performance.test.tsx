@@ -209,7 +209,7 @@ describe("the performance report", () => {
 
   it("puts the server's Monday on the chart's Monday", async () => {
     await renderClientPage(page, routes());
-    const table = await screen.findByRole("table", { name: "Calls by day and hour" });
+    const table = await screen.findByRole("table", { name: "When it gets busy" });
     const ten = within(table).getByRole("rowheader", { name: "10am" }).closest("tr") as HTMLElement;
     const six = within(table).getByRole("rowheader", { name: "6pm" }).closest("tr") as HTMLElement;
     // Column 0 is the hour; Monday is column 1, Sunday column 7.
@@ -219,7 +219,7 @@ describe("the performance report", () => {
 
   it("states the server's median and 90th percentile, not ones re-derived from the bins", async () => {
     await renderClientPage(page, routes());
-    const table = await screen.findByRole("table", { name: "Call length by agent" });
+    const table = await screen.findByRole("table", { name: "How long calls last" });
     const row = within(table).getByRole("rowheader", { name: "Front desk" }).closest("tr") as HTMLElement;
     expect(row.textContent).toContain("1:35");
     expect(row.textContent).toContain("2:31");
@@ -294,7 +294,9 @@ describe("how fast the agent answered (D-944)", () => {
     expect(screen.getAllByText("Too few calls").length).toBeGreaterThan(0);
     expect(container.textContent).toContain("Telugu: 1.3 s");
     expect(container.textContent).toContain("Hindi: 1.7 s");
-    expect(screen.getAllByText("Not measured").length).toBeGreaterThan(0);
+    // One mark for nothing to measure, in the figures and in the table.
+    expect(screen.queryByText("Not measured")).toBeNull();
+    expect(screen.getByText("Slow wait this week").parentElement?.textContent).toContain("—");
     expect(container.textContent).not.toMatch(/\b0\.0 s\b/);
   });
 
@@ -319,7 +321,7 @@ describe("the period table and who called (D-893 L7)", () => {
     // The header, then the newest week first.
     expect(rows[1].textContent).toContain("₹310");
     expect(table.textContent).toContain("₹1,240.5");
-    expect(screen.getByText(/16 calls, 13 answered, 4 new leads, ₹1,550.5 spent/)).toBeTruthy();
+    expect(screen.getByText(/16 calls, 13 answered, 4 interested callers, ₹1,550.5 spent/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Month" })));
     await waitFor(() => expect(calls.some((call) => call.path === monthPath)).toBe(true));
   });
@@ -407,9 +409,10 @@ describe("the period table and who called (D-893 L7)", () => {
     const ended = await screen.findByRole("table", { name: "How calls ended" });
     expect(ended.textContent).toContain("Call-back booked");
     expect(ended.textContent).toContain("No answer");
-    const length = screen.getByRole("heading", { name: "How long calls last" }).closest("section") as HTMLElement;
+    const length = screen.getByRole("heading", { name: "How long calls last" }).closest("figure") as HTMLElement;
     await act(async () => fireEvent.click(within(length).getByRole("radio", { name: "Outcome" })));
-    const table = await screen.findByRole("table", { name: "Call length by outcome" });
+    await screen.findByRole("rowheader", { name: "Hung up early" });
+    const table = screen.getByRole("table", { name: "How long calls last" });
     expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
       "Needs you",
       "Hung up early",

@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { BarChart } from "@/components/arc/bar-chart";
 import type { RidgeSeries } from "@/components/arc/ridgeline";
 import { formatCount } from "@/components/ui";
@@ -18,11 +20,11 @@ import { PERFORMANCE_COPY as COPY, funnelTitle } from "./copy";
  */
 
 /** What each panel's figures mean, behind the panel's ⓘ. */
-export const FUNNEL_NOTE =
+const funnelNote = (leadsLabel: string) =>
   "Answered means someone picked up, even if they hung up early — not voicemail or a missed call. " +
   "Showed interest counts people reached in these dates who are now leads, once each. " +
-  "New leads above counts people who became a lead in these dates, so the two can differ.";
-export const OUTCOMES_NOTE =
+  `${leadsLabel} above counts people who became a lead in these dates, so the two can differ.`;
+const OUTCOMES_NOTE =
   "The tag your agent recorded, or how the call ended when it recorded none.";
 export const HEATMAP_NOTE =
   "Each square counts what started in that hour on that day of the week, Indian Standard Time.";
@@ -44,19 +46,36 @@ export function Updating({ busy }: { busy: boolean }) {
   );
 }
 
+type PanelRead = {
+  /** The dates the bars cover, in words. */
+  period: string;
+  /** Why they did not load; null while they are waited for or shown. */
+  error: ReactNode;
+};
+
 /** Calls → answered → interested, each a bar against the top of the funnel. */
-export function Funnel({ funnel, period }: { funnel: Performance["funnel"]; period: string }) {
+export function Funnel({
+  funnel,
+  period,
+  error,
+  leadsLabel,
+}: PanelRead & { funnel: Performance["funnel"] | undefined; leadsLabel: string }) {
   const callers = callersWord(useBusinessCapabilities(), "customers");
-  const stages = [
-    { label: "Calls", count: funnel.calls },
-    { label: "Answered", count: funnel.connected },
-    { label: "Showed interest", count: funnel.qualified },
-  ];
+  const stages = funnel
+    ? [
+        { label: "Calls", count: funnel.calls },
+        { label: "Answered", count: funnel.connected },
+        { label: "Showed interest", count: funnel.qualified },
+      ]
+    : [];
   return (
     <BarChart
+      heading={2}
       title={funnelTitle(callers)}
-      hideTitle
+      info={funnelNote(leadsLabel)}
       description={period}
+      loading={!funnel && !error}
+      error={error}
       orientation="horizontal"
       showValues
       labelColumn="Stage"
@@ -74,15 +93,18 @@ export function Funnel({ funnel, period }: { funnel: Performance["funnel"]; peri
 }
 
 /** Outcome → count, busiest first. */
-export function Outcomes({ outcomes, period }: { outcomes: Record<string, number>; period: string }) {
-  const rows = Object.entries(outcomes)
+export function Outcomes({ outcomes, period, error }: PanelRead & { outcomes: Record<string, number> | undefined }) {
+  const rows = Object.entries(outcomes ?? {})
     .filter(([, count]) => count > 0)
     .sort(([, a], [, b]) => b - a);
   return (
     <BarChart
+      heading={2}
       title={COPY.outcomesTitle}
-      hideTitle
+      info={OUTCOMES_NOTE}
       description={period}
+      loading={!outcomes && !error}
+      error={error}
       orientation="horizontal"
       showValues
       labelColumn="Outcome"

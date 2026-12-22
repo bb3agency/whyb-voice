@@ -22,7 +22,6 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
-  FIELD_LABEL,
   ProblemNotice,
   RestrictionNote,
   Skeleton,
@@ -39,7 +38,9 @@ import {
 import { useMe } from "@/lib/api/hooks";
 import { usePerformance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
-import { callersWord, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useAgents } from "@/lib/api/agents";
+import { useBusinessCopy } from "@/lib/api/businessCopy";
+import { useAccountCapabilities } from "@/lib/businessCapabilities";
 import { endingLabel } from "@/lib/callReview";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
@@ -55,16 +56,14 @@ import {
   DURATIONS_NOTE,
   MOST_CALLS_UNDER,
   TYPICAL_LENGTH,
-  FUNNEL_NOTE,
   Funnel,
   HEATMAP_NOTE,
-  OUTCOMES_NOTE,
   Outcomes,
   Updating,
   durationAxisEnd,
   durationRows,
 } from "./PerformanceCharts";
-import { PERFORMANCE_COPY as COPY, funnelTitle, periodHeadline } from "./copy";
+import { PERFORMANCE_COPY as COPY, periodHeadline } from "./copy";
 
 /**
  * How the agents are doing over a range of IST days the owner picks (SURFACES §2).
@@ -82,9 +81,6 @@ const TIMELINE_MIN_DAYS = 90;
 
 /** Two panels side by side once each has about 500px; the shorter one fills its row. */
 const PAIR = "grid grid-cols-1 gap-(--panel-gap) @5xl:grid-cols-2";
-/** A `Section panel` whose body runs to the panel's foot, so a shorter one beside a taller one can
- *  stand its last line on the shared foot (`mt-auto`) instead of leaving the foot empty. */
-const FILL = "flex flex-col [&>section]:flex [&>section]:flex-1 [&>section]:flex-col [&>section>div:last-child]:flex-1";
 
 function defaultRange(): DateRange {
   const today = todayIST();
@@ -102,7 +98,6 @@ export function PerformanceScreen() {
   const session = useClientSession();
   const me = useMe(session);
   const caps = useAccountCapabilities();
-  const callers = callersWord(caps, "customers");
   const [range, setRange] = useState<DateRange>(defaultRange);
   const [testCalls, setTestCalls] = useState(false);
   const [heatmapMetric, setHeatmapMetric] = useState<"calls" | "leads">("calls");
@@ -126,6 +121,14 @@ export function PerformanceScreen() {
 
   const refused = me.data !== undefined && !me.data.permissions.includes("calls:read");
   const rangeWords = formatDateRange(range.start, range.end);
+  // `/v1/performance` takes the dates and the test-call switch, not the filters.
+  const everyCall = narrowed ? `${rangeWords}. ${COPY.everyCall}` : rangeWords;
+  const leadsLabel = metricLabel("leads", caps);
+  // The business's own words for its callers and leads. Until they are read, what they name waits
+  // with them: general words that change a second later read as another figure.
+  const copyRead = useBusinessCopy(session);
+  const roster = useAgents(session);
+  const wordsKnown = !copyRead.isPending && !roster.isPending;
 
   useCopilotSurface({
     route: "/c/{slug}/performance",
@@ -202,16 +205,17 @@ export function PerformanceScreen() {
     );
   }
 
+  const perfError = perf.data ? null : chartError(perf.error, "These calls did not load.", () => void perf.refetch());
   const busy = [stats, perf, timeline, heatmap, durations].some((read) => read.isFetching && read.data !== undefined);
   const glance = stats.data
     ? statItems(
         stats.data,
         ["calls", "answer_rate_pct", "leads", "interested_rate_pct", "avg_duration_s", "spent_inr"],
-        { context: `vs the previous ${formatCount(stats.data.window.days)} days`, caps },
+        { before: `the ${daysBefore(stats.data.window.days)}`, caps },
       )
     : [];
   const [calls, answered, leads] = stats.data
-    ? statItems(stats.data, ["calls", "answer_rate_pct", "leads"], { context: "", caps })
+    ? statItems(stats.data, ["calls", "answer_rate_pct", "leads"], { before: "", caps })
     : [];
 
   return (
@@ -221,7 +225,7 @@ export function PerformanceScreen() {
         summary={
           <>
             {periodHeadline(rangeWords)}
-            {calls && calls.value !== "—" ? (
+            {wordsKnown && calls && calls.value !== "—" ? (
               <>
                 {" "}
                 <b>
@@ -245,35 +249,40 @@ export function PerformanceScreen() {
       />
       <PageStack>
         <Panel>
-          {/* The switch shares the label's line, opposite it: at the end of the filter row it was
-              left alone on a line of its own wherever the row wrapped. The picker keeps "Dates" as
-              its accessible name; the words on screen are this line's. */}
-          <div className="flex items-center justify-between gap-3">
-            <span aria-hidden className={FIELD_LABEL}>
-              {COPY.dates}
-            </span>
-            <ToggleSwitch label={COPY.testCalls} checked={testCalls} onChange={setTestCalls} />
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <DateRangePicker
-              label={COPY.dates}
-              hideLabel
-              value={range}
-              onChange={(next) => setRange(next ? clampRange(next) : defaultRange())}
-              max={today}
-              min={addDays(today, -(MAX_DAYS * 2))}
-              className="w-full sm:w-72"
-            />
-            <PerformanceFilters session={session} value={narrow} onChange={setNarrow} />
+          {/* Two to a line until all of them fit on one, so none stands alone. */}
+          <div className="@container">
+            <div className="grid grid-cols-2 items-center gap-3 @5xl:flex @5xl:flex-wrap">
+              <DateRangePicker
+                label={COPY.dates}
+                hideLabel
+                value={range}
+                onChange={(next) => setRange(next ? clampRange(next) : defaultRange())}
+                max={today}
+                min={addDays(today, -(MAX_DAYS * 2))}
+                className="col-span-2 w-full @lg:col-span-1 @5xl:w-72"
+              />
+              <PerformanceFilters session={session} value={narrow} onChange={setNarrow} />
+              <div className="@max-lg:order-2 @max-lg:col-span-2">
+                <ToggleSwitch label={COPY.testCalls} checked={testCalls} onChange={setTestCalls} />
+              </div>
+            </div>
           </div>
         </Panel>
 
         <LastHour session={session} range={window} />
 
-        <Panel className="space-y-4">
+        <Section
+          panel
+          title={COPY.glanceTitle}
+          action={
+            stats.data && glance.length > 0 ? (
+              <p className="text-meta text-ink-muted">Against the {daysBefore(stats.data.window.days)}</p>
+            ) : undefined
+          }
+        >
           {/* A failed refresh keeps the figures it had, under the notice. */}
-          {stats.error ? <ProblemNotice error={stats.error} onRetry={() => void stats.refetch()} /> : null}
-          {!stats.data ? (
+          {stats.error ? <ProblemNotice what={stats.data ? "Your figures did not refresh." : "Your figures did not load."} error={stats.error} onRetry={() => void stats.refetch()} /> : null}
+          {!stats.data || !wordsKnown ? (
             stats.error ? null :
             <Skeleton rows={2} label={COPY.loadingFigures} />
           ) : glance.length === 0 ? (
@@ -287,15 +296,16 @@ export function PerformanceScreen() {
           {stats.data?.spend_withheld === "narrowed" || stats.data?.spend_withheld === "one_agent" ? (
             <p className="text-meta text-ink-muted">{COPY.spendNarrowed}</p>
           ) : null}
-        </Panel>
+        </Section>
 
-        <Section panel title={COPY.activityTitle} info={COPY.activityTip}>
+        <Panel>
           <BrushChart
             // A new range, or the data arriving, opens a new window on the chosen days; the
             // brush keeps its selection in state from its first render.
             key={`${range.end}:${timelineDays}:${days}:${drawnDays.length}`}
-            title="Calls each day"
-            description="India time"
+            heading={2}
+            title={COPY.activityTitle}
+            description={COPY.activityNote}
             seriesLabel="Calls"
             // The year only when the stretch crosses one, where "24 Oct" would name two days.
             labels={drawnDays.map((day) =>
@@ -314,28 +324,38 @@ export function PerformanceScreen() {
             error={chartError(timeline.error, COPY.activityError, () => void timeline.refetch())}
             empty={COPY.activityEmpty}
           />
-        </Section>
-
-        <div className="@container flex flex-col gap-3">
-          {narrowed ? <p className="text-body text-ink-muted">{COPY.everyCallBelow}</p> : null}
-          <div className={PAIR}>
-            <Section panel title={funnelTitle(callers)} info={FUNNEL_NOTE} className={FILL}>
-              <PerformancePanel perf={perf} kind="funnel" period={rangeWords} />
-            </Section>
-            <Section panel title={COPY.outcomesTitle} info={OUTCOMES_NOTE}>
-              <PerformancePanel perf={perf} kind="outcomes" period={rangeWords} />
-            </Section>
-          </div>
-        </div>
+        </Panel>
 
         <div className="@container">
           <div className={PAIR}>
-            <PeriodTable range={window} />
+            <Panel className="flex flex-col">
+              {wordsKnown ? (
+                <Funnel funnel={perf.data?.funnel} period={everyCall} error={perfError} leadsLabel={leadsLabel} />
+              ) : (
+                <div className="space-y-3">
+                  <TitleWaiting />
+                  <Skeleton rows={3} label={COPY.loadingFigures} />
+                </div>
+              )}
+              {wordsKnown && perf.data && perf.data.funnel.calls > 0 ? (
+                <p className="mt-auto border-t border-line pt-3 text-meta text-ink-muted">
+                  {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
+                </p>
+              ) : null}
+            </Panel>
+            <Panel>
+              <Outcomes outcomes={perf.data?.outcomes} period={everyCall} error={perfError} />
+            </Panel>
+          </div>
+        </div>
 
-            {/* Together as tall as the table beside them. */}
-            <div className="flex min-w-0 flex-col gap-(--panel-gap)">
-              <Section
-                panel
+        <PeriodTable range={window} />
+
+        <div className="@container">
+          <div className={PAIR}>
+            <Panel>
+              <ActivityHeatmap
+                heading={2}
                 title={COPY.busyTitle}
                 info={HEATMAP_NOTE}
                 action={
@@ -345,26 +365,23 @@ export function PerformanceScreen() {
                     onValueChange={(next) => setHeatmapMetric(next === "leads" ? "leads" : "calls")}
                     options={[
                       { value: "calls", label: COPY.busyCalls },
-                      { value: "leads", label: COPY.busyLeads },
+                      { value: "leads", label: leadsLabel },
                     ]}
                   />
                 }
-              >
-                <ActivityHeatmap
-                  title={heatmapMetric === "calls" ? "Calls by day and hour" : "New leads by day and hour"}
-                  hideTitle
-                  description={`${rangeWords}, India time`}
-                  unit={heatmapMetric === "calls" ? "calls" : "leads"}
-                  // The server numbers weekdays 1 (Monday) to 7; the chart counts from 0.
-                  cells={heatmap.data ? heatmap.data.cells.map((cell) => ({ weekday: cell.weekday - 1, hour: cell.hour, count: cell.count })) : []}
-                  loading={!heatmap.data && !heatmap.error}
-                  error={chartError(heatmap.error, COPY.busyError, () => void heatmap.refetch())}
-                  empty={heatmapMetric === "calls" ? "No calls in this period." : "No new leads in this period."}
-                />
-              </Section>
+                description={`${rangeWords}, India time`}
+                unit={heatmapMetric === "calls" ? "calls" : leadsLabel.toLowerCase()}
+                // The server numbers weekdays 1 (Monday) to 7; the chart counts from 0.
+                cells={heatmap.data ? heatmap.data.cells.map((cell) => ({ weekday: cell.weekday - 1, hour: cell.hour, count: cell.count })) : []}
+                loading={!heatmap.data && !heatmap.error}
+                error={chartError(heatmap.error, COPY.busyError, () => void heatmap.refetch())}
+                empty={heatmapMetric === "calls" ? "No calls in this period." : `No ${leadsLabel.toLowerCase()} in this period.`}
+              />
+            </Panel>
 
-              <Section
-                panel
+            <Panel>
+              <Ridgeline
+                heading={2}
                 title={COPY.lengthTitle}
                 info={DURATIONS_NOTE}
                 action={
@@ -378,26 +395,21 @@ export function PerformanceScreen() {
                     ]}
                   />
                 }
-              >
-                <Ridgeline
-                  title={groupBy === "agent" ? "Call length by agent" : "Call length by outcome"}
-                  hideTitle
-                  description={
-                    durations.data && durations.data.other_calls > 0
-                      ? `${rangeWords}. ${formatCountOfCalls(durations.data.other_calls)} from other ${groupBy === "agent" ? "agents" : "outcomes"} are not shown.`
-                      : rangeWords
-                  }
-                  series={durations.data ? durationRows(durations.data, agentColour) : []}
-                  maxValue={durations.data ? durationAxisEnd(durations.data) : undefined}
-                  labelColumn={groupBy === "agent" ? "Agent" : "Outcome"}
-                  medianColumn={TYPICAL_LENGTH}
-                  p90Column={MOST_CALLS_UNDER}
-                  loading={!durations.data && !durations.error}
-                  error={chartError(durations.error, COPY.lengthError, () => void durations.refetch())}
-                  empty={COPY.lengthEmpty}
-                />
-              </Section>
-            </div>
+                description={
+                  durations.data && durations.data.other_calls > 0
+                    ? `${rangeWords}. ${formatCountOfCalls(durations.data.other_calls)} from other ${groupBy === "agent" ? "agents" : "outcomes"} are not shown.`
+                    : rangeWords
+                }
+                series={durations.data ? durationRows(durations.data, agentColour) : []}
+                maxValue={durations.data ? durationAxisEnd(durations.data) : undefined}
+                labelColumn={groupBy === "agent" ? "Agent" : "Outcome"}
+                medianColumn={TYPICAL_LENGTH}
+                p90Column={MOST_CALLS_UNDER}
+                loading={!durations.data && !durations.error}
+                error={chartError(durations.error, COPY.lengthError, () => void durations.refetch())}
+                empty={COPY.lengthEmpty}
+              />
+            </Panel>
           </div>
         </div>
 
@@ -412,37 +424,19 @@ export function PerformanceScreen() {
   );
 }
 
-function formatCountOfCalls(n: number): string {
-  return `${formatCount(n)} ${n === 1 ? "call" : "calls"}`;
+/** Where a heading stands while its words are being read. */
+function TitleWaiting() {
+  return (
+    <span className="inline-block h-4 w-48 max-w-full rounded bg-surface-muted align-middle">
+      <span className="sr-only">{COPY.loadingFigures}</span>
+    </span>
+  );
 }
 
-/** The two `/v1/performance` panels, with its own loading and failure arms. */
-function PerformancePanel({
-  perf,
-  kind,
-  period,
-}: {
-  perf: ReturnType<typeof usePerformance>;
-  kind: "funnel" | "outcomes";
-  /** The chosen dates in words: the range can end before today, so "Last 30 days" would be wrong. */
-  period: string;
-}) {
-  if (perf.error && !perf.data) {
-    return <ProblemNotice error={perf.error} onRetry={() => void perf.refetch()} />;
-  }
-  if (!perf.data) return <Skeleton rows={3} />;
-  return kind === "funnel" ? (
-    <div className="flex h-full flex-col gap-3">
-      <Funnel funnel={perf.data.funnel} period={period} />
-      {perf.data.funnel.calls > 0 ? (
-        <p className="mt-auto border-t border-line pt-3 text-meta text-ink-muted">
-          {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
-        </p>
-      ) : null}
-    </div>
-  ) : (
-    <div className="space-y-3">
-      <Outcomes outcomes={perf.data.outcomes} period={period} />
-    </div>
-  );
+function daysBefore(n: number): string {
+  return n === 1 ? "day before" : `${formatCount(n)} days before`;
+}
+
+function formatCountOfCalls(n: number): string {
+  return `${formatCount(n)} ${n === 1 ? "call" : "calls"}`;
 }

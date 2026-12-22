@@ -18,7 +18,8 @@ import {
 import { istDayLabel } from "../analyticsFigures";
 
 const WEEKS = 4;
-
+/** Nothing to measure, wherever a figure would stand: words at a figure's size read as a result. */
+const NONE = "—";
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
   { id: "week", header: "Week of", cell: (row) => istDayLabel(row.week_start) },
@@ -32,27 +33,27 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
     id: "answered",
     header: "Answered",
     align: "right",
-    cell: (row) => percentText(row.answered_share) ?? "None",
+    cell: (row) => percentText(row.answered_share) ?? NONE,
   },
   {
     id: "typical",
     header: "Usual wait",
     align: "right",
-    cell: (row) => secondsText(row.reply_typical_ms) ?? "Not measured",
+    cell: (row) => secondsText(row.reply_typical_ms) ?? NONE,
   },
   {
     id: "slow",
     header: "Slow wait",
     align: "right",
     hideBelow: "sm",
-    cell: (row) => secondsText(row.reply_slow_ms) ?? "Too few calls",
+    cell: (row) => secondsText(row.reply_slow_ms) ?? NONE,
   },
   {
     id: "length",
     header: "Average call",
     align: "right",
     hideBelow: "md",
-    cell: (row) => (row.average_call_s == null ? "None" : formatDuration(Math.round(row.average_call_s))),
+    cell: (row) => (row.average_call_s == null ? NONE : formatDuration(Math.round(row.average_call_s))),
   },
 ];
 
@@ -61,7 +62,7 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
  * the first word of the answer, measured by the voice platform on each call; the server
  * takes the usual wait and the slow one (one wait in ten) per IST week. The current week is
  * the headline, the last four weeks the table, each language underneath. Test calls are left
- * out. A week the platform did not time says "Not measured", never 0.
+ * out. A week the platform did not time shows a dash, never 0.
  */
 export function ReplySpeed({ session }: { session: Session }) {
   const speed = useReplySpeed(session, WEEKS);
@@ -75,12 +76,13 @@ export function ReplySpeed({ session }: { session: Session }) {
         <p>
           The last four weeks, whatever dates are chosen above. From the caller stopping to
           the agent&apos;s first word. Usual: a typical call.
-          Slow: the slowest call in ten, once enough are timed. Test calls left out.
+          Slow: the slowest call in ten, once enough are timed.
+          A dash: too few calls to say. Test calls left out.
         </p>
       }
     >
       {/* A failed refresh keeps the weeks it had, under the notice. */}
-      {speed.error ? <ProblemNotice error={speed.error} onRetry={() => void speed.refetch()} /> : null}
+      {speed.error ? <ProblemNotice what={speed.data ? "Your answer times did not refresh." : "Your answer times did not load."} error={speed.error} onRetry={() => void speed.refetch()} /> : null}
       {!speed.data ? (
         speed.error ? null :
         <Skeleton rows={3} label="Loading how fast your agent answered" />
@@ -105,22 +107,22 @@ function ReplySpeedBody({ weeks }: { weeks: WeekSpeed[] }) {
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         <Metric
           label="Usual wait this week"
-          value={secondsText(current.reply_typical_ms) ?? "Not measured"}
+          value={secondsText(current.reply_typical_ms) ?? NONE}
           hint={`${formatCount(current.calls_measured)} ${current.calls_measured === 1 ? "call" : "calls"} timed`}
         />
         <Metric
           label="Slow wait this week"
-          value={secondsText(current.reply_slow_ms) ?? "Too few calls"}
-          hint={current.reply_slow_ms == null ? undefined : "1 call in 10 waited longer"}
+          value={secondsText(current.reply_slow_ms) ?? NONE}
+          hint={current.reply_slow_ms == null ? "Too few calls" : "1 call in 10 waited longer"}
         />
         <Metric
           label="Answered"
-          value={percentText(current.answered_share) ?? "None"}
+          value={percentText(current.answered_share) ?? NONE}
           hint={`${formatCount(current.answered)} of ${formatCount(current.calls)} calls`}
         />
         <Metric
           label="Average call"
-          value={current.average_call_s == null ? "None" : formatDuration(Math.round(current.average_call_s))}
+          value={current.average_call_s == null ? NONE : formatDuration(Math.round(current.average_call_s))}
         />
       </div>
       {languages.length > 1 && (

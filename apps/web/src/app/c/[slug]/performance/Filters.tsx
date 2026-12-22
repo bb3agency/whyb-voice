@@ -41,7 +41,7 @@ export const FILTER_COPY = {
   lines: "Inbound lines",
   campaigns: "Campaigns",
   direction: "Which way",
-  bothWays: "Both ways",
+  bothWays: "In and out",
   clear: "Clear filters",
   unread: "We could not list your agents, lines and campaigns.",
 } as const;
@@ -69,12 +69,12 @@ export function PerformanceFilters({
 
   return (
     <>
-      <label className="block min-w-0 max-w-full max-sm:flex-1 max-sm:basis-36">
+      <label className="block min-w-0 max-w-full">
         <span className="sr-only">{FILTER_COPY.agent}</span>
         <select
           value={value.agentId ?? ""}
           onChange={(e) => onChange({ ...value, agentId: e.target.value || undefined })}
-          className={`${FIELD} mt-0 sm:w-auto max-w-full`}
+          className={`${FIELD} mt-0 @5xl:w-auto max-w-full`}
         >
           <option value="">{FILTER_COPY.anyAgent}</option>
           {(agents.isSuccess ? agents.data : []).map((agent) => (
@@ -85,12 +85,12 @@ export function PerformanceFilters({
         </select>
       </label>
       {/* A row of its own on a phone, under the two short ones: beside them its first choice was cut. */}
-      <label className="block min-w-0 max-w-full max-sm:order-1 max-sm:basis-full">
+      <label className="block min-w-0 max-w-full @max-lg:order-1 @max-lg:col-span-2">
         <span className="sr-only">{FILTER_COPY.source}</span>
         <select
           value={sourceValue(value)}
           onChange={(e) => onChange({ ...value, ...sourceOf(e.target.value) })}
-          className={`${FIELD} mt-0 sm:w-auto max-w-full`}
+          className={`${FIELD} mt-0 @5xl:w-auto max-w-full`}
         >
           <option value="">{FILTER_COPY.anySource}</option>
           {lineChoices.length > 0 ? (
@@ -113,14 +113,14 @@ export function PerformanceFilters({
           ) : null}
         </select>
       </label>
-      <label className="block min-w-0 max-sm:flex-1 max-sm:basis-36">
+      <label className="block min-w-0">
         <span className="sr-only">{FILTER_COPY.direction}</span>
         <select
           value={value.direction ?? ""}
           onChange={(e) =>
             onChange({ ...value, direction: DIRECTIONS.find((d) => d.value === e.target.value)?.value })
           }
-          className={`${FIELD} mt-0 sm:w-auto`}
+          className={`${FIELD} mt-0 @5xl:w-auto`}
         >
           <option value="">{FILTER_COPY.bothWays}</option>
           {DIRECTIONS.map((d) => (
@@ -134,13 +134,13 @@ export function PerformanceFilters({
         <button
           type="button"
           onClick={() => onChange({})}
-          className={`${TEXT_ACTION} mx-0! max-sm:order-3`}
+          className={`${TEXT_ACTION} mx-0! justify-self-start @max-lg:order-3`}
         >
           {FILTER_COPY.clear}
         </button>
       ) : null}
       {unread ? (
-        <p className="order-4 flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+        <p className="order-4 col-span-full flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
           {FILTER_COPY.unread}
           <button
             type="button"
