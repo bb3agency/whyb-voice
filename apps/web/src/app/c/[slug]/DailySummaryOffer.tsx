@@ -27,7 +27,7 @@ export function DailySummaryOffer({ session }: { session: Session }) {
   if (state.isError) {
     return (
       <Panel>
-        <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+        <ProblemNotice what="Your daily summary setting did not load." error={state.error} onRetry={() => void state.refetch()} />
       </Panel>
     );
   }

@@ -76,18 +76,18 @@ export function statValue(metric: StatsMetric): string {
  * because "+10%" of a 40% answer rate reads as 50%; everything else moves by the server's
  * own `change_pct`. Colour follows `higher_is_better`, never the sign alone.
  */
-export function statDelta(metric: StatsMetric, context: string): MetricDelta | undefined {
+export function statDelta(metric: StatsMetric): MetricDelta | undefined {
   if (metric.key === "answer_rate_pct" || metric.key === "interested_rate_pct") {
     if (metric.value === null || metric.previous === null) return undefined;
     const points = Math.round((Number(metric.value) - Number(metric.previous)) * 10) / 10;
-    return delta(points, `${formatDecimal(Math.abs(points))} ${Math.abs(points) === 1 ? "point" : "points"}`, metric, context);
+    return delta(points, `${formatDecimal(Math.abs(points))} ${Math.abs(points) === 1 ? "point" : "points"}`, metric);
   }
   if (metric.change_pct === null) return undefined;
   const change = Number(metric.change_pct);
-  return delta(change, formatPercent(metric.change_pct.replace(/^[-+]/, "")), metric, context);
+  return delta(change, formatPercent(metric.change_pct.replace(/^[-+]/, "")), metric);
 }
 
-function delta(change: number, magnitude: string, metric: StatsMetric, context: string): MetricDelta {
+function delta(change: number, magnitude: string, metric: StatsMetric): MetricDelta {
   const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
   return {
     text: direction === "flat" ? "No change" : `${direction === "up" ? "+" : "−"}${magnitude}`,
@@ -98,29 +98,29 @@ function delta(change: number, magnitude: string, metric: StatsMetric, context: 
       direction === "flat" || metric.key === "spent_inr"
         ? undefined
         : (direction === "up") === metric.higher_is_better,
-    context,
   };
 }
 
 /**
- * The stats band's items, in the order `keys` names them. A figure with no previous reading
- * says so in its hint instead of a change chip.
+ * The stats band's items, in the order `keys` names them. The band's heading says once what the
+ * changes are measured against; a figure with no previous reading says so in its hint, where
+ * `before` names that stretch ("the 7 days before").
  */
 export function statItems(
   stats: Stats,
   keys: MetricKey[],
   {
-    context,
+    before,
     trends = {},
     caps,
-  }: { context: string; trends?: Partial<Record<MetricKey, number[]>>; caps?: BusinessCapabilities },
+  }: { before: string; trends?: Partial<Record<MetricKey, number[]>>; caps?: BusinessCapabilities },
 ): StatItem[] {
   const labels = { ...LABELS, ...(caps ? businessLabels(caps) : {}) };
   const byKey = new Map(stats.metrics.map((metric) => [metric.key, metric]));
   return keys.flatMap((key) => {
     const metric = byKey.get(key);
     if (!metric) return [];
-    const change = statDelta(metric, context);
+    const change = statDelta(metric);
     const nothingBefore = change === undefined && metric.value !== null && (metric.previous === null || Number(metric.previous) === 0);
     return [
       {
@@ -129,7 +129,7 @@ export function statItems(
         flashValue: metric.value,
         delta: change,
         trend: trends[key],
-        hint: nothingBefore ? `None ${context.replace(/^vs /, "in ")}` : HINTS[key],
+        hint: nothingBefore ? `None in ${before}` : HINTS[key],
       },
     ];
   });

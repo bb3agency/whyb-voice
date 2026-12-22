@@ -7,6 +7,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
   formatINR,
   type NoticeTone,
 } from "@/components/ui";
@@ -15,7 +16,6 @@ import {
   activeTrial,
   trialEndsAt,
   trialTimeLeft,
-  minutesLeftPhrase,
   useWallet,
   walletState,
   type WalletTrial,
@@ -42,13 +42,18 @@ import { HOME } from "./_ui/copy";
  * up, not one whose balance is zero; a ₹0.00 here would be the same false alarm the
  * credit screen refuses to raise. It is a fact the read RETURNED, so nothing is being
  * hidden on our own ignorance — the loading and failed arms above it say so themselves.
+ *
+ * Without `canAddCredit` the tile is the figure alone: the page its button opens shows those
+ * people nothing but that spending is the owner's to see.
  */
 export function CallingCreditTile({
   wallet,
   href,
+  canAddCredit,
 }: {
   wallet: ReturnType<typeof useWallet>;
   href: string;
+  canAddCredit: boolean;
 }) {
   if (wallet.isLoading) {
     return (
@@ -64,7 +69,8 @@ export function CallingCreditTile({
     return (
       <MoneyRowPending label="Calling credit">
         <ProblemNotice
-          error={wallet.error ?? new Error("Your calling credit did not load.")}
+          what="Your calling credit did not load."
+          error={wallet.error ?? new Error(HOME.offline)}
           onRetry={() => void wallet.refetch()}
         />
       </MoneyRowPending>
@@ -81,11 +87,12 @@ export function CallingCreditTile({
   if (state === "not-prepaid") return null;
   const trial = activeTrial(wallet.data);
 
+  const quoted = minutesFigure(minutes);
   const metric = (
     <Metric
       className="py-4"
       label="Calling credit left"
-      value={minutesLeftPhrase(wallet.data) ?? formatINR(wallet.data.balance_inr)}
+      value={quoted ?? formatINR(wallet.data.balance_inr)}
       flashValue={wallet.data.balance_inr}
       tone={
         state === "stopped"
@@ -97,18 +104,20 @@ export function CallingCreditTile({
       status={creditStatus(state, trial)}
       hint={
         <>
-        {minutesLeftPhrase(wallet.data) !== null ? (
-          <span className="block text-body text-ink-muted">{formatINR(wallet.data.balance_inr)} in your account</span>
+        {quoted !== null ? (
+          <span className="block text-body text-ink-muted">Estimated from {formatINR(wallet.data.balance_inr)} in your account</span>
         ) : null}
-        {trial !== null && !trialTimeLeft(trial).lastDay ? (
+        {!canAddCredit ? (
+          trial !== null ? trialHint(trial, false) : null
+        ) : trial !== null && !trialTimeLeft(trial).lastDay ? (
           // A trial with days to go asks nothing: its line is a status, quiet, still a way in.
           <Link href={href} className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
-            {trialHint(trial)}
+            {trialHint(trial, true)}
           </Link>
         ) : (
           <Link href={href} className={`${state === "stopped" ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} mt-2`}>
             {trial !== null
-              ? trialHint(trial)
+              ? trialHint(trial, true)
               : HOME.creditAction}
           </Link>
         )}
@@ -120,7 +129,7 @@ export function CallingCreditTile({
   return wallet.error ? (
     <div>
       {metric}
-      <ProblemNotice error={wallet.error} onRetry={() => void wallet.refetch()} />
+      <ProblemNotice what="Your calling credit did not refresh." error={wallet.error} onRetry={() => void wallet.refetch()} />
     </div>
   ) : (
     metric
@@ -148,8 +157,21 @@ function creditStatus(
  * false. The tile says why a ₹0.00 wallet is still calling, and on the last day asks for
  * the top-up that keeps it calling afterwards.
  */
-function trialHint(trial: WalletTrial): string {
+function trialHint(trial: WalletTrial, canAddCredit: boolean): string {
   const left = trialTimeLeft(trial);
   // The last day counts down in hours ("5 hours left"), which a date would hide.
-  return left.lastDay ? HOME.trialLastDay(left.text) : HOME.trialFree(trialEndsAt(trial));
+  return left.lastDay && canAddCredit ? HOME.trialLastDay(left.text) : HOME.trialFree(trialEndsAt(trial));
+}
+
+/**
+ * The minutes as a figure ("171 to 240 min"), null where none may be quoted. Short, unlike
+ * `minutesLeftPhrase`: at a figure's size that sentence breaks in two, and the label above has
+ * said "left" already.
+ */
+function minutesFigure(minutes: number[]): string | null {
+  if (minutes.length === 0) return null;
+  const low = Math.min(...minutes);
+  const high = Math.max(...minutes);
+  if (high === 0) return "No minutes left";
+  return low === high ? `${formatCount(low)} min` : `${formatCount(low)} to ${formatCount(high)} min`;
 }

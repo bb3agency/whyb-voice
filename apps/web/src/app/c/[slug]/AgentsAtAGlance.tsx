@@ -54,7 +54,8 @@ export function AgentsAtAGlance({
     return (
       <Section panel title={HOME.agentsTitle}>
         <ProblemNotice
-          error={agents.error ?? new Error("Your agents did not load.")}
+          what="Your agents did not load."
+          error={agents.error ?? new Error(HOME.offline)}
           onRetry={() => void agents.refetch()}
         />
       </Section>
@@ -118,7 +119,7 @@ function AgentLine({
             {role}
             {stat ? ` · ${formatCount(stat.calls_total)} calls so far` : ""}
           </span>
-          {stat?.last_call_at ? <span className="block">last call {formatIST(stat.last_call_at)}</span> : null}
+          {stat?.last_call_at ? <span className="block">Last call {formatIST(stat.last_call_at)}</span> : null}
         </>
       }
     />

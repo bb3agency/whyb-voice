@@ -71,7 +71,7 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
   if (cost.error && !cost.data) {
     return (
       <MoneyRowPending label={pendingLabel}>
-        <ProblemNotice error={cost.error} onRetry={() => void cost.refetch()} />
+        <ProblemNotice what="What each result cost did not load." error={cost.error} onRetry={() => void cost.refetch()} />
       </MoneyRowPending>
     );
   }
@@ -104,7 +104,7 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
   return cost.error ? (
     <div>
       {metric}
-      <ProblemNotice error={cost.error} onRetry={() => void cost.refetch()} />
+      <ProblemNotice what="What each result cost did not refresh." error={cost.error} onRetry={() => void cost.refetch()} />
     </div>
   ) : (
     metric

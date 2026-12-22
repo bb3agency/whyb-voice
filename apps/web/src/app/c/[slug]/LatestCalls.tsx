@@ -17,6 +17,7 @@ import { callRowLine, callTitle } from "@/lib/callReview";
 import { useReadAhead, type ReadAheadProps } from "@/lib/readAhead";
 import { callResult } from "@/lib/resultTone";
 
+import { HOME } from "./_ui/copy";
 import { FollowUpMark, NeedsYouMark, TestCallTag, callAt, isLive } from "./calls/callColumns";
 
 /**
@@ -58,7 +59,7 @@ export function LatestCalls({
           and this says they may be behind. */}
       {recent.error && recent.data ? (
         <div className="mb-4">
-          <ProblemNotice error={recent.error} onRetry={() => void recent.refetch()} />
+          <ProblemNotice what="The latest calls did not refresh." error={recent.error} onRetry={() => void recent.refetch()} />
         </div>
       ) : null}
       {recent.isLoading ? (
@@ -67,7 +68,8 @@ export function LatestCalls({
         /* Both non-answers — a refusal and a paused (offline) query — are this arm, so
            "No calls yet" is only ever printed over a list the server sent (§52). */
         <ProblemNotice
-          error={recent.error ?? new Error("The latest calls did not load.")}
+          what="The latest calls did not load."
+          error={recent.error ?? new Error(HOME.offline)}
           onRetry={() => void recent.refetch()}
         />
       ) : !recent.data.length ? (
@@ -111,7 +113,7 @@ export function LatestCalls({
  * it wraps to two. The whole sentence, and what the call captured, live on the call's page.
  */
 const ROW =
-  "relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] @xl:col-span-full @xl:grid-cols-subgrid @xl:gap-x-5 @xl:gap-y-0.5";
+  "relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.05] @xl:col-span-full @xl:grid-cols-subgrid @xl:gap-x-5 @xl:gap-y-0.5";
 const WHO = "col-start-1 row-start-1 min-w-0";
 // No `block` anywhere here: a later `display: block` undoes the clamp's `-webkit-box` and the
 // summary runs on past its lines.
@@ -157,7 +159,7 @@ function CallRow({
           <Link
             href={href}
             {...readAhead(call.id)}
-            className="rounded-sm text-body font-semibold text-ink after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+            className="rounded-sm text-body font-semibold text-ink underline-offset-2 hover:underline after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
           >
             {callTitle(call)}
           </Link>

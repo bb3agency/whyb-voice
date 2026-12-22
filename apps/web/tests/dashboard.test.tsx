@@ -371,7 +371,7 @@ describe("the home screen ranks the day's work (ux-audit D2)", () => {
       }),
     );
     const steps = await openNextSteps();
-    expect(steps.textContent).toContain("3 things need you");
+    expect(steps.textContent).toContain("3 things waiting");
     expect(within(steps).getByRole("link", { name: "Review all" }).getAttribute("href")).toBe("/c/acme/attention");
     // The queue's full list is Needs attention, one tap from the heading.
     expect(within(steps).getByRole("link", { name: "See all" }).getAttribute("href")).toBe("/c/acme/attention");
@@ -847,19 +847,39 @@ describe("the money tile says which kind of nothing it is showing", () => {
  * empty wallet must not be a campaign that did not go out.
  */
 describe("the calling credit tile", () => {
+  /** An owner, who may add credit. */
+  const OWNER: Me = { ...ME, permissions: [...ME.permissions, "org:manage"] };
+
   it("shows the balance the server sent, with somewhere to act on it", async () => {
-    await renderClientPage(page, routes());
+    await renderClientPage(page, routes({ "/v1/me": OWNER }));
 
     const tile = (await screen.findByText("Calling credit left")).parentElement;
-    expect(tile?.textContent).toContain("₹3,400");
-    const link = within(tile as HTMLElement).getByRole("link");
+    expect(tile?.textContent).toContain("171 to 240 min");
+    expect(tile?.textContent).toContain("Estimated from ₹3,400");
+    const link = await within(tile as HTMLElement).findByRole("link");
     expect(link.getAttribute("href")).toContain("/c/acme/billing?tab=credits");
+  });
+
+  it("shows staff the balance without a button to a page closed to them", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/me": { ...ME, role: "staff", permissions: ["calls:read", "leads:read", "wallet:read"] },
+        "/v1/billing/wallet": wallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
+      }),
+    );
+    const tile = (await screen.findByText("Calling credit left")).parentElement as HTMLElement;
+    expect(tile.textContent).toContain("Calls in and out stopped");
+    const step = (await openNextSteps()).querySelector('[data-step="credit"]') as HTMLElement;
+    expect(step.textContent).toContain("Ask the account owner to add credit.");
+    expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
   });
 
   it("says what stopped and what did not when the wallet is empty", async () => {
     await renderClientPage(
       page,
       routes({
+        "/v1/me": OWNER,
         "/v1/billing/wallet": wallet({
           balance_inr: "0.00",
           is_low: true,
@@ -943,6 +963,7 @@ describe("the calling credit tile", () => {
     await renderClientPage(
       page,
       routes({
+        "/v1/me": OWNER,
         "/v1/billing/wallet": wallet({
           balance_inr: "0.00",
           is_low: true,
@@ -1048,7 +1069,9 @@ describe("this week", () => {
       "/v1/agents": [agentRow()],
       "/v1/campaigns": [{ id: "c1", name: "Recall", status: "completed" }],
     });
-    expect(await figure(card, "Calls")).toContain("29↑ +70.6% vs the previous 7 days");
+    expect(await figure(card, "Calls")).toContain("29↑ +70.6%");
+    // What the changes are against is said once, beside the heading.
+    expect(within(card).getAllByText("Against the 7 days before")).toHaveLength(1);
     // A rate moves in points, not as a percentage of a percentage.
     expect(await figure(card, "Answer rate")).toContain("69%↑ +4.5 points");
     // An unjudged business reads its interested callers, never "leads" (lane D `leadWords`).
@@ -1068,8 +1091,8 @@ describe("this week", () => {
       "/v1/analytics/stats?test_calls=false": stats({ calls: { value: "8", previous: "0", change_pct: null } }),
       "/v1/agents": [agentRow()],
     });
-    expect(await figure(card, "Calls")).toContain("None in the previous 7 days");
-    expect(card.textContent).not.toContain("vs the previous 7 days");
+    expect(await figure(card, "Calls")).toContain("None in the 7 days before");
+    expect(card.textContent).not.toContain("%");
   });
 
   it("says the figures could not load rather than showing zeros", async () => {
@@ -1526,7 +1549,7 @@ describe("next steps", () => {
       { name: "Follow up", href: "/c/acme/leads", primary: false },
     ]);
     // E-HOT: the `hot` stage is internal; no business reads "hot lead" (founder, 5 Nov 2026).
-    expect(card.textContent).toContain("2 people reached a goal");
+    expect(card.textContent).toContain("2 people waiting");
     expect(card.textContent?.toLowerCase()).not.toContain("hot");
   });
 
@@ -1591,6 +1614,7 @@ describe("next steps", () => {
     expect(card.textContent).toContain("62%");
     expect(card.textContent).toContain("Nearly ready");
     expect(card.textContent).toContain("2 fixes to reach 100%");
+    expect(card.textContent).not.toContain("shown here");
     // Two fixes on one screen are two problems, each named by what it does, for its agent.
     expect(stepLinks(card).map((link) => link.name)).toEqual(["Give it a job", "Put changes live"]);
     expect(card.textContent).toContain("For Reception");

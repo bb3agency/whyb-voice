@@ -18,8 +18,8 @@ export const HOME_NOTICE_LINK = `${NOTICE_BASE} ${NOTICE_BAR.warn} flex justify-
  */
 export function ReadFailedRow({ children, action }: { children: ReactNode; action: ReactNode }) {
   return (
-    <p className="flex items-center justify-between gap-3 rounded-md bg-surface-muted px-4 py-2.5 text-body text-ink-muted">
-      {children}
+    <p className={`${NOTICE_BASE} ${NOTICE_BAR.neutral} flex items-center justify-between gap-3 space-y-0! text-ink-muted!`}>
+      <span className="min-w-0">{children}</span>
       {action}
     </p>
   );

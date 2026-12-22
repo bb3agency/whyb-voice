@@ -47,9 +47,15 @@ export function WeekRecap({
   stats: UseQueryResult<Stats>;
   agents: Agent[] | undefined;
 }) {
+  const busy = weekHadCalls(data, stats.data);
   return (
-    <Section panel title="This week">
-      {weekHadCalls(data, stats.data) ? (
+    // What each change is measured against is said once, here, not under every figure.
+    <Section
+      panel
+      title="This week"
+      action={busy ? <p className="text-meta text-ink-muted">Against the 7 days before</p> : undefined}
+    >
+      {busy ? (
         <WeekFigures data={data} stats={stats} />
       ) : (
         <QuietWeek data={data} noAgent={agents?.filter((agent) => !isDeleted(agent)).length === 0} />
@@ -108,7 +114,7 @@ export function weekHadCalls(data: Pick<Dashboard, "calls_7d">, stats: Stats | u
 }
 
 function WeekFigures({ data, stats }: { data: Dashboard; stats: UseQueryResult<Stats> }) {
-  const notice = stats.error ? <ProblemNotice error={stats.error} onRetry={() => void stats.refetch()} /> : null;
+  const notice = stats.error ? <ProblemNotice what={stats.data ? "This week's figures did not refresh." : "This week's figures did not load."} error={stats.error} onRetry={() => void stats.refetch()} /> : null;
   if (!stats.data) return notice ?? <Skeleton rows={2} label="Loading this week's figures" />;
   // A failed refresh keeps the figures it had, under the notice (as the dashboard does).
   return (
@@ -125,7 +131,7 @@ function WeekBand({ data, stats }: { data: Dashboard; stats: Stats }) {
     <StatsBand
       label="The last 7 days, not counting your test calls"
       items={statItems(stats, [...WEEK_KEYS], {
-        context: "vs the previous 7 days",
+        before: "the 7 days before",
         trends: { calls: data.daily_7d.map((day) => day.total) },
         caps,
       })}

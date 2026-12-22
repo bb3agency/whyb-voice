@@ -7,6 +7,7 @@ import { Metric } from "@/components/console/metric";
 import type { UsagePanel, useUsage } from "@/lib/api/hooks";
 
 import { MoneyRowPending } from "./moneyRow";
+import { HOME } from "./_ui/copy";
 
 /**
  * What this month has cost so far — `month_charges_inr`, the SERVER's total of retainer,
@@ -33,7 +34,8 @@ export function SpendThisMonth({
     return (
       <MoneyRowPending label="Spend this month">
         <ProblemNotice
-          error={usage.error ?? new Error("Your spend did not load.")}
+          what="Your spend did not load."
+          error={usage.error ?? new Error(HOME.offline)}
           onRetry={() => void usage.refetch()}
         />
       </MoneyRowPending>
@@ -56,7 +58,7 @@ export function SpendThisMonth({
   return usage.error ? (
     <div>
       {metric}
-      <ProblemNotice error={usage.error} onRetry={() => void usage.refetch()} />
+      <ProblemNotice what="Your spend did not refresh." error={usage.error} onRetry={() => void usage.refetch()} />
     </div>
   ) : (
     metric

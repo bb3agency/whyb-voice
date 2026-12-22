@@ -41,7 +41,7 @@ import { QUESTION_PARAM, QUESTIONS_TAB } from "@/lib/api/teachQuestions";
 import { activeTrial, walletState, type useWallet } from "@/lib/api/wallet";
 import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useStageLabels } from "@/lib/api/leadStages";
-import { goalReachedWords, stageLabel } from "@/lib/goalStage";
+import { stageLabel } from "@/lib/goalStage";
 
 import { useMedia } from "./agents/[agentId]/script/useMedia";
 import { readinessBand } from "./agents/AgentReadiness";
@@ -81,7 +81,7 @@ type Step = {
   text: ReactNode;
   /** One short line under the text. */
   detail?: ReactNode;
-  /** Where the step is done, realm-relative ("/leads"). */
+  /** Where the step is done, realm-relative ("/leads"). Without it, or a `retry`, the row has no button. */
   to?: string;
   /**
    * The problem the step fixes, when two sources can report the same one under different
@@ -163,6 +163,7 @@ export function NextSteps({
   guide,
   firstAgent,
   canHideSetup,
+  canAddCredit,
   session,
   href,
   folded = false,
@@ -177,6 +178,8 @@ export function NextSteps({
   /** `null` when the account has an agent or this person may not create one. */
   firstAgent: { started: boolean } | null;
   canHideSetup: boolean;
+  /** Adding credit is the owner's: anyone else is told who can, not sent to a page closed to them. */
+  canAddCredit: boolean;
   session: Session;
   href: (path: string) => string;
   /**
@@ -209,7 +212,8 @@ export function NextSteps({
         chip: state === "stopped" ? { tone: "stop", label: HOME.chipStopped } : { tone: "warn", label: HOME.chipCredit },
         // The minutes left are on the credit tile; this row says only what to do.
         text: state === "stopped" ? HOME.creditStopped : HOME.creditLow,
-        to: "/billing?tab=credits",
+        detail: canAddCredit ? undefined : HOME.creditOwner,
+        to: canAddCredit ? "/billing?tab=credits" : undefined,
         label: HOME.creditAction,
       });
     }
@@ -328,12 +332,7 @@ export function NextSteps({
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(data.hot_leads_open)}</span>{" "}
-          {HOME.goalReached(
-            data.hot_leads_open,
-            caps.callerNoun ?? "person",
-            callersWord(caps, "people"),
-            goalReachedWords(stageLabels),
-          )}
+          {HOME.goalWaiting(data.hot_leads_open, caps.callerNoun ?? "person", callersWord(caps, "people"))}
         </>
       ),
       to: "/leads",
@@ -421,6 +420,10 @@ export function NextSteps({
   // what is really left.
   const fixesLeft = scored ? scored.agents.reduce((sum, agent) => sum + agent.fixes.length, 0) : 0;
 
+  // A fix another row stands for is on the list too.
+  const listed = new Set(ranked.map(identity));
+  const fixesHere = steps.filter((step) => step.key.startsWith("fix:") && listed.has(identity(step))).length;
+
   const [top, ...rest] = ranked;
   const now = rest.filter((step) => step.rank !== "improve");
   const better = rest.filter((step) => step.rank === "improve");
@@ -505,7 +508,7 @@ export function NextSteps({
 
         {score !== null ? (
           <div className={ranked.length > 0 ? "border-t border-line pt-4" : ""}>
-            <ReadinessMeter score={score} fixesLeft={fixesLeft} />
+            <ReadinessMeter score={score} fixesLeft={fixesLeft} fixesHere={fixesHere} />
           </div>
         ) : readiness.isLoading ? (
           <Skeleton rows={1} label={HOME.readinessLoading} />
@@ -520,7 +523,7 @@ export function NextSteps({
  * in words (the same bands as the ring on each agent), a bar, and how many fixes are left.
  * The band's word travels with its colour, so colour is never the only signal.
  */
-function ReadinessMeter({ score, fixesLeft }: { score: number; fixesLeft: number }) {
+function ReadinessMeter({ score, fixesLeft, fixesHere }: { score: number; fixesLeft: number; fixesHere: number }) {
   const value = Math.max(0, Math.min(100, Math.round(score)));
   const band = readinessBand(value, READINESS_BANDS);
   return (
@@ -552,7 +555,7 @@ function ReadinessMeter({ score, fixesLeft }: { score: number; fixesLeft: number
         />
       </div>
       {fixesLeft > 0 ? (
-        <p className="mt-2 text-meta text-ink-muted">{HOME.readinessLeft(fixesLeft)}</p>
+        <p className="mt-2 text-meta text-ink-muted">{HOME.readinessLeft(fixesLeft, fixesHere)}</p>
       ) : value >= 100 ? (
         <p className="mt-2 text-meta text-ink-muted">{HOME.readinessDone}</p>
       ) : null}
@@ -606,7 +609,7 @@ function StepRow({
       }
       title={step.text}
       detail={step.detail}
-      action={<StepAction step={step} primary={primary} href={href} />}
+      action={step.to || step.retry ? <StepAction step={step} primary={primary} href={href} /> : undefined}
     />
   );
 }
@@ -620,6 +623,12 @@ function StepGroup({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
+/** What a step is about: its problem or, without one, where it leads. */
+function identity(step: Step): string | undefined {
+  if (step.problem !== undefined) return `problem:${step.problem}`;
+  return step.to !== undefined ? `to:${destination(step.to)}` : undefined;
+}
+
 /** The first step for each problem (or, without one, each destination), and at most
  *  `MAX_FIXES` readiness fixes. */
 function dedupe(steps: Step[]): Step[] {
@@ -628,10 +637,7 @@ function dedupe(steps: Step[]): Step[] {
   return steps.filter((step) => {
     const isFix = step.key.startsWith("fix:");
     if (isFix && fixes >= MAX_FIXES) return false;
-    const id =
-      step.problem !== undefined ? `problem:${step.problem}`
-      : step.to !== undefined ? `to:${destination(step.to)}`
-      : undefined;
+    const id = identity(step);
     if (id !== undefined) {
       if (seen.has(id)) return false;
       seen.add(id);

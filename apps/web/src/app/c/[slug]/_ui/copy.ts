@@ -39,6 +39,8 @@ export const HOME = {
   // word a business that sells nothing does not have (founder, 5 Nov 2026).
   /** `reached` is `goalReachedWords`: "reached a goal", or "at App installed" once named. */
   goalReached: (n: number, one: string, many: string, reached = "reached a goal") => `${plural(n, one, many)} ${reached}`,
+  /** Beside the stage's own chip, so it does not name the stage again. */
+  goalWaiting: (n: number, one: string, many: string) => `${plural(n, one, many)} waiting`,
   goalReachedAction: "Follow up",
   missed: (n: number) => `${plural(n, "missed call", "missed calls")} today`,
   missedAction: "See missed calls",
@@ -49,9 +51,12 @@ export const HOME = {
   creditStopped: "Calls in and out stopped: no credit",
   creditLow: "Credit is low",
   creditAction: "Add credit",
+  creditOwner: "Ask the account owner to add credit.",
   allClear: "All clear. Nothing needs you.",
   tryAgain: "Try again",
-  queue: (n: number) => `${plural(n, "thing needs", "things need")} you`,
+  /** A read the browser never sent. */
+  offline: "You may be offline.",
+  queue: (n: number) => `${plural(n, "thing", "things")} waiting`,
   queueAction: "Review all",
   queueFailed: "Couldn't check your to-do list",
   lineFailed: "Couldn't check your phone lines",
@@ -81,7 +86,8 @@ export const HOME = {
   quietNoAgent: "No agent yet",
   readinessTitle: "Ready for calls",
   readinessScore: (score: number) => `${score}%`,
-  readinessLeft: (n: number) => `${n} ${plural(n, "fix", "fixes")} to reach 100%`,
+  readinessLeft: (n: number, here: number) =>
+    `${n} ${plural(n, "fix", "fixes")} to reach 100%${here > 0 && here < n ? `, ${here} shown here` : ""}`,
   readinessDone: "Nothing left to fix",
   readinessHow: "How this is worked out",
   readinessLoading: "Checking how ready your agents are",
@@ -151,8 +157,8 @@ export const ATTENTION = {
   description: "Most urgent first.",
   waiting: (count: number) => (count === 1 ? "needs you" : "need you"),
   unanswered: "about calls not being answered",
-  empty: "No problems right now.",
-  emptyHint: "Anything we stop on purpose shows up here.",
+  empty: "Nothing needs you right now.",
+  emptyHint: "New things to do show up here.",
   nextSteps: "See your next steps",
   more: (shown: string, total: string) => `Showing newest ${shown} of ${total}`,
   refused: "You need access to leads. Ask your owner.",
@@ -162,6 +168,8 @@ export const GO_LIVE = {
   subtitle: "3 steps to real calls",
   agreementsTitle: "Accept the agreements",
   agreementsHint: "Needed before an agent can take calls.",
+  meanwhileAgreements: "While we check, accept the agreements.",
+  meanwhilePledge: "While we check, accept the pledge.",
   skip: "Skip for now",
   skipping: "Skipping…",
   backToVerify: "Verify business first",
@@ -184,18 +192,18 @@ export const GO_LIVE = {
 export const SETUP = {
   needed: "Needed for calls",
   stepOf: (at: number, of: number) => `Step ${at} of ${of}`,
-  allSeen: "All steps seen",
   readyTitle: "Your agents have what they need",
   readyHint: "Agents now use these answers.",
   almostTitle: "Almost there",
   stillNeeded: "Still needed for calls",
   existingTitle: "Use your existing number",
   existingHint: "Keep the number callers already know.",
-  existingWhy: "How it works",
   needNumber: "Get your WHYB Voice number first",
+  needNumberHint: "Your existing number forwards its calls to it.",
   needNumberAction: "Get a number",
   existingDone: "Your existing number is set up",
   existingSettings: "See your number",
+  existingAdd: "Add another number",
 } as const;
 
 export const FIRST = {

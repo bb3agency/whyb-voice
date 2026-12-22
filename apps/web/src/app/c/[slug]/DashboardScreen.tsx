@@ -315,7 +315,8 @@ export function DashboardScreen({ slug }: { slug: string }) {
     return (
       <Panel>
         <ProblemNotice
-          error={dashboard.error ?? new Error("Your dashboard did not load.")}
+          what="Your dashboard did not load."
+          error={dashboard.error ?? new Error(HOME.offline)}
           onRetry={() => void dashboard.refetch()}
         />
       </Panel>
@@ -353,6 +354,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
       guide={goLive.data}
       firstAgent={firstAgent}
       canHideSetup={setupAccess.allowed}
+      canAddCredit={creditAccess.allowed}
       session={session}
       href={(path) => href(`/c/${slug}${path}`)}
       folded={!settingUp}
@@ -429,7 +431,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
         <Panel className="space-y-3 empty:hidden">
           {/* A poll that failed after the figures arrived: they stay (they were true when read)
               and this says they may be behind. */}
-          {dashboard.error ? <ProblemNotice error={dashboard.error} onRetry={() => void dashboard.refetch()} /> : null}
+          {dashboard.error ? <ProblemNotice what="These figures did not refresh." error={dashboard.error} onRetry={() => void dashboard.refetch()} /> : null}
           <LineNotice session={session} href={path("/settings/line-protection")} />
           {numbers.isError ? (
             <ReadFailedRow
@@ -466,7 +468,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
           />
         </Panel>
 
-        {data.trial?.on_trial ? <TrialCallPanel slug={slug} trial={data.trial} /> : null}
+        {data.trial?.on_trial ? <TrialCallPanel slug={slug} trial={data.trial} canAddCredit={creditAccess.allowed} /> : null}
 
         {/* With no agent live, giving one a job is the page; the steps lead while the account is
             being set up. Each fact on this page is still said once. */}
@@ -494,7 +496,11 @@ export function DashboardScreen({ slug }: { slug: string }) {
                 <Section panel title="Credit and spend">
                   <div className="@container">
                     <div className="divide-y divide-line *:first:pt-0 *:last:pb-0 @xl:grid @xl:grid-cols-2 @xl:gap-x-8 @xl:gap-y-6 @xl:divide-y-0 @xl:*:py-0">
-                      <CallingCreditTile wallet={wallet} href={path("/billing?tab=credits")} />
+                      <CallingCreditTile
+                        wallet={wallet}
+                        href={path("/billing?tab=credits")}
+                        canAddCredit={creditAccess.allowed}
+                      />
                       {seesSpend && <SpendThisMonth usage={usage} href={path("/billing?tab=usage")} />}
                       <CostPerLead session={session} href={path("/billing?tab=usage")} />
                       {/* WHICH definition produced the after-hours number, from the field the API

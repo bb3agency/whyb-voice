@@ -39,7 +39,7 @@ describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
     expect(KIND_COPY.lead_hot.label).toBe(GOAL_STAGE);
     expect(OUTCOME_KIND_WORDS.hot).toBe(GOAL_STAGE);
     const words = [
-      ...statItems(STATS, ["calls", "answer_rate_pct", "leads", "hot_leads"], { context: "vs before" }).flatMap(
+      ...statItems(STATS, ["calls", "answer_rate_pct", "leads", "hot_leads"], { before: "the week before" }).flatMap(
         (item) => [item.label, item.hint ?? ""],
       ),
       HOME.goalReached(2, "user", "users"),
@@ -51,7 +51,7 @@ describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
   it("calls a non-selling business's leads by its own caller noun", () => {
     const app = { ...UNKNOWN_CAPABILITIES, sells: false, callerNoun: "user" };
     expect(businessLabels(app)).toEqual({ leads: "Interested users" });
-    expect(statItems(STATS, ["leads"], { context: "vs before", caps: app })[0]!.label).toBe("Interested users");
+    expect(statItems(STATS, ["leads"], { before: "the week before", caps: app })[0]!.label).toBe("Interested users");
     // Unknown is neutral (lane D, `leadWords`): only a business judged to sell reads "New leads".
     expect(businessLabels(UNKNOWN_CAPABILITIES)).toEqual({ leads: "Interested callers" });
     expect(businessLabels({ ...UNKNOWN_CAPABILITIES, sells: true })).toEqual({});
@@ -65,7 +65,7 @@ describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
   });
 
   it("says an answer is a pick-up, so a hang-up during the greeting is not called a conversation (L3-04)", () => {
-    const [rate] = statItems(STATS, ["answer_rate_pct"], { context: "vs before" });
+    const [rate] = statItems(STATS, ["answer_rate_pct"], { before: "the week before" });
     expect(rate!.hint).toBe("Calls someone picked up");
   });
 
