@@ -8,7 +8,7 @@ import { LoaderCircle, Lock, Plus } from "lucide-react";
 import { useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
-import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
   useCreateFollowUp,
@@ -33,11 +33,11 @@ function withoutSummary(
 }
 
 /** Opens Pip with the request written; the owner finishes the sentence and presses Ask. */
-export function NewFollowUpButton() {
+export function NewFollowUpButton({ quiet = false }: { /** The page's filled one stands at its top. */ quiet?: boolean }) {
   return (
     <button
       type="button"
-      className={`${PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
+      className={`${quiet ? SECONDARY_BUTTON : PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
       onClick={() => openAssistant({ prompt: NEW_FOLLOW_UP_PROMPT })}
     >
       <PipMark size={16} className="shrink-0" />
@@ -66,7 +66,12 @@ export function Starters({
   const router = useRouter();
   const starters = useFollowUpStarters(session);
   const create = useCreateFollowUp(session);
-  const feedback = useActionFeedback(create, { errorTitle: "Could not make that Follow-up" });
+  const feedback = useActionFeedback(create, {
+    errorTitle: "Could not make that Follow-up",
+    // Its own page opens next; nothing there says it was only just made.
+    successToast: "Follow-up made",
+    successDescription: "It calls nobody until you publish it.",
+  });
   const onePress = useOnePress();
   const [chosen, setChosen] = useState<string | null>(null);
 
@@ -104,7 +109,7 @@ export function Starters({
       {starters.isLoading ? (
         <Skeleton rows={3} label="Loading the ready-made Follow-ups" />
       ) : starters.error ? (
-        <ProblemNotice error={starters.error} onRetry={() => void starters.refetch()} />
+        <ProblemNotice what="The ready-made ones did not load." error={starters.error} onRetry={() => void starters.refetch()} />
       ) : offered ? (
         <ul className="divide-y divide-line">
           {offered.map((starter) => {
@@ -146,6 +151,9 @@ export function Starters({
                     <span className="text-meta text-ink-muted sm:text-right">
                       {triggerWords(starter.trigger)} · {starter.steps.length}{" "}
                       {starter.steps.length === 1 ? "step" : "steps"}
+                    </span>
+                    <span aria-hidden className="shrink-0 font-emphasis text-meta text-brand-strong">
+                      Use this
                     </span>
                   </span>
                 </button>

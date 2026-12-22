@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import {
   Bell,
   Clock,
@@ -23,6 +23,7 @@ import { ProblemNotice } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import {
   useEditFollowUp,
+  useRestoreFollowUpDraft,
   type FollowUpOut,
   type FollowUpStep,
   type FollowUpStepKind,
@@ -68,12 +69,20 @@ const INDENT = ["", "pl-5 sm:pl-8", "pl-10 sm:pl-16", "pl-14 sm:pl-24"];
 export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit: boolean }) {
   const { session } = useClientRealm();
   const edit = useEditFollowUp(session, followUp.id);
+  /** The draft as it was before the last change, for the toast's Undo. */
+  const before = useRef<FollowUpOut | null>(null);
+  const restore = useRestoreFollowUpDraft(session, followUp.id);
+  useActionFeedback(restore, { successToast: "Put back", errorTitle: "It was not put back" });
   const conflict = useConflictToast();
   const feedback = useActionFeedback(edit, {
     errorDisplay: "inline",
     successToast: (_data, body) =>
       body.step_edits?.some((stepEdit) => stepEdit.remove) ? "Step removed" : "Saved to the draft",
     successDescription: "Publish to use it.",
+    undo: (after) => {
+      const was = before.current;
+      if (was) restore.mutate({ draft: was, after: after.updated_at });
+    },
   });
   const [editing, setEditing] = useState<{ step: FollowUpStep; mode: EditMode } | null>(null);
   const [removing, setRemoving] = useState<FollowUpStep | null>(null);
@@ -94,7 +103,7 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
     if (can.wait) {
       items.push({
         id: "wait",
-        label: step.kind === "call" ? "Change the wait before calling" : "Change the wait",
+        label: "Change the wait",
         onSelect: () => setEditing({ step, mode: "wait" }),
       });
     }
@@ -188,7 +197,8 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
             edit.reset();
             setEditing(null);
           }}
-          onSave={(stepEdit) =>
+          onSave={(stepEdit) => {
+            before.current = followUp;
             edit.mutate(
               { step_edits: [stepEdit] },
               {
@@ -197,8 +207,8 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
                   if (conflict(error)) setEditing(null);
                 },
               },
-            )
-          }
+            );
+          }}
         />
       )}
 
@@ -215,13 +225,21 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
             setRemoving(null);
           }}
           onConfirm={() => {
-            const step = removing;
-            // Optimistic: the row goes at once and comes back if the server refuses.
-            setRemoving(null);
-            edit.mutate({ step_edits: [{ step_id: step.id, remove: true }] }, { onError: (error) => conflict(error) });
+            before.current = followUp;
+            // The dialog stays until the answer: closed at once, a refusal brought the row back
+            // with nobody asked to look.
+            edit.mutate(
+              { step_edits: [{ step_id: removing.id, remove: true }] },
+              {
+                onSuccess: () => setRemoving(null),
+                onError: (error) => {
+                  if (conflict(error)) setRemoving(null);
+                },
+              },
+            );
           }}
         >
-          <p className="font-medium text-ink">{removing.summary}</p>
+          <p className="font-semibold text-ink">{removing.summary}</p>
           <p>Only the draft changes. Publish to use it.</p>
         </ConfirmDialog>
       )}

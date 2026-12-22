@@ -28,7 +28,12 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
   }));
 
   const columns: DataColumn<StepResult>[] = [
-    { id: "step", header: "Step", cell: (row) => <span className="text-ink [overflow-wrap:anywhere]">{row.summary}</span> },
+    {
+      id: "step",
+      header: "Step",
+      // Capped, so its count stands near the name it belongs to.
+      cell: (row) => <span className="block text-ink [overflow-wrap:anywhere] md:max-w-xs">{row.summary}</span>,
+    },
     {
       id: "reached",
       header: "Reached",
@@ -39,10 +44,15 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
       id: "exits",
       header: "Then",
       card: "block",
+      width: "grow",
       cell: (row) => {
         const exits = Object.entries(row.exits);
         return exits.length ? (
           <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-ink-muted">
+            {/* A phone's card has no column heading. */}
+            <li aria-hidden className="sm:hidden">
+              Then
+            </li>
             {exits.map(([key, count]) => (
               <li key={key}>
                 {exitWords(key)} <span className="font-semibold tabular-nums text-ink">{formatCount(count)}</span>
@@ -50,7 +60,7 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
             ))}
           </ul>
         ) : (
-          <span className="text-meta text-ink-faint">—</span>
+          <span className="text-meta text-ink-faint max-sm:hidden">—</span>
         );
       },
     },
@@ -58,15 +68,16 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
 
   return (
     <div className="space-y-5">
+      <p className="-mb-3 text-meta text-ink-muted">Last {data.days} days</p>
       <dl className="grid grid-cols-3 gap-4">
-        <Fact label={`Started, ${data.days} days`}>
+        <Fact label="Started">
           <span className="tabular-nums">{formatCount(data.started)}</span>
         </Fact>
         <Fact label="Finished">
           <span className="tabular-nums">{formatCount(data.finished)}</span>
         </Fact>
         <Fact label="Reached goal">
-          <span className={`tabular-nums ${data.goal_reached > 0 ? "font-semibold text-success" : ""}`}>{formatCount(data.goal_reached)}</span>
+          <span className={`tabular-nums `}>{formatCount(data.goal_reached)}</span>
         </Fact>
       </dl>
       <div>

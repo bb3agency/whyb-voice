@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { Field } from "@/components/arc/field";
 import { ModalDialog } from "@/components/modalDialog";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
@@ -28,6 +29,8 @@ const TITLES: Record<EditMode, string> = {
 
 /** The longest wait before a first call, in minutes (the server's own bound: 0..1440). */
 const CALL_WAIT_MAX_MINUTES = 1440;
+
+const UNIT_WORDS: Record<WaitUnit, string> = { minutes: "Minutes", hours: "Hours", days: "Days" };
 
 /** One unit, as the PATCH `wait` takes it (`{minutes?, hours?, days?}`). */
 function waitIn(unit: WaitUnit, amount: number): FollowUpWaitIn {
@@ -71,7 +74,7 @@ export function StepEditDialog({
   return (
     <ModalDialog
       title={TITLES[mode]}
-      description={<span className="block font-medium text-ink">{step.summary}</span>}
+      description={<span className="block font-semibold text-ink">{step.summary}</span>}
       onClose={onClose}
       actions={
         <>
@@ -98,16 +101,11 @@ export function StepEditDialog({
         }}
       >
         {mode === "wait" ? (
-          <WaitFields step={step} dayLimit={dayLimit} onChange={setValue} onInvalid={setInvalid} />
+          <WaitFields step={step} dayLimit={dayLimit} invalid={invalid} onChange={setValue} onInvalid={setInvalid} />
         ) : mode === "template" ? (
           <TemplateField step={step} onChange={setValue} />
         ) : (
           <AgentField step={step} onChange={setValue} />
-        )}
-        {invalid && (
-          <p role="alert" className="text-meta text-danger">
-            {invalid}
-          </p>
         )}
         <ProblemNotice error={error} />
         {error instanceof ApiProblem && error.code === "follow_up_edit_invalid" && (
@@ -121,11 +119,13 @@ export function StepEditDialog({
 function WaitFields({
   step,
   dayLimit,
+  invalid,
   onChange,
   onInvalid,
 }: {
   step: FollowUpStep;
   dayLimit: number;
+  invalid: string | null;
   onChange: (edit: FollowUpStepEditIn) => void;
   onInvalid: (message: string | null) => void;
 }) {
@@ -158,27 +158,31 @@ function WaitFields({
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="block w-28">
-        <span className={FIELD_LABEL}>Wait</span>
-        <input
-          className={FIELD}
-          inputMode="numeric"
-          value={amount}
-          onChange={(event) => update(event.target.value, unit)}
-        />
-      </label>
-      <label className="block w-36">
-        <span className={FIELD_LABEL}>Unit</span>
-        <select className={FIELD} value={unit} onChange={(event) => update(amount, event.target.value as WaitUnit)}>
-          {units.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </label>
-    </div>
+    <Field label={step.kind === "call" ? "Wait before calling" : "Wait"} error={invalid}>
+      {(control) => (
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            {...control}
+            className={`${FIELD} w-28`}
+            inputMode="numeric"
+            value={amount}
+            onChange={(event) => update(event.target.value, unit)}
+          />
+          <select
+            aria-label="Unit"
+            className={`${FIELD} w-36`}
+            value={unit}
+            onChange={(event) => update(amount, event.target.value as WaitUnit)}
+          >
+            {units.map((option) => (
+              <option key={option} value={option}>
+                {UNIT_WORDS[option]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -194,14 +198,14 @@ function TemplateField({
   const [chosen, setChosen] = useState(step.kind === "whatsapp" ? step.template_id : "");
   if (templates.isPending) return <Skeleton rows={1} label="Loading your approved messages" />;
   if (templates.error || !templates.data) {
-    return <ProblemNotice error={templates.error} onRetry={() => void templates.refetch()} />;
+    return <ProblemNotice what="Your messages did not load." error={templates.error} onRetry={() => void templates.refetch()} />;
   }
   const approved = templates.data.filter((template) => template.status === "approved");
   if (approved.length === 0) {
     return (
       <p className="text-body text-ink-muted">
         No approved messages yet.{" "}
-        <Link href={href(`/c/${session.orgSlug}/integrations`)} className="font-medium text-brand-strong underline dark:text-brand-bright">
+        <Link href={href(`/c/${session.orgSlug}/integrations`)} className="font-semibold text-brand-strong underline dark:text-brand-bright">
           Add one
         </Link>
       </p>
@@ -243,7 +247,7 @@ function AgentField({
   const [chosen, setChosen] = useState(current ?? "");
   if (agents.isPending) return <Skeleton rows={1} label="Loading your agents" />;
   if (agents.error || !agents.data) {
-    return <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />;
+    return <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />;
   }
   // Agents that can place calls, plus the current one so the select never lies about it.
   const callers = agents.data.filter((agent) => canDialOut(agent) || agent.id === current);

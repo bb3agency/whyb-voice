@@ -90,7 +90,7 @@ export function FollowUpsScreen() {
           >
             {row.name}
           </Link>
-          <p className="text-meta text-ink-muted sm:hidden">{row.starts_when}</p>
+          <p className="text-meta font-normal text-ink-muted sm:hidden">{row.starts_when}</p>
         </div>
       ),
     },
@@ -105,19 +105,19 @@ export function FollowUpsScreen() {
       header: "Status",
       flash: (row) => row.status,
       cell: (row) => (
-        <span className="inline-flex flex-col items-end gap-0.5 sm:items-start">
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 max-sm:justify-end">
           <StatusPill tone={lookup(STATUS_TONES, row.status) ?? "neutral"} dot={row.status === "draft" ? STATE_DOT.draft : undefined}>
             {wordsFor(STATUS_WORDS, row.status)}
           </StatusPill>
           {row.has_unpublished_changes && row.status !== "draft" && (
-            <span className="text-meta text-warn">Changes not published</span>
+            <span className="whitespace-nowrap text-meta text-warn">Changes not published</span>
           )}
         </span>
       ),
     },
     {
       id: "running",
-      header: "Running now",
+      header: "Going now",
       align: "right",
       sort: { value: (row) => row.counts.running + row.counts.waiting, kind: "number" },
       cell: (row) => (
@@ -174,7 +174,8 @@ export function FollowUpsScreen() {
       ) : (
         <EmptyState
           message="No Follow-ups yet."
-          hint={write.allowed ? "Pick a ready-made one below, or describe your own to Pip." : undefined}
+          hint={write.allowed ? "Describe one to Pip, or start from a ready-made one." : undefined}
+          action={write.allowed ? <NewFollowUpButton quiet /> : undefined}
         />
       )}
 

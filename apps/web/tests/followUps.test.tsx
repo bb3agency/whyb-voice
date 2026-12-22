@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
@@ -6,7 +7,12 @@ import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
 import { NEW_FOLLOW_UP_PROMPT } from "@/app/c/[slug]/follow-ups/Starters";
 import { resultWords, stepLines, triggerWords } from "@/app/c/[slug]/follow-ups/followUpCopy";
 import type { BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
-import { StartFollowUp } from "@/app/c/[slug]/leads/StartFollowUp";
+import {
+  StartFollowUp,
+  StartedNotice,
+  startableByHand,
+  type StartedFollowUp,
+} from "@/app/c/[slug]/leads/StartFollowUp";
 import { ToastProvider } from "@/components/arc/toast";
 import type { Me } from "@/lib/api/client";
 import type {
@@ -502,6 +508,34 @@ describe("one Follow-up's steps", () => {
     });
   });
 
+  it("puts a removed step back with Undo, as the whole draft it was in", async () => {
+    const without = followUp({
+      steps: STEPS.filter((step) => step.id !== "s3"),
+      has_unpublished_changes: true,
+      updated_at: "2026-10-28T09:00:00Z",
+    });
+    let removed = false;
+    const { calls } = await detail({
+      [`GET ${PATH}`]: () => (removed ? without : followUp()),
+      [`PATCH ${PATH}`]: () => {
+        removed = true;
+        return without;
+      },
+      [`PUT ${PATH}/draft`]: () => {
+        removed = false;
+        return followUp();
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Give them to Kiran" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove this step" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Give them to Kiran")).toBeTruthy();
+    const body = JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}") as { steps: { id: string; summary?: string }[] };
+    expect(body.steps.map((step) => step.id)).toEqual(STEPS.map((step) => step.id));
+    expect(body.steps.some((step) => "summary" in step)).toBe(false);
+  });
+
   it("answers a colleague's earlier change the way other screens do", async () => {
     await detail({
       [`PATCH ${PATH}`]: problem(409, {
@@ -684,8 +718,8 @@ describe("the results", () => {
   it("shows the totals and each step's count and exits in a table", async () => {
     await detail({ [`${PATH}/results`]: RESULTS });
     fireEvent.click(await screen.findByRole("tab", { name: "Results" }));
-    expect(await screen.findByText("Started, 30 days")).toBeTruthy();
     const table = await screen.findByRole("table", { name: "Each step, last 30 days" });
+    expect(screen.getAllByText("Started")[0].closest("div")?.textContent).toContain("40");
     const call = within(table).getByText("Call with Riya, try 3 times, an hour apart").closest("tr");
     expect(call?.textContent).toContain("40");
     expect(call?.textContent).toContain("Answered 28");
@@ -713,34 +747,47 @@ describe("starting a Follow-up for picked leads", () => {
   };
 
   function view(selection: BulkSelection, routes: Record<string, unknown>, filteredTotal = 3) {
-    return renderClientPage(
-      <StartFollowUp
-        session={{ orgSlug: "acme" }}
-        slug="acme"
-        href={(path) => path}
-        selection={selection}
-        lens={{ status: "hot" }}
-        filteredTotal={filteredTotal}
-        canStart
-        startReason={null}
-        renderPlan={(planId) => <p>Plan {planId}</p>}
-        onStarted={() => {}}
-      />,
-      { "/v1/follow-ups": STARTABLE, ...routes },
-    );
+    /** The screen keeps the answer beside the bar, because the bar goes once the ticks are spent. */
+    function Bar() {
+      const [started, setStarted] = useState<StartedFollowUp | null>(null);
+      return (
+        <>
+          {started ? (
+            <StartedNotice
+              {...started}
+              slug="acme"
+              href={(path) => path}
+              onDismiss={() => setStarted(null)}
+              renderPlan={(planId) => <p>Plan {planId}</p>}
+            />
+          ) : null}
+          <StartFollowUp
+            session={{ orgSlug: "acme" }}
+            startable={startableByHand(STARTABLE as unknown as FollowUpListOut)}
+            selection={selection}
+            lens={{ status: "hot" }}
+            filteredTotal={filteredTotal}
+            canStart
+            startReason={null}
+            onStarted={setStarted}
+          />
+        </>
+      );
+    }
+    return renderClientPage(<Bar />, { "/v1/follow-ups": STARTABLE, ...routes });
   }
 
   it("offers only Follow-ups that are on and started by hand, and sends the ticked leads", async () => {
-    const { container, calls } = await view(
+    const { calls } = await view(
       { ids: ["lead-1", "lead-2"], wholeQuery: false },
       { [`POST /v1/follow-ups/${MANUAL_ID}/start`]: { started: 2, skipped: 0, plan_id: null } },
     );
-    const select = await screen.findByLabelText("Run a Follow-up");
+    const select = await screen.findByLabelText("Follow-up");
     expect(Array.from((select as HTMLSelectElement).options).map((option) => option.text)).toEqual([
       "Payment reminder",
     ]);
-    await expectNoA11yViolations(container, "start-follow-up");
-    fireEvent.click(screen.getByRole("button", { name: "Start for 2 leads" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start for 2 people" }));
+    await expectNoA11yViolations(await screen.findByRole("dialog"), "start-follow-up");
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Start for 2" }));
     });
@@ -751,26 +798,9 @@ describe("starting a Follow-up for picked leads", () => {
     expect(await screen.findByText(/Started “Payment reminder” for 2/)).toBeTruthy();
   });
 
-  it("shows nothing when no Follow-up that is on is started by hand", async () => {
-    const { calls } = await renderClientPage(
-      <StartFollowUp
-        session={{ orgSlug: "acme" }}
-        slug="acme"
-        href={(path) => path}
-        selection={{ ids: ["lead-1"], wholeQuery: false }}
-        lens={{}}
-        filteredTotal={1}
-        canStart
-        startReason={null}
-        renderPlan={(planId) => <p>Plan {planId}</p>}
-        onStarted={() => {}}
-      />,
-      { "/v1/follow-ups": LIST },
-    );
-    await waitFor(() => expect(calls.some((call) => call.path.startsWith("/v1/follow-ups"))).toBe(true));
-    await act(async () => {});
-    expect(screen.queryByLabelText("Run a Follow-up")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Start for/ })).toBeNull();
+  it("offers nothing when no Follow-up that is on is started by hand", () => {
+    expect(startableByHand(LIST as unknown as FollowUpListOut)).toEqual([]);
+    expect(startableByHand(undefined)).toEqual([]);
   });
 
   it("sends the table's lens with the confirmed count for every matching lead", async () => {
@@ -778,7 +808,7 @@ describe("starting a Follow-up for picked leads", () => {
       { ids: [], wholeQuery: true },
       { [`POST /v1/follow-ups/${MANUAL_ID}/start`]: { started: 0, skipped: 0, plan_id: "plan-9" } },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Start for 3 leads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start for 3 people" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Start for 3" }));
     });
@@ -797,7 +827,7 @@ describe("starting a Follow-up for picked leads", () => {
       { [`POST /v1/follow-ups/${MANUAL_ID}/start`]: { started: 0, skipped: 4, plan_id: "plan-250" } },
       250,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Start for 250 leads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start for 250 people" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/start in batches/)).toBeTruthy();
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "250" } });
@@ -823,7 +853,7 @@ describe("starting a Follow-up for picked leads", () => {
         }),
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Start for 3 leads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start for 3 people" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Start for 3" }));
     });

@@ -112,7 +112,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
               run.status === "running" || run.status === "waiting" ? (
                 <button
                   type="button"
-                  className={`${SECONDARY_BUTTON_SM} max-sm:min-h-11`}
+                  className={`${SECONDARY_BUTTON_SM} max-sm:min-h-11 max-sm:w-full max-sm:justify-center`}
                   aria-label={`Stop for ${leadName(run)}`}
                   onClick={() => {
                     stop.reset();

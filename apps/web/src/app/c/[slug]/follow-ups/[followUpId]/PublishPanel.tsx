@@ -46,7 +46,9 @@ export function PublishPanel({
             <p className="text-body text-ink-muted">
               {problems.length
                 ? `${formatCount(problems.length)} to fix first`
-                : "Leads keep the old steps until you publish."}
+                : followUp.status === "draft"
+                  ? "Nobody is in it until you publish."
+                  : "Leads keep the old steps until you publish."}
             </p>
           </div>
           <ActionButton

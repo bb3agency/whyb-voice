@@ -96,7 +96,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   if (query.isLoading) {
     return (
       <PageStack>
-        <PageTop back={back} summaryPending />
+        <PageTop back={back} title="This Follow-up" summaryPending />
         <Panel>
           <Skeleton rows={6} label="Loading this Follow-up" />
         </Panel>
@@ -106,7 +106,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   if (!data) {
     return (
       <PageStack>
-        <PageTop back={back} />
+        <PageTop back={back} title="This Follow-up" />
         <Panel>
           <ProblemNotice what="This Follow-up did not load." error={query.error} onRetry={() => void query.refetch()} />
         </Panel>
@@ -201,12 +201,14 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
   const { session } = useClientRealm();
   const move = useMoveFollowUp(session, followUp.id);
   const conflict = useConflictToast();
+  // In the dialog a refusal is drawn there; the top of the page has no room for one.
+  const [confirmOff, setConfirmOff] = useState(false);
   const feedback = useActionFeedback(move, {
-    errorDisplay: "inline",
+    errorDisplay: confirmOff ? "inline" : (error) => (isFollowUpConflict(error) ? "inline" : "toast"),
+    errorTitle: "Nothing was changed",
     successToast: (_data, vars) =>
       vars.move === "pause" ? "Paused" : vars.move === "resume" ? "Turned on" : vars.move === "turn-off" ? "Turned off" : null,
   });
-  const [confirmOff, setConfirmOff] = useState(false);
   const pending = feedback.status === "pending";
   // The pressed move spins; the others hold until it lands.
   const moving = (which: "pause" | "resume" | "turn-off") => pending && move.variables?.move === which;
@@ -219,6 +221,7 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
         <ActionButton
           variant="secondary"
           status={moving("pause") ? "pending" : "idle"}
+          pendingLabel="Pausing…"
           disabled={pending && !moving("pause")}
           onClick={() => run("pause")}
         >
@@ -229,6 +232,7 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
         <ActionButton
           variant="secondary"
           status={moving("resume") ? "pending" : "idle"}
+          pendingLabel="Turning on…"
           disabled={pending && !moving("resume")}
           onClick={() => run("resume")}
         >
@@ -238,8 +242,8 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
       {(followUp.status === "live" || followUp.status === "paused") && (
         <ActionButton
           variant="secondary"
-          status={moving("turn-off") ? "pending" : "idle"}
-          disabled={pending && !moving("turn-off")}
+          // The dialog's own button does the waiting.
+          disabled={pending && !confirmOff}
           onClick={() => {
             move.reset();
             setConfirmOff(true);
@@ -248,18 +252,13 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
           Turn off
         </ActionButton>
       )}
-      {move.error && !confirmOff && !isFollowUpConflict(move.error) ? (
-        <div className="basis-full">
-          <ProblemNotice error={move.error} />
-        </div>
-      ) : null}
 
       {confirmOff && (
         <ConfirmDialog
           title={`Turn off “${followUp.name}”?`}
           confirmLabel="Turn it off"
           pendingLabel="Turning off…"
-          cancelLabel="Keep it on"
+          cancelLabel={followUp.status === "paused" ? "Keep it" : "Keep it on"}
           status={feedback.status}
           error={move.error}
           onCancel={() => {
