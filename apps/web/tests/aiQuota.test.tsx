@@ -212,7 +212,7 @@ describe("the allowance panel", () => {
       "/v1/billing/ai-quota": quota(),
     });
 
-    await screen.findByText(/Only the account owner can see AI help/);
+    await screen.findByText(/Only an account owner can see AI help/);
     expect(screen.getByRole("link", { name: "Go to Dashboard" }).getAttribute("href")).toBe("/c/acme");
     expect(
       screen.queryByRole("button", { name: /what more AI help costs/i }),

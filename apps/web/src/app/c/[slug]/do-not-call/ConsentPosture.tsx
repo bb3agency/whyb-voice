@@ -15,6 +15,8 @@ import { DNC_COPY as COPY, DNC_KEPT as KEPT } from "./copy";
 
 const LABEL = COPY.postureLabel;
 
+const LAST_WORD = KEPT.notPermission.lastIndexOf(" ") + 1;
+
 /**
  * Whether this account dials a number with no opt-in on file: one setting, one switch.
  *
@@ -56,10 +58,14 @@ export function ConsentPosture({
             <div className="mt-3 space-y-1">
               <p className="text-meta text-ink-muted">{enabled ? KEPT.postureOn : KEPT.postureOff}</p>
               <p className="text-meta text-ink-muted">
-                {KEPT.notPermission}{" "}
-                <InfoTip label="the opt-in setting">
-                  <p>{enabled ? COPY.postureOnWhy : COPY.postureOffWhy}</p>
-                </InfoTip>
+                {KEPT.notPermission.slice(0, LAST_WORD)}
+                {/* The ⓘ never stands on a line of its own. */}
+                <span className="whitespace-nowrap">
+                  {KEPT.notPermission.slice(LAST_WORD)}{" "}
+                  <InfoTip label="the opt-in setting">
+                    <p>{enabled ? COPY.postureOnWhy : COPY.postureOffWhy}</p>
+                  </InfoTip>
+                </span>
               </p>
             </div>
             <div className="mt-3 space-y-3 empty:hidden">

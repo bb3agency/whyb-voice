@@ -426,6 +426,7 @@ export function TeamScreen() {
             ) : null}
           </>
         }
+        summaryPending={members.isLoading && "3 people · 2 unused invites"}
       />
       <RestrictionNote reason={write.reason} />
       {write.allowed ? (

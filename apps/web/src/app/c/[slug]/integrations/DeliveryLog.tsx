@@ -174,7 +174,6 @@ export function DeliveryLog({
     {
       id: "event",
       header: "What happened",
-      width: "grow",
       cell: (delivery) => {
         const endpoint = delivery.endpoint_id ? endpointById.get(delivery.endpoint_id) : undefined;
         return (
@@ -205,7 +204,7 @@ export function DeliveryLog({
               {delivery.status ? wordsFor(STATUS_WORDS, delivery.status) : "—"}
             </StatusPill>
             {delivery.next_attempt_at && (
-              <span className="text-meta text-ink-muted">next try {formatIST(delivery.next_attempt_at)}</span>
+              <span className="whitespace-nowrap text-meta text-ink-muted">next try {formatIST(delivery.next_attempt_at)}</span>
             )}
             {resend.isSuccess && resend.variables === delivery.id ? (
               <span role="status" className="text-meta text-ink-muted">Sent again</span>

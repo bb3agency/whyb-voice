@@ -123,7 +123,8 @@ export function IntegrationsScreen() {
   };
 
   // The list's own read, from the cache; each half of the sentence is said once it lands.
-  const accounts = useCredentials(session).data?.length;
+  const credentials = useCredentials(session);
+  const accounts = credentials.data?.length;
   const live = endpoints.data?.filter((endpoint) => endpoint.active);
   const paused = live?.filter((endpoint) => endpoint.paused_at).length ?? 0;
 
@@ -156,6 +157,9 @@ export function IntegrationsScreen() {
               )
             ) : null}
           </>
+        }
+        summaryPending={
+          credentials.isLoading ? "2 accounts connected. Results go to 2 destinations." : endpoints.isLoading && "Results go to 2 destinations."
         }
         actions={
           <button

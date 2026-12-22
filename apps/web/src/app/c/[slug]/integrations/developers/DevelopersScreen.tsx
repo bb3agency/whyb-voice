@@ -112,6 +112,7 @@ export function DevelopersScreen() {
           ) : null}
         </>
       }
+      summaryPending={keys.isLoading && "3 keys working."}
       back={{ href: href(`/c/${session.orgSlug}/integrations`), label: "Integrations" }}
       actions={
         write.allowed ? (

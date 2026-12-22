@@ -94,9 +94,9 @@ export function HoursEditor({
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) setLeft((days) => new Set(days).add(row.day));
               }}
-              className={`grid grid-cols-2 items-start gap-2 py-2.5 ${WEEK_COLUMNS}`}
+              className={`grid grid-cols-2 items-start gap-x-2 gap-y-1 py-2.5 sm:gap-y-2 ${WEEK_COLUMNS}`}
             >
-              <p className="flex min-h-8 items-center gap-2 text-body font-semibold text-ink touch:min-h-11">
+              <p className="flex min-h-8 items-center gap-2 text-body font-semibold text-ink sm:mt-1 sm:min-h-9 touch:min-h-11">
                 {DAY_LABELS[row.day]}
                 {!answered && <span className="whitespace-nowrap text-meta font-normal text-ink-faint">Not set</span>}
               </p>
@@ -126,7 +126,7 @@ export function HoursEditor({
                   />
                 )}
               </Field>
-              <label className="flex min-h-8 items-center gap-2 text-body text-ink-muted max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end touch:min-h-11">
+              <label className="flex min-h-8 items-center gap-2 text-body text-ink-muted max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end sm:mt-1 sm:min-h-9 touch:min-h-11">
                 <input
                   id={profileFieldId(`business_hours.${row.day}.closed`)}
                   type="checkbox"

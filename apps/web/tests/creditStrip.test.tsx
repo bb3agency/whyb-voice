@@ -9,7 +9,7 @@ import { prepaidWallet } from "./fixtures/sharedReads";
 /**
  * THE CREDIT WARNING ON A PHONE. The bar's credit chip is hidden under `sm` for want of
  * room, so on a phone the same warning is a strip with one button, on every client screen
- * but the dashboard, where "Next steps" says it already.
+ * but the dashboard, where "Next steps" says it already, and Billing, which says it itself.
  */
 
 const where = vi.hoisted(() => ({ pathname: "/c/acme/leads" }));
@@ -48,7 +48,7 @@ describe("the phone credit strip", () => {
     expect((await screen.findByRole("status")).textContent).toContain("Credit is low");
   });
 
-  it("says nothing on a healthy balance, an invoiced account, or the dashboard", async () => {
+  it("says nothing on a healthy balance, an invoiced account, the dashboard or Billing", async () => {
     where.pathname = "/c/acme/leads";
     const { calls, unmount } = await renderClientPage(strip, { "/v1/billing/wallet": prepaidWallet() });
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/billing/wallet")).toBe(true));
@@ -62,11 +62,14 @@ describe("the phone credit strip", () => {
     expect(screen.queryByRole("status")).toBeNull();
     invoiced.unmount();
 
-    where.pathname = "/c/acme";
-    const home = await renderClientPage(strip, {
-      "/v1/billing/wallet": prepaidWallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
-    });
-    await waitFor(() => expect(home.calls.length).toBeGreaterThan(0));
-    expect(screen.queryByRole("status")).toBeNull();
+    for (const pathname of ["/c/acme", "/c/acme/billing"]) {
+      where.pathname = pathname;
+      const page = await renderClientPage(strip, {
+        "/v1/billing/wallet": prepaidWallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
+      });
+      await waitFor(() => expect(page.calls.length).toBeGreaterThan(0));
+      expect(screen.queryByRole("status")).toBeNull();
+      page.unmount();
+    }
   });
 });

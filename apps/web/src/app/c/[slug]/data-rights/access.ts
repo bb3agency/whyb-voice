@@ -35,7 +35,7 @@ export function useSubjectExportAccess(session: Session): {
   if (!me.data.permissions.includes("calls:read_raw")) {
     return {
       allowed: false,
-      reason: "Only the account owner can export data.",
+      reason: "Only an account owner can export data.",
     };
   }
   return { allowed: true, reason: null };

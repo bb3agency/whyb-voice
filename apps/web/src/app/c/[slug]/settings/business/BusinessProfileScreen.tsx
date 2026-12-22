@@ -88,7 +88,7 @@ export function BusinessProfileScreen() {
             </>
           ) : undefined
         }
-        summaryPending={read.isPending}
+        summaryPending={read.isPending && "8 of 8 answers given. Your agents answer with these."}
         actions={
           <SegmentedControl
             label="How to answer"
@@ -268,11 +268,13 @@ function Profile({
           </InOrder>
         }
       >
-        <InOrder place={1}>
-          <Panel className="empty:hidden">
-            <SetupChecklist />
-          </Panel>
-        </InOrder>
+        {profile.setup.complete && profile.blockers.length === 0 ? null : (
+          <InOrder place={1}>
+            <Panel>
+              <SetupChecklist />
+            </Panel>
+          </InOrder>
+        )}
         <InOrder place={3}>
           <div className="flex flex-col gap-(--panel-gap)">
             {/* In one column the page is several screens long: the same jumps, folded away. */}

@@ -85,6 +85,7 @@ export function CallNoticesScreen() {
             {notices.data ? <b> {inForce(notices.data.ai_disclosure_enabled, notices.data.recording_notice_enabled)}</b> : null}
           </>
         }
+        summaryPending={notices.isLoading && inForce(true, true)}
       />
       <RestrictionNote reason={write.reason} />
       <PageColumns

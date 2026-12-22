@@ -117,7 +117,7 @@ export function EndpointList({
         <div
           ref={endpoint.id === fresh ? row : undefined}
           tabIndex={endpoint.id === fresh ? -1 : undefined}
-          className="flex min-w-0 items-start gap-3"
+          className="flex min-w-0 items-start gap-3 sm:min-w-60"
         >
           <IconTile service={endpoint.kind === SHEET_KIND ? "google_sheets" : null} icon={Webhook} />
           <div className="min-w-0 space-y-1">
