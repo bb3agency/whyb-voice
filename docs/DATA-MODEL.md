@@ -1116,7 +1116,7 @@ teach_questions(id, tenant_id, question_key, inputs_hash NULL, draft_status NULL
 usage_events(id, tenant_id, call_id NULL, unit_type ENUM[telephony_s,stt_s,stt_min,
   tts_chars,tts_kchars,llm_tok_in,llm_tok_out,llm_ktok_in,llm_ktok_out,platform_min,
   number_rental,other,ai_assist_ktok_in,ai_assist_ktok_out,ai_stt_min,
-  forwarding_test_min,whatsapp_msg,ai_assist_10ktok_cached_in,public_lookup,
+  forwarding_test_min,whatsapp_msg,ai_assist_10ktok_cached_in,public_lookup,recording_hearing_min,
   llm_10ktok_cached_in], qty NUMERIC,
   unit_cost_paid NUMERIC, occurred_at, meta JSONB)  -- INSERT-only; no UPDATE/DELETE grants
 -- `ai_assist_10ktok_cached_in` (D-816, migration b4d2e9c71a58) — the share of an assist's
@@ -2170,6 +2170,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `copilot/models.py` | `admin_copilot_actions`, `admin_copilot_answer_outcomes`, `admin_copilot_conversation_turns`, `admin_copilot_memories`, `admin_copilot_uploads`, `copilot_actions`, `copilot_answer_outcomes`, `copilot_conversation_turns`, `copilot_jobs`, `copilot_memories`, `copilot_uploads` |
 | `copilot/pin_models.py` | `admin_dashboard_pins`, `dashboard_pins` |
 | `copilot/routine_models.py` | `copilot_routine_runs`, `copilot_routines` |
+| `crm/hearing_models.py` | `recording_hearings` (D-1175, migration `a7e3d9b5c2f8`: a recorded call heard again for an operator; its words are raw transcript, so they go with the transcript) |
 | `crm/models.py` | `call_engine_signals`, `lead_notes` |
 | `flags/models.py` | `tenant_feature_flags` |
 | `forwarding/models.py` | `forwarded_lines`, `forwarding_test_legs`, `forwarding_tests`, `save_number_messages` (since D-1152 also which WhatsApp account sent it and the one-way `message_ref` a failed delivery is matched by; `d5b8e1f3a962` adds `scheduled` and `due_at` for one waiting for calling hours) |

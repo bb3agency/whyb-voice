@@ -912,6 +912,11 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # Refused to every owner before any row is read, so an operator looking at another client is
     # driven in `call_aftermath_2026_12_19_test` (D-1144).
     ("GET", "/v1/calls/{call_id}/words-so-far", {}, {}),
+    # D-1175: refused to every owner too; an operator inside another client is driven in
+    # `recording_hearing_test`.
+    ("GET", "/v1/calls/{call_id}/hearing", {}, {}),
+    ("POST", "/v1/calls/{call_id}/hearing", {}, {}),
+    ("GET", "/v1/calls/{call_id}/hearing/words", {}, {}),
     # D-885: a test call's live status reads the engine for that call; a neighbour's id
     # must be a 404 before the engine is asked anything.
     ("GET", "/v1/trial/calls/{call_id}", {}, {}),

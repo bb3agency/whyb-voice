@@ -232,6 +232,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="compare_digest",
     ),
+    "POST /hooks/v1/plivo/heard/{tenant_id}/{hearing_id}": PublicRoute(
+        why=(
+            "The words of one recording an operator had Plivo hear (D-1175). Plivo signs nothing "
+            "here, so the address does: an HMAC of the tenant, the hearing and an end time, "
+            "checked in constant time before the body is read. The body is bounded, must name the "
+            "request we made, is taken once, and is only queued, sealed."
+        ),
+        credential="check_heard_address",
+    ),
     "POST /hooks/v1/kyc/{provider}": PublicRoute(
         why=(
             "Client identity-verification outcome from a licensed aggregator (D-635). The "

@@ -23,6 +23,7 @@ from apps.api.notifications import resend_hook_routes, resend_webhooks
 from apps.api.ops import secret_routes, webhook_routes, webhook_status
 from apps.api.ops.secret_service import read_secrets
 from apps.api.reliability import hook_health
+from apps.api.reliability.heard_address import HEARD_PATH
 from apps.api.whatsapp import hook_routes
 from apps.workers import webhook_watch
 from httpx import ASGITransport, AsyncClient
@@ -156,7 +157,10 @@ def test_every_address_shown_is_one_the_app_serves() -> None:
     for hook in webhook_status.HOOKS:
         if hook.host != "api" or hook.key == "lead_sources":
             continue
-        path = "/hooks/v1/kyc/{provider}" if hook.key == "kyc" else hook.path
+        path = {
+            "kyc": "/hooks/v1/kyc/{provider}",
+            "plivo_heard": f"{HEARD_PATH}/{{tenant_id}}/{{hearing_id}}",
+        }.get(hook.key, hook.path)
         assert path in served, hook.key
 
 

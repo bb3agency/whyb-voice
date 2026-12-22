@@ -98,6 +98,8 @@ UNIT_RATE_SHAPE: dict[str, str] = {
     "whatsapp_msg": "struck",
     # What an operator read off the search company's bill, at the column's own four decimals.
     "public_lookup": "struck",
+    # An operator's attested price of a minute, at four decimals (D-1175).
+    "recording_hearing_min": "struck",
     # Prompt-cache hits at the attested cached rung, per TEN thousand tokens (D-816); the
     # attestation form refuses a figure the column cannot hold at that unit.
     "ai_assist_10ktok_cached_in": "struck",

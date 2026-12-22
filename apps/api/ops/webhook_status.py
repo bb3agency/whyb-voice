@@ -32,6 +32,7 @@ from apps.api.notifications import svix
 from apps.api.notifications.email_events import SUBSCRIBE_TO as RESEND_EVENTS
 from apps.api.ops.service_told import PIPECAT_EVENTS
 from apps.api.reliability.call_claims import CARRIER_PATH
+from apps.api.reliability.heard_address import HEARD_PATH
 from apps.api.reliability.hook_health import SELF_TEST_EVENT, HookNotes, read_notes
 from apps.api.whatsapp.webhooks import SUBSCRIBE_TO as WHATSAPP_FIELDS
 
@@ -48,6 +49,7 @@ HookKey = Literal[
     "lead_sources",
     "pipecat_cloud",
     "cloudflare",
+    "plivo_heard",
 ]
 State = Literal["not_set_up", "waiting", "receiving", "refusing", "silent"]
 #: Who puts the address in place: we do by ourselves, a press here, or a person at the vendor.
@@ -190,6 +192,19 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         secret_key="cloudflare_webhook_secret",
     ),
     HookDefinition(
+        key="plivo_heard",
+        name="Plivo recordings heard again",
+        purpose="Brings back the words of a long recording an operator had Mayna hear.",
+        host="api",
+        path=f"{HEARD_PATH}/…",
+        set_by="automatic",
+        where="We send a new signed address with each recording.",
+        missing=lambda s: _unset(
+            s, "plivo_speech_auth_id", "plivo_speech_auth_token", "engine_actions_base_url"
+        ),
+        secret_key="plivo_speech_auth_token",
+    ),
+    HookDefinition(
         key="kyc",
         name="Cashfree identity checks",
         purpose="Finishes a client's DigiLocker check if they close the page early.",
@@ -233,6 +248,9 @@ REASONS: Final[dict[str, str]] = {
     "mismatch": "The secret there and here are not the same.",
     "stale": "It was signed more than five minutes from our clock.",
     "malformed": "Its signature headers could not be read.",
+    "late": "It came after its address had ended.",
+    "bad_shape": "It was not in the form Plivo describes.",
+    "not_ours": "It was about something we did not ask for.",
 }
 
 

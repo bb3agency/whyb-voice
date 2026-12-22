@@ -674,6 +674,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hooks/v1/plivo/heard/{tenant_id}/{hearing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The words of a recording we asked Plivo to hear, at an address signed for it */
+        post: operations["recording_heard_hooks_v1_plivo_heard__tenant_id___hearing_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hooks/v1/razorpay": {
         parameters: {
             query?: never;
@@ -7673,6 +7690,44 @@ export interface paths {
         get?: never;
         /** Mark a call resolved or needs-you, or clear the mark (undo with expected_state) */
         put: operations["put_call_follow_up_v1_calls__call_id__follow_up_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calls/{call_id}/hearing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a call's second hearing stands and what asking costs us: operators only */
+        get: operations["get_call_hearing_v1_calls__call_id__hearing_get"];
+        put?: never;
+        /**
+         * Have a call's recording heard again at our cost: operators only, once per call
+         * @description No `Idempotency-Key`: a call has one asking on its way or heard, by a unique index.
+         */
+        post: operations["ask_for_call_hearing_v1_calls__call_id__hearing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/calls/{call_id}/hearing/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Both hearings side by side, unredacted: operators only, audited on every read */
+        get: operations["get_call_hearing_words_v1_calls__call_id__hearing_words_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -22309,6 +22364,35 @@ export interface components {
             turn_silence_min_ms: number;
         };
         /**
+         * CallHearingOut
+         * @description Where the second hearing of a call stands. No words of the call are in it.
+         */
+        CallHearingOut: {
+            /** Cost Inr */
+            cost_inr: string | null;
+            /** Failure */
+            failure: ("busy" | "no_credit" | "account_refused" | "request_refused" | "provider_failed" | "not_reached" | "no_answer" | "not_sent" | "unreadable" | "recording_gone" | "no_public_address" | "switched_off") | null;
+            /** Second By */
+            second_by: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "off" | "ready" | "waiting" | "heard" | "failed";
+            /** Transcript By */
+            transcript_by: string[];
+            /** Why Not */
+            why_not: ("account_not_saved" | "account_not_allowed" | "no_price" | "no_recording" | "other_engine") | null;
+        };
+        /**
+         * CallHearingWordsOut
+         * @description Both hearings, unredacted.
+         */
+        CallHearingWordsOut: {
+            agent: components["schemas"]["HeardSideOut"];
+            caller: components["schemas"]["HeardSideOut"];
+        };
+        /**
          * CallHolderRefOut
          * @description The campaign that placed a call, or the inbound line that took it, by name (D-1006).
          *     An archived one keeps its name: its calls stay in the log.
@@ -31468,6 +31552,13 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** HeardAckOut */
+        HeardAckOut: {
+            /** Accepted */
+            accepted: boolean;
+            /** Duplicate */
+            duplicate: boolean;
+        };
         /**
          * HeardOut
          * @description On how many of the calls read agents used the words. For a swap, `calls` is the formal
@@ -31478,6 +31569,31 @@ export interface components {
             calls: number;
             /** Instead */
             instead: number;
+        };
+        /** HeardPartOut */
+        HeardPartOut: {
+            /** Same */
+            same: boolean;
+            /** Text */
+            text: string;
+        };
+        /** HeardRowOut */
+        HeardRowOut: {
+            /** Second */
+            second: components["schemas"]["HeardPartOut"][];
+            /** Start Ms */
+            start_ms: number | null;
+            /** Transcript */
+            transcript: components["schemas"]["HeardPartOut"][];
+        };
+        /** HeardSideOut */
+        HeardSideOut: {
+            /** Rows */
+            rows: components["schemas"]["HeardRowOut"][];
+            /** Same */
+            same: number;
+            /** Words */
+            words: number;
         };
         /** HeatmapCellOut */
         HeatmapCellOut: {
@@ -48516,7 +48632,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare";
+            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
             /** Last Received At */
             last_received_at: string | null;
             /** Last Refused At */
@@ -50725,6 +50841,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    recording_heard_hooks_v1_plivo_heard__tenant_id___hearing_id__post: {
+        parameters: {
+            query: {
+                until: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+                hearing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardAckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -63615,6 +63766,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallFollowUpOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_call_hearing_v1_calls__call_id__hearing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallHearingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    ask_for_call_hearing_v1_calls__call_id__hearing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallHearingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_call_hearing_words_v1_calls__call_id__hearing_words_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallHearingWordsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -82280,7 +82524,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare";
+                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
             };
             cookie?: never;
         };

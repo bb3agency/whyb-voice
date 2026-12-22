@@ -1137,6 +1137,8 @@ class TestRedactionExposure:
         """Every raw-PII exemption costs a diff here as well as in the script."""
         assert set(check_redaction_exposure.ALLOWED_ROUTES) == {
             "/v1/calls/{call_id}/transcript/raw",
+            # The same words heard twice (D-1175), under the same permission and audit.
+            "/v1/calls/{call_id}/hearing/words",
             "/v1/calls/export.csv",
             "/v1/leads/export.csv",
             # D-893 L2: the same two files, for an export Pip prepared (one-time ticket).

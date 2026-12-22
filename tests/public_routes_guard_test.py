@@ -273,8 +273,12 @@ class TestWiring:
 
         RAISED 71 -> 73 by D-1168: `POST /hooks/v1/{pipecat-cloud,cloudflare}`, where two companies
         tell us themselves that something is running out there. One is signed and the other carries
-        our own secret, and what either says is a hint for our watch: it stops no call."""
-        assert len(exempt) <= 73, sorted(exempt)
+        our own secret, and what either says is a hint for our watch: it stops no call.
+
+        RAISED 73 -> 74 by D-1175: `POST /hooks/v1/plivo/heard/{tenant_id}/{hearing_id}`, the words
+        of one recording an operator had heard again. Its address is signed by us for that one
+        hearing and ends; it is checked before the body is read, taken once and only queued."""
+        assert len(exempt) <= 74, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

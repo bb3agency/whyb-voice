@@ -11921,6 +11921,117 @@
         "title": "CallHandlingBoundsOut",
         "type": "object"
       },
+      "CallHearingOut": {
+        "additionalProperties": false,
+        "description": "Where the second hearing of a call stands. No words of the call are in it.",
+        "properties": {
+          "cost_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Inr"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "busy",
+                  "no_credit",
+                  "account_refused",
+                  "request_refused",
+                  "provider_failed",
+                  "not_reached",
+                  "no_answer",
+                  "not_sent",
+                  "unreadable",
+                  "recording_gone",
+                  "no_public_address",
+                  "switched_off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "second_by": {
+            "title": "Second By",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "off",
+              "ready",
+              "waiting",
+              "heard",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "transcript_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Transcript By",
+            "type": "array"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account_not_saved",
+                  "account_not_allowed",
+                  "no_price",
+                  "no_recording",
+                  "other_engine"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "state",
+          "why_not",
+          "cost_inr",
+          "failure",
+          "transcript_by",
+          "second_by"
+        ],
+        "title": "CallHearingOut",
+        "type": "object"
+      },
+      "CallHearingWordsOut": {
+        "additionalProperties": false,
+        "description": "Both hearings, unredacted.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/HeardSideOut"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/HeardSideOut"
+          }
+        },
+        "required": [
+          "caller",
+          "agent"
+        ],
+        "title": "CallHearingWordsOut",
+        "type": "object"
+      },
       "CallHolderRefOut": {
         "additionalProperties": false,
         "description": "The campaign that placed a call, or the inbound line that took it, by name (D-1006).\nAn archived one keeps its name: its calls stay in the log.",
@@ -37274,6 +37385,25 @@
         "title": "HearIn",
         "type": "object"
       },
+      "HeardAckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicate"
+        ],
+        "title": "HeardAckOut",
+        "type": "object"
+      },
       "HeardOut": {
         "additionalProperties": false,
         "description": "On how many of the calls read agents used the words. For a swap, `calls` is the formal\nword and `instead` the spoken one that should replace it.",
@@ -37292,6 +37422,89 @@
           "instead"
         ],
         "title": "HeardOut",
+        "type": "object"
+      },
+      "HeardPartOut": {
+        "additionalProperties": false,
+        "properties": {
+          "same": {
+            "title": "Same",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "same"
+        ],
+        "title": "HeardPartOut",
+        "type": "object"
+      },
+      "HeardRowOut": {
+        "additionalProperties": false,
+        "properties": {
+          "second": {
+            "items": {
+              "$ref": "#/components/schemas/HeardPartOut"
+            },
+            "title": "Second",
+            "type": "array"
+          },
+          "start_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Ms"
+          },
+          "transcript": {
+            "items": {
+              "$ref": "#/components/schemas/HeardPartOut"
+            },
+            "title": "Transcript",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start_ms",
+          "transcript",
+          "second"
+        ],
+        "title": "HeardRowOut",
+        "type": "object"
+      },
+      "HeardSideOut": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HeardRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "words",
+          "same"
+        ],
+        "title": "HeardSideOut",
         "type": "object"
       },
       "HeatmapCellOut": {
@@ -84522,7 +84735,8 @@
               "bolna",
               "lead_sources",
               "pipecat_cloud",
-              "cloudflare"
+              "cloudflare",
+              "plivo_heard"
             ],
             "title": "Key",
             "type": "string"
@@ -89391,6 +89605,77 @@
         "summary": "Pipecat Cloud's spend and service events, signed",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/hooks/v1/plivo/heard/{tenant_id}/{hearing_id}": {
+      "post": {
+        "operationId": "recording_heard_hooks_v1_plivo_heard__tenant_id___hearing_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "hearing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hearing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "maximum": 1099511627776,
+              "minimum": 0,
+              "title": "Until",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeardAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The words of a recording we asked Plivo to hear, at an address signed for it",
+        "tags": [
+          "crm"
         ]
       }
     },
@@ -109283,6 +109568,125 @@
           "crm"
         ],
         "x-whyb-permission": "leads:write"
+      }
+    },
+    "/v1/calls/{call_id}/hearing": {
+      "get": {
+        "operationId": "get_call_hearing_v1_calls__call_id__hearing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallHearingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Where a call's second hearing stands and what asking costs us: operators only",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "calls:read"
+      },
+      "post": {
+        "description": "No `Idempotency-Key`: a call has one asking on its way or heard, by a unique index.",
+        "operationId": "ask_for_call_hearing_v1_calls__call_id__hearing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallHearingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Have a call's recording heard again at our cost: operators only, once per call",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/calls/{call_id}/hearing/words": {
+      "get": {
+        "operationId": "get_call_hearing_words_v1_calls__call_id__hearing_words_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallHearingWordsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Both hearings side by side, unredacted: operators only, audited on every read",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "calls:read_raw"
       }
     },
     "/v1/calls/{call_id}/notes": {
@@ -135013,7 +135417,8 @@
                 "bolna",
                 "lead_sources",
                 "pipecat_cloud",
-                "cloudflare"
+                "cloudflare",
+                "plivo_heard"
               ],
               "title": "Key",
               "type": "string"

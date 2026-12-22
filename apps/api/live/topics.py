@@ -167,6 +167,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "pipecat_agents": "agents",
     "voice_dictionaries": "agents",
     "voice_calls": "calls",
+    "recording_hearings": "calls",
     "extraction_schemas": "agents",
     "action_tools": "agents",
     "action_setups": "agents",

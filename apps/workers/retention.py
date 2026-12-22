@@ -291,6 +291,8 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # English: the transcript's clock, every one.
         "calls.summary+summary_local+headline+next_step+goal_reason+insights",
         "transcript_turns.text_en",
+        # The same call heard a second time for an operator (D-1175).
+        "recording_hearings.words",
         # The gap quotes are transcript text by another name: the detector copies the
         # caller's question and the agent's deflection out of `transcript_turns.
         # text_redacted`. They belong to the transcript's clock, not to a clock of their
@@ -712,6 +714,9 @@ SELECT r.data_category, r.ttl_days, r.action,
       SELECT 1 FROM transcript_turns t JOIN calls c ON c.id = t.call_id
       WHERE {_CLOCK} < now() - make_interval(days => r.ttl_days)
         AND (r.action = 'delete' OR t.text <> :mark))
+      OR EXISTS (
+      SELECT 1 FROM recording_hearings rh JOIN calls c ON c.id = rh.call_id
+      WHERE {_CLOCK} < now() - make_interval(days => r.ttl_days))
       OR EXISTS (
       SELECT 1 FROM calls c
       WHERE (c.summary IS NOT NULL OR c.summary_local IS NOT NULL
@@ -1216,6 +1221,11 @@ DELETE FROM transcript_turns WHERE id IN (
 
 # Anonymize keeps the SHAPE of the conversation (turn count, speakers, timings) for
 # analytics while removing every word that was said.
+_SECOND_HEARING_SQL = f"""
+DELETE FROM recording_hearings WHERE id IN (
+  SELECT rh.id FROM recording_hearings rh JOIN calls c ON c.id = rh.call_id
+  WHERE {_CLOCK} < :cutoff ORDER BY {_CLOCK} LIMIT :batch)
+"""
 _TRANSCRIPT_ANONYMIZE_SQL = f"""
 UPDATE transcript_turns SET text = :mark, text_redacted = :mark, text_en = NULL,
   updated_at = now()
@@ -1867,6 +1877,9 @@ async def _apply_one(
             counts["transcripts"], deferred = await _sweep_in_batches(
                 session, _TRANSCRIPT_ANONYMIZE_SQL, {"cutoff": cutoff, "mark": REDACTED_MARK}
             )
+        counts["deferred"] += int(deferred)
+        # Deleted whatever the action is: the transcript beside it keeps the shape of the call.
+        _, deferred = await _sweep_in_batches(session, _SECOND_HEARING_SQL, {"cutoff": cutoff})
         counts["deferred"] += int(deferred)
         counts["summaries"], deferred = await _sweep_in_batches(
             session, _SUMMARY_SQL, {"cutoff": cutoff}
@@ -2747,6 +2760,14 @@ WHERE id = ANY(:ids) AND settled_at IS NOT NULL
 """
 
 
+async def _erase_second_hearings(session: AsyncSession, *, call_ids: Sequence[UUID]) -> None:
+    """What a second hearing made of these calls (D-1175). One still on its way finds no row when
+    it comes, so its words are dropped (`crm/call_hearing.take`)."""
+    await session.execute(
+        text("DELETE FROM recording_hearings WHERE call_id = ANY(:ids)"), {"ids": list(call_ids)}
+    )
+
+
 async def _erase_voice_calls(session: AsyncSession, *, call_ids: Sequence[UUID]) -> None:
     """`voice_calls.id` is the call's own `calls.id`, so the calls found are the rows."""
     if call_ids:
@@ -3252,6 +3273,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             handoff_briefs_erased = await _erase_handoff_briefs(session, call_ids=list(calls))
             await _erase_team_alert_reasons(session, call_ids=list(calls))
             await _erase_voice_calls(session, call_ids=list(calls))
+            await _erase_second_hearings(session, call_ids=list(calls))
             # Test cases saved from these calls hold the caller's lines (`teach/test_cases`),
             # a copy emptying the call does not reach. A test run that asked one of them
             # copied its lines into `scenarios` and `results`, so the run goes first, while
@@ -3940,6 +3962,7 @@ async def _erase_tenant_calls(
         counts["handoff_briefs_erased"] += await _erase_handoff_briefs(session, call_ids=call_ids)
         await _erase_team_alert_reasons(session, call_ids=call_ids)
         await _erase_voice_calls(session, call_ids=call_ids)
+        await _erase_second_hearings(session, call_ids=call_ids)
 
         counts["webhook_bodies_erased"] += await _erase_delivery_bodies(
             session,

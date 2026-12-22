@@ -821,6 +821,15 @@ server {
         limit_req zone=webhooks burst=200 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
+
+        # The words of an hour's recording. Nested, because `^~` on the parent stops nginx from
+        # trying any top-level regex location for this path; it takes the parent's error log.
+        location ~ ^/hooks/v1/plivo/heard/[^/]+/[^/]+$ {
+            limit_req zone=webhooks burst=200 nodelay;
+            client_max_body_size 8256k;
+            proxy_pass http://whyb_api;
+            include /etc/nginx/snippets/whyb-proxy.conf;
+        }
     }
 
     # Meta's WhatsApp payloads reach 3 MB (`core/middleware.ROUTE_BODY_LIMITS`).

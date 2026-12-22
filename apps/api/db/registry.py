@@ -22,6 +22,7 @@ from apps.api.copilot import note_models as copilot_note_models
 from apps.api.copilot import pin_models as copilot_pin_models
 from apps.api.copilot import plan_models as copilot_plan_models
 from apps.api.copilot import routine_models as copilot_routine_models
+from apps.api.crm import hearing_models as crm_hearing_models
 from apps.api.crm import models as crm_models
 from apps.api.db.base import Base
 from apps.api.first_run import models as first_run_models
@@ -68,6 +69,7 @@ __all__ = [
     "copilot_pin_models",
     "copilot_plan_models",
     "copilot_routine_models",
+    "crm_hearing_models",
     "crm_models",
     "first_run_models",
     "flags_models",
@@ -168,6 +170,8 @@ TENANT_TABLES = [
     # A test Pip prepared from a call, waiting for one person to check and save it (D-822,
     # migration b9e4c2d7a316).
     "call_test_case_drafts",
+    # A recorded call heard again for an operator (D-1175): its raw words.
+    "recording_hearings",
     # The guided questions' decisions and drafted answers (D-893, migration f2a6c8e1d5b9).
     "teach_questions",
     # A client's plan for calling new leads and the leads held for its release (D-716,

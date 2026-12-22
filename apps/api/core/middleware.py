@@ -130,6 +130,12 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         re.compile(r"/v1/admin/call-complaints/[^/]+/proof"),
         10 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
+    # `crm/hearing_hook_routes.MAX_HEARD_BYTES`: an hour of a call, with a time for every word.
+    (
+        "POST",
+        re.compile(r"/hooks/v1/plivo/heard/[^/]+/[^/]+"),
+        8 * 1024 * 1024 + _MULTIPART_ROOM,
+    ),
 )
 
 
