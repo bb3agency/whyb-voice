@@ -13,7 +13,7 @@
  * every chip of an active filter can be removed on its own.
  */
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import clsx from "clsx";
 
@@ -116,10 +116,10 @@ export function FilterToolbar({
                     type="button"
                     onClick={filter.onRemove}
                     aria-label={removeLabel(filter)}
-                    className="press inline-flex min-h-7 items-center gap-1 rounded-full border border-line bg-surface pl-2.5 pr-1.5 text-meta font-emphasis text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                    className="press inline-flex min-h-7 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-meta font-emphasis text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                   >
                     {filter.label}
-                    <X aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
+                    <X aria-hidden className="-mr-0.5 h-3.5 w-3.5 text-ink-faint" />
                   </button>
                 </li>
               ))}
@@ -165,24 +165,37 @@ export function SelectionBar({
   onClear,
   clearLabel = "Clear selection",
 }: SelectionBarProps) {
-  if (count === 0) return null;
+  const bar = useRef<HTMLDivElement>(null);
+  const shown = count > 0;
+  // A row reached with Tab scrolls to clear of the bar, not to underneath it.
+  useLayoutEffect(() => {
+    const page = shown ? bar.current?.closest("main") : null;
+    if (!page || !bar.current) return undefined;
+    page.style.scrollPaddingBottom = `${bar.current.offsetHeight + 8}px`;
+    return () => {
+      page.style.scrollPaddingBottom = "";
+    };
+  }, [shown]);
+  if (!shown) return null;
   const words = `${formatCount(count)} ${count === 1 ? noun : (nounPlural ?? `${noun}s`)} selected`;
   return (
     <div
+      ref={bar}
       role="region"
       aria-label={words}
-      className="sticky bottom-0 z-sticky flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-raised sm:rounded-card sm:border sm:pb-2"
+      className="sticky bottom-0 z-sticky flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-raised sm:rounded-card sm:border sm:pb-2"
     >
       <p role="status" className="mr-auto text-meta font-semibold tabular-nums text-ink">
         {words}
       </p>
-      <div className="contents max-sm:order-last max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:gap-2">{children}</div>
+      <div className="contents max-sm:order-last max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:gap-2 max-sm:[&>select]:min-w-0 max-sm:[&>select]:flex-1">{children}</div>
       <button
         type="button"
         onClick={onClear}
-        className="press button-words inline-flex min-h-8 items-center rounded-md px-2 text-meta font-medium text-ink-muted max-sm:-mr-2 hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className="press button-words inline-flex min-h-8 items-center rounded-md px-2 justify-center text-meta font-emphasis text-ink-muted hover:bg-ink/[0.05] max-sm:-mr-2 max-sm:w-8 max-sm:px-0 max-sm:touch:w-11 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
       >
-        {clearLabel}
+        <X aria-hidden className="h-4 w-4 sm:hidden" />
+        <span className="max-sm:sr-only">{clearLabel}</span>
       </button>
     </div>
   );

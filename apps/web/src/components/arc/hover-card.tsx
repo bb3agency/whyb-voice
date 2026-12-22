@@ -51,6 +51,8 @@ export function HoverCard({
   const canHover = useMediaQuery(CAN_HOVER);
   const [open, setOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  /** Where the pointer was when the row came under it; null once it has moved. */
+  const restingAt = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -68,7 +70,17 @@ export function HoverCard({
       <PopoverPrimitive.Anchor asChild>
         <span
           className="inline-flex min-w-0"
-          onPointerEnter={show}
+          // Only a pointer that moves on the row asks for its card. One left still while the page
+          // moved under it (a dialog closed, the list scrolled) also sends `pointerenter`.
+          onPointerEnter={(event) => {
+            restingAt.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerMove={(event) => {
+            const at = restingAt.current;
+            if (at === null || (at.x === event.clientX && at.y === event.clientY)) return;
+            restingAt.current = null;
+            show();
+          }}
           onPointerLeave={hide}
           onFocus={show}
           onBlur={hide}
@@ -87,7 +99,7 @@ export function HoverCard({
           onCloseAutoFocus={(event) => event.preventDefault()}
           onPointerEnter={() => window.clearTimeout(timer.current)}
           onPointerLeave={hide}
-          className={clsx(FLOATING_PANEL, "w-72 max-w-[calc(100vw-1rem)] p-3 text-[13px] text-ink", className)}
+          className={clsx(FLOATING_PANEL, "w-72 max-w-[calc(100vw-1rem)] p-3 text-meta text-ink", className)}
         >
           {children}
         </PopoverPrimitive.Content>

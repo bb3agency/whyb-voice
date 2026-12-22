@@ -277,6 +277,13 @@ describe("AnnouncementBar", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("draws a dot only for a tone that means something", () => {
+    const { container, rerender } = render(<AnnouncementBar title="Offices close at 6." />);
+    expect(container.querySelector("[aria-hidden]")).toBeNull();
+    rerender(<AnnouncementBar tone="warn" title="Calls may connect slowly." />);
+    expect(container.querySelector("[aria-hidden]")).not.toBeNull();
+  });
+
   it("has no close button when it cannot be dismissed", () => {
     render(<AnnouncementBar tone="critical" title="Outbound calling is paused." />);
     expect(screen.queryByRole("button")).toBeNull();
@@ -341,6 +348,20 @@ describe("ButtonGroup and SplitButton", () => {
 });
 
 describe("FilterToolbar and SelectionBar", () => {
+  it("keeps a row reached with Tab clear of the bar while rows are chosen", () => {
+    const bar = (count: number) => (
+      <main>
+        <SelectionBar count={count} noun="lead" onClear={() => undefined}>
+          <button type="button">Move</button>
+        </SelectionBar>
+      </main>
+    );
+    const { rerender } = render(bar(2));
+    expect(screen.getByRole("main").style.scrollPaddingBottom).not.toBe("");
+    rerender(bar(0));
+    expect(screen.getByRole("main").style.scrollPaddingBottom).toBe("");
+  });
+
   it("counts the rows, removes one filter, and offers clear-all only for two or more", () => {
     const removeHot = vi.fn();
     const clear = vi.fn();
@@ -448,7 +469,13 @@ describe("HoverCard and PageHeader", () => {
       </HoverCard>,
     );
     const link = screen.getByRole("link", { name: "Priya" });
-    fireEvent.pointerEnter(link.parentElement as Element);
+    const row = link.parentElement as Element;
+    // A row that slid under a still pointer: the browser sends both events at one place.
+    fireEvent.pointerEnter(row, { clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(row, { clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(600));
+    expect(screen.queryByText("Hot lead")).toBeNull();
+    fireEvent.pointerMove(row, { clientX: 14, clientY: 10 });
     act(() => vi.advanceTimersByTime(600));
     vi.useRealTimers();
     expect(await screen.findByText("Hot lead")).toBeTruthy();

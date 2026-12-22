@@ -5,7 +5,8 @@
  * announcement, a trial running out, planned maintenance.
  *
  * Adapted from uiarc's `announcement-bar` (MIT, see ./LICENSE) into the D-771 site strip:
- * white under a hairline, ink text, a tone dot, no tinted band and no marquee. It is
+ * white under a hairline, ink text, a dot for a tone that means something, no tinted band and no
+ * marquee. It is
  * presentational — the caller owns where the message comes from and how a dismissal is
  * remembered (the trial strip keeps a per-day browser key; a platform announcement records
  * the dismissal on the server and passes its `useActionFeedback` status here).
@@ -20,14 +21,15 @@ import clsx from "clsx";
 
 import { TEXT_ACTION } from "@/components/console/section";
 import { NOTICE_DOT } from "@/components/console/statusPill";
-import { SHELL_RAIL_CLASS } from "@/components/ui";
+import { SITE_STRIP } from "@/components/ui";
 
 import type { FeedbackStatus } from "./feedback";
 
 export type AnnouncementTone = "info" | "success" | "warn" | "critical";
 
-const TONE_DOT: Record<AnnouncementTone, string> = {
-  info: NOTICE_DOT.neutral,
+/** None for plain news: a grey dot says nothing. */
+const TONE_DOT: Record<AnnouncementTone, string | null> = {
+  info: null,
   success: NOTICE_DOT.ok,
   warn: NOTICE_DOT.warn,
   critical: NOTICE_DOT.stop,
@@ -114,49 +116,49 @@ export function AnnouncementBar({
       role={role}
       aria-label={role === "region" ? label : undefined}
       data-tone={tone}
-      className="border-b border-line bg-surface px-4 text-ink lg:px-8"
+      className={clsx(SITE_STRIP, "max-sm:flex-wrap")}
     >
-      <div className={clsx(SHELL_RAIL_CLASS, "flex items-start gap-x-3 py-1 text-sm max-sm:flex-wrap sm:items-center")}>
-        <span aria-hidden className={clsx("h-2 w-2 shrink-0 rounded-full max-sm:mt-2.5", TONE_DOT[tone])} />
-        <div className="min-w-0 flex-1 py-1">
-          <p ref={text} className={clsx("break-words", !expanded && "max-sm:line-clamp-2")}>
-            <span className="font-semibold">{title}</span>
-            {detail ? <span className="hidden sm:inline"> {detail}</span> : null}
-          </p>
-          {clipped || expanded ? (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((open) => !open)}
-              className={clsx(TEXT_ACTION, "touch:min-h-11 sm:hidden")}
-            >
-              {expanded ? "Less" : "More"}
-            </button>
-          ) : null}
-        </div>
-        {action ? (
-          <Link href={action.href} className={clsx(TEXT_ACTION, "shrink-0 whitespace-normal max-sm:order-last max-sm:ml-3 sm:max-w-[40%]")}>
-            {/* Cut to two lines like the headline, and opened by the same "More": a long
-                link label used to stay cut with no way to read it. */}
-            <span ref={link} className={clsx("break-words", !expanded && "line-clamp-2")}>
-              {action.label}
-            </span>
-          </Link>
-        ) : null}
-        {onDismiss ? (
+      {TONE_DOT[tone] ? (
+        <span aria-hidden className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])} />
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <p ref={text} className={clsx("break-words", !expanded && "max-sm:line-clamp-2")}>
+          <span className="font-semibold">{title}</span>
+          {detail ? <span className="hidden sm:inline"> {detail}</span> : null}
+        </p>
+        {clipped || expanded ? (
           <button
             type="button"
-            aria-label={dismissLabel}
-            aria-busy={busy || undefined}
-            onClick={() => {
-              if (!busy) onDismiss();
-            }}
-            className="press -mr-2 flex h-8 w-8 max-sm:-mt-0.5 max-sm:touch:-mt-2 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((open) => !open)}
+            className={clsx(TEXT_ACTION, "-mb-1.5 sm:hidden")}
           >
-            <X aria-hidden className={clsx("h-4 w-4", busy && "opacity-40")} />
+            {expanded ? "Less" : "More"}
           </button>
         ) : null}
       </div>
+      {action ? (
+        <Link href={action.href} className={clsx(TEXT_ACTION, "-my-1.5 shrink-0 whitespace-normal text-sm max-sm:order-last sm:mx-2 sm:max-w-[40%] touch:-my-3")}>
+          {/* Cut to two lines like the headline, and opened by the same "More": a long
+              link label used to stay cut with no way to read it. */}
+          <span ref={link} className={clsx("break-words", !expanded && "line-clamp-2")}>
+            {action.label}
+          </span>
+        </Link>
+      ) : null}
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label={dismissLabel}
+          aria-busy={busy || undefined}
+          onClick={() => {
+            if (!busy) onDismiss();
+          }}
+          className="press -my-1.5 -mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:h-11 touch:w-11"
+        >
+          <X aria-hidden className={clsx("h-4 w-4", busy && "opacity-40")} />
+        </button>
+      ) : null}
     </div>
   );
 }
