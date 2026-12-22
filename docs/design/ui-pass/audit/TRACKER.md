@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2881 faults: 65 A (broken or unreadable), 784 B (clearly wrong), 2032 C (polish).** 28 of 21 areas are in.
+**2973 faults: 66 A (broken or unreadable), 805 B (clearly wrong), 2102 C (polish).** 29 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -34,6 +34,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [33-after-save-calls-leads](33-after-save-calls-leads.md) | After a save: Calls and Leads | 3 | 18 | 48 |
 | [35-after-save-integrations-billing](35-after-save-integrations-billing.md) | Integrations | 0 | 12 | 14 |
 | [36-after-save-admin-money](36-after-save-admin-money.md) | 36 After a save: admin main and admin money (second round) | 4 | 29 | 33 |
+| [37-after-save-admin-client](37-after-save-admin-client.md) | Admin client pages and operator tools, after a save (key 37) | 1 | 21 | 70 |
 | [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
 | # | Severity | Where | What is wrong | Status |
@@ -101,6 +102,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 36-2 | A | /admin/announcements, New or Change, a field is wrong / 1440, 375 | Pressing Save does nothing you can see: | open |
 | 36-3 | A | T/credits, Refund, accepted / 375 | The form empties and the receipt starts at y=804 of 812. | open |
 | 36-47 | A | /admin when the server asks for two-step verification (rare) / 1440, 1 | A bare page and a dead end: | open |
+| 37-1 | A | Agent page, Script: typed words, then a link in the page's own row (Nu | A script that has been typed but not saved is thrown away without a word. | open |
 | 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | fixed c7fa5d0 |
 | 39-2 | A | /credits, /invoice, /spend, /usage, /setup, /setup/existing-number, /v | An old address opens an empty cream page in the old look with the wrong title ('Agents', 'Dashboard', 'Operations'), then the whole frame turns white  | fixed c7fa5d0 |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | fixed 9973f1a |
@@ -864,6 +866,27 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 36-49 | B | /admin/new-numbers, Give up the old number, done / 1440, 375 | A number is given up for good and the dialog closes without one word. | open |
 | 36-53 | B | /admin/payments, Contest / 1440, 375 | Pressing Contest opens the form but focus is lost (the button is replaced), and it is lost again when the contest is sent. | open |
 | 36-55 | B | /admin/balances, a service's drawer, Escape after typing a figure / 14 | The drawer closes at once and the typed figure is gone, no question. | open |
+| 37-2 | B | ops/dnc, Suppress numbers sent, 375. Seen | The result cannot be seen. | open |
+| 37-3 | B | Every form that empties, or leaves the page, after a save: DNC suppres | The keyboard position is lost: | open |
+| 37-4 | B | People: remove access, wrong address, send the link again, waiting. Me | Focus is lost one step earlier than above: | open |
+| 37-5 | B | People, change a role, waiting, all widths. Seen | Choosing "Owner" for Kiran snaps the list back to "Staff" for as long as the save takes (1.5 s here), with no spinner or word. | open |
+| 37-6 | B | People, change a role refused (409), 375. Seen | The refusal is drawn under the row that was changed; if the row is not on screen (here the page was at the top) nothing visible happens at all. | open |
+| 37-7 | B | Lifecycle, suspend then reactivate, all widths. Seen | The reason typed for the suspension stays in the hidden box: | open |
+| 37-8 | B | Lifecycle, after suspend or reactivate, all widths. Seen | The green tick is drawn on the button for the opposite act: | open |
+| 37-9 | B | Closure, erasure finished, all widths. Seen | With "Data erased on 22 Dec, 07:30 pm" on the same page, the top still says "Closed · 30 days to undo", "Records are erased on 21 Jan, 06:30 pm", "Tim | open |
+| 37-10 | B | KYC, "Require DigiLocker", turned on or off, all widths. Seen | The green tick says the opposite of what happened. | open |
+| 37-11 | B | KYC, Approve and Reject, all widths. Seen | The decision is never confirmed. | open |
+| 37-12 | B | Numbers, Add a number: give one we hold, and buy one, all widths. Seen | The money action ends in silence. | open |
+| 37-13 | B | Numbers, Take it back and Give it up for good, all widths. Seen | Nothing says it is done. | open |
+| 37-14 | B | Numbers, Answered by, waiting, all widths. Seen | You choose Asha and the list snaps back to "Nobody: | open |
+| 37-15 | B | DND scrub, recorded, all widths. Seen | Two results that need opposite actions look the same at the button. | open |
+| 37-16 | B | Business details, saved, all widths. Seen | The save contradicts itself: | open |
+| 37-17 | B | Knowledge awaiting approval, Approve or Reject, all widths. Seen | The decision ends in silence. | open |
+| 37-18 | B | Agent page, Live, Publish done, 375 and 1440. Seen | The big tick is followed by our own long id: | open |
+| 37-19 | B | Agent page, Script, Save as new version done, all widths. Seen | Saving looks like losing the work: | open |
+| 37-20 | B | Language model, saved, all widths. Seen | Three lines disagree: | open |
+| 37-21 | B | Lead details, Replace on 1 campaign, done, all widths. Seen | After a red, not-to-be-undone replace, the dialog closes and the fold it was started from snaps shut. | open |
+| 37-22 | B | Do-not-call, search the full list, number found. Seen | Dead end: | open |
 | 39-3 | B | Every dialog that opens with focus on its panel: campaign Delete draft | Shift+Tab as the first key leaves the dialog and lands on the page behind it. | fixed c7fa5d0 |
 | 39-4 | B | Add credit drawer (from Add credit and from Try again), 1440 | Tab goes amount, method, 'Details', then out of the drawer to nothing, on every round. | fixed c7fa5d0 |
 | 39-5 | B | T/numbers, 'Add a number' drawer, 1440 | After 8 Tabs focus leaves the drawer. | fixed c7fa5d0 |
@@ -2869,6 +2892,76 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 36-64 | C | Confirm it is still you, wrong code / 1440, 375 | "That code is not right" stands under the two buttons, not under the red boxes it is about. | open |
 | 36-65 | C | Confirm it is still you, checking the code / 1440, 375 | Two pictures in one button, spinner and key, and still "Confirm": | open |
 | 36-66 | C | /admin, renaming a pinned chart, saved / 375 | "Saved" is set beside the name and squeezes it to two lines, so the card's head jumps and jumps back. | open |
+| 37-23 | C | ops/dnc, Suppress numbers sent, all widths. Seen | The drawer stays open on an empty form with a dead button and no "Done"; after it is closed the page says nothing about what was just done. | open |
+| 37-24 | C | ops/dnc, Suppress result, screen reader. Measured | The three figures are never read out: | open |
+| 37-25 | C | People, remove access done, all widths. Seen | The drawer is left almost empty: | open |
+| 37-26 | C | People, remove access done. Seen | "25 leads are still assigned to them. | open |
+| 37-27 | C | People, remove access closed. Measured | After closing, focus is on nothing: | open |
+| 37-28 | C | People, send the link again, all widths. Seen | The answer is 34 words and five lines on a phone: | open |
+| 37-29 | C | People, wrong address sent, all widths. Seen | The same five lines are said twice, in the drawer and under the row behind it, and both "Send the link again" and "Send to the corrected address" spin | open |
+| 37-30 | C | People, wrong address sent. Seen | The typed address and reason stay with a live green button, so a second press sends a third link and kills the one just sent. | open |
+| 37-31 | C | People, invite sent, all widths. Seen | "The invitation is queued for delivery and the link is good for 72 hours. | open |
+| 37-32 | C | People, buttons after success. Seen | The tick says only "Done" on "Send the invitation", "Send the link again" and "Send to the corrected address"; other buttons here say what was done (" | open |
+| 37-33 | C | People, role changed, toast. Seen | "Kiran Kumar is now owner": | open |
+| 37-34 | C | Lifecycle, after a move, all widths. Seen | The result stands in a panel of its own under an unrelated sentence, 100 to 150px below the button and at 375 half under the edge of the screen. | open |
+| 37-35 | C | Lifecycle, closure (reopen, erase), result. Measured | Nothing is announced to a screen reader: | open |
+| 37-36 | C | Closure, account just closed. Seen | No word that it worked: | open |
+| 37-37 | C | Closure, erasure just started. Seen | Same: | open |
+| 37-38 | C | Closure, erasure finished. Seen | Counts have no comma ("1284", "1102"), and "stripped", "anonymised", "destroyed" are three words for one thing. | open |
+| 37-39 | C | Closure, erase refused (409), 375. Seen | "Another erasure is running for this client. | open |
+| 37-40 | C | Lifecycle, refused (403), 375. Seen | The reason ("Not allowed. | open |
+| 37-41 | C | Closure, reopened, 375 and 1440. Seen | "Active again. | open |
+| 37-42 | C | ops/dnc, released. Seen and code | The green note "Released +91 90000 00070…" never goes away, also not when the same number is suppressed again; released from a lower row on a phone, i | open |
+| 37-43 | C | Numbers, Answered by, saved. Seen | After the save the row says it three times: | open |
+| 37-44 | C | Numbers, Link and route, saved. Seen | The tick ("Linked") and the result ("Recorded. | open |
+| 37-45 | C | Numbers, Give it up anyway, waiting. Seen | On the second, knowing press the warning "Callers would reach nobody" and the word "anyway" vanish while it waits: | open |
+| 37-46 | C | Numbers, buy refused because documents are not accepted. Seen | "Its documents are not accepted yet" has the right button ("Open its documents"), but the green main button turns into "Try again", which will be refu | open |
+| 37-47 | C | Numbers, Calls at once, limit saved. Seen | The form closes and the figure changes from 5 to 8 with no tick or word; "Saved" is never seen; focus falls to the page body instead of "Change". | open |
+| 37-48 | C | Numbers, Decline the request, sent. Measured | Focus falls to the page body: | open |
+| 37-49 | C | KYC, Record verification, saved. Seen | The receipt is 27 words, two of them ours: | open |
+| 37-50 | C | KYC, Require DigiLocker, turned off again. Seen | The old reason ("The name on the PAN is unclear") is still in the box, ready to be sent again by one press. | open |
+| 37-51 | C | KYC, Approve or Reject, waiting, all widths. Seen | A new line "Waiting for the approval to save." appears under the buttons and pushes the rest of the card down about 30px, then goes again. | open |
+| 37-52 | C | Feature flags, saved, all widths. Seen | The save works and says so in one line ("Changed from on to off. | open |
+| 37-53 | C | Feature flags, refused (403), 375. Seen | The refusal "Only a platform owner may change flags." is below the screen; all that shows is "Try again", which cannot help. | open |
+| 37-54 | C | DND scrub, recorded, all widths. Seen | The form keeps everything after success, the typed confirmation included, so one more press files again (the hint says a repeat files nothing new). | open |
+| 37-55 | C | DND scrub result, words. Seen | "1 were readable but are not pending on this campaign"; then "That is ordinary; it is shown so the totals add up." | open |
+| 37-56 | C | DND scrub result, screen reader. Measured | Only "Recorded" is announced; the four figures and the "does NOT open the gate" warning are not. | open |
+| 37-57 | C | Maintenance, Schedule and Change window, saved, all widths. Seen | The toast says "Window scheduled" (or "Window changed") right above the page's own bold line "Nothing has changed yet." | open |
+| 37-58 | C | Maintenance, scheduled. Seen | Nothing says whether clients have been emailed or when they will be, though the drawer just promised an email hours ahead and the window carries `anno | open |
+| 37-59 | C | Maintenance, Schedule, Call it off, End now, saved. Measured | Focus falls to the page body: | open |
+| 37-60 | C | Maintenance drawer, time box, 375. Seen | The time is cut: | open |
+| 37-61 | C | Healer, status page post and removal. Seen | Posting to the public page and taking it down give the same toast, "Status page updated", and there is no link to look at the page. | open |
+| 37-62 | C | Healer, Mark as handled. Seen | The toast "Marked as handled" does not say which problem, or that a held line was given back and a campaign resumed (the dialog said it would). | open |
+| 37-63 | C | Alerts, Copy recording again, answered, all widths. Seen | After a final answer ("The copy is queued…", "already in our store", "This call's data was erased, so there is nothing to copy.") the same live "Copy  | open |
+| 37-64 | C | Alerts drawer, a recording alarm. Seen | The three calls are printed twice: | open |
+| 37-65 | C | DNC list at 500 numbers, search. Seen | A full number that is not among the newest 500 needs a second press on "Search every suppression" to get the answer that matters; Enter does nothing. | open |
+| 37-66 | C | Business details, saved, all widths. Seen | The button's tick says "Done", not "Saved"; while it waits the button still reads "Save changes" with a spinner, where the other pages say "Saving…". | open |
+| 37-67 | C | Business details, notices address changed, saved. Seen | The receipt is long (up to 38 words) and its last line is bold but smaller than the rest. | open |
+| 37-68 | C | Business details, business type changed, saved. Seen | The new question ("Use them on these too?", three tick rows, a button and a link) sits inside the green "it worked" box, so work still to do looks fin | open |
+| 37-69 | C | Knowledge awaiting approval, deciding, waiting, all widths. Seen | "Waiting for the other decision to save." appears on every other row, and on the same row beside a pressed "Cancel reject". | open |
+| 37-70 | C | Business type banner, Confirm, saved. Seen | The whole amber banner is swapped for one plain grey sentence with no tick. | open |
+| 37-71 | C | Business type banner, Suggest again, all widths. Seen | The button disappears the moment it works, so its "Asked" is never seen; if no answer comes within a minute it returns with the old words and nothing  | open |
+| 37-72 | C | Business examples, Write again at our cost, sent, all widths. Seen | One press gives two ticks: | open |
+| 37-73 | C | Business examples, who decides (Yes, No, AI decides), waiting. Seen | The list snaps back to "AI decides" for the whole wait and there is no spinner or word; after success there is no tick either. | open |
+| 37-74 | C | Agent page, Live, Apply or Undo done, all widths. Seen | The most important moment (callers hear new words) is a small grey line without a tick, and is not read out. | open |
+| 37-75 | C | Agent page, Live, Apply refused (409), 375. Seen | The refusal opens above and pushes the button down 72px (443 to 515). | open |
+| 37-76 | C | Agent page, A/B test, Promote or Stop done, all widths. Seen | "Promoted variant B as v5. | open |
+| 37-77 | C | Agent page, voice tuning and reply length, saved. Seen | Said twice ("Saved" on the button and "Saved. | open |
+| 37-78 | C | Agent page, Longest call, saved. Seen | The answer is in bare seconds ("Saved — 225s per call") though the line beside the box can already say minutes; and it stands a full panel away from " | open |
+| 37-79 | C | Agent page, Voice, saved, all widths. Seen | The toast says only "Voice saved", not which voice; on a phone it stands over the top bar, far from the list; the button and Cancel are gone, so focus | open |
+| 37-80 | C | Agent page, Give callers time, Turn on, saved. Seen | The button pressed says "Done", then "Turn on" again beside a toast that says it is on, until the page is read again. | open |
+| 37-81 | C | Call handling, any row saved, all widths. Seen | Every one of the seven rows gives the same toast, "Call settings saved", whichever was changed. | open |
+| 37-82 | C | Call handling, a row refused (403), 375. Seen | The refusal opens above the fields and pushes the save button down 52px (589 to 641); the button offers "Try again" for a permission that will be refu | open |
+| 37-83 | C | Language model, an old choice cleared (one model for every agent), all | The sentence and the button vanish; nothing says it was cleared; focus falls to the page body. | open |
+| 37-84 | C | Agents, Move them, done, all widths. Seen | The dialog closes and the words on each line change ("Would move" to "Moved"), but nothing sums it up, and an agent that could not move looks as calm  | open |
+| 37-85 | C | Lead details, Save names, done, all widths. Seen | No sign that it worked: | open |
+| 37-86 | C | Lead details, suggestion accepted or dismissed, one or all. Seen and c | No tick, toast or line; the row just goes. | open |
+| 37-87 | C | Lead details, Accept, waiting, 375. Seen | "Accept" turns into "Accepting…" and grows from 70 to 92px, so the words beside it break again and the list below moves. | open |
+| 37-88 | C | Do-not-call, search the full list, number found, all widths. Seen | The headline still says "Not among the 500 most recently added." in bold, and the answer that counts, "Suppressed for every client since 13 Oct", is s | open |
+| 37-89 | C | Do-not-call, search the full list, answered. Measured | The answer is not read out, and focus falls to the page body because the button that asked is removed. | open |
+| 37-90 | C | Healer, Check again, sent. Seen | "Checking again on the next minute's run" is our own way of speaking, and does not say which problem. | open |
+| 37-91 | C | Healer, Post on the status page, sent, all widths. Seen | The page the public reads has changed, and the only sign is "Posted" for 2 s in pale grey. | open |
+| 37-92 | C | Numbers, Add a number drawer, Tab key, all widths. Measured | Tab from "Which number" leaves the drawer for the page once before it comes back to Close. | open |
 | 39-26 | C | About 147 routes walked: the Wide / Mobile switch (62 pages), every sc | Tab draws the browser's own hard black line, tight against the letters, where the next control has our green ring. | open |
 | 39-27 | C | Kit and pages, focus rings | Eight ring recipes in use: | open |
 | 39-28 | C | 128 places: every table or strip that could scroll | Tab stops on an empty frame even when nothing scrolls. | fixed c7fa5d0 |
