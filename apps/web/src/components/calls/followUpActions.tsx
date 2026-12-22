@@ -51,6 +51,7 @@ import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import { minuteOfDayWords } from "@/lib/clock";
 import {
   SWIPE_LEAD_STATUS,
@@ -158,7 +159,11 @@ function slotOf(at: string, today: ISODate): { day: ISODate; minutes: number } {
  * of controls, side by side from `sm`. Shared by "Call back later" and the Call-backs
  * screen's Move, so both offer the same times. `from` is the booked time being moved.
  */
-export function useCallbackWhen(from?: string, hint?: string): { fields: ReactNode; check: () => string | null } {
+export function useCallbackWhen(
+  from?: string,
+  /** One line over each box, or neither: a line over only one leaves the boxes at two heights. */
+  hint?: { day: string; time: string },
+): { fields: ReactNode; check: () => string | null } {
   const today = todayIST();
   const [initial] = useState(() => (from ? slotOf(from, today) : defaultCallbackSlot(today)));
   const [day, setDay] = useState<ISODate | null>(initial.day);
@@ -181,9 +186,9 @@ export function useCallbackWhen(from?: string, hint?: string): { fields: ReactNo
         min={today}
         max={addDays(today, MAX_DAYS_AHEAD)}
         error={dayError}
-        hint={hint}
+        hint={hint?.day}
       />
-      <Field label="Time (India time)">
+      <Field label="Time (India time)" hint={hint?.time}>
         {(control) => (
           <select
             {...control}
@@ -679,7 +684,7 @@ function WhatsAppDialog({
     body = (
       <NoticeBox tone="neutral" role="status">
         <p>No approved WhatsApp messages yet.</p>
-        <Link href={href(`/c/${session.orgSlug}/integrations`)} className={`${PRIMARY_BUTTON_SM} mt-2`}>
+        <Link href={href(`/c/${session.orgSlug}/integrations#${WHATSAPP_ANCHOR}`)} className={`${PRIMARY_BUTTON_SM} mt-2`}>
           Add a message
         </Link>
       </NoticeBox>

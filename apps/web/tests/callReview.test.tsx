@@ -183,7 +183,7 @@ describe("the verdict", () => {
   it("states the server's refusal as a sentence, not a dead button", async () => {
     await renderClientPage(page, routes(detail()));
     expect(await screen.findByText("A call back is already booked.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /call back now/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Call back" })).toBeNull();
   });
 
   it("shows the summary in English while the conversation opens as spoken", async () => {

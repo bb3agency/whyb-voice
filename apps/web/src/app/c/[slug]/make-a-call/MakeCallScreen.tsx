@@ -91,7 +91,7 @@ export function MakeCallScreen({
   const copy = useBusinessCopy(session);
   const make = useMakeCall(session);
   const feedback = useActionFeedback(make, { errorDisplay: "inline" });
-  const when = useCallbackWhen(undefined, `${windowWords()} India time, within 30 days.`);
+  const when = useCallbackWhen(undefined, { day: "Within 30 days", time: windowWords() });
 
   const dialers = agents.data?.filter(canDialOut) ?? [];
   const [chosenAgent, setChosenAgent] = useState(agentId ?? "");
@@ -376,7 +376,7 @@ export function MakeCallScreen({
                         onValueChange={(value) => setMode(value === "later" ? "later" : "now")}
                       />
                       {mode === "later" ? (
-                        when.fields
+                        <div className="pt-2">{when.fields}</div>
                       ) : null}
                     </div>
 

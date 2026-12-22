@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
@@ -142,6 +142,12 @@ function routes(call: unknown, over: Record<string, unknown> = {}) {
 }
 
 const RAW_PATH = "/v1/calls/c1/transcript/raw";
+
+/** The header's Call back: a link to Make a call, or a greyed button for someone who may not. */
+const callBackControls = () => [
+  ...screen.queryAllByRole("link", { name: "Call back" }),
+  ...screen.queryAllByRole("button", { name: "Call back" }),
+];
 
 describe("the call detail screen", () => {
   it("renders the redacted transcript, and never asks for the raw one on its own", async () => {
@@ -297,6 +303,23 @@ describe("the call detail screen", () => {
     // The transcript did NOT blank out, and it did not silently upgrade either.
     expect(container.textContent).toContain("My number is [redacted].");
     expect(container.textContent).toContain("Personal details are hidden here.");
+  });
+
+  it("keeps saying Show when the full transcript was refused", async () => {
+    await renderClientPage(page, routes(detail(), { [RAW_PATH]: problem(403, { title: "Forbidden" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: /show full transcript/i }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: /hide full transcript/i })).toBeNull();
+  });
+
+  it("offers no full transcript of a call nobody spoke on", async () => {
+    const { container } = await renderClientPage(
+      page,
+      routes(detail({ status: "no_answer", summary: null, transcript: [] })),
+    );
+    await screen.findAllByText(/nobody spoke/i);
+    expect(screen.queryByRole("button", { name: /full transcript/i })).toBeNull();
+    expect(container.textContent).not.toContain("Personal details are hidden here.");
   });
 
   it("says the full transcript includes personal details, once it is open", async () => {
@@ -598,9 +621,7 @@ describe("the follow-up action when the eligibility read did not answer", () => 
       "We can’t tell yet if they can be called back.",
     );
     // And the action is not offered on a check that never landed.
-    expect(
-      screen.queryByRole("button", { name: /call back now/i }),
-    ).toBeNull();
+    expect(callBackControls()).toHaveLength(0);
   });
 
   it("states the server's reason in place of the action when it answered no", async () => {
@@ -609,7 +630,7 @@ describe("the follow-up action when the eligibility read did not answer", () => 
 
     expect(await screen.findByText("This call was answered.")).toBeTruthy();
     // A refusal by eligibility is a sentence, not a dead button under it.
-    expect(screen.queryByRole("button", { name: /call back now/i })).toBeNull();
+    expect(callBackControls()).toHaveLength(0);
     expect(container.textContent).not.toContain(
       "We can’t tell yet if they can be called back.",
     );
@@ -627,6 +648,22 @@ describe("a call in progress", () => {
       routes(detail({ status: "in_progress", summary: null, outcome_tag: null, transcript: [] })),
     );
     expect(await screen.findByRole("heading", { name: /^Live call/ })).toBeTruthy();
+  });
+
+  it("offers no call back while they are still on the line", async () => {
+    const eligible = { "/v1/calls/c1/callback": { eligible: true, reason: null, rule: null } };
+    const { container, unmount } = await renderClientPage(
+      page,
+      routes(detail({ status: "in_progress", summary: null, outcome_tag: null, transcript: [] }), eligible),
+    );
+    await screen.findByRole("heading", { name: /^Live call/ });
+    expect(callBackControls()).toHaveLength(0);
+    expect(container.textContent).not.toContain("picks up where this call stopped");
+    unmount();
+
+    // The premise: the same call, once it has ended, does offer it.
+    await renderClientPage(page, routes(detail(), eligible));
+    await waitFor(() => expect(callBackControls()).toHaveLength(1));
   });
 
   it("shows no live panel for a call that has ended", async () => {

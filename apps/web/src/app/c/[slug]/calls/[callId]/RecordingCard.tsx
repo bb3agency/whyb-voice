@@ -132,7 +132,10 @@ export function RecordingCard({
             recording.mutate();
           }}>
           <AudioLines aria-hidden className="h-4 w-4" />
-          Listen to this call
+          {/* The whole name for a screen reader; the short one leaves room beside it on a phone. */}
+          <span>
+            Listen <span className="max-sm:sr-only">to this call</span>
+          </span>
         </ActionButton>
       </div>
     </div>
