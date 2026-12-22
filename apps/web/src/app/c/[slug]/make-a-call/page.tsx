@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 import { Panel } from "@/components/console/panel";
-import { RestrictionNote, Skeleton } from "@/components/ui";
+import { RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -15,14 +16,17 @@ import { MakeCallScreen } from "./MakeCallScreen";
  * pre-fill it (`lib/api/oneCall.makeCallHref`). Placing a call is `leads:dispatch`.
  */
 export default function MakeCallPage() {
-  const { session } = useClientRealm();
+  const { session, href } = useClientRealm();
   const me = useMe(session);
   const params = useSearchParams();
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:dispatch");
   if (refused) {
     return (
-      <Panel>
+      <Panel className="space-y-3">
         <RestrictionNote reason="Only an account owner can place calls. Ask them to make this call." />
+        <Link href={href(`/c/${session.orgSlug}/calls`)} className={SECONDARY_BUTTON}>
+          Back to Call logs
+        </Link>
       </Panel>
     );
   }

@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, PhoneForwarded } from "lucide-react";
 
 import { LiveDot } from "@/components/console/liveCalls";
 import { Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
-import { SECONDARY_BUTTON } from "@/components/ui";
+import { SECONDARY_BUTTON, formatPhone } from "@/components/ui";
 import { useLiveCalls } from "@/lib/api/liveCalls";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
@@ -21,7 +21,7 @@ const UNDER_WAY = new Set(["queued", "ringing", "in_progress"]);
 const WORDS: Record<string, string> = {
   queued: "Dialling",
   ringing: "Ringing",
-  in_progress: "On the call",
+  in_progress: "On the line",
   completed: "Call ended",
   no_answer: "No answer",
   busy: "Busy",
@@ -39,14 +39,51 @@ const ENDED: Record<string, ResultFamily> = {
 };
 
 const STEPS = [
+  { key: "dialling", label: "Dialling" },
   { key: "ringing", label: "Ringing" },
   { key: "talking", label: "Talking" },
   { key: "ended", label: "Ended" },
 ] as const;
 
 function stepOf(status: string, ended: boolean): number {
-  if (ended) return 2;
-  return status === "in_progress" ? 1 : 0;
+  if (ended) return 3;
+  return status === "in_progress" ? 2 : status === "ringing" ? 1 : 0;
+}
+
+/** Who a call is to, as the result says it back. */
+export type Person = { name: string | null; phone: string | null };
+
+/** "Anjali Reddy, +91 90000 00010", or either half alone. */
+export function personWords({ name, phone }: Person): string {
+  return [name, phone ? formatPhone(phone) : null].filter(Boolean).join(", ");
+}
+
+/** One thing the form asked, as the result says it back. */
+export type Asked = { term: string; value: string };
+
+export function AskedRows({ asked, className = "" }: { asked: Asked[]; className?: string }) {
+  if (asked.length === 0) return null;
+  return (
+    <dl className={`divide-y divide-line border-y border-line ${className}`}>
+      {asked.map(({ term, value }) => (
+        <div key={term} className="grid grid-cols-1 gap-x-4 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <dt className="text-meta text-ink-muted">{term}</dt>
+          <dd className="text-body text-ink [overflow-wrap:anywhere]">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The result takes the form's place, often far above the button just pressed: bring it into
+ *  view and put the keyboard on it. */
+export function useArrival<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: "nearest" });
+    ref.current?.focus({ preventScroll: true });
+  }, []);
+  return ref;
 }
 
 /**
@@ -56,10 +93,16 @@ function stepOf(status: string, ended: boolean): number {
  */
 export function CallStatusCard({
   callId,
+  person,
+  asked,
   followUpNumber,
   onAnother,
 }: {
   callId: string;
+  /** Who it is to, to check a number just typed against. */
+  person: Person;
+  /** What was asked for, so the wait shows what the agent will say. */
+  asked: Asked[];
   /** Set when the call follows up an earlier one: which follow-up it is. */
   followUpNumber?: number | null;
   onAnother: () => void;
@@ -85,13 +128,24 @@ export function CallStatusCard({
   const words = wordsFor(WORDS, status);
   const family = lookup(ENDED, status) ?? "other";
 
+  const heading = useArrival<HTMLHeadingElement>();
+  const who = personWords(person);
+
   return (
     <section aria-labelledby="call-status-heading">
-      <Panel>
+      <Panel className="min-h-(--held)">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="call-status-heading" className="text-heading text-ink">
-            {followUpNumber ? `Call-back #${followUpNumber}` : "This call"}
-          </h2>
+          <div className="min-w-0">
+            <h2
+              ref={heading}
+              id="call-status-heading"
+              tabIndex={-1}
+              className="scroll-mt-4 rounded-sm text-heading text-ink outline-none [overflow-wrap:anywhere]"
+            >
+              {who ? `${done ? "Called" : "Calling"} ${who}` : "This call"}
+            </h2>
+            {followUpNumber ? <p className="text-meta text-ink-muted">Call-back #{followUpNumber}</p> : null}
+          </div>
           <p aria-live="polite" className="flex items-center gap-2 text-heading font-semibold text-ink">
             {done ? (
               <ResultChip family={family}>{words}</ResultChip>
@@ -103,9 +157,11 @@ export function CallStatusCard({
             )}
           </p>
         </div>
-        <ol className="mt-4 grid grid-cols-3 gap-2" aria-label="Call progress">
+        <ol className="mt-4 grid grid-cols-4 gap-2" aria-label="Call progress">
           {STEPS.map((s, i) => {
-            const reached = i <= step;
+            // Nobody picked up, so they never talked.
+            const skipped = done && family === "lost" && s.key === "talking";
+            const reached = i <= step && !skipped;
             const current = i === step;
             return (
               <li key={s.key} aria-current={current ? "step" : undefined} className="min-w-0">
@@ -118,7 +174,7 @@ export function CallStatusCard({
                 <span
                   className={`mt-1.5 flex items-center gap-1 text-meta ${reached ? "font-semibold text-ink" : "text-ink-faint"}`}
                 >
-                  {i < step ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0" /> : null}
+                  {i < step && !skipped ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0" /> : null}
                   {s.label}
                 </span>
               </li>
@@ -128,7 +184,8 @@ export function CallStatusCard({
         {live.error != null && !done ? (
           <p className="mt-3 text-meta text-warn">Couldn&apos;t check on the call just now. Trying again.</p>
         ) : null}
-        <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
+        <AskedRows asked={asked} className="mt-5" />
+        <div className={`flex flex-wrap gap-2 ${asked.length ? "mt-4" : "mt-5 border-t border-line pt-4"}`}>
           <Link href={href(`/c/${session.orgSlug}/calls/${callId}`)} className={SECONDARY_BUTTON}>
             {done ? "Open the call" : "See the call"}
           </Link>

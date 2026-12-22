@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { CalendarClock, PhoneForwarded, PhoneOutgoing, Wallet } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -15,7 +15,7 @@ import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
 import {
   FIELD,
-  FIELD_HINT,
+  FIELD_LABEL,
   MonoValue,
   NoticeBox,
   ProblemNotice,
@@ -43,7 +43,7 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 
 import { fixDestination } from "../campaigns/blockerCopy";
-import { CallStatusCard } from "./CallStatusCard";
+import { AskedRows, CallStatusCard, personWords, useArrival, type Asked, type Person } from "./CallStatusCard";
 import { RecentOneCalls, useBookedPanel } from "./RecentOneCalls";
 import { windowWords } from "../campaigns/callingWindow";
 
@@ -91,7 +91,7 @@ export function MakeCallScreen({
   const copy = useBusinessCopy(session);
   const make = useMakeCall(session);
   const feedback = useActionFeedback(make, { errorDisplay: "inline" });
-  const when = useCallbackWhen();
+  const when = useCallbackWhen(undefined, `${windowWords()} India time, within 30 days.`);
 
   const dialers = agents.data?.filter(canDialOut) ?? [];
   const [chosenAgent, setChosenAgent] = useState(agentId ?? "");
@@ -131,8 +131,21 @@ export function MakeCallScreen({
   };
 
   const offerPaperwork = usePaperwork();
+  const form = useRef<HTMLFormElement>(null);
+  // The answer takes the form's place and its height, so nothing under it jumps.
+  const panel = useRef<HTMLDivElement>(null);
+  const [held, setHeld] = useState(0);
+  // The button is at the foot of a long form, so a fault above it is brought to the person.
+  // In an effect, so the boxes are already marked: for our own check and for the server's refusal.
+  const [faults, setFaults] = useState(0);
+  const goToFault = () => setFaults((n) => n + 1);
+  useEffect(() => {
+    if (faults || make.error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [faults, make.error]);
+
   const send = (body: OneCallInput) => {
     setResult(null);
+    setHeld(panel.current?.offsetHeight ?? 0);
     make.mutate(body, {
       onSuccess: (out) => {
         setResult(out);
@@ -145,10 +158,16 @@ export function MakeCallScreen({
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     setTried(true);
-    if ((byNumber && !phone.trim()) || (!fromCall && !reason.trim()) || (!fromCall && !agent)) return;
+    if ((byNumber && !phone.trim()) || (!fromCall && !reason.trim()) || (!fromCall && !agent)) {
+      goToFault();
+      return;
+    }
     if (mode === "later") {
       const at = when.check();
-      if (!at) return;
+      if (!at) {
+        goToFault();
+        return;
+      }
       const body = input(at);
       if (body) send(body);
       return;
@@ -170,41 +189,64 @@ export function MakeCallScreen({
   };
 
   const cantCallBack = fromCall && mode === "now" && eligibility.data && !eligibility.data.eligible;
+  // Every fault stands under its own box, so the notice above the button would repeat it.
+  const allAtFields =
+    make.error instanceof ApiProblem &&
+    Boolean(make.error.fields?.length) &&
+    make.error.fields?.every((f) => (f.field === "phone" && byNumber) || (f.field === "reason" && !fromCall));
   const noDialer = !fromCall && agents.data !== undefined && dialers.length === 0;
   const busy = make.isPending;
   const booked = useBookedPanel();
   const recent = <RecentOneCalls />;
+  const person: Person = fromCall
+    ? { name: call.data?.lead_name?.trim() || null, phone: call.data?.caller_e164 ?? null }
+    : fromLead
+      ? { name: lead.data?.name?.trim() || null, phone: lead.data?.phone_e164 ?? null }
+      : { name: name.trim() || null, phone: numberTyped(phone) };
+  const asked: Asked[] = fromCall
+    ? []
+    : [
+        { term: "Agent", value: agent?.name ?? "" },
+        { term: "Why you are calling", value: reason.trim() },
+        { term: "Also told", value: details.trim() },
+      ].filter((row) => row.value);
   const placed = result?.status === "queued" && result.call_id ? result.call_id : null;
 
   return (
     <PageStack>
       <PageTop summary="Have an agent call one person, now or at a time you pick." />
-      {/* With calls booked, they stand beside the form and the history goes under it; with none, the
-          history takes that place. On a phone: the form, what is booked, the history. */}
+      {/* On a phone: the form, what is booked, the history. */}
       <PageColumns
         mixed
-        side={booked ? <InOrder place={2}>{booked}</InOrder> : <InOrder place={3}>{recent}</InOrder>}
+        side={
+          <>
+            {booked ? <InOrder place={2}>{booked}</InOrder> : null}
+            <InOrder place={3}>{recent}</InOrder>
+          </>
+        }
       >
         <InOrder place={1}>
+          <div ref={panel} style={{ "--held": placed || result?.status === "scheduled" ? `${held}px` : "0px" } as CSSProperties}>
           {placed ? (
             // The call just placed takes the form's place: one thing to watch, where the
             // press was, and the way to the next call under it.
-            <CallStatusCard callId={placed} followUpNumber={result?.follow_up_number} onAnother={startOver} />
+            <CallStatusCard callId={placed} person={person} asked={asked} followUpNumber={result?.follow_up_number} onAnother={startOver} />
           ) : (
             <section aria-labelledby="make-call-form">
-              <Panel>
+              <Panel className="min-h-(--held)">
                 <h2 id="make-call-form" className="sr-only">
                   Call details
                 </h2>
                 {result?.status === "scheduled" ? (
-                  <Booked result={result} onAnother={startOver} />
+                  <Booked result={result} person={person} asked={asked} onAnother={startOver} />
                 ) : (
-                  <form noValidate onSubmit={submit} className="space-y-5">
+                  <form ref={form} noValidate onSubmit={submit} className="space-y-5">
                     <Who
                       fromCall={fromCall}
                       fromLead={fromLead}
                       lead={lead}
                       call={call}
+                      later={mode === "later"}
                       onChange={() => {
                         setByNumber(true);
                         make.reset();
@@ -261,7 +303,7 @@ export function MakeCallScreen({
                     {fromCall ? null : agents.isLoading ? (
                       <Skeleton rows={1} label="Loading your agents" />
                     ) : agents.error != null ? (
-                      <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />
+                      <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />
                     ) : noDialer ? (
                       <NoticeBox tone="warn">
                         No agent can place calls yet.{" "}
@@ -322,7 +364,11 @@ export function MakeCallScreen({
                       </>
                     )}
 
-                    <div className="space-y-3">
+                    <div className="space-y-2">
+                      {/* The switch has its own name for a screen reader. */}
+                      <span aria-hidden className={FIELD_LABEL}>
+                        When
+                      </span>
                       <SegmentedControl
                         label="When to call"
                         options={WHEN_OPTIONS}
@@ -330,10 +376,7 @@ export function MakeCallScreen({
                         onValueChange={(value) => setMode(value === "later" ? "later" : "now")}
                       />
                       {mode === "later" ? (
-                        <>
-                          {when.fields}
-                          <span className={FIELD_HINT}>{windowWords()} India time, within 30 days.</span>
-                        </>
+                        when.fields
                       ) : null}
                     </div>
 
@@ -355,7 +398,7 @@ export function MakeCallScreen({
                         }}
                       />
                     ) : null}
-                    <ProblemNotice error={make.error} shownAtField={["phone", "reason"]} />
+                    {allAtFields ? null : <ProblemNotice error={make.error} shownAtField={["phone", "reason"]} />}
 
                     <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-meta text-ink-muted">Do-not-call, calling hours and credit are checked first.</p>
@@ -364,7 +407,7 @@ export function MakeCallScreen({
                         status={result?.status === "blocked" ? "idle" : feedback.status}
                         pendingLabel={mode === "now" ? "Calling…" : "Booking…"}
                         successLabel={mode === "now" ? "Calling" : "Booked"}
-                        disabled={busy || noDialer || Boolean(cantCallBack)}
+                        disabled={busy || (!fromCall && !agent) || Boolean(cantCallBack)}
                         className="justify-center max-sm:w-full"
                       >
                         {mode === "now" ? (
@@ -380,11 +423,18 @@ export function MakeCallScreen({
               </Panel>
             </section>
           )}
+          </div>
         </InOrder>
-        {booked ? <InOrder place={3}>{recent}</InOrder> : null}
       </PageColumns>
     </PageStack>
   );
+}
+
+/** What was typed, as it is dialled: ten digits are an Indian mobile. */
+function numberTyped(typed: string): string | null {
+  const digits = typed.replace(/[^\d+]/g, "");
+  if (!digits) return null;
+  return /^\d{10}$/.test(digits) ? `+91${digits}` : digits;
 }
 
 /** Who the call is to: the number fields, or the person a lead or a call named. */
@@ -394,6 +444,7 @@ function Who({
   lead,
   call,
   onChange,
+  later,
   numberFields,
 }: {
   fromCall: boolean;
@@ -401,6 +452,7 @@ function Who({
   lead: ReturnType<typeof useLead>;
   call: ReturnType<typeof useCall>;
   onChange: () => void;
+  later: boolean;
   numberFields: ReactNode;
 }) {
   if (!fromCall && !fromLead) return <>{numberFields}</>;
@@ -409,7 +461,7 @@ function Who({
   if (read.error != null || !read.data) {
     return (
       <div className="space-y-2">
-        <ProblemNotice error={read.error ?? new Error("We could not find this person.")} onRetry={() => void read.refetch()} />
+        <ProblemNotice what="This person did not load." error={read.error ?? new Error("We could not find this person.")} onRetry={() => void read.refetch()} />
         <button type="button" onClick={onChange} className={SECONDARY_BUTTON_SM}>
           Enter a number instead
         </button>
@@ -422,7 +474,7 @@ function Who({
   return (
     <div className="flex items-start justify-between gap-3 rounded-md bg-surface-muted px-4 py-3">
       <div className="min-w-0">
-        <p className="text-meta text-ink-muted">{fromCall ? "Calling back" : "Calling"}</p>
+        <p className="text-meta text-ink-muted">{fromCall ? (later ? "Call-back to" : "Calling back") : later ? "Call to" : "Calling"}</p>
         <p className="break-words text-body font-semibold text-ink">{who.name?.trim() || formatPhone(who.phone)}</p>
         {who.name?.trim() && who.phone ? (
           <MonoValue className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</MonoValue>
@@ -487,19 +539,32 @@ function Refusal({
 }
 
 /** A call booked for later, with the way to cancel it (its undo) and to the next call. */
-function Booked({ result, onAnother }: { result: OneCallResult; onAnother: () => void }) {
+function Booked({
+  result,
+  person,
+  asked,
+  onAnother,
+}: {
+  result: OneCallResult;
+  person: Person;
+  asked: Asked[];
+  onAnother: () => void;
+}) {
   const { session } = useClientRealm();
   const cancel = useCancelCallback(session);
   const cancelFeedback = useActionFeedback(cancel, { errorDisplay: "inline" });
   const cancelled = cancel.isSuccess;
+  const box = useArrival<HTMLDivElement>();
+  const who = personWords(person);
   return (
-    <div className="space-y-4" role="status">
+    <div ref={box} tabIndex={-1} className="scroll-mt-4 space-y-4 rounded-md outline-none" role="status">
       <NoticeBox tone={cancelled ? "neutral" : "ok"}>
         {cancelled
-          ? "Cancelled. Nobody will ring them for it."
-          : `${result.rescheduled ? "Moved to" : "Booked for"} ${formatIST(result.requested_at)}.`}
+          ? "Cancelled. Nobody will call them for it."
+          : `${result.rescheduled ? "Moved" : "Booked"}${who ? ` for ${who},` : " for"} ${formatIST(result.requested_at)}.`}
       </NoticeBox>
-      <ProblemNotice error={cancel.error} />
+      <ProblemNotice what="It was not cancelled." error={cancel.error} />
+      <AskedRows asked={asked} />
       <div className="flex flex-wrap gap-2">
         {!cancelled && result.callback_id ? (
           <ActionButton

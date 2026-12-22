@@ -125,12 +125,14 @@ describe("making a call by number", () => {
     fireEvent.change(screen.getByLabelText("Name (optional)"), { target: { value: "Ravi" } });
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
 
-    await screen.findByRole("region", { name: "This call" });
+    await screen.findByRole("region", { name: /^Calling Ravi/ });
     expect(sent(calls)).toEqual([
       { phone: "9876543210", name: "Ravi", agent_id: "agent-out", reason: "Confirm Saturday's visit", details: null },
     ]);
     // The live card follows the call and links to it.
-    const card = await screen.findByRole("region", { name: "This call" });
+    const card = await screen.findByRole("region", { name: "Calling Ravi, +91 98765 43210" });
+    // It took the form's place: the keyboard is on it.
+    await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
     // The status line (the step track names "Ringing" too).
     await waitFor(() => expect(within(card).getAllByText("Ringing")).toHaveLength(2));
     expect(within(card).getByRole("link", { name: "See the call" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
@@ -146,8 +148,12 @@ describe("making a call by number", () => {
     );
     await fillNumberForm();
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
-    const card = await screen.findByRole("region", { name: "This call" });
+    const card = await screen.findByRole("region", { name: /^Called \+91 98765 43210/ });
     expect(await within(card).findByText("No answer")).toBeTruthy();
+    // Nobody picked up, so talking is not ticked off.
+    const talking = within(card).getByText("Talking").closest("li");
+    expect(talking?.querySelector("svg")).toBeNull();
+    expect(within(card).getByText("Ringing").closest("li")?.querySelector("svg")).not.toBeNull();
     expect(within(card).getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
     fireEvent.click(within(card).getByRole("button", { name: "Make another call" }));
     expect(await screen.findByLabelText("Phone number")).toBeTruthy();
@@ -155,9 +161,12 @@ describe("making a call by number", () => {
 
   it("asks for the number and the reason before sending anything", async () => {
     const { calls } = await renderClientPage(page, routes());
-    fireEvent.click(await screen.findByRole("button", { name: "Call now" }));
+    // The press waits for the agents who could place it.
+    await screen.findByLabelText("Agent");
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
     expect(await screen.findByText("Enter the number to call.")).toBeTruthy();
     expect(screen.getByText("Say why you are calling, in one line.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Phone number")));
     expect(sent(calls)).toEqual([]);
   });
 
@@ -259,7 +268,9 @@ describe("a refusal is the gate's answer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
     const phone = screen.getByLabelText("Phone number");
     await waitFor(() => expect(phone.getAttribute("aria-invalid")).toBe("true"));
-    expect(screen.getAllByText(/10-digit mobile number/).length).toBeGreaterThan(0);
+    // Said once, under the box it is about, with the keyboard back in it.
+    expect(screen.getAllByText(/10-digit mobile number/)).toHaveLength(1);
+    await waitFor(() => expect(document.activeElement).toBe(phone));
   });
 
   it("sends the same Idempotency-Key when a press that got no answer is retried", async () => {
@@ -280,7 +291,7 @@ describe("a refusal is the gate's answer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: /Call now|Try again/ }));
-    await screen.findByRole("region", { name: "This call" });
+    await screen.findByRole("region", { name: /^Calling / });
     const keys = calls
       .filter((c) => c.path === "/v1/one-calls")
       .map((c) => (c as unknown as { headers: Record<string, string> }).headers["Idempotency-Key"]);
@@ -304,7 +315,7 @@ describe("arriving from a lead or a call", () => {
     expect(screen.queryByLabelText("Phone number")).toBeNull();
     fireEvent.change(screen.getByLabelText("Why are you calling?"), { target: { value: "Your seeds are in" } });
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
-    await screen.findByRole("region", { name: "This call" });
+    await screen.findByRole("region", { name: /^Calling / });
     expect(sent(calls)).toEqual([
       { lead_id: "lead-a", agent_id: "agent-out", reason: "Your seeds are in", details: null },
     ]);
@@ -324,7 +335,8 @@ describe("arriving from a lead or a call", () => {
     expect(await screen.findByText("Calling back")).toBeTruthy();
     expect(screen.queryByLabelText("Why are you calling?")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
-    await screen.findByRole("region", { name: "Call-back #1" });
+    const card = await screen.findByRole("region", { name: /^Calling Lakshmi/ });
+    expect(within(card).getByText("Call-back #1")).toBeTruthy();
     expect(sent(calls)).toEqual([{ call_id: "c1" }]);
   });
 });

@@ -31,15 +31,20 @@ export function useBookedPanel(): ReactNode {
         }
       >
         <ul className="divide-y divide-line">
-          {booked.data.map((row) => (
+          {[...booked.data]
+            .sort((a, b) => Date.parse(a.requested_at) - Date.parse(b.requested_at))
+            .map((row) => (
             <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0">
                 <MonoValue className="block text-body tabular-nums text-ink">{formatPhone(row.phone_e164)}</MonoValue>
                 {row.note ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{row.note}</p> : null}
               </div>
-              <ResultChip family="callback" className="shrink-0 tabular-nums">
+              <p className="shrink-0 text-right text-meta tabular-nums text-ink-muted">
                 {formatIST(row.requested_at)}
-              </ResultChip>
+                {Date.parse(row.requested_at) < Date.now() ? (
+                  <span className="block font-semibold text-warn">Overdue</span>
+                ) : null}
+              </p>
             </li>
           ))}
         </ul>
