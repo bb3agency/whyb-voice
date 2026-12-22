@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1591 faults: 33 A (broken or unreadable), 406 B (clearly wrong), 1152 C (polish).** 15 of 21 areas are in.
+**1749 faults: 35 A (broken or unreadable), 442 B (clearly wrong), 1272 C (polish).** 16 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -16,6 +16,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [09-campaigns](09-campaigns.md) | 09 Campaigns (client list, new, one campaign, edit; admin Campaigns and Campaign setup) | 2 | 24 | 93 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [12-billing](12-billing.md) | Billing (/c/sri-clinic/billing and the old addresses /credits, /invoice, /spend, /usage) | 2 | 19 | 69 |
+| [13-client-settings](13-client-settings.md) | Client settings | 2 | 36 | 120 |
 | [14-admin-main](14-admin-main.md) | 14 Admin frame and main admin screens | 2 | 27 | 124 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
@@ -46,6 +47,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
 | 12-1 | A | Add credit drawer, 375, after Continue with a lower pack chosen (₹50,0 | Nothing on screen changes. | open |
 | 12-2 | A | Usage, large, 1440 and 1024: Spending (Spent, Calls, Phone number rent | A rupee figure breaks in the middle: | open |
+| 13-1 | A | Business profile, 1440 (and any width with a menu) | Typed answers are lost without a word when the owner presses a link in the sidebar. | open |
+| 13-2 | A | Messaging consent > Record drawer, 'They do not want messages', 375 | The chosen words are cut off in the drop-down: | open |
 | 14-1 | A | /admin/new, name and email filled, no business type, 1440 and 1024 | Pressing "Create and invite" does nothing you can see. | open |
 | 14-2 | A | /admin/announcements, New and Change drawer, 1440 | Pressing "Publish now" with an empty message shows nothing when the drawer is scrolled to its end: | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
@@ -305,6 +308,42 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-19 | B | Spending card, table under the chart, all widths | A rupee column is headed "Calls": | open |
 | 12-20 | B | Fee table, overdue, 1440 and 375; large | Chip "Overdue — outgoing calls paused" becomes a two-line block (three with a large amount) and squeezes the month to "December / 2026". | open |
 | 12-21 | B | By agent and by call, 375 | In "Charge" the figure sits by its label and the small bar alone at the far right; in the costliest calls the agent's square is at the left and the na | open |
+| 13-3 | B | All ten areas and 8 more in the sidebar, all widths | The account's settings are spread over two sidebar groups of 18 entries with no settings page to start from. | open |
+| 13-4 | B | Team, Alerts, Business profile, Call notices, AI model, 1440x900 | The sidebar does not bring the page you are on into view: | open |
+| 13-5 | B | Team, Alerts, Business profile, Call notices, AI model, Messaging cons | Five different save behaviours that look alike. | open |
+| 13-6 | B | Alerts > What you hear about, all widths | Quiet hours is a switch that does nothing until 'Save alerts' is pressed, 140px lower, while the switch in the next panel ('Send me a daily summary')  | open |
+| 13-7 | B | AI model, Call notices, Team (people list), Do not call (two side pane | These panels have no heading while the panel beside them has one, so the first words start at a different height and a screen reader has nothing to ju | open |
+| 13-8 | B | When a read fails: Team, Alerts (6 notices at once), Business profile, | The notice says 'We could not load this. | open |
+| 13-9 | B | Alerts and Do not call, failed read, all widths | Six (Alerts) and three (Do not call) identical red notices with the same words and code; none says what did not load. | open |
+| 13-10 | B | Every page here, every button that can fail | Buttons are as wide as their longest hidden word ('Try again', 'Saved'), so the inner gaps differ side by side: | open |
+| 13-11 | B | Business profile > Languages and every 'Closed' box; Alerts > Add some | Tick boxes and radio dots are the browser's blue, 13px, while Alerts, the sign-off boxes and Messaging consent use green, 16px | open |
+| 13-12 | B | Team, 1024 and 375 | 'Invite someone' stands above the list of people, so on a phone the people, which is what the page is for, start low (first name at y=576 of 812) | open |
+| 13-13 | B | Team > Cancel an invitation, all widths | One press cancels it; no question and no undo, and the link the person holds stops working. | open |
+| 13-14 | B | Team, after a failed press, all widths | The failure is printed at the top of the table and pushes the whole list down 98px; the row pressed gives no reason. | open |
+| 13-15 | B | Team > Send invite, first look, all widths | The page's main button is grey and dead with no reason until three letters are typed; the kit has waitingFor for this | open |
+| 13-16 | B | Alerts, 375 | Not-sent channels show only '–' with no channel name, so 'A campaign finished' reads 'Bell ☑ – – Email ☑ –'; the owner cannot tell which three are off | open |
+| 13-17 | B | Alerts > Remove a person, all widths | One press removes them; no question, no undo, and the word is green like 'Open agents', not the danger red Team uses for Remove | open |
+| 13-18 | B | Alerts, emails bouncing, 375 | Each bouncing address is its own notice on the bare page; three take 470px before the first setting. | open |
+| 13-19 | B | Alerts > bouncing > Why? | 'To use a different address, ask us.' with no button or link to ask | open |
+| 13-20 | B | Alerts > Add someone, empty press, all widths | 'Add and send code' with an empty box does nothing at all: | open |
+| 13-21 | B | Business profile > Opening hours, typing the first time of a day, all  | As soon as 'Opens' is set, and before 'Closes' can be, the row turns red: | open |
+| 13-22 | B | Business profile > Opening hours, server refusal | A refusal about hours is printed under all seven days, because each day falls back to the section's error | open |
+| 13-23 | B | Business profile, 375 | A week of hours takes 1,170px: | open |
+| 13-24 | B | Business profile, side panel, all widths | 'Legal name: | open |
+| 13-25 | B | Business profile, all widths | 'Done' stands over Opening hours while six of seven days say 'Not set'; the page also says '8 of 8 answers given'. | open |
+| 13-26 | B | Business profile, 'One at a time', finished, 1440 | The same eight finished answers are listed twice side by side: | open |
+| 13-27 | B | Business profile > bin on a branch, service, question, person, contact | One press removes a filled row at once; no undo and no question, and the bin has no words | open |
+| 13-28 | B | AI model, 1440 and 375 | The current model is said three times above the choices: | open |
+| 13-29 | B | Messaging consent > Record drawer, all widths | The person must type a 'Call ID from Call logs' by hand to record a spoken yes. | open |
+| 13-30 | B | Data rights > What your agents remember, all widths | 'Memory is off. | open |
+| 13-31 | B | Data rights > page head, 375 | Three buttons break unevenly: | open |
+| 13-32 | B | Data rights > a request, 1440 and 375 | Four small buttons of equal weight per request, of which one only opens a drawer and three close the case for good with one press and no question: | open |
+| 13-33 | B | Data rights > Export or Erase from a request | The drawer opens with an empty number box: | open |
+| 13-34 | B | Your privacy notice, 1024 and 375 | 'Not said at the start of a call' (260 to 355px of text) and the blanks list stand above the document, so on a phone the draft itself starts at y=625 | open |
+| 13-35 | B | Messaging consent > Record drawer, 'They do not want messages', all wi | The form for a refusal still explains a yes: | open |
+| 13-36 | B | Every drawer here (Record an answer, Log a request, Export, Erase), 37 | The title is not level with the closing cross: | open |
+| 13-37 | B | Data rights | The same act has two very different brakes: | open |
+| 13-38 | B | If data leaks, steps 1, 4 and 5 | Step 1 says 'Change passwords. | open |
 | 14-3 | B | /admin, a service has stopped calls, all widths | The "Calls have stopped" panel is a heading with nothing under it (74 px box, 20 px of extra empty foot): | open |
 | 14-4 | B | Every other admin page, same state | The top bar says only "Calls have stopped. | open |
 | 14-5 | B | /admin, 375 | The client list scrolls sideways and the name does not stay: | open |
@@ -1071,6 +1110,126 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-88 | C | By agent and by call, costliest calls, 1440 | "13 Dec, / 10:00 am" on two lines while Direction has room | open |
 | 12-89 | C | By agent and by call, row without an agent | "Not attributed to an agent" is office language | open |
 | 12-90 | C | Credit history, large, 1440 and 1024 | "Phone number +91 98765 / 43210, December 2026": | open |
+| 13-39 | C | Sidebar, all widths | Near-same names for different things: | open |
+| 13-40 | C | Same pages | 'Saved' is said five ways: | open |
+| 13-41 | C | All ten pages, 1440 | Two page shapes with no reason the owner can see: | open |
+| 13-42 | C | Messaging consent (number box 35 beside Check 37), Data rights (Export | Controls in one row differ in height by 2 to 5px | open |
+| 13-43 | C | If data leaks (Copy the record sheet beside Tell WHYB Voice), Your pri | Copy buttons are 32px high with 13px words; the buttons beside them 30px with 12px words | open |
+| 13-44 | C | Every button on these pages | Words stand 1 to 1.4px high in the button (top 9, bottom 10 at 37px; 11 and 12.4 on Save; 16 and 17 on a phone) | open |
+| 13-45 | C | Team (Role), Alerts (daily limit, summary time in forms), Do not call  | In a drop-down the words begin 17px in, in a text box 12px, so stacked fields do not line up; the browser's own arrow stands 10px from the edge | open |
+| 13-46 | C | Alerts > Who hears about, 1440 and 375 | When a panel title takes two lines the ⓘ moves to the far right edge, 45px from the last word, and stands between the two lines | open |
+| 13-47 | C | Alerts (Remove), Team (··· menu), 1440 | Row actions do not end on the panel's inner edge: | open |
+| 13-48 | C | Team, Do not call, Alerts > Daily summary, 375 | Panels are not evenly filled on a phone: | open |
+| 13-49 | C | Team, 375 (5 of 6 cards); Do not call list, 375 (every row, 'Action') | Each person's card ends with a line 'Actions' and a lone '···' under it, about 44px, so a card is 166px tall | open |
+| 13-50 | C | Team, Alerts, AI model, Business profile and others | font-medium has no weight of its own in Nilo, so words meant to stand out do not: | open |
+| 13-51 | C | Team, AI model, Do not call, 375 | The figures in the page line break in the middle: | open |
+| 13-52 | C | Every ⓘ here: Team > Role | Three kinds of 'tell me more' stand on these pages: | open |
+| 13-53 | C | Team, list, 1440 | Invited people are set in typewriter letters with no round mark, so they start 40px left of the members and look like code | open |
+| 13-54 | C | Team, words | One thing, four names: | open |
+| 13-55 | C | Team, no invites, all widths | 'No unused invites. | open |
+| 13-56 | C | Team, emails failed | 'Emails did not load. | open |
+| 13-57 | C | Team > Role ⓘ, 1440 | The tip says again what the line beside it says: | open |
+| 13-58 | C | Team > own row, 1440 | 'Only another owner can change yours.' takes two lines in a 145px column and makes the row 86px tall against 66 | open |
+| 13-59 | C | Team > ··· menu | The menu holds one item, 'Remove from account', so the owner presses twice to find the only choice; invited people two rows down have their actions as | open |
+| 13-60 | C | Team, nobody listed | Message 'Every account has an owner. | open |
+| 13-61 | C | Alerts > Add someone, WhatsApp chosen | Words an owner does not know: | open |
+| 13-62 | C | Alerts, 375 | 'On this computer. | open |
+| 13-63 | C | Alerts > On your phone, 1440 | 'This device – Not available. | open |
+| 13-64 | C | Alerts, all widths | The page line is 20 words over two lines at 1440 and four on a phone: | open |
+| 13-65 | C | Alerts > What you hear about, 1440 | The gap under the last table row is 40px where the others are 23px | open |
+| 13-66 | C | Alerts > Low credit, 375 | 'Computer: | open |
+| 13-67 | C | Alerts > people, 1440 and 375 | The chip 'Gets the alerts you chose' stands beside 'Email' but drops to a line of its own under 'WhatsApp', so like rows have two heights (101 and 125 | open |
+| 13-68 | C | Alerts > Open agents, 1440 | 'Open agents' is 15px beside a 13.5px sentence, base lines 1px apart | open |
+| 13-69 | C | Alerts > Daily summary | The time is said twice: | open |
+| 13-70 | C | Alerts > Try it, 1440 | The two sample buttons stand under the Save button in the same panel, after a line, so a test of unsaved choices looks possible; they send with the sa | open |
+| 13-71 | C | Alerts, a failed press, 1440 | 'I agree, send me WhatsApp alerts' turns into 'Try again' 311px wide, and the notice prints above the consent words, away from the button | open |
+| 13-72 | C | Alerts > Remove, failed | The text button becomes a filled green box with a red ring and a cut-off arrow (only a dot shows) | open |
+| 13-73 | C | Alerts, type sizes | Two sizes for the same kind of line in one panel: | open |
+| 13-74 | C | Business profile, finished, 1440 | Finished is said five times: | open |
+| 13-75 | C | 'One at a time', finished, 375 | 'All steps seen' stands above 'Your agents have what they need' on a phone only | open |
+| 13-76 | C | 'One at a time', finished, 375 | Rows of the finished list are 69px tall for one 14px word each, 550px in all | open |
+| 13-77 | C | Business profile > jump list, 1440 | The list has no heading, and its last line 'More about your business' has no mark, so it looks indented and unfinished | open |
+| 13-78 | C | Business profile > every row with a bin | The bin stands between the label and the middle of the box, on neither line; on a phone it keeps 44px for itself so boxes are 251px of 309 wide | open |
+| 13-79 | C | Business profile, section names | Names do not say what is inside: | open |
+| 13-80 | C | Business profile > hours, 1440 | 'Opens' and 'Closes' are printed seven times | open |
+| 13-81 | C | Business profile > hours | 'Copy Monday to Tuesday–Friday' is a bare green line 13.5px under the table; the most useful action here looks like a footnote | open |
+| 13-82 | C | Business profile > price and mobile boxes | Typewriter letters in the price and mobile boxes, Nilo in all others | open |
+| 13-83 | C | Business profile, all widths | Nine grey 'Save' buttons, one per section, stand on the page all the time; the page has no main button | open |
+| 13-84 | C | Call notices, 375 | The line under each switch stands 35px below its name, centre to centre (23 at 1440), so it reads as belonging to the next switch | open |
+| 13-85 | C | Call notices, all widths | The page line wraps: | open |
+| 13-86 | C | Call notices, folded text, 1440 | Opened, the words use 620 of 1,078px and leave the right half empty; there is 35px under the last line against 22 above the first | open |
+| 13-87 | C | AI model > cards | Price is said twice on each paid card: | open |
+| 13-88 | C | AI model > cards | 'WHYB Voice's default' and 'Standard' are the same model at the same price; the difference (follows us when we change) is in small grey words, and an  | open |
+| 13-89 | C | AI model > chip | 'the model running now' starts with a small letter and is a phrase; other chips are one or two words with a capital | open |
+| 13-90 | C | AI model, 1440 | The side column holds one closed fold; the rest of its 372px is empty beside a 458px tall panel. | open |
+| 13-91 | C | Messaging consent > Record drawer | The button says 'Record an answer', the drawer 'Record what a customer said', the end button 'Record their opt-in' | open |
+| 13-92 | C | Messaging consent > Record drawer | Labels have two looks in one form: | open |
+| 13-93 | C | Messaging consent > Record drawer | 'Not on this list: | open |
+| 13-94 | C | Messaging consent > Record drawer, empty form | The reason under the dead button names only 'Fill in where in the call', while the number and the call are empty too | open |
+| 13-95 | C | Messaging consent, page head, all widths | Two lines under the title, the second in bold though it is an explanation, not a figure; the ⓘ then explains the explanation | open |
+| 13-96 | C | Messaging consent, all widths | The page's own job, 'Record an answer', is the pale button; 'Check' is the green one. | open |
+| 13-97 | C | Messaging consent > Check, screen reader | The answer is not announced; the same answer on Do not call is (aria-live) | open |
+| 13-98 | C | Messaging consent and Do not call, 375 | The example in the number box shrinks to 13px typewriter letters while what you type is 16px | open |
+| 13-99 | C | Messaging consent > lower panel, 1440 and 375 | 'How this record works' sits in a panel whose foot is 31px and head 23px; its first line 'Opt-ins last 365 days.' is about the check above | open |
+| 13-100 | C | Do not call and Messaging consent | Two pages answer one owner question, 'may I contact this number?', with two boxes, two layouts and two answers; no link between them | open |
+| 13-101 | C | Do not call > Phone numbers | The title is the box's label, the hint 'One number, or paste many.' stands 15px below, and the three rows (box, Reason, buttons) use three layouts. | open |
+| 13-102 | C | Do not call > Phone numbers, several pasted, Enter | Enter with more than one number does nothing and says nothing (the Check button is gone, Enter still runs it) | open |
+| 13-103 | C | Do not call > Numbers on your list | The count is said twice, in the page line and the panel head | open |
+| 13-104 | C | Do not call > list, 375 | The date a number was added is dropped on a phone, though there is room beside the reason | open |
+| 13-105 | C | Do not call > list actions | Remove and Restore are grey 13.5px words with an icon, made by hand twice; the same act is red on Team and green on Alerts | open |
+| 13-106 | C | Do not call > list, staff, 1440 | The column 'Action' stays with nothing under it when the reader may not remove; long lock lines ('opt-out — an owner can restore it') stand in it othe | open |
+| 13-107 | C | Do not call > list, up to 500 rows | No search; to find a number the owner must scroll or know that Check finds it | open |
+| 13-108 | C | Do not call, words | One thing, four names: | open |
+| 13-109 | C | Do not call > Restore dialog | Each piece of evidence is a bordered card inside the dialog, and below it bordered choice cards: | open |
+| 13-110 | C | Do not call, page head | Two sentences on two lines at 1440, three to four on a phone: | open |
+| 13-111 | C | Do not call > empty list | The drawing for an empty list is the one for leads: | open |
+| 13-112 | C | Data rights > request rows | The reason for the code is only in a hover title, which a phone never shows | open |
+| 13-113 | C | Data rights > request rows, 375 | The days-left chip stands beside the title for one request and under the details for the next | open |
+| 13-114 | C | Data rights and others > '? Why?', 375 | The word button drops to a line of its own, indented 6px, under 'Requests from your customers'; under three other lines at 1440 too ('How?' under 'Cal | open |
+| 13-115 | C | Data rights > page head | The '? Why?' explains 'You are the Data Fiduciary', a term with its own dotted tip | open |
+| 13-116 | C | Data rights > Erasure requests, 1440 | Dates start at three different places because the chip before them has three widths (181, 125, 181px) | open |
+| 13-117 | C | Data rights, dates | Three date styles on one page: | open |
+| 13-118 | C | Data rights > Erasure requests | 'Newest first.' as a grey remark at the head; 'Submitted — waiting to run' is a system's words | open |
+| 13-119 | C | Data rights, staff | Two notices one above the other: | open |
+| 13-120 | C | Data rights > What your agents remember | The list has no count and no search; row details run on ('Asha · 7 calls · last 14 Dec 2026 · Call-back booked') and wrap to two lines in the 372px co | open |
+| 13-121 | C | Data rights > certificate | Nested grey box inside an opened row, with four headings of the same 13.5px weight; the words 'Transcript turns erased', 'Extracted records erased', ' | open |
+| 13-122 | C | Data rights > figures in a box | Counts in the drawers stand in four bordered tiles inside a notice inside a drawer | open |
+| 13-123 | C | Data rights > Log a request | 'Log it' is dead without a reason until a number is typed; Export's button stays live and answers at the field | open |
+| 13-124 | C | Your privacy notice, page head | The page line repeats the title: | open |
+| 13-125 | C | Your privacy notice > the sheet | The sheet has 4px corners and a shadow where every panel has 12px and a line; on a phone its inner edge is 21px where panels have 17 | open |
+| 13-126 | C | Your privacy notice > stamp | The stamp 'Draft for your advocate's review' is 11px on a phone | open |
+| 13-127 | C | Your privacy notice > Short notice | Languages are small buttons of which one is tinted; elsewhere a choice of a few is the segmented switch. | open |
+| 13-128 | C | Your privacy notice > Short notice, 375 | 'Copy short notice' stands alone, 'Download' and 'Share' on the next row, all repeating the panel's name | open |
+| 13-129 | C | Your privacy notice, 1440 | The short notice, the version callers read, is last on the page under the long one | open |
+| 13-130 | C | Data rights drawers, 1440 | Boxes in one drawer have two widths: | open |
+| 13-131 | C | Data rights > Log a request | 'mm/dd/yyyy' shows when the date is empty (the browser's own words and order; an Indian browser may show dd/mm, not checked) | open |
+| 13-132 | C | Data rights > number boxes | Export and Erase use typewriter letters, Log a request plain ones, and only two of the three have an example or a hint | open |
+| 13-133 | C | Team > change a role, 375 | The drop-down and 'Save role' end 47px short of the edge the other rows reach, 'Role' stands between two lines, and the words are 12px in a 44px butto | open |
+| 13-134 | C | Team > change a role, 1440 | Choosing Owner makes the row 164px tall (66 before) and pushes the list down; there is 'Save role' but no way back except choosing the old role again | open |
+| 13-135 | C | Team, words of the example | The box shows 'name@business.in', its error 'like name@example.com' | open |
+| 13-136 | C | AI model, after a change, 1440 | 'Save model' is 30px high with 12px words; every other page saves with a 37px button. | open |
+| 13-137 | C | AI model, after a change | Nothing marks what is in use now against what is chosen but a small chip; the page line still says 'Now Standard' while Plus is marked | open |
+| 13-138 | C | AI model > How the model is billed | Links are black and underlined; elsewhere they are green | open |
+| 13-139 | C | Alerts > Quiet hours on | Hours are written '9pm', '8am'; the daily summary says '9 pm', '8 am'; the team list '11:30 pm' | open |
+| 13-140 | C | Alerts > Add someone, 1440 and 375 | 'Send by' has no space (0px) above its first choice, while the two choices stand 37px apart on a desk and 60 on a phone, line to line; the form is not | open |
+| 13-141 | C | Alerts > Add someone, WhatsApp | Seven boxes to add one person, in a 330px column | open |
+| 13-142 | C | Business profile, 'One at a time', all widths | The amber chip 'Needed for calls' stays on a step that is done, beside a list that ticks it | open |
+| 13-143 | C | 'One at a time' | The same step has two names: | open |
+| 13-144 | C | 'One at a time' | '100%' in typewriter letters beside '8 of 8 done': | open |
+| 13-145 | C | 'One at a time' | Skip is offered on a step that is already answered; 'Skip' has an icon, 'Back' and 'Save and continue' have none | open |
+| 13-146 | C | Business profile > rows, 375 and 1440 | A grey rule stands down the left of each row group (14px in), a side rule nowhere else used for plain content; it is the look of a notice | open |
+| 13-147 | C | Business profile > price | 'Digits only. | open |
+| 13-148 | C | Business profile > finished sections | 'No questions yet. | open |
+| 13-149 | C | If data leaks, page head | The page line repeats the title: | open |
+| 13-150 | C | If data leaks > Tell WHYB Voice | Opens the computer's mail program; on a computer without one nothing happens and no address is shown | open |
+| 13-151 | C | If data leaks, 1024 | Between phone and wide the chip and the button each take a line, so a step is 150px tall and the page 1,044 where it is one screen at 1440 | open |
+| 13-152 | C | If data leaks, no main button | The one page used in a hurry has no green button; all four are small and pale | open |
+| 13-153 | C | Your privacy notice > menu | 'Download as Markdown (.md)' is a programmer's file; both downloads hide behind '···' though the page's job is to take the notice away | open |
+| 13-154 | C | Signed in as staff: Team, Alerts, Do not call, Data rights, 1440 and 3 | 'Only an account owner can ...' is said again and again: | open |
+| 13-155 | C | Signed in as staff: Alerts | Two looks for 'you may not': | open |
+| 13-156 | C | Signed in as staff: Team | The list stays split as if there were a column of buttons: | open |
+| 13-157 | C | Signed in as staff: Team (and any account whose emails fail) | Members show no email, only a name, and nothing says why | open |
+| 13-158 | C | Paperwork dialog (opens when a save is refused for agreements, the ple | 'Read the pledge' is a bare fold with the browser's own marker, a fourth kind of fold on these pages (Disclosure, 'Why?', FoldPanel) | open |
 | 14-9 | C | /admin, 1440 | "added 14 Dec / 2026" breaks onto a second line while Status has 130 to 230 px empty beside it | open |
 | 14-12 | C | /admin, loading | For the same reason the green button is faded on every visit until the list arrives, then snaps to full green. | open |
 | 14-13 | C | /admin, loading | Nothing holds the place of the balances panel, so it pushes the whole list down 94 px or more when it arrives | open |
