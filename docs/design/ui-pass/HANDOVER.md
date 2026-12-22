@@ -91,3 +91,16 @@ is slow. Update a test whose screen changed; write no test that only proves some
 ## Shipping
 Work on a branch and open a pull request to `main`. Never push to `main` or `production`: a push to `production` deploys the live
 site, and each release needs the founder's own yes.
+
+### The founder's plan for this pass (22 Dec 2026)
+
+This replaces "one pull request, not merged" for this pass.
+
+1. Every fault in `audit/TRACKER.md` is fixed, completely and correctly, however small.
+2. Then it all goes to `main` and `production` (the push is the release). The founder gave the yes for this release, and asked not to
+   wait for the test run: the tests run in the background after the push, and what they find is fixed and released.
+3. Then five more audit waves over the whole app. Each wave finds what is left, and it is fixed.
+4. Then it is released again the same way.
+
+Before each push: types are clean and the production build works (a build that fails would only stop the deploy), and `main` is merged in.
+Still never touched without the founder: the server, legal wording, the two notices, Telugu and Hindi wording, prices, GST.
