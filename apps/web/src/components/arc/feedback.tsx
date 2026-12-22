@@ -35,6 +35,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
@@ -44,6 +45,7 @@ import clsx from "clsx";
 
 import { usePaperwork } from "@/components/paperwork/context";
 import { ApiProblem } from "@/lib/api/client";
+import { readStepUpPrompt, subscribeToStepUpPrompt } from "@/lib/authn/stepUpPrompt";
 import { SAVED_GOES_LIVE_LATER_DETAIL, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
 import {
   DANGER_BUTTON,
@@ -588,6 +590,10 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   const reasonId = useId();
   const [focused, setFocused] = useState(false);
   const status = given ?? "idle";
+  // While the code for it is being typed its request has not gone, so "Refunding…" would be untrue.
+  // The prompt's own button is drawn with the prompt already open, and really is working.
+  const codeAsked = useSyncExternalStore(subscribeToStepUpPrompt, readStepUpPrompt, () => null) !== null;
+  const [inPrompt] = useState(() => readStepUpPrompt() !== null);
   const [used, setUsed] = useState(status !== "idle");
   if (!used && status !== "idle") setUsed(true);
   const failed = hasFailed(status);
@@ -609,6 +615,11 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         : "";
   return (
     <>
+    {/* Outside the button, so the status words never join its accessible name; before it, so that in a
+        stack spaced with `space-y-*` the button is the last child and takes no margin under itself. */}
+    <span role="status" className="sr-only">
+      {spoken}
+    </span>
     <button
       ref={ref}
       type={type}
@@ -640,7 +651,8 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         variant === "text" ? "max-w-[calc(100%+1rem)]" : "max-w-full",
         busy && "cursor-progress",
         waiting && WAITING_LOOK[variant],
-        failed && variant !== "danger" && "ring-1 ring-danger/50",
+        // On a filled button a red edge is lost on the colour, and the refusal beside it says more.
+        failed && variant.startsWith("secondary") && "ring-1 ring-danger/50",
         labelAt && LABEL_AT[labelAt],
         className,
       )}
@@ -663,7 +675,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
             {/* The spinner stands in for the label's own icon, never beside it. */}
             <Face shown={status === "pending"} wrap={wrap} oneIcon>
               <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
-              {pendingLabel ?? children}
+              {codeAsked && !inPrompt && busy ? "Waiting for your code…" : (pendingLabel ?? children)}
             </Face>
             <Face shown={status === "success"}>
               <Check aria-hidden className="h-4 w-4" />
@@ -682,10 +694,6 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         {waitingFor}
       </p>
     ) : null}
-    {/* Outside the button, so the status words never join its accessible name. */}
-    <span role="status" className="sr-only">
-      {spoken}
-    </span>
     </>
   );
 });

@@ -145,6 +145,8 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
             <div className="shrink-0 touch:-ml-5">
               <RowMenu
                 label={label}
+                // This row scrolls sideways: a button reaching past its end would be one more place to stop.
+                className="mr-0!"
                 items={all.map((action) => ({
                   id: action.id,
                   label: action.label,

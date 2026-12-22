@@ -10,6 +10,7 @@ import { ActionButton, problemToast, useActionFeedback, useAsyncAction } from "@
 import { MOTION } from "@/components/arc/motion";
 import { ToastProvider, useToast } from "@/components/arc/toast";
 import { ApiProblem } from "@/lib/api/client";
+import { dismissStepUpPrompt, requireStepUp } from "@/lib/authn/stepUpPrompt";
 
 function wrap(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -48,6 +49,40 @@ function Rename({ fail, inline = false }: { fail: boolean; inline?: boolean }) {
 }
 
 describe("ActionButton", () => {
+  it("is the last child of its form, so a spaced stack leaves nothing empty under it", () => {
+    const { container } = render(
+      <form>
+        <ActionButton status="idle">Save</ActionButton>
+      </form>,
+    );
+    expect(container.querySelector("form")?.lastElementChild?.tagName).toBe("BUTTON");
+  });
+
+  it("says it waits for the code while the second step is asked for, and the prompt's own button does not", () => {
+    const { rerender } = render(<ActionButton status="pending" pendingLabel="Refunding…">Refund</ActionButton>);
+    expect(screen.getByRole("button").textContent).toContain("Refunding…");
+    act(() => void requireStepUp("Refund ₹500", "refund"));
+    expect(screen.getByRole("button").textContent).toContain("Waiting for your code…");
+    rerender(
+      <ActionButton key="prompt" status="pending" pendingLabel="Checking…">
+        Confirm
+      </ActionButton>,
+    );
+    expect(screen.getByRole("button").textContent).toContain("Checking…");
+    act(() => dismissStepUpPrompt());
+  });
+
+  it("draws the red edge of a failure on a quiet button only", () => {
+    const { rerender } = render(<ActionButton status="error">Save</ActionButton>);
+    expect(screen.getByRole("button").className).not.toContain("ring-danger/50");
+    rerender(
+      <ActionButton status="error" variant="secondary">
+        Save
+      </ActionButton>,
+    );
+    expect(screen.getByRole("button").className).toContain("ring-danger/50");
+  });
+
   it("keeps its name through every state and says the outcome outside the name", () => {
     const { rerender } = render(<ActionButton>Save changes</ActionButton>);
     const button = screen.getByRole("button", { name: "Save changes" });

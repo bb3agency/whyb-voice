@@ -186,6 +186,9 @@ export function RowMenu({
           aria-busy={busy || undefined}
           className={clsx(
             "press relative z-raised inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:h-11 touch:w-11",
+            // Where it ends a row, its dots stand on the row's edge rather than its empty padding. Not in
+            // the corner of a phone's card, which already stands on that edge.
+            align === "end" && "last:-mr-2 touch:last:-mr-3 max-sm:[td_&]:mr-0!",
             className,
           )}
         >
