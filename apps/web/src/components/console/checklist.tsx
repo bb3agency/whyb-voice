@@ -98,7 +98,7 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
         className={
           next
             ? `${PRIMARY_BUTTON_SM} max-w-full`
-            : "inline-flex max-w-full items-center gap-1 rounded-sm text-[13px] font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+            : "inline-flex max-w-full items-center gap-1 rounded-sm text-meta font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         }
       >
         {item.link.label}
@@ -114,7 +114,7 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
     <li
       data-checklist-row={item.id}
       data-next={next || undefined}
-      className={`flex gap-3 ${next ? "-mx-3 my-1 rounded-md bg-brand-soft/60 px-3 py-3" : "py-3 first:pt-0 last:pb-0"} ${oneLine ? "items-center" : "items-start"} ${disabled ? "opacity-70" : ""}`}
+      className={`flex gap-3 ${next ? "-mx-2 my-1 rounded-md bg-brand-soft/60 px-2 py-3" : "py-3 first:pt-0 last:pb-0"} ${oneLine ? "items-center" : "items-start"} ${disabled ? "opacity-70" : ""}`}
     >
       <span className={oneLine ? "flex" : "mt-0.5"}>
         <Marker state={item.state} />
@@ -129,12 +129,12 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
           {next && nextLabel ? (
             <p className="text-meta font-semibold text-brand-strong">{nextLabel}</p>
           ) : null}
-          <p className={`text-[14px] ${item.state === "done" ? "text-ink-muted" : "font-emphasis text-ink"}`}>
+          <p className={`text-body ${item.state === "done" ? "text-ink-muted" : "font-emphasis text-ink"}`}>
             <span className="sr-only">{STATE_TEXT[item.state]}: </span>
             {item.label}
           </p>
           {(disabled || item.detail) && (
-            <div className="mt-0.5 text-[13px] text-ink-muted">{disabled ? item.disabledReason : item.detail}</div>
+            <div className="mt-0.5 text-meta text-ink-muted">{disabled ? item.disabledReason : item.detail}</div>
           )}
         </div>
         {action && <div className="max-w-full shrink-0">{action}</div>}
@@ -226,7 +226,7 @@ export function Checklist({
   const listRef = useRef<HTMLOListElement>(null);
   useFocusHandoff(listRef, items, nextId);
   const count = (
-    <span className={`flex items-center gap-1.5 text-[13px] tabular-nums ${allDone ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
+    <span className={`flex items-center gap-1.5 text-meta tabular-nums ${allDone ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
       {allDone && <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />}
       {allDone ? allDoneLabel : countLabel(done, total)}
     </span>
@@ -242,7 +242,7 @@ export function Checklist({
       </ol>
       {finished.length > 0 ? (
         <details className="group/done mt-3 border-t border-line pt-3">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-[13px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-meta font-emphasis text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
             <ChevronRight
               aria-hidden
               className="h-3.5 w-3.5 transition-transform duration-(--duration-fast) group-open/done:rotate-90 motion-reduce:transition-none"
