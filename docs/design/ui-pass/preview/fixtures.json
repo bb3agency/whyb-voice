@@ -3384,18 +3384,25 @@
    {
     "voice_tier": "clear",
     "label": "Clear",
-    "minutes_left": "444"
+    "minutes_left": "720"
    },
    {
     "voice_tier": "studio",
     "label": "Studio",
-    "minutes_left": "333"
+    "minutes_left": "540"
    }
   ],
   "lots": [
    {
     "lot_id": "0192f0aa-5555-7000-8000-000000000001",
     "opened_at": "2026-09-01T04:30:00Z",
+    "credits_remaining": "1240.0000",
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000"
+   },
+   {
+    "lot_id": "0192f0aa-5555-7000-8000-000000000002",
+    "opened_at": "2026-12-01T04:30:00Z",
     "credits_remaining": "2000.0000",
     "clear_inr_per_min": "4.5000",
     "studio_inr_per_min": "6.0000"
