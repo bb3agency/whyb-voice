@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 
 import { SavedNote, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
+import { FilterSelect } from "@/components/arc/filter-toolbar";
 import { SearchField } from "@/components/arc/search-field";
 import { Disclosure } from "@/components/ui";
 import { Drawer } from "@/components/console/drawer";
@@ -22,7 +23,7 @@ import {
 import { useAddHostedVoice, useHostedVoices, type HostedVoice } from "@/lib/api/opsHostedVoices";
 
 import { ReadFailure } from "../../ReadFailure";
-import { FILTER_SELECT, PAGE_SIZE, PlayCell, TierChips, tierText } from "./HostedVoiceList";
+import { PAGE_SIZE, PlayCell, TierChips, tierText } from "./HostedVoiceList";
 import { NO_FILTERS, accentOf, applyFilters, choices, findByVoiceId, metaLine, type VoiceFilters } from "./voiceFilters";
 
 /** A voice not yet added has no offer state worth filtering on. */
@@ -151,34 +152,20 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
             <div className="flex flex-wrap items-center gap-2">
               <TierChips value={filters.tier} onChange={(tier) => set({ tier })} />
               {accents.length > 1 && (
-                <select
-                  aria-label="Accent or language"
-                  className={FILTER_SELECT}
+                <FilterSelect
+                  label="Accent or language"
                   value={filters.accent}
-                  onChange={(event) => set({ accent: event.target.value })}
-                >
-                  <option value="">Any accent</option>
-                  {accents.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
+                  options={[{ value: "", label: "Any accent" }, ...accents.map((a) => ({ value: a, label: a }))]}
+                  onChange={(accent) => set({ accent })}
+                />
               )}
               {genders.length > 0 && (
-                <select
-                  aria-label="Gender"
-                  className={FILTER_SELECT}
+                <FilterSelect
+                  label="Gender"
                   value={filters.gender}
-                  onChange={(event) => set({ gender: event.target.value })}
-                >
-                  <option value="">Any gender</option>
-                  {genders.map((g) => (
-                    <option key={g} value={g}>
-                      {sentenceCase(g)}
-                    </option>
-                  ))}
-                </select>
+                  options={[{ value: "", label: "Any gender" }, ...genders.map((g) => ({ value: g, label: sentenceCase(g) }))]}
+                  onChange={(gender) => set({ gender })}
+                />
               )}
             </div>
             <p className="text-meta tabular-nums text-ink-muted">

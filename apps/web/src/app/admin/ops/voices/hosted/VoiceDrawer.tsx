@@ -240,7 +240,7 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
           </p>
           {voice.sold && (
             <ActionButton
-              variant="primary-sm"
+              variant="secondary-sm"
               status={addFeedback.status}
               disabled={voice.withdrawn_at !== null}
               pendingLabel="Adding…"

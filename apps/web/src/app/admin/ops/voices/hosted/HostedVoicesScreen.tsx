@@ -5,7 +5,7 @@ import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 
 import { sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
+import { FilterSelect, FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
 import { SearchField } from "@/components/arc/search-field";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
@@ -23,7 +23,7 @@ import { useRefreshVoiceCatalogue } from "@/lib/api/opsVoices";
 import { AddVoicesDrawer } from "./AddVoicesDrawer";
 import { ClearCompanyCard } from "./ClearCompanyCard";
 import { MaynaHearingCard } from "./MaynaHearingCard";
-import { FILTER_SELECT, HostedVoiceList, TierChips } from "./HostedVoiceList";
+import { HostedVoiceList, TierChips } from "./HostedVoiceList";
 import { StudioVoicesCard } from "./StudioVoicesCard";
 import { VoiceDrawer } from "./VoiceDrawer";
 import {
@@ -268,31 +268,4 @@ function activeFilters(filters: VoiceFilters, set: (patch: Partial<VoiceFilters>
   if (filters.accent) active.push({ id: "accent", label: filters.accent, onRemove: () => set({ accent: "" }) });
   if (filters.gender) active.push({ id: "gender", label: sentenceCase(filters.gender), onRemove: () => set({ gender: "" }) });
   return active;
-}
-
-function FilterSelect<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <select
-      aria-label={label}
-      className={FILTER_SELECT}
-      value={value}
-      onChange={(event) => onChange(event.target.value as T)}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
 }

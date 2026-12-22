@@ -21,10 +21,6 @@ import { lookup } from "@/lib/lookup";
 
 import { metaLine, type TierFilter } from "./voiceFilters";
 
-/** A filter-bar select as tall and as small as a `FilterChip`, so the bar reads as one row of filters. */
-export const FILTER_SELECT =
-  "h-[1.875rem] rounded-full border border-line bg-surface pl-3 pr-2 text-xs font-emphasis text-ink-muted touch:min-h-11 hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:hover:bg-white/5";
-
 /** The tier filter both voice lists share: "All tiers", Clear, Studio, each with its count when given. */
 export function TierChips({
   value,
