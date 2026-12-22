@@ -102,9 +102,13 @@ export function ConfigSectionBody({
     );
   }
   return (
-    <FoldPanels header={lead}>
-      <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">{body}</div>
-    </FoldPanels>
+    // The lead pulls itself up under its heading (`-mt-3`); beside the button the whole row does,
+    // or the line stands level with the button's top edge and away from its heading.
+    <div className={lead ? "-mt-3 min-w-0 [&_[data-lead]]:mt-0" : "min-w-0"}>
+      <FoldPanels header={lead}>
+        <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">{body}</div>
+      </FoldPanels>
+    </div>
   );
 }
 

@@ -198,7 +198,7 @@ export function ConfigForm({
   const failure = conflicted ? null : cardRefusals !== null ? (
     // Nothing was written when this appears: the card check runs before the row lands.
     <NoticeBox tone="stop" role="alert" title="The rate card was refused. Nothing was saved">
-      <p>A minute can&apos;t sell below cost, and bigger packs must cost less a minute.</p>
+      <p>A minute can&apos;t sell below cost. The check found:</p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         {cardRefusals.map((sentence) => (
           <li key={sentence}>{sentence}</li>

@@ -108,18 +108,18 @@ export function SecretsPanel({
 
   const listed = query.data?.secrets;
   const heading = (
-    <Section
-      title="Vendor credentials"
-      description="The vendor keys this platform holds, shown only by their last four characters."
-      info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard: it is never kept anywhere you can read it back."
-      action={
-        listed && (
-          <span className="text-meta tabular-nums text-ink-muted">
-            {listed.filter(inForce).length} of {listed.length} set
-          </span>
-        )
-      }
-    />
+    <div className="flex min-w-0 flex-col gap-1">
+      <Section
+        title="Vendor credentials"
+        description="The vendor keys this platform holds, shown only by their last four characters."
+        info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard: it is never kept anywhere you can read it back."
+      />
+      {listed && (
+        <p className="text-meta tabular-nums text-ink-muted">
+          {listed.filter(inForce).length} of {listed.length} set
+        </p>
+      )}
+    </div>
   );
   // The list is read again every minute: one failed read says so above the rows and leaves them,
   // because one may be open with a pasted key that nobody can show again. With no list at all,
@@ -724,7 +724,7 @@ export function KeyManagementPanel({
                 label="Locked with it"
                 value={`${formatCount(totals.current)} of ${formatCount(totals.total)}`}
               />
-              <SettingRow label="Previous master key set" value={kek.has_retired_kek ? "yes" : "no"} />
+              <SettingRow label="Previous master key set" value={kek.has_retired_kek ? "Yes" : "No"} />
             </SettingRows>
 
             {!totals.complete ? (

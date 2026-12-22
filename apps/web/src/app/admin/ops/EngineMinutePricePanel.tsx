@@ -174,7 +174,11 @@ export function EngineMinutePricePanel({
                           {formatRupeeRateExact(withoutPadding(row.inr_per_min))} a minute
                         </span>
                         {row.source_note ? `, from ${row.source_note}` : ""}
-                        {row.attested_at ? `, recorded ${formatIST(row.attested_at)}` : ""}
+                        {row.attested_at && (
+                          <>
+                            , recorded <span className="whitespace-nowrap">{formatIST(row.attested_at)}</span>
+                          </>
+                        )}
                       </p>
                     ) : (
                       <p className="text-meta font-semibold text-warn">
@@ -396,7 +400,11 @@ function CostInputs({
                 <p className="break-words text-meta text-ink-muted">
                   <span className="text-ink">{costValue(cost)}</span>
                   {cost.source_note ? `, from ${cost.source_note}` : ""}
-                  {cost.effective_from ? `, since ${formatIST(cost.effective_from)}` : ""}
+                  {cost.effective_from && (
+                    <>
+                      , since <span className="whitespace-nowrap">{formatIST(cost.effective_from)}</span>
+                    </>
+                  )}
                 </p>
               ) : (
                 <p className="text-meta font-semibold text-warn">Not recorded, so left out of costs</p>

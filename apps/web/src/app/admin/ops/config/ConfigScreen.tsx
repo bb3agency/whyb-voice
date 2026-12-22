@@ -228,7 +228,7 @@ function SectionContent({
   maySecrets: Access;
   problem: ReactNode;
 }) {
-  const lead = hint ? <p className="-mt-3 text-body text-ink-muted">{hint}</p> : null;
+  const lead = hint ? <p data-lead="" className="-mt-3 text-body text-ink-muted">{hint}</p> : null;
 
   if (id === CREDENTIALS_SECTION.id) {
     // THE SHARPEST EDGE IN EITHER CONSOLE: the withheld cards say what each panel is for
