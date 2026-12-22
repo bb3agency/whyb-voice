@@ -127,7 +127,7 @@ export const page: PlacePageCopy = {
         },
         {
           kind: "p",
-          text: "Talk time with {{voice.clear}} is {{price.clear}}. If nearly all your customers live nearby and walk in, start with missed calls alone, or do not start yet.",
+          text: "Talk time with {{voice}} is {{price}}. If nearly all your customers live nearby and walk in, start with missed calls alone, or do not start yet.",
         },
       ],
     },

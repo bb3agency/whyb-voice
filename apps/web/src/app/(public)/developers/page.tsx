@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
+import { ChevronDown } from "lucide-react";
+
+import { StackedName } from "@/components/marketing/estate/stackedName";
+import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { ClosingCta, FILL_ROW_2, MarketingPage } from "@/components/marketing/pageShell";
 import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
 import { ScrollRegion } from "@/components/ui";
 import { API_BASE_URL, API_GROUPS, API_VERSION, WEBHOOK_EVENTS } from "@/lib/developers/operations";
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { HUBS } from "@/lib/marketing/hubs";
+import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
+
+const HUB = HUBS["/developers"];
 
 /**
  * `/developers` — the public API and webhooks release 0.6.1 shipped (master plan W2.10,
@@ -26,6 +34,7 @@ export const metadata: Metadata = publicPageMetadata({
   description:
     "The WHYB Voice public API and signed webhooks: keys, versions, limits, every endpoint " +
     "with the permission it needs, and the events you can receive.",
+  image: contentShareImage("/developers", HUB.heading),
 });
 
 const SECTIONS = [
@@ -35,14 +44,45 @@ const SECTIONS = [
   { href: "#webhooks", label: "Webhooks" },
 ] as const;
 
-/** A code sample that scrolls sideways in its own box, by keyboard too. */
+/**
+ * Code to read and retype. The code face joins some pairs of signs into one ("!=", "->"),
+ * which nobody can copy by eye, so joining is off.
+ */
+const CODE = "[font-variant-ligatures:none]";
+
+/** A summary from the API's own document, whose `backticked` words are code. */
+function Summary({ text }: { text: string }) {
+  return text.split("`").map((part, index) =>
+    index % 2 === 1 ? (
+      <code key={index} className={`text-sm whitespace-nowrap ${CODE}`}>
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
+/** A code sample under its name, scrolling sideways in its own box, by keyboard too. */
 function Sample({ label, children }: { label: string; children: string }) {
   return (
-    <ScrollRegion label={label} className="rounded-xl bg-surface-muted">
-      <pre className="p-4 text-sm leading-relaxed text-ink sm:p-5">
-        <code>{children}</code>
-      </pre>
-    </ScrollRegion>
+    <figure className="min-w-0">
+      <figcaption className="mb-2 text-base font-semibold text-ink">{label}</figcaption>
+      <ScrollRegion label={label} className="rounded-xl bg-surface-muted">
+        <pre className="p-4 text-sm leading-relaxed text-ink sm:p-5">
+          <code className={CODE}>{children}</code>
+        </pre>
+      </ScrollRegion>
+    </figure>
+  );
+}
+
+function Cell({ className = "", children }: { className?: string; children: ReactNode }) {
+  return (
+    // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- a stacked cell is no longer a cell unless it says so
+    <td role="cell" className={`align-top max-sm:block sm:px-4 sm:py-3 ${className}`}>
+      {children}
+    </td>
   );
 }
 
@@ -131,7 +171,7 @@ export default function DevelopersPage() {
     <MarketingPage>
       <PageHero
         label="Developers"
-        title="Connect your systems to your agents"
+        title={HUB.heading}
         lede="Send leads in, place calls, run campaigns and hear what happened, through one API and signed webhooks. Every call it places passes the same checks as one placed by hand."
         nav={<JumpLinks links={SECTIONS} />}
       />
@@ -142,7 +182,7 @@ export default function DevelopersPage() {
             <div className={`space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
               <p>
                 The owner of a business account makes a key in the dashboard, under
-                Integrations, For developers. The key is shown once; keep it on your server.
+                Integrations, API keys. The key is shown once; keep it on your server.
               </p>
               <p>
                 Then ask who you are. The answer names the business account and the key, and
@@ -184,32 +224,42 @@ export default function DevelopersPage() {
                   label={`${group.title} endpoints`}
                   className="mt-4 rounded-xl border border-line bg-surface"
                 >
-                  <table className="w-full min-w-[40rem] text-left text-base">
-                    <thead className="bg-surface-muted text-sm text-ink-muted">
-                      <tr>
-                        <th scope="col" className="px-4 py-3 font-semibold">
-                          Request
-                        </th>
-                        <th scope="col" className="px-4 py-3 font-semibold">
-                          What it does
-                        </th>
-                        <th scope="col" className="px-4 py-3 font-semibold">
-                          Permission
-                        </th>
+                  {/* On a phone each call is a block of its own: the request, what it does, the
+                      permission. The roles are stated because `display: block` takes a table's away. */}
+                  <table role="table" className="w-full text-left text-base max-sm:block sm:min-w-[40rem]">
+                    <thead className="bg-surface-muted text-sm text-ink-muted max-sm:sr-only">
+                      <tr role="row">
+                        {["Request", "What it does", "Permission"].map((column) => (
+                          <th
+                            key={column}
+                            role="columnheader"
+                            scope="col"
+                            className="px-4 py-3 font-semibold"
+                          >
+                            {column}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line">{/* a real table's own row lines, taste-skill-ignore */}
+                    <tbody className="divide-y divide-line max-sm:block">{/* a real table's own row lines, taste-skill-ignore */}
                       {group.operations.map((op) => (
-                        <tr key={`${op.method} ${op.path}`}>
-                          <td className="px-4 py-3 align-top whitespace-nowrap">
-                            <code className="text-sm text-ink">
+                        <tr
+                          key={`${op.method} ${op.path}`}
+                          role="row"
+                          className="max-sm:block max-sm:space-y-2 max-sm:p-4"
+                        >
+                          <Cell className="sm:whitespace-nowrap">
+                            <code className={`text-sm font-semibold break-words text-ink ${CODE}`}>
                               {op.method} {op.path.replace("/api/v1", "")}
                             </code>
-                          </td>
-                          <td className="px-4 py-3 align-top text-pretty text-ink">{op.summary}</td>
-                          <td className="px-4 py-3 align-top">
-                            <code className="text-sm text-ink-muted">{op.permission}</code>
-                          </td>
+                          </Cell>
+                          <Cell className="text-pretty text-ink">
+                            <Summary text={op.summary} />
+                          </Cell>
+                          <Cell>
+                            <StackedName>Permission</StackedName>
+                            <code className={`text-sm text-ink-muted ${CODE}`}>{op.permission}</code>
+                          </Cell>
                         </tr>
                       ))}
                     </tbody>
@@ -228,10 +278,10 @@ export default function DevelopersPage() {
           title="Hear about it as it happens"
           lede="Choose the events a destination receives. Each delivery is signed, retried for about 27 hours if your server is down, and can be pulled from the events feed instead if you would rather not run an endpoint."
         >
-          <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start`}>
-            <dl className="grid gap-3">
+          <div className={`${HOME.contentGap} space-y-10`}>
+            <dl className={`grid gap-4 sm:grid-cols-2 ${FILL_ROW_2}`}>
               {WEBHOOK_EVENTS.map((event) => (
-                <div key={event.name} className="rounded-xl bg-surface p-4 sm:p-5">
+                <div key={event.name} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
                   <dt>
                     <code className="text-sm font-semibold text-ink">{event.name}</code>
                   </dt>
@@ -240,22 +290,33 @@ export default function DevelopersPage() {
               ))}
             </dl>
             <div className={`min-w-0 space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
-              <p>
-                The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and
-                the raw body, keyed with the destination’s secret. Verify it on the bytes you
-                received, reject a timestamp more than five minutes off, and compare in constant
-                time. Receivers built before the rename can still read the same values in the
-                X-Calevate-* headers for now; move to the X-Whyb-* names.
-              </p>
-              <Sample label="Checking a signature in Python">{VERIFY}</Sample>
+              {/* The words keep a readable line; the samples take the full width, in the order a
+                  receiver meets them: the headers, the body, then the check over both. */}
               <Sample label="Headers on every delivery">{HEADERS}</Sample>
-              <p>
+              <details className="group/fold">
+                <summary className={`${FOLD_SUMMARY} font-semibold text-ink`}>
+                  If your receiver was built before the headers were renamed
+                  <ChevronDown aria-hidden className={FOLD_MARK} />
+                </summary>
+                <p className="mt-2 max-w-3xl text-ink-muted">
+                  The same values also come in the X-Calevate-* headers for now. Move to the
+                  X-Whyb-* names.
+                </p>
+              </details>
+              <p className="max-w-3xl">
                 The body is one JSON object. api_version names the shape it follows; within a
                 version we only add keys, so ignore ones you do not know. A test delivery also
                 carries &quot;test&quot;: true.
               </p>
               <Sample label="A delivery body">{ENVELOPE}</Sample>
-              <p>
+              <p className="max-w-3xl">
+                The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and
+                the raw body, keyed with the destination’s secret. Verify it on the bytes you
+                received, reject a timestamp more than five minutes off, and compare in constant
+                time.
+              </p>
+              <Sample label="Checking a signature in Python">{VERIFY}</Sample>
+              <p className="max-w-3xl">
                 Only a 2xx counts as delivered and redirects are not followed. Deduplicate on the
                 envelope’s id, which stays the same across retries. Use event_id when you take
                 the same event at two places, or from the events feed too.
@@ -265,7 +326,10 @@ export default function DevelopersPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Build it on your own business account first" />
+      <ClosingCta
+        line="Build it on your own business account first"
+        body="A test delivery and a test call are enough to see the whole path before a customer is on it."
+      />
     </MarketingPage>
   );
 }

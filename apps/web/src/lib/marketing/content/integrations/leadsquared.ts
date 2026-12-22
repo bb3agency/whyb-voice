@@ -20,7 +20,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "table",
           caption: "The two directions side by side",
-          head: ["", "LeadSquared to the agent", "The agent to LeadSquared"],
+          head: ["What we compare", "LeadSquared to the agent", "The agent to LeadSquared"],
           rows: [
             ["Where you set it", "Leads & hours, Add a lead source", "Integrations, Send results to"],
             ["What LeadSquared needs", "A webhook on lead creation", "Your access key, secret key and API host"],

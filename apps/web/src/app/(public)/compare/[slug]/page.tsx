@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { StackedName } from "@/components/marketing/estate/stackedName";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { DialRulesBand, WorkedMonthBand } from "@/components/marketing/estate/blocks";
 import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
@@ -68,31 +69,39 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
             label={`WHYB Voice beside ${page.against}`}
             className={`${HOME.contentGap} rounded-xl border border-line bg-surface`}
           >
-            <table className="w-full min-w-[44rem] text-left text-base">
+            {/* On a phone each topic stacks, with the column's name above each answer. The
+                roles are stated because `display: block` takes a table's away. */}
+            <table role="table" className="w-full text-left text-base max-sm:block sm:min-w-[44rem]">
               <caption className="sr-only">
                 WHYB Voice beside {page.against}: what WHYB Voice does, and the question to ask of the
                 alternative.
               </caption>
-              <thead className="bg-surface-muted text-sm text-ink-muted">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+              <thead className="bg-surface-muted text-sm text-ink-muted max-sm:sr-only">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="px-4 py-3 font-semibold">
                     Topic
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th role="columnheader" scope="col" className="px-4 py-3 font-semibold">
                     WHYB Voice
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th role="columnheader" scope="col" className="px-4 py-3 font-semibold">
                     Ask of {page.against}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">{/* a real table's own row lines, taste-skill-ignore */}
+              <tbody className="divide-y divide-line max-sm:block">{/* a real table's own row lines, taste-skill-ignore */}
                 {page.rows.map((row) => (
-                  <tr key={row.topic}>
-                    <th scope="row" className="px-4 py-4 align-top font-semibold text-ink">
+                  <tr key={row.topic} role="row" className="max-sm:block max-sm:space-y-2 max-sm:p-4">
+                    <th
+                      role="rowheader"
+                      scope="row"
+                      className="align-top font-semibold text-ink max-sm:block sm:p-4"
+                    >
                       {row.topic}
                     </th>
-                    <td className="px-4 py-4 align-top text-pretty text-ink">
+                    {/* eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- a stacked cell is no longer a cell unless it says so */}
+                    <td role="cell" className="align-top text-pretty text-ink max-sm:block sm:p-4">
+                      <StackedName>WHYB Voice</StackedName>
                       {row.us}
                       {row.source ? (
                         <>
@@ -103,7 +112,11 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
                         </>
                       ) : null}
                     </td>
-                    <td className="px-4 py-4 align-top text-pretty text-ink-muted">{row.ask}</td>
+                    {/* eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- as above */}
+                    <td role="cell" className="align-top text-pretty text-ink-muted max-sm:block sm:p-4">
+                      <StackedName>{`Ask of ${page.against}`}</StackedName>
+                      {row.ask}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -128,9 +141,12 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         </Band>
       </Chapter>
 
-      <WorkedMonthBand card={card} />
-      <DialRulesBand />
-      <ClosingCta line="Try it on your own calls before you choose" />
+      <WorkedMonthBand card={card} tone="app" />
+      <DialRulesBand tone="raised" />
+      <ClosingCta
+        line="Try it on your own calls before you choose"
+        body="Give an agent the calls you would test the other with, and compare what each one wrote down."
+      />
     </MarketingPage>
   );
 }

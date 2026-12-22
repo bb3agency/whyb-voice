@@ -113,7 +113,7 @@ export const page: TradePageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "If people mostly walk in, no. If your menu changes daily and nobody will keep the facts current, also no. It helps a place with a steady menu, real phone orders and a cashier who cannot stop. Try it as the second to pick up: keep your number, and forward only the calls the counter does not reach. A three minute order is six half-minute steps, so with {{voice.clear}} at {{price.clear}} you can set the cost against one plate.",
+          text: "If people mostly walk in, no. If your menu changes daily and nobody will keep the facts current, also no. It helps a place with a steady menu, real phone orders and a cashier who cannot stop. Try it as the second to pick up: keep your number, and forward only the calls the counter does not reach. A three minute order is six half-minute steps, so with {{voice}} at {{price}}, you can set the cost against one plate.",
         },
       ],
     },

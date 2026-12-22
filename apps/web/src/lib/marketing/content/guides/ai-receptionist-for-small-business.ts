@@ -140,7 +140,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Talk time is {{price.clear}} with {{voice.clear}} and a number is {{price.number}}. If you get only a handful of calls a day and answer them all, you do not need this yet.",
+          text: "With {{voice}} talk time is {{price}}, and a number is {{price.number}}. If you get only a handful of calls a day and answer them all, you do not need this yet.",
         },
       ],
     },

@@ -25,9 +25,9 @@ import { clientSiteUrl, siteUrl } from "@/lib/site";
  *
  * ## Open Graph `type`
  *
- * `website` for all of these. `article` is for a datelined piece with an author, which
- * none of these are; the legal documents come closest and are still not articles — they
- * are living documents whose date is an effective date, not a publication date.
+ * `website` unless a page gives its dates. `article` is for a datelined piece, which the
+ * guides are, and which `contentJsonLd` calls them too; the legal documents come close and
+ * are still not articles: their date is an effective date, not a publication date.
  */
 export interface PublicPageMetadata {
   /** The path this page is served on, as it appears in `lib/site.PUBLIC_ROUTES`. */
@@ -40,6 +40,8 @@ export interface PublicPageMetadata {
   readonly host?: "app";
   /** The page's own share picture; the site's when it has none. */
   readonly image?: ShareImage;
+  /** The days a datelined piece was published and last changed, as `YYYY-MM-DD`. */
+  readonly article?: { readonly published: string; readonly updated: string };
 }
 
 interface ShareImage {
@@ -100,6 +102,7 @@ export function publicPageMetadata({
   description,
   host,
   image = OG_IMAGE,
+  article,
 }: PublicPageMetadata): Metadata {
   const url = host === "app" ? clientSiteUrl(path) : siteUrl(path);
   return {
@@ -107,7 +110,9 @@ export function publicPageMetadata({
     description,
     alternates: { canonical: url },
     openGraph: {
-      type: "website",
+      ...(article
+        ? { type: "article", publishedTime: article.published, modifiedTime: article.updated }
+        : { type: "website" }),
       url,
       title,
       description,

@@ -38,7 +38,7 @@ export const page: ContentPageCopy = {
         {
           kind: "table",
           caption: "What registration involves for texts and for calls",
-          head: ["", "Texts", "Calls"],
+          head: ["What we compare", "Texts", "Calls"],
           rows: [
             ["Register the business", "Yes", "Yes"],
             ["Register a sender name or number", "A short sender name", "Numbers from the 140 or 160 family"],

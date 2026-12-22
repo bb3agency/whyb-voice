@@ -120,7 +120,7 @@ export const page: PlacePageCopy = {
         },
         {
           kind: "p",
-          text: "Do not use an agent to bargain, to settle a complaint about a repair, or to say what a job will cost before a mechanic has looked. And if your phone rings five times a day and you always reach it, you do not need one. Otherwise, {{voice.clear}} costs {{price.clear}}, in half-minute steps.",
+          text: "Do not use an agent to bargain, to settle a complaint about a repair, or to say what a job will cost before a mechanic has looked. And if your phone rings five times a day and you always reach it, you do not need one. Otherwise, {{voice}} costs {{price}}, in half-minute steps.",
         },
       ],
     },

@@ -129,7 +129,7 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "Your own agents should still take the visit, the bargaining and the papers. If you get five enquiries a week and call each one within minutes already, you may not need this. It helps when enquiries come at night, on Sundays, or thirty at a time after a new launch. See [what property offices use it for](/industries).",
+          text: "Your own agents should still take the visit, the bargaining and the papers. If you get five enquiries a week and call each one within minutes already, you may not need this. It helps when enquiries come at night, on Sundays, or thirty at a time after a new launch. See [what property offices use it for](/industries/real-estate).",
         },
       ],
     },

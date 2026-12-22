@@ -99,7 +99,7 @@ export const page: ContentPageCopy = {
         {
           kind: "table",
           caption: "A plain keypad menu beside our agent",
-          head: ["", "Keypad menu", "Our agent"],
+          head: ["What we compare", "Keypad menu", "Our agent"],
           rows: [
             ["The caller", "Presses keys", "Speaks Telugu, Hindi or English"],
             ["To set it up", "Record messages, choose keys", "Write down prices, areas, hours and what to ask"],
@@ -107,7 +107,7 @@ export const page: ContentPageCopy = {
             ["You get afterwards", "A call log, and any message left", "Name, need, a good time to ring, and a summary of the call"],
             ["It can also", "Send the call to a phone", "Book a visit in your calendar, send a WhatsApp, or put the caller through to a person"],
             ["Where it goes wrong", "The need fits no key", "Noise or a bad line makes it hear a word wrongly"],
-            ["You pay", "Ask the seller", "{{price.clear}} of talk on Clear, and {{price.number}} for the number"],
+            ["You pay", "Ask the seller", "For talk, {{price}}. For the number, {{price.number}}"],
           ],
         },
         {

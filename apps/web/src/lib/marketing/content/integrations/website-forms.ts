@@ -26,9 +26,9 @@ export const page: IntegrationPageCopy = {
           caption: "What goes in the request",
           head: ["Part", "Value"],
           rows: [
-            ["Address", "https://api.whybvoice.com/hooks/v1/ingest/ followed by your source's own ID"],
-            ["Header", "X-Ingest-Secret, with the secret we show you once"],
-            ["Body", "{\"full_name\": \"Ravi Kumar\", \"phone_number\": \"9876543210\", \"may_call\": \"yes\"}"],
+            ["Address", "`https://api.whybvoice.com/hooks/v1/ingest/` followed by your source's own ID"],
+            ["Header", "`X-Ingest-Secret`, with the secret we show you once"],
+            ["Body", "`{\"full_name\": \"Ravi Kumar\", \"phone_number\": \"9876543210\", \"may_call\": \"yes\"}`"],
             ["Answer", "202, with the lead's ID and whether a call was started"],
           ],
         },
@@ -128,7 +128,7 @@ export const page: IntegrationPageCopy = {
             ["Nothing in Recent deliveries", "The request never reached us", "Ask your web person to check the address"],
             ["Turned away", "Wrong secret, or the source is off", "Paste the current secret, switch the source on"],
             ["Saved, not called", "No consent, too old, on do-not-call, or Call new leads is off", "The reason is written on the lead"],
-            ["No agent error", "No agent is chosen to call", "Pick one in Call new leads"],
+            ["No agent is set to call leads from this source", "The lead is saved and nobody rings", "Pick one in Call new leads"],
           ],
         },
         {

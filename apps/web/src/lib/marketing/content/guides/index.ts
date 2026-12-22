@@ -1,4 +1,5 @@
 import type { ContentPageCopy } from "../types";
+import { typesetPage } from "../typeset";
 
 import { page as isAiCallingLegalInIndia } from "./is-ai-calling-legal-in-india";
 import { page as n140And1600NumberSeries } from "./140-and-1600-number-series";
@@ -32,7 +33,7 @@ export const GUIDES: readonly ContentPageCopy[] = [
   howFastToCallANewLead,
   appointmentReminderCallScript,
   paymentReminderCallScript,
-];
+].map(typesetPage);
 
 /** How `/guides` groups them. Every guide is in exactly one group. */
 export const GUIDE_GROUPS: readonly {

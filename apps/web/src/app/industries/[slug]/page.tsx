@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
-import { StartingFields } from "@/components/marketing/estate/contentParts";
+import { STARTING_FIELDS, StartingFields } from "@/components/marketing/estate/contentParts";
 import { TRADES } from "@/lib/marketing/content";
 
 /** `/industries/<slug>`: one trade in depth, only where its calls differ from every other's (D-1180). */
@@ -22,5 +22,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TradePage({ params }: Props) {
   const page = await find(params);
-  return ContentPage({ kind: "trades", page, aside: page ? <StartingFields vertical={page.vertical} /> : null });
+  return ContentPage({
+    kind: "trades",
+    page,
+    aside: page ? { ...STARTING_FIELDS, body: <StartingFields vertical={page.vertical} /> } : undefined,
+  });
 }

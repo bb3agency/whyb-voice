@@ -122,7 +122,7 @@ export const page: PlacePageCopy = {
         },
         {
           kind: "p",
-          text: "Weighing disputes, late payments and quality cuts need a person who can decide. For the rest, talk time with {{voice.clear}} is {{price.clear}}, and a call nobody answers is free. WHYB Voice is itself a business in Guntur, Andhra Pradesh.",
+          text: "Weighing disputes, late payments and quality cuts need a person who can decide. For the rest, talk time with {{voice}} is {{price}}, and a call nobody answers is free. WHYB Voice is itself a business in Guntur, Andhra Pradesh.",
         },
       ],
     },

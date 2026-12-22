@@ -110,14 +110,14 @@ export const page: ContentPageCopy = {
         {
           kind: "table",
           caption: "Checks WHYB Voice makes just before it dials, each time",
-          head: ["Check", "If it fails"],
+          head: ["What it finds", "What happens"],
           rows: [
-            ["Is the number on your do-not-call list, or blocked for everyone on our platform?", "No call"],
-            ["Did the person take back their permission, or has it run out?", "No call"],
-            ["Is it between 9 am and 9 pm, and inside your own hours?", "The call waits"],
-            ["Has this person already had as many calls today as the daily limit allows?", "No more today"],
-            ["Is it an Indian number?", "No call"],
-            ["For a promotional campaign: is today's national list check on record?", "The campaign does not run"],
+            ["The number is on your do-not-call list, or blocked for everyone on our platform", "No call"],
+            ["The person took back their permission, or it has run out", "No call"],
+            ["It is before 9 am, after 9 pm, or outside your own hours", "The call waits"],
+            ["This person has already had as many calls today as the daily limit allows", "No more today"],
+            ["It is not an Indian number", "No call"],
+            ["A promotional campaign has no national list check on record for today", "The campaign does not run"],
           ],
         },
         {

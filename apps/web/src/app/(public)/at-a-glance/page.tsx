@@ -116,20 +116,20 @@ const DATA: readonly Kept[] = [
 
 const BUILDING: readonly Kept[] = [
   {
-    claim: "Signed webhooks",
+    claim: "Messages to your systems, signed",
     how:
-      "Every delivery carries an HMAC-SHA256 signature over its timestamp and body. Stop sending " +
-      "to a destination with one request.",
+      "Each one is signed, so your system can prove it came from us. Stop sending to a " +
+      "destination with one request.",
     source: { href: "/developers#webhooks", label: "Webhooks" },
   },
   {
     claim: "Retries that cannot ring twice",
-    how: "Placing a call or sending a lead needs an Idempotency-Key, so a retried request is the same request.",
+    how: "Placing a call or sending a lead carries a key of its own, so the same request sent twice counts once.",
     source: { href: "/developers#conventions", label: "Conventions" },
   },
   {
     claim: "Errors you can act on",
-    how: "Every refusal is an RFC 9457 problem document with a stable code and what to do next.",
+    how: "Every refusal says what went wrong, in a form your developer’s code can read, and what to do next.",
     source: { href: "/developers#conventions", label: "Conventions" },
   },
   {
@@ -169,8 +169,12 @@ export default async function AtAGlancePage() {
           <KeptList items={BUILDING} />
         </Band>
       </Chapter>
-      <WorkedMonthBand card={card} />
-      <ClosingCta line="Try it on your own calls first" />
+      <WorkedMonthBand card={card} tone="app" />
+      <ClosingCta
+        line="Try it on your own calls first"
+        body="Check any line on this page against your own account before you put a customer on it."
+        tone="raised"
+      />
     </MarketingPage>
   );
 }

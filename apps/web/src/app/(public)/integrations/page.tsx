@@ -6,15 +6,17 @@ import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { INTEGRATIONS } from "@/lib/marketing/content";
 import type { IntegrationPageCopy } from "@/lib/marketing/content/types";
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { HUBS } from "@/lib/marketing/hubs";
+import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
+
+const HUB = HUBS["/integrations"];
 
 /** `/integrations`: the index, in the order a call meets them: before, during and after (D-1180). */
 export const metadata: Metadata = publicPageMetadata({
   path: "/integrations",
   title: "Integrations for AI phone calls — WHYB Voice",
-  description:
-    "Connect your lead portals, Google Calendar, Google Sheets, WhatsApp, Zoho CRM, HubSpot " +
-    "and Razorpay once, and let your phone agents use them on every call.",
+  description: HUB.description,
+  image: contentShareImage("/integrations", HUB.heading),
 });
 
 const GROUPS: readonly { id: IntegrationPageCopy["group"]; title: string; lede: string }[] = [
@@ -28,7 +30,7 @@ export default function IntegrationsPage() {
     <MarketingPage>
       <PageHero
         label="Integrations"
-        title="Connect it once, use it on every call"
+        title={HUB.heading}
         lede="You connect an account one time. Then each agent is allowed to use it, or not."
       />
       {GROUPS.map((group, index) => (
@@ -43,7 +45,7 @@ export default function IntegrationsPage() {
           </Band>
         </Chapter>
       ))}
-      <ClosingCta line="Bring the tools you already use" />
+      <ClosingCta line="Bring the tools you already use" tone="raised" />
     </MarketingPage>
   );
 }

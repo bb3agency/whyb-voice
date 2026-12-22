@@ -287,7 +287,7 @@ describe("every public page's metadata", () => {
       expect(String((og as { description?: string })?.description)).toBe(String(meta.description));
       expect(String((og as { url?: string })?.url)).toBe(servedAt(path));
       expect((og as { siteName?: string })?.siteName).toBe("WHYB Voice");
-      expect((og as { type?: string })?.type).toBe("website");
+      expect((og as { type?: string })?.type).toBe(path.startsWith("/guides/") ? "article" : "website");
       expect((og as { locale?: string })?.locale).toBe("en_IN");
       expect((meta.twitter as { card?: string })?.card).toBe("summary_large_image");
       // A page's own openGraph replaces the file-based card Next attached at the root, so

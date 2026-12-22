@@ -39,7 +39,7 @@ export const page: IntegrationPageCopy = {
     },
     {
       id: "ways",
-      heading: "Three ways to connect your number",
+      heading: "Four ways to connect your number",
       blocks: [
         {
           kind: "table",
@@ -47,7 +47,7 @@ export const page: IntegrationPageCopy = {
           head: ["If you", "Use", "What you need"],
           rows: [
             ["Already send through AiSensy", "Your AiSensy API key", "A Live API campaign for each message"],
-            ["Already send through Interakt", "Your Interakt secret key", "A plan above Starter"],
+            ["Already send through Interakt", "Interakt's secret key (our form calls it Interakt API key)", "A plan above Starter"],
             ["Have your own Meta app", "A WhatsApp Cloud API token and phone number ID", "Somebody who knows Meta Business Settings"],
             ["Are new to WhatsApp Business", "Connect WhatsApp, signing in through Meta", "A mobile number that is not on WhatsApp yet"],
           ],

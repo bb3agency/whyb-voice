@@ -66,7 +66,7 @@ export const page: IntegrationPageCopy = {
           items: [
             { title: "You: have a Meta app", body: "Lead notices are sent through an app in your own Meta developer account. If an agency runs your ads, they may have one already." },
             { title: "You: add the source", body: "In WHYB Voice go to Leads & hours, add a lead source and choose Meta Lead Ads. Paste the App Secret, which Meta keeps under App settings, Basic." },
-            { title: "You: copy two values into Meta", body: "Open Meta setup from the source's menu. It shows a Callback URL and a Verify token. Put both into the webhook screen of your app, for the Page object, and subscribe to leadgen." },
+            { title: "You: copy two values into Meta", body: "Open Meta setup and recovery from the source's menu. It shows a Callback URL and a Verify token. Put both into the webhook screen of your app, for the Page object, and subscribe to leadgen." },
             { title: "You: connect the page to the app", body: "Meta sends notices only for a page that has the app installed. The person doing this needs advertising rights on the page." },
             { title: "We: attach the page key", body: "Tell us the page. We add the key that lets us read the answers." },
             { title: "Together: one trial form", body: "Fill in your own form and watch Recent deliveries. The first real delivery is the proof that it works, not the filled-in screen." },

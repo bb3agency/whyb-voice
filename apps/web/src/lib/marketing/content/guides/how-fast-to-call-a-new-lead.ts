@@ -95,7 +95,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "If nobody answers, you can have it try again up to three times. Your lead sources screen then shows the usual wait between an enquiry and the first call, and how many were rung within a minute, so you can judge us by your own figures.",
+          text: "If nobody answers a new enquiry, you can have the agent try again up to three times after that first call. Your lead sources screen then shows the usual wait between an enquiry and the first call, and how many were rung within a minute, so you can judge us by your own figures.",
         },
       ],
     },
@@ -117,7 +117,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "On cost, an unanswered try is free. An answered call is charged for its length in 30-second steps. On {{voice.clear}} that is {{price.clear}}.",
+          text: "On cost, an unanswered try is free. An answered call is charged for its length in 30-second steps. On {{voice}} that is {{price}}.",
         },
       ],
     },

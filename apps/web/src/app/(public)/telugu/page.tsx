@@ -14,7 +14,10 @@ import { ExampleCall } from "@/components/marketing/estate/contentPage";
 import { PageCards } from "@/components/marketing/estate/contentParts";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { PLACES } from "@/lib/marketing/content";
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { HUBS } from "@/lib/marketing/hubs";
+import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
+
+const HUB = HUBS["/telugu"];
 
 /**
  * `/telugu` — what an agent does in Telugu (master plan W11.3, D-1056).
@@ -36,9 +39,8 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 export const metadata: Metadata = publicPageMetadata({
   path: "/telugu",
   title: "Telugu AI voice agent for phone calls — WHYB Voice",
-  description:
-    "An AI agent that answers and makes your business calls in Telugu, and moves to Hindi or " +
-    "English when the caller does. What it does, an example, and what we have not measured.",
+  description: HUB.description,
+  image: contentShareImage("/telugu", HUB.heading),
 });
 
 /** The founder's Telugu text. Null until written; never machine-translated. */
@@ -85,7 +87,7 @@ export default async function TeluguPage() {
     <MarketingPage>
       <PageHero
         label="Telugu calls"
-        title="A Telugu AI voice agent for your business calls"
+        title={HUB.heading}
         lede="WHYB Voice was built for businesses whose callers speak Telugu. Here is what that means on a call, and what we have not yet measured."
       />
 
@@ -105,6 +107,7 @@ export default async function TeluguPage() {
       <Chapter tone="raised">
         <Band
           id="changing-language"
+          eyebrow="Changing language"
           title="It changes language when the caller does"
           lede="A word of English in a Telugu sentence is only how people talk, so the agent stays in Telugu. It changes when the caller asks, or speaks two full sentences in another language."
         >
@@ -120,6 +123,7 @@ export default async function TeluguPage() {
       <Chapter tone="app">
         <Band
           id="places"
+          eyebrow="City by city"
           title="What the phone is like in your city"
           lede="A chilli trader and a lorry workshop do not get the same calls. Each page starts from that city’s own trades, seasons and callers."
         >
@@ -140,8 +144,8 @@ export default async function TeluguPage() {
       </Chapter>
 
       <TeluguBand id="telugu" copy={TELUGU} />
-      <WorkedMonthBand card={card} />
-      <DialRulesBand />
+      <WorkedMonthBand card={card} tone="app" />
+      <DialRulesBand tone="raised" />
       <NextReads
         links={[
           {
@@ -154,7 +158,11 @@ export default async function TeluguPage() {
           { href: "/trust", title: "The rules on every dial", body: "What every call keeps to, and how." },
         ]}
       />
-      <ClosingCta line="Hear it speak Telugu on your own phone" />
+      <ClosingCta
+        line="Hear it speak Telugu on your own phone"
+        body="Set up an agent, choose a voice, and listen to its opening line before a caller does."
+        tone="raised"
+      />
     </MarketingPage>
   );
 }

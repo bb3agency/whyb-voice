@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import {
@@ -7,7 +8,7 @@ import {
   TeluguBand,
   WorkedMonthBand,
 } from "@/components/marketing/estate/blocks";
-import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { JOBS, type JobCopy } from "@/lib/marketing/jobs";
@@ -38,11 +39,22 @@ export async function JobPage({ slug }: { slug: string }) {
 
       <Chapter tone="app">
         <Band id="how-it-runs" eyebrow="How it runs" title="What happens, in order">
-          <ol className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-3`}>
+          <ol className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-3`}>
             {job.runs.map((step) => (
               <li key={step.title} className={HOME.panel}>
                 <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{step.title}</h3>
-                <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{step.body}</p>
+                <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>
+                  {step.body}
+                  {step.source ? (
+                    <>
+                      {" "}
+                      <Link href={step.source.href} className={INLINE_LINK}>
+                        {step.source.label}
+                      </Link>
+                      .
+                    </>
+                  ) : null}
+                </p>
               </li>
             ))}
           </ol>
@@ -51,9 +63,14 @@ export async function JobPage({ slug }: { slug: string }) {
 
       <Chapter tone="raised">
         <Band id="yours" eyebrow="What you decide" title="Yours to set, and change">
-          <ul className={`${HOME.contentGap} grid max-w-4xl gap-3 sm:grid-cols-2`}>
+          {/* One list, not a card to a line: a job has two to four of these, and a lone card on
+              its own row reads as a missing one. */}
+          <ul className={`${HOME.contentGap} max-w-3xl divide-y divide-line ${HOME.panel} sm:py-3`}>
             {job.yours.map((line) => (
-              <li key={line} className={`${HOME.panel} text-pretty text-ink ${HOME.bodySm}`}>
+              <li
+                key={line}
+                className={`py-4 text-pretty text-ink max-sm:first:pt-0 max-sm:last:pb-0 ${HOME.bodySm}`}
+              >
                 {line}
               </li>
             ))}
@@ -61,8 +78,8 @@ export async function JobPage({ slug }: { slug: string }) {
         </Band>
       </Chapter>
 
-      <WorkedMonthBand card={card} />
-      <DialRulesBand />
+      <WorkedMonthBand card={card} tone="app" />
+      <DialRulesBand tone="raised" />
       <TeluguBand id="telugu" copy={job.telugu} />
       <NextReads
         links={others.map((page) => ({
@@ -71,7 +88,11 @@ export async function JobPage({ slug }: { slug: string }) {
           body: jobCopy(page.slug).lede,
         }))}
       />
-      <ClosingCta line="Set it up and hear it on your own phone" />
+      <ClosingCta
+        line="Set it up and hear it on your own phone"
+        body="Have it ring you from your account, and change what you do not like, before a customer hears it."
+        tone="raised"
+      />
     </MarketingPage>
   );
 }

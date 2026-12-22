@@ -133,6 +133,19 @@ describe("the developers page", () => {
     expect(listed).toEqual(expected);
   });
 
+  it("names every table cell for a screen reader, and draws no marks from the source", () => {
+    stubApi({});
+    const { container } = render(<DevelopersPage />);
+    // Stacked on a phone, a row is no longer a table row to the browser unless it says so.
+    const rows = [...container.querySelectorAll("#api tbody tr")];
+    expect(rows.length).toBeGreaterThan(5);
+    for (const row of rows) {
+      expect(row.getAttribute("role")).toBe("row");
+      expect(row.querySelectorAll('[role="cell"]')).toHaveLength(3);
+    }
+    expect(container.querySelector("#api")?.textContent).not.toContain("`");
+  });
+
   it("lists exactly the events in WEBHOOKS.md §1.1, in order", () => {
     const doc = readFileSync(resolve(REPO, "docs/WEBHOOKS.md"), "utf8");
     const section = doc.slice(doc.indexOf("### 1.1 Event types"), doc.indexOf("### 1.2"));

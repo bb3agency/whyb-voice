@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Check } from "lucide-react";
 
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 
 import { HOME } from "@/components/marketing/home/band";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
@@ -15,12 +15,17 @@ import {
   Eyebrow,
   INLINE_LINK,
   MarketingPage,
-  PageIntro,
-  PILL_LINK,
+  SECTION_LEDE,
+  SECTION_TITLE,
   SHELL,
 } from "@/components/marketing/pageShell";
+import { PhoneFold } from "@/components/marketing/phoneFold";
+import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
 import { TRADES } from "@/lib/marketing/content";
 import { INDUSTRIES } from "@/lib/marketing/industries";
+import { HUBS } from "@/lib/marketing/hubs";
+
+const HUB = HUBS["/industries"];
 
 /**
  * `/industries` — the four trades the product ships starting points for, each shown as
@@ -47,45 +52,39 @@ import { INDUSTRIES } from "@/lib/marketing/industries";
 export const metadata: Metadata = publicPageMetadata({
   path: "/industries",
   title: "AI phone agents by industry — WHYB Voice",
-  description:
-    "What a WHYB Voice agent asks, and what the owner receives, for clinics, property " +
-    "offices, insurance advisors and coaching centres in Andhra Pradesh and Telangana.",
+  description: HUB.description,
+  image: contentShareImage("/industries", HUB.heading),
 });
 
 export default function IndustriesPage() {
   return (
     <MarketingPage>
-      <PageIntro
-        eyebrow="Industries"
-        title="It asks the questions your trade actually asks"
-        lede="These are the field lists a new agent starts from. Then you change them — the columns are yours rather than ours."
-      >
-        <nav aria-label="On this page" className="mt-8">
-          <ul className="flex flex-wrap gap-2">
-            {INDUSTRIES.map((industry) => (
-              <li key={industry.id}>
-                <Link href={`#${industry.id}`} className={PILL_LINK}>
-                  <industry.icon aria-hidden className="h-4 w-4" />
-                  {industry.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </PageIntro>
+      <PageHero
+        label="Industries"
+        title={HUB.heading}
+        lede="These are the field lists a new agent starts from. Then you change them: the columns are yours."
+        nav={
+          <JumpLinks
+            links={[
+              ...INDUSTRIES.map((industry) => ({ href: `#${industry.id}`, label: industry.name })),
+              { href: "#in-depth", label: `${TRADES.length} trades in depth` },
+            ]}
+          />
+        }
+      />
 
       {INDUSTRIES.map((industry, index) => (
         <section
           key={industry.id}
           id={industry.id}
           className={
-            "scroll-mt-20 border-t border-line " + (index % 2 === 1 ? "bg-surface" : "")
+            "scroll-mt-28 border-t border-line " + (index % 2 === 1 ? "bg-surface" : "")
           }
         >
           <div className={`${SHELL} ${HOME.chapter}`}>
             <Reveal>
               <Eyebrow>{industry.name}</Eyebrow>
-              <h2 className="mt-5 max-w-4xl text-[1.875rem] leading-[1.12] font-semibold tracking-tight text-balance text-ink sm:text-[2.5rem] sm:leading-[1.08]">
+              <h2 className={`mt-5 ${SECTION_TITLE}`}>
                 {industry.problem}
               </h2>
             </Reveal>
@@ -115,7 +114,7 @@ export default function IndustriesPage() {
                     {industry.fields.map((field) => (
                       <li
                         key={field}
-                        className="rounded-lg border border-line bg-surface px-3 py-1 text-sm font-medium text-ink-muted"
+                        className="rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink-muted"
                       >
                         {field}
                       </li>
@@ -148,24 +147,23 @@ export default function IndustriesPage() {
                 </Reveal>
 
                 <Reveal>
-                  <h3 className="text-base font-semibold text-ink">
-                    What a business like yours sets up
-                  </h3>
-                  <ul className="mt-3 space-y-2.5">
-                    {industry.typical.map((line) => (
-                      <li
-                        key={line}
-                        className="flex items-start gap-2.5 text-base text-pretty text-ink-muted"
-                      >
-                        <Check
-                          aria-hidden
-                          className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright"
-                          strokeWidth={2.5}
-                        />
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
+                  <PhoneFold title="What a business like yours sets up">
+                    <ul className="mt-3 space-y-2.5">
+                      {industry.typical.map((line) => (
+                        <li
+                          key={line}
+                          className="flex items-start gap-2.5 text-base text-pretty text-ink-muted"
+                        >
+                          <Check
+                            aria-hidden
+                            className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright"
+                            strokeWidth={2.5}
+                          />
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  </PhoneFold>
                 </Reveal>
 
                 {/* Stated on all four, in both directions. Only `cl_*` and `re_*` cases
@@ -181,8 +179,14 @@ export default function IndustriesPage() {
                     }
                   />
                   {industry.suite
-                    ? "Built against first, with its own suite of test calls behind it."
-                    : "The field list ships; the test calls for it are still being written."}
+                    ? "Tested on sample calls."
+                    : "Not yet tested on sample calls."}
+                </p>
+
+                <p className="text-base">
+                  <Link href={`/industries/${industry.page}`} className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
+                    Who rings, and a whole call: the page for {industry.name.toLowerCase()}
+                  </Link>
                 </p>
               </div>
             </div>
@@ -191,12 +195,12 @@ export default function IndustriesPage() {
       ))}
 
       {TRADES.length > 0 ? (
-        <section id="in-depth" className="scroll-mt-20 border-t border-line">
+        <section id="in-depth" className="scroll-mt-28 border-t border-line">
           <div className={`${SHELL} ${HOME.chapter}`}>
-            <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
+            <h2 className={SECTION_TITLE}>
               One trade at a time, in depth
             </h2>
-            <p className="mt-4 mb-10 max-w-2xl text-lg text-pretty text-ink-muted">
+            <p className={`${SECTION_LEDE} mb-10`}>
               Who rings, a whole call written out, and what the agent hands to a person.
             </p>
             <PageCards base="/industries" pages={TRADES} />
@@ -204,23 +208,22 @@ export default function IndustriesPage() {
         </section>
       ) : null}
 
-      <section className="border-t border-line">
+      <section className="border-t border-line bg-surface">
         <div className={`${SHELL} ${HOME.chapter}`}>
-          <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
-            Not one of these four?
+          <h2 className={SECTION_TITLE}>
+            Not one of these?
           </h2>
-          <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
+          <p className={SECTION_LEDE}>
             Nothing is locked to a line of work. For any other trade you write the list of
             things the agent has to find out, and that is the whole difference.
           </p>
-          <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
-            <Link href="/business-types" className={INLINE_LINK}>
+          <p className={SECTION_LEDE}>
+            <Link href="/business-types" className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
               See the list for every kind of business
             </Link>
-            .
           </p>
-          <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
-            What the agent can do with those answers is the same in every trade —{" "}
+          <p className={SECTION_LEDE}>
+            What the agent can do with those answers is the same in every trade:{" "}
             <Link href="/solutions" className={INLINE_LINK}>
               the six jobs
             </Link>{" "}
@@ -229,7 +232,10 @@ export default function IndustriesPage() {
         </div>
       </section>
 
-      <ClosingCta line="Tell us what your callers ring about" />
+      <ClosingCta
+        line="Tell us what your callers ring about"
+        body="We set the questions up with you, in your trade’s own words. You approve the agent before it goes live."
+      />
     </MarketingPage>
   );
 }

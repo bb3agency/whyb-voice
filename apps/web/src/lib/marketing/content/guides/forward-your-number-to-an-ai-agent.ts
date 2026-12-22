@@ -122,7 +122,7 @@ export const page: ContentPageCopy = {
             ["The forwarding service", "Your operator", "Jio says it is free but needs an active plan. The Vi and Airtel pages give no charge for forwarding within India."],
             ["The forwarded part of each call", "Your operator, on your plan", "The mobile standard lets an operator charge you for it. None of the pages say whether an unlimited plan covers it, so ask before you switch on every call."],
             ["The agent's own number", "Us", "{{price.number}}"],
-            ["The minutes the agent talks", "Us", "{{price.clear}} on Clear, {{price.studio}} on Studio, counted in 30-second steps"],
+            ["The minutes the agent talks", "Us", "For talk, {{prices}}, counted in 30-second steps"],
           ],
         },
         {

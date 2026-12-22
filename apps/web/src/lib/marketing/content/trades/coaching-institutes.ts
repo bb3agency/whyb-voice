@@ -32,7 +32,7 @@ export const page: TradePageCopy = {
         {
           kind: "table",
           caption: "Two callers, one admission",
-          head: ["", "A parent", "A student"],
+          head: ["What we compare", "A parent", "A student"],
           rows: [
             ["Opens with", "Fees, and whether there is a discount", "Who teaches physics, and how hard the tests are"],
             ["Is really asking", "Is my child safe and serious here?", "Will I keep up with this batch?"],

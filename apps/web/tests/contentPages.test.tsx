@@ -2,14 +2,18 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
+import { STARTING_FIELDS, StartingFields } from "@/components/marketing/estate/contentParts";
+import type { PublicRateCard } from "@/lib/api/rateCard";
 import { BUSINESS_TYPE_COPY } from "@/lib/marketing/businessTypes";
 import { CONTENT_KINDS, contentPath, GUIDES, INTEGRATIONS, PLACES, TRADES, type ContentKind } from "@/lib/marketing/content";
-import { fillTokens, inlineParts, plainText } from "@/lib/marketing/content/fill";
+import { fillTokens, GUIDE_MONTH_MINUTES, inlineParts, keptTogether, plainText } from "@/lib/marketing/content/fill";
 import { GUIDE_GROUPS } from "@/lib/marketing/content/guides";
+import { typeset } from "@/lib/marketing/content/typeset";
 import type { ContentBlock, ContentPageCopy, TradePageCopy } from "@/lib/marketing/content/types";
 import { contentJsonLd } from "@/lib/seo/structuredData";
 import { GUIDE_PAGES, INTEGRATION_PAGES, PLACE_PAGES, PUBLIC_ROUTES, TRADE_PAGES, type DatedPage } from "@/lib/site";
 
+import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { stubApi } from "./harness";
 
@@ -190,7 +194,105 @@ describe("the lists the site map and the index pages read", () => {
   });
 });
 
+const FIGURE_PAGES = PAGES.filter(({ page }) => texts(page).some((text) => text.includes("{{")));
+const BOTH_OPEN: PublicRateCard = {
+  ...ONE_PRICE_CARD,
+  voice_not_offered: null,
+  voice_not_offered_notice: null,
+  number_inr_per_month: "321.45",
+  platform_fee_inr_per_month: "999.00",
+};
+
+describe("our own figures in a page's prose", () => {
+  const filled = (card: PublicRateCard | null) =>
+    FIGURE_PAGES.map(({ name, page }) => [name, fillTokens(texts(page).join("\n"), card)] as const);
+
+  it("prices the voice that is open, and calls the other one not open yet", () => {
+    for (const [name, text] of filled(ONE_PRICE_CARD)) {
+      expect(text, name).not.toMatch(/Clear(?! is not open yet)/);
+      expect(text, name).not.toContain("our everyday voice");
+    }
+    for (const [name, text] of filled(BOTH_OPEN)) expect(text, name).not.toContain("not open yet");
+    expect(fillTokens("With {{voice}} talk time is {{price}}.", ONE_PRICE_CARD)).toBe(
+      "With Studio, our most natural voice, talk time is ₹7 a minute.",
+    );
+    expect(fillTokens("With {{voice}} talk time is {{price}}.", BOTH_OPEN)).toBe(
+      "With Clear, our everyday voice, talk time is ₹5.25 a minute.",
+    );
+  });
+
+  it("adds the guide's month up from the card, with every fee it charges", () => {
+    expect(fillTokens("{{month.talk}}", ONE_PRICE_CARD)).toBe("₹6,545, at ₹7 a minute");
+    expect(fillTokens("{{month.total}}", ONE_PRICE_CARD)).toBe("the talk time and the number’s monthly fee, added up");
+    expect(fillTokens("{{plan}}", ONE_PRICE_CARD)).toBe("no monthly plan fee");
+    // 935 x 5.25 + 321.45 + 999.00
+    expect(fillTokens("{{month.total}}", BOTH_OPEN)).toBe("₹6,229.20");
+    expect(fillTokens("{{plan}}", BOTH_OPEN)).toBe("a monthly platform fee of ₹999");
+  });
+
+  it("never prices a minute by the pack", () => {
+    for (const { name, page } of PAGES)
+      expect(fillTokens(texts(page).join("\n"), ONE_PRICE_CARD), name).not.toMatch(
+        /(bigger|larger|smaller) pack|lower rate|pack’s ₹|depending on the pack|from ₹[\d.]+ (a|per) minute/i,
+      );
+  });
+
+  it("counts the month its own table counts", () => {
+    const table = GUIDES.find((page) => page.slug === "ai-calling-agent-price-in-india")!;
+    expect(texts(table).join("\n")).toContain(GUIDE_MONTH_MINUTES.toLocaleString("en-IN"));
+  });
+
+  it("stays a sentence with no card to read", () => {
+    for (const [name, text] of filled(null)) expect(text, name).not.toMatch(/₹\s|undefined|null|\ban? the\b/);
+  });
+
+  it("refuses a token nobody defined", () => {
+    expect(() => fillTokens("{{price.other}}", ONE_PRICE_CARD)).toThrow(/unknown token/);
+  });
+});
+
+describe("typing a page's words", () => {
+  it("curls quotation marks, and leaves code and addresses as typed", () => {
+    expect(typeset(`It's "ready", the dealer's 'yes'.`)).toBe("It’s “ready”, the dealer’s ‘yes’.");
+    expect(typeset("Send `{\"a\": 1}` to [it's](/x?a='b')")).toBe("Send `{\"a\": 1}` to [it’s](/x?a='b')");
+  });
+
+  it("shows no straight mark on any listed page", () => {
+    for (const page of [...GUIDES, ...TRADES, ...INTEGRATIONS, ...PLACES])
+      for (const text of texts(page)) expect(text.replace(/`[^`]*`|\]\([^)]*\)/g, ""), page.slug).not.toMatch(/["']/);
+  });
+
+  it("keeps a hyphened unit on one line", () => {
+    expect(keptTogether("a do-not-call list, per-minute")).toEqual(["a ", "do-not-call", " list, ", "per-minute", ""]);
+  });
+});
+
 describe("a rendered page", () => {
+  it("lists every part it has, and names itself last in the trail", async () => {
+    stubApi(RATE_CARD_ROUTES);
+    const page = TRADES[0];
+    const { container } = render(
+      await ContentPage({
+        kind: "trades",
+        page,
+        aside: { ...STARTING_FIELDS, body: <StartingFields vertical={page.vertical} /> },
+      }),
+    );
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('[aria-label="On this page"] a')];
+    expect(links[0].textContent).toBe(STARTING_FIELDS.heading);
+    expect(links.at(-1)?.textContent).toBe("Where this comes from");
+    for (const link of links) expect(container.querySelector(link.getAttribute("href")!)).not.toBeNull();
+    expect(container.querySelector('[aria-label="Breadcrumb"] [aria-current="page"]')?.textContent).toBe(page.heading);
+  });
+
+  it("says a starting detail once, in the trade's own word", () => {
+    const { container } = render(<StartingFields vertical="clinic" />);
+    const fields = [...container.querySelectorAll("li")].map((item) => item.textContent);
+    expect(fields).toContain("Preferred slot");
+    expect(fields).not.toContain("Preferred time");
+    expect(fields).toContain("Name");
+  });
+
   it.each(PAGES)("$name renders whole, with one h1 and its own canonical address", async ({ kind, page, name }) => {
     stubApi(RATE_CARD_ROUTES);
     const { container } = render(await ContentPage({ kind, page }));

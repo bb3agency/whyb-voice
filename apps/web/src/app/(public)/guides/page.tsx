@@ -6,15 +6,17 @@ import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { GUIDES } from "@/lib/marketing/content";
 import { GUIDE_GROUPS } from "@/lib/marketing/content/guides";
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { HUBS } from "@/lib/marketing/hubs";
+import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
+
+const HUB = HUBS["/guides"];
 
 /** `/guides`: the index of guides, grouped by what the reader is trying to settle (D-1180). */
 export const metadata: Metadata = publicPageMetadata({
   path: "/guides",
   title: "Guides to business calling in India — WHYB Voice",
-  description:
-    "The calling rules, number series, costs and call scripts an Indian business asks about, " +
-    "each answered plainly with the official page it comes from.",
+  description: HUB.description,
+  image: contentShareImage("/guides", HUB.heading),
 });
 
 export default function GuidesPage() {
@@ -22,8 +24,8 @@ export default function GuidesPage() {
     <MarketingPage>
       <PageHero
         label="Guides"
-        title="Business calling in India, answered plainly"
-        lede="The rules, the number series, the costs and the scripts. Each guide opens with the answer and links to the page it comes from."
+        title={HUB.heading}
+        lede="The rules, the number series, the costs and the scripts. Each guide opens with the answer, and a guide about a rule links to the rule."
       />
       {GUIDE_GROUPS.map((group, index) => (
         <Chapter key={group.id} tone={index % 2 === 0 ? "app" : "raised"}>
@@ -34,7 +36,7 @@ export default function GuidesPage() {
           </Band>
         </Chapter>
       ))}
-      <ClosingCta line="Hear it answer your own phone" />
+      <ClosingCta line="Hear it answer your own phone" tone="raised" />
     </MarketingPage>
   );
 }

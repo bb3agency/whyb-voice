@@ -37,6 +37,8 @@ export interface Industry {
   readonly id: string;
   readonly icon: typeof Stethoscope;
   readonly name: string;
+  /** The trade's own page under `/industries`. */
+  readonly page: string;
   /** The `whyb_shared/verticals.json` field labels, verbatim and in the seed's order. */
   readonly fields: readonly string[];
   /** Whether a golden-transcript suite exists for this vertical today. */
@@ -66,6 +68,7 @@ export const INDUSTRIES: readonly Industry[] = [
     id: "clinics",
     icon: Stethoscope,
     name: "Clinics",
+    page: "clinics",
     fields: ["Symptom / reason", "Preferred doctor", "Urgency", "Preferred slot", "Insurance"],
     suite: true,
     problem:
@@ -85,6 +88,7 @@ export const INDUSTRIES: readonly Industry[] = [
     id: "property",
     icon: Building2,
     name: "Property offices",
+    page: "real-estate",
     fields: ["Budget (lakhs)", "Location", "BHK", "Timeline", "Site visit"],
     suite: true,
     problem:
@@ -104,6 +108,7 @@ export const INDUSTRIES: readonly Industry[] = [
     id: "insurance",
     icon: Umbrella,
     name: "Insurance",
+    page: "insurance",
     fields: ["Policy type", "Sum assured", "Renewal due", "Existing insurer"],
     suite: false,
     problem:
@@ -124,6 +129,7 @@ export const INDUSTRIES: readonly Industry[] = [
     id: "coaching",
     icon: GraduationCap,
     name: "Coaching and colleges",
+    page: "coaching-institutes",
     fields: ["Course", "Class / year", "Fee concern", "Demo booked"],
     suite: false,
     problem:
@@ -136,7 +142,7 @@ export const INDUSTRIES: readonly Industry[] = [
     typical: [
       "Answer the season's volume without a temporary phone room.",
       "Ask the course, the year, and whether fees are the sticking point.",
-      "Book the demo class, and ring back the ones who did not answer.",
+      "Note the demo class they want, and ring back the ones who did not answer.",
       "Give the counsellors a list sorted by who asked for a demo.",
     ],
   },

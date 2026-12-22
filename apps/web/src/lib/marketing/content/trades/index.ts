@@ -1,4 +1,5 @@
 import type { TradePageCopy } from "../types";
+import { typesetPage } from "../typeset";
 
 import { page as clinics } from "./clinics";
 import { page as realEstate } from "./real-estate";
@@ -18,4 +19,4 @@ export const TRADES: readonly TradePageCopy[] = [
   restaurants,
   hotels,
   homeServices,
-];
+].map(typesetPage);

@@ -42,7 +42,7 @@ export const page: IntegrationPageCopy = {
           kind: "list",
           items: [
             "An https address on the public internet that accepts GET or POST. Addresses inside your office network are refused, and redirects are not followed.",
-            "A key, if you want one. By default we send it as Authorization: Bearer followed by your key. The header can be changed. It is sent to your address and nowhere else.",
+            "A key, if you want one. By default we send it as `Authorization: Bearer` followed by your key. The header can be changed. It is sent to your address and nowhere else.",
             "A quick answer. We wait about four seconds. On a phone call even three feel long, so aim for under one.",
             "A small answer in JSON. Send the two or three facts the agent needs and not the whole customer file.",
           ],
@@ -51,8 +51,8 @@ export const page: IntegrationPageCopy = {
           kind: "script",
           caption: "An example request and reply for an order check",
           lines: [
-            { who: "We send", says: "GET https://shop.example/api/order?phone=%2B919876543210" },
-            { who: "You reply", says: "{\"order\": \"412\", \"status\": \"ready\", \"pickup_until\": \"8 pm\"}" },
+            { who: "We send", says: "`GET https://shop.example/api/order?phone=%2B919876543210`" },
+            { who: "You reply", says: "`{\"order\": \"412\", \"status\": \"ready\", \"pickup_until\": \"8 pm\"}`" },
           ],
         },
         {
@@ -109,8 +109,8 @@ export const page: IntegrationPageCopy = {
           caption: "Three more doors for developers",
           head: ["You want", "Use"],
           rows: [
-            ["To be told when a call ends or a lead arrives", "Send results to, Your own system. A signed webhook, checked with the X-Whyb-Signature header"],
-            ["To place calls or add leads from your code", "An API key, made by the owner under Integrations, For developers"],
+            ["To be told when a call ends or a lead arrives", "Send results to, Your own system. A signed webhook, checked with the `X-Whyb-Signature` header"],
+            ["To place calls or add leads from your code", "An API key, made by the owner under Integrations, API keys"],
             ["To see recent changes at your own pace", "The events feed, which keeps 30 days"],
           ],
         },

@@ -21,6 +21,12 @@ const SURFACE = "#ffffff";
 const INK = "#171a1c";
 const INK_MUTED = "#475569";
 
+/** A title of any length in this app takes one or two lines, so the picture keeps its margins. */
+function headlineSize(headline: string): number {
+  if (headline.length > 60) return 50;
+  return headline.length > 48 ? 62 : 76;
+}
+
 export async function shareCard({ headline, body }: { headline: string; body: string }): Promise<ImageResponse> {
   const fonts = join(process.cwd(), "src", "fonts");
   const [semibold, regular, mark] = await Promise.all([
@@ -52,7 +58,7 @@ export async function shareCard({ headline, body }: { headline: string; body: st
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <div style={{ fontSize: headline.length > 48 ? 62 : 76, fontWeight: 600, lineHeight: 1.08, maxWidth: 1000 }}>
+          <div style={{ fontSize: headlineSize(headline), fontWeight: 600, lineHeight: 1.08, maxWidth: 1000 }}>
             {headline}
           </div>
           <div style={{ fontSize: 30, lineHeight: 1.4, color: INK_MUTED, maxWidth: 940 }}>{body}</div>

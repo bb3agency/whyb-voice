@@ -118,7 +118,7 @@ export const page: TradePageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "If your whole plan is an outgoing renewal team, we are not the right choice today. If you have two advisors, a line that rings during client meetings, and claims that arrive on Sunday, answering alone is worth trying. With {{voice.clear}} you pay {{price.clear}} for the time you use, and a call nobody picks up costs nothing.",
+          text: "If your whole plan is an outgoing renewal team, we are not the right choice today. If you have two advisors, a line that rings during client meetings, and claims that arrive on Sunday, answering alone is worth trying. With {{voice}} you pay {{price}}, for the time you use, and a call nobody picks up costs nothing.",
         },
       ],
     },

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { ServiceLogo } from "@/components/console/serviceLogo";
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
+import { ServiceMark } from "@/components/marketing/estate/contentParts";
 import { INTEGRATIONS } from "@/lib/marketing/content";
 
 /** `/integrations/<slug>`: what one connected service does before, during or after a call (D-1180). */
@@ -25,6 +25,6 @@ export default async function IntegrationPage({ params }: Props) {
   return ContentPage({
     kind: "integrations",
     page,
-    mark: page?.logo ? <ServiceLogo service={page.logo} className="mb-5 h-10 w-10" /> : null,
+    mark: page ? <ServiceMark page={page} className="mb-5 h-14 w-14 rounded-xl" /> : null,
   });
 }

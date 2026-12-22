@@ -11,8 +11,9 @@
  * official sources, and it is reached from `/telugu` like any other page.
  *
  * In every `string` that is prose, `[words](/path or https://…)` is a link, and
- * `{{price.clear}}`, `{{price.studio}}`, `{{price.number}}` are the live rate card's figures:
- * no rupee figure of OURS is typed into a page.
+ * words between backticks are code a developer copies, and `{{voice}}`, `{{price}}`,
+ * `{{price.number}}` and the other tokens of `fill.ts` are the live rate card's figures: no
+ * rupee figure of OURS is typed into a page.
  */
 export interface ContentSource {
   /** Who published it and what it is: "TRAI, TCCCPR 2018 as amended". */

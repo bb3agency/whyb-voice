@@ -24,7 +24,12 @@ export interface JobCopy {
   readonly heading: string;
   readonly lede: string;
   /** What happens, in order. */
-  readonly runs: readonly { readonly title: string; readonly body: string }[];
+  readonly runs: readonly {
+    readonly title: string;
+    readonly body: string;
+    /** Where the reader is told more, said after the body. */
+    readonly source?: { readonly href: string; readonly label: string };
+  }[];
   /** What the owner decides. */
   readonly yours: readonly string[];
   readonly telugu: TeluguCopy | null;
@@ -106,7 +111,7 @@ export const JOBS: readonly JobCopy[] = [
     description:
       "An agent calls each new lead from your website, a portal or an ad form as it arrives, " +
       "and hands the interested ones to your team.",
-    heading: "Every new lead, called at once",
+    heading: "Every new lead, called quickly",
     lede: "A lead from your website, a listing portal or an ad form is called as it arrives, inside calling hours.",
     runs: [
       {
@@ -194,7 +199,10 @@ export const JOBS: readonly JobCopy[] = [
       },
       {
         title: "The call keeps the rules",
-        body: "Inside calling hours, after the do-not-call check, like every other call.",
+        body:
+          "Inside calling hours, after the do-not-call check, like every other call. Not for " +
+          "insurers and their agents:",
+        source: { href: "/industries/insurance", label: "what they can do instead" },
       },
     ],
     yours: [

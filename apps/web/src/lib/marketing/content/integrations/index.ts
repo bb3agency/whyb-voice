@@ -1,4 +1,5 @@
 import type { IntegrationPageCopy } from "../types";
+import { typesetPage } from "../typeset";
 
 import { page as indiamart } from "./indiamart";
 import { page as propertyPortals } from "./property-portals";
@@ -26,4 +27,4 @@ export const INTEGRATIONS: readonly IntegrationPageCopy[] = [
   googleSheets,
   zohoCrm,
   hubspot,
-];
+].map(typesetPage);

@@ -1,35 +1,78 @@
 import Link from "next/link";
 
-import { ArrowRight } from "lucide-react";
+import { Braces, FileText, Inbox, type LucideIcon } from "lucide-react";
 
-import { CARD_LINK, INLINE_LINK, NUDGE_ARROW } from "@/components/marketing/pageShell";
+import { CARD_LINK, CardLinkTitle, FILL_ROW_2, INLINE_LINK } from "@/components/marketing/pageShell";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { BUSINESS_TYPE_COPY, CORE_FIELDS } from "@/lib/marketing/businessTypes";
 import type { ContentPageCopy, IntegrationPageCopy } from "@/lib/marketing/content/types";
+
+/** The section's address and heading, for the page and its "On this page" list. */
+export const STARTING_FIELDS = {
+  id: "starting-fields",
+  heading: "What it writes down from the first call",
+} as const;
+
+/** The trade's own word for a detail every lead carries. "Preferred slot" is its preferred time. */
+const SAID_BY_THE_TRADE: Partial<Record<string, RegExp>> = {
+  "What they want": /reason|service|product|booking|policy type|course|vehicle type/i,
+  "Preferred time": /slot|date|demo|visit/i,
+};
+
+function startingFields(own: readonly string[]): string[] {
+  const shared = CORE_FIELDS.filter((field) => {
+    const same = SAID_BY_THE_TRADE[field];
+    return same === undefined || !own.some((mine) => same.test(mine));
+  });
+  return [...own, ...shared];
+}
 
 /** What an agent of this trade writes down before the owner changes a thing: the seed's own list. */
 export function StartingFields({ vertical }: { vertical: string }) {
   const type = BUSINESS_TYPE_COPY.find((candidate) => candidate.key === vertical);
   if (type === undefined) throw new Error(`no business type ${vertical}`);
   return (
-    <section id="starting-fields" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 sm:p-7">
-      <h2 className="text-xl font-semibold text-balance text-ink">What it writes down from the first call</h2>
+    <section id={STARTING_FIELDS.id} className="max-w-[46rem] scroll-mt-28 rounded-xl border border-line bg-surface p-5 sm:p-7">
+      <h2 className="text-xl font-semibold text-balance text-ink">{STARTING_FIELDS.heading}</h2>
       <p className="mt-2 text-lg text-pretty text-ink-muted">
         Choose “{type.label}” when you sign up and the agent starts with these. Change any of them.
       </p>
       <ul className="mt-5 flex flex-wrap gap-2">
-        {[...type.fields, ...CORE_FIELDS].map((field) => (
-          <li key={field} className="rounded-lg border border-line bg-surface-muted px-3 py-1.5 text-base font-medium text-ink">
+        {startingFields(type.fields).map((field) => (
+          <li key={field} className="rounded-lg border border-line bg-surface-muted px-3 py-1.5 text-base text-ink">
             {field}
           </li>
         ))}
       </ul>
       <p className="mt-5 text-base text-ink-muted">
-        <Link href="/business-types" className={INLINE_LINK}>
+        <Link href="/business-types" className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
           Every kind of business, and its list
         </Link>
       </p>
     </section>
+  );
+}
+
+/** What a service that has no icon of its own is, by its page. */
+const PLAIN_MARKS: Partial<Record<string, LucideIcon>> = {
+  "website-forms": FileText,
+  "your-own-api": Braces,
+};
+
+/** A service's icon in one box, so a white file, a round one and a missing one stand alike. */
+export function ServiceMark({ page, className }: { page: IntegrationPageCopy; className: string }) {
+  const Plain = PLAIN_MARKS[page.slug] ?? Inbox;
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center border border-line bg-surface ${className}`}
+    >
+      {page.logo ? (
+        <ServiceLogo service={page.logo} className="h-3/5 w-3/5" />
+      ) : (
+        <Plain className="h-1/2 w-1/2 text-ink-muted" strokeWidth={1.75} />
+      )}
+    </span>
   );
 }
 
@@ -42,23 +85,26 @@ export function PageCards({
   pages: readonly (ContentPageCopy | IntegrationPageCopy)[];
 }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className={`grid gap-4 sm:grid-cols-2 ${FILL_ROW_2}`}>
       {pages.map((page) => {
         // A person scanning integrations looks for the service's name, not our headline.
-        const { title, body, logo } =
+        const { title, body, mark } =
           "service" in page
-            ? { title: page.service, body: page.does, logo: page.logo }
-            : { title: page.heading, body: page.description, logo: null };
+            ? {
+                title: page.service,
+                body: page.does,
+                mark: <ServiceMark page={page} className="h-9 w-9 rounded-lg" />,
+              }
+            : { title: page.heading, body: page.description, mark: null };
         return (
           <li key={page.slug}>
             <Link href={`${base}/${page.slug}`} className={`${CARD_LINK} h-full`}>
-              <span className="flex items-start justify-between gap-2 text-lg font-semibold text-balance text-ink">
+              <CardLinkTitle>
                 <span className="flex items-center gap-2.5">
-                  {logo ? <ServiceLogo service={logo} className="h-6 w-6 shrink-0" /> : null}
+                  {mark}
                   {title}
                 </span>
-                <ArrowRight aria-hidden className={`${NUDGE_ARROW} mt-1.5 text-ink-faint`} />
-              </span>
+              </CardLinkTitle>
               <span className="mt-1.5 text-base text-pretty text-ink-muted">{body}</span>
             </Link>
           </li>

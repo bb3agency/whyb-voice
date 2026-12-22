@@ -91,7 +91,7 @@ export const page: ContentPageCopy = {
             ["Yes", "Mark it confirmed and end the call", "Writes the result on the customer's record with a short summary of the call"],
             ["No", "Thank them, ask once if they want another day, free the slot", "Asks if they want another day and records that they are not coming. Your team frees the old slot."],
             ["Another time", "Offer two times, not an open question, and repeat the new one", "With your Google Calendar connected, looks for a free time and books it. Without a calendar it notes the time they want and says your team will confirm."],
-            ["No answer", "Try once more at another hour, then send a message", "Makes the number of tries you set, up to three more, only between 9 am and 9 pm"],
+            ["No answer", "Try once more at another hour, then send a message", "For a reminder, tries again as often as you set, up to three more times, only between 9 am and 9 pm"],
           ],
         },
         {

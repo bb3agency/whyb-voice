@@ -22,7 +22,7 @@ export const page: TradePageCopy = {
         {
           kind: "table",
           caption: "How to split a dealership's phone work",
-          head: ["", "Sales line", "Service line"],
+          head: ["What we compare", "Sales line", "Service line"],
           rows: [
             ["First question", "Which model are you looking at?", "What is the vehicle number?"],
             ["Good result", "A test drive with a day and time", "A slot, or an answer about today's job"],
@@ -113,7 +113,7 @@ export const page: TradePageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "A breakdown on the highway needs a human voice and a tow number, not a booking. Set the agent to put those callers through to whoever is on duty, and to read out your roadside number when nobody is. A luxury showroom with ten callers a day should also keep its own staff on the phone, since the talk is part of what it sells. For a busy multi-brand workshop, the sum is short: with {{voice.clear}} you pay {{price.clear}}, counted in half minutes, and most status calls are brief.",
+          text: "A breakdown on the highway needs a human voice and a tow number, not a booking. Set the agent to put those callers through to whoever is on duty, and to read out your roadside number when nobody is. A luxury showroom with ten callers a day should also keep its own staff on the phone, since the talk is part of what it sells. For a busy multi-brand workshop, the sum is short: with {{voice}} you pay {{price}}, counted in half minutes, and most status calls are brief.",
         },
       ],
     },

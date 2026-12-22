@@ -24,7 +24,7 @@ export const page: ContentPageCopy = {
       ],
     },
     {
-      id: "ten-calls",
+      id: "eight-tests",
       heading: "Eight tests to run with any seller",
       blocks: [
         {
@@ -89,7 +89,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Five details over six calls is thirty small checks. That is about an hour of work, and it is about your callers and not somebody else's.",
+          text: "Pick the six tests closest to your own calls. Five details over six calls is thirty small checks. That is about an hour of work, and it is about your callers and not somebody else's.",
         },
       ],
     },
@@ -116,7 +116,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Our free trial places test calls to your own phone at no charge. After that, {{voice.clear}} is {{price.clear}} and {{voice.studio}} is {{price.studio}}. Try both, because voices are a matter of taste. The [Telugu page](/telugu) explains what the agent does in the language, and the [security page](/security) says where each part of a call is handled.",
+          text: "Our free trial places test calls to your own phone at no charge. After that, talk time is {{prices}}. Listen to a few voices first, because they are a matter of taste. The [Telugu page](/telugu) explains what the agent does in the language, and the [security page](/security) says where each part of a call is handled.",
         },
         {
           kind: "p",

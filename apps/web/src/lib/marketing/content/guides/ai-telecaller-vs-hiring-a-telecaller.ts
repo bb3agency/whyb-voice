@@ -53,7 +53,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Now the honest part. Five hours of talk for 26 days is 7,800 minutes. If you can truly keep someone that busy, their cost for a minute of talk can come out below an agent's {{price.clear}}. If your line brings 40 calls of two minutes a day, that is 2,080 minutes in a month. You pay the person for the waiting as well, and you pay the agent only for the talk.",
+          text: "Now the honest part. Five hours of talk for 26 days is 7,800 minutes. If you can truly keep someone that busy, their cost for a minute of talk can come out below what an agent costs. With {{voice}} that is {{price}}. If your line brings 40 calls of two minutes a day, that is 2,080 minutes in a month. You pay the person for the waiting as well, and you pay the agent only for the talk.",
         },
       ],
     },

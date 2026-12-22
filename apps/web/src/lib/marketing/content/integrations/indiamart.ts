@@ -79,7 +79,7 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "An enquiry older than seven days is also saved without a call. Buyers on your [do-not-call list](/security) are not rung. If the same enquiry is sent twice, the buyer still gets one call.",
+          text: "An enquiry older than seven days is also saved without a call. Buyers on your [do-not-call list](/legal/acceptable-use#dnd) are not rung. If the same enquiry is sent twice, the buyer still gets one call.",
         },
       ],
     },
@@ -131,7 +131,7 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "A person is still the right one for a large order, a custom drawing or a buyer who wants to bargain. Use the agent to reach them early and sort them, then ring the serious ones yourself. A call costs {{price.clear}} on our everyday voice, and an unanswered try is free. You can work out a month on the [pricing page](/pricing).",
+          text: "A person is still the right one for a large order, a custom drawing or a buyer who wants to bargain. Use the agent to reach them early and sort them, then ring the serious ones yourself. A call on {{voice}} costs {{price}}, and an unanswered try is free. You can work out a month on the [pricing page](/pricing).",
         },
       ],
     },

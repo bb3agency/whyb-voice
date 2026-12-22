@@ -44,12 +44,12 @@ export const page: ContentPageCopy = {
         {
           kind: "table",
           caption: "The same 300 people, on those assumptions",
-          head: ["", "Dialer with staff", "AI calling agent"],
+          head: ["What we compare", "Dialer with staff", "AI calling agent"],
           rows: [
             ["Talking done by your people", "240 minutes, plus notes after each call", "Only the 25 who want a date, if you wish to ring them"],
-            ["The 180 who did not pick up", "Try again on another day", "Tried again by itself, three tries in all unless you change it"],
+            ["The 180 who did not pick up", "Try again on another day", "Tried again by itself. A campaign makes three tries in all unless you change it"],
             ["If four answer at once", "Four staff, or someone hears silence", "Several calls run together, up to your account's limit"],
-            ["What you pay us", "Nothing", "240 minutes at {{price.clear}} on Clear. The unanswered calls are free"],
+            ["What you pay us", "Nothing", "240 minutes of talk. With {{voice}} that is {{price}}. The unanswered calls are free"],
           ],
         },
         {

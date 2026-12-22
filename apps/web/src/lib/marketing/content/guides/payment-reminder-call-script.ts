@@ -90,7 +90,7 @@ export const page: ContentPageCopy = {
         {
           kind: "note",
           title: "Do not use these scripts, or our agent, for loan recovery as they stand",
-          text: "Our calling day runs to 9 pm and our copies of recordings are deleted after 90 days. A lender needs a shorter day and a longer record, and must meet the rest of the directions. A regulated lender should take its own legal advice first. We do not sell a loan recovery service.",
+          text: "Our calling day runs to 9 pm and unless you choose to keep them longer, our copies of recordings are deleted after 90 days. A lender needs a shorter day and a longer record, and must meet the rest of the directions. A regulated lender should take its own legal advice first. We do not sell a loan recovery service.",
         },
       ],
     },

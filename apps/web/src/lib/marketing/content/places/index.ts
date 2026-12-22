@@ -1,4 +1,5 @@
 import type { PlacePageCopy } from "../types";
+import { typesetPage } from "../typeset";
 
 import { page as hyderabad } from "./hyderabad";
 import { page as vijayawada } from "./vijayawada";
@@ -10,4 +11,4 @@ export const PLACES: readonly PlacePageCopy[] = [
   vijayawada,
   visakhapatnam,
   guntur,
-];
+].map(typesetPage);

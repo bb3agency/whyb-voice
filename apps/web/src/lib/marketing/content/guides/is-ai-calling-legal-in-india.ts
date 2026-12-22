@@ -37,7 +37,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "table",
-          caption: "The three kinds of business call in TRAI's rules",
+          caption: "The kinds of business call in TRAI's rules",
           head: ["Kind", "What it is", "Consent"],
           rows: [
             ["Promotional", "Any offer or advertisement. One sales line added to another call makes the whole call promotional.", "The person has not blocked that category, or gave a registered consent"],

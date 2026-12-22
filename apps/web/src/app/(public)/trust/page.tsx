@@ -232,7 +232,11 @@ export default function TrustPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Ask us how any rule here is kept" />
+      <ClosingCta
+        line="Ask us how any rule here is kept"
+        body="Write to us about any line on this page, and a person answers with how it is kept and where it is written down."
+        tone="raised"
+      />
     </MarketingPage>
   );
 }
