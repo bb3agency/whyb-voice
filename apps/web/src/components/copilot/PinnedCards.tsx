@@ -51,7 +51,11 @@ export function PinnedCards({
       </Section>
     );
   }
-  const list = pins.data.pins;
+  // The order asked for shows while it is saved; a refusal shows the saved one again.
+  const asked = reorder.isPending ? reorder.variables : null;
+  const list = asked
+    ? [...pins.data.pins].sort((a, b) => asked.indexOf(a.id) - asked.indexOf(b.id))
+    : pins.data.pins;
   if (list.length === 0) return null;
 
   const move = (index: number, by: -1 | 1) => {
@@ -65,16 +69,15 @@ export function PinnedCards({
     <Section title="Pinned charts" description={`Kept here from ${ASSISTANT_NAME}. Always up to date.`}>
       <ul className={`grid grid-cols-1 page-lg:grid-cols-2 ${look ? "gap-(--panel-gap)" : "gap-4"}`}>
         {list.map((pin, index) => (
-          <li key={pin.id}>
-            <PinnedCard
-              session={session}
-              realm={realm}
-              pin={pin}
-              canEdit={canEdit}
-              onEarlier={index > 0 ? () => move(index, -1) : undefined}
-              onLater={index < list.length - 1 ? () => move(index, 1) : undefined}
-            />
-          </li>
+          <PinnedCard
+            key={pin.id}
+            session={session}
+            realm={realm}
+            pin={pin}
+            canEdit={canEdit}
+            onEarlier={index > 0 ? () => move(index, -1) : undefined}
+            onLater={index < list.length - 1 ? () => move(index, 1) : undefined}
+          />
         ))}
       </ul>
     </Section>
@@ -109,71 +112,78 @@ function PinnedCard({
   });
   const spec = card.data?.spec;
   const look = useLook();
+  // Out of sight at the press and back on a refusal. Hidden rather than unmounted, so its Undo and
+  // its refusal still have somewhere to come from.
+  const leaving = (remove.isPending || remove.isSuccess) && !restore.isSuccess;
 
   return (
-    <Panel className={look ? "h-full" : "rounded-card border border-line bg-surface p-4"}>
-      {/* While the name is a field it has the row to itself: beside its own Save and Cancel, a second
-          cross removed the card. */}
-      <div className="group/name mb-3 flex min-h-8 items-center justify-between gap-2 touch:min-h-11">
-        {canEdit ? (
-          <InlineEdit
-            value={pin.title}
-            label="Card name"
-            maxLength={80}
-            textClassName="text-body font-semibold"
-            wrap
-            className="group-has-[form]/name:flex-1"
-            status={renameFeedback.status}
-            errorMessage={problemToast(rename.error, "That name did not save").description}
-            onSave={(title) => renameFeedback.run({ id: pin.id, title })}
-          />
+    <li hidden={leaving}>
+      <Panel className={look ? "h-full" : "rounded-card border border-line bg-surface p-4"}>
+        {/* While the name is a field it has the row to itself: beside its own Save and Cancel, a second
+            cross removed the card. */}
+        <div className="group/name mb-3 flex min-h-8 items-center justify-between gap-2 touch:min-h-11">
+          {canEdit ? (
+            <InlineEdit
+              value={pin.title}
+              label="Card name"
+              maxLength={80}
+              textClassName="text-body font-semibold"
+              wrap
+              className="group-has-[form]/name:flex-1"
+              status={renameFeedback.status}
+              errorMessage={problemToast(rename.error, "That name did not save").description}
+              onSave={(title) => renameFeedback.run({ id: pin.id, title })}
+            />
+          ) : (
+            <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{pin.title}</h3>
+          )}
+          {canEdit ? (
+            <div
+              data-slot="card-actions"
+              className={`flex shrink-0 gap-1 group-has-[form]/name:hidden ${look ? "-mr-2" : ""}`}
+            >
+              <button
+                type="button"
+                className={QUIET_ICON_BUTTON}
+                onClick={onEarlier}
+                disabled={onEarlier === undefined}
+                aria-label={`Move “${pin.title}” earlier`}
+              >
+                {/* The way it moves: along the row where two stand side by side, else up the list. */}
+                <ArrowUp aria-hidden className="h-4 w-4 page-lg:hidden" />
+                <ArrowLeft aria-hidden className="hidden h-4 w-4 page-lg:block" />
+              </button>
+              <button
+                type="button"
+                className={QUIET_ICON_BUTTON}
+                onClick={onLater}
+                disabled={onLater === undefined}
+                aria-label={`Move “${pin.title}” later`}
+              >
+                <ArrowDown aria-hidden className="h-4 w-4 page-lg:hidden" />
+                <ArrowRight aria-hidden className="hidden h-4 w-4 page-lg:block" />
+              </button>
+              <button
+                type="button"
+                className={QUIET_ICON_BUTTON}
+                onClick={() => removeFeedback.run(pin.id)}
+                aria-label={`Remove “${pin.title}”`}
+              >
+                <X aria-hidden className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+        {card.isPending ? (
+          <Skeleton rows={4} label="Loading the chart…" />
+        ) : card.isError ? (
+          <ProblemNotice what="This chart did not load." error={card.error} onRetry={() => void card.refetch()} />
+        ) : spec ? (
+          <ChartView spec={spec} hideTitle />
         ) : (
-          <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{pin.title}</h3>
+          <p className="text-body text-ink-muted">{card.data?.refused ?? "This chart is not available."}</p>
         )}
-        {canEdit ? (
-          <div data-slot="card-actions"
-            className={`flex shrink-0 gap-1 group-has-[form]/name:hidden ${look ? "-mr-2" : ""}`}>
-            <button
-              type="button"
-              className={QUIET_ICON_BUTTON}
-              onClick={onEarlier}
-              disabled={onEarlier === undefined}
-              aria-label={`Move “${pin.title}” earlier`}
-            >
-              {/* The way it moves: along the row where two stand side by side, else up the list. */}
-              <ArrowUp aria-hidden className="h-4 w-4 page-lg:hidden" />
-              <ArrowLeft aria-hidden className="hidden h-4 w-4 page-lg:block" />
-            </button>
-            <button
-              type="button"
-              className={QUIET_ICON_BUTTON}
-              onClick={onLater}
-              disabled={onLater === undefined}
-              aria-label={`Move “${pin.title}” later`}
-            >
-              <ArrowDown aria-hidden className="h-4 w-4 page-lg:hidden" />
-              <ArrowRight aria-hidden className="hidden h-4 w-4 page-lg:block" />
-            </button>
-            <button
-              type="button"
-              className={QUIET_ICON_BUTTON}
-              onClick={() => removeFeedback.run(pin.id)}
-              aria-label={`Remove “${pin.title}”`}
-            >
-              <X aria-hidden className="h-4 w-4" />
-            </button>
-          </div>
-        ) : null}
-      </div>
-      {card.isPending ? (
-        <Skeleton rows={4} label="Loading the chart…" />
-      ) : card.isError ? (
-        <ProblemNotice what="This chart did not load." error={card.error} onRetry={() => void card.refetch()} />
-      ) : spec ? (
-        <ChartView spec={spec} hideTitle />
-      ) : (
-        <p className="text-body text-ink-muted">{card.data?.refused ?? "This chart is not available."}</p>
-      )}
-    </Panel>
+      </Panel>
+    </li>
   );
 }

@@ -9,7 +9,7 @@ import type { Session } from "@/lib/api/client";
 import { openHref, specCsv, specTable, type ChartSpec } from "@/lib/copilot/charts";
 import { askCopilot, type CopilotAskBody } from "@/lib/copilot/stream";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * Pip's charts (D-934): the `chart` frame is parsed into a spec, drawn with the console's
@@ -204,6 +204,48 @@ describe("pinned cards on the home", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/copilot/pins/p1/restore")).toBe(true),
     );
+  });
+});
+
+describe("moving and removing a pinned card before the answer", () => {
+  const PINS = {
+    max_pins: 12,
+    pins: [
+      { id: "p1", chart: "calls_by_day", args: { days: 3 }, title: "Daily calls", position: 0 },
+      { id: "p2", chart: "hot_leads", args: { days: 30 }, title: "Hot", position: 1 },
+    ],
+  };
+  const render = (extra: Record<string, unknown>) =>
+    renderClientPage(
+      <ToastProvider>
+        <PinnedCards session={SESSION} realm="client" canEdit />
+      </ToastProvider>,
+      {
+        "/v1/copilot/pins": PINS,
+        "/v1/copilot/pins/p1/card": { pin: { id: "p1" }, spec: BY_DAY, refused: null },
+        "/v1/copilot/pins/p2/card": { pin: { id: "p2" }, spec: HOT, refused: null },
+        ...extra,
+      },
+    );
+  const removes = () => screen.getAllByRole("button", { name: /^Remove / }).map((b) => b.getAttribute("aria-label"));
+
+  it("shows the new order at the press", async () => {
+    await render({ "PUT /v1/copilot/pins/order": stillLoading() });
+    fireEvent.click(await screen.findByRole("button", { name: "Move “Hot” earlier" }));
+    await waitFor(() => expect(removes()).toEqual(["Remove “Hot”", "Remove “Daily calls”"]));
+  });
+
+  it("takes the card away at the press", async () => {
+    await render({ "DELETE /v1/copilot/pins/p1": stillLoading() });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove “Daily calls”" }));
+    await waitFor(() => expect(removes()).toEqual(["Remove “Hot”"]));
+  });
+
+  it("puts the card back, and says so, when the removal is refused", async () => {
+    await render({ "DELETE /v1/copilot/pins/p1": problem(409, { title: "Not removed", detail: "Try again in a minute." }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove “Daily calls”" }));
+    expect((await screen.findAllByText(/Try again in a minute/)).length).toBeGreaterThan(0);
+    expect(removes()).toEqual(["Remove “Daily calls”", "Remove “Hot”"]);
   });
 });
 
