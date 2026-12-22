@@ -224,16 +224,15 @@ export function CreditStrip({ slug }: { slug: string }) {
 }
 
 /**
- * Credit in the bar, ONLY when it is about to stop calls or already has. A healthy balance
- * is on the dashboard and the billing screen; showing it on every screen would be one more
- * thing in the bar that is usually not news (feedback-patterns: signal when it is
- * actionable). Words carry the state, the warn colour only repeats them.
+ * Credit in the bar, ONLY when it is about to stop calls or already has: a healthy balance is
+ * in the menu (`BalanceRow`), because in the bar it is usually not news. Words carry the state,
+ * the warn colour only repeats them.
  */
 function CreditChip({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
-  // While calls run, a reader with billing access sees the minutes left too (W9.3): the
-  // moment credit is being spent is when it is news. Same query as the live pill.
+  // The campaigns bar, whose menu has no balance, shows the minutes left while calls run (W9.3).
+  // Same query as the live pill.
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
   // On a phone the whole phrase stood on top of Find, so a converted screen has the figure there and
@@ -244,6 +243,7 @@ function CreditChip({ slug }: { slug: string }) {
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
   if (state !== "low" && state !== "stopped") {
+    if (look) return null;
     // A failed live read is said by the live pill beside this ("couldn't check").
     if (live.isPending || live.isError) return null;
     const minutes = minutesLeftPhrase(wallet.data);
@@ -254,7 +254,7 @@ function CreditChip({ slug }: { slug: string }) {
         aria-label={minutes}
         className={`${BAR_STATUS} ${width} text-ink`}
       >
-        <ShortWhenTight titled={!look} words={minutes} short={shortBalance(wallet.data)} />
+        <ShortWhenTight titled words={minutes} short={shortBalance(wallet.data)} />
       </Link>
     );
   }

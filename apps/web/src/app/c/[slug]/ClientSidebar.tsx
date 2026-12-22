@@ -288,7 +288,7 @@ export function ClientSidebar({
       </nav>
 
       <div className={SIDEBAR_FOOTER_CLASS}>
-        {look ? <BalanceRow slug={slug} onOpen={onClose} /> : null}
+        {look ? <BalanceRow slug={slug} isCollapsed={isCollapsed} onOpen={onClose} /> : null}
         {/* Help on a phone (W12.3), where the header has no room for its menu: the pages
             hold the tour and the way to a person too. */}
         <Link

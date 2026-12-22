@@ -12,11 +12,11 @@ import { minutesLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
 import { trialLabels, trialView } from "./TrialBanner";
 
 /**
- * What is left to call with, in the phone's menu. The bar there has room for a figure only, so the
- * full words the wide bar prints ("About 171 to 240 minutes left", "Trial · 5 days · 14 min")
- * stand here, on every screen.
+ * What is left to call with, at the foot of the menu on every screen, so the bar holds a balance
+ * only when it is about to stop calls. A trial stands in the bar with its own panel (`TrialChip`),
+ * so its words are here on a phone alone, where the bar has room for a figure only.
  */
-export function BalanceRow({ slug, onOpen }: { slug: string; onOpen: () => void }) {
+export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isCollapsed: boolean; onOpen: () => void }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session).data;
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
@@ -36,13 +36,23 @@ export function BalanceRow({ slug, onOpen }: { slug: string; onOpen: () => void 
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
       onClick={onOpen}
-      className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink sm:hidden`}
+      title={isCollapsed ? words : undefined}
+      className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink ${trial ? "sm:hidden" : ""}`}
     >
-      <WalletIcon aria-hidden className="h-4 w-4 shrink-0" />
+      <span className="relative flex shrink-0">
+        <WalletIcon aria-hidden className="h-4 w-4 shrink-0" />
+        {/* The closed rail hides the words, so the icon carries the warning. */}
+        {urgent && isCollapsed ? (
+          <span
+            aria-hidden
+            className={`absolute -right-1 -top-1 hidden size-2 rounded-full ring-2 ring-surface lg:block ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`}
+          />
+        ) : null}
+      </span>
       {/* Not `SidebarLabel`, which keeps to one line: "About 171 to 240 minutes left" was cut there. */}
-      <span className="min-w-0 flex-1 leading-5">{words}</span>
+      <span className={`min-w-0 flex-1 leading-5 ${isCollapsed ? "lg:sr-only" : ""}`}>{words}</span>
       {urgent ? (
-        <span aria-hidden className={`ml-auto h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
+        <span aria-hidden className={`ml-auto h-2 w-2 shrink-0 rounded-full ${isCollapsed ? "lg:hidden" : ""} ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
       ) : null}
     </Link>
   );
