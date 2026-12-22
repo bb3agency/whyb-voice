@@ -38,7 +38,8 @@ function CodeRow({ label, code }: { label: string; code: string }) {
         <p className="text-meta text-ink-muted">{label}</p>
         <p className="font-mono text-body tabular-nums text-ink [overflow-wrap:anywhere]">{code}</p>
       </div>
-      <CopyButton value={code} label={`Copy the code: ${label}`} />
+      {/* The icon, not its press area, ends on the edge the rules end on. */}
+      <CopyButton value={code} label={`Copy the code: ${label}`} className="-mr-[7px] touch:-mr-[15px]" />
     </li>
   );
 }
@@ -64,6 +65,48 @@ function CodeList({
         );
       })}
     </ul>
+  );
+}
+
+/** The codes that switch off what the chosen mode switched on. */
+function switchingOff(codes: ForwardingCode[], mode: ForwardingMode): ForwardingCode[] {
+  return codes.filter((code) =>
+    mode === "all_calls" ? code.condition === "all_calls" || code.condition === "everything" : code.condition !== "all_calls",
+  );
+}
+
+/**
+ * How to switch forwarding off on one line, for the moment before its number leaves the page:
+ * after that nothing here can say it, and the phone goes on sending its calls.
+ */
+export function SwitchOffForwarding({
+  session,
+  carrier,
+  lineKind,
+  mode,
+}: {
+  session: Session;
+  carrier: Carrier;
+  lineKind: LineKind;
+  mode: ForwardingMode;
+}) {
+  const catalogue = useForwardingCodes(session);
+  if (lineKind !== "mobile") return <p className="text-body text-ink">Ask your phone provider to switch it off.</p>;
+  if (catalogue.isLoading) return <Skeleton rows={2} label="Loading the codes" />;
+  if (!catalogue.data) {
+    return <ProblemNotice what="The codes did not load." error={catalogue.error ?? new Error("The forwarding codes did not load.")} onRetry={() => void catalogue.refetch()} />;
+  }
+  const guide = catalogue.data.carriers.find((g) => g.carrier === carrier) ?? catalogue.data.provider;
+  if (guide.method !== "codes") {
+    return <p className="text-body text-ink">Switch it off in {CARRIER_LABEL[carrier]}&apos;s app or your phone settings.</p>;
+  }
+  return (
+    <div>
+      <p className="text-body font-semibold text-ink">Dial these on that phone</p>
+      <div className="mt-2">
+        <CodeList codes={switchingOff(guide.codes, mode)} numberE164="" seconds={0} deactivate />
+      </div>
+    </div>
   );
 }
 
@@ -94,7 +137,7 @@ export function ForwardingCodes({
   const catalogue = useForwardingCodes(session);
   if (catalogue.isLoading) return <Skeleton rows={3} label="Loading the codes" />;
   if (catalogue.error || !catalogue.data) {
-    return <ProblemNotice error={catalogue.error ?? new Error("The forwarding codes did not load.")} onRetry={() => void catalogue.refetch()} />;
+    return <ProblemNotice what="The codes did not load." error={catalogue.error ?? new Error("The forwarding codes did not load.")} onRetry={() => void catalogue.refetch()} />;
   }
   const guide: CarrierGuide =
     lineKind === "mobile"
@@ -130,18 +173,18 @@ export function ForwardingCodes({
       ) : (
         <div>
           <div className="flex items-center gap-1">
-            <p className="text-body font-medium text-ink">
+            <p className="text-body font-semibold text-ink">
               {mode === "all_calls" ? "Dial this once" : "Dial these once, one after the other"}
             </p>
             <InfoTip label="Where these codes come from">
-              {[...sources].map((source) => `Codes ${EVIDENCE_LABEL[source]}.`).join(" ")} The ring time
+              {[...sources].map((source) => `Codes ${EVIDENCE_LABEL[source]}.`).join(" ")}
+              {guide.note ? ` ${guide.note}` : ""} The ring time
               is the phone-network standard&apos;s. You set them once; they stay on until you switch them off.
             </InfoTip>
           </div>
           <div className="mt-2">
             <CodeList codes={activating(guide.codes, mode)} numberE164={whybNumber} seconds={seconds} />
           </div>
-          {guide.note && <p className="mt-2 text-meta text-ink-muted">{guide.note}</p>}
         </div>
       )}
 
@@ -155,7 +198,7 @@ export function ForwardingCodes({
           <div className="space-y-3">
             {guide.unconfirmed.map((set) => (
               <div key={set.label}>
-                <p className="text-meta font-medium text-ink">{set.label}</p>
+                <p className="text-meta font-semibold text-ink">{set.label}</p>
                 <CodeList
                   codes={set.label === "Standard codes" ? activating(set.codes, mode) : set.codes.filter((c) => c.activate)}
                   numberE164={whybNumber}
@@ -170,9 +213,7 @@ export function ForwardingCodes({
       {guide.method === "codes" && (
         <Disclosure title="To switch it off" variant="inline" headingLevel={headingLevel === 2 ? 3 : 4}>
           <CodeList
-            codes={guide.codes.filter((code) =>
-              mode === "all_calls" ? code.condition === "all_calls" || code.condition === "everything" : code.condition !== "all_calls",
-            )}
+            codes={switchingOff(guide.codes, mode)}
             numberE164={whybNumber}
             seconds={seconds}
             deactivate

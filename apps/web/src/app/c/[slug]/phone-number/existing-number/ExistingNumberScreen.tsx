@@ -1,24 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { ExistingNumberGuide } from "@/components/forwarding/ExistingNumberGuide";
 import { dismissExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { Section } from "@/components/console/section";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
 import { useForwarding } from "@/lib/api/forwarding";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
-import { EXISTING_SECTION } from "@/lib/phoneNumbersSection";
+import { ADD_ANOTHER, EXISTING_SECTION } from "@/lib/phoneNumbersSection";
 
 import { SETUP } from "../../_ui/copy";
-import { Why } from "@/components/why";
 
 /**
  * ONBOARDING: "Use your existing number" (D-746), offered once the business has its
- * WHYB Voice number. Skippable; skipping only hides the prompt on this device.
+ * WHYB Voice number. Skippable; skipping only hides the prompt on this device. `?add=1` runs
+ * it again for one more number, up to the most the account may have.
  */
 export function ExistingNumberScreen() {
   const { session, href } = useClientRealm();
@@ -26,8 +28,22 @@ export function ExistingNumberScreen() {
   const slug = session.orgSlug;
   const forwarding = useForwarding(session);
   const write = useWriteAccess(session, "org:manage", "set up your existing number");
+  const adding = `add=${useSearchParams().get("add")}` === ADD_ANOTHER;
   const settings = href(`/c/${slug}/phone-number?section=${EXISTING_SECTION}`);
+  const data = forwarding.data;
+  const canStart =
+    data !== undefined && (data.lines.length === 0 || (adding && data.lines.length < data.max_lines));
+  // Saving puts the number on the list, which is read again at once. Without this the codes the
+  // owner has to dial would be replaced by "already set up" the moment they appear.
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (canStart) setStarted(true);
+  }, [canStart]);
   const leave = () => {
+    if (adding) {
+      router.push(settings);
+      return;
+    }
     dismissExistingNumberPrompt(slug);
     router.push(href(`/c/${slug}`));
   };
@@ -39,52 +55,57 @@ export function ExistingNumberScreen() {
         <Skeleton rows={4} label="Loading your numbers" />
       </Panel>
     );
-  } else if (forwarding.error || !forwarding.data) {
+  } else if (forwarding.error || !data) {
     body = (
       <Panel>
         <ProblemNotice what="Your numbers did not load." error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
       </Panel>
     );
-  } else if (forwarding.data.whyb_numbers.length === 0) {
+  } else if (data.whyb_numbers.length === 0) {
     body = (
-      <Panel>
-        <NoticeBox
-          tone="neutral"
-          title={SETUP.needNumber}
-          action={
-            <Link href={href(`/c/${slug}/phone-number`)} className={PRIMARY_BUTTON}>
-              {SETUP.needNumberAction}
-            </Link>
-          }
-          info="Your existing number forwards its calls to it."
-        />
-      </Panel>
+      <Section panel title={SETUP.needNumber}>
+        <p className="text-body text-ink-muted">{SETUP.needNumberHint}</p>
+        <Link href={href(`/c/${slug}/phone-number`)} className={`${PRIMARY_BUTTON} mt-4 max-sm:w-full`}>
+          {SETUP.needNumberAction}
+        </Link>
+      </Section>
     );
-  } else if (forwarding.data.lines.length > 0) {
+  } else if (!canStart && !started) {
+    body = (
+      <Section panel title={SETUP.existingDone}>
+        <ul className="space-y-1 text-body tabular-nums text-ink">
+          {data.lines.map((line) => (
+            <li key={line.id}>{formatPhone(line.e164)}</li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={settings} className={SECONDARY_BUTTON}>
+            {SETUP.existingSettings}
+          </Link>
+          {write.allowed && data.lines.length < data.max_lines && (
+            <Link href={href(`/c/${slug}/phone-number/existing-number?${ADD_ANOTHER}`)} className={SECONDARY_BUTTON}>
+              {SETUP.existingAdd}
+            </Link>
+          )}
+        </div>
+      </Section>
+    );
+  } else if (write.reason) {
+    // On a phone the steps cover the page, so beside them this sentence would never be read.
     body = (
       <Panel>
-        <NoticeBox
-          tone="ok"
-          title={SETUP.existingDone}
-          action={
-            <Link href={settings} className={SECONDARY_BUTTON}>
-              {SETUP.existingSettings}
-            </Link>
-          }
-        />
+        <RestrictionNote reason={write.reason} />
       </Panel>
     );
   } else {
-    const target = forwarding.data.whyb_numbers[0]!;
-    // The step flow draws its own sheet, so it stands on the canvas, no wider than its fields need.
+    // The step flow draws its own sheet, so it stands on the canvas.
     body = (
-      <div className="w-full max-w-3xl [--scroll-ground:var(--surface)]">
+      <div className="w-full [--scroll-ground:var(--surface)]">
         <ExistingNumberGuide
           session={session}
-          whybNumber={target.e164}
-          whybNumberId={target.id}
+          whybNumbers={data.whyb_numbers}
           allowed={write.allowed}
-          testingAvailable={forwarding.data.testing_available}
+          testingAvailable={data.testing_available}
           onSkip={leave}
           onDone={() => router.push(settings)}
         />
@@ -99,12 +120,6 @@ export function ExistingNumberScreen() {
         back={{ href: settings, label: "Phone numbers" }}
         summary={SETUP.existingHint}
       />
-      <div className="-mt-4">
-        <Why label={SETUP.existingWhy}>Your phone forwards its calls to your agent.</Why>
-      </div>
-      <Panel className="empty:hidden">
-        <RestrictionNote reason={write.reason} />
-      </Panel>
       {body}
     </PageStack>
   );

@@ -6,27 +6,36 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { Section } from "@/components/console/section";
 import { StepFlow } from "@/components/console/stepFlow";
-import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON, formatPhone } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, FIELD_NOTE, ProblemNotice, SECONDARY_BUTTON, formatPhone } from "@/components/ui";
+import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import {
   DEFAULT_RING_SECONDS,
   useAddLine,
   type Carrier,
   type ForwardedLine,
+  type Forwarding,
   type ForwardingMode,
   type LineKind,
 } from "@/lib/api/forwarding";
 
-import { CARRIER_LABEL, LINE_KIND_CHOICE, modeSummary } from "./copy";
+import { CARRIER_LABEL, LINE_KIND_CHOICE, LINE_KIND_LABEL, modeSummary } from "./copy";
 import { ForwardingCodes } from "./ForwardingCodes";
+import { ForwardsToField } from "./ForwardsToField";
 import { ModeChoice } from "./ModeChoice";
 import { TestPanel } from "./TestPanel";
 import { asciiDigits } from "@/lib/phoneNumber";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Typed digits, the shape the server accepts: 10 digits, or 0/91 in front. */
 export function looksLikeIndianNumber(raw: string): boolean {
   const digits = asciiDigits(raw);
   return digits.length === 10 || (digits.length === 11 && digits.startsWith("0")) || (digits.length === 12 && digits.startsWith("91"));
+}
+
+/** What was typed, in the form every other number on the screen is written in. */
+function typedNumber(raw: string): string {
+  return formatPhone(`+91${asciiDigits(raw).slice(-10)}`);
 }
 
 /**
@@ -37,16 +46,15 @@ export function looksLikeIndianNumber(raw: string): boolean {
  */
 export function ExistingNumberGuide({
   session,
-  whybNumber,
-  whybNumberId,
+  whybNumbers,
   allowed,
   testingAvailable,
   onSkip,
   onDone,
 }: {
   session: Session;
-  whybNumber: string;
-  whybNumberId: string;
+  /** The numbers it can forward to, at least one. */
+  whybNumbers: Forwarding["whyb_numbers"];
   allowed: boolean;
   testingAvailable: boolean;
   onSkip?: () => void;
@@ -58,20 +66,27 @@ export function ExistingNumberGuide({
   const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
   const [number, setNumber] = useState("");
   const [kind, setKind] = useState<LineKind>("mobile");
-  const [carrier, setCarrier] = useState<Carrier>("airtel");
+  const [carrier, setCarrier] = useState<Carrier | null>(null);
   const [mode, setMode] = useState<ForwardingMode | null>(null);
   const [seconds, setSeconds] = useState<number>(DEFAULT_RING_SECONDS);
   const [attest, setAttest] = useState(false);
   const [saved, setSaved] = useState<ForwardedLine | null>(null);
-  const numberInvalid = number.trim() !== "" && !looksLikeIndianNumber(number);
+  const [targetId, setTargetId] = useState(whybNumbers[0]?.id ?? "");
+  // The number is judged once the owner has left the box or pressed Next, not while typing it.
+  const [numberJudged, setNumberJudged] = useState(false);
+  const [attestMissing, setAttestMissing] = useState(false);
+  const numberInvalid = numberJudged && number.trim() !== "" && !looksLikeIndianNumber(number);
+  const whybNumber = whybNumbers.find((option) => option.id === targetId)?.e164 ?? "";
+  useUnsavedGuard(saved === null && number.trim() !== "");
 
   if (saved) {
+    const target = saved.whyb_number_e164 ?? whybNumber;
     return (
       <div className="flex flex-col gap-(--panel-gap,1.25rem)">
         <Section
           panel
           title="Set it on your phone"
-          description={`Forwarding ${formatPhone(saved.e164)} to ${formatPhone(whybNumber)}. ${modeSummary(saved.mode, saved.ring_seconds)}.`}
+          description={`Forwarding ${formatPhone(saved.e164)} to ${formatPhone(target)}. ${modeSummary(saved.mode, saved.ring_seconds)}.`}
         >
           <ForwardingCodes
             session={session}
@@ -79,7 +94,7 @@ export function ExistingNumberGuide({
             lineKind={saved.line_kind}
             mode={saved.mode}
             seconds={saved.ring_seconds}
-            whybNumber={whybNumber}
+            whybNumber={target}
           />
         </Section>
         <Section panel title="Test it">
@@ -103,15 +118,17 @@ export function ExistingNumberGuide({
       status={addFeedback.status}
       error={add.error ? <ProblemNotice error={add.error} /> : null}
       onSubmit={() => {
+        if (!attest) setAttestMissing(true);
         if (!mode || !attest) return;
         add.mutate(
           {
             number,
             line_kind: kind,
-            carrier,
+            // Only a mobile's codes depend on the network, and only a mobile is asked for it.
+            carrier: kind === "mobile" && carrier ? carrier : "other",
             mode,
             ring_seconds: mode === "all_calls" ? 0 : seconds,
-            whyb_number_id: whybNumberId,
+            whyb_number_id: targetId,
             attest,
           },
           { onSuccess: (line) => setSaved(line) },
@@ -122,8 +139,12 @@ export function ExistingNumberGuide({
           id: "number",
           title: "Which number do your callers know?",
           hint: "Callers keep dialling it. Calls forward to your agent.",
-          validate: () =>
-            !looksLikeIndianNumber(number) ? "Enter your Indian business number, like 98765 43210." : null,
+          validate: () => {
+            setNumberJudged(true);
+            if (!looksLikeIndianNumber(number))
+              return "Enter 10 digits, or 0 and the area code for a landline.";
+            return kind === "mobile" && !carrier ? "Choose your mobile network." : null;
+          },
           content: (
             <div className="space-y-4">
               <div>
@@ -135,15 +156,16 @@ export function ExistingNumberGuide({
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
-                  className={FIELD}
+                  className={`${FIELD} sm:max-w-80`}
                   value={number}
                   placeholder="98765 43210"
                   aria-invalid={numberInvalid}
                   aria-describedby="existing-number-hint"
                   onChange={(event) => setNumber(event.target.value)}
+                  onBlur={() => setNumberJudged(true)}
                 />
                 <span id="existing-number-hint" className={FIELD_HINT}>
-                  {numberInvalid ? "Enter 10 digits, or 0 and the area code for a landline." : "The number on your board, card or website."}
+                  The number on your board, card or website.
                 </span>
               </div>
               <div>
@@ -153,6 +175,7 @@ export function ExistingNumberGuide({
                 <SegmentedControl
                   label="What kind of line is it?"
                   className="mt-1.5"
+                  fill
                   value={kind}
                   options={(Object.keys(LINE_KIND_CHOICE) as LineKind[]).map((option) => ({
                     value: option,
@@ -169,10 +192,13 @@ export function ExistingNumberGuide({
                   </label>
                   <select
                     id="existing-carrier"
-                    className={FIELD}
-                    value={carrier}
+                    className={`${FIELD} sm:max-w-80`}
+                    value={carrier ?? ""}
                     onChange={(event) => setCarrier(event.target.value as Carrier)}
                   >
+                    <option value="" disabled>
+                      Choose your network
+                    </option>
                     {(Object.keys(CARRIER_LABEL) as Carrier[]).map((option) => (
                       <option key={option} value={option}>
                         {CARRIER_LABEL[option]}
@@ -181,6 +207,7 @@ export function ExistingNumberGuide({
                   </select>
                 </div>
               )}
+              <Why label="How it works">Your phone forwards its calls to your agent.</Why>
             </div>
           ),
         },
@@ -190,14 +217,19 @@ export function ExistingNumberGuide({
           hint: "You set it once on your phone. You can change it any time.",
           validate: () => (mode ? null : "Choose one of the two."),
           content: (
-            <ModeChoice
-              mode={mode}
-              seconds={seconds}
-              onChange={(nextMode, nextSeconds) => {
-                setMode(nextMode);
-                if (nextSeconds > 0) setSeconds(nextSeconds);
-              }}
-            />
+            <div className="space-y-4">
+              {whybNumbers.length > 1 && (
+                <ForwardsToField id="existing-target" numbers={whybNumbers} value={targetId} onChange={setTargetId} />
+              )}
+              <ModeChoice
+                mode={mode}
+                seconds={seconds}
+                onChange={(nextMode, nextSeconds) => {
+                  setMode(nextMode);
+                  if (nextSeconds > 0) setSeconds(nextSeconds);
+                }}
+              />
+            </div>
           ),
         },
       ]}
@@ -208,11 +240,19 @@ export function ExistingNumberGuide({
             <dl className="divide-y divide-line border-y border-line text-body">
               <div className="flex flex-wrap justify-between gap-2 py-2.5">
                 <dt className="text-ink-muted">Your number</dt>
-                <dd className="font-mono tabular-nums text-ink">{number}</dd>
+                <dd className="tabular-nums text-ink">{typedNumber(number)}</dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 py-2.5">
+                <dt className="text-ink-muted">Line</dt>
+                <dd className="text-ink">
+                  {kind === "mobile" && carrier
+                    ? `${LINE_KIND_LABEL.mobile} · ${CARRIER_LABEL[carrier]}`
+                    : LINE_KIND_LABEL[kind]}
+                </dd>
               </div>
               <div className="flex flex-wrap justify-between gap-2 py-2.5">
                 <dt className="text-ink-muted">Forwards to</dt>
-                <dd className="font-mono tabular-nums text-ink">{formatPhone(whybNumber)}</dd>
+                <dd className="tabular-nums text-ink">{formatPhone(whybNumber)}</dd>
               </div>
               <div className="flex flex-wrap justify-between gap-2 py-2.5">
                 <dt className="text-ink-muted">Calls</dt>
@@ -222,14 +262,23 @@ export function ExistingNumberGuide({
             <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
+                className="mt-1 shrink-0"
                 checked={attest}
                 disabled={!allowed}
-                onChange={(event) => setAttest(event.target.checked)}
+                aria-invalid={attestMissing}
+                aria-describedby={attestMissing ? "existing-attest-error" : undefined}
+                onChange={(event) => {
+                  setAttest(event.target.checked);
+                  setAttestMissing(false);
+                }}
               />
               <span>This number belongs to my business. WHYB Voice may ring it to test the forward.</span>
             </label>
-            {!attest && <p className="text-meta text-ink-muted">Tick the box to save.</p>}
+            {attestMissing && (
+              <p id="existing-attest-error" role="alert" className={`${FIELD_NOTE} text-danger`}>
+                Tick this box to save.
+              </p>
+            )}
           </div>
         ),
       }}

@@ -3,3 +3,5 @@
  *  them. */
 export const FROM_WHYB_SECTION = "from-whyb";
 export const EXISTING_SECTION = "existing";
+/** The guide's query when one existing number is set up and the owner asks for one more. */
+export const ADD_ANOTHER = "add=1";

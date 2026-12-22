@@ -6,21 +6,23 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { Panel, PanelSections } from "@/components/console/panel";
-import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   CALLER_ID_COPY,
   CARRIER_LABEL,
   CONCURRENCY_COPY,
+  FINDING_WHY,
   LINE_KIND_LABEL,
   STATUS_COPY,
   modeSummary,
 } from "@/components/forwarding/copy";
-import { ForwardingCodes } from "@/components/forwarding/ForwardingCodes";
+import { ForwardingCodes, SwitchOffForwarding } from "@/components/forwarding/ForwardingCodes";
+import { ForwardsToField } from "@/components/forwarding/ForwardsToField";
 import { ModeChoice } from "@/components/forwarding/ModeChoice";
-import { TestPanel } from "@/components/forwarding/TestPanel";
+import { Finding, TestPanel } from "@/components/forwarding/TestPanel";
 import {
   Disclosure,
   Fact,
@@ -29,6 +31,7 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatPhone,
 } from "@/components/ui";
@@ -39,18 +42,21 @@ import {
   useForwarding,
   useRemoveLine,
   type ForwardedLine,
+  type Forwarding,
   type ForwardingMode,
 } from "@/lib/api/forwarding";
 import { AskForMoreLines } from "@/components/callLines/AskForMoreLines";
 import { AddCallLine } from "./AddCallLine";
-import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
+import { useMyCallLines } from "@/lib/api/callLines";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { ADD_ANOTHER } from "@/lib/phoneNumbersSection";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * "YOUR EXISTING NUMBER" on Phone numbers (D-746): the number callers already know, how its
  * calls reach the agent, the codes for the client's own phone and the test. Primary job: see
- * that the forward works, and fix it when it does not.
+ * that forwarding works, and fix it when it does not. Each number is its own panel, titled by the number.
  */
 export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }) {
   const { session, href } = useClientRealm();
@@ -65,53 +71,53 @@ export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }
       <Panel className="empty:hidden">
         <RestrictionNote reason={write.reason} />
       </Panel>
-      <Section
-        panel
-        title="Your existing number"
-        description="Keep the number callers know. Its calls reach your agent."
-        action={
-          data && data.lines.length > 0 && data.lines.length < data.max_lines ? (
-            <Link href={guide} className={TEXT_ACTION}>
-              Add another
+      {data && !forwarding.error && data.lines.length > 0 ? (
+        <>
+          {data.lines.map((line) => (
+            <LineSettings
+              key={line.id}
+              session={session}
+              line={line}
+              whybNumbers={data.whyb_numbers}
+              fromWhybHref={fromWhybHref}
+              allowed={write.allowed}
+              testingAvailable={data.testing_available}
+            />
+          ))}
+          {write.allowed && data.whyb_numbers.length > 0 && data.lines.length < data.max_lines && (
+            <Link
+              href={href(`/c/${slug}/phone-number/existing-number?${ADD_ANOTHER}`)}
+              className={`${SECONDARY_BUTTON} self-start max-sm:w-full`}
+            >
+              Add another number
             </Link>
-          ) : undefined
-        }
-      >
-        {forwarding.isLoading ? (
-          <Skeleton rows={4} label="Loading your numbers" />
-        ) : forwarding.error || !data ? (
-          <ProblemNotice what="Your numbers did not load." error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
-        ) : data.lines.length === 0 ? (
-          <EmptyState
-            align="start"
-            message="No existing number set up."
-            hint="Keep your number. Its calls go to your agent."
-            action={
-              data.whyb_numbers.length > 0 ? (
-                <Link href={guide} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
-                  Set it up
-                </Link>
-              ) : (
-                <Link href={fromWhybHref} scroll={false} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
-                  Get your WHYB Voice number first
-                </Link>
-              )
-            }
-          />
-        ) : (
-          <PanelSections>
-            {data.lines.map((line) => (
-              <LineSettings
-                key={line.id}
-                session={session}
-                line={line}
-                allowed={write.allowed}
-                testingAvailable={data.testing_available}
-              />
-            ))}
-          </PanelSections>
-        )}
-      </Section>
+          )}
+        </>
+      ) : (
+        <Section panel title="Your existing number" description="Keep the number callers know. Its calls reach your agent.">
+          {forwarding.isLoading ? (
+            <Skeleton rows={4} label="Loading your numbers" />
+          ) : forwarding.error || !data ? (
+            <ProblemNotice what="Your numbers did not load." error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
+          ) : (
+            <EmptyState
+              align="start"
+              message="No existing number set up."
+              action={
+                data.whyb_numbers.length > 0 ? (
+                  <Link href={guide} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
+                    Set it up
+                  </Link>
+                ) : (
+                  <Link href={fromWhybHref} scroll={false} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
+                    Get your WHYB Voice number first
+                  </Link>
+                )
+              }
+            />
+          )}
+        </Section>
+      )}
     </>
   );
 }
@@ -133,12 +139,15 @@ export function CallsAtOnce({ session }: { session: Session }) {
       ) : (
         <SettingRows className="-my-3">
           <SettingRow
-            label={callsAtOnce(lines.data.call_lines)}
+            label="Most at one time"
             hint={<AskForMoreLines session={session} />}
             value={
-              <StatusPill tone={lines.data.in_progress > 0 ? "ok" : "neutral"}>
-                {lines.data.in_progress} on a call now
-              </StatusPill>
+              <span className="inline-flex items-center gap-2">
+                <b className="font-semibold tabular-nums">{lines.data.call_lines}</b>
+                <StatusPill tone={lines.data.in_progress > 0 ? "ok" : "neutral"}>
+                  {lines.data.in_progress} on a call now
+                </StatusPill>
+              </span>
             }
           />
           <AddCallLine session={session} />
@@ -151,16 +160,24 @@ export function CallsAtOnce({ session }: { session: Session }) {
 function LineSettings({
   session,
   line,
+  whybNumbers,
+  fromWhybHref,
   allowed,
   testingAvailable,
 }: {
   session: Session;
   line: ForwardedLine;
+  /** The numbers it can forward to. */
+  whybNumbers: Forwarding["whyb_numbers"];
+  fromWhybHref: string;
   allowed: boolean;
   testingAvailable: boolean;
 }) {
   const change = useChangeLine(session, line.id);
-  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline" });
+  const changeFeedback = useActionFeedback(change, {
+    errorDisplay: "inline",
+    successToast: "Saved. Now dial the new codes.",
+  });
   const remove = useRemoveLine(session);
   // The dialog shows a refusal inside itself; on success the line leaves the page, so the
   // outcome is said in a toast.
@@ -171,147 +188,209 @@ function LineSettings({
   const [editing, setEditing] = useState(false);
   const [mode, setMode] = useState<ForwardingMode>(line.mode);
   const [seconds, setSeconds] = useState<number>(line.ring_seconds || DEFAULT_RING_SECONDS);
+  const [targetId, setTargetId] = useState(line.whyb_number_id);
   const [confirming, setConfirming] = useState(false);
+  // A saved change is nothing until its codes are dialled, so they open with that said above them.
+  const [toDial, setToDial] = useState(false);
+  useUnsavedGuard(
+    editing &&
+      (mode !== line.mode ||
+        targetId !== line.whyb_number_id ||
+        (mode === "conditional" && seconds !== (line.ring_seconds || DEFAULT_RING_SECONDS))),
+  );
   const status = STATUS_COPY[line.status];
   const target = line.whyb_number_e164;
 
-  return (
-    <div className="space-y-4">
-      {line.quiet_since && (
-        <NoticeBox
-          tone="warn"
-          title="No calls in three days"
-          role="status"
-          action={
-            <a href={`#test-${line.id}`} className={SECONDARY_BUTTON}>
-              Test now
-            </a>
-          }
-        >
-          Your phone&apos;s forward may be off.
-        </NoticeBox>
-      )}
-      {/* The four read-only facts sit two across: as stacked setting rows they filled a
-          phone screen before the one row that can be changed. */}
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
-        <Fact label="Your number">
-          <span className="font-mono tabular-nums">{formatPhone(line.e164)}</span>
-        </Fact>
-        <Fact label="Forwards to">
-          {target ? <span className="font-mono tabular-nums">{formatPhone(target)}</span> : "No WHYB Voice number"}
-        </Fact>
-        <Fact label="Line">
-          {line.line_kind === "mobile"
-            ? `${LINE_KIND_LABEL.mobile} · ${CARRIER_LABEL[line.carrier]}`
-            : LINE_KIND_LABEL[line.line_kind]}
-        </Fact>
-        <Fact label="Forwarding">
-          <StatusPill tone={status.tone}>{status.text}</StatusPill>
-        </Fact>
-      </dl>
-      <SettingRows>
-        <SettingRow
-          label="Calls"
-          value={modeSummary(line.mode, line.ring_seconds)}
-          action={
-            editing ? undefined : (
-              <button
-                type="button"
-                className={TEXT_ACTION}
-                disabled={!allowed}
-                onClick={() => {
-                  // Every edit starts from what is saved: an edit abandoned with Cancel, or a
-                  // line changed since this row mounted, must not be what Save sends.
-                  setMode(line.mode);
-                  setSeconds(line.ring_seconds || DEFAULT_RING_SECONDS);
-                  // A refusal belongs to the attempt it answered, not to the next edit.
-                  change.reset();
-                  setEditing(true);
-                }}
-              >
-                Change
-              </button>
-            )
-          }
-        />
-        {line.caller_id_finding && (
-          <SettingRow label="Caller's number" value={CALLER_ID_COPY[line.caller_id_finding]} />
-        )}
-        {line.concurrency_finding && (
-          <SettingRow label="Two calls at once" value={CONCURRENCY_COPY[line.concurrency_finding]} />
-        )}
-      </SettingRows>
+  const edit = () => {
+    // Every edit starts from what is saved: an edit abandoned with Cancel, or a line changed
+    // since this row mounted, must not be what Save sends.
+    setMode(line.mode);
+    setSeconds(line.ring_seconds || DEFAULT_RING_SECONDS);
+    setTargetId(target ? line.whyb_number_id : (whybNumbers[0]?.id ?? null));
+    // A refusal belongs to the attempt it answered, not to the next edit.
+    change.reset();
+    setEditing(true);
+  };
 
-      {editing && (
-        <form
-          className="space-y-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            change.mutate(
-              {
-                line_kind: line.line_kind,
-                carrier: line.carrier,
-                mode,
-                ring_seconds: mode === "all_calls" ? 0 : seconds,
-                whyb_number_id: line.whyb_number_id,
-              },
-              { onSuccess: () => setEditing(false) },
-            );
+  return (
+    <Section
+      panel
+      title={<span className="tabular-nums">{formatPhone(line.e164)}</span>}
+      action={<StatusPill tone={status.tone}>{status.text}</StatusPill>}
+    >
+      <div className="space-y-5">
+        {!target && !editing && (
+          <NoticeBox
+            tone="stop"
+            title="Its calls have nowhere to go"
+            role="status"
+            action={
+              whybNumbers.length > 0 ? (
+                <button type="button" className={SECONDARY_BUTTON} disabled={!allowed} onClick={edit}>
+                  Pick a number
+                </button>
+              ) : (
+                <Link href={fromWhybHref} scroll={false} className={SECONDARY_BUTTON}>
+                  Get a number
+                </Link>
+              )
+            }
+          >
+            The WHYB Voice number it forwarded to is gone.
+          </NoticeBox>
+        )}
+        {line.quiet_since && (
+          <NoticeBox
+            tone="warn"
+            title="No calls in three days"
+            role="status"
+            action={
+              <a href={`#test-${line.id}`} className={SECONDARY_BUTTON}>
+                Test now
+              </a>
+            }
+          >
+            Call forwarding on your phone may be off.
+          </NoticeBox>
+        )}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+          <Fact label="Forwards to">
+            {target ? <span className="tabular-nums">{formatPhone(target)}</span> : "No WHYB Voice number"}
+          </Fact>
+          <Fact label="Line">
+            {line.line_kind === "mobile"
+              ? `${LINE_KIND_LABEL.mobile} · ${CARRIER_LABEL[line.carrier]}`
+              : LINE_KIND_LABEL[line.line_kind]}
+          </Fact>
+        </dl>
+        <SettingRows className="-mt-3.5 mb-1.5">
+          {editing ? (
+            <form
+              className="space-y-4 py-3.5"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                change.mutate(
+                  {
+                    line_kind: line.line_kind,
+                    carrier: line.carrier,
+                    mode,
+                    ring_seconds: mode === "all_calls" ? 0 : seconds,
+                    whyb_number_id: targetId,
+                  },
+                  {
+                    onSuccess: () => {
+                      setEditing(false);
+                      setToDial(true);
+                    },
+                  },
+                );
+              }}
+            >
+              <p className="text-body font-emphasis text-ink">Calls</p>
+              {(whybNumbers.length > 1 || !target) && (
+                <ForwardsToField
+                  id={`line-${line.id}-target`}
+                  numbers={whybNumbers}
+                  value={targetId}
+                  disabled={!allowed || change.isPending}
+                  onChange={setTargetId}
+                />
+              )}
+              <ModeChoice
+                idPrefix={`line-${line.id}`}
+                mode={mode}
+                seconds={seconds}
+                disabled={!allowed || change.isPending}
+                onChange={(nextMode, nextSeconds) => {
+                  setMode(nextMode);
+                  if (nextSeconds > 0) setSeconds(nextSeconds);
+                }}
+              />
+              <p className="text-meta text-ink-muted">Then dial the new codes and test again.</p>
+              {change.error != null && <ProblemNotice error={change.error} />}
+              <div className="flex flex-wrap gap-2">
+                <ActionButton type="submit" status={changeFeedback.status} successLabel="Saved" disabled={!allowed}>
+                  Save
+                </ActionButton>
+                <ActionButton variant="secondary" disabled={change.isPending} onClick={() => setEditing(false)}>
+                  Cancel
+                </ActionButton>
+              </div>
+            </form>
+          ) : (
+            <SettingRow
+              label="Calls"
+              value={modeSummary(line.mode, line.ring_seconds)}
+              action={
+                <button type="button" className={TEXT_ACTION} disabled={!allowed} onClick={edit}>
+                  Change
+                </button>
+              }
+            />
+          )}
+          {line.caller_id_finding && (
+            <SettingRow
+              label="Caller's number"
+              value={<Finding text={CALLER_ID_COPY[line.caller_id_finding]} why={FINDING_WHY[line.caller_id_finding]} />}
+            />
+          )}
+          {line.concurrency_finding && (
+            <SettingRow
+              label="Two calls at once"
+              value={<Finding text={CONCURRENCY_COPY[line.concurrency_finding]} why={FINDING_WHY[line.concurrency_finding]} />}
+            />
+          )}
+        </SettingRows>
+
+        {target && (
+          <Disclosure
+            key={toDial ? "to-dial" : "codes"}
+            defaultOpen={toDial}
+            title="Codes for your phone"
+            subtitle="Switch call forwarding on or off"
+            variant="inline"
+            headingLevel={3}
+          >
+            {toDial && (
+              <div className="mb-3">
+                <NoticeBox tone="warn" title="Dial the new codes, then test again" role="status">
+                  Your phone still uses the old ones.
+                </NoticeBox>
+              </div>
+            )}
+            <ForwardingCodes
+              session={session}
+              carrier={line.carrier}
+              lineKind={line.line_kind}
+              mode={line.mode}
+              seconds={line.ring_seconds}
+              whybNumber={target}
+              headingLevel={3}
+            />
+          </Disclosure>
+        )}
+
+        <div id={`test-${line.id}`} className="scroll-mt-24 space-y-2">
+          <h3 className="text-body font-semibold text-ink">Test it</h3>
+          <TestPanel session={session} line={line} allowed={allowed} available={testingAvailable} factsAbove />
+        </div>
+
+        <button
+          type="button"
+          className={`${SECONDARY_BUTTON_SM} max-sm:w-full`}
+          disabled={!allowed}
+          onClick={() => {
+            remove.reset();
+            setConfirming(true);
           }}
         >
-          <ModeChoice
-            idPrefix={`line-${line.id}`}
-            mode={mode}
-            seconds={seconds}
-            disabled={!allowed || change.isPending}
-            onChange={(nextMode, nextSeconds) => {
-              setMode(nextMode);
-              if (nextSeconds > 0) setSeconds(nextSeconds);
-            }}
-          />
-          <p className="text-meta text-ink-muted">Then dial the new codes and test again.</p>
-          {change.error != null && <ProblemNotice error={change.error} />}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" className={SECONDARY_BUTTON} onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-            <ActionButton type="submit" status={changeFeedback.status} successLabel="Saved" disabled={!allowed}>
-              Save
-            </ActionButton>
-          </div>
-        </form>
-      )}
-
-      {target && (
-        <Disclosure title="Codes for your phone" subtitle="Switch the forward on or off" variant="inline" headingLevel={3}>
-          <ForwardingCodes
-            session={session}
-            carrier={line.carrier}
-            lineKind={line.line_kind}
-            mode={line.mode}
-            seconds={line.ring_seconds}
-            whybNumber={target}
-            headingLevel={3}
-          />
-        </Disclosure>
-      )}
-
-      <div id={`test-${line.id}`} className="scroll-mt-24">
-        <TestPanel session={session} line={line} allowed={allowed} available={testingAvailable} />
+          Stop using this number
+        </button>
       </div>
-
-      <button type="button" className={TEXT_ACTION_DANGER} disabled={!allowed}
-        onClick={() => {
-          remove.reset();
-          setConfirming(true);
-        }}
-      >
-        Stop using this number
-      </button>
       {confirming && (
         <ConfirmDialog
-          title={`Stop using ${formatPhone(line.e164)}`}
+          title={`Stop using ${formatPhone(line.e164)}?`}
           confirmLabel="Stop using it"
           pendingLabel="Removing…"
           status={removeFeedback.status}
@@ -319,9 +398,11 @@ function LineSettings({
           onCancel={() => setConfirming(false)}
           onConfirm={() => remove.mutate(line.id, { onSuccess: () => setConfirming(false) })}
         >
-          Also switch the forward off on your phone, or calls keep coming.
+          <p>First switch call forwarding off on that phone.</p>
+          <p>Its calls keep coming until you do.</p>
+          <SwitchOffForwarding session={session} carrier={line.carrier} lineKind={line.line_kind} mode={line.mode} />
         </ConfirmDialog>
       )}
-    </div>
+    </Section>
   );
 }
