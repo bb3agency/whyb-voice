@@ -429,8 +429,34 @@ async def test_a_client_can_configure_a_sheet_where_delivery_exists(
     assert url == SHEET_ID, "stored canonical — a #gid fragment must not read as a tab"
     assert secret_ref is not None, "the account's own Google Sheets connection is attached"
     assert list(events) == ["lead.created", "call.completed"]
-    assert mapping == {"worksheet": "Enquiries"}
+    assert mapping == {"worksheet": "Enquiries", **service.standard_sheet_mapping()}
     assert active is True
+
+
+async def test_columns_chosen_without_the_phone_number_still_get_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-1179: a sheet always carries the full number, whichever columns were picked."""
+    _sheets_enabled(monkeypatch)
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await create_sheets_endpoint(
+            CreateSheetEndpointIn(
+                credential_id=await _connected(session, tenant_id),
+                spreadsheet=SHEET_URL,
+                events=["lead.created"],
+                columns=[{"field": "name", "heading": "Who"}],
+            ),
+            session,
+            _request(),
+            _principal(tenant_id),
+            _CODE,
+            _CONFIRM,
+        )
+
+    mapping = (await _endpoint_rows(tenant_id))[0][5]
+    assert mapping["columns"] == ["name", "phone"]
+    assert mapping["headers"] == {"name": "Who", "phone": "Phone"}
 
 
 async def test_the_route_reports_the_connection_it_attached(
@@ -496,7 +522,7 @@ async def test_the_default_worksheet_is_the_one_the_worker_would_use(
     assert created.worksheet == service.DEFAULT_WORKSHEET
     assert blank.worksheet == service.DEFAULT_WORKSHEET
     rows = await _endpoint_rows(tenant_id)
-    assert [row[5] for row in rows] == [None, None], (
+    assert ["worksheet" in row[5] for row in rows] == [False, False], (
         "an unconfigured worksheet stores nothing, not a copy of the default"
     )
 

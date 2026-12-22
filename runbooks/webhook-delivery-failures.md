@@ -280,7 +280,8 @@ Needs us (admin realm / config row):
   `POST /v1/ops/outbox/replay`; audited either way).
 - Investigating `outbound_webhook_exhausted` / `outbox_dead_letter` alerts.
 - Field mapping changes (`outbound_webhooks.mapping`) and the raw-phone opt-in
-  (`include_raw_phone` — an auditable config choice, not a client toggle).
+  (`include_raw_phone` — an auditable config choice, not a client toggle). Webhooks and
+  LeadSquared only: a Google Sheet always gets the full number (D-1179).
 - Anything requiring `webhook_deliveries.source` or worker logs.
 
 ## What NOT to do

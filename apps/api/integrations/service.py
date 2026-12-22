@@ -93,6 +93,7 @@ from uuid import UUID
 import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
@@ -586,7 +587,8 @@ async def enqueue_events(
     caller that masked once before this call could not express it — every endpoint got
     the same body, so the opt-in was documented and unreachable. Masking on this side
     of the fan-out also means a caller that simply passes the domain row cannot leak:
-    an endpoint that did not ask never gets a raw number in its outbox row.
+    an endpoint that did not ask never gets a raw number in its outbox row. A Google Sheet
+    needs no opt-in: it always gets the number (`sends_full_phone`, D-1179).
 
     Returns the number of OUTBOX ROWS written, which for a single object is the number of
     endpoints — the meaning `enqueue_event`'s callers already assert on.
@@ -638,7 +640,7 @@ async def enqueue_events(
         await session.execute(
             text(
                 "SELECT w.id, w.mapping, w.include_transcript, "
-                "w.include_raw_transcript, w.include_recording_url, w.every_call "
+                "w.include_raw_transcript, w.include_recording_url, w.every_call, w.kind "
                 "FROM outbound_webhooks w WHERE " + subscribed_endpoint_sql("w")
             ),
             {"event": event, "kinds": list(DELIVERABLE_KINDS)},
@@ -662,18 +664,19 @@ async def enqueue_events(
     occurred_at = datetime.now(UTC).isoformat()
 
     written = 0
-    for endpoint_id, mapping, inc_transcript, inc_raw_transcript, inc_recording, _ in endpoints:
+    for endpoint in endpoints:
+        endpoint_id, mapping, inc_transcript, inc_raw_transcript, inc_recording, _, kind = endpoint
         if is_recording_ready and not inc_recording:
             # The event exists to carry the recording link, so it goes only where the
             # client opted into that link. Subscribing without the opt-in is refused at
             # registration; this covers a row written before that check.
             continue
-        opted_in = raw_phone_opted_in(mapping)
+        full_phone = sends_full_phone(str(kind), mapping)
         captured = captured_fields_opted_in(mapping)
         for (data, event_id), job in zip(fresh, jobs, strict=True):
             if not for_whom.takes(endpoint_id, job):
                 continue
-            payload_data = lead_payload(data, include_raw_phone=opted_in)
+            payload_data = lead_payload(data, include_raw_phone=full_phone)
             if not captured:
                 payload_data.pop(FIELDS_KEY, None)
             if is_call_completed and (inc_transcript or inc_raw_transcript):
@@ -762,7 +765,7 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
         "previous_secret": row[7],
         "include_transcript": bool(row[8]),
         "include_raw_transcript": bool(row[9]),
-        "include_raw_phone": raw_phone_opted_in(row[3]),
+        "include_raw_phone": sends_full_phone(str(row[5]), row[3]),
         # Paused by the breaker (D-1049): the worker holds the delivery instead of sending.
         "paused": row[10] is not None,
     }
@@ -771,6 +774,16 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
 def raw_phone_opted_in(mapping: dict[str, Any] | None) -> bool:
     """The endpoint's raw-phone opt-in (docs/WEBHOOKS.md §1.2), recorded in `mapping`."""
     return bool((mapping or {}).get("include_raw_phone"))
+
+
+def sends_full_phone(kind: str, mapping: dict[str, Any] | None) -> bool:
+    """Whether this destination is sent the number itself rather than `[redacted]`.
+
+    A Google Sheet always is (D-1179, founder, 23 Dec 2026): it is the client's own file in
+    their own Google account, and a row that does not say whom to call back is no use to
+    them. A webhook or LeadSquared address is a system we know nothing about, so there the
+    client says so once."""
+    return kind == SHEET_KIND or raw_phone_opted_in(mapping)
 
 
 def captured_fields_opted_in(mapping: dict[str, Any] | None) -> bool:
@@ -832,6 +845,10 @@ async def with_delivery_time_fields(
     # Captured details likewise, against the endpoint's mapping as it is now.
     if FIELDS_KEY in data and not captured_fields_opted_in(endpoint.get("mapping")):
         data = {key: value for key, value in data.items() if key != FIELDS_KEY}
+    if endpoint.get("kind") == SHEET_KIND and data.get("call_id"):
+        # A call event names its caller only by id. Read now rather than queued with the
+        # event, so a number erased in between is not written.
+        data = {**await _caller_on(session, UUID(str(data["call_id"]))), **data}
     if event not in RECORDING_LINK_EVENTS or not endpoint.get("include_recording_url"):
         return data
     call_id = data.get("call_id")
@@ -844,6 +861,24 @@ async def with_delivery_time_fields(
     if url is not None:
         widened["recording_url"] = url
     return widened
+
+
+async def _caller_on(session: AsyncSession, call_id: UUID) -> dict[str, Any]:
+    """The number and name of the person on this call. A forwarded call that showed the
+    business's own number names its caller only through its lead
+    (`crm.service._INBOUND_CALLER_COLUMN`)."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT CASE WHEN c.direction = 'outbound' THEN c.to_e164 "
+                "WHEN c.caller_id_hidden THEN l.phone_e164 ELSE c.from_e164 END, l.name "
+                "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
+                "WHERE c.id = :cid"
+            ),
+            {"cid": call_id},
+        )
+    ).first()
+    return {} if row is None else {"phone": row[0], "name": row[1]}
 
 
 async def _recording_ready_call_fields(session: AsyncSession, call_id: UUID) -> dict[str, Any]:
@@ -1943,8 +1978,7 @@ async def call_completed_payload(
 #
 #     {"worksheet": "Leads",
 #      "columns":  ["lead_id", "name", "phone", "status"],   <- ORDER LIVES IN A LIST
-#      "headers":  {"lead_id": "Lead Ref"},
-#      "include_raw_phone": false}
+#      "headers":  {"lead_id": "Lead Ref"}}
 
 # Google's own id shape: url-safe base64-ish, 44 chars in practice. The floor of 20
 # exists so a stray word in the url column cannot be mistaken for a document id.
@@ -1959,7 +1993,7 @@ DEFAULT_WORKSHEET = "Leads"
 # window described in `apps/workers/sheets_sync.py`.
 SHEET_DELIVERY_HEADER = "WHYB Voice Delivery ID"
 
-# Column ORDER per event, for endpoints that did not choose their own. Only the events
+# Column ORDER per event, for a sheet connected before `STANDARD_SHEET_LAYOUT`. Only the events
 # whose payload shape is published (WEBHOOKS §1.2) appear here: an event with no entry
 # and no configured `columns` is REFUSED rather than guessed, because inferring the
 # order from one row's keys silently shifts every value the first time a field is
@@ -1986,7 +2020,7 @@ DEFAULT_SHEET_COLUMNS: dict[str, tuple[str, ...]] = {
         "contacts_reached",
         "completed_at",
     ),
-    # D-1049. The phone column carries the endpoint's own masking choice.
+    # D-1049.
     "call.not_connected": (
         "call_id",
         "lead_id",
@@ -2020,6 +2054,64 @@ DEFAULT_SHEET_COLUMNS: dict[str, tuple[str, ...]] = {
     "dnc.added": ("phone", "lead_id", "source", "added_at"),
 }
 
+#: The columns of a sheet connected from now on, with their headings (D-1179). ONE layout for
+#: every event, because one tab takes them all and has one header row: with a layout per
+#: event, a finished call landed under a lead's headings and its direction read as a phone
+#: number. What an owner acts on comes first; the ids are last. Saved on the endpoint when it
+#: is connected, so changing this list never moves the columns of a sheet already in use.
+STANDARD_SHEET_LAYOUT: Final[tuple[tuple[str, str], ...]] = (
+    ("event_at", "Time (IST)"),
+    ("event", "What happened"),
+    ("phone", "Phone"),
+    ("name", "Name"),
+    ("status", "Status"),
+    ("source", "Source"),
+    ("direction", "Direction"),
+    ("duration_s", "Duration (seconds)"),
+    ("outcome", "Outcome"),
+    ("business_outcome_label", "Result"),
+    ("sentiment", "Mood"),
+    ("summary", "Summary"),
+    ("reason", "Reason"),
+    ("rule", "Rule"),
+    ("opens_at", "Can call from (IST)"),
+    ("change", "Change"),
+    ("purpose", "Permission for"),
+    ("expires_at", "Permission ends (IST)"),
+    ("contacts_total", "People in campaign"),
+    ("contacts_reached", "People reached"),
+    ("lead_id", "Lead ID"),
+    ("call_id", "Call ID"),
+    ("campaign_id", "Campaign ID"),
+    ("inbound_line_id", "Line ID"),
+)
+
+
+def standard_sheet_mapping() -> dict[str, Any]:
+    """`STANDARD_SHEET_LAYOUT` as an endpoint's `mapping` holds it."""
+    return {
+        "columns": [name for name, _ in STANDARD_SHEET_LAYOUT],
+        "headers": dict(STANDARD_SHEET_LAYOUT),
+    }
+
+
+def sheet_data(event: str, data: dict[str, Any], occurred_at: str | None) -> dict[str, Any]:
+    """`data` with what a row in a shared tab must also say, which event it is and when, and
+    with its other instants in the same zone, so no row mixes IST with UTC."""
+    return {
+        **data,
+        **{key: _ist_minute(data[key]) for key in ("opens_at", "expires_at") if key in data},
+        "event": EVENT_WORDS.get(event, event),
+        "event_at": _ist_minute(occurred_at),
+    }
+
+
+def _ist_minute(instant: str | None) -> str | None:
+    if not instant:
+        return None
+    return datetime.fromisoformat(instant).astimezone(IST).strftime("%Y-%m-%d %H:%M")
+
+
 # Characters that make a spreadsheet treat a cell as an expression. `=` and `@` are
 # Sheets formulas; `+` and `-` are Excel's, which matters the moment the client exports
 # to CSV. A lead's name is written by a caller or a web form, so this is untrusted text
@@ -2045,7 +2137,7 @@ def parse_spreadsheet_ref(url: str | None) -> str | None:
 #: Every field some event writes to a sheet: what a chosen column may name.
 SHEET_FIELDS: Final[frozenset[str]] = frozenset(
     name for layout in DEFAULT_SHEET_COLUMNS.values() for name in layout
-)
+) | {name for name, _ in STANDARD_SHEET_LAYOUT}
 
 
 #: Where `mapping` keeps the spreadsheet's name. For screens only; nothing is sent by it.
@@ -2144,7 +2236,15 @@ def _disarm(rendered: str) -> str:
     because Sheets' apostrophe marker is invisible there and visible in a CSV. That
     module carries the argument and the OWASP sources.
     """
+    # A phone number is digits after one plus, which cannot be a formula, and the append is
+    # `RAW`, "stored as-is" (Google's ValueInputOption reference, read 23 Dec 2026), so an
+    # apostrophe before it could end up in the number the owner copies.
+    if _E164_RE.fullmatch(rendered):
+        return rendered
     return disarm_for_sheets(rendered)
+
+
+_E164_RE = re.compile(r"\+[0-9]{7,15}")
 
 
 __all__ = [
@@ -2172,6 +2272,7 @@ __all__ = [
     "SHEET_KIND",
     "SHEET_NAME_KEY",
     "SIGNATURE_HEADER",
+    "STANDARD_SHEET_LAYOUT",
     "TIMESTAMP_HEADER",
     "WEBHOOK_KIND",
     "WEBHOOK_ONLY_EVENTS",

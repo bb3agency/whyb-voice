@@ -507,11 +507,12 @@ async def test_a_sheet_s_columns_are_the_ones_chosen_in_their_order() -> None:
         [
             SheetColumnIn(field="fields.name", heading="Name"),
             SheetColumnIn(field="summary", heading=" What was said "),
+            SheetColumnIn(field="phone", heading="Call them on"),
         ]
     )
     assert layout == {
-        "columns": ["fields.name", "summary"],
-        "headers": {"fields.name": "Name", "summary": "What was said"},
+        "columns": ["fields.name", "summary", "phone"],
+        "headers": {"fields.name": "Name", "summary": "What was said", "phone": "Call them on"},
     }
     for bad in ("fields.Not A Key", "nothing_we_send"):
         with pytest.raises(ProblemError) as refused:

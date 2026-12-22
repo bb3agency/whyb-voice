@@ -364,8 +364,9 @@ category rows say the same facts without the names. Evidence classes follow hard
   alternative BSPs for the in-call action on the client's own credential; their locations
   are NOT VERIFIED (both hosts egress-blocked; `apps/api/actions/whatsapp.py` is REPORTED).
   A separate recorded messaging opt-in is required for every recipient.
-- Google Sheets: lead fields (phone raw or masked by option), never recording or
-  transcript; access by sharing a sheet with our service account. Google Calendar: start,
+- Google Sheets: lead and call fields with the full phone number (D-1179) and the redacted call
+  summary, never recording or transcript; written through the client's own Google
+  connection, only to the file they pick. Google Calendar: start,
   end and the mapped title (commonly the caller's name); configured, not enabled (no OAuth
   client). Meta Lead Ads: lead-form answers including name and phone, per lead source on the
   client's own page token. All global.
