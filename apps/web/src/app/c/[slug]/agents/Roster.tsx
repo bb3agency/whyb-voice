@@ -17,7 +17,7 @@
 
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import {
@@ -54,6 +54,7 @@ import { plainWords } from "@/lib/plainWords";
 import { LiveBadge, VoiceTierBadge } from "./AgentBadge";
 import { TRY_PANEL_ANCHOR } from "./[agentId]/sections/agentSections";
 import { DeleteAgentDialog } from "./AgentDialogs";
+import { Facts } from "./facts";
 import { ReadinessScore } from "./AgentReadiness";
 
 /** The roster limit (`agents/roster.AGENT_ROSTER_LIMIT`): every listed agent gets its score. */
@@ -312,19 +313,6 @@ function AgentList({
       ))}
     </ul>
   );
-}
-
-/** Short facts joined by dots: a line breaks between two of them, never inside one. */
-function Facts({ parts }: { parts: readonly ReactNode[] }) {
-  return parts.filter(Boolean).map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 && " "}
-      <span className="whitespace-nowrap">
-        {index > 0 && <span aria-hidden>· </span>}
-        {part}
-      </span>
-    </Fragment>
-  ));
 }
 
 function AgentRow({

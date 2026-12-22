@@ -32,7 +32,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Check, ListOrdered, MessageSquareText, PhoneCall } from "lucide-react";
+import { Check, ListOrdered, LoaderCircle, MessageSquareText, PhoneCall } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
@@ -64,6 +64,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { LiveBadge, liveState } from "../../AgentBadge";
 import { SwitchOffDialog } from "../../AgentDialogs";
 import { LifecycleError, MOVE_COPY } from "../../AgentLifecycle";
+import { Facts } from "../../facts";
 import { SCRIPT_FIELD, stagedScript, voiceTierLine } from "../../panels/publishing";
 import { PromoWarning } from "../script/PromoWarning";
 import { PutLiveDialog, usePutLive } from "../script/PutLive";
@@ -182,20 +183,6 @@ export function AgentHeader({
     phone ? null : voiceLine,
     spend.isSuccess && !deleted ? agentMonthLine(spend.data, agent.id) : null,
   ].filter((part): part is string => Boolean(part));
-  // Each fact keeps its own dot, so a line never ends in one.
-  const detail =
-    facts.length === 0
-      ? null
-      : facts.map((part, index) => (
-          <span key={part}>
-            {index > 0 && " "}
-            <span className={index > 0 || stateLine === null ? "whitespace-nowrap" : undefined}>
-              {index > 0 && <span aria-hidden>· </span>}
-              {part}
-            </span>
-          </span>
-        ));
-
   // On a phone it stands straight under the switch that was refused, above the next buttons.
   const refused = askingOff ? null : move.error;
   const restoreButton = deleted && moves.includes("restore") && (
@@ -219,7 +206,7 @@ export function AgentHeader({
         mark={<AgentMark id={agent.id} name={agent.name} size="lg" />}
         title={agent.name}
         status={<LiveBadge agent={agent} />}
-        summary={detail}
+        summary={facts.length > 0 ? <Facts parts={facts} /> : null}
         actions={
           // On a phone the switch, Try it and the ⋯ menu share the first row and what moves
           // the agent forward takes the second at full width. From `sm` it is one row with
@@ -407,12 +394,7 @@ function OnOffSwitch({
     <span className="mr-auto flex items-center gap-1 sm:mr-0">
       <ToggleSwitch
         className="touch:min-h-11 flex items-center sm:px-1"
-        // Room for the longest of its words, so the switch does not move while it is busy.
-        label={
-          <span className="inline-block sm:min-w-28">
-            {busy ? MOVE_COPY[next ?? "activate"].busy : "Taking calls"}
-          </span>
-        }
+        label={<span className="whitespace-nowrap">Taking calls</span>}
         checked={on}
         disabled={!canWrite || next === null || move.isPending}
         onChange={() => {
@@ -420,7 +402,16 @@ function OnOffSwitch({
           else if (next !== null) move.mutate(next);
         }}
       />
-      {next && (
+      {/* The spinner takes the (i)'s place, so nothing beside the switch moves while it works. */}
+      <span role="status" className="contents">
+        {busy && (
+          <span className="inline-flex h-6 w-6 items-center justify-center text-ink-muted touch:-my-2.5 touch:h-11 touch:w-11">
+            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+            <span className="sr-only">{MOVE_COPY[next ?? "activate"].busy}</span>
+          </span>
+        )}
+      </span>
+      {next && !busy && (
         <InfoTip label={MOVE_COPY[next].label} align="end">
           <p>{MOVE_COPY[next].hint}</p>
         </InfoTip>

@@ -204,10 +204,10 @@ export function timesLabel(count: number): string {
   return `${count} times`;
 }
 
-/** "Asks after 8 seconds, once · hangs up after 20 seconds of silence", or "Never asks · …". */
+/** "Asks once after 8 seconds · hangs up at 20 seconds", or "Never asks · …". The row's name says what is quiet. */
 export function silenceSummary(afterSeconds: number, count: number, hangUpSeconds: number): string {
-  const ask = afterSeconds === 0 ? "Never asks" : `Asks after ${formatSeconds(afterSeconds)}, ${timesLabel(count)}`;
-  return `${ask} · hangs up after ${formatSeconds(hangUpSeconds)} of silence`;
+  const ask = afterSeconds === 0 ? "Never asks" : `Asks ${timesLabel(count)} after ${formatSeconds(afterSeconds)}`;
+  return `${ask} · hangs up at ${formatSeconds(hangUpSeconds)}`;
 }
 
 export const AMBIENCE_LABELS: Record<Ambience, string> = {

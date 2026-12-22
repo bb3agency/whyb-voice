@@ -72,7 +72,20 @@ const loadVoice = () => import("./sections/voiceTab");
 const loadSettings = () => import("./sections/settingsTab");
 const loadDeleted = () => import("./sections/deletedAgent");
 
-const tabLoading = () => <Skeleton rows={6} />;
+/** A tab's two columns while its code arrives, so its panels land where the grey ones stood. */
+const tabLoading = () => (
+  <PageColumns
+    side={
+      <Panel>
+        <Skeleton rows={4} label="Loading this tab" />
+      </Panel>
+    }
+  >
+    <Panel>
+      <Skeleton rows={12} label="Loading this tab" />
+    </Panel>
+  </PageColumns>
+);
 const TrainingTab = dynamic(() => loadKnowledge().then((m) => m.TrainingTab), { loading: tabLoading });
 const Actions = dynamic(() => loadActions().then((m) => m.Actions), { loading: tabLoading });
 const NotesTab = dynamic(() => loadNotes().then((m) => m.NotesTab), { loading: tabLoading });

@@ -310,7 +310,7 @@ describe("one agent's call handling", () => {
     expect(screen.queryByText(/While it looks something up|asks again/i)).toBeNull();
     // The pause, the hang-up and the quiet caller are what is left to change.
     expect(screen.getAllByRole("button", { name: "Change" })).toHaveLength(3);
-    expect(screen.getByText(/^Asks after .*, (once|1 time)/)).toBeTruthy();
+    expect(screen.getByText(/^Asks once after /)).toBeTruthy();
   });
 
   it("hides how long to wait for hello until the platform offers it", async () => {
@@ -511,7 +511,7 @@ describe("the voice settings", () => {
       [AGENT_PATH]: agent(),
       [`POST ${ALL_PATH}`]: allAgents(organization({ nudge_after_seconds: 0, nudge_after_seconds_effective: 0 }), 1),
     });
-    await screen.findByText("Asks after 15 seconds, once · hangs up after 20 seconds of silence");
+    await screen.findByText("Asks once after 15 seconds · hangs up at 20 seconds");
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[2]);
@@ -547,7 +547,7 @@ describe("the voice settings", () => {
         end_after_silence_seconds_effective: 180,
       }),
     });
-    await screen.findByText("Asks after 15 seconds, once · hangs up after 20 seconds of silence");
+    await screen.findByText("Asks once after 15 seconds · hangs up at 20 seconds");
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[2]);
@@ -811,7 +811,7 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     await waitFor(() =>
       expect((screen.getByRole("switch", { name: /^Give callers time/ }) as HTMLInputElement).checked).toBe(true),
     );
-    expect(screen.getByText("Asks after 20 seconds, 3 times · hangs up after 2 minutes of silence")).toBeTruthy();
+    expect(screen.getByText("Asks 3 times after 20 seconds · hangs up at 2 minutes")).toBeTruthy();
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
 
     // Switched off again, the agent's own settings from before go back.
