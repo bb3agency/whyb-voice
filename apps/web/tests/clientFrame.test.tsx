@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BalanceRow } from "@/app/c/[slug]/BalanceRow";
 import { ClientAnnouncements } from "@/app/c/[slug]/ClientAnnouncements";
 import NotFound from "@/app/c/[slug]/not-found";
 import { ShellNotices } from "@/app/c/[slug]/ShellNotices";
 import { ToastProvider } from "@/components/arc/toast";
+import { FrameGuard } from "@/components/frameGuard";
 import { PhoneViewButton } from "@/components/MobilePreview";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -37,6 +38,26 @@ describe("several notices at once", () => {
     expect(screen.getByRole("button", { name: "Show fewer notices" }).getAttribute("aria-expanded")).toBe("true");
     view.rerender(strips(1));
     await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
+  });
+});
+
+describe("one part of the frame that fails", () => {
+  it("is left out, and the parts beside it stay", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const Broken = (): never => {
+      throw new TypeError("items is not a list");
+    };
+    render(
+      <>
+        <FrameGuard part="notice">
+          <Broken />
+        </FrameGuard>
+        <p>The menu</p>
+      </>,
+    );
+    expect(screen.getByText("The menu")).toBeTruthy();
+    expect(screen.queryByText(/went wrong/)).toBeNull();
+    quiet.mockRestore();
   });
 });
 

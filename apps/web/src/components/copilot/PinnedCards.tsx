@@ -46,8 +46,10 @@ export function PinnedCards({
   if (pins.isPending) return null;
   if (pins.isError) {
     return (
-      <Section panel title="Pinned charts">
-        <ProblemNotice what="Your pinned charts did not load." error={pins.error} onRetry={() => void pins.refetch()} />
+      <Section title="Pinned charts">
+        <Panel className={look ? "" : "rounded-card border border-line bg-surface p-4"}>
+          <ProblemNotice what="Your pinned charts did not load." error={pins.error} onRetry={() => void pins.refetch()} />
+        </Panel>
       </Section>
     );
   }

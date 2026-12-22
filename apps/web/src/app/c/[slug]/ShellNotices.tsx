@@ -60,8 +60,8 @@ function Strips({ page, children }: { page: boolean; children: ReactNode }) {
         {children}
       </div>
       {many ? (
-        <div className={`shrink-0 border-b border-line bg-surface px-4 py-1 lg:px-8 ${phoneOnly ? "sm:hidden" : ""}`}>
-          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={TEXT_ACTION_SM}>
+        <div className={`shrink-0 border-b border-line bg-surface px-4 py-1 lg:px-[18px] ${phoneOnly ? "sm:hidden" : ""}`}>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TEXT_ACTION_SM} -mx-2`}>
             {open ? "Show fewer notices" : rest === 1 ? "1 more notice" : `${rest} more notices`}
           </button>
         </div>
