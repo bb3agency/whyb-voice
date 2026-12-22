@@ -390,3 +390,12 @@
     margin-inline: -0.625rem;
   }
 }
+
+/* A tick box or round choice nobody coloured is drawn in the browser's own blue, at 13px. */
+@layer base {
+  :root:has([data-look="whyb"]) :is(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--action);
+    width: 1rem;
+    height: 1rem;
+  }
+}

@@ -1200,6 +1200,15 @@ body {
  * In `@layer base` so a utility such as `font-mono` still wins inside it.
  */
 @layer base {
+  /* Tailwind leaves the arrow on a button and the browser draws a hand on a link, so two
+     controls that look the same behaved differently under the pointer. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
   :lang(te) {
     font-family: var(--font-noto-telugu), var(--font-sans);
   }
