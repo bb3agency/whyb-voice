@@ -73,7 +73,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
   {
     id: "at",
     header: "When (IST)",
-    hideBelow: "sm",
+    hideBelow: "sm", card: "none",
     className: "whitespace-nowrap text-meta text-ink-muted",
     cell: (entry) => formatIST(entry.at),
   },
@@ -101,14 +101,14 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
   {
     id: "who",
     header: "Who",
-    hideBelow: "sm",
+    hideBelow: "sm", card: "none",
     className: "text-meta text-ink-muted",
     cell: (entry) => who(entry),
   },
   {
     id: "on",
     header: "On",
-    hideBelow: "sm",
+    hideBelow: "sm", card: "none",
     className: "text-meta text-ink-muted",
     cell: (entry) => onText(entry),
   },

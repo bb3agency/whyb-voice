@@ -165,7 +165,7 @@ function ServiceTable({
         </div>
       ),
     },
-    { id: "state", header: "State", width: "fit", hideBelow: "sm", cell: state },
+    { id: "state", header: "State", width: "fit", hideBelow: "sm", card: "none", cell: state },
     {
       id: "left",
       header: "Left",
@@ -196,18 +196,19 @@ function ServiceTable({
       id: "lasts",
       header: "Lasts",
       width: "fit",
-      hideBelow: "2xl",
+      hideBelow: "2xl", card: "none",
       cell: (s) => <span className={lasts(s) ? "text-ink tabular-nums" : "text-ink-muted"}>{lasts(s) ?? "Not known"}</span>,
     },
     {
       id: "stops",
       header: "If it runs out",
       width: "grow",
-      hideBelow: "xl",
+      hideBelow: "xl", card: "none",
       cell: (s) => <p className="text-ink-muted [overflow-wrap:anywhere]">{s.stops}</p>,
     },
     {
       id: "actions",
+      pin: "right-0",
       header: "Actions",
       width: "fit",
       card: "block",

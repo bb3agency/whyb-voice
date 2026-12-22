@@ -392,7 +392,7 @@ function buildColumns(
     {
       id: "source",
       header: "Source",
-      hideBelow: "sm",
+      hideBelow: "sm", card: "none",
       // Told by a regulator is amber, our own decision grey: the first is answerable to someone outside.
       cell: (entry) => (
         <StatusPill tone={entry.source === "regulator" ? "warn" : "neutral"} wrap>
@@ -403,7 +403,7 @@ function buildColumns(
     {
       id: "added",
       header: "Added",
-      hideBelow: "sm",
+      hideBelow: "sm", card: "none",
       sort: { value: (entry) => entry.added_at, kind: "time", first: "desc" },
       cell: (entry) => (
         <span className="whitespace-nowrap text-meta text-ink-muted">{formatIST(entry.added_at)}</span>

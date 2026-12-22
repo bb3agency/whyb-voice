@@ -39,6 +39,12 @@ export type MetricDelta = {
 const DELTA_TONE = { good: "text-brand-strong", bad: "text-danger", neutral: "text-ink-muted" } as const;
 const ARROW = { up: "↑", down: "↓", flat: "→" } as const;
 
+/** No narrower than the word is drawn: Nilo's widest digit is 0.634em, its separators about 0.3. */
+function widthInEm(word: string): string {
+  const narrow = word.replace(/[^.,:−-]/g, "").length;
+  return ((word.length - narrow) * 0.64 + narrow * 0.4).toFixed(1);
+}
+
 export function Metric({
   label,
   value,
@@ -75,12 +81,25 @@ export function Metric({
       : typeof value === "string" || typeof value === "number"
         ? String(value)
         : undefined;
+  // One word of digits ("−₹12,74,808.93") is never broken: half a figure on the next line reads
+  // as another figure. It steps down in size to fit the tile instead.
+  const oneWord = typeof value === "string" && value !== "" && !/\s/.test(value) && /\d/.test(value);
+  const shown = oneWord ? (
+    <span
+      className="whitespace-nowrap"
+      style={{ fontSize: `min(1em, calc(100cqi / ${widthInEm(value)}))` }}
+    >
+      {value}
+    </span>
+  ) : (
+    value
+  );
   return (
-    <div className={`min-w-0 ${className}`}>
+    <div className={`@container min-w-0 ${className}`}>
       <p className="text-[13px] font-medium text-ink-muted">{label}</p>
       <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
         <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
-          {compared === undefined ? value : <FlashValue value={compared}>{value}</FlashValue>}
+          {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
         </p>
         {trend ? <div className="mb-1.5 shrink-0">{trend}</div> : null}
         {status ? <StatusPill tone={status.tone} className="mb-1.5">{status.label}</StatusPill> : null}

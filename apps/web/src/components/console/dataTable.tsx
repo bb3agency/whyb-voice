@@ -43,20 +43,25 @@ export type DataColumn<T> = {
     first?: SortDirection;
   };
   align?: "left" | "right";
-  /** Drop the column below this width; the first column can carry it instead. */
+  /**
+   * Drop the column from the TABLE below this width. A phone draws each row as a card, which
+   * has room for every fact, so there the column comes back as a line of the card; where the
+   * first column already carries the fact on a phone, say `card: "none"` too.
+   */
   hideBelow?: "sm" | "md" | "lg" | "xl" | "2xl";
   /**
    * Keep this column in view while the table scrolls sideways, at this offset from the
-   * left edge: `left-0` for the first column, `left-12` for one after a 3rem column.
+   * left edge: `left-0` for the first column, `left-12` for one after a 3rem column. `right-0`
+   * for the row's own actions, which would otherwise be the first thing past the edge.
    */
-  pin?: "left-0" | "left-12";
+  pin?: "left-0" | "left-12" | "right-0";
   /**
    * How the cell sits in a phone card. `field` (default): the column name on the left and
    * the value on the right. `block`: the value alone at full width, left-aligned, for a
    * cell that is a sentence or a row of actions, which beside a label reads as a ragged
-   * right-aligned column.
+   * right-aligned column. `none`: not in the card, because another cell says it there.
    */
-  card?: "field" | "block";
+  card?: "field" | "block" | "none";
   /**
    * How the column takes width. Default: the browser sizes it to its content. `grow`: it
    * takes the room the other columns leave and its content WRAPS there, so a long name
@@ -83,17 +88,18 @@ const WIDTH: Record<NonNullable<DataColumn<unknown>["width"]>, string> = {
 };
 
 const HIDE: Record<NonNullable<DataColumn<unknown>["hideBelow"]>, string> = {
-  sm: "hidden sm:table-cell",
-  md: "hidden md:table-cell",
-  lg: "hidden lg:table-cell",
-  xl: "hidden xl:table-cell",
-  "2xl": "hidden 2xl:table-cell",
+  sm: "",
+  md: "sm:max-md:hidden",
+  lg: "sm:max-lg:hidden",
+  xl: "sm:max-xl:hidden",
+  "2xl": "sm:max-2xl:hidden",
 };
 
 /** Opaque, so rows scrolled under a pinned column do not show through it. */
 const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
   "left-0": "sticky left-0 z-raised bg-surface max-sm:static",
   "left-12": "sticky left-12 z-raised bg-surface max-sm:static",
+  "right-0": "sticky right-0 z-raised bg-surface max-sm:static",
 };
 
 /** The pinned cell of a ticked row: the row's own tint, made opaque for the same reason. */
@@ -104,7 +110,6 @@ const PIN_CHOSEN = "bg-[color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]
  * first cell is the row's title and every other cell carries its column's name beside its
  * value (`data-label`). A table swiped sideways at 375px hid every column but the first;
  * the same DOM keeps one reading order for a screen reader and one set of nodes for tests.
- * A column hidden below a width stays hidden: the card never brings it back.
  */
 const CARD_TABLE = "max-sm:block";
 const CARD_ROW = "max-sm:block max-sm:px-3 max-sm:py-3";
@@ -122,6 +127,12 @@ const CARD_FIELD =
 // in a card it starts at the card's left edge with the text above it, never ragged-right.
 const CARD_BLOCK =
   "max-sm:block max-sm:p-0 max-sm:pt-1.5 max-sm:text-left max-sm:empty:hidden max-sm:[&>div]:justify-start";
+
+const CARD_CELL: Record<NonNullable<DataColumn<unknown>["card"]>, string> = {
+  field: CARD_FIELD,
+  block: CARD_BLOCK,
+  none: "max-sm:hidden",
+};
 
 /**
  * The same phone-card layout for a table that cannot be a `DataTable` (one with a
@@ -527,7 +538,7 @@ export function DataTable<T>({
                   } ${selection?.selected.has(id) ? "bg-brand-soft/60" : ""} ${rowClassName?.(row) ?? ""}`}
                 >
                   {selection ? (
-                    <td className="relative z-raised w-10 px-3 py-3 align-middle max-sm:float-right max-sm:w-auto max-sm:p-0">
+                    <td className="relative z-raised w-10 px-3 py-3 align-middle max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 max-sm:touch:right-0 max-sm:touch:top-0">
                       <label className="inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11 touch:justify-center">
                         <input
                           type="checkbox"
@@ -544,14 +555,11 @@ export function DataTable<T>({
                       key={column.id}
                       data-label={column.header}
                       className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : ""} ${
-                        column.hideBelow
-                          ? HIDE[column.hideBelow]
-                          : index === 0
-                            ? CARD_TITLE
-                            : column.card === "block"
-                              ? CARD_BLOCK
-                              : CARD_FIELD
-                      } ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${
+                        index === 0 && column.card !== "none"
+                          ? // Clear of the tick box, which stands in the card's top corner.
+                            `${CARD_TITLE} ${selection ? "max-sm:pr-10" : ""}`
+                          : CARD_CELL[column.card ?? "field"]
+                      } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${
                         column.pin && selection?.selected.has(id) ? PIN_CHOSEN : ""
                       } ${column.className ?? ""}`}
                     >

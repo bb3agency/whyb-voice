@@ -189,6 +189,7 @@ function LedgerView({
     {
       id: "menu",
       header: "Actions",
+      pin: "right-0",
       align: "right",
       cell: (entry) =>
         correctable.has(entry.id) ? (

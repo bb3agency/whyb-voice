@@ -97,7 +97,7 @@ export function FollowUpsScreen() {
     {
       id: "trigger",
       header: "Starts when",
-      hideBelow: "sm",
+      hideBelow: "sm", card: "none",
       cell: (row) => <span className="text-ink-muted">{row.starts_when}</span>,
     },
     {

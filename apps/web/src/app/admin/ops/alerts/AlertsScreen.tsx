@@ -403,14 +403,14 @@ const COLUMNS = (open: (id: string) => void): DataColumn<AlertEpisode>[] => [
   {
     id: "kind",
     header: "Kind",
-    hideBelow: "sm",
+    hideBelow: "sm", card: "none",
     cell: (episode) => <SeverityPill severity={episode.severity} />,
   },
   {
     id: "times",
     header: "Times",
     align: "right",
-    hideBelow: "sm",
+    hideBelow: "sm", card: "none",
     sort: { value: (episode) => episode.occurrences, kind: "number", first: "desc" },
     cell: (episode) => <span className="tabular-nums">{formatCount(episode.occurrences)}</span>,
   },
@@ -424,7 +424,7 @@ const COLUMNS = (open: (id: string) => void): DataColumn<AlertEpisode>[] => [
   {
     id: "email",
     header: "Email",
-    hideBelow: "sm",
+    hideBelow: "sm", card: "none",
     cell: (episode) => (
       <span className="text-meta">
         <EmailState episode={episode} />

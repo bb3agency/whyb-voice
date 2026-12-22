@@ -179,7 +179,7 @@ export function SourcesList({
     {
       id: "agent",
       header: "Called by",
-      hideBelow: "md",
+      hideBelow: "md", card: "none",
       cell: (row) => <CalledBy source={row} />,
     },
     {

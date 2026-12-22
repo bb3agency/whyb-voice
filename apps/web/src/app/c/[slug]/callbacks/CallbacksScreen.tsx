@@ -297,7 +297,7 @@ export function CallbacksScreen() {
       id: "when",
       header: "Asked for",
       sort: { value: (row) => row.requested_at, kind: "time" },
-      hideBelow: "sm",
+      hideBelow: "sm", card: "none",
       cell: (row) => (
         <span className="flex flex-col items-start">
           <span className="whitespace-nowrap text-ink">{formatIST(row.requested_at)}</span>
@@ -342,6 +342,7 @@ export function CallbacksScreen() {
     },
     {
       id: "action",
+      pin: "right-0",
       header: "Action",
       align: "right",
       card: "block",

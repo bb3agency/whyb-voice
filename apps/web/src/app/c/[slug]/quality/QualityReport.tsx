@@ -46,7 +46,7 @@ const SCENARIO_COLUMNS: DataColumn<ScenarioRow>[] = [
   {
     id: "meaning",
     header: COPY.colMeaning,
-    hideBelow: "md",
+    hideBelow: "md", card: "none",
     cell: (row) => <span className="text-ink-muted">{row.meaning}</span>,
   },
 ];

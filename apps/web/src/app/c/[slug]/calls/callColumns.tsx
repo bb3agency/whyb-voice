@@ -303,7 +303,7 @@ export function callColumns({
   const agent: DataColumn<CallSummary> = {
     id: "agent",
     header: "Agent",
-    hideBelow: "xl",
+    hideBelow: "xl", card: "none",
     cell: (call) =>
       // One line with the mark, the whole name on hover: a long name wrapped to three lines and
       // made every row as tall.
@@ -318,7 +318,7 @@ export function callColumns({
   const way: DataColumn<CallSummary> = {
     id: "way",
     header: "Which way",
-    hideBelow: "xl",
+    hideBelow: "xl", card: "none",
     cell: (call) => {
       const source = sourceHref ? callSource(call) : null;
       return (
@@ -334,7 +334,7 @@ export function callColumns({
     header: "Outcome",
     // Room for two ordinary words on one line; a longer outcome of the business's own wraps.
     className: "min-w-40",
-    hideBelow: "md",
+    hideBelow: "md", card: "none",
     flash: (call) => {
       const live = liveOf(call);
       return `${live ? `${live.state}:${live.status}` : call.status}|${call.outcome_tag ?? ""}|${call.business_outcome_label ?? ""}|${call.business_outcome_lead_status ?? ""}|${call.callback?.status ?? ""}|${call.follow_up_state ?? ""}`;
@@ -361,7 +361,7 @@ export function callColumns({
     id: "duration",
     header: "Length",
     align: "right",
-    hideBelow: "md",
+    hideBelow: "md", card: "none",
     flash: (call) => (call.duration_s === null ? null : String(call.duration_s)),
     sort: { value: (call) => call.duration_s, kind: "number", first: "desc" },
     cell: (call) => {
@@ -377,7 +377,7 @@ export function callColumns({
     id: "started",
     header: "When",
     align: "right",
-    hideBelow: "md",
+    hideBelow: "md", card: "none",
     sort: { value: (call) => callAt(call), kind: "time", first: "desc" },
     cell: (call) => (
         <span
