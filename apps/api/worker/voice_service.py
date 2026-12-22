@@ -1334,6 +1334,9 @@ async def _note_services(
 
     failed = _service_of(report.failed_provider, spoken_by) if report.failed_provider else ""
     told = False
+    #: One account can speak and hear on the same call, and a stream already open goes on after the
+    #: account is refused, so nothing said it serves us here undoes a refusal.
+    refused: set[str] = set()
     try:
         if can_ask(failed) and report.failure_category in ("quota", "authentication"):
             # Asked before every client's calls stop: one call's word for it does not say whether
@@ -1344,10 +1347,12 @@ async def _note_services(
                 await doubt_soon(failed)
         elif failed in services() and report.failure_category == "quota":
             await note_refusal(failed, "credit")
+            refused.add(failed)
             told = True
         voice = _service_of("speaking", spoken_by)
         if report.stand_in_why in ("quota", "credit") and voice in services():
             await note_refusal(voice, "credit")
+            refused.add(voice)
         if on_cloud:
             await note_serving("pipecat_cloud")
         if report.spend.output_tokens and failed != "gemini":
@@ -1355,7 +1360,13 @@ async def _note_services(
         by_mayna = heard_by == MAYNA.provider
         if by_mayna and report.hearing_stand_in_why == "credit":
             await note_refusal(PLIVO_SPEECH, "credit")
-        elif by_mayna and report.spend.mayna_seconds and not report.hearing_stand_in_why:
+            refused.add(PLIVO_SPEECH)
+        elif (
+            by_mayna
+            and PLIVO_SPEECH not in refused
+            and report.spend.mayna_seconds
+            and not report.hearing_stand_in_why
+        ):
             await note_serving(PLIVO_SPEECH)
         if (
             failed != "sarvam"
@@ -1365,7 +1376,7 @@ async def _note_services(
             await note_seen_serving("sarvam")
         if (
             voice in services()
-            and voice not in ("sarvam", failed)
+            and voice not in ("sarvam", failed, *refused)
             and report.spend.spoken_characters
             and not (report.stand_in_why or report.spend.stand_in_characters)
         ):

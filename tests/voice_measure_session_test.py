@@ -101,6 +101,26 @@ async def test_the_session_is_a_published_agents_and_leaves_no_call_behind(
     assert await _calls() == before
 
 
+@pytest.mark.parametrize(("extra", "heard_by"), [("en-IN", "plivo"), ("ur-IN", "sarvam")])
+async def test_who_hears_is_asked_with_every_language_as_a_call_asks(
+    keys: None,
+    clear_voice: None,
+    loop: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    extra: str,
+    heard_by: str,
+) -> None:
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "plivo_speech_auth_id", "SAMEASURETEST0000000")
+    monkeypatch.setattr(cfg, "plivo_speech_auth_token", "speech-token")
+    monkeypatch.setattr(cfg, "mayna_hearing_enabled", True)
+    monkeypatch.setattr(cfg, "mayna_hearing_disclosed", True)
+    monkeypatch.setattr(voice_measure, "default_extra_languages", lambda _language: [extra])
+    answered = await loop.post(MEASURE_PATH, json={"language": "te-IN"})
+    assert answered.status_code == 200, answered.text
+    assert VoiceSession.model_validate(answered.json()).hearing.provider == heard_by
+
+
 async def test_the_check_of_our_requests_is_given_every_tool_an_agent_can_hold(
     keys: None,
     clear_voice: None,

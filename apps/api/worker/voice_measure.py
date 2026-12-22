@@ -227,6 +227,7 @@ async def measure_session(request: MeasureRequest) -> VoiceSession:
         )
     language = request.language or platform_default_language()
     voice_id = await _voice(request, language)
+    spoken = [language, *default_extra_languages(language)]
     with on_engine(ENGINE):
         engine = engine_named(ENGINE)
         made = business()
@@ -253,7 +254,7 @@ async def measure_session(request: MeasureRequest) -> VoiceSession:
                 # No agent's: the tools of the made-up one reach nobody.
                 secret="measure" if request.tools else None,
                 # As a client's call is heard now.
-                heard_by="plivo" if MAYNA.ready(None) and can_hear([language]) else "sarvam",
+                heard_by="plivo" if MAYNA.ready(None) and can_hear(spoken) else "sarvam",
             ),
         )
     log.info(

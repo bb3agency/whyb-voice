@@ -274,7 +274,8 @@ class Spent:
     gemini_inr: Decimal = Decimal(0)
     brave_inr: Decimal = Decimal(0)
     cartesia_chars: Decimal = Decimal(0)
-    minutes: Decimal = Decimal(0)
+    #: Minutes Sarvam heard the caller.
+    sarvam_heard_min: Decimal = Decimal(0)
     clear_minutes: Decimal = Decimal(0)
     sarvam_inr: Decimal = Decimal(0)
 
@@ -288,11 +289,19 @@ _USAGE: Final = text(
     "coalesce(meta->>'engine_rate_key', '') AS rate_key, "
     "coalesce(meta->>'engine', '') AS engine, "
     "coalesce(sum(qty), 0) AS qty, coalesce(sum(qty * unit_cost_paid), 0) AS inr, "
-    "coalesce(sum(qty * unit_cost_paid) FILTER (WHERE meta->>'kind' = 'web'), 0) AS web_inr "
-    "FROM usage_events WHERE occurred_at >= :since AND occurred_at < :until "
-    "AND unit_type IN ('llm_ktok_in', 'llm_ktok_out', 'llm_10ktok_cached_in', "
+    "coalesce(sum(qty * unit_cost_paid) FILTER (WHERE meta->>'kind' = 'web'), 0) AS web_inr, "
+    "coalesce(sum(qty) FILTER (WHERE unit_type = 'other' OR NOT heard_apart), 0) AS heard_min "
+    "FROM (SELECT *, "
+    # A call Mayna heard has rows of its own for who heard it and how long (D-1173).
+    "unit_type = 'platform_min' AND EXISTS (SELECT 1 FROM usage_events h "
+    "WHERE h.tenant_id = usage_events.tenant_id AND h.call_id = usage_events.call_id "
+    "AND h.meta->>'backup_component' = 'hearing') AS heard_apart "
+    "FROM usage_events) AS u WHERE occurred_at >= :since AND occurred_at < :until "
+    "AND (unit_type IN ('llm_ktok_in', 'llm_ktok_out', 'llm_10ktok_cached_in', "
     "'ai_assist_ktok_in', 'ai_assist_ktok_out', 'ai_assist_10ktok_cached_in', 'ai_stt_min', "
-    "'tts_kchars', 'platform_min', 'public_lookup') GROUP BY 1, 2, 3, 4"
+    "'tts_kchars', 'platform_min', 'public_lookup') "
+    "OR (unit_type = 'other' AND meta->>'backup_component' = 'hearing' "
+    "AND meta->>'backup_provider' = 'sarvam')) GROUP BY 1, 2, 3, 4"
 )
 _OURS: Final = text(
     "SELECT coalesce(meta->>'model', '') AS model, coalesce(sum(qty * unit_cost_paid), 0) AS inr "
@@ -309,7 +318,12 @@ def _spent_of(rows: Sequence[Any]) -> Spent:
         elif row.unit_type == "platform_min":
             tier = client_voice_tier(row.engine, row.rate_key)
             clear = tier is not None and tier != PREMIUM_VOICE_TIER
-            total += Spent(minutes=qty, clear_minutes=qty if clear else Decimal(0))
+            total += Spent(
+                sarvam_heard_min=Decimal(row.heard_min),
+                clear_minutes=qty if clear else Decimal(0),
+            )
+        elif row.unit_type == "other":
+            total += Spent(sarvam_heard_min=Decimal(row.heard_min))
         elif row.unit_type == "public_lookup":
             total += Spent(brave_inr=Decimal(row.web_inr))
         elif row.unit_type == "ai_stt_min" or row.model.startswith("sarvam"):
@@ -350,7 +364,9 @@ def _taken(service: Service, used: Spent, chars_per_minute: Decimal) -> Decimal:
         # Sarvam's published prices: the minute we attest holds the phone line too.
         voice = max(SARVAM_SPEECH_INR_PER_KCHAR.values()) * chars_per_minute / 1000
         taken = (
-            used.minutes * SARVAM_HEARING_INR_PER_MIN + used.clear_minutes * voice + used.sarvam_inr
+            used.sarvam_heard_min * SARVAM_HEARING_INR_PER_MIN
+            + used.clear_minutes * voice
+            + used.sarvam_inr
         )
     return taken * (1 + service.tax_pct / _HUNDRED)
 
