@@ -26,6 +26,7 @@ export function AgentIntegrationDrawer({
   agentName,
   session,
   integrationsPage,
+  canTry,
   onClose,
 }: {
   row: AgentIntegration;
@@ -34,6 +35,8 @@ export function AgentIntegrationDrawer({
   agentName: string;
   session: Session;
   integrationsPage: string;
+  /** A try runs for real, so it is the owner's. */
+  canTry: boolean;
   onClose: () => void;
 }) {
   const eg = useVerticalExamples();
@@ -52,9 +55,9 @@ export function AgentIntegrationDrawer({
       initialFocus="container"
     >
       <div className="space-y-6">
-        <SettingRows className="border-y border-line">
+        <SettingRows className="-mt-3.5 border-b border-line">
           <SettingRow
-            label="Set up"
+            label="Settings"
             value={integrationSummary(row.parts, accounts) || "Nothing yet"}
             action={
               <Link className={TEXT_ACTION} href={integrationsPage}>
@@ -68,11 +71,11 @@ export function AgentIntegrationDrawer({
               usedIn.length === 0 ? (
                 <span className="text-ink-muted">No campaign or line yet</span>
               ) : (
-                <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 max-sm:justify-start">
+                <span className="flex flex-col gap-y-1 sm:items-end">
                   {usedIn.map((job) => (
                     <Link
                       key={job.id}
-                      className="underline underline-offset-2 [overflow-wrap:anywhere]"
+                      className="font-emphasis text-brand-strong underline-offset-2 hover:underline [overflow-wrap:anywhere]"
                       href={href(`/c/${session.orgSlug}/${job.kind === "campaign" ? "campaigns" : "inbound"}/${job.id}`)}
                     >
                       {job.name}
@@ -87,7 +90,11 @@ export function AgentIntegrationDrawer({
           <>
             <section>
               <h3 className="text-body font-semibold text-ink">Try it</h3>
-              <TryIt parts={row.tools} agentId={agentId} session={session} />
+              {canTry ? (
+                <TryIt parts={row.tools} agentId={agentId} session={session} />
+              ) : (
+                <p className="text-body text-ink-muted">Only an account owner can try it.</p>
+              )}
             </section>
             {logged ? (
               <Disclosure variant="inline" headingLevel={3} title="Recent runs">

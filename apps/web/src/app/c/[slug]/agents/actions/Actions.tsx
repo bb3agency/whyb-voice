@@ -14,12 +14,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section, TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useAgentActions, useAllowIntegration, useCredentials, useUseShared, type ActionTool } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
@@ -48,6 +48,10 @@ import {
 } from "./rows";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
 
+const IN_TEXT_LINK = "font-emphasis text-brand-strong underline underline-offset-2";
+
+const UNREAD = "What this agent may use did not load.";
+
 /** The campaigns and lines it is switched on in, on any half. */
 function usedIn(row: AgentIntegration): ActionTool["used_in"] {
   return everyone(row.tools.map((t) => t.used_in));
@@ -67,7 +71,10 @@ export function Actions({
   const allow = useAllowIntegration(session, agentId);
   const allowFeedback = useActionFeedback(allow, { errorDisplay: "inline" });
   const dropOwn = useUseShared(session, agentId);
-  useActionFeedback(dropOwn, { errorDisplay: "inline" });
+  const dropFeedback = useActionFeedback(dropOwn, {
+    errorDisplay: "inline",
+    successToast: "It uses the shared settings now",
+  });
   const eg = useVerticalExamples();
   const router = useRouter();
   const { href } = useClientRealm();
@@ -75,9 +82,11 @@ export function Actions({
   // A view-as operator may switch one off, never on.
   const onWithheld = useSwitchOnWithheld(session);
   const [stopping, setStopping] = useState<string | null>(null);
+  /** The row whose own settings are about to be dropped. */
+  const [dropping, setDropping] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  /** The row last switched on here, for the one thing to know next. */
-  const [allowed, setAllowed] = useState<string | null>(null);
+  /** The row last switched here, so its answer is said in it. */
+  const [pressed, setPressed] = useState<{ key: string; on: boolean } | null>(null);
 
   const data = actions.data;
   const rows = data ? agentIntegrations(data.tools, data.ready) : [];
@@ -135,7 +144,7 @@ export function Actions({
     return (
       <Panel>
         {actions.error ? (
-          <ProblemNotice error={actions.error} onRetry={() => void actions.refetch()} />
+          <ProblemNotice what={UNREAD} error={actions.error} onRetry={() => void actions.refetch()} />
         ) : (
           <Skeleton rows={4} label="Loading integrations…" />
         )}
@@ -153,22 +162,21 @@ export function Actions({
   ];
   const flip = (row: AgentIntegration, next: boolean) => {
     allow.reset();
-    setAllowed(null);
+    setPressed(null);
     if (!next && usedIn(row).length > 0) {
       setStopping(row.key);
       return;
     }
-    allow.mutate(
-      { key: row.key, halves: halves(row), allowed: next },
-      { onSuccess: () => setAllowed(next ? integrationTitle(row.parts, eg) : null) },
-    );
+    setPressed({ key: row.key, on: next });
+    allow.mutate({ key: row.key, halves: halves(row), allowed: next });
   };
   const stoppingRow = rows.find((r) => r.key === stopping);
+  const droppingRow = rows.find((r) => r.key === dropping);
   const openedRow = rows.find((r) => r.key === opened);
 
   return (
     <PageStack>
-      {actions.error ? <ProblemNotice error={actions.error} onRetry={() => void actions.refetch()} /> : null}
+      {actions.error ? <ProblemNotice what={UNREAD} error={actions.error} onRetry={() => void actions.refetch()} /> : null}
       {write.reason || onWithheld ? (
         <div className="space-y-3">
           <RestrictionNote reason={write.reason} />
@@ -181,119 +189,133 @@ export function Actions({
         </NoticeBox>
       ) : null}
 
-      {/* A disabled <fieldset> disables every control inside it natively, so no write can be
-          reached without the grant. */}
-      <fieldset disabled={!write.allowed} className="min-w-0">
-        <PageColumns
-          side={
-            <Section panel headingLevel={3} title="After the call">
-              <div className="flex flex-wrap gap-3">
-                <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
-                  Send results to a sheet or CRM
-                </Link>
-                <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/follow-ups`)}>
-                  Follow up after a call
-                </Link>
-              </div>
-            </Section>
+      <PageColumns
+        side={
+          <Section panel headingLevel={3} title="After the call">
+            <div className="flex flex-wrap gap-3">
+              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
+                Send results to a sheet or CRM
+              </Link>
+              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/follow-ups`)}>
+                Follow up after a call
+              </Link>
+            </div>
+          </Section>
+        }
+      >
+        <Section
+          panel
+          headingLevel={3}
+          title={`What ${agentName} may use on calls`}
+          description="Allow it here, then switch it on in each campaign or line."
+          info={
+            <p>
+              New campaigns and lines start with these. Each one is set up once, on Integrations. To save somewhere else for one campaign or line, open that
+              campaign or line and customise it there.
+            </p>
+          }
+          action={
+            rows.length > 0 ? (
+              <Link className={TEXT_ACTION} href={integrationsPage}>
+                Add or change
+              </Link>
+            ) : undefined
           }
         >
-          <Section
-            panel
-            headingLevel={3}
-            title={`What ${agentName} may use on calls`}
-            description="New campaigns and lines start with these."
-            info={
-              <p>
-                Each one is set up once, on Integrations. To save somewhere else for one campaign or line, open that
-                campaign or line and customise it there.
-              </p>
-            }
-            action={
-              rows.length > 0 ? (
-                <Link className={TEXT_ACTION} href={integrationsPage}>
-                  Add or change
+          {rows.length === 0 ? (
+            <EmptyState
+              illustration={<EmptySketch kind="deliveries" />}
+              message="Nothing is set up yet."
+              action={
+                <Link className={SECONDARY_BUTTON_SM} href={integrationsPage}>
+                  Set up an integration
                 </Link>
-              ) : undefined
-            }
-          >
-            {rows.length === 0 ? (
-              <EmptyState
-                illustration={<EmptySketch kind="deliveries" />}
-                message="Nothing is set up yet."
-                action={
-                  <Link className={SECONDARY_BUTTON_SM} href={integrationsPage}>
-                    Set up an integration
-                  </Link>
-                }
-              />
-            ) : (
-              <AccountFixes session={session} accounts={creds.data}>
-                {(fixFor) => (
-                  <ul className="-my-4 divide-y divide-line">
-                    {rows.map((row) => {
-                      const title = integrationTitle(row.parts, eg);
-                      const on = isOn(row);
-                      const jobs = usedIn(row);
-                      const own = row.tools.filter((t) => t.own_settings.length > 0);
-                      const broken = row.tools.find((t) => t.stopped) ?? row.parts[0];
-                      return (
-                        <ActionRow
-                          key={row.key}
-                          title={title}
-                          summary={integrationSummary(row.parts, creds.data)}
-                          logo={integrationLogo(row.parts)}
-                          icon={JOB_ICONS[jobOf(row.parts[0]!).id]}
-                          problem={integrationProblem(row.parts, creds.data)}
-                          note={
-                            on || own.length > 0 ? (
-                              <>
-                                {on ? (
-                                  <span>{jobs.length > 0 ? `On in ${namesOf(jobs)}` : "Not on in any campaign or line yet"}</span>
-                                ) : null}
-                                {own.length > 0 ? (
-                                  <ActionButton
-                                    variant="text"
-                                    className="-mx-2 min-h-8 text-meta"
-                                    status={dropOwn.isPending ? "pending" : "idle"}
-                                    pendingLabel="Putting back…"
-                                    aria-label={`Use the shared settings for ${title}`}
-                                    onClick={() => dropOwn.mutate(own.map((t) => t.id))}
-                                  >
-                                    Has its own settings. Use the shared ones
-                                  </ActionButton>
-                                ) : null}
-                              </>
-                            ) : null
-                          }
-                          toggle={{
-                            on,
-                            disabled:
-                              allow.isPending ||
-                              (!on && onWithheld !== null) ||
-                              (!on && integrationProblem(row.parts, undefined) === "Not finished"),
-                            onChange: (next) => flip(row, next),
-                          }}
-                          fix={fixFor(broken, title, () => router.push(integrationsPage))}
-                          open={{ label: "Details", onClick: () => setOpened(row.key) }}
-                        />
-                      );
-                    })}
-                  </ul>
-                )}
-              </AccountFixes>
-            )}
-            {allow.error && !stopping ? <ProblemNotice error={allow.error} /> : null}
-            {dropOwn.error ? <ProblemNotice error={dropOwn.error} /> : null}
-            {allowed ? (
-              <NoticeBox tone="ok" title={`${allowed} is on for ${agentName}`} className="mt-4">
-                For the campaigns and lines you have, switch it on there.
-              </NoticeBox>
-            ) : null}
-          </Section>
-          <PublicLookups agentId={agentId} session={session} onWithheld={onWithheld} />
-        </PageColumns>
-      </fieldset>
+              }
+            />
+          ) : (
+            <AccountFixes session={session} accounts={creds.data}>
+              {(fixFor) => (
+                <ul className="-my-4 divide-y divide-line">
+                  {rows.map((row) => {
+                    const title = integrationTitle(row.parts, eg);
+                    const on = isOn(row);
+                    const jobs = usedIn(row);
+                    const own = row.tools.filter((t) => t.own_settings.length > 0);
+                    const broken = row.tools.find((t) => t.stopped) ?? row.parts[0];
+                    return (
+                      <ActionRow
+                        key={row.key}
+                        title={title}
+                        summary={integrationSummary(row.parts, creds.data)}
+                        logo={integrationLogo(row.parts)}
+                        icon={JOB_ICONS[jobOf(row.parts[0]!).id]}
+                        problem={integrationProblem(row.parts, creds.data)}
+                        on={on}
+                        note={
+                          on || own.length > 0 ? (
+                            <>
+                              {on ? (
+                                <span>{jobs.length > 0 ? `On in ${namesOf(jobs)}` : "Not on in any campaign or line yet"}</span>
+                              ) : null}
+                              {own.length > 0 ? <span>Has its own settings</span> : null}
+                              {own.length > 0 ? (
+                                // Words at the row's own size, so they start and wrap with the row.
+                                <button
+                                  type="button"
+                                  className={`${TEXT_ACTION_SM} -mx-2`}
+                                  disabled={!write.allowed}
+                                  aria-label={`Use the shared settings for ${title}`}
+                                  onClick={() => {
+                                    dropOwn.reset();
+                                    setDropping(row.key);
+                                  }}
+                                >
+                                  Use the shared settings
+                                </button>
+                              ) : null}
+                            </>
+                          ) : null
+                        }
+                        toggle={{
+                          on,
+                          disabled:
+                            !write.allowed ||
+                            // One write serves every row: the others wait for the pressed one.
+                            (allow.isPending && pressed?.key !== row.key) ||
+                            (!on && onWithheld !== null) ||
+                            (!on && integrationProblem(row.parts, undefined) === "Not finished"),
+                          status: pressed?.key === row.key ? allowFeedback.status : "idle",
+                          onChange: (next) => flip(row, next),
+                        }}
+                        fix={fixFor(broken, title, () => router.push(integrationsPage))}
+                        open={{ label: "Details", onClick: () => setOpened(row.key) }}
+                        answer={
+                          pressed?.key !== row.key ? null : allow.error ? (
+                            <ProblemNotice error={allow.error} />
+                          ) : allow.isSuccess && pressed.on ? (
+                            <NoticeBox tone="ok" title={`${title} is on for ${agentName}`}>
+                              Now switch it on in your{" "}
+                              <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/campaigns`)}>
+                                campaigns
+                              </Link>{" "}
+                              and{" "}
+                              <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/inbound`)}>
+                                inbound lines
+                              </Link>
+                              .
+                            </NoticeBox>
+                          ) : null
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </AccountFixes>
+          )}
+        </Section>
+        <PublicLookups agentId={agentId} session={session} canChange={write.allowed} onWithheld={onWithheld} />
+      </PageColumns>
 
       {openedRow ? (
         <AgentIntegrationDrawer
@@ -303,8 +325,32 @@ export function Actions({
           agentName={agentName}
           session={session}
           integrationsPage={integrationsPage}
+          canTry={write.allowed}
           onClose={() => setOpened(null)}
         />
+      ) : null}
+
+      {droppingRow ? (
+        <ConfirmDialog
+          title={`Use the shared settings for ${integrationTitle(droppingRow.parts, eg)}?`}
+          confirmLabel="Use shared settings"
+          pendingLabel="Putting back…"
+          cancelLabel="Keep its own"
+          status={dropFeedback.status}
+          error={dropOwn.error}
+          onCancel={() => {
+            dropOwn.reset();
+            setDropping(null);
+          }}
+          onConfirm={() =>
+            dropOwn.mutate(
+              droppingRow.tools.filter((t) => t.own_settings.length > 0).map((t) => t.id),
+              { onSuccess: () => setDropping(null) },
+            )
+          }
+        >
+          <p>{agentName}&apos;s own settings for it are thrown away.</p>
+        </ConfirmDialog>
       ) : null}
 
       {stoppingRow ? (

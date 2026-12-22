@@ -13,16 +13,18 @@ import { usePublicLookups, useSetPublicLookups } from "@/lib/api/publicLookups";
 export function PublicLookups({
   agentId,
   session,
+  canChange,
   onWithheld,
 }: {
   agentId: string;
   session: Session;
+  canChange: boolean;
   /** Why this session may not switch it on, when it may not (`useSwitchOnWithheld`). */
   onWithheld: string | null;
 }) {
   const lookups = usePublicLookups(session, agentId);
   const set = useSetPublicLookups(session, agentId);
-  useActionFeedback(set, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(set, { errorDisplay: "inline" });
   const data = lookups.data;
   if (!data || (!data.available && !data.enabled)) return null;
   const both = data.web && data.weather;
@@ -34,7 +36,7 @@ export function PublicLookups({
       title="Live information"
       info={
         <p>
-          Used only when a caller asks for something public, like a market rate or tomorrow&apos;s rain, and
+          No extra charge{data.available ? `, up to ${data.per_call} times a call` : ""}. Used only when a caller asks for something public, like a market rate or tomorrow&apos;s rain, and
           never for questions about your business. A question holding a caller&apos;s number or saved name is
           not sent.
         </p>
@@ -45,11 +47,12 @@ export function PublicLookups({
           label={data.available ? `Check ${what} for callers` : "Check live information for callers"}
           hint={
             data.available
-              ? `No extra charge. Up to ${data.per_call} a call and ${formatCount(data.per_month)} a month for all your agents. ${formatCount(data.used_this_month)} used this month.`
+              ? `${formatCount(data.used_this_month)} of ${formatCount(data.per_month)} used this month by all your agents.`
               : "Not working just now. Your agent tells callers it cannot check."
           }
           checked={data.enabled}
-          disabled={set.isPending || (!data.enabled && (onWithheld !== null || !data.available))}
+          status={feedback.status}
+          disabled={!canChange || (!data.enabled && (onWithheld !== null || !data.available))}
           onChange={(next) => set.mutate(next)}
         />
         {set.error ? <ProblemNotice error={set.error} /> : null}

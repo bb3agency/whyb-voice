@@ -66,7 +66,7 @@ describe("the owner's switch", () => {
       routes(READY, { [`PUT ${PATH}`]: { ...READY, enabled: true } }),
     );
     const on = await screen.findByRole("switch", { name: /Check the weather and the web for callers/ });
-    expect(screen.getByText(/No extra charge\. Up to 2 a call and 300 a month for all your agents\. 14 used/)).toBeTruthy();
+    expect(screen.getByText("14 of 300 used this month by all your agents.")).toBeTruthy();
     fireEvent.click(on);
     await waitFor(() => expect((on as HTMLInputElement).checked).toBe(true));
     expect(calls.find((call) => call.method === "PUT")?.body).toBe(JSON.stringify({ enabled: true }));

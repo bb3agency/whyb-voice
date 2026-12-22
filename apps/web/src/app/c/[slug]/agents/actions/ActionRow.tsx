@@ -10,6 +10,7 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { ChevronRight } from "lucide-react";
 
+import type { FeedbackStatus } from "@/components/arc/feedback";
 import { IconTile } from "@/components/console/iconTile";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -17,76 +18,101 @@ import { ToggleSwitch } from "@/components/ui";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
+/** The last place on the line, kept empty in a row with nothing to open when another row has it,
+ *  so the switches stand in one column. */
+const OPEN_PLACE = "sm:w-28 sm:shrink-0 sm:justify-end";
+
 export function ActionRow({
   title,
   summary,
   logo,
   icon,
   problem = null,
+  on = false,
   note,
   toggle,
   fix = null,
   open,
+  answer,
 }: {
   title: string;
   summary?: string | null;
   logo: string | null;
   icon: Icon;
   problem?: string | null;
+  /** Its switch is on, so a problem beside it is said as the exception to that. */
+  on?: boolean;
   /** Who uses it, or how it differs here, with any one-press way back. */
   note?: ReactNode;
   /** The page's one switch; the shared list has none. */
-  toggle?: { on: boolean; disabled?: boolean; onChange: (next: boolean) => void };
+  toggle?: { on: boolean; disabled?: boolean; status?: FeedbackStatus; onChange: (next: boolean) => void };
   /** The button that mends its account (`AccountFixes`). */
   fix?: ReactNode;
   open?: { label: string; onClick: () => void };
+  /** What came of the last press on this row: a refusal, or the next thing to do. */
+  answer?: ReactNode;
 }) {
   return (
-    // On a phone the mending button takes a line of its own, under the words it answers.
-    <li className={`flex items-center gap-4 py-4 max-sm:gap-3 ${fix ? "max-sm:flex-wrap" : ""}`}>
-      <IconTile service={logo} icon={icon} />
-      <div className={`min-w-0 flex-1 ${fix ? "max-sm:basis-1/3" : ""}`}>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
-          <span className="[overflow-wrap:anywhere]">{title}</span>
-          {problem ? (
-            <StatusPill tone="warn" wrap>
-              {problem}
-            </StatusPill>
-          ) : null}
-        </p>
-        {summary ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{summary}</p> : null}
-        {note ? (
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted [overflow-wrap:anywhere]">
-            {note}
+    <li className="py-4">
+      {/* On a phone the switch stands on the title's line and the words run the full width under
+          both; beside it they were left about 150px. From `sm` it is one line. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 sm:flex sm:gap-4">
+        <IconTile service={logo} icon={icon} />
+        <div className="contents sm:block sm:min-w-0 sm:flex-1">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
+            <span className="[overflow-wrap:anywhere]">{title}</span>
+            {toggle?.status === "pending" || toggle?.status === "success" ? (
+              <span aria-hidden className="text-meta font-normal text-ink-muted">
+                {toggle.status === "pending" ? "Saving…" : "Saved"}
+              </span>
+            ) : null}
+            {problem ? (
+              <StatusPill tone="warn" wrap>
+                {on ? `On, but ${problem.charAt(0).toLowerCase()}${problem.slice(1)}` : problem}
+              </StatusPill>
+            ) : null}
+          </p>
+          <div className="col-span-2 col-start-2 row-start-2">
+            {summary ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{summary}</p> : null}
+            {note ? (
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted [overflow-wrap:anywhere]">
+                {note}
+              </div>
+            ) : null}
           </div>
+        </div>
+        {fix ? (
+          <span className="col-start-2 row-start-3 mt-2 justify-self-start sm:mt-0 sm:w-32 sm:shrink-0 sm:[&>:is(a,button)]:w-full">
+            {fix}
+          </span>
         ) : null}
+        {toggle ? (
+          <ToggleSwitch
+            // Its own words would push the switch along the row; the title carries them instead.
+            className="col-start-3 row-start-1 [&>label]:gap-0 [&_[role=status]]:sr-only"
+            label={<span className="sr-only">{title}</span>}
+            checked={toggle.on}
+            disabled={toggle.disabled}
+            status={toggle.status}
+            onChange={toggle.onChange}
+          />
+        ) : null}
+        {open ? (
+          <button
+            type="button"
+            data-open
+            className={`${TEXT_ACTION} row-start-3 max-sm:mt-1 ${OPEN_PLACE} ${fix ? "col-start-3" : "col-start-2 justify-self-start"}`}
+            aria-label={`${open.label} ${title}`}
+            onClick={open.onClick}
+          >
+            {open.label}
+            <ChevronRight aria-hidden className="-mr-1 h-4 w-4" />
+          </button>
+        ) : (
+          <span aria-hidden className={`hidden sm:[ul:has([data-open])_&]:block ${OPEN_PLACE}`} />
+        )}
       </div>
-      {fix ? (
-        <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13 sm:w-32 sm:[&>:is(a,button)]:w-full">
-          {fix}
-        </span>
-      ) : null}
-      {toggle ? (
-        <ToggleSwitch
-          label={<span className="sr-only">{title}</span>}
-          checked={toggle.on}
-          disabled={toggle.disabled}
-          onChange={toggle.onChange}
-        />
-      ) : null}
-      {open ? (
-        <button
-          type="button"
-          // On a phone the word is hidden and the chevron alone is the target, so it takes
-          // the 44 px width a finger needs.
-          className={`${TEXT_ACTION} inline-flex items-center justify-center gap-0.5 touch:min-w-11`}
-          aria-label={`${open.label} ${title}`}
-          onClick={open.onClick}
-        >
-          <span className="max-sm:sr-only">{open.label}</span>
-          <ChevronRight aria-hidden className="h-4 w-4" />
-        </button>
-      ) : null}
+      {answer ? <div className="mt-3">{answer}</div> : null}
     </li>
   );
 }

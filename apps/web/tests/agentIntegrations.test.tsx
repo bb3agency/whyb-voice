@@ -136,7 +136,9 @@ describe("what an agent may use", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Check stock" }));
     await waitFor(() => expect(calls.some((c) => c.path === `${ACTIONS}/use/setup-9`)).toBe(true));
     expect(await screen.findByText("Check stock is on for Varsha")).toBeTruthy();
-    expect(screen.getByText("For the campaigns and lines you have, switch it on there.")).toBeTruthy();
+    // The next step is a press away, in the row that was switched.
+    expect(screen.getByRole("link", { name: "campaigns" }).getAttribute("href")).toContain("/campaigns");
+    expect(screen.getByRole("link", { name: "inbound lines" }).getAttribute("href")).toContain("/inbound");
   });
 
   it("names the campaigns and lines that lose it before it is switched off", async () => {
@@ -186,7 +188,7 @@ describe("what an agent may use", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     await waitFor(() => expect(reads).toBe(2));
     await act(async () => {});
-    expect((screen.getByRole("switch", { name: "Look up an order" }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole("switch", { name: /^Look up an order/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says the server's reason when a switch is refused", async () => {
@@ -210,6 +212,10 @@ describe("what an agent may use", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Use the shared settings for Look up an order" }));
+    // Nothing is thrown away on the first press.
+    const ask = await screen.findByRole("dialog", { name: "Use the shared settings for Look up an order?" });
+    expect(calls.some((c) => c.path.endsWith("/tool-1/use-shared"))).toBe(false);
+    fireEvent.click(within(ask).getByRole("button", { name: "Use shared settings" }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/tool-1/use-shared"))).toBe(true));
   });
 
@@ -233,6 +239,11 @@ describe("what an agent may use", () => {
     await renderClientPage(<Panel />, routes({ "/v1/me": staff, [ACTIONS]: settings({ tools: [LOOK_UP] }) }));
     expect(await screen.findByText("Only an account owner can change what this agent can do mid-call.")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Look up an order" }).matches(":disabled")).toBe(true);
+    // What it does stays readable; only the owner may run it.
+    fireEvent.click(screen.getByRole("button", { name: "Details Look up an order" }));
+    const drawer = await screen.findByRole("dialog", { name: "Look up an order" });
+    expect(within(drawer).getByText("Only an account owner can try it.")).toBeTruthy();
+    expect(within(drawer).queryByRole("button", { name: "Run test" })).toBeNull();
   });
 });
 

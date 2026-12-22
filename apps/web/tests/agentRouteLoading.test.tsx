@@ -57,9 +57,8 @@ describe("every agents screen has a loading boundary", () => {
 });
 
 describe("an action's Change button on a phone", () => {
-  it("is 44 px wide when only its chevron shows", () => {
-    // jsdom has no layout; this pins the classes that measured 44 px in a phone browser
-    // (it was 32 px: the word is screen-reader-only below `sm`).
+  it("keeps its word at every width and a full touch target", () => {
+    // jsdom has no layout; this pins the classes that decide both.
     render(
       <ul>
         <ActionRow
@@ -72,9 +71,9 @@ describe("an action's Change button on a phone", () => {
       </ul>,
     );
     const manage = screen.getByRole("button", { name: "Change Book a slot" });
-    expect((manage.getAttribute("class") ?? "").split(/\s+/)).toEqual(
-      expect.arrayContaining(["touch:min-w-11", "justify-center"]),
-    );
+    expect(manage.textContent).toBe("Change");
+    expect(manage.innerHTML).not.toContain("sr-only");
+    expect((manage.getAttribute("class") ?? "").split(/\s+/)).toContain("touch:min-h-11");
   });
 });
 
