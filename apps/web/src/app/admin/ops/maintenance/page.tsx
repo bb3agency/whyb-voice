@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 
+import { useAdminAccess } from "@/app/admin/access";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Disclosure, NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { Disclosure, NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useMaintenanceBoard, type MaintenanceBoard } from "@/lib/api/maintenance";
 
 import { CurrentWindow } from "./CurrentWindow";
@@ -19,49 +20,57 @@ import { CurrentWindowHeading, STATE_COPY } from "./windowState";
  * The page carries no `<h1>`: the shell prints the nav label.
  */
 export default function MaintenancePage() {
-  const board = useMaintenanceBoard();
+  const access = useAdminAccess("ops:manage", "plan or change maintenance");
+  const board = useMaintenanceBoard(!access.refused);
   // A refetch that fails keeps the last `data`; the board is withheld then too, because a
   // stale "no window" invites a second booking over one the operator cannot see.
-  const read: MaintenanceBoard | undefined = board.error === null ? board.data : undefined;
+  const read: MaintenanceBoard | undefined =
+    board.error === null && !access.refused ? board.data : undefined;
 
   return (
     <PageStack>
       <PageTop
-        summaryPending={board.isLoading}
+        summaryPending={!access.refused && board.isLoading}
         summary={
-          <>
-            {read?.current ? <b>{STATE_COPY[read.current.state].what} </b> : null}
-            Drain live work, close the client portals for planned work, then reopen them.
-          </>
+          read?.current ? (
+            <b>{STATE_COPY[read.current.state].what}</b>
+          ) : (
+            "Close the client portals for planned work, then open them again."
+          )
         }
       />
 
-      {board.error !== null && (
+      {access.reason !== null && (
         <Panel>
-          <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />
+          <RestrictionNote reason={access.reason} />
         </Panel>
       )}
 
-      {board.isLoading ? (
+      {access.refused ? null : board.isLoading ? (
         <Panel>
           <Skeleton rows={4} label="Loading the maintenance board" />
         </Panel>
+      ) : board.error !== null ? (
+        <Panel>
+          <ProblemNotice
+            error={board.error}
+            what="The maintenance board could not be read"
+            note="This is not an empty schedule. Do not book a window until it reads."
+            onRetry={() => void board.refetch()}
+          />
+        </Panel>
       ) : read === undefined ? (
-        // TanStack pauses a query while the browser is offline — no data, no error, not
-        // loading — and that is no more "no window" than a failure is.
-          <NoticeBox
-            tone="warn"
-            title="The maintenance board could not be read"
-          >
-            <p>
-              So we cannot say whether a window is open. This is not an empty schedule. Do not
-              book one until this reads.
-            </p>
+        // TanStack pauses a query while the browser is offline: no data, no error, not
+        // loading. That is no more "no window" than a failure is.
+        <Panel>
+          <NoticeBox tone="warn" title="The maintenance board could not be read">
+            <p>This is not an empty schedule. Do not book a window until it reads.</p>
           </NoticeBox>
+        </Panel>
       ) : read.current !== null ? (
-        <CurrentWindow window={read.current} />
+        <CurrentWindow window={read.current} mayAct={access.allowed} />
       ) : (
-        <NoWindow leadHours={read.notice_lead_hours} />
+        <NoWindow leadHours={read.notice_lead_hours} mayAct={access.allowed} />
       )}
 
       {read !== undefined && <WindowHistory history={read.history} />}
@@ -73,9 +82,9 @@ export default function MaintenancePage() {
           subtitle="Nor does it cancel a queued job or lock operators out."
         >
           <p className="pb-3 text-body text-ink-muted">
-            The deadline bounds how long the PLATFORM waits, not how long other people&apos;s
-            work takes. This console, the health checks and the engine&apos;s webhooks are exempt
-            from shedding in every mode.
+            The longest wait limits how long we wait before closing the portals. Work still
+            running then carries on. This console, the health checks and the reports of finished
+            calls stay open throughout.
           </p>
         </Disclosure>
       </Panel>
@@ -83,24 +92,17 @@ export default function MaintenancePage() {
   );
 }
 
-function NoWindow({ leadHours }: { leadHours: number }) {
+function NoWindow({ leadHours, mayAct }: { leadHours: number; mayAct: boolean }) {
   const [scheduling, setScheduling] = useState(false);
   return (
     <Panel as="section" className="space-y-2">
       <CurrentWindowHeading />
       <EmptyState
-        className="py-6"
-        message={
-          <>
-            No window is open.
-            <span className="mt-1 block text-meta text-ink-muted">
-              The platform has one maintenance slot. Scheduling a second while one is open is
-              refused.
-            </span>
-          </>
-        }
+        align="start"
+        message="No window is planned or open."
+        hint="Only one window can be planned at a time."
         action={
-          <button type="button" className={PRIMARY_BUTTON} onClick={() => setScheduling(true)}>
+          <button type="button" className={PRIMARY_BUTTON} disabled={!mayAct} onClick={() => setScheduling(true)}>
             Schedule a window
           </button>
         }

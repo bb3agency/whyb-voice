@@ -84,8 +84,9 @@ export function maintenanceConfirmation(action: string, windowId?: string): stri
  * person who forces a window and breaks a live call. Idle, it polls at a minute: there is
  * nothing to watch.
  */
-export function useMaintenanceBoard(): UseQueryResult<MaintenanceBoard> {
+export function useMaintenanceBoard(enabled = true): UseQueryResult<MaintenanceBoard> {
   return useQuery({
+    enabled,
     queryKey: OPS_MAINTENANCE_QUERY_KEY,
     queryFn: () => apiRequest<MaintenanceBoard>(adminSession(), OPS_MAINTENANCE_PATH),
     refetchInterval: untilRefused((query) => (query.state.data?.current ? 10_000 : 60_000)),

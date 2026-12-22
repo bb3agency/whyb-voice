@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
+import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
 import { todayIST } from "@/components/arc/ist-dates";
 import { Drawer } from "@/components/console/drawer";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
-  ProblemNotice,
   istInputToInstant,
 } from "@/components/ui";
 import {
@@ -38,11 +41,18 @@ function reasonProblem(reason: string): string | null {
     : null;
 }
 
+/** What is still missing from the window's times, or null. */
+function timesProblem(starts: string | null, ends: string | null): string | null {
+  if (starts === null) return "Choose when it opens.";
+  if (ends === null) return "Choose when it ends.";
+  return new Date(ends) <= new Date(starts) ? "It must end after it opens." : null;
+}
+
 /** The draft keeps the drain as text (what `windowDraft` compares); the field works in numbers. */
 function DrainField({ value, onChange, hint }: { value: string; onChange: (next: string) => void; hint: string }) {
   return (
     <NumberField
-      label="Drain bound"
+      label="Longest wait"
       unit="minutes"
       min={DRAIN_MIN}
       max={DRAIN_MAX}
@@ -77,7 +87,9 @@ export function AmendWindowDrawer({
   const set = (patch: Partial<WindowDraft>) => setDraft((held) => ({ ...held, ...patch }));
   const amendment = amendmentOf(current, draft);
   const dirty = hasChanges(amendment);
-  const problem = reasonProblem(draft.reason);
+  const problem =
+    timesProblem(istInputToInstant(draft.startsAt), istInputToInstant(draft.endsAt)) ??
+    reasonProblem(draft.reason);
   const movable = current.state === "scheduled";
   useUnsavedGuard(dirty);
   // Closed from an effect, after the feedback hook has raised its toast, rather than from
@@ -92,7 +104,7 @@ export function AmendWindowDrawer({
       dirty={dirty}
       onClose={onClose}
       title="Change window"
-      description="Only the fields you change are sent."
+      description="Only what you change is saved."
       footer={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={amend.isPending}>
@@ -136,24 +148,22 @@ export function AmendWindowDrawer({
           label="Ends at"
           value={draft.endsAt}
           onChange={(endsAt) => set({ endsAt })}
-          hint="Every refused client request is told to come back at this time."
+          hint="Clients are told to come back at this time."
         />
         <DrainField
           value={draft.drain}
           onChange={(drain) => set({ drain })}
-          hint="Wait for running work before activating anyway. Editable while draining."
+          hint="How long to wait for running calls and queued work. After that the portals close anyway."
         />
         {current.announced && (
           <NoticeBox
             tone="neutral"
             title="Clients have already been told about this window"
           >
-            <p className="mt-1">
-              Changing the time or wording emails every client again.
-            </p>
+            <p>Changing the time or wording emails every client again.</p>
           </NoticeBox>
         )}
-        {amend.error !== null && <ProblemNotice error={amend.error} />}
+        <FormEnd error={amend.error}>{null}</FormEnd>
       </div>
     </Drawer>
   );
@@ -182,7 +192,7 @@ export function ScheduleWindowDrawer({
   const [drain, setDrain] = useState(DEFAULT_DRAIN);
   const start = istInputToInstant(startsAt);
   const finish = istInputToInstant(endsAt);
-  const ready = start !== null && finish !== null && reasonProblem(reason) === null;
+  const missing = timesProblem(start, finish) ?? reasonProblem(reason);
   const dirty = startsAt !== "" || endsAt !== "" || reason !== "" || drain !== DEFAULT_DRAIN;
   useUnsavedGuard(dirty);
 
@@ -200,7 +210,7 @@ export function ScheduleWindowDrawer({
           </ActionButton>
           <ActionButton
             status={scheduleFeedback.status}
-            disabled={!ready}
+            waitingFor={missing}
             pendingLabel="Scheduling…"
             successLabel="Scheduled"
             onClick={() => {
@@ -225,18 +235,22 @@ export function ScheduleWindowDrawer({
           min={todayIST()}
           value={startsAt}
           onChange={setStartsAt}
-          hint={
-            `Clients are emailed ${leadHours} ${leadHours === 1 ? "hour" : "hours"} ahead ` +
-            "(set in Platform configuration). Scheduling closer than that is allowed — they " +
-            "simply get less notice."
-          }
+          hint={`Clients are emailed ${leadHours} ${leadHours === 1 ? "hour" : "hours"} ahead. Closer than that, they get less notice.`}
         />
+        <p className="-mt-2 text-meta text-ink-muted">
+          <Link
+            href={configHref("notifications", { setting: "maintenance_notice_lead_hours" })}
+            className={TEXT_ACTION}
+          >
+            Change how far ahead
+          </Link>
+        </p>
         <IstDateTimeField
           label="Ends at"
           min={startsAt.split("T")[0] || todayIST()}
           value={endsAt}
           onChange={setEndsAt}
-          hint="Over-run it and clients retry into a closed door."
+          hint="Clients are told to come back at this time, so leave room to finish."
         />
         <label className="block">
           <span className={FIELD_LABEL}>What clients are told</span>
@@ -255,9 +269,9 @@ export function ScheduleWindowDrawer({
         <DrainField
           value={drain}
           onChange={setDrain}
-          hint="How long to wait for live calls and queued work before activating anyway."
+          hint="How long to wait for running calls and queued work. After that the portals close anyway."
         />
-        {schedule.error !== null && <ProblemNotice error={schedule.error} />}
+        <FormEnd error={schedule.error}>{null}</FormEnd>
       </div>
     </Drawer>
   );

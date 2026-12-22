@@ -15,9 +15,9 @@ export function CurrentWindowHeading({ children }: { children?: ReactNode }) {
         </h2>
         <InfoTip label="How a window works">
           <p>
-            A planned window closes the client portals and answers inbound callers with a
-            message instead of doing business. It opens by DRAINING — no new calls, no new
-            campaign dials — and only becomes active once nothing is left in flight.
+            A window closes the client portals and answers callers with a message. It first
+            drains: no new calls or campaign dials start, and it waits for what is running. Then
+            it becomes active.
           </p>
         </InfoTip>
       </div>
@@ -59,7 +59,7 @@ export const STATE_COPY: Record<
     label: "Draining",
     tone: "warn",
     what:
-      "No new work starts; waiting for running work. Client portals are still open. " +
+      "No new work starts; waiting for running work to finish. Client portals are still open. " +
       "Campaigns paused; callers hear the maintenance message.",
   },
   active: {

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ADMIN_ME_PATH } from "@/app/admin/access";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import { formatDateShort } from "@/components/arc/ist-dates";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
@@ -46,12 +47,26 @@ const DRAINING = {
   announced: true,
 };
 
+const OPERATOR = {
+  user_id: "0192f0aa-7777-7000-8000-0000000000e1",
+  realm: "admin",
+  role: "operator",
+  permissions: ["ops:manage"],
+};
+
+/** A button once the server has said this operator may press it. */
+async function mayPress(name: string) {
+  const button = await screen.findByRole("button", { name });
+  await waitFor(() => expect(button).toHaveProperty("disabled", false));
+  return button;
+}
+
 /**
  * The amend form lives in a drawer behind "Change window" (admin redesign, D-661): the open
  * window's state and counts lead the screen, and editing is one click away.
  */
 async function openChangeWindow() {
-  fireEvent.click(await screen.findByRole("button", { name: "Change window" }));
+  fireEvent.click(await mayPress("Change window"));
   await screen.findByRole("dialog", { name: "Change window" });
 }
 
@@ -84,16 +99,17 @@ describe("the operator's screen", () => {
     // numbers will force it and break a live call." Both counts and the deadline have to
     // be on the screen before any button is.
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: DRAINING,
         history: [DRAINING],
         notice_lead_hours: 24,
       },
     });
-    expect(await view.findByText("What the drain is waiting for")).toBeTruthy();
-    expect(screen.getByText("Calls still up")).toBeTruthy();
+    expect(await view.findByText("What it is waiting for")).toBeTruthy();
+    expect(screen.getByText("Calls still running")).toBeTruthy();
     expect(screen.getByText("Jobs still queued")).toBeTruthy();
-    expect(view.container.textContent).toContain("Drain deadline");
+    expect(view.container.textContent).toContain("Longest wait");
     // And the state is explained in the operator's terms, not as a status word alone.
     expect(view.container.textContent).toContain(
       "Client portals are still open",
@@ -112,6 +128,7 @@ describe("the operator's screen", () => {
       },
     };
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: truncated,
         history: [],
@@ -121,7 +138,7 @@ describe("the operator's screen", () => {
     // Two zeros on the screen must NOT read as "drained": the caveat is what stops an
     // operator concluding the platform is idle from a walk that gave up early.
     expect(
-      await view.findByText("These numbers are a floor, not a total"),
+      await view.findByText("There may be more"),
     ).toBeTruthy();
     expect(view.container.textContent).toContain("4 clients");
   });
@@ -142,6 +159,7 @@ describe("the operator's screen", () => {
       },
     };
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: forced,
         history: [forced],
@@ -149,10 +167,10 @@ describe("the operator's screen", () => {
       },
     });
     expect(
-      await view.findByText("What was still running when it activated"),
+      await view.findByText("What was still running when it closed"),
     ).toBeTruthy();
     expect(view.container.textContent).toContain(
-      "Activated on the deadline, not on a clean drain",
+      "Closed at the deadline, with work still running",
     );
   });
 
@@ -162,6 +180,7 @@ describe("the operator's screen", () => {
     // this surface's refusals as noise, so it is not rendered.
     const active = { ...DRAINING, state: "active" as const, in_flight: null };
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: active,
         history: [],
@@ -177,12 +196,11 @@ describe("the operator's screen", () => {
   it("ends a window only after a confirmation that says what ending does", async () => {
     const active = { ...DRAINING, state: "active" as const, in_flight: null };
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": { current: active, history: [], notice_lead_hours: 24 },
       [`POST /v1/ops/maintenance/${DRAINING.id}/end`]: { ...active, state: "completed" },
     });
-    fireEvent.click(
-      await view.findByRole("button", { name: "End now and reopen the portals" }),
-    );
+    fireEvent.click(await mayPress("End now and reopen the portals"));
     const dialog = await screen.findByRole("dialog");
     // The consequence is restated where the decision is made, and nothing is sent yet.
     expect(dialog.textContent).toContain("Client portals are closed");
@@ -207,16 +225,17 @@ describe("the operator's screen", () => {
       drain_deadline_at: null,
     };
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": { current: scheduled, history: [], notice_lead_hours: 24 },
       [`POST /v1/ops/maintenance/${DRAINING.id}/cancel`]: { ...scheduled, state: "cancelled" },
     });
-    fireEvent.click(await view.findByRole("button", { name: "Call it off" }));
+    fireEvent.click(await mayPress("Call it off"));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("The window never opens");
     expect(view.calls.some((call) => call.method === "POST")).toBe(false);
 
     // Backing out sends nothing.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep the window" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(view.calls.some((call) => call.method === "POST")).toBe(false);
 
@@ -234,6 +253,7 @@ describe("the operator's screen", () => {
     // A FAILED READ IS NOT "NO WINDOW". The platform has one maintenance slot; inviting a
     // schedule off a dead read is how an operator books over a window they cannot see.
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": problem(503, { title: "Unavailable" }),
     });
     expect(
@@ -245,6 +265,7 @@ describe("the operator's screen", () => {
 
   it("sends the amendment as only the fields that moved, with the bound confirmation", async () => {
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: DRAINING,
         history: [],
@@ -279,6 +300,7 @@ describe("the operator's screen", () => {
 describe("what the API would refuse is said before the press", () => {
   it("holds a change whose words are too short, and says so", async () => {
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": { current: DRAINING, history: [], notice_lead_hours: 24 },
     });
     await openChangeWindow();
@@ -286,6 +308,46 @@ describe("what the API would refuse is said before the press", () => {
     expect(words.maxLength).toBe(500);
     fireEvent.change(words, { target: { value: "Upgrade" } });
     expect(await screen.findByText(/Write at least 10 characters/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Save changes"));
+    expect(view.calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+});
+
+describe("an operator who may not plan maintenance", () => {
+  it("is told so, and no window is read or offered", async () => {
+    const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: { user_id: "0192f0aa-7777-7000-8000-0000000000e1", realm: "admin", role: "operator", permissions: ["admin:tenants"] },
+      "/v1/ops/maintenance": { current: null, history: [], notice_lead_hours: 24 },
+    });
+    expect(await view.findByText(/does not have permission to plan or change maintenance/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Schedule a window" })).toBeNull();
+  });
+});
+
+describe("a new window", () => {
+  it("says what is missing, and refuses an end before the start", async () => {
+    const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
+      "/v1/ops/maintenance": { current: null, history: [], notice_lead_hours: 24 },
+    });
+    fireEvent.click(await mayPress("Schedule a window"));
+    expect(await screen.findByText("Choose when it opens.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Schedule it" }));
+    expect(view.calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("refuses a change that ends the window before it opens", async () => {
+    const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
+      "/v1/ops/maintenance": {
+        current: { ...DRAINING, state: "scheduled", in_flight: null, drain_deadline_at: null },
+        history: [],
+        notice_lead_hours: 24,
+      },
+    });
+    await openChangeWindow();
+    fireEvent.change(screen.getByDisplayValue("03:00"), { target: { value: "01:00" } });
+    expect(await screen.findByText("It must end after it opens.")).toBeTruthy();
     fireEvent.click(screen.getByText("Save changes"));
     expect(view.calls.some((call) => call.method === "PATCH")).toBe(false);
   });
@@ -305,6 +367,7 @@ describe("moving an announced window", () => {
       announced: true,
     };
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: scheduled,
         history: [],
@@ -322,6 +385,7 @@ describe("moving an announced window", () => {
     // A draining window's start is history and the API refuses it by name. An input
     // rendered to fail teaches an operator to read this surface's refusals as noise.
     renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: DRAINING,
         history: [],
@@ -338,6 +402,7 @@ describe("moving an announced window", () => {
     // screen stating a rule the platform does not follow is the stale-constant defect one
     // surface closer to the person acting on it.
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: null,
         history: [],
@@ -346,7 +411,7 @@ describe("moving an announced window", () => {
     });
     // The schedule form opens in a drawer from the empty state (D-661), and a drawer is
     // portalled to <body>, so the hint is read from the document rather than the container.
-    fireEvent.click(await view.findByRole("button", { name: "Schedule a window" }));
+    fireEvent.click(await mayPress("Schedule a window"));
     expect(await view.findByText("Schedule it")).toBeTruthy();
     expect(document.body.textContent).toContain(
       "Clients are emailed 6 hours ahead",
@@ -388,6 +453,7 @@ describe("the window's times are IST, whoever is looking", () => {
   it("shows the IST wall clock on an operator whose machine is not in India", async () => {
     process.env.TZ = "America/Los_Angeles";
     renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: SCHEDULED,
         history: [],
@@ -407,6 +473,7 @@ describe("the window's times are IST, whoever is looking", () => {
   it("sends what the operator typed read as IST, not as their own clock", async () => {
     process.env.TZ = "America/Los_Angeles";
     const view = renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
       "/v1/ops/maintenance": {
         current: SCHEDULED,
         history: [],

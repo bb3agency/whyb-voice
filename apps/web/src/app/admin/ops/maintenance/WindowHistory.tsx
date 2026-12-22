@@ -15,7 +15,7 @@ const COLUMNS: DataColumn<MaintenanceWindow>[] = [
     cell: (row) => (
       <div className="flex flex-col items-start gap-1">
         <StatePill tone={STATE_COPY[row.state].tone}>{STATE_COPY[row.state].label}</StatePill>
-        {row.forced && <span className="text-meta text-ink-muted">Forced on the deadline</span>}
+        {row.forced && <span className="text-meta text-ink-muted">Closed at the deadline</span>}
       </div>
     ),
   },
@@ -24,9 +24,9 @@ const COLUMNS: DataColumn<MaintenanceWindow>[] = [
     header: "When",
     sort: { value: (row) => row.starts_at, kind: "time", first: "desc" },
     cell: (row) => (
-      <span className="whitespace-nowrap tabular-nums text-ink">
-        {formatIST(row.starts_at, { year: true })}
-        <span className="text-ink-muted"> → {formatIST(row.ends_at, { year: true })}</span>
+      <span className="inline-block tabular-nums text-ink">
+        <span className="whitespace-nowrap">{formatIST(row.starts_at, { year: true })}</span>
+        <span className="block whitespace-nowrap text-ink-muted">to {formatIST(row.ends_at, { year: true })}</span>
       </span>
     ),
   },
@@ -50,10 +50,7 @@ export function WindowHistory({ history }: { history: MaintenanceWindow[] }) {
         Recent windows
       </h2>
       {history.length === 0 ? (
-        <EmptyState
-          message="No windows yet. Called-off windows are listed here too."
-          className="py-6"
-        />
+        <EmptyState align="start" message="No windows yet. Called-off windows are listed here too." />
       ) : (
         <DataTable
           rows={history}
