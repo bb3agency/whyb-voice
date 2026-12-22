@@ -2,21 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ArrowRight } from "lucide-react";
-
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import {
   CARD_LINK,
+  CardLinkTitle,
   ClosingCta,
+  FILL_ROW_3,
   MarketingPage,
-  NUDGE_ARROW,
   PILL_LINK,
 } from "@/components/marketing/pageShell";
 import { LeadStatusSample, RedactedSample } from "@/components/marketing/resources/samples";
 import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
+import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
+import { HUBS } from "@/lib/marketing/hubs";
+import { TRADE_PAGES } from "@/lib/site";
+
+const HUB = HUBS["/resources"];
 
 /**
  * `/resources` — where to read next, and what the words mean.
@@ -48,23 +52,12 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
 export const metadata: Metadata = publicPageMetadata({
   path: "/resources",
   title: "AI calling words, explained simply — WHYB Voice",
-  description:
-    "Where to start on this site, the published legal documents, and a plain-language " +
-    "glossary of the words WHYB Voice uses.",
+  description: HUB.description,
+  image: contentShareImage("/resources", HUB.heading),
 });
 
 /** The reading order that actually helps somebody deciding. */
 const READING: readonly { href: string; title: string; body: string }[] = [
-  {
-    href: "/guides",
-    title: "Guides to business calling in India",
-    body: "The rules, the number series, the costs and the call scripts, each with its source.",
-  },
-  {
-    href: "/integrations",
-    title: "What it connects to",
-    body: "Lead portals, calendars, sheets, WhatsApp and CRMs, and what each does on a call.",
-  },
   {
     href: "/solutions",
     title: "What it does, in detail",
@@ -76,21 +69,8 @@ const READING: readonly { href: string; title: string; body: string }[] = [
     href: "/industries",
     title: "What it looks like in your trade",
     body:
-      "Clinics, property offices, insurance and coaching — the questions asked, the row " +
-      "you receive, and which of the four have a suite of test calls behind them today.",
-  },
-  {
-    href: "/why-whyb-voice",
-    title: "Why this rather than hiring",
-    body:
-      "The five things a salary cannot buy, and why this does not replace your sales team.",
-  },
-  {
-    href: "/roi",
-    title: "What it would cost you",
-    body:
-      "The comparison against hiring, with your own volumes, the full methodology, and the " +
-      "three branches where the arithmetic goes against us.",
+      `The questions asked and the row you receive in four trades, and ${TRADE_PAGES.length} trades in depth, ` +
+      "each with a whole call written out.",
   },
   {
     href: "/pricing",
@@ -100,8 +80,31 @@ const READING: readonly { href: string; title: string; body: string }[] = [
     // figure appears HERE either: this page is handed no rate card, and a rate typed into a
     // link description is the drift `lib/api/rateCard.ts` exists to prevent.
     body:
-      "What is metered, how a plan is shaped, the two spending ceilings, and the published " +
+      "What is metered, how a plan is shaped, the two spending limits, and the published " +
       "prepaid card — a per-minute rate on each of the two voices.",
+  },
+  {
+    href: "/guides",
+    title: "Guides to business calling in India",
+    body: "The rules with their official pages, the number series, the costs and the call scripts.",
+  },
+  {
+    href: "/integrations",
+    title: "What it connects to",
+    body: "Lead portals, calendars, sheets, WhatsApp and CRMs, and what each does on a call.",
+  },
+  {
+    href: "/roi",
+    title: "What it would cost you",
+    body:
+      "The comparison against hiring, with your own volumes, the full methodology, and the " +
+      "three branches where the arithmetic goes against us.",
+  },
+  {
+    href: "/why-whyb-voice",
+    title: "Why this rather than hiring",
+    body:
+      "The five things a salary cannot buy, and why this does not replace your sales team.",
   },
   {
     href: "/security",
@@ -135,13 +138,20 @@ const READING: readonly { href: string; title: string; body: string }[] = [
  * Each is a thing in the product. The two regulatory-adjacent entries deliberately describe
  * the PRODUCT's behaviour and route to the documents rather than paraphrasing a rule.
  */
-const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] = [
+interface Entry {
+  readonly term: string;
+  readonly detail: string;
+  readonly sample?: ReactNode;
+}
+
+/** @param term The sentence on how long credit lasts, with its leading space, or nothing. */
+const glossary = (term: string): readonly Entry[] => [
   {
     term: "Agent",
     detail:
       "One configured AI that answers or makes calls for you. A business can have several " +
       "— a receptionist for the main line and a separate one that works a list, for " +
-      "instance — each with its own language, its own opening line and its own questions.",
+      "instance — each with its own main language, its own opening line and its own questions.",
   },
   {
     term: "Your columns",
@@ -162,11 +172,11 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
     term: "Campaign",
     detail:
       "A list of numbers the agent works through, with the times it may run. It is a draft " +
-      "until a person launches it, it can be paused, and a no-answer goes back on a retry " +
-      "ladder rather than being lost.",
+      "until a person launches it, it can be paused, and somebody who does not answer is " +
+      "tried again rather than lost.",
   },
   {
-    term: "Compliance gate",
+    term: "Calling check",
     detail:
       // The refusals named here are `compliance/service.check_dispatch`'s own items,
       // including 2c (`compliance/kyc.py`, `compliance/outbound_pledge.py`). A glossary
@@ -180,7 +190,7 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
   {
     term: "Do-not-call list",
     detail:
-      "Numbers that must not be rung. Yours, scrubbed before every dispatch. You can add " +
+      "Numbers that must not be rung. Yours, checked before every call. You can add " +
       "numbers and remove ones you added — but an entry recording a caller’s own request " +
       "to be removed is not removable by anybody, because it was not our decision or " +
       "yours to begin with.",
@@ -199,7 +209,7 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
     term: "Callback",
     detail:
       "A time a caller asked to be rung back at, booked by the agent during the call. It " +
-      "is dialled at that time. If it cannot be placed it settles with a visible reason " +
+      "is dialled at that time. If it cannot be placed it is closed with a reason you can read " +
       "instead of retrying quietly for ever.",
   },
   {
@@ -220,10 +230,10 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
   {
     term: "Publishing",
     detail:
-      "The moment a change you made — a new answer, a different opening line, an edited " +
-      "question list — reaches live calls. Nothing you type is answering a caller until " +
-      "you publish it, and the honest answers about being an AI and about recording are " +
-      "attached above your script every time it happens.",
+      "The moment a change to the agent itself — a different opening line, an edited " +
+      "question list — reaches live calls. An answer you add does not wait for it: that " +
+      "goes live once it has been read. The honest answers about being an AI and about " +
+      "recording are attached above your script every time you publish.",
   },
   {
     /*
@@ -231,23 +241,22 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
      * balance running out leaves out (D-547):
      * credit is bought in PACKS and each purchase freezes the two rates it was sold at for
      * the life of that credit (`apps/api/billing/lots.py`, rates with no UPDATE path),
-     * spent oldest purchase first; it lasts 12 months from purchase, after which what is
+     * spent oldest purchase first; it has a term, after which what is
      * left lapses (Terms 6.1 revision 19, D-840; `billing/credit_expiry.py`; credit bought
      * before 27 Oct 2026 has no term); and a call already running can take the balance slightly
      * below zero, which the next top-up clears before it opens new credit
      * (`billing/lots.py:526-531`). Terms 6.1 states the same promise in the founder's
      * approved words, so this is the plain-language twin of a term rather than a new claim.
      *
-     * NO FIGURE AND NO QUALITY NAME: this page is handed no rate card, and both the rates
-     * and the two voices' names come from the API (`billing/rates.py::VOICE_TIER_LABELS`).
+     * The term is the rate card's own, as on `/pricing`, and without a card it is not stated.
+     * No rate and no voice's name: those are `/pricing`'s to say.
      */
     term: "Wallet and credits",
     detail:
       "Prepaid balance, if your account runs that way, with the ledger it came out of. " +
-      "You buy it in packs, and the pack you buy fixes what a minute costs on each of the " +
-      "two voices for the life of that credit — a later change to our price list cannot " +
-      "reprice credit you already own. It is spent oldest purchase first, and it lasts 12 " +
-      "months from the day you buy it: any still unused then lapses. When it runs out, " +
+      "You buy it in packs. What a minute costs on each of the two voices when you buy is " +
+      "fixed for the life of that credit: a later change to our price list cannot " +
+      `reprice credit you already own. It is spent oldest purchase first.${term} When it runs out, ` +
       "calling stops both ways: nothing goes out, and your " +
       "agents stop answering incoming calls until you top up. We email the account owner " +
       "before it happens. A call already in progress can take it a little below zero, " +
@@ -264,8 +273,8 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
      * outright). The register is the console's own — "your account manager moves it".
      *
      * THE TWO NAMES ARE NOT WRITTEN HERE. They are the API's words, carried on the rate
-     * card (`VOICE_TIER_LABELS`), and this page fetches nothing — so it points at the page
-     * that does rather than holding a second copy that could go stale silently.
+     * card (`VOICE_TIER_LABELS`), so this points at the page that shows the card rather than
+     * holding a second copy that could go stale silently.
      */
     term: "Voice quality",
     detail:
@@ -283,7 +292,7 @@ const GLOSSARY: readonly { term: string; detail: string; sample?: ReactNode }[] 
   {
     term: "Spend cap",
     detail:
-      "A ceiling on what an account may spend in a month. There are two — one in your " +
+      "A limit on what an account may spend in a month. There are two — one in your " +
       "arrangement that your staff cannot raise, and one you set yourself which may be as " +
       "low as you like, including zero. The stricter of the pair applies.",
   },
@@ -311,33 +320,31 @@ const SECTIONS = [
   { href: "#glossary", label: "Glossary" },
 ] as const;
 
-export default function ResourcesPage() {
+export default async function ResourcesPage() {
+  const months = (await fetchPublicRateCard())?.credit_expiry_months;
+  const terms = glossary(
+    months ? ` It lasts ${months} months from the day you buy it: any still unused then lapses.` : "",
+  );
   return (
     <MarketingPage>
       <PageHero
         label="Resources"
-        title="Where to start, and what the words mean"
-        lede="No case studies and no whitepapers — there is no client in production to write one about, and we would rather say that than invent one. What is here instead is a map of the site and a glossary."
+        title={HUB.heading}
+        lede="No case studies here. This is a map of the site and what our words mean."
         nav={<JumpLinks links={SECTIONS} />}
       />
 
       {/* --- Where to start ------------------------------------------------------ */}
       <Chapter tone="app">
         <Band id="reading" eyebrow="Where to start" title={`${READING.length} pages, in the order they are useful`}>
-          <ol className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2 lg:grid-cols-3`}>
+          <ol className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${FILL_ROW_3}`}>
             {READING.map(({ href, title, body }, i) => (
               <li key={href}>
-                <Link href={href} className={`${CARD_LINK} sm:p-6`}>
+                <Link href={href} className={`${CARD_LINK} h-full sm:p-6`}>
                   <span className="text-sm font-semibold tabular-nums text-brand-strong dark:text-brand-bright">
                     {i + 1}
                   </span>
-                  {/* Inline rather than a flex row: in a flex row a title that wraps takes
-                      the full width and pushes the arrow to the far edge, away from the
-                      words it belongs to. */}
-                  <span className="mt-2 block text-lg font-semibold text-balance text-ink sm:text-xl">
-                    {title}
-                    <ArrowRight aria-hidden className={`${NUDGE_ARROW} ml-1.5 inline-block align-[-0.125em] text-ink-faint`} />
-                  </span>
+                  <CardLinkTitle className="mt-2 text-lg sm:text-xl">{title}</CardLinkTitle>
                   <span className="mt-2 text-base text-pretty text-ink-muted">{body}</span>
                 </Link>
               </li>
@@ -358,10 +365,7 @@ export default function ResourcesPage() {
             {LEGAL_DOCUMENTS.map((doc) => (
               <li key={doc.slug}>
                 <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
-                  <span className="flex items-start justify-between gap-2 text-lg font-semibold text-ink">
-                    {doc.shortTitle}
-                    <ArrowRight aria-hidden className={`${NUDGE_ARROW} mt-1.5 text-ink-faint`} />
-                  </span>
+                  <CardLinkTitle>{doc.shortTitle}</CardLinkTitle>
                   <span className="mt-1.5 text-sm text-pretty text-ink-muted">{doc.summary}</span>
                 </Link>
               </li>
@@ -380,7 +384,7 @@ export default function ResourcesPage() {
         >
           <nav aria-label="Glossary terms" className="mt-8">
             <ul className="flex flex-wrap gap-2">
-              {GLOSSARY.map(({ term }) => (
+              {terms.map(({ term }) => (
                 <li key={term}>
                   <a href={`#${termId(term)}`} className={PILL_LINK}>
                     {term}
@@ -392,11 +396,11 @@ export default function ResourcesPage() {
           {/* Each `<dt>` is followed directly by its `<dd>`: `marketingPages.test.tsx`
               reads a definition as the dt's next sibling. */}
           <dl className={`${HOME.contentGap} grid gap-x-12 md:grid-cols-2`}>
-            {GLOSSARY.map(({ term, detail, sample }) => (
+            {terms.map(({ term, detail, sample }) => (
               <div
                 key={term}
                 id={termId(term)}
-                className="scroll-mt-24 border-t border-line py-6 sm:py-7"
+                className="scroll-mt-28 border-t border-line py-6 sm:py-7"
               >
                 <dt className="text-lg font-semibold text-ink sm:text-xl">{term}</dt>
                 <dd className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>
@@ -409,7 +413,10 @@ export default function ResourcesPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Still have a question this site does not answer?" />
+      <ClosingCta
+        line="Still have a question this site does not answer?"
+        body="Write to us and a person answers. Or set up an agent and ask it yourself."
+      />
     </MarketingPage>
   );
 }

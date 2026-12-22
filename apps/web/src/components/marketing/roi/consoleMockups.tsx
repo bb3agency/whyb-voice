@@ -6,7 +6,7 @@ import {
   SampleLeadHeader,
   SampleLeadRow,
 } from "@/components/marketing/home/mockups/callCards";
-import { Chip, Panel, Window } from "@/components/marketing/home/mockups/kit";
+import { Chip, Panel, stageWord, Window } from "@/components/marketing/home/mockups/kit";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 
 /**
@@ -37,20 +37,20 @@ export function RoiConsoleMock({ voiceLabel }: { voiceLabel: string | null }) {
       <Window title="Billing · Usage" className="mk-rise mk-s1 min-w-0">
         <span className="grid grid-cols-1 gap-3 p-4 min-[360px]:grid-cols-2 sm:p-5">
           <Panel className="mk-rise mk-s2 p-3.5">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+            <span className="flex items-center gap-1.5 text-[12px] font-emphasis text-ink-muted">
               <Timer aria-hidden className="h-3.5 w-3.5 text-brand" />
               Minutes used
             </span>
             <span className="mt-1.5 block text-xl font-bold tabular-nums text-ink">1,284.50</span>
-            <span className="mt-0.5 block text-[11px] text-ink-muted">Pay as you go</span>
+            <span className="mt-0.5 block text-[12px] text-ink-muted">Pay as you go</span>
           </Panel>
           <Panel className="mk-rise mk-s3 p-3.5">
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+            <span className="flex items-center gap-1.5 text-[12px] font-emphasis text-ink-muted">
               <PhoneCall aria-hidden className="h-3.5 w-3.5 text-brand" />
               Calls
             </span>
             <span className="mt-1.5 block text-xl font-bold tabular-nums text-ink">612</span>
-            <span className="mt-0.5 block text-[11px] text-ink-muted">Billed calls this month</span>
+            <span className="mt-0.5 block text-[12px] text-ink-muted">Billed calls this month</span>
           </Panel>
         </span>
         <span className="mk-rise mk-s4 block border-t border-line px-4 py-4 sm:px-5">
@@ -73,13 +73,13 @@ export function RoiConsoleMock({ voiceLabel }: { voiceLabel: string | null }) {
       <Window
         title="Leads"
         className="mk-rise mk-s2 hidden min-w-0 sm:block"
-        actions={<span className="text-[11px] text-ink-muted">{SAMPLE_BUSINESS}</span>}
+        actions={<span className="text-[12px] text-ink-muted">{SAMPLE_BUSINESS}</span>}
       >
         <span className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-3">
           <Chip tone="brand">All</Chip>
-          <Chip>hot</Chip>
-          <Chip>interested</Chip>
-          <Chip>won</Chip>
+          <Chip>{stageWord("hot")}</Chip>
+          <Chip>{stageWord("interested")}</Chip>
+          <Chip>{stageWord("won")}</Chip>
         </span>
         <SampleLeadHeader />
         <span className="block divide-y divide-line">

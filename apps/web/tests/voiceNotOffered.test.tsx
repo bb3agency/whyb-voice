@@ -7,7 +7,7 @@ import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
 import type { TierLabels } from "@/app/c/[slug]/billing/lots";
 import { RateCard } from "@/components/marketing/rateCard";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
-import { headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
+import { headlineVoice, minuteRate, type PublicRateCard } from "@/lib/api/rateCard";
 import { formatINR } from "@/lib/numberDisplay";
 
 import { RATE_CARD } from "./fixtures/rateCard";
@@ -58,13 +58,13 @@ describe("a deployment where Studio is held back and Clear is sold", () => {
       voice_not_offered: "clear",
       voice_not_offered_notice: HELD_BACK_NOTICE,
     };
-    const cases: [PublicRateCard, string][] = [
-      [STUDIO_HELD_BACK, "Clear voice"],
-      [CLEAR_HELD_BACK, "Studio voice"],
+    const cases: [PublicRateCard, RegExp][] = [
+      [STUDIO_HELD_BACK, /^Clear voice/],
+      [CLEAR_HELD_BACK, /^Studio voice/],
     ];
     for (const [card, opens] of cases) {
       const { unmount } = render(<RateCard card={card} />);
-      expect((screen.getByLabelText(opens) as HTMLInputElement).checked).toBe(true);
+      expect((screen.getByRole("radio", { name: opens }) as HTMLInputElement).checked).toBe(true);
       unmount();
     }
   });
@@ -84,10 +84,8 @@ describe("a deployment where Studio is held back and Clear is sold", () => {
 });
 
 /**
- * The ROI calculator's "from" figure and its working follow the card too. They named Studio
- * as the voice the comparison opens on and Clear as the one that cannot be chosen, whatever
- * the card said, so a deployment holding Studio back quoted Studio's figure and told a buyer
- * the voice it sells was unavailable.
+ * The ROI calculator's working follows the card too: a deployment holding Studio back must not
+ * quote Studio's figure, or tell a buyer the voice it sells is unavailable.
  */
 describe("the ROI calculator's own words about which voice it prices", () => {
   const BOTH_OPEN: PublicRateCard = {
@@ -96,31 +94,25 @@ describe("the ROI calculator's own words about which voice it prices", () => {
     voice_not_offered_notice: null,
   };
 
-  function voiceLegend(container: HTMLElement): string {
-    const legend = Array.from(container.querySelectorAll("legend")).find((l) =>
-      (l.textContent ?? "").startsWith("Which voice"),
-    );
-    return legend?.textContent ?? "";
-  }
-
-  it("leads with the from figure of a voice that can be bought", () => {
-    const { container } = render(<RoiCalculator rateCard={STUDIO_HELD_BACK} />);
-    expect(voiceLegend(container)).toBe(
-      `Which voice your agents use — priced from ${formatINR(STUDIO_HELD_BACK.from_clear_inr_per_min)}/min`,
-    );
-  });
-
-  it("leads with the cheaper voice's from figure when both can be bought", () => {
-    const { container } = render(<RoiCalculator rateCard={BOTH_OPEN} />);
-    expect(voiceLegend(container)).toBe(
-      `Which voice your agents use — priced from ${formatINR(BOTH_OPEN.from_clear_inr_per_min)}/min`,
-    );
+  it("prices each voice once in the picker, whatever pack a buyer has in mind", () => {
+    for (const card of [STUDIO_HELD_BACK, BOTH_OPEN]) {
+      const { container, unmount } = render(<RoiCalculator rateCard={card} />);
+      const picker = Array.from(container.querySelectorAll("fieldset")).find((each) =>
+        each.querySelector("legend")?.textContent?.startsWith("Which voice"),
+      );
+      expect(picker?.querySelector("legend")?.textContent).toBe("Which voice your agents use");
+      for (const [name, voice] of [["Clear", "clear"], ["Studio", "studio"]] as const) {
+        expect(picker?.textContent).toContain(`${name} voice — ${formatINR(minuteRate(card, voice))}/min`);
+      }
+      expect(container.textContent).not.toMatch(/₹[\d,]+ pack|list rate/i);
+      unmount();
+    }
   });
 
   it("says the held-back voice cannot be chosen, and only that one", () => {
     const { container } = render(<RoiCalculator rateCard={STUDIO_HELD_BACK} />);
     const text = container.textContent ?? "";
-    expect(text).toContain("our published list rate on the Clear voice");
+    expect(text).toContain("is what a minute on the Clear voice costs with every pack");
     expect(text).toContain("The Studio voice is");
     expect(text).toContain("which is why the comparison opens on the Clear voice");
     expect(text).not.toContain("opens on the Studio voice");

@@ -1,29 +1,28 @@
 import type { ReactNode } from "react";
 
-import { PILL_LINK, SHELL } from "@/components/marketing/pageShell";
+import { PILL_LINK, PageActions, SHELL } from "@/components/marketing/pageShell";
 
 /**
- * The opening of an interior page, in the homepage hero's shape: a centred subject, one
- * sentence on why it matters, then the product drawn full width beneath it.
+ * The opening of every interior page, in the homepage hero's shape: a centred subject, one
+ * sentence on why it matters, the way in, then the product drawn full width beneath it.
  *
- * Not `PageIntro` (pageShell): that block is left-aligned text only, and the founder's
- * rule for these pages is that the product is shown rather than described. The type scale
- * is one step below the homepage's h1, because an interior page states a subject rather
- * than making the opening pitch again.
- *
- * `label` is a plain sentence-case line above the title, matching the homepage hero's
- * language line.
+ * The type scale is one step below the homepage's h1, because an interior page states a
+ * subject rather than making the opening pitch again.
  */
 export function PageHero({
   label,
   title,
   lede,
+  actions = true,
   nav,
   product,
 }: {
-  label: string;
+  /** A plain sentence-case line above the title. */
+  label?: string;
   title: string;
-  lede: string;
+  lede: ReactNode;
+  /** Off where the page is not selling anything, such as the service status. */
+  actions?: boolean;
   /** In-page links under the lede, for a page a reader jumps around in. */
   nav?: ReactNode;
   /** The product shot. */
@@ -37,28 +36,21 @@ export function PageHero({
         <div className="mk-grid-lines absolute inset-0" />
       </div>
 
-      <div className={`${SHELL} relative pt-10 pb-16 sm:pt-16 sm:pb-20 lg:pt-20`}>
+      <div className={`${SHELL} relative pt-10 pb-12 sm:pt-16 sm:pb-16 lg:pt-20 lg:pb-20`}>
         <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          <p
-            className="mk-hero-in mk-h1 text-sm font-medium text-ink-muted"
-          >
-            {label}
-          </p>
-          <h1
-            className="mk-hero-in mk-h2 mt-6 max-w-4xl text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:mt-7 sm:text-5xl sm:leading-[1.05] lg:text-[3.5rem] lg:leading-[1.03]"
-          >
+          {label ? (
+            <p className="mk-hero-in mk-h1 mb-6 text-sm font-semibold text-ink-muted sm:mb-7">
+              {label}
+            </p>
+          ) : null}
+          <h1 className="mk-hero-in mk-h2 max-w-4xl text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.05] lg:text-[3.5rem] lg:leading-[1.03]">
             {title}
           </h1>
-          <p
-            className="mk-hero-in mk-h3 mt-6 max-w-2xl text-lg text-pretty text-ink-muted sm:text-xl"
-          >
+          <p className="mk-hero-in mk-h3 mt-6 max-w-2xl text-lg text-balance text-ink-muted sm:text-xl">
             {lede}
           </p>
-          {nav && (
-            <div className="mk-hero-in mk-h4 mt-8 w-full">
-              {nav}
-            </div>
-          )}
+          {actions ? <PageActions className="mk-hero-in mk-h4 mt-8 justify-center" /> : null}
+          {nav ? <div className="mk-hero-in mk-h4 mt-8 w-full">{nav}</div> : null}
         </div>
 
         {product && (

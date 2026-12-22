@@ -8,11 +8,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import { HOME } from "@/components/marketing/home/band";
 import { formatINR } from "@/components/ui";
+import { minuteRate } from "@/lib/api/rateCard";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
 import { copyUnder, tsSources } from "./copyScan";
 import { relPosix } from "./repoPaths";
-import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
+import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
+import { RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { stubApi } from "./harness";
 
 /**
@@ -325,17 +327,13 @@ describe("the landing page's claims", () => {
 
   it("does not advertise a self-serve door the deployment has switched off", async () => {
     const { container } = render(await Home());
-    // `self_serve_signup_enabled` defaults OFF and the tests run with it unset, so the
-    // page must say accounts are opened by hand. "Sign up free" over a closed door is
-    // the exact shape this migration bans: a claim dressed as a button.
-    expect(container.textContent).toContain("does not open accounts online");
+    // Whether accounts open online is a live setting only `/signup` reads, so the page may
+    // promise neither: a build-time sentence here contradicted the button under it.
+    expect(container.textContent).not.toMatch(/open accounts online|set up by hand|sign up free/i);
+    expect(container.textContent).toContain("The next page says how to get an account today.");
     expect(
       screen.queryByRole("link", { name: /Create a workspace/i }),
     ).toBeNull();
-    // The door is still a real destination — `/signup` explains and hands over the
-    // contact address — so the link stays, honestly labelled.
-    const link = screen.getByRole("link", { name: /How to get one/i });
-    expect(link.getAttribute("href")).toBe("/signup");
   });
 
   it("makes exactly one request — the public rate card — and sends nobody with it", async () => {
@@ -455,10 +453,10 @@ describe("the verticals section", () => {
     // exactly two cards may make the stronger claim and the other two must say plainly
     // that their test calls are not written.
     expect(
-      text.match(/with its own suite of test calls behind it/g),
+      text.match(/Tested on sample calls\./g),
     ).toHaveLength(2);
     expect(
-      text.match(/the test calls for it are still being written/g),
+      text.match(/Not yet tested on sample calls\./g),
     ).toHaveLength(2);
   });
 });
@@ -686,9 +684,6 @@ describe("the page's structure asks for one thing, once", () => {
    * more than one main call to action reduces their impact", alphagov/govuk-design-system
    * `main`, `src/components/button/index.md`, read 1 Sep 2026); the same action repeated
    * down a long page is not that, and is what the assertion below requires.
-   *
-   * "How to get one" is the one deliberate exception and is pinned separately above: it
-   * answers the question its own card heading asks.
    */
   it("offers the same door under one name, at more than one point on the page", async () => {
     const { container } = render(await Home());
@@ -697,7 +692,6 @@ describe("the page's structure asks for one thing, once", () => {
     expect(toSignup.length).toBeGreaterThanOrEqual(4);
 
     const labels = new Set(toSignup.map((a) => (a.textContent ?? "").trim()));
-    labels.delete("How to get one");
     // ONE spelling now, where there used to be two. The header carried a shortened form
     // because the row did not fit at 320px with a five-word label in it; the founder's
     // decision of 5 Sep 2026 replaced that label with "Get started", which fits, so the
@@ -1268,15 +1262,7 @@ describe("the footer's legal links", () => {
  * rate, recompute live as the buyer changes an input, and expose the assumptions.
  */
 describe("the ROI calculator", () => {
-  /** The card's own Clear list rate, formatted the way the page formats it ("₹4.00"). */
-  const LIST_RATE = formatINR(RATE_CARD.list_rate_inr_per_min);
-
-  it("prices its worked examples at the card's published Clear list rate", () => {
-    // The rupee totals below are arithmetic ON THIS RATE. If the founder moves the card
-    // they must move too, and this assertion is what says so in one line rather than
-    // leaving three tests to fail with no explanation.
-    expect(LIST_RATE).toBe("₹4");
-  });
+  beforeEach(() => stubApi({ ...RATE_CARD_ROUTES, "/v1/public/rate-card": ONE_PRICE_CARD }));
 
   function calc(container: HTMLElement): HTMLElement {
     const el = container.querySelector<HTMLElement>("[data-roi-calculator]");
@@ -1284,13 +1270,11 @@ describe("the ROI calculator", () => {
     return el as HTMLElement;
   }
 
-  it("shows the published self-serve rate as its WHYB Voice input", async () => {
+  it("shows the published price of a minute as its WHYB Voice input", async () => {
     const { container } = render(await Home());
-    // The card's OWN list rate must appear, and it must be inside the calculator (never
-    // leaking into the rest of the page, which the no-price bans still guard). Read from
-    // the fixture rather than typed: this said "₹5.00/min" and the founder's card of
-    // 14 Sep 2026 made it ₹4.00, which is a rate change and not a page defect.
-    expect(calc(container).textContent).toContain(`${LIST_RATE}/min`);
+    // Inside the calculator, never leaking into the rest of the page, which the no-price bans
+    // still guard. Read from the fixture rather than typed.
+    expect(calc(container).textContent).toContain(`${formatINR(minuteRate(ONE_PRICE_CARD, "studio"))}/min`);
   });
 
   it("computes headcount and recomputes live when call volume changes", async () => {
@@ -1314,11 +1298,10 @@ describe("the ROI calculator", () => {
 
   it("recomputes the WHYB Voice monthly figure as inputs change", async () => {
     const { container } = render(await Home());
-    // Default 200 × 26 × 2 min × ₹7.00 = ₹72,800.00 — the STUDIO list rate, because that is
+    // Default 200 × 26 × 2 min × ₹7.00 = ₹72,800.00 — the STUDIO price, because that is
     // the voice the calculator opens on (D-629): no agent can be put on a Clear voice until
     // somebody attests its price, so opening on Clear would quote a rate this buyer
-    // cannot run at. `LIST_RATE` above is asserted against the fixture; what is asserted
-    // here is the arithmetic.
+    // cannot run at.
     expect(calc(container).textContent).toContain("₹72,800");
     fireEvent.change(screen.getByRole("spinbutton", { name: "Calls a day" }), {
       target: { value: "100" },
@@ -1494,21 +1477,49 @@ describe("the ROI calculator", () => {
     );
   });
 
+  it("says by how much hiring is cheaper when the comparison goes against us", async () => {
+    const { container } = render(await Home());
+    // 72,800 for us against 64,000 for two telecallers, as the calculator opens.
+    expect(calc(container).textContent).toMatch(/hiring costs\s*₹8,800\s*less a\s*month/);
+  });
+
+  it("shows commas, holds a number at the most it takes, and says so", async () => {
+    render(await Home());
+    const cost = screen.getByRole("spinbutton", { name: "What one telecaller costs you a month" });
+    expect((cost as HTMLInputElement).value).toBe("32,000");
+
+    const calls = screen.getByRole("spinbutton", { name: "Calls a day" });
+    fireEvent.change(calls, { target: { value: "999999" } });
+    expect(screen.getByText("The most this box takes is 2,000.")).not.toBeNull();
+    fireEvent.blur(calls);
+    expect((calls as HTMLInputElement).value).toBe("2,000");
+  });
+
+  it("lets a box be emptied without moving the figures", async () => {
+    const { container } = render(await Home());
+    const calls = screen.getByRole("spinbutton", { name: "Calls a day" });
+    fireEvent.change(calls, { target: { value: "" } });
+    expect((calls as HTMLInputElement).value).toBe("");
+    expect(calc(container).textContent).toMatch(/hire\s*2\s*telecallers/);
+    fireEvent.blur(calls);
+    expect((calls as HTMLInputElement).value).toBe("200");
+  });
+
   it("offers the missed-lead value as an opt-in, off by default", async () => {
     const { container } = render(await Home());
     const toggle = screen.getByRole("checkbox", {
       name: /value of the leads at stake/i,
     });
     expect((toggle as HTMLInputElement).checked).toBe(false);
-    // The conversion-rate input is only present once the option is turned on.
+    // Its two inputs are only present once the option is turned on.
     expect(
-      screen.queryByRole("spinbutton", { name: "Conversion rate" }),
+      screen.queryByRole("spinbutton", { name: "Calls that become a customer" }),
     ).toBeNull();
     fireEvent.click(toggle);
     expect(
-      screen.getByRole("spinbutton", { name: "Conversion rate" }),
+      screen.getByRole("spinbutton", { name: "Calls that become a customer" }),
     ).not.toBeNull();
-    expect(calc(container).textContent).toMatch(/converted-lead value/i);
+    expect(calc(container).textContent).toMatch(/a month in customers you could win/i);
   });
 });
 

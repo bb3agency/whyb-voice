@@ -52,26 +52,14 @@
  *
  * This component fetches nothing itself. The page that renders it (`/` and `/roi`, both
  * server components) reads `GET /v1/public/rate-card` at request time through
- * `lib/api/rateCard.ts` and hands the card in as a prop: the live list rate
- * (`self_serve_inr_per_min`, an operator's console setting) and the prepaid pack ladder
- * with each pack's effective rate. Nothing here is typed — the `500` paise that used to
- * live in `lib/roi.ts` is gone from every page (D-545).
+ * `lib/api/rateCard.ts` and hands the card in as a prop. Nothing here is typed (D-545). A
+ * minute costs the same with every pack (D-1182), so there is no pack to choose.
  *
- * **It DEFAULTS to the LIST rate, not to the cheapest pack.** The deepest pack is the
- * card's "from" figure and a buyer can pick it in the assumptions — but pre-selecting it
- * would price WHYB Voice at its best case against a telecaller at a mid benchmark, which is
- * stacking the deck, and this tool's entire credibility argument (above) is that it does
- * not. So at the default the arithmetic is exactly what it was at the typed constant, and
- * `tests/roi.test.ts`'s ₹52,000 / ₹1,16,000 / ₹12,000 pins hold untouched.
+ * ## The VOICE is an input (D-547)
  *
- * ## The VOICE is now an input too (D-547), and it defaults the same way
- *
- * A pack carries one ₹/min per voice, and which voice an agent speaks with is chosen per
- * agent — so "what does WHYB Voice cost" has two answers and the tool has to ask. The picker
- * sits above the pack picker in the assumptions (the pack rates below it are rates FOR the
- * chosen voice), and it defaults to the CHEAPER voice, which is what a new agent gets: the
- * dearer one is chosen, never inherited (plan Q9). Defaulting the other way would have the
- * tool quote a price most accounts will not pay.
+ * Which voice an agent speaks with is chosen per agent, and the two are priced apart, so
+ * "what does WHYB Voice cost" has two answers and the tool has to ask. It opens on the voice an
+ * agent can be put on (`headlineVoice`).
  *
  * **Neither voice is named here.** A client buys a named voice quality; which vendor speaks
  * it is our business and must be able to change without a client-visible rename (founder,
@@ -86,17 +74,15 @@
 
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
-import { Bot, Filter, Handshake, TrendingDown, UserRound } from "lucide-react";
+import { Bot, ChevronDown, Filter, Handshake, TrendingDown, UserRound } from "lucide-react";
 
+import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { SliderTrack } from "@/components/arc/slider";
+import { TICK_BOX } from "@/components/businessProfile/fields";
 import { formatINR } from "@/components/ui";
 import {
-  cardFromRate,
-  cheapestPack,
   headlineVoice,
-  ladderFalls,
-  packMinutes,
-  packRate,
+  minuteRate,
   ratePaisePerMin,
   rateToTenThousandths,
   tierLabel,
@@ -104,7 +90,6 @@ import {
   voiceNotOfferedNotice,
   VOICE_TIERS,
   type PublicRateCard,
-  type RateCardPack,
   type VoiceTier,
 } from "@/lib/api/rateCard";
 import {
@@ -119,7 +104,18 @@ import {
   type Benchmark,
 } from "@/lib/roi";
 
-/** A number field and a slider bound to one value, kept in sync and both labelled. */
+/** Digits grouped the Indian way, with the decimals the step needs. */
+function shownNumber(value: number, step: number): string {
+  return value.toLocaleString("en-IN", { maximumFractionDigits: Number.isInteger(step) ? 0 : 1 });
+}
+
+/**
+ * A number box and a slider bound to one value, both labelled.
+ *
+ * The box is text with the `spinbutton` role rather than `type="number"`, which cannot show
+ * "32,000". What is typed reaches the comparison as it is typed; an empty box leaves the
+ * figures as they were, and a number past either end is held there and says so.
+ */
 function Control({
   label,
   bounds,
@@ -132,48 +128,92 @@ function Control({
   bounds: Benchmark;
   value: number;
   onChange: (next: number) => void;
-  /** A short suffix inside the number field, e.g. "calls" or "min". */
+  /** A short suffix beside the number box, e.g. "calls" or "min". */
   unit?: string;
   hint?: string;
 }) {
   const id = useId();
-  // Empty is a legitimate transient state while typing; it reads back as 0 in the model
-  // (`lib/roi.ts` clamps), so the display can never show NaN.
-  const set = (raw: string) => onChange(raw === "" ? 0 : Number(raw));
+  // What is in the box while somebody types; `null` shows the value itself.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const { min, max, step } = bounds;
+
+  const parse = (raw: string): number | null => {
+    const digits = raw.replace(/[,\s]/g, "");
+    const number = Number(digits);
+    return digits === "" || !Number.isFinite(number) ? null : number;
+  };
+  const most = `The most this box takes is ${shownNumber(max, step)}.`;
+  const type = (raw: string) => {
+    setDraft(raw);
+    const typed = parse(raw);
+    // Under the least it may only be half typed ("2" on the way to "25,000"), so that is
+    // settled when the person leaves the box.
+    if (typed === null || typed < min) return setNote(null);
+    setNote(typed > max ? most : null);
+    onChange(Math.min(max, typed));
+  };
+  const leave = () => {
+    const typed = draft === null ? null : parse(draft);
+    if (typed !== null && typed < min) {
+      setNote(`The least this box takes is ${shownNumber(min, step)}.`);
+      onChange(min);
+    }
+    setDraft(null);
+  };
+  const move = (next: number) => {
+    setDraft(null);
+    setNote(null);
+    onChange(Math.min(max, Math.max(min, next)));
+  };
 
   return (
     <div>
-      <div className="flex items-end justify-between gap-3">
-        <label htmlFor={id} className="text-base font-medium text-ink">
+      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-1.5">
+        <label htmlFor={id} className="text-base font-emphasis text-ink">
           {label}
         </label>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <input
             id={id}
-            type="number"
-            inputMode="decimal"
-            min={bounds.min}
-            max={bounds.max}
-            step={bounds.step}
-            value={Number.isFinite(value) ? value : 0}
-            onChange={(e) => set(e.target.value)}
+            type="text"
+            inputMode={Number.isInteger(step) ? "numeric" : "decimal"}
+            autoComplete="off"
+            role="spinbutton"
+            aria-valuemin={min}
+            aria-valuemax={max}
+            aria-valuenow={value}
+            aria-valuetext={unit ? `${shownNumber(value, step)} ${unit}` : shownNumber(value, step)}
+            aria-describedby={note ? `${id}-note` : undefined}
+            value={draft ?? shownNumber(value, step)}
+            onChange={(e) => type(e.target.value)}
+            onBlur={leave}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              move(value + (e.key === "ArrowUp" ? step : -step));
+            }}
             className="w-28 rounded-md border border-line bg-app px-3 py-2 text-right text-base font-semibold tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11"
           />
-          {unit && <span className="w-12 text-sm text-ink-faint">{unit}</span>}
+          {unit && <span className="w-12 text-sm text-ink-muted">{unit}</span>}
         </div>
       </div>
-      {/* The exact path to the same value is the labelled number field above. */}
+      <p id={`${id}-note`} role="status" className="mt-1 text-sm text-ink empty:hidden sm:text-right">
+        {note}
+      </p>
+      {/* The exact path to the same value is the labelled number box above. */}
       <SliderTrack
-        min={bounds.min}
-        max={bounds.max}
-        step={bounds.step}
-        value={Number.isFinite(value) ? value : bounds.min}
-        onValueChange={onChange}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onValueChange={move}
         aria-label={label}
-        aria-valuetext={unit ? `${value} ${unit}` : String(value)}
-        className="mt-3"
+        aria-valuetext={unit ? `${shownNumber(value, step)} ${unit}` : shownNumber(value, step)}
+        className="mt-3 touch:mt-0"
       />
-      {hint && <p className="mt-2 text-sm text-ink-faint">{hint}</p>}
+      {/* The touch slider is 44px tall around the same thin line, so the words close up to it. */}
+      {hint && <p className="mt-2 text-sm text-ink-muted touch:-mt-1.5">{hint}</p>}
     </div>
   );
 }
@@ -192,14 +232,14 @@ function RadioCards<T extends string | number>({
   columns,
 }: {
   legend: string;
-  options: readonly { id: T; label: string; caption: string }[];
+  options: readonly { id: T; label: string; caption: string; chip?: string }[];
   value: T;
   onChange: (next: T) => void;
   columns: 2 | 3;
 }) {
   return (
     <fieldset className="border-0 p-0">
-      <legend className="text-base font-medium text-ink">{legend}</legend>
+      <legend className="text-base font-emphasis text-ink">{legend}</legend>
       <div
         role="radiogroup"
         aria-label={legend}
@@ -226,7 +266,8 @@ function RadioCards<T extends string | number>({
               aria-checked={selected}
               onClick={() => onChange(option.id)}
               className={
-                "rounded-lg border px-2.5 py-2.5 text-left transition-colors duration-(--duration-fast) ease-out touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong " +
+                (columns === 2 ? "sm:last:odd:col-span-2 " : "") +
+                "flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors duration-(--duration-fast) ease-out touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong " +
                 (selected
                   ? "border-brand-strong bg-brand-soft/60 text-ink dark:bg-brand-strong/15"
                   : "border-line bg-app text-ink-muted hover:border-brand/50")
@@ -235,7 +276,12 @@ function RadioCards<T extends string | number>({
               <span className="block text-base font-semibold text-ink">
                 {option.label}
               </span>
-              <span className="mt-1 block text-sm text-ink-faint">
+              {option.chip ? (
+                <span className="mt-1.5 rounded-md bg-surface-muted px-2 py-0.5 text-xs font-semibold text-ink-muted ring-1 ring-line">
+                  {option.chip}
+                </span>
+              ) : null}
+              <span className="mt-1 block text-sm text-ink-muted">
                 {option.caption}
               </span>
             </button>
@@ -271,7 +317,7 @@ function CostLine({
           "tabular-nums " +
           (strong
             ? "text-lg font-bold text-ink"
-            : "text-base font-medium text-ink")
+            : "text-base font-emphasis text-ink")
         }
       >
         {value}
@@ -309,7 +355,7 @@ const MODES: readonly {
   {
     id: "qualifies",
     label: "WHYB Voice calls first, your team closes",
-    caption: "Triage, then a real conversation",
+    caption: "A short first call, then a real conversation",
   },
 ];
 
@@ -321,65 +367,21 @@ function hoursFromMinutes(minutes: number): number {
 }
 
 /**
- * The rate the comparison runs at: the list rate, or one pack's effective rate. `"list"`
- * is a value no pack id can take (`credit_packs.PACK_CATALOGUE` ids are the rung names),
- * so the one string state cannot be ambiguous.
- */
-const LIST_RATE = "list";
-
-/**
- * The rate in force for a voice and a pack choice, as the 4dp string the API sent. Total
- * in both arguments: an unknown pack id (a card that no longer carries the rung a stale
- * render selected) resolves to the list rate rather than to nothing, so a stale choice can
- * never price the comparison at `NaN`.
- *
- * THE VOICE IS NOT OPTIONAL AND HAS NO DEFAULT. A pack has one rate per voice (D-547) and
- * the deprecated `effective_rate_inr_per_min` holds the CHEAPER of the two, so any
- * voice-less reader quotes the cheaper voice for both — an under-quote on a public page,
- * the direction that gets somebody a bill they were not shown.
- */
-function rateFor(
-  card: PublicRateCard,
-  voice: VoiceTier,
-  choice: string,
-): { rate: string; pack: RateCardPack | undefined } {
-  const pack =
-    choice === LIST_RATE
-      ? undefined
-      : card.packs.find((p) => p.pack_id === choice);
-  if (pack) return { rate: packRate(pack, voice), pack };
-  // The LIST rate is the entry rung's rate. On the cheaper voice the card publishes it
-  // directly (`list_rate_inr_per_min`, which is what "list rate" has always meant); on the
-  // other voice it is the same rung's other column, read off the first pack rather than
-  // typed — the card is ascending by amount, which `tests/public_rate_card_test.py` pins.
-  const entry = card.packs[0];
-  const rate =
-    voice === "clear" || entry === undefined
-      ? card.list_rate_inr_per_min
-      : packRate(entry, voice);
-  return { rate, pack: undefined };
-}
-
-/**
  * The voice picker's two options, named and priced BY THE API. The label is the card's
- * `*_tier_label` (a client never reads a vendor's name — founder, 7 Sep 2026) and the
- * caption carries that voice's list rate and its best pack rate, so the choice a buyer
- * makes shows its own consequence.
+ * `*_tier_label` (a client never reads a vendor's name — founder, 7 Sep 2026), with what a
+ * minute on it costs.
  */
 function voiceOptions(
   card: PublicRateCard,
-): readonly { id: VoiceTier; label: string; caption: string }[] {
+): readonly { id: VoiceTier; label: string; caption: string; chip?: string }[] {
+  const [first, second] = VOICE_TIERS;
+  const dearer =
+    rateToTenThousandths(minuteRate(card, first)) > rateToTenThousandths(minuteRate(card, second)) ? first : second;
   return VOICE_TIERS.map((voice) => {
-    // The pack sentence is CONDITIONAL: a card may price a voice flat (`card_refusals`
-    // permits equal rungs), and unguarded this renders "₹X/min … Down to ₹X/min on the
-    // deepest pack" — one figure quoted as a saving on itself.
-    // `ladderFalls` is the same guard `/pricing`'s `bandSentence` applies.
-    const pack = ladderFalls(card, voice)
-      ? ` Down to ${formatINR(cardFromRate(card, voice))}/min on the deepest pack.`
-      : "";
     return {
       id: voice,
-      label: `${tierLabel(card, voice)} voice — ${formatINR(rateFor(card, voice, LIST_RATE).rate)}/min`,
+      label: `${tierLabel(card, voice)} voice — ${formatINR(minuteRate(card, voice))}/min`,
+      ...(voice === voiceNotOffered(card) ? { chip: "Not open yet" } : {}),
       caption:
         // No agent can start on or be moved to this rung on this deployment (the server's
         // `voice_not_offered`: a rung whose minute is not attested, D-631). The RATE is real and stays on the label — it is
@@ -392,49 +394,11 @@ function voiceOptions(
             // {agent_id}/voice` is a client-realm door carrying `agents:write` for `owner`
             // and `staff` (D-586), with the picker at
             // `app/c/[slug]/agents/panels/delivery.tsx`.
-            `Costs more per minute because it costs us more, and it is set per agent rather than for the whole account.${pack}`,
+            voice === dearer
+            ? "Costs more per minute because it costs us more, and it is set per agent rather than for the whole account."
+            : "Set per agent rather than for the whole account.",
     };
   });
-}
-
-/**
- * The cheapest minute a buyer can actually be put on: the lowest "from" figure among the
- * voices the card does not hold back. Compared at the API's own 4dp scale, never as floats.
- */
-function offeredFromRate(card: PublicRateCard): string {
-  const held = voiceNotOffered(card);
-  const rates = VOICE_TIERS.filter((voice) => voice !== held).map((voice) =>
-    cardFromRate(card, voice),
-  );
-  return rates.reduce((low, rate) =>
-    rateToTenThousandths(rate) < rateToTenThousandths(low) ? rate : low,
-  );
-}
-
-/**
- * The pack picker's options: the list rate FIRST (it is the default, and a radiogroup's
- * first option is where a keyboard user lands), then every pack with its rate and talk time
- * ON THE CHOSEN VOICE — the two numbers a buyer reasons about, both from the response.
- *
- * No caption mentions bonus credit: no pack grants any since D-547 — the discount IS the
- * falling rate — and `bonus_pct` is zero on every rung and leaves the wire next release.
- */
-function rateOptions(
-  card: PublicRateCard,
-  voice: VoiceTier,
-): readonly { id: string; label: string; caption: string }[] {
-  return [
-    {
-      id: LIST_RATE,
-      label: `Pay as you go — ${formatINR(rateFor(card, voice, LIST_RATE).rate)}/min`,
-      caption: "The list rate. Top up any amount; nothing to commit to.",
-    },
-    ...card.packs.map((pack) => ({
-      id: pack.pack_id,
-      label: `${formatINR(pack.amount_inr)} pack — ${formatINR(packRate(pack, voice))}/min`,
-      caption: `${packMinutes(pack, voice).toLocaleString("en-IN")} min of talk time`,
-    })),
-  ];
 }
 
 export function RoiCalculator({
@@ -460,7 +424,7 @@ export function RoiCalculator({
           nothing than a figure that may be out of date. Reload in a moment, or{" "}
           <Link
             href="/pricing"
-            className="font-medium text-brand-strong underline-offset-4 hover:underline dark:text-brand-bright"
+            className="font-emphasis text-brand-strong underline-offset-4 hover:underline dark:text-brand-bright"
           >
             read how the bill is shaped
           </Link>{" "}
@@ -474,25 +438,16 @@ export function RoiCalculator({
 
 function PricedCalculator({ card }: { card: PublicRateCard }) {
   const [mode, setMode] = useState<Mode>("answers");
-  // DEFAULTS TO THE LIST RATE. See the header: pre-selecting the cheapest pack would be
-  // the one thing this tool promises not to do.
-  const [rateChoice, setRateChoice] = useState<string>(LIST_RATE);
   // OPENS ON THE VOICE AN AGENT CAN ACTUALLY BE PUT ON, as the server says per deployment
   // (`headlineVoice`, from `voice_not_offered`). Which rung is held back is whichever has
-  // no attested minute (D-629), so a hard-coded default could open on the wrong one. Opening on a voice nobody can buy prices the comparison at a rate the buyer
-  // cannot run at, the direction `rateFor`'s warning above is about. The held-back voice
-  // keeps its rate, its radio and the notice saying why it cannot be chosen.
+  // no attested minute (D-629), so a hard-coded default could open on the wrong one, and
+  // price the comparison at a rate the buyer cannot run at. The held-back voice keeps its rate, its radio and the notice saying why it cannot be chosen.
   const [voice, setVoice] = useState<VoiceTier>(() => headlineVoice(card));
   // The voice the working below explains, and the other one beside it.
   const openedVoice = headlineVoice(card);
   const otherVoice: VoiceTier = openedVoice === "studio" ? "clear" : "studio";
-  const { rate: selectedRate, pack: selectedPack } = rateFor(
-    card,
-    voice,
-    rateChoice,
-  );
+  const selectedRate = minuteRate(card, voice);
   const whybPaisePerMin = ratePaisePerMin(selectedRate);
-  const cheapest = cheapestPack(card, voice);
   const [callsPerDay, setCallsPerDay] = useState(USAGE.callsPerDay.default);
   const [avgMinutes, setAvgMinutes] = useState(USAGE.avgMinutes.default);
   const [workingDays, setWorkingDays] = useState(USAGE.workingDays.default);
@@ -623,19 +578,14 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
     // over the rest of the page.
     <div
       data-roi-calculator
-      className="mt-12 grid gap-8 sm:mt-16 lg:grid-cols-[1fr_1.15fr] lg:items-start lg:gap-12"
+      className="mt-12 grid gap-8 sm:mt-16 lg:grid-cols-[1fr_1.15fr] lg:gap-12 print:block print:space-y-6"
     >
       {/* --- Inputs -------------------------------------------------------------- */}
-      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8">
+      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8 lg:self-start">
         <h3 className="text-xl font-semibold text-ink sm:text-2xl">
           Your numbers
         </h3>
-        <p className="mt-2 text-base text-ink-muted">
-          Three numbers you already know. Every other assumption is pre-filled
-          and sitting under “Adjust assumptions” below — the same model either
-          way, just not in your face until you ask for it.
-        </p>
-        <div className="mt-6 space-y-6">
+        <div className="mt-6">
           {/* Which comparison to run. First, because it changes what every number below
               means: in the second mode the call length is your salesperson's conversation,
               not the agent's. */}
@@ -646,181 +596,210 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             onChange={setMode}
             columns={2}
           />
-
-          <Control
-            label="Calls a day"
-            bounds={USAGE.callsPerDay}
-            value={callsPerDay}
-            onChange={setCallsPerDay}
-            unit="calls"
-          />
-          <Control
-            label={
-              twoStageMode
-                ? "How long a real sales conversation runs"
-                : "Average call length"
-            }
-            bounds={USAGE.avgMinutes}
-            value={avgMinutes}
-            onChange={setAvgMinutes}
-            unit="min"
-            hint={
-              twoStageMode
-                ? "The conversation your salesperson has with someone worth talking to — not the first call."
-                : undefined
-            }
-          />
-
-          {twoStageMode && (
-            <>
-              <Control
-                label="Leads worth a real conversation"
-                bounds={TWO_STAGE.qualifiedPct}
-                value={qualifiedPct}
-                onChange={setQualifiedPct}
-                unit="%"
-                hint="Out of everyone on the list, the share that turns out to be interested. Only these reach a person."
-              />
-              <Control
-                label="WHYB Voice's first call"
-                bounds={TWO_STAGE.qualifyMinutes}
-                value={qualifyMinutes}
-                onChange={setQualifyMinutes}
-                unit="min"
-                hint="Long enough to find out what they want and whether they are interested — the call every lead gets."
-              />
-            </>
-          )}
-
-          {/* THE THIRD PRIMARY INPUT, promoted out of the assumptions disclosure.
-              The founder's decision of 5 Sep 2026 is that the everyday buyer answers three
-              questions — how many calls, how long they run, and what a telecaller costs
-              them today — and meets nothing else unless they ask for it. THE MODEL IS
-              UNCHANGED: this is the same `loadedPerAgentInr` the comparison has always been
-              driven by, in the same place in the same arithmetic. Only where it renders
-              moved, which is the whole point of the instruction. */}
-          <Control
-            label="What one telecaller costs you a month"
-            bounds={TELECALLER.loadedPerAgentInr}
-            value={loadedPerAgentInr}
-            onChange={setLoaded}
-            unit="/mo"
-            hint="Everything they cost you, not the figure in the job ad: base plus PF/ESI, incentives, a share of a supervisor, desk and power, and ramp-up."
-          />
         </div>
 
-        <details className="group mt-8 border-t border-line pt-6">
-          {/* The summary carries an <h3>, matching the FAQ and the "How we calculate"
-              disclosure below — every disclosure on the page shares that shape, which the
-              landing tests assert across all of them. */}
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink">
-            <h3 className="text-base font-semibold text-ink sm:text-lg">
-              Adjust assumptions — how you pay, hours covered, working days, and
-              the rest of the model
-            </h3>
-            <span className="shrink-0 text-sm font-medium text-brand-strong group-open:hidden dark:text-brand-bright">
-              Adjust
-            </span>
-            <span className="hidden shrink-0 text-sm font-medium text-ink-muted group-open:inline">
-              Hide
-            </span>
-          </summary>
-          <p className="mt-3 text-base text-ink-muted">
-            Pre-filled with illustrative benchmarks for the role in Andhra
-            Pradesh and Telangana. You don&apos;t need to touch these — open
-            them only to run the comparison on your own numbers.
-          </p>
-          <div className="mt-6 space-y-6">
-            {/* How you pay — the ONE assumption on the WHYB Voice side, and the reason it
-                sits here rather than among the three primary questions: the default is
-                the list rate, and a picker in the buyer's face would invite the cheapest
-                pack to become the number they remember. Every label is derived from the
-                card the page fetched; the legend carries the "from" figure the site
-                leads with, named with the pack that delivers it. */}
-            {/* WHICH VOICE — the assumption that moves the WHYB Voice side hardest, and the
-                one this tool had no way to express before D-547. It sits above "how you
-                pay" because the pack rates underneath it are rates FOR this voice; picking
-                a pack first and a voice second would silently reprice the pack the buyer
-                had just chosen. Both labels come from the card. */}
-            <RadioCards
-              /* THE "FROM" FIGURE IS THE CHEAPEST MINUTE A BUYER CAN ACTUALLY BE PUT ON,
-                 and until D-629 it was the cheapest on the card — which is now a rung
-                 nobody can choose. A legend leading with it would advertise a price no
-                 agent can be run at. */
-              legend={`Which voice your agents use — priced from ${formatINR(offeredFromRate(card))}/min`}
-              options={voiceOptions(card)}
-              value={voice}
-              onChange={setVoice}
-              columns={2}
-            />
-            <RadioCards
-              legend={
-                cheapest
-                  ? `How you pay — from ${formatINR(cardFromRate(card, voice))}/min with the ${formatINR(cheapest.amount_inr)} pack`
-                  : "How you pay"
-              }
-              options={rateOptions(card, voice)}
-              value={rateChoice}
-              onChange={setRateChoice}
-              columns={2}
-            />
-            {/* Coverage — the honest "always on" lever, and an ASSUMPTION rather than one
-                of the three questions a buyer arrives with. A person works one shift; to
-                keep a line answered longer you staff more shifts, and that is where an
-                agent answering every hour at the same price pulls ahead. Radios, not a
-                slider: three named windows, keyboard-operable as one group. */}
-            <RadioCards
-              legend="Hours you need the line answered"
-              options={COVERAGE.map((c) => ({
-                id: c.hours,
-                label: c.label,
-                caption: c.caption,
-              }))}
-              value={coverageHours}
-              onChange={setCoverageHours}
-              columns={3}
-            />
+        {/* The line of totals at the foot travels inside this box, so it never lies over the
+            choice above it. */}
+        <div className="mt-6">
+          <div className="space-y-6">
             <Control
-              label="Working days a month"
-              bounds={USAGE.workingDays}
-              value={workingDays}
-              onChange={setWorkingDays}
-              unit="days"
-            />
-            <Control
-              label="Calls one telecaller handles a day"
-              bounds={TELECALLER.callsPerAgentPerDay}
-              value={callsPerAgentPerDay}
-              onChange={setCallsPerAgent}
+              label="Calls a day"
+              bounds={USAGE.callsPerDay}
+              value={callsPerDay}
+              onChange={setCallsPerDay}
               unit="calls"
-              hint="The dial ceiling — a productive agent starts roughly 80–120 dials on a 5.5–6.5 hour shift. On longer calls, talk-time (below) is the real limit."
             />
             <Control
-              label="Productive talk hours a day"
-              bounds={TELECALLER.talkHoursPerDay}
-              value={talkHoursPerDay}
-              onChange={setTalkHours}
-              unit="hrs"
-              hint="Actual talk time in a shift, after dialling, ringing, no-answers and wrap-up — usually 3–5 hours. This is why a longer call means fewer calls per agent, and more agents."
+              label={
+                twoStageMode
+                  ? "How long a real sales conversation runs"
+                  : "Average call length"
+              }
+              bounds={USAGE.avgMinutes}
+              value={avgMinutes}
+              onChange={setAvgMinutes}
+              unit="min"
+              hint={
+                twoStageMode
+                  ? "The conversation your salesperson has with someone worth talking to — not the first call."
+                  : undefined
+              }
             />
+
+            {twoStageMode && (
+              <>
+                <Control
+                  label="Leads worth a real conversation"
+                  bounds={TWO_STAGE.qualifiedPct}
+                  value={qualifiedPct}
+                  onChange={setQualifiedPct}
+                  unit="%"
+                  hint="Out of everyone on the list, the share that turns out to be interested. Only these reach a person."
+                />
+                <Control
+                  label="WHYB Voice's first call"
+                  bounds={TWO_STAGE.qualifyMinutes}
+                  value={qualifyMinutes}
+                  onChange={setQualifyMinutes}
+                  unit="min"
+                  hint="Long enough to find out what they want and whether they are interested — the call every lead gets."
+                />
+              </>
+            )}
+
+            {/* THE THIRD PRIMARY INPUT, promoted out of the assumptions disclosure.
+                The founder's decision of 5 Sep 2026 is that the everyday buyer answers three
+                questions — how many calls, how long they run, and what a telecaller costs
+                them today — and meets nothing else unless they ask for it. THE MODEL IS
+                UNCHANGED: this is the same `loadedPerAgentInr` the comparison has always been
+                driven by, in the same place in the same arithmetic. Only where it renders
+                moved, which is the whole point of the instruction. */}
             <Control
-              label="Advertised base pay"
-              bounds={TELECALLER.basePerAgentInr}
-              value={basePerAgentInr}
-              onChange={setBase}
+              label="What one telecaller costs you a month"
+              bounds={TELECALLER.loadedPerAgentInr}
+              value={loadedPerAgentInr}
+              onChange={setLoaded}
               unit="/mo"
-              hint="The figure a job ad shows — around ₹18k–₹25k for the role."
+              hint="Everything they cost you, not the figure in the job ad: base plus PF/ESI, incentives, a share of a supervisor, desk and power, and ramp-up."
             />
           </div>
-        </details>
+
+          <div className="mt-8 border-t border-line pt-6">
+            <label className="flex cursor-pointer items-start gap-2.5 text-base font-emphasis text-ink">
+              <input
+                type="checkbox"
+                checked={leadOpen}
+                onChange={(e) => setLeadOpen(e.target.checked)}
+                className={`mt-1 touch:mt-0.5 ${TICK_BOX} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong`}
+              />
+              Also weigh the value of the leads at stake (optional)
+            </label>
+            {leadOpen && (
+              <div className="mt-6 space-y-6">
+                <Control
+                  label="What a new customer is worth"
+                  bounds={LEAD_VALUE.convertedLeadInr}
+                  value={convertedLeadInr}
+                  onChange={setLeadInr}
+                  unit="₹"
+                  hint="What one won customer is worth to you, on average."
+                />
+                <Control
+                  label="Calls that become a customer"
+                  bounds={LEAD_VALUE.conversionPct}
+                  value={conversionPct}
+                  onChange={setConversion}
+                  unit="%"
+                  hint="Out of every hundred answered calls."
+                />
+              </div>
+            )}
+          </div>
+
+          <details className="group/fold mt-6 border-t border-line pt-6">
+            {/* The summary carries an <h3>, matching the FAQ and the "How we calculate"
+                disclosure below — every disclosure on the page shares that shape, which the
+                landing tests assert across all of them. */}
+            <summary className={`${FOLD_SUMMARY} flex w-full justify-between`}>
+              <h3 className="text-base font-semibold text-ink sm:text-lg">
+                Adjust assumptions: the voice, hours covered, working days, and the
+                rest of the model
+              </h3>
+              <ChevronDown aria-hidden className={`${FOLD_MARK} text-ink-muted`} />
+            </summary>
+            <p className="mt-3 text-base text-ink-muted">
+              Pre-filled with illustrative benchmarks for the role in Andhra
+              Pradesh and Telangana. You don&apos;t need to touch these — open
+              them only to run the comparison on your own numbers.
+            </p>
+            <div className="mt-6 space-y-6">
+              {/* The one assumption on the WHYB Voice side. Both labels come from the card. */}
+              <RadioCards
+                legend="Which voice your agents use"
+                options={voiceOptions(card)}
+                value={voice}
+                onChange={setVoice}
+                columns={2}
+              />
+              {/* Coverage — the honest "always on" lever, and an ASSUMPTION rather than one
+                  of the three questions a buyer arrives with. A person works one shift; to
+                  keep a line answered longer you staff more shifts, and that is where an
+                  agent answering every hour at the same price pulls ahead. Radios, not a
+                  slider: three named windows, keyboard-operable as one group. */}
+              <RadioCards
+                legend="Hours you need the line answered"
+                options={COVERAGE.map((c) => ({
+                  id: c.hours,
+                  label: c.label,
+                  caption: c.caption,
+                }))}
+                value={coverageHours}
+                onChange={setCoverageHours}
+                columns={3}
+              />
+              <Control
+                label="Working days a month"
+                bounds={USAGE.workingDays}
+                value={workingDays}
+                onChange={setWorkingDays}
+                unit="days"
+              />
+              <Control
+                label="Calls one telecaller handles a day"
+                bounds={TELECALLER.callsPerAgentPerDay}
+                value={callsPerAgentPerDay}
+                onChange={setCallsPerAgent}
+                unit="calls"
+                hint="The most calls one person starts in a day: roughly 80–120 in a 5.5–6.5 hour shift. On longer calls the talk hours below are the real limit."
+              />
+              <Control
+                label="Productive talk hours a day"
+                bounds={TELECALLER.talkHoursPerDay}
+                value={talkHoursPerDay}
+                onChange={setTalkHours}
+                unit="hrs"
+                hint="Actual talk time in a shift, after dialling, ringing, no-answers and wrap-up — usually 3–5 hours. This is why longer calls mean fewer calls for each person, and more people."
+              />
+              <Control
+                label="Advertised base pay"
+                bounds={TELECALLER.basePerAgentInr}
+                value={basePerAgentInr}
+                onChange={setBase}
+                unit="/mo"
+                hint="The figure a job ad shows — around ₹18k–₹25k for the role."
+              />
+            </div>
+          </details>
+
+          {/* Below `lg` the results come after every input, so while the inputs are on screen
+              their two totals stay in one line at its foot. Hidden from a screen reader, which
+              reads the same figures in the results. */}
+          <p
+            aria-hidden
+            className="sticky bottom-3 z-raised mt-6 flex flex-wrap items-baseline justify-between gap-x-4 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink-muted lg:hidden print:hidden"
+          >
+            <span>
+              {twoStageMode ? "Team alone" : "Hiring"}{" "}
+              <span className="font-semibold text-ink tabular-nums">{formatPaiseINR(baseline)}</span>
+            </span>
+            <span>
+              {twoStageMode ? "With WHYB Voice" : "WHYB Voice"}{" "}
+              <span className="font-semibold text-ink tabular-nums">
+                {formatPaiseINR(twoStageMode ? twoStage.blendedTotalPaise : result.whybPaise)}
+              </span>
+            </span>
+          </p>
+        </div>
       </div>
 
       {/* --- Results ------------------------------------------------------------- */}
-      <div className="space-y-6">
+      {/* From `lg` the results stay beside the inputs however far those are opened: held by
+          their foot, so a column taller than the window still shows its verdict. */}
+      <div className="space-y-6 lg:sticky lg:bottom-6 lg:self-end">
         {twoStageMode ? (
           <>
             {/* Option A — the whole list, by people, at the full conversation length. */}
-            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8">
+            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8 print:break-inside-avoid">
               <p className="text-base text-ink-muted">
                 If your people work the whole list — all{" "}
                 <span className="font-semibold text-ink tabular-nums">
@@ -833,7 +812,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                   <UserRound aria-hidden className="h-5 w-5" />
                 </span>
                 <span className="tabular-nums">
-                  {twoStage.allHuman.headcount}
+                  {twoStage.allHuman.headcount.toLocaleString("en-IN")}
                 </span>
                 <span className="text-xl font-semibold text-ink-muted sm:text-2xl">
                   {twoStage.allHuman.headcount === 1
@@ -878,8 +857,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             </div>
 
             {/* Option B — triage by WHYB Voice, closing by people. */}
-            <div className="rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-8 dark:bg-brand-strong/10">
-              <p className="flex items-center gap-2.5 text-base font-medium text-brand-strong dark:text-brand-bright">
+            <div className="rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-8 dark:bg-brand-strong/10 print:break-inside-avoid">
+              <p className="flex items-center gap-2.5 text-base font-emphasis text-brand-strong dark:text-brand-bright">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-strong text-white">
                   <Filter aria-hidden className="h-5 w-5" />
                 </span>
@@ -896,12 +875,12 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 </span>
                 , sorts them, and writes each one down. Your{" "}
                 <span className="font-semibold text-ink tabular-nums">
-                  {twoStage.humans.headcount}
+                  {twoStage.humans.headcount.toLocaleString("en-IN")}
                 </span>{" "}
                 {twoStage.humans.headcount === 1
                   ? "salesperson"
                   : "salespeople"}{" "}
-                then hold the{" "}
+                then {twoStage.humans.headcount === 1 ? "holds" : "hold"} the{" "}
                 <span className="font-semibold text-ink tabular-nums">
                   {twoStage.qualifiedCallsPerMonth.toLocaleString("en-IN")}
                 </span>{" "}
@@ -913,7 +892,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                   value={formatPaiseINR(twoStage.qualificationPaise)}
                 />
                 <CostLine
-                  label="Your team, on the qualified list only"
+                  label="Your team, on the interested leads only"
                   value={formatPaiseINR(twoStage.humans.humanTotalPaise)}
                 />
                 <CostLine
@@ -926,7 +905,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
           </>
         ) : (
           <>
-            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8">
+            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8 print:break-inside-avoid">
               <p className="text-base text-ink-muted">
                 To take{" "}
                 <span className="font-semibold text-ink tabular-nums">
@@ -938,18 +917,18 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright">
                   <UserRound aria-hidden className="h-5 w-5" />
                 </span>
-                <span className="tabular-nums">{result.headcount}</span>
+                <span className="tabular-nums">{result.headcount.toLocaleString("en-IN")}</span>
                 <span className="text-xl font-semibold text-ink-muted sm:text-2xl">
                   telecaller{result.headcount === 1 ? "" : "s"}
                 </span>
               </p>
               <p className="mt-2 text-base text-ink-muted">
-                At {avgMinutes}-min calls, one agent handles about{" "}
+                At {avgMinutes}-min calls, one person handles about{" "}
                 <span className="font-semibold text-ink tabular-nums">
                   {result.effectiveCallsPerAgentPerDay}
                 </span>{" "}
-                a day — talk-time, not dialling, is the limit once calls run
-                long.
+                a day. Once calls run long, the limit is hours of talking,
+                not how many calls can be started.
               </p>
               {!singleShift && (
                 <p className="mt-2 text-base text-ink-muted">
@@ -981,8 +960,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-8 dark:bg-brand-strong/10">
-              <p className="flex items-center gap-2.5 text-base font-medium text-brand-strong dark:text-brand-bright">
+            <div className="rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-8 dark:bg-brand-strong/10 print:break-inside-avoid">
+              <p className="flex items-center gap-2.5 text-base font-emphasis text-brand-strong dark:text-brand-bright">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-strong text-white">
                   <Bot aria-hidden className="h-5 w-5" />
                 </span>
@@ -992,31 +971,22 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 {formatPaiseINR(result.whybPaise)}
               </p>
               <p className="mt-2 text-base text-ink-muted">
-                Variable and pay-as-you-go at {formatINR(selectedRate)}/min
-                on the {tierLabel(card, voice)} voice
-                {selectedPack
-                  ? `, ${formatINR(selectedPack.amount_inr)} pack`
-                  : ", at the list rate"}{" "}
-                — it rises with your calls and falls to zero on a quiet day. No
-                headcount to carry between the busy months.
+                You pay for minutes used, at {formatINR(selectedRate)}/min
+                on the {tierLabel(card, voice)} voice: it rises with your calls and falls to zero on a quiet day. No
+                salaries to carry between the busy months.
               </p>
-              {cheapest && !selectedPack && (
-                // `-muted`: this panel has its own brand tint, and `--text-faint` is only
-                // held to 4.5:1 against `--surface` and `--app`. Measured 4.47:1 here by
-                // axe in a real Chromium, 9 Sep 2026.
-                <p className="mt-3 text-sm text-ink-muted">
-                  From {formatINR(cardFromRate(card, voice))}/min with the{" "}
-                  {formatINR(cheapest.amount_inr)} pack — pick one under
-                  “Adjust assumptions”, or see the{" "}
-                  <Link
-                    href="/pricing#self-serve"
-                    className="font-medium text-brand-strong underline-offset-4 hover:underline dark:text-brand-bright"
-                  >
-                    full rate card
-                  </Link>
-                  .
-                </p>
-              )}
+              {/* `-muted`: this panel has its own brand tint, and `--text-faint` is only held
+                  to 4.5:1 against `--surface` and `--app`. */}
+              <p className="mt-3 text-sm text-ink-muted">
+                A minute costs this with every pack. See the{" "}
+                <Link
+                  href="/pricing#self-serve"
+                  className="font-emphasis text-brand-strong underline-offset-4 hover:underline dark:text-brand-bright"
+                >
+                  full rate card
+                </Link>
+                .
+              </p>
             </div>
           </>
         )}
@@ -1026,10 +996,10 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             grow a friendlier rule than the other. */}
         <div
           className={
-            "rounded-2xl border p-5 sm:p-6 " +
+            "rounded-2xl border p-5 sm:p-8 print:break-inside-avoid " +
             (cheaper && !close
               ? "border-brand/40 bg-surface"
-              : "border-line bg-surface/60")
+              : "border-line bg-surface")
           }
         >
           {baseline === 0 ? (
@@ -1037,15 +1007,15 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               Set a call volume above to compare the two.
             </p>
           ) : cheaper && !close ? (
-            <p className="flex flex-wrap items-baseline gap-x-2 text-lg text-ink">
+            <p className="flex items-start gap-2.5 text-lg text-ink-muted">
               <TrendingDown
                 aria-hidden
-                className="h-5 w-5 text-brand-strong dark:text-brand-bright"
+                className="mt-1 h-5 w-5 shrink-0 text-brand-strong dark:text-brand-bright"
               />
-              <span className="font-semibold">
-                About {formatPaiseINR(delta)} less a month
-              </span>
-              <span className="text-ink-muted">
+              <span>
+                <span className="font-semibold text-ink">
+                  About {formatPaiseINR(delta)} less a month
+                </span>{" "}
                 {twoStageMode
                   ? "— and your people spend that month closing rather than finding out who is interested."
                   : "with WHYB Voice — and that is only the part a spreadsheet can see."}
@@ -1060,24 +1030,32 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               a month apart).{" "}
               {twoStageMode
                 ? "The difference that matters is below — the same team, spending its hours on people who are actually interested."
-                : "The difference that matters is the row below — the things a headcount cannot do at any price."}
+                : "The difference that matters is not in the price: WHYB Voice answers at any hour and takes several callers at once."}
             </p>
           ) : twoStageMode ? (
             <p className="text-base text-ink-muted">
-              On these assumptions the two-stage funnel costs{" "}
+              On these numbers a first call to everyone costs{" "}
               <span className="font-semibold text-ink">
                 {formatPaiseINR(-delta)}
               </span>{" "}
-              more a month, not less — at this share of qualified leads there is
+              more a month, not less — at this share of interested leads there is
               little for a first call to filter out, so it is mostly an extra
               call on top. Said plainly rather than hidden: if that is really
               your list, your team should keep calling it.
             </p>
           ) : (
             <p className="text-base text-ink-muted">
-              At this volume a small team can match the running cost. What it
-              cannot match is the row below — so the comparison is honestly
-              about capability here, not price.
+              {delta === 0 ? (
+                "At this volume the two cost the same. "
+              ) : (
+                <>
+                  At this volume hiring costs{" "}
+                  <span className="font-semibold text-ink">{formatPaiseINR(-delta)}</span> less a
+                  month.{" "}
+                </>
+              )}
+              What a small team cannot do is answer at any hour or take several callers at
+              once — so the case for WHYB Voice here is what it can do, not the price.
             </p>
           )}
 
@@ -1086,10 +1064,10 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               buyer's own inputs — no borrowed conversion statistic, because none of the
               ones in circulation could be verified to a primary source. */}
           {twoStageMode && baseline > 0 && twoStage.triagedAwayPerMonth > 0 && (
-            <p className="mt-4 flex flex-wrap items-baseline gap-x-2 border-t border-line pt-4 text-base text-ink-muted">
+            <p className="mt-4 flex items-start gap-2.5 border-t border-line pt-4 text-base text-ink-muted">
               <Handshake
                 aria-hidden
-                className="h-5 w-5 text-brand-strong dark:text-brand-bright"
+                className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong dark:text-brand-bright"
               />
               <span>
                 <span className="font-semibold text-ink tabular-nums">
@@ -1112,11 +1090,11 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
           {longCall && (
             <p className="mt-4 border-t border-line pt-4 text-base text-ink-muted">
               A {avgMinutes}-minute call is a{" "}
-              <span className="font-medium text-ink">sales conversation</span>,
+              <span className="font-emphasis text-ink">sales conversation</span>,
               not an enquiry being written down — and the answer to an expensive
               conversation is not a cheaper one, it is having fewer of them with
               the wrong people. Switch the choice above to{" "}
-              <span className="font-medium text-ink">
+              <span className="font-emphasis text-ink">
                 WHYB Voice calls first, your team closes
               </span>{" "}
               to compare that instead.
@@ -1133,60 +1111,27 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             !(cheaper && !close) && (
               <p className="mt-4 border-t border-line pt-4 text-base text-ink-muted">
                 This is a{" "}
-                <span className="font-medium text-ink">business-hours</span>{" "}
+                <span className="font-emphasis text-ink">business-hours</span>{" "}
                 comparison — one human shift. If your line should be answered
-                into the evening or overnight, set the hours above: a human team
-                is paid per shift, so the cost climbs, while WHYB Voice answers
-                around the clock at the same rate.
+                into the evening or overnight, set the hours under &ldquo;Adjust
+                assumptions&rdquo;: a human team is paid per shift, so the cost
+                climbs, while WHYB Voice answers around the clock at the same rate.
               </p>
             )}
 
           {leadOpen && result.pipelineValuePaise !== null && (
-            <p className="mt-4 border-t border-line pt-4 text-sm text-ink-faint">
-              For context, at your conversion assumptions these calls carry
+            <p className="mt-4 border-t border-line pt-4 text-base text-ink-muted">
+              For context, at the figures you set these calls carry
               about{" "}
               <span className="font-semibold text-ink">
                 {formatPaiseINR(result.pipelineValuePaise)}
               </span>{" "}
-              of converted-lead value a month. A line that answers at any hour
+              a month in customers you could win. A line that answers at any hour
               and takes several callers at once is how more of that value is reached —
               it is not credited to either option above.
             </p>
           )}
         </div>
-      </div>
-
-      {/* --- Advanced: missed-lead value ---------------------------------------- */}
-      <div className="lg:col-span-2">
-        <label className="inline-flex cursor-pointer items-center gap-2.5 text-base font-medium text-ink">
-          <input
-            type="checkbox"
-            checked={leadOpen}
-            onChange={(e) => setLeadOpen(e.target.checked)}
-            className="h-4 w-4 rounded border-line text-brand-strong dark:text-brand-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
-          />
-          Also weigh the value of the leads at stake (optional)
-        </label>
-        {leadOpen && (
-          <div className="mt-5 grid gap-8 rounded-2xl border border-line bg-surface p-6 sm:grid-cols-2 sm:p-8">
-            <Control
-              label="Value of a converted lead"
-              bounds={LEAD_VALUE.convertedLeadInr}
-              value={convertedLeadInr}
-              onChange={setLeadInr}
-              unit="₹"
-              hint="What one won customer is worth to you, on average."
-            />
-            <Control
-              label="Conversion rate"
-              bounds={LEAD_VALUE.conversionPct}
-              value={conversionPct}
-              onChange={setConversion}
-              unit="%"
-              hint="Share of answered calls that become a customer."
-            />
-          </div>
-        )}
       </div>
 
       {/* --- Assumptions disclosure --------------------------------------------- */}
@@ -1195,17 +1140,12 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             script at all, and closed by default so it never renders as a wall of text.
             The summary carries an <h3> and the body a <p>, the shape the landing tests
             require of every disclosure on the page. */}
-        <details className="group rounded-2xl border border-line bg-surface/60 p-5 sm:p-6">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-4 focus-visible:ring-offset-surface">
-            <h3 className="text-[15px] font-semibold text-ink">
+        <details className="group/fold rounded-2xl border border-line bg-surface p-5 sm:p-8">
+          <summary className={`${FOLD_SUMMARY} flex w-full justify-between`}>
+            <h3 className="text-base font-semibold text-ink sm:text-lg">
               How we calculate this, and where the numbers come from
             </h3>
-            <span
-              aria-hidden
-              className="text-sm font-medium text-ink-faint transition-transform duration-(--duration-base) ease-out group-open:rotate-180"
-            >
-              ▾
-            </span>
+            <ChevronDown aria-hidden className={`${FOLD_MARK} text-ink-muted`} />
           </summary>
           <div className="mt-5 space-y-3.5 text-base text-ink-muted">
             <p>
@@ -1213,57 +1153,40 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               <span className="font-semibold text-ink">
                 illustrative and fully adjustable
               </span>{" "}
-              — the defaults are relayed industry benchmarks for the telecalling
-              role, not measurements we have taken or promises we make. Move any
+              — the starting figures are general industry figures for the
+              telecalling job, not measurements we have taken or promises we make. Move any
               slider to your own numbers and everything recalculates.
             </p>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                <span className="font-medium text-ink">WHYB Voice</span> = calls a
+                <span className="font-emphasis text-ink">WHYB Voice</span> = calls a
                 day × average length × {formatINR(selectedRate)}/min ×
                 working days.{" "}
                 {/* The bullet leads with the voice this opened on, then the other with why
-                    it is not selectable. Leading with `card.list_rate_inr_per_min` (the
-                    Clear column) would explain the sum above with a rate the sum did not
-                    use, since the arithmetic runs at whatever voice is selected. */}
-                {formatINR(rateFor(card, openedVoice, LIST_RATE).rate)}/min is
-                our published list rate on the{" "}
-                {tierLabel(card, openedVoice)} voice, read from our own rate card
-                when this page loaded
-                {/* The pack clause is CONDITIONAL for the same reason the voice captions'
-                    is: on a flat column "a prepaid pack brings it down to ₹4.00/min"
-                    quotes the list rate straight back as a discount. */}
-                {ladderFalls(card, openedVoice) && (
-                  <>
-                    ; a prepaid pack brings it down to{" "}
-                    {formatINR(cardFromRate(card, openedVoice))}/min
-                  </>
-                )}
-                . The {tierLabel(card, otherVoice)} voice is{" "}
-                {formatINR(rateFor(card, otherVoice, LIST_RATE).rate)}/min on the same card
+                    it is not selectable: leading with a rate the sum above did not use would
+                    explain it wrongly. */}
+                {formatINR(minuteRate(card, openedVoice))}/min is what a minute on the{" "}
+                {tierLabel(card, openedVoice)} voice costs with every pack, read from our own
+                rate card when this page loaded. The {tierLabel(card, otherVoice)} voice is{" "}
+                {formatINR(minuteRate(card, otherVoice))}/min on the same card and{" "}
                 {voiceNotOffered(card) === otherVoice ? (
                   <>
-                    {" "}and cannot be chosen at the moment, for the reason printed
-                    beside it above — which is why the comparison opens on the{" "}
-                    {tierLabel(card, openedVoice)} voice, and at the list rate rather
-                    than at the cheapest pack, on purpose.
+                    cannot be chosen at the moment, for the reason printed beside it above,
+                    which is why the comparison opens on the {tierLabel(card, openedVoice)}{" "}
+                    voice.
                   </>
                 ) : (
-                  <>
-                    {" "}and can be picked above. The comparison opens on the{" "}
-                    {tierLabel(card, openedVoice)} voice, and at the list rate rather
-                    than at the cheapest pack, on purpose.
-                  </>
+                  "can be picked above."
                 )}
               </li>
               <li>
-                <span className="font-medium text-ink">Telecallers needed</span>{" "}
-                = calls a day ÷ calls one agent handles a day, rounded up. The
-                ~100/day default assumes 80–120 dials on a 5.5–6.5 hour
+                <span className="font-emphasis text-ink">Telecallers needed</span>{" "}
+                = calls a day ÷ calls one person handles a day, rounded up. The
+                ~100/day default assumes 80–120 calls started in a 5.5–6.5 hour
                 productive shift.
               </li>
               <li>
-                <span className="font-medium text-ink">Hours covered</span>: a
+                <span className="font-emphasis text-ink">Hours covered</span>: a
                 person works one ~9-hour shift, so answering into the evening
                 (≈15h) or around the clock (24h) means staffing two or three
                 shifts — and every staffed shift needs at least one person on
@@ -1274,24 +1197,24 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 its figure.
               </li>
               <li>
-                <span className="font-medium text-ink">
+                <span className="font-emphasis text-ink">
                   WHYB Voice calls first, your team closes
                 </span>
                 : the other comparison. One side is your people working the
                 whole list, every lead at the full conversation length. The
                 other is WHYB Voice holding a short first call with everyone, and
                 your people holding the full conversation only with the share
-                that came back interested — so headcount follows the qualified
-                list, not the raw one. The two figures you set for it — how much
+                that came back interested — so how many people you need follows the interested
+                leads, not the whole list. The two figures you set for it — how much
                 of your list is worth a real conversation, and how long the
-                first call runs — are assumptions about YOUR list, not
+                first call runs — are assumptions about your list, not
                 benchmarks. Nobody can tell you those from outside, which is
-                exactly why they are sliders. Set the qualified share to
+                exactly why they are sliders. Set that share to
                 everyone and the arithmetic turns against us; the verdict says
                 so.
               </li>
               <li>
-                <span className="font-medium text-ink">Loaded vs. base</span>:
+                <span className="font-emphasis text-ink">Loaded vs. base</span>:
                 the advertised base (~₹21,240) is what an ad shows; the loaded
                 figure (~₹32,000 default) adds PF/ESI, on-target incentives
                 (often 30–80% of base), a share of a supervisor,
@@ -1299,7 +1222,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 the base hides the real cost.
               </li>
               <li>
-                <span className="font-medium text-ink">
+                <span className="font-emphasis text-ink">
                   What this deliberately leaves out
                 </span>
                 : turnover and the cost of replacing someone. Both are real, and

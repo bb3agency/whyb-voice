@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import PricingPage from "@/app/pricing/page";
 import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
 import type { PublicRateCard } from "@/lib/api/rateCard";
+import { WorkedMonthBand } from "@/components/marketing/estate/blocks";
 import { workedMonthLines } from "@/lib/workedMonth";
 
 import { RATE_CARD } from "./fixtures/rateCard";
@@ -11,7 +12,7 @@ import { stubApi } from "./harness";
 
 /**
  * The all-in worked month (W9.1): every rupee in it is a string the server priced, shown to
- * the paisa, and a month without an attested number price never claims "nothing added".
+ * the paisa where there are paise, and a month without an attested number price never claims "nothing added".
  *
  * The figures below are deliberately not the real card's: a page that typed the real
  * month into its copy would still fail, because these strings are the only ones on screen.
@@ -42,19 +43,19 @@ describe("the worked month", () => {
     const lines = workedMonthLines(month, month.voices[0], LABELS);
     expect(lines.headline).toBe("A month of 3,000 minutes on Clear: ₹12,321.45, nothing added");
     expect(lines.breakdown).toBe(
-      "₹12,000.00 of talk time at ₹4.00 a minute, one phone number at ₹321.45. That is ₹4.11 a minute with everything in it.",
+      "₹12,000 of talk time at ₹4 a minute, one phone number at ₹321.45. That is ₹4.11 a minute with everything in it.",
     );
   });
 
   it("names the platform fee when one is charged", () => {
     const month = { ...ALL_IN.worked_month!, platform_fee_inr_per_month: "999.00" };
-    expect(workedMonthLines(month, month.voices[0], LABELS).breakdown).toContain("and the ₹999.00 monthly platform fee");
+    expect(workedMonthLines(month, month.voices[0], LABELS).breakdown).toContain("and the ₹999 monthly platform fee");
   });
 
   it("never says 'nothing added' while the number price is unknown", () => {
     const month = RATE_CARD.worked_month;
     const lines = workedMonthLines(month, month.voices[0], LABELS);
-    expect(lines.headline).toBe("A month of 3,000 minutes on Studio: ₹17,400.00 of talk time");
+    expect(lines.headline).toBe("A month of 3,000 minutes on Studio: ₹17,400 of talk time");
     expect(lines.headline).not.toMatch(/nothing added/);
     expect(lines.breakdown).toBe(
       "That is ₹5.80 a minute. Your phone number's monthly fee is added to it, and shown before you buy the number.",
@@ -71,8 +72,16 @@ describe("the worked month", () => {
     expect(text).toContain(ALL_IN.worked_month!.registered_buyer_note);
     expect(text).toMatch(/an example, not a quote/i);
     // No figure in the section the server did not send.
-    const sent = ["₹12,321.45", "₹12,000.00", "₹4.00", "₹4.11", "₹321.45", "₹17,721.45", "₹17,400.00", "₹5.80", "₹5.91"];
+    const sent = ["₹12,321.45", "₹12,000", "₹4", "₹4.11", "₹321.45", "₹17,721.45", "₹17,400", "₹5.80", "₹5.91"];
     for (const figure of text.match(/₹[\d,]+(\.\d+)?/g) ?? []) expect(sent).toContain(figure);
+  });
+
+  it("names no pack beside the price, and promises everything only when the number's price is in it", () => {
+    const { container, rerender } = render(<WorkedMonthBand card={ALL_IN} />);
+    expect(screen.getByRole("heading", { name: "One month, everything in it" })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/pack/i);
+    rerender(<WorkedMonthBand card={RATE_CARD} />);
+    expect(screen.getByRole("heading", { name: "One month of talk time" })).toBeTruthy();
   });
 
   it("is absent from /pricing when the card carries none", async () => {

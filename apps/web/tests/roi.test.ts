@@ -10,8 +10,7 @@ import {
   type TwoStageInputs,
 } from "@/lib/roi";
 import {
-  cardFromRate,
-  cheapestPack,
+  minuteRate,
   packMinutes,
   packRate,
   ratePaisePerMin,
@@ -19,6 +18,7 @@ import {
   VOICE_TIERS,
 } from "@/lib/api/rateCard";
 
+import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
 import { RATE_CARD } from "./fixtures/rateCard";
 
 /**
@@ -422,13 +422,8 @@ describe("formatPaiseINR — Indian grouping, digit-only", () => {
  *
  * They live in `lib/api/rateCard.ts` and are scored here because this file is where the
  * WHYB Voice side of the comparison is held honest: the model above proves the arithmetic,
- * and these prove that the number handed to it is the rate for the voice the buyer chose,
- * on the pack they chose — never a constant, and never the other voice's column.
- *
- * ⚠ The regression is a REAL one, not a hypothetical. Until D-547 a pack had one rate and
- * `cheapestPack` matched on `effective_rate_inr_per_min`; that field survives on the wire
- * for one release holding the CHEAPER voice's figure (plan §10), so the old form would have
- * gone on answering — with the wrong pack, silently, for the dearer voice.
+ * and these prove that the number handed to it is the rate for the voice the buyer chose —
+ * never a constant, and never the other voice's column.
  */
 describe("the rate card's per-voice rates", () => {
   it("reads each voice's own column, per pack", () => {
@@ -444,63 +439,18 @@ describe("the rate card's per-voice rates", () => {
     }
   });
 
-  it("finds the cheapest pack SEPARATELY for each voice", () => {
-    // A card whose two columns bottom out on DIFFERENT rungs — the shape a single-rate
-    // lookup answers wrongly and cannot report.
-    //
-    // ⚠ **THE PUBLISHED CARD IS NOW THAT SHAPE BY ITSELF, AND THE OLD FIXTURE WAS
-    // INCOHERENT.** This built a card by overriding `max`'s Studio rate to ₹6.50 while
-    // leaving `from_studio_inr_per_min` typed at "6.2500" — a figure no pack carried
-    // once the founder's 14 Sep card moved the column, so `cheapestPack` fell through to
-    // its last-pack fallback and the test asserted the fallback. The "from" figures are
-    // DERIVED from the rows here, which is what the server does
-    // (`payment_routes.rate_card_out`), so the fixture cannot come apart again.
-    const packs = RATE_CARD.packs.map((pack) =>
-      pack.pack_id === "max" ? { ...pack, studio_inr_per_min: "6.5000" } : pack,
-    );
-    const lowest = (voice: "clear" | "studio"): string =>
-      packs
-        .map((pack) => packRate(pack, voice))
-        .reduce((a, b) => (ratePaisePerMin(a) <= ratePaisePerMin(b) ? a : b));
-    const card = {
-      ...RATE_CARD,
-      packs,
-      from_clear_inr_per_min: lowest("clear"),
-      from_studio_inr_per_min: lowest("studio"),
-    };
-    // Clear is FLAT at ₹4.00 on every rung since 14 Sep 2026, so the FIRST rung already
-    // delivers the floor rate — `cheapestPack` returns it, and "from ₹4.00 with the ₹2,000
-    // pack" is the true and rather better sentence the pages now print. Studio still falls,
-    // and with `max` nudged above `pro` it bottoms out on a different rung, which is the
-    // case this test exists for.
-    expect(cheapestPack(card, "clear")?.pack_id).toBe("starter");
-    expect(cheapestPack(card, "studio")?.pack_id).toBe("pro");
-    expect(cheapestPack(card, "clear")?.pack_id).not.toBe(
-      cheapestPack(card, "studio")?.pack_id,
-    );
-    expect(cardFromRate(card, "clear")).toBe("4.0000");
-    expect(cardFromRate(card, "studio")).toBe("5.8000");
+  it("prices a minute per voice, the same with every pack", () => {
+    for (const voice of VOICE_TIERS)
+      for (const pack of ONE_PRICE_CARD.packs) expect(minuteRate(ONE_PRICE_CARD, voice)).toBe(packRate(pack, voice));
   });
 
-  it("prices the comparison at the chosen voice's rate on the chosen pack", () => {
-    // 200 × 26 × 2 min = 10,400 min. On the ₹15,000 pack that is ₹4.00/min on one voice and
-    // ₹6.10 on the other — the whole reason the calculator had to start asking which. The
-    // two totals are DERIVED from the fixture's own rates: the property is that the chosen
-    // voice's column prices the comparison, and the rates are the founder's to move (they
-    // were ₹4.70 and ₹6.50 until 14 Sep 2026).
-    const plus = RATE_CARD.packs.find((pack) => pack.pack_id === "plus")!;
+  it("prices the comparison at the chosen voice's rate", () => {
+    // 200 × 26 × 2 min = 10,400 min, at each voice's own price.
     const minutes = 10_400;
-    const clear = computeRoi({
-      ...BASE,
-      whybPaisePerMin: ratePaisePerMin(packRate(plus, "clear")),
-    });
-    const studio = computeRoi({
-      ...BASE,
-      whybPaisePerMin: ratePaisePerMin(packRate(plus, "studio")),
-    });
-    expect(clear.whybPaise).toBe(minutes * ratePaisePerMin(packRate(plus, "clear")));
-    expect(studio.whybPaise).toBe(minutes * ratePaisePerMin(packRate(plus, "studio")));
-    expect(studio.whybPaise).toBeGreaterThan(clear.whybPaise);
+    const at = (voice: "clear" | "studio") =>
+      computeRoi({ ...BASE, whybPaisePerMin: ratePaisePerMin(minuteRate(ONE_PRICE_CARD, voice)) }).whybPaise;
+    expect(at("clear")).toBe(minutes * 525);
+    expect(at("studio")).toBe(minutes * 700);
   });
 
   it("passes the tier NAMES through from the card rather than holding any", () => {

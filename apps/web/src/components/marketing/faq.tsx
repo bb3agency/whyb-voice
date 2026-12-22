@@ -46,6 +46,7 @@
 import { ChevronDown } from "lucide-react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import { FOLD_MARK } from "./fold";
 import { useMotion } from "./motion";
 
 /** One question and the answer the product can stand behind. */
@@ -65,14 +66,8 @@ const QUESTIONS: { q: string; a: string }[] = [
      * platform fee that is the same for every client. Worded without "fee" because
      * this block renders on the homepage (see below).
      *
-     * NO FIGURE AND NO LADDER-SHAPE CLAIM HERE, and there cannot be either: this is a
-     * `"use client"` component holding no card, so a typed rate is the drift
-     * `lib/api/rateCard.ts` exists to prevent, and "the rate comes down the more you buy"
-     * is false of a card that prices a voice flat, which `card_refusals` permits. Every
-     * other surface asks
-     * `rateCard.ladderFalls` first; this one cannot, so it may only write what is true of
-     * every card. If it ever needs a shape claim it needs the card, and then it is not this
-     * file.
+     * NO FIGURE HERE: this is a `"use client"` component holding no card, so a typed rate is
+     * the drift `lib/api/rateCard.ts` exists to prevent.
      *
      * The link is worded without "per minute" or "pricing" because this block renders on
      * the HOMEPAGE, where `tests/publicLanding.test.tsx` bans a price, a fee and the
@@ -80,7 +75,7 @@ const QUESTIONS: { q: string; a: string }[] = [
      */
     a:
       "One answer for everyone. You buy prepaid calling credit at a published " +
-      "rate for each of the two voices, and the whole ladder is on our price list, so " +
+      "rate for each of the two voices, and the full list is on our price page, so " +
       "you can see what a minute costs before you talk to anybody. Nothing is charged " +
       "to set you up, and if a monthly platform charge applies it is the same for every " +
       "client, it is on the price list, and it is paid separately from your credit. A " +
@@ -139,14 +134,15 @@ const QUESTIONS: { q: string; a: string }[] = [
     // agent's own sweep of its work).
     a:
       "Yes, three ways: download them as a spreadsheet, push each one to your own CRM " +
-      "over a signed webhook, or — once your Google account is connected — send them " +
-      "into a Google Sheet. Every delivery is logged and failures are retried.",
+      "over a signed link that proves it came from us, or — once your Google account is " +
+      "connected — send them into a Google Sheet. Every delivery is logged and failures are " +
+      "tried again.",
   },
   {
     q: "What happens when someone says stop calling me?",
     a:
       "They go on your do-not-call list during that call, and the list is checked before " +
-      "every dispatch after it. You can add numbers to it yourself and take those ones " +
+      "every call after it. You can add numbers to it yourself and take those ones " +
       "back off — but an entry that records a caller's own request is not removable by " +
       "anyone, because it was not our decision or yours to begin with.",
   },
@@ -174,8 +170,8 @@ const QUESTIONS: { q: string; a: string }[] = [
   {
     q: "Can we stop it once it is running?",
     a:
-      "Pause a campaign from your dashboard and it stops starting calls at the next " +
-      "tick. A repeat you scheduled can be stopped the same way, before its next run.",
+      "Pause a campaign from your dashboard and it starts no more calls within moments. " +
+      "A repeat you scheduled can be stopped the same way, before its next run.",
   },
 ];
 
@@ -198,13 +194,10 @@ export function Faq() {
   return (
     <div className="mt-8 divide-y divide-line border-y border-line">
       {QUESTIONS.map(({ q, a }) => (
-        <details key={q} className="group" onToggle={handleToggle}>
+        <details key={q} className="group/fold" onToggle={handleToggle}>
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-4 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong [&::-webkit-details-marker]:hidden">
-            <h3 className="text-lg font-medium text-inherit sm:text-xl">{q}</h3>
-            <ChevronDown
-              aria-hidden
-              className="h-4 w-4 shrink-0 text-ink-faint transition-transform duration-(--duration-base) ease-out group-open:rotate-180 motion-reduce:transition-none"
-            />
+            <h3 className="text-lg font-emphasis text-inherit sm:text-xl">{q}</h3>
+            <ChevronDown aria-hidden className={`${FOLD_MARK} text-ink-faint`} />
           </summary>
           <p className="max-w-3xl pb-6 text-base text-pretty text-ink-muted sm:text-lg">
             {a}

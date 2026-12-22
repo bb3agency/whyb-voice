@@ -1,14 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ArrowRight } from "lucide-react";
-
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { CARD_LINK, INLINE_LINK, NUDGE_ARROW } from "@/components/marketing/pageShell";
+import { CARD_LINK, CardLinkTitle, INLINE_LINK } from "@/components/marketing/pageShell";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
 import { lookup } from "@/lib/lookup";
 import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
-import { WORKED_MONTH_CAVEAT, workedMonthRows } from "@/lib/workedMonth";
+import { WORKED_MONTH_CAVEAT, workedMonthRows, workedMonthTitle } from "@/lib/workedMonth";
 
 /**
  * The blocks the content pages, the compare pages and the sales sheet share (W11.2, W11.3,
@@ -18,18 +16,30 @@ import { WORKED_MONTH_CAVEAT, workedMonthRows } from "@/lib/workedMonth";
  */
 
 /** A month priced from the live card, or a pointer to `/pricing` when the card is unavailable. */
-export function WorkedMonthBand({ card, id = "worked-month" }: { card: PublicRateCard | null; id?: string }) {
+export function WorkedMonthBand({
+  card,
+  id = "worked-month",
+  tone = "raised",
+}: {
+  card: PublicRateCard | null;
+  id?: string;
+  tone?: "app" | "raised";
+}) {
   const month = card?.worked_month ?? null;
+  const rows =
+    card !== null && month
+      ? workedMonthRows(month, headlineVoice(card), {
+          clear: tierLabel(card, "clear"),
+          studio: tierLabel(card, "studio"),
+        })
+      : [];
   return (
-    <Chapter tone="raised">
-      <Band id={id} eyebrow="What a month costs" title="One month, everything in it">
-        {card !== null && month ? (
+    <Chapter tone={tone}>
+      <Band id={id} eyebrow="What a month costs" title={workedMonthTitle(month)}>
+        {rows.length > 0 ? (
           <>
-            <dl className={`${HOME.contentGap} grid max-w-5xl grid-cols-1 ${HOME.itemGap} lg:grid-cols-2`}>
-              {workedMonthRows(month, headlineVoice(card), {
-                clear: tierLabel(card, "clear"),
-                studio: tierLabel(card, "studio"),
-              }).map((row) => (
+            <dl className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} ${rows.length > 1 ? "max-w-5xl lg:grid-cols-2" : "max-w-3xl"}`}>
+              {rows.map((row) => (
                 <div key={row.voice} className={HOME.panel}>
                   <dt className={`${HOME.itemTitle} font-semibold text-pretty text-ink tabular-nums`}>
                     {row.headline}
@@ -92,7 +102,7 @@ export function DialRulesBand({ id = "rules", tone = "app" }: { id?: string; ton
                   {source ? (
                     <>
                       {" "}
-                      <Link href={source.href} className={INLINE_LINK}>
+                      <Link href={source.href} className={`${INLINE_LINK} whitespace-nowrap`}>
                         {source.label}, in full
                       </Link>
                     </>
@@ -120,7 +130,7 @@ export function TeluguBand({ id, copy }: { id: string; copy: TeluguCopy | null }
   if (copy === null) return null;
   return (
     <Chapter tone="brand">
-      <section id={id} lang="te" className="scroll-mt-20">
+      <section id={id} lang="te" className="scroll-mt-28">
         <h2 className="max-w-4xl text-[1.875rem] leading-[1.25] font-semibold text-balance text-ink sm:text-[2.5rem]">
           {copy.heading}
         </h2>
@@ -138,21 +148,20 @@ export function TeluguBand({ id, copy }: { id: string; copy: TeluguCopy | null }
 export function NextReads({
   id = "read-next",
   links,
+  tone = "app",
 }: {
   id?: string;
+  tone?: "app" | "raised";
   links: readonly { href: string; title: string; body: string }[];
 }) {
   return (
-    <Chapter tone="app">
+    <Chapter tone={tone} className="print:hidden">
       <Band id={id} eyebrow="Read next" title="Where to go from here">
-        <ul className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2`}>
+        <ul className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2`}>
           {links.map((link) => (
-            <li key={link.href}>
+            <li key={link.href} className="sm:last:odd:col-span-full">
               <Link href={link.href} className={CARD_LINK}>
-                <span className="flex items-start justify-between gap-2 text-lg font-semibold text-ink">
-                  {link.title}
-                  <ArrowRight aria-hidden className={`${NUDGE_ARROW} mt-1.5 text-ink-faint`} />
-                </span>
+                <CardLinkTitle>{link.title}</CardLinkTitle>
                 <span className="mt-1.5 text-base text-pretty text-ink-muted">{link.body}</span>
               </Link>
             </li>

@@ -5,8 +5,6 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 import { fetchPublicRateCard, headlineVoice, tierLabel } from "@/lib/api/rateCard";
 import Link from "next/link";
 
-import { ArrowRight } from "lucide-react";
-
 import { Reveal } from "@/components/marketing/motion";
 import { RoiConsoleMock } from "@/components/marketing/roi/consoleMockups";
 import {
@@ -14,10 +12,12 @@ import {
   Eyebrow,
   INLINE_LINK,
   MarketingPage,
-  PageIntro,
   SECTION,
+  SECTION_LEDE,
+  SECTION_TITLE,
   SHELL,
 } from "@/components/marketing/pageShell";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
 
 /**
@@ -53,23 +53,16 @@ import { RoiCalculator } from "@/components/marketing/roiCalculator";
  *   `docs/POSITIONING-QUALIFICATION-LAYER.md` names each one and why it was refused).
  * - **The benchmarks are ILLUSTRATIVE and adjustable**, and are labelled so in the tool.
  *   They are relayed industry figures for the telecalling role, not measurements we took.
- * - **The one real price is ours**, and it is now a CARD rather than a number: the
- *   six-rung prepaid catalogue with a ₹/min for each of the two voices
- *   (`apps/api/billing/credit_packs.py::PACK_CATALOGUE`, D-547), fetched here at request
- *   time and used as the WHYB Voice side of the comparison. `self_serve_inr_per_min` no
- *   longer prices it. It is published because it is real, and it is a self-serve rate
- *   rather than a quote —
- *   `/pricing` explains why the managed number is a conversation.
+ * - **The one real price is ours**: what a minute costs on each of the two voices, fetched
+ *   from the rate card at request time and used as the WHYB Voice side of the comparison.
  *
  * ## The page around the calculator
  *
- * The calculator is not edited here (the homepage renders the same component). This page
- * adds the frame around it: the intro names the three inputs and the two monthly totals by
- * the calculator's own labels, so a reader knows what they will type and what comes back
- * before they scroll (inputs a buyer can answer in seconds, results that can be traced);
- * and a console mockup after it shows where those minutes and leads live once the product
- * runs. The mockup draws no rupee amount — the calculator's figures are the only priced
- * ones here.
+ * The calculator is not edited here (the homepage renders the same component). The lede
+ * names what a reader types and what comes back, in words rather than in boxes that look
+ * like fields; and a console mockup after it shows where those minutes and leads live once
+ * the product runs. The mockup draws no rupee amount — the calculator's figures are the
+ * only priced ones here.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/roi",
@@ -96,23 +89,12 @@ const AGAINST: readonly { term: string; detail: string }[] = [
       "comparison that is like-for-like.",
   },
   {
-    term: "When the two-stage funnel costs more",
+    term: "When screening first costs more",
     detail:
-      "Set the qualified share to everyone and a first call has nothing to filter out. " +
-      "The tool prints that it costs MORE a month, not less.",
+      "Set the share worth a salesperson’s time to everyone and a first call has nobody to " +
+      "filter out. The tool says that it costs more a month, not less.",
   },
 ];
-
-/** The calculator's three primary inputs and its two monthly totals, by its own labels. */
-const INPUTS: readonly string[] = [
-  "Calls a day",
-  "Average call length",
-  "What one telecaller costs you a month",
-];
-const OUTPUTS: readonly string[] = ["Telecallers, a month", "WHYB Voice, a month"];
-
-const H2 =
-  "mt-4 max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl";
 
 export default async function RoiPage() {
   // Same fetch as the homepage and for the same reason (D-545). Deliberately NOT hoisted
@@ -124,70 +106,35 @@ export default async function RoiPage() {
 
   return (
     <MarketingPage>
-      <PageIntro
-        eyebrow="ROI"
+      <PageHero
+        label="ROI"
         title="Do the maths against hiring, with your own numbers"
-        lede="Three numbers you already know, and every other assumption open to inspection."
-      >
-        {/* What goes in and what comes out, before the reader meets a slider. */}
-        <div className="mt-8 grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-4">
-          <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-            <span className="text-xs font-medium text-ink-muted">You type</span>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {INPUTS.map((input) => (
-                <li
-                  key={input}
-                  className="rounded-md bg-app px-2.5 py-1 text-sm font-medium text-ink ring-1 ring-line"
-                >
-                  {input}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <ArrowRight
-            aria-hidden
-            className="mx-auto h-5 w-5 rotate-90 text-brand-strong sm:rotate-0"
-          />
-          <div className="rounded-xl border border-brand/40 bg-brand-soft/50 p-4 sm:p-5">
-            <span className="text-xs font-medium text-brand-strong">You get, side by side</span>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {OUTPUTS.map((output) => (
-                <li
-                  key={output}
-                  className="rounded-md bg-surface px-2.5 py-1 text-sm font-semibold text-ink ring-1 ring-brand/30"
-                >
-                  {output}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </PageIntro>
+        lede="Type your calls a day, how long a call lasts and what one telecaller costs you. You get a month with telecallers and a month with WHYB Voice, side by side."
+      />
 
       {/* --- The calculator ------------------------------------------------------ */}
-      <section id="calculator" className="scroll-mt-20">
+      <section id="calculator" className="scroll-mt-28">
         <div className={`${SHELL} ${SECTION}`}>
           <Eyebrow>The comparison</Eyebrow>
-          <h2 className={H2}>Put your own volumes in</h2>
-          <p className="mt-4 max-w-2xl text-base text-pretty text-ink-muted">
-            Nothing here is submitted anywhere — the page makes no request and stores
-            nothing. The defaults are relayed industry benchmarks for the role in Andhra
-            Pradesh and Telangana — not measurements we have taken, and not promises — and
-            every one of them is a slider you can move to your own figures.
+          <h2 className={`mt-4 ${SECTION_TITLE}`}>Put your own volumes in</h2>
+          <p className={SECTION_LEDE}>
+            Your numbers stay on this page. The starting figures are general industry
+            figures for the job in Andhra Pradesh and Telangana — not measurements we have
+            taken, and not promises — and you can change every one of them.
           </p>
           <RoiCalculator rateCard={rateCard} />
         </div>
       </section>
 
       {/* --- Where it argues against us ------------------------------------------ */}
-      <section id="against" className="scroll-mt-20 border-t border-line bg-surface/40">
+      <section id="against" className="scroll-mt-28 border-t border-line bg-surface">
         <div className={`${SHELL} ${SECTION}`}>
           <Reveal>
             <Eyebrow>Where it goes against us</Eyebrow>
-            <h2 className={H2}>A calculator that cannot lose is a brochure</h2>
-            <p className="mt-4 max-w-2xl text-base text-pretty text-ink-muted">
-              Three branches in this tool say plainly that we are not the answer, on ordinary
-              inputs.
+            <h2 className={`mt-4 ${SECTION_TITLE}`}>A calculator that cannot lose is a brochure</h2>
+            <p className={SECTION_LEDE}>
+              On ordinary numbers, this tool says plainly that we are not the answer in three
+              cases.
             </p>
           </Reveal>
           {/* One surface in three cells, not three cards (UX-DOCTRINE §1). */}
@@ -207,12 +154,12 @@ export default async function RoiPage() {
       </section>
 
       {/* --- What it looks like once it runs ------------------------------------- */}
-      <section id="console" className="scroll-mt-20 border-t border-line">
+      <section id="console" className="scroll-mt-28 border-t border-line">
         <div className={`${SHELL} ${SECTION}`}>
           <Reveal>
             <Eyebrow>Once it is running</Eyebrow>
-            <h2 className={H2}>The minutes on one screen, the leads they produced on the next</h2>
-            <p className="mt-4 max-w-2xl text-base text-pretty text-ink-muted">
+            <h2 className={`mt-4 ${SECTION_TITLE}`}>The minutes on one screen, the leads they produced on the next</h2>
+            <p className={SECTION_LEDE}>
               The calculator works from your estimates. In the console the same month is
               counted as it happens: every billed minute on the Usage tab, and every caller as
               a lead your team can work through.
@@ -225,24 +172,24 @@ export default async function RoiPage() {
       </section>
 
       {/* --- What it cannot price ------------------------------------------------ */}
-      <section className="border-t border-line bg-surface/40">
+      <section className="border-t border-line bg-surface">
         <div className={`${SHELL} ${SECTION}`}>
           <Reveal>
             <Eyebrow>What no calculator can price</Eyebrow>
-            <h2 className={H2}>The rupees are the smaller half of the answer</h2>
+            <h2 className={`mt-4 ${SECTION_TITLE}`}>The rupees are the smaller half of the answer</h2>
           </Reveal>
           <div className="mt-6 grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-10">
             <p className="text-base text-pretty text-ink-muted">
               What this tool cannot put a number on is the call nobody answered, and the
               hours your salespeople spend finding out who was never going to buy —{" "}
               <Link href="/why-whyb-voice" className={INLINE_LINK}>
-                the part a headcount comparison cannot see
+                the part a cost comparison cannot see
               </Link>
               .
             </p>
             <p className="text-base text-pretty text-ink-muted">
-              The figure this tool uses for WHYB Voice is our published list rate, the same for
-              every client — see{" "}
+              The figure this tool uses for WHYB Voice is our published price of a
+              minute, the same for every client and with every pack: see{" "}
               <Link href="/pricing" className={INLINE_LINK}>
                 the pricing page
               </Link>
@@ -252,7 +199,10 @@ export default async function RoiPage() {
         </div>
       </section>
 
-      <ClosingCta line="Worth a conversation?" />
+      <ClosingCta
+        line="Do the numbers work for you?"
+        body="Get an account and check them against your own calls, or write to us with what you typed and we go through it with you."
+      />
     </MarketingPage>
   );
 }

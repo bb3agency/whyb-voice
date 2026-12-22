@@ -12,8 +12,9 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 
-import { headlineVoice, packRate, VOICE_TIERS } from "@/lib/api/rateCard";
+import { headlineVoice, minuteRate, packMinutes, tierLabel, VOICE_TIERS } from "@/lib/api/rateCard";
 
+import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { noReply, stubApi } from "./harness";
 
@@ -89,7 +90,7 @@ const PAGES: readonly {
   },
   {
     name: "/resources",
-    element: () => <ResourcesPage />,
+    element: () => ResourcesPage(),
     minChars: 4700 /* renders 6294 */,
   },
 ];
@@ -231,32 +232,24 @@ describe("the pricing page", () => {
     const { container } = render(await PricingPage());
     const text = bodyText(container);
 
-    // BOTH RATES OF EVERY PACK, and both "from" figures (D-547). The set used to hold one
-    // rate per pack, which was not a weaker rule so much as a rule about a card that no
-    // longer exists: the dearer voice's column would have been un-covered, and a hand-typed
-    // premium rate — the exact figure a buyer would be angriest about — would have sailed
-    // through. `packRate` is the page's own accessor, so the test cannot disagree with the
-    // page about which field is which voice.
+    // `minuteRate` is the page's own accessor, so the test cannot disagree with the page
+    // about which field is which voice.
     const fromCard = new Set(
       [
-        RATE_CARD.list_rate_inr_per_min,
-        RATE_CARD.from_clear_inr_per_min,
-        RATE_CARD.from_studio_inr_per_min,
-        ...RATE_CARD.packs.flatMap((pack) =>
-          VOICE_TIERS.map((voice) => packRate(pack, voice)),
-        ),
+        ...VOICE_TIERS.map((voice) => minuteRate(RATE_CARD, voice)),
       ]
         .map((rate) => formatRateForTest(rate))
         .concat(
           RATE_CARD.packs.map((pack) => formatAmountForTest(pack.amount_inr)),
         )
-        // The worked month's figures, as the server priced them (shown to the paisa; the
-        // scan below keeps one decimal of what it matches).
+        // The worked month's figures, as the server priced them (whole rupees without
+        // paise; the scan below keeps one decimal of what it matches).
         .concat(
           RATE_CARD.worked_month.voices.flatMap((row) =>
             [row.inr_per_min, row.talk_inr].map((value) => {
               const [whole, fraction = ""] = value.split(".");
-              return `₹${Number(whole).toLocaleString("en-IN")}.${fraction.slice(0, 1)}`;
+              const paise = Number(fraction) === 0 ? "" : `.${fraction.slice(0, 1)}`;
+              return `₹${Number(whole).toLocaleString("en-IN")}${paise}`;
             }),
           ),
         ),
@@ -289,49 +282,43 @@ describe("the pricing page", () => {
     expect(text).toMatch(/same for every client/i);
   });
 
-  it("prints the self-serve card the API sent, and nothing it did not", async () => {
-    stubApi(RATE_CARD_ROUTES);
+  it("prints each voice's price once, and for every pack its amount and its minutes", async () => {
+    stubApi({ "/v1/public/rate-card": ONE_PRICE_CARD });
     const { container } = render(await PricingPage());
     const selfServe = container.querySelector("#self-serve");
     const text = selfServe?.textContent ?? "";
-    // The two headline figures are the card's own per-voice "from" rates, rounded to one
-    // decimal by the page.
-    expect(text).toContain(
-      formatRateForTest(RATE_CARD.from_clear_inr_per_min),
-    );
-    expect(text).toContain(
-      formatRateForTest(RATE_CARD.from_studio_inr_per_min),
-    );
-    expect(text).toContain(formatRateForTest(RATE_CARD.list_rate_inr_per_min));
-    // Every rung, priced ON BOTH VOICES. A ladder that silently rendered five of six, or a
-    // table that dropped the dearer column, would still pass a "contains ₹4.50" assertion —
-    // which is why this counts the ladder against the fixture and then requires every one
-    // of the twelve rates to be on screen.
-    //
-    // Counted PER LAYOUT AND PER VOICE, because a pack is a COLUMN from `md` up and a row
-    // only on the phone layout (D-559): six column headings in each of the two comparison
-    // tables, six rows in each of the two stacked ones. Counting `tbody tr` against the
-    // pack count is meaningless on a transposed card, and a weaker ">= 6 rows somewhere"
-    // would pass a card that rendered one voice twice.
+    for (const voice of VOICE_TIERS) {
+      const price = `${formatRateForTest(minuteRate(ONE_PRICE_CARD, voice))} a minute`;
+      expect(text.split(price), `${voice} is priced more than once`).toHaveLength(2);
+    }
+    // Counted per layout and per voice: a pack is a COLUMN from `md` up and a row on a phone
+    // (D-559), so a card that rendered one voice twice or dropped a pack cannot pass.
     const columnHeadings = selfServe?.querySelectorAll(
       "[data-rate-layout='columns'] thead th[scope='col']",
     );
-    const stackedRows = selfServe?.querySelectorAll(
-      "[data-rate-layout='rows'] tbody tr",
-    );
-    expect(columnHeadings).toHaveLength(
-      RATE_CARD.packs.length * VOICE_TIERS.length,
-    );
-    expect(stackedRows).toHaveLength(
-      RATE_CARD.packs.length * VOICE_TIERS.length,
-    );
-    for (const pack of RATE_CARD.packs) {
+    const stackedRows = selfServe?.querySelectorAll("[data-rate-layout='rows'] tbody tr");
+    expect(columnHeadings).toHaveLength(ONE_PRICE_CARD.packs.length * VOICE_TIERS.length);
+    expect(stackedRows).toHaveLength(ONE_PRICE_CARD.packs.length * VOICE_TIERS.length);
+    for (const pack of ONE_PRICE_CARD.packs) {
       expect(text).toContain(formatAmountForTest(pack.amount_inr));
       for (const voice of VOICE_TIERS) {
-        expect(text, `${pack.pack_id} has no ${voice} rate`).toContain(
-          formatRateForTest(packRate(pack, voice)),
-        );
+        expect(text).toContain(`${packMinutes(pack, voice).toLocaleString("en-IN")} min`);
       }
+    }
+    // No price sits in a table, where it would read as the price of one pack.
+    for (const table of selfServe?.querySelectorAll("table") ?? []) {
+      expect(table.textContent).not.toMatch(/a minute|per min|rate/i);
+    }
+  });
+
+  it("says nowhere on the priced pages that a bigger pack is cheaper", async () => {
+    stubApi({ "/v1/public/rate-card": ONE_PRICE_CARD });
+    for (const page of [PricingPage, RoiPage, ResourcesPage]) {
+      const { container, unmount } = render(await page());
+      expect(bodyText(container)).not.toMatch(
+        /\bfrom ₹|starts at|down to|comes? down|lowest rate|best rate|best value|save more|cheaper pack|cheapest pack|list rate|volume price|₹[\d,]+ pack/i,
+      );
+      unmount();
     }
   });
 
@@ -359,7 +346,7 @@ describe("the pricing page", () => {
     // match on the page text could never see.
     const positions = [
       ...container.querySelectorAll("#self-serve fieldset label"),
-    ].map((label) => label.textContent);
+    ].map((label) => label.firstElementChild?.textContent);
     expect(positions).toEqual(["Everyday voice", "Concert voice"]);
     const captions = [...container.querySelectorAll("#self-serve caption")].map(
       (caption) => caption.textContent,
@@ -409,56 +396,28 @@ describe("the pricing page", () => {
     expect(text).not.toContain("₹");
   });
 
-  it("quotes each voice's ladder as a band, once, with both ends from the card", async () => {
-    /*
-     * THE PAGE QUOTED THREE DIFFERENT "THE PRICE" IN SIX LINES (audit, 8 Sep 2026): the h1
-     * carried the DEAREST rung, the lede said "from" the cheapest, the h2 said "Start today
-     * from" the cheapest again and the paragraph under it said the dearest — ₹5.00, ₹4.50,
-     * ₹4.50, ₹5.00 in four consecutive elements, none of them the figure somebody's FIRST
-     * purchase is at. Every one of those was provenance-clean, which is exactly why the
-     * `fromCard` assertion above could not see it: the defect is not an invented number, it
-     * is the same true numbers said four ways.
-     *
-     * So this counts. In the PROSE — the page minus the rate table, which is a ladder and is
-     * meant to repeat rungs — each rupee figure may appear ONCE. A band is two figures said
-     * once each; the duplicate this test exists for is a third and fourth sighting.
-     */
-    stubApi(RATE_CARD_ROUTES);
+  it("quotes a price once outside the rate card, in the headline", async () => {
+    // True figures said over and over read as several different prices, so the prose, which is
+    // the page minus the card, may name each rupee figure ONCE.
+    stubApi({ "/v1/public/rate-card": ONE_PRICE_CARD });
     const { container } = render(await PricingPage());
-    // EVERY table, not the first one: the card is four tables now (two layouts x two
-    // voices, D-559), and `replace` with a single string would have left three ladders in
-    // the "prose" and failed on rungs that are meant to repeat.
     let prose = bodyText(container);
-    for (const table of container.querySelectorAll("#self-serve table")) {
-      prose = prose.replace(table.textContent ?? "", "");
+    for (const part of container.querySelectorAll("#self-serve fieldset")) {
+      prose = prose.replace(part.textContent ?? "", "");
     }
     const counted = new Map<string, number>();
     for (const figure of prose.match(/₹[\d,]+(\.\d{2})?/g) ?? []) {
       counted.set(figure, (counted.get(figure) ?? 0) + 1);
     }
+    // The worked month multiplies the same price out, so it says it a second time.
+    const price = formatRateForTest(minuteRate(ONE_PRICE_CARD, "studio"));
     for (const [figure, times] of counted) {
-      expect(
-        times,
-        `${figure} is quoted ${times} times outside the table`,
-      ).toBe(1);
+      expect(times, `${figure} is quoted ${times} times outside the card`).toBe(figure === price ? 2 : 1);
     }
-    // And the band is BOTH ends of ONE voice's ladder, in one sentence: the entry rung a
-    // first purchase is actually at, and the floor the largest pack reaches.
-    //
-    // The STUDIO ladder, because the headline has to be a price somebody can be put on: no
-    // agent can be set to a Clear voice until its price is attested, so a headline
-    // quoting it would be an under-quote on a public page. The Clear band stays in the
-    // lede, with the sentence saying why it cannot be chosen.
-    const dearestStudio = formatRateForTest(
-      RATE_CARD.packs
-        .map((pack) => packRate(pack, "studio"))
-        .reduce((a, b) => (Number(a) >= Number(b) ? a : b)),
+    // The headline is a price somebody can be put on, so it is the voice that is open.
+    expect(container.querySelector("h1")?.textContent).toBe(
+      `Talk time on the ${tierLabel(ONE_PRICE_CARD, "studio")} voice: ${price} a minute`,
     );
-    const h1 = container.querySelector("h1")?.textContent ?? "";
-    expect(h1).toContain(dearestStudio);
-    expect(h1).toContain(formatRateForTest(RATE_CARD.from_studio_inr_per_min));
-    // The heading that used to re-quote one end of it says no figure at all now.
-    expect(prose).not.toMatch(/start today/i);
   });
 
   it("states one pricing model, with no negotiated plan and no setup fee (D-707)", async () => {
@@ -588,7 +547,7 @@ describe("the pricing page", () => {
       // string here that is ours to write, because it is about the control rather than
       // about a voice.
       expect(fieldset?.querySelector("legend")?.textContent).toBe(
-        "Show rates for",
+        "Show packs for",
       );
 
       const radios = [
@@ -612,12 +571,12 @@ describe("the pricing page", () => {
       for (const input of radios) {
         const label = container.querySelector(`label[for="${input.id}"]`);
         expect(label, `no label points at ${input.id}`).not.toBeNull();
-        expect(label?.textContent).toMatch(/^(Everyday|Concert) voice$/);
+        expect(label?.textContent).toMatch(/^(Everyday|Concert) voice ₹[\d.]+ a minute$/);
       }
     });
 
-    it("holds both voices' ladders in the document, one of them displayed", async () => {
-      // The switch shows one ladder and the other is a keypress away — which is only true
+    it("holds both voices' packs in the document, one of them displayed", async () => {
+      // The switch shows one voice's packs and the other is a keypress away — which is only true
       // if the second is already SERVED. This is the assertion that fails if somebody
       // "optimises" the hidden panel away and reaches for a client fetch to bring it back.
       stubApi(RATE_CARD_ROUTES);
@@ -625,7 +584,7 @@ describe("the pricing page", () => {
       const text = container.querySelector("#self-serve")?.textContent ?? "";
       for (const pack of RATE_CARD.packs) {
         for (const voice of VOICE_TIERS) {
-          expect(text).toContain(formatRateForTest(packRate(pack, voice)));
+          expect(text).toContain(`${packMinutes(pack, voice).toLocaleString("en-IN")} min`);
         }
       }
       // The second voice's panel is hidden by the FIRST radio being checked, not by a
@@ -745,10 +704,10 @@ describe("the industries page", () => {
     // The suite statement appears on all four, in one direction or the other — two
     // verticals have golden-transcript cases today (`cl_*`, `re_*`) and two do not.
     expect(
-      text.match(/with its own suite of test calls behind it/g),
+      text.match(/Tested on sample calls\./g),
     ).toHaveLength(2);
     expect(
-      text.match(/the test calls for it are still being written/g),
+      text.match(/Not yet tested on sample calls\./g),
     ).toHaveLength(2);
   });
 });
@@ -785,9 +744,9 @@ describe("the resources page", () => {
     return entries;
   }
 
-  it("does not send a reader to a price list to be told there is no price", () => {
-    stubApi({});
-    const { container } = render(<ResourcesPage />);
+  it("does not send a reader to a price list to be told there is no price", async () => {
+    stubApi(RATE_CARD_ROUTES);
+    const { container } = render(await ResourcesPage());
     const text = bodyText(container);
     expect(text).not.toMatch(
       /no (figure|price|rate) is (printed|published|shown)/i,
@@ -797,7 +756,7 @@ describe("the resources page", () => {
     expect(text).toMatch(/two voices/i);
   });
 
-  it("says where the voice is changed, and keeps it out of the publish lane", () => {
+  it("says where the voice is changed, and keeps it out of the publish lane", async () => {
     // The client changes the voice themselves (D-586): `PATCH /v1/agents/{agent_id}/voice`
     // carries `agents:write` for `owner` and `staff`, with the picker at
     // `app/c/[slug]/agents/panels/delivery.tsx`. That sentence had five copies across the
@@ -807,8 +766,8 @@ describe("the resources page", () => {
     // voice write re-publishes a live agent INSIDE its own transaction (D-586), so a voice
     // is not one of the staged changes the publish button applies — listing it there would
     // be a different wrong answer to the same question.
-    stubApi({});
-    const { container } = render(<ResourcesPage />);
+    stubApi(RATE_CARD_ROUTES);
+    const { container } = render(await ResourcesPage());
     const entries = glossary(container);
     const publishing = entries.get("Publishing");
     expect(publishing, "the Publishing entry is gone").toBeDefined();
@@ -819,18 +778,24 @@ describe("the resources page", () => {
     expect(voice).not.toMatch(/account manager/i);
   });
 
-  it("states the three promises the credit carries", () => {
-    stubApi({});
-    const { container } = render(<ResourcesPage />);
+  it("states no term for credit when the rate card cannot be read", async () => {
+    stubApi({ "/v1/public/rate-card": noReply() });
+    const { container } = render(await ResourcesPage());
+    expect(glossary(container).get("Wallet and credits")).not.toMatch(/months/i);
+  });
+
+  it("states the three promises the credit carries", async () => {
+    stubApi({ "/v1/public/rate-card": { ...RATE_CARD, credit_expiry_months: 18 } });
+    const { container } = render(await ResourcesPage());
     const wallet = glossary(container).get("Wallet and credits") ?? "";
-    // Rates frozen on the purchase, oldest purchase first, and a 12-month term — the same
-    // three the terms state (`lib/legal/terms.ts`, clause 6.1) and the console's own panel does.
-    expect(wallet).toMatch(/lasts 12 months/i);
+    // Rates frozen on the purchase, oldest purchase first, and the rate card's own term — the
+    // same three the terms state (`lib/legal/terms.ts`, clause 6.1) and the console's panel does.
+    expect(wallet).toMatch(/lasts 18 months/i);
     expect(wallet).not.toMatch(/never expires|does not expire/i);
     expect(wallet).toMatch(/oldest purchase first/i);
-    expect(wallet).toMatch(/fixes what a minute costs|frozen|cannot reprice/i);
-    // The one thing it may not say: that a bigger pack buys more credit. It buys a cheaper
-    // minute (D-547), and no pack has granted a bonus since.
+    expect(wallet).toMatch(/fixed for the life of that credit/i);
+    // The one thing it may not say: that a bigger pack buys more credit: no pack grants a
+    // bonus (D-547).
     expect(wallet).not.toMatch(/bonus|extra credit|free credit/i);
     // An exhausted balance silences answering too (`agents/service.reconcile_inbound_
     // answering`, D-551), as /pricing says; this entry once promised the opposite.
@@ -853,7 +818,7 @@ describe("the ROI page", () => {
     const text = bodyText(container);
     expect(text).toMatch(/illustrative/i);
     expect(text).toMatch(
-      /costs?\s+MORE|goes against us|cannot lose is a brochure/i,
+      /costs more|goes against us|cannot lose is a brochure/i,
     );
     /*
      * AND THE THREE REFUSALS AS STRUCTURE, because the alternation above cannot see them.
@@ -864,7 +829,7 @@ describe("the ROI page", () => {
      */
     const against = container.querySelector("#against");
     expect(against?.querySelectorAll("dt")).toHaveLength(3);
-    expect(against?.textContent).toMatch(/costs?\s+MORE/);
+    expect(against?.textContent).toMatch(/costs more a month, not less/);
   });
 
   it("labels the defaults where a reader meets the label without opening anything", async () => {
@@ -887,7 +852,7 @@ describe("the ROI page", () => {
     for (const disclosure of main?.querySelectorAll("details") ?? [])
       disclosure.remove();
     expect(main?.textContent).toMatch(/not measurements we have taken/i);
-    expect(main?.textContent).toMatch(/slider you can move/i);
+    expect(main?.textContent).toMatch(/you can change every one of them/i);
   });
 });
 

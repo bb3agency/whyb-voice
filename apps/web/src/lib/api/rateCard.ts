@@ -134,6 +134,15 @@ export function packRate(pack: RateCardPack, voice: VoiceTier): string {
   }
 }
 
+/**
+ * What a minute on one voice costs, with every pack: the server refuses a card where two
+ * packs price a voice differently (D-1182), so any pack answers for all of them.
+ */
+export function minuteRate(card: PublicRateCard, voice: VoiceTier): string {
+  const [pack] = card.packs;
+  return pack === undefined ? cardFromRate(card, voice) : packRate(pack, voice);
+}
+
 /** Whole minutes one pack's credits buy on one voice, as the API floored them. */
 export function packMinutes(pack: RateCardPack, voice: VoiceTier): number {
   switch (voice) {
@@ -156,31 +165,6 @@ export function cardFromRate(card: PublicRateCard, voice: VoiceTier): string {
     default:
       return unpricedTier(voice);
   }
-}
-
-/**
- * DOES THIS VOICE'S LADDER ACTUALLY FALL? — the guard every sentence that narrates the
- * ladder has to pass before it promises a discount.
- *
- * A CARD IS NOT REQUIRED TO FALL ON BOTH VOICES: one voice may be priced FLAT on every
- * rung while the other still falls. `credit_packs.py::card_refusals`
- * invariant 6 refuses only a bigger pack that buys a DEARER minute, so equal rungs are a
- * legal card. The server cannot be relied on to keep the ladder sloping, and every surface
- * that says "down to X on the largest pack" has to ask first.
- *
- * Said in one place because the sentence is written in four (`/pricing`'s band, the rate
- * table's cheapest-rung chip, the ROI calculator's voice captions, and the console's
- * "What calls cost"), and a guard copied four times is three that will be missed. The
- * comparison is `rateToTenThousandths` over two figures the SERVER sent — exact integers
- * at the API's own NUMERIC(12,4) scale, nothing computed, nothing rounded.
- *
- * False for a card with one rung, which is right: a one-rung ladder is not a discount.
- */
-export function ladderFalls(card: PublicRateCard, voice: VoiceTier): boolean {
-  const cheapest = rateToTenThousandths(cardFromRate(card, voice));
-  return card.packs.some(
-    (pack) => rateToTenThousandths(packRate(pack, voice)) > cheapest,
-  );
 }
 
 /**
@@ -251,27 +235,6 @@ export function rateToTenThousandths(value: string): number {
  */
 export function ratePaisePerMin(rate: string): number {
   return rateToTenThousandths(rate) / 100;
-}
-
-/**
- * The pack that delivers this voice's "from" rate, or the last pack if none matches.
- *
- * PER VOICE since D-547, and it has to be: the two columns fall at different speeds
- * (Studio 7.00 → 5.50 against a FLAT Clear 4.00), so "the cheapest pack" is a question
- * with two answers and the old single-rate form silently answered the Clear one for both.
- * It matched on `effective_rate_inr_per_min`, a field that is now deprecated and holds the
- * Clear figure for unmigrated readers — which is exactly how a caller asking about the
- * dearer voice would have been handed the cheaper voice's pack and never noticed.
- */
-export function cheapestPack(
-  card: PublicRateCard,
-  voice: VoiceTier,
-): RateCardPack | undefined {
-  const from = cardFromRate(card, voice);
-  return (
-    card.packs.find((pack) => packRate(pack, voice) === from) ??
-    card.packs.at(-1)
-  );
 }
 
 /**

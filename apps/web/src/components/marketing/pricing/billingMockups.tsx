@@ -1,6 +1,6 @@
 import { Layers, Receipt, Timer, Wallet } from "lucide-react";
 
-import { Panel, Tag, Window } from "@/components/marketing/home/mockups/kit";
+import { DrawnButton, Panel, Tag, Window } from "@/components/marketing/home/mockups/kit";
 
 /**
  * The client billing console (`app/c/[slug]/billing/**`), re-drawn for `/pricing`.
@@ -26,17 +26,17 @@ export function MaskedAmount({ className = "" }: { className?: string }) {
   );
 }
 
-const TABS = ["Overview", "Credits", "Transactions", "Usage"] as const;
+const TABS = ["Overview", "Credits", "Usage", "Statements"] as const;
 
 function BillingTabs({ active }: { active: (typeof TABS)[number] }) {
   return (
-    <span className="flex gap-1 overflow-hidden border-b border-line px-3 pt-2 text-[12px] font-medium">
+    <span className="flex gap-1 overflow-hidden border-b border-line px-3 pt-2 text-[12px] font-emphasis">
       {TABS.map((tab) => (
         <span
           key={tab}
-          className={`shrink-0 border-b-2 px-2.5 pb-2 ${
+          className={`shrink-0 border-b-2 px-2 pb-2 sm:px-2.5 ${
             tab === active ? "border-brand-strong text-ink" : "border-transparent text-ink-muted"
-          } ${tab === "Transactions" ? "hidden sm:block" : ""}`}
+          } ${tab === "Statements" ? "hidden sm:block" : ""}`}
         >
           {tab}
         </span>
@@ -56,14 +56,14 @@ export function CreditOverviewMock({ voiceLabel }: { voiceLabel: string | null }
       <BillingTabs active="Overview" />
       <span className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
         <Panel className="mk-rise mk-s2 p-4">
-          <span className="flex items-center gap-2 text-[12px] font-medium text-ink-muted">
+          <span className="flex items-center gap-2 text-[12px] font-emphasis text-ink-muted">
             <Wallet aria-hidden className="h-3.5 w-3.5 text-brand" />
             Calling credit
           </span>
           <MaskedAmount className="mt-2 block text-2xl font-bold" />
         </Panel>
-        <span className="mk-rise mk-s3 block rounded-xl border border-line bg-brand-soft dark:bg-brand-strong/20 p-4 shadow-card">
-          <span className="flex items-center gap-2 text-[12px] font-medium text-brand-strong dark:text-brand-bright">
+        <span className="mk-rise mk-s3 block rounded-xl border border-line bg-brand-soft dark:bg-brand-strong/20 p-4">
+          <span className="flex items-center gap-2 text-[12px] font-emphasis text-brand-strong dark:text-brand-bright">
             <Timer aria-hidden className="h-3.5 w-3.5" />
             How long this lasts
           </span>
@@ -71,7 +71,7 @@ export function CreditOverviewMock({ voiceLabel }: { voiceLabel: string | null }
             About 23 days of calling left at your recent pace
           </span>
           {voiceLabel !== null && (
-            <span className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-muted">
+            <span className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-muted">
               <Layers aria-hidden className="h-3 w-3 shrink-0" />
               <span>
                 about <span className="font-semibold tabular-nums text-ink">1,140 minutes</span> on{" "}
@@ -85,10 +85,10 @@ export function CreditOverviewMock({ voiceLabel }: { voiceLabel: string | null }
         <span className="block text-[13px] font-semibold text-ink">
           Your credit and what it costs a minute
         </span>
-        <span className="mt-1 block text-[11px] text-ink-muted">
+        <span className="mt-1 block text-[12px] text-ink-muted">
           Each purchase keeps the per-minute rates it was bought at.
         </span>
-        <span className="mt-3 flex items-center gap-3 border-b border-line pb-1.5 text-[10px] font-semibold tracking-wider text-ink-faint uppercase">
+        <span className="mt-3 flex items-center gap-3 border-b border-line pb-1.5 text-[12px] font-semibold text-ink-muted">
           <span className="flex-1">Credit left</span>
           <span className="w-20 shrink-0 text-right">Bought</span>
         </span>
@@ -96,7 +96,7 @@ export function CreditOverviewMock({ voiceLabel }: { voiceLabel: string | null }
           <span key={lot.bought} className="flex items-center gap-3 border-b border-line/60 py-2.5 text-[12px]">
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="flex items-center gap-2">
-                <MaskedAmount className="font-medium" />
+                <MaskedAmount className="font-emphasis" />
                 {lot.first && <Tag tone="brand">Spent first</Tag>}
               </span>
               <span className="block h-1.5 w-full overflow-hidden rounded-full bg-brand/15">
@@ -137,21 +137,21 @@ export function SpendingLimitMock() {
         </span>
       </span>
       <span className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4">
-        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium text-ink-muted">
+        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[12px] font-emphasis text-ink-muted">
           <span>Minutes</span>
           <span className="rounded-md bg-surface px-2.5 py-1.5 text-[12px] tabular-nums text-ink ring-1 ring-brand/50">
             3000
           </span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium text-ink-muted">
+        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[12px] font-emphasis text-ink-muted">
           <span>Spend (₹)</span>
           <span className="rounded-md bg-surface px-2.5 py-1.5 text-[12px] text-ink-faint ring-1 ring-line">
             no limit
           </span>
         </span>
-        <span className="rounded-md bg-brand-strong px-3 py-1.5 text-[12px] font-semibold text-white">
+        <DrawnButton>
           Save limit
-        </span>
+        </DrawnButton>
       </span>
     </Panel>
   );
@@ -160,7 +160,7 @@ export function SpendingLimitMock() {
 /** Overview tab, the morning the balance crosses the warning line. */
 export function LowCreditNoticeMock() {
   return (
-    <span className="mk-rise mk-s3 block border-l-2 border-chart-warn bg-surface py-2 pl-3 text-[12px] text-ink shadow-card">
+    <span className="mk-rise mk-s3 block border-l-2 border-chart-warn bg-surface py-2 pl-3 text-[12px] text-ink">
       <span className="flex items-center gap-2 font-semibold">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-chart-warn" />
         Your calling credit is running low.
@@ -181,20 +181,20 @@ export function CreditHistoryMock() {
   return (
     <Panel className="mk-rise mk-s2 p-4 sm:p-5">
       <span className="block text-[13px] font-semibold text-ink">Your credit history</span>
-      <span className="mt-3 flex items-center gap-2 sm:gap-3 border-b border-line pb-1.5 text-[10px] font-semibold tracking-wider text-ink-faint uppercase">
+      <span className="mt-3 flex items-center gap-2 sm:gap-3 border-b border-line pb-1.5 text-[12px] font-semibold text-ink-muted">
         <span className="w-14 shrink-0">When</span>
         <span className="min-w-0 flex-1">What</span>
         <span className="w-20 shrink-0 text-right">Amount</span>
         <span className="hidden w-20 shrink-0 text-right sm:block">Balance after</span>
-        <span className="w-4 shrink-0" />
+        <span className="hidden w-4 shrink-0 sm:block" />
       </span>
       {entries.map((entry, i) => (
         <span
           key={`${entry.when}-${i}`}
-          className="flex flex-wrap items-center justify-end gap-x-2 border-b border-line/60 py-2.5 text-[12px] last:border-b-0 sm:flex-nowrap sm:gap-3"
+          className="flex items-center gap-2 border-b border-line/60 py-2.5 text-[12px] last:border-b-0 sm:gap-3"
         >
           <span className="w-14 shrink-0 text-ink-muted">{entry.when}</span>
-          <span className="min-w-0 flex-1 basis-24 break-words text-ink sm:basis-0">{entry.what}</span>
+          <span className="min-w-0 flex-1 break-words text-ink">{entry.what}</span>
           <span className="flex w-20 shrink-0 items-baseline justify-end gap-0.5 text-ink">
             {entry.sign}
             <MaskedAmount />
@@ -202,7 +202,7 @@ export function CreditHistoryMock() {
           <span className="hidden w-20 shrink-0 justify-end sm:flex">
             <MaskedAmount />
           </span>
-          <span className="flex w-4 shrink-0 justify-end text-ink-faint">
+          <span className="hidden w-4 shrink-0 justify-end text-ink-faint sm:flex">
             {entry.what === "Credit added" && <Receipt aria-hidden className="h-3.5 w-3.5" />}
           </span>
         </span>

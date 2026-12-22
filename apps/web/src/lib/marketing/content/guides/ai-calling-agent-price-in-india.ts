@@ -7,7 +7,7 @@ export const page: ContentPageCopy = {
     "The parts that make up the price of an AI calling agent in India, how rounding changes the bill, questions to ask any seller, and one month worked out.",
   heading: "What an AI calling agent costs in India, part by part",
   answer:
-    "Most of the price is talk time, charged by the minute. Around it sit a phone number's rent, any set-up fee, any monthly plan, tax, and the way each call is rounded. With us talk time starts at {{price.clear}}, a number is {{price.number}}, and there is no set-up fee and no monthly plan fee.",
+    "Most of the price is talk time, charged by the minute. Around it sit a phone number's rent, any set-up fee, any monthly plan, tax, and the way each call is rounded. With us talk time is {{price}}, a number is {{price.number}}, there is no set-up fee, and there is {{plan}}.",
   sections: [
     {
       id: "parts",
@@ -22,12 +22,12 @@ export const page: ContentPageCopy = {
           caption: "Each part of the price, and our answer to it",
           head: ["Part", "What to find out", "Our answer"],
           rows: [
-            ["Talk time", "The rate for a minute, and whether a better voice costs more", "{{price.clear}} on the Clear voice, {{price.studio}} on the Studio voice"],
+            ["Talk time", "The rate for a minute, and whether a better voice costs more", "For talk, {{prices}}"],
             ["Rounding", "Whether a 40-second call counts as 40 seconds or a full minute", "Counted in 30-second steps, rounded up"],
             ["Unanswered calls", "Whether ringing, busy and switched-off numbers are charged", "Free"],
             ["Phone number", "The rent for each number, and who holds it", "{{price.number}} for each number, taken from your credit"],
             ["Set-up", "Any one-time fee before the first call", "None"],
-            ["Monthly plan", "Any fee you pay even when the phone is quiet", "None"],
+            ["Monthly plan", "Any fee you pay even when the phone is quiet", "There is {{plan}}"],
             ["Tax", "Whether the quoted figure is before or after GST", "We charge no GST, so nothing is added"],
           ],
         },
@@ -71,16 +71,16 @@ export const page: ContentPageCopy = {
         {
           kind: "list",
           items: [
-            "Talk time: 935 minutes. With {{voice.clear}} the rate is {{price.clear}}.",
-            "The same 935 minutes with {{voice.studio}} are charged at {{price.studio}}.",
+            "Talk time: 935 minutes with {{voice}} come to {{month.talk}}.",
             "One phone number: {{price.number}}.",
             "The 70 calls nobody picked up: nothing.",
-            "Set-up, monthly plan and GST: nothing.",
+            "Set-up and GST: nothing. And {{plan}}.",
+            "The month altogether: {{month.total}}.",
           ],
         },
         {
           kind: "p",
-          text: "Multiply the minutes by the rate, add the number, and that is the month. The [pricing page](/pricing#worked-month) shows a bigger month already added up from today's rate card. You choose the voice for each agent, so the line your customers ring can use one and your reminder calls the other.",
+          text: "The rate is the same whichever pack you buy, and unspent credit carries into the next month. The [pricing page](/pricing#worked-month) shows a bigger month already added up from today's rate card. You choose the voice for each agent, so the line your customers ring can use one and your reminder calls the other.",
         },
         {
           kind: "note",

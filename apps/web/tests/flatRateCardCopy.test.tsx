@@ -67,6 +67,5 @@ describe("a rate card whose cheaper voice is flat", () => {
     const { container } = render(await PricingPage());
     const text = container.textContent ?? "";
     expect(text).not.toMatch(FALLS_TO_ITSELF);
-    expect(text).not.toMatch(/the rate comes down as the pack gets bigger/i);
   });
 });

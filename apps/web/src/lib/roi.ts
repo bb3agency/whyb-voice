@@ -31,13 +31,8 @@ import { formatINR } from "@/lib/numberDisplay";
 /**
  * The rate the PURE MODEL runs at when a caller supplies none, in paise per minute.
  *
- * THIS IS NOT WHERE THE SITE'S PRICE COMES FROM, and it used to be. It was a typed copy
- * of `self_serve_inr_per_min` with a comment apologising that it would drift the day the
- * server's value moved. Since D-545 the price is READ: the API publishes the live list
- * rate and the pack ladder at `GET /v1/public/rate-card`, `lib/api/rateCard.ts` fetches
- * it server-side, and both pages that render the calculator pass a rate from that
- * response — or, when the card cannot be loaded, render "could not be loaded" and run
- * nothing. No page passes this constant, and the calculator refuses to fall back to it.
+ * THIS IS NOT WHERE THE SITE'S PRICE COMES FROM: the pages read it from the public rate card
+ * (`lib/api/rateCard.ts`), and with no card they say so and run nothing.
  *
  * It survives for the model's OTHER callers: `tests/roi.test.ts` scores the arithmetic
  * at a known rate, and a default keeps `RoiInputs` usable without one. It is a fixture
@@ -189,8 +184,7 @@ export interface RoiInputs {
   /**
    * WHYB Voice price in paise/min, to a HUNDREDTH of a paisa — the API's 4dp rupee rate
    * (`₹4.7000/min` is `470.00`; `lib/api/rateCard.ts::ratePaisePerMin` converts). The
-   * caller supplies the rate for the PACK and the VOICE the buyer chose (a pack carries one
-   * of each since D-547); it is priced exactly rather than rounded to the paisa first, and
+   * caller supplies the rate for the VOICE the buyer chose; it is priced exactly rather than rounded to the paisa first, and
    * the line's single rounding still happens once, at the end. Defaults to
    * {@link WHYB_PAISE_PER_MIN} for callers of the pure model; no page passes that.
    */

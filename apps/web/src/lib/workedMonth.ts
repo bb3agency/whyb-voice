@@ -1,6 +1,11 @@
 import type { components } from "@/lib/api/schema";
 import { formatINRExact } from "@/lib/numberDisplay";
 
+/** To the paisa where there are paise: "₹12,321.45", and "₹12,000" for a whole figure. */
+export function wholeRupees(value: string): string {
+  return formatINRExact(value).replace(/\.00$/, "");
+}
+
 type WorkedMonth = components["schemas"]["WorkedMonthOut"];
 type WorkedMonthVoice = components["schemas"]["WorkedMonthVoiceOut"];
 type Voice = WorkedMonthVoice["voice"];
@@ -10,15 +15,15 @@ type Voice = WorkedMonthVoice["voice"];
  * and the console's "What calls cost".
  *
  * Every figure is a string the server computed in NUMERIC and rounded once; this module
- * only formats it, and says each figure once. Money is shown to the paisa
- * (`formatINRExact`) because a reader checks these lines against each other: ₹4.50 x 3,000
- * must visibly equal the talk-time figure, which the one-decimal display rule would blur.
+ * only formats it, and says each figure once. Money keeps its paise (`wholeRupees`) because a
+ * reader checks these lines against each other: ₹4.50 x 3,000 must visibly equal the
+ * talk-time figure, which the one-decimal display rule would blur.
  * The voice names are the card's own labels, passed in, so the month cannot name a voice
  * differently from the table beside it.
  */
 export interface WorkedMonthLines {
   voice: Voice;
-  /** "A month of 3,000 minutes on Clear: ₹13,899.00, nothing added". */
+  /** "A month of 3,000 minutes on Clear: ₹13,899, nothing added". */
   headline: string;
   /** How the figure is made up, one sentence. */
   breakdown: string;
@@ -30,26 +35,26 @@ export function workedMonthLines(
   labels: Record<Voice, string>,
 ): WorkedMonthLines {
   const opening = `A month of ${month.minutes.toLocaleString("en-IN")} minutes on ${labels[row.voice]}`;
-  const rate = `${formatINRExact(row.inr_per_min)} a minute`;
+  const rate = `${wholeRupees(row.inr_per_min)} a minute`;
   if (row.total_inr === null || row.all_in_inr_per_min === null || month.number_inr_per_month === null) {
     return {
       voice: row.voice,
-      headline: `${opening}: ${formatINRExact(row.talk_inr)} of talk time`,
+      headline: `${opening}: ${wholeRupees(row.talk_inr)} of talk time`,
       breakdown: `That is ${rate}. Your phone number's monthly fee is added to it, and shown before you buy the number.`,
     };
   }
   const number =
     month.numbers === 1
-      ? `one phone number at ${formatINRExact(month.number_inr_per_month)}`
-      : `${month.numbers} phone numbers at ${formatINRExact(month.number_inr_per_month)} each`;
+      ? `one phone number at ${wholeRupees(month.number_inr_per_month)}`
+      : `${month.numbers} phone numbers at ${wholeRupees(month.number_inr_per_month)} each`;
   const fee =
     month.platform_fee_inr_per_month === null
       ? ""
-      : ` and the ${formatINRExact(month.platform_fee_inr_per_month)} monthly platform fee`;
+      : ` and the ${wholeRupees(month.platform_fee_inr_per_month)} monthly platform fee`;
   return {
     voice: row.voice,
-    headline: `${opening}: ${formatINRExact(row.total_inr)}, nothing added`,
-    breakdown: `${formatINRExact(row.talk_inr)} of talk time at ${rate}, ${number}${fee}. That is ${formatINRExact(row.all_in_inr_per_min)} a minute with everything in it.`,
+    headline: `${opening}: ${wholeRupees(row.total_inr)}, nothing added`,
+    breakdown: `${wholeRupees(row.talk_inr)} of talk time at ${rate}, ${number}${fee}. That is ${wholeRupees(row.all_in_inr_per_min)} a minute with everything in it.`,
   };
 }
 
@@ -66,3 +71,10 @@ export function workedMonthRows(
 /** Said beside every worked month: it illustrates the card and promises nothing. */
 export const WORKED_MONTH_CAVEAT =
   "An example, not a quote. You pay for talk time only; unanswered calls are free.";
+
+/** A month without the number's price in it does not hold everything, so it does not say so. */
+export function workedMonthTitle(month: WorkedMonth | null): string {
+  return month !== null && month.voices.every((row) => row.total_inr !== null)
+    ? "One month, everything in it"
+    : "One month of talk time";
+}
