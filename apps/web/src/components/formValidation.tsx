@@ -65,6 +65,8 @@
 
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { FIELD_NOTE } from "@/components/ui";
+
 /** The controls this module can read a rule off. */
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -340,7 +342,7 @@ export function useFormValidation(): FormValidation {
  */
 export function FieldMessage({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} role="alert" className="mt-1 text-xs font-medium text-danger dark:text-rose-400">
+    <p id={id} role="alert" className={`mt-1 ${FIELD_NOTE} text-danger dark:text-rose-400`}>
       {children}
     </p>
   );

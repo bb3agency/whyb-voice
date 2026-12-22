@@ -86,6 +86,10 @@
   --type-body: 0.9375rem;
   --type-meta: 0.84375rem;
   --text-sm: 0.9375rem;
+  /* 22px: a line of whole pixels, so a one-line control has a whole height. */
+  --text-sm--line-height: 1.466667;
+  --field-note: var(--type-meta);
+  --field-note-line: 1.25rem;
 
   /* Resting things have no shadow; what floats is lifted on a green-black, not sepia. */
   --elevation-1: 0 0 #0000;

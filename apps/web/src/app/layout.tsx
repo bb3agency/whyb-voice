@@ -43,6 +43,14 @@ const nilo = localFont({
     },
   ],
   variable: "--font-nilo",
+  // Nilo's own metrics (750 above the line, 200 below, capitals 700) set words about 2px high
+  // in every button, chip and field. Above minus below equal to the capital's height puts a
+  // capital's middle on the box's middle.
+  declarations: [
+    { prop: "ascent-override", value: "82%" },
+    { prop: "descent-override", value: "12%" },
+    { prop: "line-gap-override", value: "0%" },
+  ],
 });
 
 // JetBrains Mono for keys, IDs, codes and any fixed-width value an operator reads or

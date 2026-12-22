@@ -145,6 +145,9 @@
   --button-weight: 500;
   --type-body: 0.875rem;
   --type-meta: 0.8125rem;
+  /* A field's label, its help and its error. */
+  --field-note: var(--text-xs);
+  --field-note-line: var(--text-xs--line-height);
 
   /*
    * MOTION. One set of curves and durations for every transition in the app.
@@ -323,7 +326,10 @@
   --color-agent-7: var(--agent-7);
   --color-agent-8: var(--agent-8);
 
-  --font-sans: var(--font-nilo);
+  /* Nilo has no Telugu or Devanagari glyphs, so text in those scripts falls through to the
+   * bundled Noto faces; their unicode-range means a page with none of it never downloads them.
+   * All in the one token, because `font-sans` on a frame would otherwise drop them. */
+  --font-sans: var(--font-nilo), var(--font-noto-telugu), var(--font-noto-devanagari), ui-sans-serif, system-ui, sans-serif;
   /* JetBrains Mono first (bundled, glyph-disambiguated — see app/layout.tsx), then the
    * platform stack so a key still renders fixed-width if the webfont has not loaded. */
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -1110,10 +1116,7 @@ html:has([data-app-shell]) body {
 body {
   background: var(--app);
   color: var(--text);
-  /* Nilo first. It has no Telugu or Devanagari glyphs, so text in those scripts falls
-     through to the bundled Noto faces; their unicode-range means a page with none of
-     that text never downloads them. */
-  font-family: var(--font-sans), var(--font-noto-telugu), var(--font-noto-devanagari), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 
@@ -1198,12 +1201,12 @@ body {
  */
 @layer base {
   :lang(te) {
-    font-family: var(--font-noto-telugu), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-noto-telugu), var(--font-sans);
   }
   :lang(hi),
   :lang(mr),
   :lang(ne) {
-    font-family: var(--font-noto-devanagari), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-noto-devanagari), var(--font-sans);
   }
 }
 
@@ -1213,7 +1216,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   /* Nilo SemiBold */
 }
