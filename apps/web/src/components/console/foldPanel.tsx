@@ -161,9 +161,9 @@ export function FoldPanel({
       <Panel as="section">
         {/* The button holds only the name; its ::after covers the row, so a press anywhere on it
             folds, while a link in the hint and the ⓘ stay their own controls above it. */}
-        <div className="relative flex items-baseline gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <div className="min-w-0 text-heading">
+        <div className="relative flex items-baseline gap-x-3 gap-y-0.5 max-sm:flex-wrap">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 max-sm:contents">
+            <div className="min-w-0 text-heading max-sm:flex-1">
               <h2 className="inline">
                 <button
                   type="button"
@@ -191,7 +191,10 @@ export function FoldPanel({
               ) : null}
             </div>
             {hint ? (
-              <span className="pointer-events-none text-meta text-ink-muted [&_a]:pointer-events-auto [&_a]:relative">{hint}</span>
+              // On a phone it takes the whole width under the name, not the corner a count leaves it.
+              <span className="pointer-events-none text-meta text-ink-muted max-sm:order-1 max-sm:w-full [&_a]:pointer-events-auto [&_a]:relative">
+                {hint}
+              </span>
             ) : null}
           </div>
           {aside ? <span className="shrink-0 text-meta tabular-nums text-ink-muted">{aside}</span> : null}

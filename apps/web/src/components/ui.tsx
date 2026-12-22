@@ -1009,7 +1009,7 @@ export function sameSentence(a: string, b: string): boolean {
 function useReadAgain(error: unknown): (() => void) | undefined {
   const client = useContext(QueryClientContext);
   // A person who may not see something is told so; asking again changes nothing.
-  if (!client || !error || (error instanceof ApiProblem && error.status === 403)) return undefined;
+  if (typeof window === "undefined" || !client || !error || (error instanceof ApiProblem && error.status === 403)) return undefined;
   if (!lookFor(window.location.pathname)) return undefined;
   const reads = { type: "active" as const, predicate: (query: { state: { error: unknown } }) => query.state.error === error };
   return client.getQueryCache().findAll(reads).length > 0 ? () => void client.refetchQueries(reads) : undefined;

@@ -17,7 +17,7 @@ const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.b
  */
 const HEAD =
   "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6 max-sm:has-[>[data-action]>:is(a,button):only-child]:flex-nowrap";
-const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4 max-sm:has-[>:is(a,button):only-child]:max-w-[45%]";
+const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4 max-sm:has-[>:is(a,button):only-child]:max-w-[58%]";
 
 /**
  * A HEADED BLOCK OF A SCREEN, WITH NO BOX AROUND IT.

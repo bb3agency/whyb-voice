@@ -545,7 +545,7 @@ export function DataTable<T>({
           {sortable ? <PhoneSort columns={columns} sort={sort} onChange={setSort} /> : null}
           {selection ? (
             // Its box stands over the cards' own.
-            <span className="ml-auto flex items-center gap-2 text-meta text-ink-muted touch:-my-2 touch:-mr-3 touch:gap-0">
+            <span className="ml-auto flex shrink-0 items-center gap-2 text-meta text-ink-muted touch:-my-2 touch:-mr-3 touch:gap-0">
               <span aria-hidden>Select all</span>
               {selectAll}
             </span>
