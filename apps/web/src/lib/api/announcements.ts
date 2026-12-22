@@ -36,7 +36,7 @@ export type AnnouncementUpdate = Schemas["AnnouncementUpdateIn"];
 
 export const announcementKeys = {
   mine: (org: string) => ["announcements", org] as const,
-  admin: (past: boolean) => ["admin", "announcements", past] as const,
+  admin: (past: boolean, limit: number) => ["admin", "announcements", past, limit] as const,
   adminAll: () => ["admin", "announcements"] as const,
 };
 
@@ -64,14 +64,24 @@ export function useDismissAnnouncement(session: Session) {
   });
 }
 
-export function useAdminAnnouncements(past = false): UseQueryResult<AdminAnnouncementList> {
+/** The most one read returns (`announcements/service.MAX_ADMIN_PAGE`) and its default. */
+export const MAX_ANNOUNCEMENTS = 100;
+export const FIRST_ANNOUNCEMENTS = 50;
+
+export function useAdminAnnouncements(
+  past = false,
+  limit = FIRST_ANNOUNCEMENTS,
+): UseQueryResult<AdminAnnouncementList> {
+  const query = [past ? "past=true" : "", limit === FIRST_ANNOUNCEMENTS ? "" : `limit=${limit}`].filter(Boolean).join("&");
   return useQuery({
-    queryKey: announcementKeys.admin(past),
+    queryKey: announcementKeys.admin(past, limit),
     queryFn: () =>
       apiRequest<AdminAnnouncementList>(
         adminSession(),
-        `/v1/admin/announcements${past ? "?past=true" : ""}`,
+        `/v1/admin/announcements${query ? `?${query}` : ""}`,
       ),
+    // "Show more" of one tab keeps the rows already on screen; the other tab is another list.
+    placeholderData: (previous, last) => (last?.queryKey[2] === past ? previous : undefined),
   });
 }
 

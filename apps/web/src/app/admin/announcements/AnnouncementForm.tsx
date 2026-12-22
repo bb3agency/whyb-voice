@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 
 import { AnnouncementBar, platformAnnouncementProps } from "@/components/arc/announcement-bar";
 import { Combobox } from "@/components/arc/combobox";
 import { Field } from "@/components/arc/field";
-import { RadioGroup } from "@/components/arc/radio-group";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { todayIST } from "@/components/arc/ist-dates";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
-import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { useTenants } from "@/lib/api/admin";
 
 import {
@@ -36,8 +36,7 @@ export function AnnouncementForm({
   draft,
   onChange,
   errors,
-  showErrors,
-  failure,
+  attempts,
   disabled,
   onSubmit,
 }: {
@@ -45,21 +44,26 @@ export function AnnouncementForm({
   draft: AnnouncementDraft;
   onChange: (next: AnnouncementDraft) => void;
   errors: DraftErrors;
-  /** Errors are said once the operator has tried to send, never per keystroke. */
-  showErrors: boolean;
-  failure: unknown;
+  /** How many times it was sent with something wrong. Errors are said from the first, never per keystroke. */
+  attempts: number;
   disabled: boolean;
   onSubmit: () => void;
 }) {
   const set = <K extends keyof AnnouncementDraft>(key: K, value: AnnouncementDraft[K]) =>
     onChange({ ...draft, [key]: value });
-  const shown = (key: keyof DraftErrors) => (showErrors ? (errors[key] ?? null) : null);
+  const shown = (key: keyof DraftErrors) => (attempts > 0 ? (errors[key] ?? null) : null);
   const length = messageLength(draft.message);
   const over = length > MAX_MESSAGE_CHARS;
+  const form = useRef<HTMLFormElement>(null);
+  // The button is in the drawer's foot, so the wrong field may be scrolled out of sight.
+  useEffect(() => {
+    if (attempts > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [attempts]);
   const near = !over && length >= MAX_MESSAGE_CHARS - 20;
 
   return (
     <form
+      ref={form}
       id={id}
       noValidate
       className="space-y-6"
@@ -68,8 +72,12 @@ export function AnnouncementForm({
         onSubmit();
       }}
     >
-      <section aria-labelledby={`${id}-preview`} className="space-y-2">
-        <h3 id={`${id}-preview`} className={FIELD_LABEL}>
+      {/* It stays in view, so the colour is chosen looking at it. */}
+      <section
+        aria-labelledby={`${id}-preview`}
+        className="sticky -top-4 z-sticky -mx-4 -mt-4 space-y-2 border-b border-line bg-surface px-4 py-4 sm:-mx-5 sm:px-5"
+      >
+        <h3 id={`${id}-preview`} className={`${FIELD_LABEL} font-normal`}>
           How clients will see it
         </h3>
         <div inert className="overflow-hidden rounded-md border border-line">
@@ -109,8 +117,8 @@ export function AnnouncementForm({
             <p
               id={`${id}-count`}
               className={clsx(
-                "mt-1 text-right text-meta tabular-nums",
-                over ? "font-medium text-danger" : near ? "text-warn" : "text-ink-muted",
+                "mt-1 text-right text-xs tabular-nums",
+                over ? "font-semibold text-danger" : near ? "text-warn" : "text-ink-muted",
               )}
             >
               {`${length} of ${MAX_MESSAGE_CHARS} characters`}
@@ -140,7 +148,7 @@ export function AnnouncementForm({
             />
           )}
         </Field>
-        <Field label="Link label" hint={`Up to ${MAX_LINK_LABEL_CHARS} characters.`} error={shown("linkLabel")}>
+        <Field label="Link label (optional)" hint={`Up to ${MAX_LINK_LABEL_CHARS} characters.`} error={shown("linkLabel")}>
           {(control) => (
             <input
               {...control}
@@ -156,7 +164,7 @@ export function AnnouncementForm({
         </Field>
       </div>
 
-      <RadioGroup
+      <Choice
         label="Tone"
         options={TONE_OPTIONS}
         value={draft.tone}
@@ -165,7 +173,7 @@ export function AnnouncementForm({
       />
 
       <div className="space-y-3">
-        <RadioGroup
+        <Choice
           label="Who sees it"
           options={AUDIENCE_OPTIONS}
           value={draft.audience}
@@ -207,8 +215,36 @@ export function AnnouncementForm({
         />
       </div>
 
-      <ProblemNotice error={failure} />
     </form>
+  );
+}
+
+/** One of a few, as one row of short names; what the chosen one means stands under it. */
+function Choice({
+  label,
+  options,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  options: { value: string; label: string; hint: string; dot?: string }[];
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <span className={FIELD_LABEL}>{label}</span>
+      <SegmentedControl
+        label={label}
+        labels
+        options={options.map((option) => ({ value: option.value, label: option.label, dot: option.dot, disabled }))}
+        value={value}
+        onValueChange={onChange}
+      />
+      <p className={FIELD_HINT}>{options.find((option) => option.value === value)?.hint}</p>
+    </div>
   );
 }
 

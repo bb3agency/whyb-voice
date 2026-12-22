@@ -9,6 +9,8 @@ import { RowMenu } from "@/components/arc/menu";
 import { StatusPill } from "@/components/admin/kit";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
+import { InfoTip } from "@/components/console/infoTip";
+import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
@@ -16,14 +18,18 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   PRIMARY_BUTTON,
+  ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
   Skeleton,
   formatCount,
   formatIST,
+  formatISTDate,
   type NoticeTone,
 } from "@/components/ui";
 import {
+  MAX_ANNOUNCEMENTS,
+  FIRST_ANNOUNCEMENTS,
   useAdminAnnouncements,
   useCreateAnnouncement,
   useEndAnnouncement,
@@ -34,6 +40,7 @@ import {
 import { AnnouncementForm } from "./AnnouncementForm";
 import {
   EMPTY_DRAFT,
+  TONE_OPTIONS,
   audienceLabel,
   createInput,
   draftFrom,
@@ -50,21 +57,6 @@ const STATE: Record<AdminAnnouncement["state"], { label: string; tone: NoticeTon
   ended: { label: "Ended early", tone: "neutral" },
 };
 
-/** What clients see, so it carries the strip's own colour: blue, green, amber, red. */
-const TONE_PILL: Record<AdminAnnouncement["tone"], NoticeTone> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  critical: "stop",
-};
-
-const TONE_WORD: Record<AdminAnnouncement["tone"], string> = {
-  info: "Information",
-  success: "Good news",
-  warning: "Heads up",
-  critical: "Urgent",
-};
-
 type Editing = { mode: "create" } | { mode: "edit"; row: AdminAnnouncement };
 
 /**
@@ -75,7 +67,8 @@ type Editing = { mode: "create" } | { mode: "edit"; row: AdminAnnouncement };
 export function AnnouncementsScreen() {
   const write = useAdminAccess("admin:tenants", "publish announcements to clients");
   const [view, setView] = useState<"current" | "past">("current");
-  const list = useAdminAnnouncements(view === "past");
+  const [limit, setLimit] = useState(FIRST_ANNOUNCEMENTS);
+  const list = useAdminAnnouncements(view === "past", limit);
 
   const create = useCreateAnnouncement();
   const update = useUpdateAnnouncement();
@@ -99,7 +92,8 @@ export function AnnouncementsScreen() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [original, setOriginal] = useState<AnnouncementDraft>(EMPTY_DRAFT);
   const [draft, setDraft] = useState<AnnouncementDraft>(EMPTY_DRAFT);
-  const [tried, setTried] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+  const [leaving, setLeaving] = useState(false);
   const [ending, setEnding] = useState<AdminAnnouncement | null>(null);
   const formId = useId();
 
@@ -109,10 +103,13 @@ export function AnnouncementsScreen() {
     resetIfSettled(update);
     setOriginal(start);
     setDraft(start);
-    setTried(false);
+    setAttempts(0);
     setEditing(next);
   };
-  const close = () => setEditing(null);
+  const close = () => {
+    setLeaving(false);
+    setEditing(null);
+  };
 
   const errors = validateDraft(draft);
   const valid = Object.keys(errors).length === 0;
@@ -120,9 +117,10 @@ export function AnnouncementsScreen() {
   const unchanged = change !== null && Object.keys(change).length === 0;
   const dirty = JSON.stringify(draft) !== JSON.stringify(original);
   const saving = editing?.mode === "edit" ? updateFeedback : createFeedback;
+  const refusal = editing?.mode === "edit" ? update.error : create.error;
 
   const submit = () => {
-    setTried(true);
+    if (!valid) setAttempts((before) => before + 1);
     if (!valid || saving.status === "pending" || !editing) return;
     if (editing.mode === "create") {
       create.mutate(createInput(draft), { onSuccess: close });
@@ -140,18 +138,23 @@ export function AnnouncementsScreen() {
         summaryPending={list.isLoading}
         summary={
           <>
-            {list.data ? (
+            {list.data && list.data.total > 0 ? (
               <>
                 <b>
                   {formatCount(list.data.total)} {view === "current" ? "current or scheduled" : "past"}
                 </b>
-                {view === "current" && list.data.total > 0
+                {/* Counted from the rows on screen, so said only when they are all of them. */}
+                {view === "current" && list.data.total === list.data.items.length
                   ? `: ${formatCount(showing)} showing now, ${formatCount(scheduled)} scheduled`
                   : ""}
                 .{" "}
               </>
-            ) : null}
-            A one-line message shown across the top of client consoles: news, planned work, or something urgent.
+            ) : (
+              "Messages to clients. "
+            )}
+            <InfoTip label="announcements">
+              A one-line message shown across the top of client consoles: news, planned work, or something urgent.
+            </InfoTip>
           </>
         }
         actions={
@@ -172,7 +175,10 @@ export function AnnouncementsScreen() {
         <SegmentedControl
           label="Which announcements"
           value={view}
-          onValueChange={(value) => setView(value as "current" | "past")}
+          onValueChange={(value) => {
+            setLimit(FIRST_ANNOUNCEMENTS);
+            setView(value as "current" | "past");
+          }}
           options={[
             { value: "current", label: "Current" },
             { value: "past", label: "Past" },
@@ -181,7 +187,7 @@ export function AnnouncementsScreen() {
         />
 
         {list.error ? (
-          <EmptyState variant="error" message="Announcements did not load." error={list.error} onRetry={() => void list.refetch()} />
+          <ProblemNotice what="Announcements did not load." error={list.error} onRetry={() => void list.refetch()} />
         ) : !rows ? (
           <Skeleton rows={3} label="Loading announcements…" />
         ) : rows.length === 0 ? (
@@ -193,7 +199,7 @@ export function AnnouncementsScreen() {
               action={
                 write.allowed ? (
                   <button type="button" className={SECONDARY_BUTTON} onClick={() => open({ mode: "create" })}>
-                    Write an announcement
+                    New announcement
                   </button>
                 ) : undefined
               }
@@ -218,9 +224,21 @@ export function AnnouncementsScreen() {
           </ul>
         )}
         {rows && list.data && list.data.total > rows.length && (
-          <p className="text-meta text-ink-muted">
-            The newest {formatCount(rows.length)} of {formatCount(list.data.total)} are shown.
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-meta text-ink-muted">
+              The newest {formatCount(rows.length)} of {formatCount(list.data.total)} are shown.
+            </p>
+            {limit < MAX_ANNOUNCEMENTS ? (
+              <button
+                type="button"
+                className={SECONDARY_BUTTON}
+                disabled={list.isPlaceholderData}
+                onClick={() => setLimit(MAX_ANNOUNCEMENTS)}
+              >
+                {list.isPlaceholderData ? "Loading…" : "Show older"}
+              </button>
+            ) : null}
+          </div>
         )}
       </Panel>
 
@@ -237,11 +255,17 @@ export function AnnouncementsScreen() {
         formId={formId}
         dirty={dirty && saving.status !== "success"}
         footer={
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <>
+            {/* In the foot, with the button it answers: the end of this form is out of sight. */}
+            {refusal ? (
+              <div className="basis-full">
+                <ProblemNotice error={refusal} />
+              </div>
+            ) : null}
             {editing?.mode === "edit" && unchanged ? (
               <span className="text-meta text-ink-muted">Nothing has changed yet.</span>
             ) : null}
-            <button type="button" className={SECONDARY_BUTTON} onClick={close}>
+            <button type="button" className={SECONDARY_BUTTON} onClick={() => (dirty ? setLeaving(true) : close())}>
               Cancel
             </button>
             <ActionButton
@@ -258,7 +282,7 @@ export function AnnouncementsScreen() {
                   ? "Schedule"
                   : "Publish now"}
             </ActionButton>
-          </div>
+          </>
         }
       >
         <AnnouncementForm
@@ -266,12 +290,12 @@ export function AnnouncementsScreen() {
           draft={draft}
           onChange={setDraft}
           errors={errors}
-          showErrors={tried}
-          failure={editing?.mode === "edit" ? update.error : create.error}
+          attempts={attempts}
           disabled={!write.allowed}
           onSubmit={submit}
         />
       </Drawer>
+      {leaving ? <LeaveDraftDialog onStay={() => setLeaving(false)} onLeave={close} /> : null}
 
       {ending ? (
         <ConfirmDialog
@@ -286,9 +310,9 @@ export function AnnouncementsScreen() {
           onConfirm={() => end.mutate(ending.id, { onSuccess: () => setEnding(null) })}
         >
           <p className="break-words">
-            “{ending.message}” stops showing to{" "}
-            {ending.audience === "tenant" ? audienceLabel(ending) : audienceLabel(ending).toLowerCase()}. It moves to Past and
-            cannot be shown again; to bring it back, write a new one.
+            “{shortened(ending.message)}” stops showing to{" "}
+            {ending.audience === "tenant" ? audienceLabel(ending) : audienceLabel(ending).toLowerCase()}. It cannot be
+            shown again.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -308,22 +332,25 @@ function AnnouncementRow({
   onEnd: () => void;
 }) {
   const state = STATE[row.state];
+  const tone = TONE_OPTIONS.find((option) => option.value === row.tone);
   const live = row.state === "showing" || row.state === "scheduled";
-  const span =
-    row.state === "ended"
-      ? `${formatIST(row.starts_at)} to ${formatIST(row.ended_at)} (ended early)`
-      : row.ends_at
-        ? `${formatIST(row.starts_at)} to ${formatIST(row.ends_at)}`
-        : `From ${formatIST(row.starts_at)}, until ended`;
+  const until = row.state === "ended" ? row.ended_at : row.ends_at;
   return (
-    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
-      <div className="min-w-0 flex-1 basis-72 space-y-1.5">
+    <li className="flex items-center gap-3 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 space-y-1.5">
         <p className="break-words text-body font-semibold text-ink">{row.message}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
-          <StatusPill tone={TONE_PILL[row.tone]} wrap>
-            {TONE_WORD[row.tone]} for {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}
-          </StatusPill>
-          <span>{span} IST</span>
+          <StatusPill tone={state.tone}>{state.label}</StatusPill>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone?.dot ?? "bg-ink-faint"}`} />
+            {tone?.label ?? row.tone} for {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}
+          </span>
+          <span>
+            {until ? `${formatISTDate(row.starts_at)} to ${formatISTDate(until)}` : `From ${formatISTDate(row.starts_at)}, until ended`}{" "}
+            <InfoTip label="when it shows">
+              {`${formatIST(row.starts_at)} to ${until ? formatIST(until) : "when it is ended"}, India time.`}
+            </InfoTip>
+          </span>
         </p>
         {row.link_url ? (
           <p className="break-all text-meta text-ink-muted">
@@ -332,18 +359,19 @@ function AnnouncementRow({
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-      <StatusPill tone={state.tone}>{state.label}</StatusPill>
       {live && canWrite ? (
         <RowMenu
-          label={`Actions for the announcement “${row.message.slice(0, 40)}”`}
+          label={`the announcement “${shortened(row.message)}”`}
           items={[
             { id: "edit", label: "Change", onSelect: onEdit },
             { id: "end", label: "End now", tone: "danger", onSelect: onEnd, separated: true },
           ]}
         />
       ) : null}
-      </div>
     </li>
   );
+}
+
+function shortened(message: string): string {
+  return message.length > 60 ? `${message.slice(0, 60).trimEnd()}…` : message;
 }

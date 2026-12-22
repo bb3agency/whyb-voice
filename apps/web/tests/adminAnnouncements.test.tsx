@@ -102,6 +102,14 @@ describe("the outbound audience (D-941)", () => {
   });
 });
 
+/** The button is off until the permission answer is in. */
+async function openComposer() {
+  const button = (await screen.findAllByRole("button", { name: "New announcement" }))[0] as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  return screen.findByRole("dialog");
+}
+
 describe("announcements screen", () => {
   it("lists what is showing with its audience and window", async () => {
     renderAdminPage(<AnnouncementsScreen />, {
@@ -111,7 +119,7 @@ describe("announcements screen", () => {
     expect(await screen.findByText(SHOWING.message)).toBeTruthy();
     expect(screen.getByText("Showing now")).toBeTruthy();
     expect(screen.getByText("Heads up for every client")).toBeTruthy();
-    expect(screen.getByText(/until ended IST/)).toBeTruthy();
+    expect(screen.getByText(/until ended/)).toBeTruthy();
   });
 
   it("says when the list is only the newest slice of the total", async () => {
@@ -120,6 +128,45 @@ describe("announcements screen", () => {
       "/v1/admin/announcements": { items: [SHOWING], total: 120 },
     });
     expect(await screen.findByText("The newest 1 of 120 are shown.")).toBeTruthy();
+    // The rows on screen are not all of them, so no count is made from them.
+    expect(document.body.textContent).not.toContain("1 showing now");
+  });
+
+  it("reads the older ones on request", async () => {
+    const { calls } = renderAdminPage(<AnnouncementsScreen />, {
+      "/v1/admin/me": ME,
+      "/v1/admin/announcements": { items: [SHOWING], total: 80 },
+      "/v1/admin/announcements?limit=100": { items: [SHOWING, { ...SHOWING, id: "a2", message: "An older one." }], total: 80 },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+    expect(await screen.findByText("An older one.")).toBeTruthy();
+    expect(calls.some((c) => c.path === "/v1/admin/announcements?limit=100")).toBe(true);
+  });
+
+  it("puts a refusal in the drawer's foot, beside the button that was pressed", async () => {
+    renderAdminPage(<AnnouncementsScreen />, {
+      "/v1/admin/me": ME,
+      "GET /v1/admin/announcements": { items: [], total: 0 },
+      "POST /v1/admin/announcements": problem(403, { title: "Not allowed", detail: "Ask a super admin." }),
+    });
+    const drawer = await openComposer();
+    fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: "Hello" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
+    const notice = await within(drawer).findByRole("alert");
+    expect(within(drawer).getByLabelText("Message").closest("form")?.contains(notice)).toBe(false);
+  });
+
+  it("asks before Cancel throws the typing away", async () => {
+    renderAdminPage(<AnnouncementsScreen />, {
+      "/v1/admin/me": ME,
+      "/v1/admin/announcements": { items: [], total: 0 },
+    });
+    const drawer = await openComposer();
+    fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: "Hello" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Cancel" }));
+    const asked = await screen.findByRole("dialog", { name: "Close without saving?" });
+    fireEvent.click(within(asked).getByRole("button", { name: "Keep editing" }));
+    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Hello");
   });
 
   it("says nothing is shown only when the server answered, and refuses a failed read", async () => {
@@ -138,11 +185,12 @@ describe("announcements screen", () => {
       "POST /v1/admin/announcements": { ...SHOWING, id: "a9", message: "New voices are here." },
     });
     expect(await screen.findByText("Nothing is being shown to clients.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /New announcement/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: "New announcement" })[0]!);
     const drawer = await screen.findByRole("dialog");
 
     fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
     expect(await within(drawer).findByText("Write the message clients will read.")).toBeTruthy();
+    expect(document.activeElement).toBe(within(drawer).getByLabelText("Message"));
 
     fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: "New voices are here." } });
     expect(within(drawer).getByText("20 of 280 characters")).toBeTruthy();

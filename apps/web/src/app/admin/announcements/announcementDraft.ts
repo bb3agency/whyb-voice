@@ -138,11 +138,12 @@ export function updateInput(before: AnnouncementDraft, after: AnnouncementDraft)
   return change;
 }
 
-export const TONE_OPTIONS: { value: Tone; label: string; hint: string }[] = [
-  { value: "info", label: "Information", hint: "News or a change worth knowing about." },
-  { value: "success", label: "Good news", hint: "Something fixed or newly available." },
-  { value: "warning", label: "Heads up", hint: "Something clients should act on or plan around." },
-  { value: "critical", label: "Urgent", hint: "Calls or billing are affected now. Screen readers announce it straight away." },
+/** `dot`: the colour the strip itself wears for that tone. */
+export const TONE_OPTIONS: { value: Tone; label: string; hint: string; dot: string }[] = [
+  { value: "info", dot: "bg-info", label: "Information", hint: "News or a change worth knowing about." },
+  { value: "success", dot: "bg-success", label: "Good news", hint: "Something fixed or newly available." },
+  { value: "warning", dot: "bg-warn", label: "Heads up", hint: "Something clients should act on or plan around." },
+  { value: "critical", dot: "bg-danger", label: "Urgent", hint: "Calls or billing are affected now." },
 ];
 
 export const AUDIENCE_OPTIONS: { value: Audience; label: string; hint: string }[] = [
