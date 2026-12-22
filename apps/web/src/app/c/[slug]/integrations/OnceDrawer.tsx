@@ -32,7 +32,7 @@ export function OnceDrawer({
       dirty={false}
       title={title}
       description="Copy it now. We can't show it again."
-      width="lg"
+      width="md"
       footer={
         <button type="button" onClick={saved} className={PRIMARY_BUTTON}>
           I&apos;ve saved it

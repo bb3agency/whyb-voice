@@ -151,6 +151,7 @@ export function DeliveryLog({
   payloadStatus,
   canResend,
   resend,
+  resendStatus,
 }: {
   deliveries: ReturnType<typeof useDeliveries>;
   payloadAccess: WriteAccess;
@@ -163,6 +164,7 @@ export function DeliveryLog({
   /** May this reader send a failed delivery again (`org:manage`). */
   canResend: boolean;
   resend: ReturnType<typeof useResendDelivery>;
+  resendStatus: FeedbackStatus;
 }) {
   const controls = useLogControls(canResend);
   const shown = controls.filtered ? controls.narrowed : deliveries;
@@ -205,10 +207,12 @@ export function DeliveryLog({
             {delivery.next_attempt_at && (
               <span className="text-meta text-ink-muted">next try {formatIST(delivery.next_attempt_at)}</span>
             )}
-            {delivery.resendable && canResend && (
+            {resend.isSuccess && resend.variables === delivery.id ? (
+              <span role="status" className="text-meta text-ink-muted">Sent again</span>
+            ) : delivery.resendable && canResend ? (
               <ActionButton
                 variant="secondary-sm"
-                status={resend.isPending && resend.variables === delivery.id ? "pending" : "idle"}
+                status={resend.variables === delivery.id ? resendStatus : "idle"}
                 pendingLabel="Sending…"
                 onClick={() => resend.mutate(delivery.id)}
                 // One resend at a time; the row being sent spins, the others hold.
@@ -217,7 +221,7 @@ export function DeliveryLog({
               >
                 Send again
               </ActionButton>
-            )}
+            ) : null}
           </div>
           {/* The reason a row did not arrive, worded by the server for its kind. */}
           {delivery.why ? <Why className="mt-1">{delivery.why}</Why> : null}

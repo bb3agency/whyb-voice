@@ -92,9 +92,10 @@ export function IntegrationsScreen() {
   const rotateFeedback = useActionFeedback(rotate, { errorDisplay: "inline" });
   const [rotating, setRotating] = useState<Endpoint | null>(null);
   const [issued, setIssued] = useState<SecretRotation | null>(null);
-  // "Send again" on a delivery that finally failed; the refusal shows above the log.
+  // "Send again" on a delivery that finally failed. The row says it was sent; a refusal shows
+  // above the log.
   const resend = useResendDelivery(session);
-  useActionFeedback(resend, { errorDisplay: "inline", successToast: "Sending it again" });
+  const resendFeedback = useActionFeedback(resend, { errorDisplay: "inline" });
 
   /**
    * Opening a delivered body is gated on reading RAW call data, not on managing the
@@ -183,6 +184,7 @@ export function IntegrationsScreen() {
           panel
           title="Send results to"
           description="Leads and call results, to a sheet or your CRM."
+          descriptionOnPhone
           info={<p>Each destination gets them as they happen, signed so your system knows they came from us.</p>}
         >
           {/* §52: the forms are withheld until the options read answers, and a failed (or
@@ -238,6 +240,7 @@ export function IntegrationsScreen() {
         payloadStatus={payloadFeedback.status}
         canResend={write.allowed}
         resend={resend}
+        resendStatus={resendFeedback.status}
       />
       </SectionBoundary>
 

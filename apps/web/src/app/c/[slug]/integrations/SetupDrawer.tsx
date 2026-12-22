@@ -15,6 +15,8 @@ import { SavedTick } from "@/components/console/savedTick";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
+  useAgentActions,
+  useAllowIntegration,
   useCredentials,
   useDeleteSetup,
   useMergeSetups,
@@ -72,7 +74,7 @@ export function SetupDrawer({
       onClose={onClose}
       title={integrationTitle(parts, eg)}
       description={integrationLine(parts, eg)}
-      width="lg"
+      width="md"
       initialFocus="container"
     >
       {changing && hasForm(kind) ? (
@@ -151,9 +153,8 @@ function WhoMayUseIt({
   canWrite: boolean;
 }) {
   const { href } = useClientRealm();
+  const title = integrationTitle(parts, useVerticalExamples());
   const agents = useAgents(session);
-  const use = useUseSetup(session);
-  const useFeedback = useActionFeedback(use, { errorDisplay: "inline" });
   const everyAgent = useSetEveryAgent(session);
   const everyFeedback = useActionFeedback(everyAgent, { errorDisplay: "inline" });
   const onWithheld = useSwitchOnWithheld(session);
@@ -193,36 +194,18 @@ function WhoMayUseIt({
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {agents.data.map((agent) => (
-            <li key={agent.id} className="flex min-h-13 items-center justify-between gap-4 py-2">
-              <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">{agent.name}</span>
-              {has(agent.id) ? (
-                <span className="flex shrink-0 items-center gap-x-4">
-                  <span className="text-meta text-ink-muted">Allowed</span>
-                  <Link
-                    className={TEXT_ACTION}
-                    aria-label={`Open ${agent.name}`}
-                    href={href(`/c/${session.orgSlug}/agents/${agent.id}?section=actions`)}
-                  >
-                    Open
-                  </Link>
-                </span>
-              ) : (
-                <ActionButton
-                  variant="secondary-sm"
-                  aria-label={`Let ${agent.name} use it`}
-                  status={use.variables?.agentId === agent.id ? useFeedback.status : "idle"}
-                  successLabel="Allowed"
-                  disabled={!canWrite || onWithheld !== null || (use.isPending && use.variables?.agentId !== agent.id)}
-                  onClick={() => use.mutate({ agentId: agent.id, setupIds })}
-                >
-                  Allow
-                </ActionButton>
-              )}
-            </li>
+            <AgentSwitch
+              key={agent.id}
+              agent={agent}
+              title={title}
+              parts={parts}
+              session={session}
+              canWrite={canWrite}
+              onWithheld={onWithheld !== null}
+            />
           ))}
         </ul>
       )}
-      {use.error ? <ProblemNotice error={use.error} /> : null}
       <RestrictionNote reason={onWithheld} />
       <p className="text-meta text-ink-muted">
         Then switch it on in{" "}
@@ -236,6 +219,123 @@ function WhoMayUseIt({
         you already have. New ones start with it.
       </p>
     </section>
+  );
+}
+
+/** One agent and its switch, the same one for on and off. Off asks first: it stops at once wherever
+ *  a campaign or line has it on. */
+function AgentSwitch({
+  agent,
+  title,
+  parts,
+  session,
+  canWrite,
+  onWithheld,
+}: {
+  agent: { id: string; name: string };
+  title: string;
+  parts: readonly ActionSetup[];
+  session: Session;
+  canWrite: boolean;
+  onWithheld: boolean;
+}) {
+  const { href } = useClientRealm();
+  const use = useUseSetup(session);
+  const feedback = useActionFeedback(use, { errorDisplay: "inline" });
+  const [stopping, setStopping] = useState(false);
+  // On for an agent only when every half is.
+  const on = parts.every((p) => p.used_by.some((a) => a.id === agent.id));
+
+  return (
+    <li className="space-y-2 py-3">
+      <div className="flex items-start justify-between gap-4">
+        <ToggleSwitch
+          className="min-w-0"
+          label={<span className="[overflow-wrap:anywhere]">{agent.name}</span>}
+          checked={on || use.isPending}
+          status={feedback.status}
+          disabled={!canWrite || (!on && onWithheld)}
+          onChange={(next) => {
+            if (next) use.mutate({ agentId: agent.id, setupIds: parts.map((p) => p.id) });
+            else setStopping(true);
+          }}
+        />
+        {on ? (
+          <Link
+            className={TEXT_ACTION}
+            aria-label={`Open ${agent.name}`}
+            href={href(`/c/${session.orgSlug}/agents/${agent.id}?section=actions`)}
+          >
+            Open
+          </Link>
+        ) : null}
+      </div>
+      {use.error ? <ProblemNotice error={use.error} /> : null}
+      {stopping ? (
+        <StopForAgent agent={agent} title={title} parts={parts} session={session} onClose={() => setStopping(false)} />
+      ) : null}
+    </li>
+  );
+}
+
+function StopForAgent({
+  agent,
+  title,
+  parts,
+  session,
+  onClose,
+}: {
+  agent: { id: string; name: string };
+  title: string;
+  parts: readonly ActionSetup[];
+  session: Session;
+  onClose: () => void;
+}) {
+  const held = useAgentActions(session, agent.id);
+  const allow = useAllowIntegration(session, agent.id);
+  const feedback = useActionFeedback(allow, { errorDisplay: "inline" });
+  const setupIds = parts.map((p) => p.id);
+  const tools = held.data?.tools.filter((t) => t.setup_id !== null && setupIds.includes(t.setup_id)) ?? [];
+  const jobs = [...new Map(tools.flatMap((t) => t.used_in).map((job) => [job.id, job])).values()];
+
+  return (
+    <ConfirmDialog
+      title={`Switch off ${title} for ${agent.name}?`}
+      confirmLabel="Switch it off"
+      pendingLabel="Switching off…"
+      successLabel="Off"
+      cancelLabel="Keep it on"
+      status={feedback.status}
+      error={allow.error}
+      confirmDisabled={tools.length === 0}
+      onCancel={onClose}
+      onConfirm={() =>
+        allow.mutate(
+          { key: agent.id, halves: tools.map((t) => ({ toolId: t.id, setupId: t.setup_id })), allowed: false },
+          { onSuccess: onClose },
+        )
+      }
+    >
+      {held.isPending ? (
+        <Skeleton rows={2} label="Checking where it is used…" />
+      ) : !held.data ? (
+        <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />
+      ) : jobs.length > 0 ? (
+        <>
+          <p>It stops at once in:</p>
+          <ul className="list-disc pl-5">
+            {jobs.map((job) => (
+              <li key={job.id} className="[overflow-wrap:anywhere]">
+                {job.name} ({job.kind === "campaign" ? "campaign" : "inbound line"})
+              </li>
+            ))}
+          </ul>
+          <p>Their settings are kept if you switch it on again.</p>
+        </>
+      ) : (
+        <p>No campaign or line uses it now.</p>
+      )}
+    </ConfirmDialog>
   );
 }
 

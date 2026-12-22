@@ -182,7 +182,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
         onClose={() => setAdding(null)}
         title={adding === null || adding === "choosing" ? "Add an integration" : jobTitle(adding, eg)}
         description={adding === null || adding === "choosing" ? undefined : jobLine(adding, eg)}
-        width="lg"
+        width="md"
       >
         {adding === "choosing" ? (
           <Chooser label="Things your agents can do">

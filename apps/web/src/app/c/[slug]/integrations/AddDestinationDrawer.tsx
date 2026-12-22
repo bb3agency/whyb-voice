@@ -88,13 +88,13 @@ export function AddDestinationDrawer({
   if (added) {
     return (
       // Its own key: the drawer that held the form or the secret asks nothing when this one closes.
-      <FootedDrawer key="added" open={open} onClose={close} title="Add a destination" width="lg">
+      <FootedDrawer key="added" open={open} onClose={close} title="Add a destination" width="md">
         <DestinationAdded session={session} added={added} onDone={close} />
       </FootedDrawer>
     );
   }
   return (
-    <FootedDrawer open={open} onClose={close} title="Add a destination" width="lg">
+    <FootedDrawer open={open} onClose={close} title="Add a destination" width="md">
         <div className="space-y-5">
           <ChoiceCards
             legend="Send results to"

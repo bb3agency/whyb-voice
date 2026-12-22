@@ -14,7 +14,7 @@ import { useAgents } from "@/lib/api/agents";
 import { asciiDigits } from "@/lib/phoneNumber";
 import type { FollowUpStep, FollowUpStepEditIn, FollowUpWaitIn } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
-import { useWhatsAppTemplates } from "@/lib/api/whatsapp";
+import { WHATSAPP_ANCHOR, useWhatsAppTemplates } from "@/lib/api/whatsapp";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { currentWait, type WaitUnit } from "../followUpCopy";
@@ -205,7 +205,7 @@ function TemplateField({
     return (
       <p className="text-body text-ink-muted">
         No approved messages yet.{" "}
-        <Link href={href(`/c/${session.orgSlug}/integrations`)} className="font-semibold text-brand-strong underline dark:text-brand-bright">
+        <Link href={href(`/c/${session.orgSlug}/integrations#${WHATSAPP_ANCHOR}`)} className="font-semibold text-brand-strong underline dark:text-brand-bright">
           Add one
         </Link>
       </p>

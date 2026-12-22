@@ -2,7 +2,8 @@
 
 /**
  * TRYING AN INTEGRATION, and what it did lately. A booking is tried by asking for a free time;
- * everything else runs for real with sample values, and says so. With `job`, it runs as that
+ * everything else runs for real with sample values, and asks first where it would send or change
+ * something. With `job`, it runs as that
  * campaign or line set it up.
  */
 
@@ -10,6 +11,7 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { JsonViewer } from "@/components/arc/json-viewer";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { Why } from "@/components/why";
 import {
   FIELD,
@@ -43,6 +45,9 @@ import { useWithheldFromViewAs } from "./viewAsWithheld";
 // own (the server refuses any other for a WhatsApp or payment-link test).
 const NEEDS_TEST_PHONE: readonly string[] = ["whatsapp", "payment_link", "crm", "caller_lookup"];
 
+/** What an integration does when it only reads: nothing is sent, booked or written. */
+const READS: readonly string[] = ["check", "lookup"];
+
 export type Tried = StoredAction & { id: string; enabled: boolean };
 
 interface TryProps {
@@ -75,6 +80,9 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
   );
   const [values, setValues] = useState<Record<string, string>>({});
   const [testPhone, setTestPhone] = useState("");
+  const [asking, setAsking] = useState(false);
+  const acts = tool.kind !== "caller_lookup" && !READS.includes(String(tool.config.operation));
+  const run = () => testFeedback.run({ toolId: tool.id, values, testPhone: testPhone.trim() || null });
   const needsPhone = NEEDS_TEST_PHONE.includes(tool.kind);
   // A calendar action's times are read as YYYY-MM-DDTHH:MM (India time), which is exactly
   // what a datetime-local input produces; a free-text box let "tomorrow 5pm" through.
@@ -85,7 +93,9 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
 
   return (
     <div>
-      <p className={FIELD_HINT}>Runs for real: messages send, bookings book.</p>
+      <p className="text-body text-ink">
+        {acts ? "Runs for real: messages send, bookings book." : "Looks it up for real. Nothing is changed."}
+      </p>
       <div className="mt-2 space-y-2">
         {needsPhone ? (
           <div>
@@ -125,31 +135,51 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
         })}
       </div>
       <ActionButton
-        variant="primary-sm"
-        className="mt-2"
+        variant="secondary-sm"
+        className="mt-3"
         status={testFeedback.status}
         pendingLabel="Running…"
         successLabel="Ran"
         disabled={testBlocked !== null}
-        onClick={() => testFeedback.run({ toolId: tool.id, values, testPhone: testPhone.trim() || null })}
+        onClick={() => (acts ? setAsking(true) : run())}
       >
-        Run test
+        {test.data ? "Run again" : "Run test"}
       </ActionButton>
-      <RestrictionNote reason={testBlocked} />
-      {test.isError ? <ProblemNotice error={test.error} /> : null}
-      {test.data ? (
-        <NoticeBox
-          tone={test.data.ok ? "ok" : "warn"}
-          title={lookup(RUN_STATUS_LABELS, test.data.status) ?? `Result: ${test.data.status}`}
+      {asking ? (
+        <ConfirmDialog
+          title="Run this test for real?"
+          tone="primary"
+          confirmLabel="Run it"
+          pendingLabel="Running…"
+          error={null}
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            run();
+          }}
         >
-          {test.data.ok ? null : lookup(RUN_STATUS_NEXT, test.data.status) ? (
-            <p>{lookup(RUN_STATUS_NEXT, test.data.status)}</p>
-          ) : null}
-          <Why label="Details">
-            <JsonViewer value={test.data.payload} label="Test result" className="max-h-64 overflow-y-auto" />
-          </Why>
-        </NoticeBox>
+          {needsPhone && testPhone.trim()
+            ? `It does what it does on a call, with ${testPhone.trim()} as the caller.`
+            : "It does what it does on a call: what it sends or writes is not a sample."}
+        </ConfirmDialog>
       ) : null}
+      <div className="mt-3 empty:hidden">
+        <RestrictionNote reason={testBlocked} />
+        {test.isError ? <ProblemNotice error={test.error} /> : null}
+        {test.data ? (
+          <NoticeBox
+            tone={test.data.ok ? "ok" : "warn"}
+            title={lookup(RUN_STATUS_LABELS, test.data.status) ?? `Result: ${test.data.status}`}
+          >
+            {test.data.ok ? null : lookup(RUN_STATUS_NEXT, test.data.status) ? (
+              <p>{lookup(RUN_STATUS_NEXT, test.data.status)}</p>
+            ) : null}
+            <Why label="Details">
+              <JsonViewer value={test.data.payload} label="Test result" className="max-h-64 overflow-y-auto" />
+            </Why>
+          </NoticeBox>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -245,13 +275,13 @@ export function RunsPanel({
       {runs.isPending ? (
         <Skeleton rows={2} label="Loading recent runs…" />
       ) : runs.isError ? (
-        <ProblemNotice error={runs.error} onRetry={() => void runs.refetch()} />
+        <ProblemNotice what="Its recent runs did not load." error={runs.error} onRetry={() => void runs.refetch()} />
       ) : runs.data.length === 0 ? (
         <p className={FIELD_HINT}>It has not run yet.</p>
       ) : (
-        <ul className="mt-1 divide-y divide-line text-xs">
+        <ul className="mt-1 divide-y divide-line text-meta">
           {runs.data.map((run) => (
-            <li key={`${run.at}-${run.status}`} className="flex flex-wrap justify-between gap-2 py-1.5">
+            <li key={`${run.at}-${run.status}`} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2">
               <span className="text-ink">
                 {wordsFor(RUN_STATUS_LABELS, run.status)}
               </span>

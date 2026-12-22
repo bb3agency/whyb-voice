@@ -107,7 +107,7 @@ export function EditEndpointDrawer({
       open
       onClose={onClose}
       title="Change what is sent"
-      width="lg"
+      width="md"
       footer={
         <>
           <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 
+import { INTEGRATION_ACCOUNTS } from "@/app/c/[slug]/integrations/anchors";
 import { ActionButton } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice, Skeleton } from "@/components/ui";
 import { openSheetsPicker, useCredentials } from "@/lib/api/actions";
@@ -49,7 +50,7 @@ export function SheetChooser({
   const [error, setError] = useState<unknown>(null);
   if (creds.isPending) return <Skeleton rows={1} label="Loading your connected accounts…" />;
   if (creds.isError) {
-    return <ProblemNotice error={creds.error} onRetry={() => void creds.refetch()} />;
+    return <ProblemNotice what="Your Google connection did not load." error={creds.error} onRetry={() => void creds.refetch()} />;
   }
   const connections = creds.data.filter((c) => c.kind === "google_sheets");
   const wanted = credentialId || value?.credentialId;
@@ -60,8 +61,8 @@ export function SheetChooser({
       <NoticeBox tone="neutral" title="Connect Google Sheets first">
         Connect it on{" "}
         <Link
-          href={href(`/c/${session.orgSlug}/integrations`)}
-          className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright"
+          href={href(`/c/${session.orgSlug}/integrations#${INTEGRATION_ACCOUNTS}`)}
+          className="font-semibold text-brand-strong underline underline-offset-2 dark:text-brand-bright"
         >
           Integrations
         </Link>
@@ -93,7 +94,7 @@ export function SheetChooser({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-ink">{label}</p>
+      <p className="text-body font-semibold text-ink">{label}</p>
       <div className="flex flex-wrap items-center gap-3">
         {value ? (
           <span className="inline-flex min-w-0 items-center gap-2 rounded-md border border-line bg-app px-3 py-2 text-sm text-ink">

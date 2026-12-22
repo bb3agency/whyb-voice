@@ -285,7 +285,7 @@ export function ActionForm({
           )}
 
           {credentialKind && credentialKind !== "google_sheets" ? (
-            <SettingRows className="border-y border-line">
+            <SettingRows className="border-y border-line first:-mt-3 first:border-t-0">
               <AccountRow
                 label={way === "message" ? "Sent from" : "Account"}
                 service={way === "message" ? { name: "WhatsApp", logo: "whatsapp" } : undefined}

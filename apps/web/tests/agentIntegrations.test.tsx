@@ -269,7 +269,7 @@ describe("one integration, opened", () => {
       credential_id: "cred-s",
       config: { operation: "record", spreadsheet_id: "a".repeat(44), worksheet: "Calls", columns: [] },
     };
-    await renderClientPage(
+    const { calls } = await renderClientPage(
       <Panel />,
       routes({
         "/v1/integrations/credentials": [{ ...GOOGLE, id: "cred-s", kind: "google_sheets" }],
@@ -283,6 +283,9 @@ describe("one integration, opened", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: /^Details / }));
     fireEvent.click(await screen.findByRole("button", { name: "Run test" }));
+    // It writes a real row, so it asks before it runs.
+    expect(calls.some((call) => call.path.endsWith("/test"))).toBe(false);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Run this test for real?" })).getByRole("button", { name: "Run it" }));
     expect(await screen.findByText("Sheet not chosen for WHYB Voice")).toBeTruthy();
     expect(screen.getByText("Choose the spreadsheet again in Google's file picker.")).toBeTruthy();
   });

@@ -242,10 +242,34 @@ describe("one that is set up", () => {
       }),
     );
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Let Kiran use it" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Kiran" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/v1/agents/agent-2/actions/use/setup-1")).toBe(true));
     fireEvent.click(screen.getByRole("switch", { name: "Every agent, new ones too" }));
     expect(await screen.findByText(/Anjali could not take it/)).toBeTruthy();
+  });
+
+  it("goes off for one agent in the same place, after saying where it stops", async () => {
+    const held = {
+      id: "tool-1",
+      setup_id: "setup-1",
+      used_in: [{ id: "c-1", kind: "campaign", name: "Festival offer" }],
+    };
+    const { calls } = await renderClientPage(
+      <Shared />,
+      routes({
+        [SETUPS]: [{ ...LOOK_UP, used_by: [VARSHA] }],
+        "/v1/agents/agent-1/actions": { api_actions_enabled: true, tools: [held], ready: [], warn_above: 5 },
+        "PUT /v1/agents/agent-1/actions/tool-1/enabled": {},
+      }),
+    );
+    await open();
+    fireEvent.click(await screen.findByRole("switch", { name: "Varsha" }));
+    expect(await screen.findByText("Festival offer (campaign)")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Switch it off" }));
+    await waitFor(() =>
+      expect(bodyOf(calls, "PUT", "/v1/agents/agent-1/actions/tool-1/enabled")).toEqual({ enabled: false }),
+    );
   });
 
   it("offers no switch for every agent where it reaches customers", async () => {

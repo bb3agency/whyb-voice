@@ -16,7 +16,7 @@ import { AccountRow } from "@/app/c/[slug]/agents/actions/AccountRow";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { SettingRows } from "@/components/console/settingRow";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import type { FormValidation } from "@/components/formValidation";
 import { SheetChooser } from "@/components/sheetChooser";
 import { FIELD, FIELD_HINT, FIELD_LABEL, Skeleton } from "@/components/ui";
@@ -106,6 +106,7 @@ export function SpreadsheetField({
       {allowNew && !made ? (
         <ChoiceCards
           legend="Spreadsheet"
+          legendClassName={FIELD_LABEL}
           name={`${id}-mode`}
           value={value.mode}
           onChange={(mode) =>
@@ -216,7 +217,7 @@ function TabField({
 export function SheetLink({ id, name }: { id: string; name: string }) {
   return (
     <a
-      className="inline-flex items-center gap-1 font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright"
+      className={`${TEXT_ACTION_SM} -mx-2 max-w-full align-baseline`}
       href={sheetUrl(id)}
       target="_blank"
       rel="noreferrer"
