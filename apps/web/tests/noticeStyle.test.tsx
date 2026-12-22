@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ChecklistRows } from "@/components/console/checklist";
 import { NoticeBox, ProblemNotice, type NoticeTone } from "@/components/ui";
@@ -130,6 +131,58 @@ describe("ProblemNotice", () => {
     const told = new ApiProblem(503, { ...general, title: "Paused", detail: "Calls are being moved.", status: 503 } as never);
     rerender(<ProblemNotice what="Your calls did not load." error={told} onRetry={() => undefined} />);
     expect(container.textContent).toContain("Calls are being moved.");
+  });
+});
+
+describe("ProblemNotice given nothing but the error", () => {
+  const FAILED = new ApiProblem(500, {
+    type: "https://whybvoice.com/problems/internal",
+    title: "We could not load this",
+    detail: "We could not load this.",
+    remediation: "Try again in a minute.",
+    retryable: true,
+    kind: "transient",
+  });
+  const read = vi.fn<() => Promise<string>>();
+  function Screen() {
+    const query = useQuery({ queryKey: ["one"], queryFn: read, retry: false });
+    return query.error ? <ProblemNotice error={query.error} /> : <p>{query.data ?? "Loading"}</p>;
+  }
+  const page = (inside: React.ReactNode) =>
+    render(<QueryClientProvider client={new QueryClient()}>{inside}</QueryClientProvider>);
+
+  it("asks again for the read that failed", async () => {
+    read.mockRejectedValueOnce(FAILED).mockResolvedValueOnce("Here it is");
+    page(<Screen />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Here it is")).toBeTruthy();
+  });
+
+  it("never offers to repeat a save", async () => {
+    const save = vi.fn<() => Promise<string>>().mockRejectedValue(FAILED);
+    function Form() {
+      const mutation = useMutation({ mutationFn: () => save() });
+      return (
+        <>
+          <button onClick={() => mutation.mutate()}>Save</button>
+          <ProblemNotice error={mutation.error} />
+        </>
+      );
+    }
+    page(<Form />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  });
+
+  it("leaves campaign screens as they are", async () => {
+    window.history.replaceState({}, "", "/c/acme/campaigns");
+    read.mockRejectedValueOnce(FAILED);
+    page(<Screen />);
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    window.history.replaceState({}, "", "/");
   });
 });
 

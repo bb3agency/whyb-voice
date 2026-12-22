@@ -10,9 +10,10 @@
  * should not be stringly-typed at every call site. shadcn lands with the design pass.
  */
 
+import { QueryClientContext } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { stageLabel } from "@/lib/goalStage";
@@ -23,6 +24,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { ApiProblem } from "@/lib/api/client";
+import { lookFor } from "@/lib/look";
 import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
 import { plainWords } from "@/lib/plainWords";
 
@@ -987,6 +989,32 @@ export function TermGloss({
  */
 export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "transient", "internal"]);
 
+/** A sentence that says only that something failed: nothing beside a notice that already names what. */
+const SAYS_ONLY_THAT_IT_FAILED =
+  /^(we could not (load|finish|complete|read) (this|that)|something went wrong( (at our end|on our side))?|something on our side stopped this from going through|please wait a moment|we are busy just now)\.?$/i;
+/** "Try again in a minute.", whatever follows it. */
+const TRY_AGAIN = /^((wait a few seconds, then )?try again( in a (minute|moment|few seconds))?|reload the page)\.?(\s+|$)/i;
+
+/** "Not found" and "Not found." are one sentence: a title its detail repeats is not printed twice. */
+export function sameSentence(a: string, b: string): boolean {
+  const bare = (text: string) => text.trim().replace(/[.!]+$/, "").toLowerCase();
+  return bare(a) === bare(b);
+}
+
+/**
+ * Asks again for the reads on this screen that ended in this very error, or nothing where none did:
+ * a refused save is not repeated from its notice. It means a screen that only passes the error on
+ * still offers a way forward. Campaign screens keep the notice they have.
+ */
+function useReadAgain(error: unknown): (() => void) | undefined {
+  const client = useContext(QueryClientContext);
+  // A person who may not see something is told so; asking again changes nothing.
+  if (!client || !error || (error instanceof ApiProblem && error.status === 403)) return undefined;
+  if (!lookFor(window.location.pathname)) return undefined;
+  const reads = { type: "active" as const, predicate: (query: { state: { error: unknown } }) => query.state.error === error };
+  return client.getQueryCache().findAll(reads).length > 0 ? () => void client.refetchQueries(reads) : undefined;
+}
+
 /**
  * Renders an RFC-9457 problem the way its fields intend.
  *
@@ -1015,21 +1043,9 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
  * host. One 300-character token with no space in it walked a 320px card off the screen,
  * and `overflow-wrap` does not inherit past a child that sets its own.
  */
-/** A sentence that says only that something failed: nothing beside a notice that already names what. */
-const SAYS_ONLY_THAT_IT_FAILED =
-  /^(we could not (load|finish|complete|read) (this|that)|something went wrong( (at our end|on our side))?|something on our side stopped this from going through|please wait a moment|we are busy just now)\.?$/i;
-/** "Try again in a minute.", whatever follows it. */
-const TRY_AGAIN = /^((wait a few seconds, then )?try again( in a (minute|moment|few seconds))?|reload the page)\.?(\s+|$)/i;
-
-/** "Not found" and "Not found." are one sentence: a title its detail repeats is not printed twice. */
-export function sameSentence(a: string, b: string): boolean {
-  const bare = (text: string) => text.trim().replace(/[.!]+$/, "").toLowerCase();
-  return bare(a) === bare(b);
-}
-
 export function ProblemNotice({
   error,
-  onRetry,
+  onRetry: retryOfTheScreen,
   what,
   note,
   shownAtField = [],
@@ -1039,7 +1055,7 @@ export function ProblemNotice({
   /**
    * The screen's own name for what did not load ("Your quality reports could not be loaded"),
    * above the server's sentence, so one failed read is one notice with one button. With it,
-   * `onRetry` is always offered: a read is safe to repeat whatever the server said of the last one.
+   * the retry is always offered: a read is safe to repeat whatever the server said of the last one.
    */
   what?: string;
   /** What the failure does not mean ("This does not mean there are none."). */
@@ -1047,6 +1063,8 @@ export function ProblemNotice({
   /** Field names whose message the screen draws beside its control, so it is not said twice. */
   shownAtField?: readonly string[];
 }) {
+  const readAgain = useReadAgain(error);
+  const onRetry = retryOfTheScreen ?? readAgain;
   if (!error) return null;
   if (isSavedGoesLiveLater(error)) {
     // Not a failure: the change is kept and goes live by itself. Said as a status, once.

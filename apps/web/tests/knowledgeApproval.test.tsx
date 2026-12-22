@@ -356,7 +356,7 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
 
     await waitFor(() =>
       expect(container.textContent).toContain(
-        "Try again in a moment. If it keeps happening, contact us.",
+        "If it keeps happening, contact us.",
       ),
     );
     expect(container.textContent).not.toContain(

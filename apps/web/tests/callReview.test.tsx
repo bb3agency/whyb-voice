@@ -1058,7 +1058,8 @@ describe("the call back and the details, round two", () => {
     expect(within(dialog).getByText(/can no longer be cancelled/)).toBeTruthy();
     // The server calls it final, so the button does not offer to try again.
     expect(within(dialog).getByRole("button", { name: "Yes, cancel it" }).textContent).not.toContain("Try again");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    // Nothing is left to keep or to cancel, so the way out is only that.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(document.activeElement?.id).toBe("call-verdict"));
   });
 
