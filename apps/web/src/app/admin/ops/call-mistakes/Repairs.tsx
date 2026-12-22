@@ -262,7 +262,8 @@ function AskRow({
             Dismiss
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-1 max-sm:-ml-2">
+        {/* On a phone these words are the ask's last line: the target's room under them would double the foot. */}
+        <div className={`flex flex-wrap items-center gap-x-1 max-sm:-ml-2 ${showTries ? "" : "max-sm:touch:-mb-3"}`}>
           <button
             type="button"
             className={TEXT_ACTION_SM}
