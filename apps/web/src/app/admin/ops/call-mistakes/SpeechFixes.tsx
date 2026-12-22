@@ -4,10 +4,10 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { EmptyState } from "@/components/console/emptyState";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatISTDate, type NoticeTone } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, Skeleton, formatISTDate, type NoticeTone } from "@/components/ui";
 import {
   FLEET_FIXES_LIMIT,
   replayLine,
@@ -17,8 +17,16 @@ import {
   useTakeBackAgentRule,
   type FleetSpeechHeal,
 } from "@/lib/api/callMistakes";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
+import { ReadFailure } from "../ReadFailure";
+
+import { AgentCell } from "./AgentCell";
+import { RuleBox } from "./Fact";
 import { FixLogFold } from "./FixLogFold";
+
+/** Every cell starts on the row's first line: the story beside a date is several lines long. */
+const TOP = "align-top!";
 
 const TONES: Record<FleetSpeechHeal["state"], NoticeTone> = {
   watching: "neutral",
@@ -29,7 +37,7 @@ const TONES: Record<FleetSpeechHeal["state"], NoticeTone> = {
 };
 
 /** Takes a rule out of the one agent that carries it. */
-function TakeOut({ rule }: { rule: FleetSpeechHeal }) {
+function TakeOut({ rule, onTaken }: { rule: FleetSpeechHeal; onTaken: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const takeBack = useTakeBackAgentRule();
   const feedback = useActionFeedback(takeBack, { errorDisplay: "inline", successToast: "The rule is coming out" });
@@ -54,9 +62,15 @@ function TakeOut({ rule }: { rule: FleetSpeechHeal }) {
           status={feedback.status}
           error={takeBack.error}
           onCancel={() => setConfirming(false)}
-          onConfirm={() => feedback.run(rule.id)}
+          onConfirm={() => {
+            onTaken();
+            takeBack.mutate(rule.id, { onSuccess: () => setConfirming(false) });
+          }}
         >
-          <p>The agent is published again now without it. This rule is not tried on it again.</p>
+          <div className="space-y-3">
+            {rule.rule ? <RuleBox rule={rule.rule} /> : null}
+            <p>The agent is published again now without it. This rule is not tried on it again.</p>
+          </div>
         </ConfirmDialog>
       ) : null}
     </>
@@ -71,26 +85,21 @@ function TakeOut({ rule }: { rule: FleetSpeechHeal }) {
  */
 export function SpeechFixes() {
   const heals = useFleetSpeechHeals();
+  const { ref, arrive } = useArrivalFocus<HTMLDivElement>();
   const columns: DataColumn<FleetSpeechHeal>[] = [
     {
       id: "agent",
       header: "Agent",
       card: "block",
-      cell: (row) => (
-        <span className="flex min-w-0 items-start gap-2">
-          <AgentMark id={row.agent_id} name={row.agent_name || "An agent"} className="mt-0.5" />
-          <span className="min-w-0 break-words sm:min-w-24">
-            <span className="font-semibold text-ink">{row.agent_name || "An agent"}</span>
-            <span className="block text-meta text-ink-muted">{row.client_slug}</span>
-          </span>
-        </span>
-      ),
+      className: TOP,
+      cell: (row) => <AgentCell id={row.agent_id} name={row.agent_name} client={row.client_slug} />,
     },
     {
       id: "kinds",
       header: "Rule tried",
       card: "block",
       width: "grow",
+      className: TOP,
       cell: (row) => (
         <span className="[overflow-wrap:anywhere]">
           {row.labels.join("; ")}
@@ -102,13 +111,17 @@ export function SpeechFixes() {
       id: "state",
       header: "What happened",
       card: "block",
+      className: TOP,
       cell: (row) => (
         <span>
           <StatusPill tone={TONES[row.state]}>{speechHealState(row)}</StatusPill>
           <span className="block text-meta text-ink-muted sm:w-64">
             {speechHealStory(row)} {replayLine(row) ? `${replayLine(row)}.` : null}
           </span>
-          {row.source && (row.state === "watching" || row.state === "fixed") ? <TakeOut rule={row} /> : null}
+          <span className="block text-meta text-ink-muted max-sm:hidden xl:hidden">
+            Tried on {formatISTDate(row.applied_at)}.
+          </span>
+          {row.source && (row.state === "watching" || row.state === "fixed") ? <TakeOut rule={row} onTaken={arrive} /> : null}
         </span>
       ),
     },
@@ -116,6 +129,9 @@ export function SpeechFixes() {
       id: "applied",
       header: "Tried (IST)",
       width: "fit",
+      // Below 1280 it is a line of the cell before it.
+      hideBelow: "xl",
+      className: TOP,
       cell: (row) => formatISTDate(row.applied_at),
       sort: { value: (row) => row.applied_at, kind: "time", first: "desc" },
     },
@@ -133,18 +149,23 @@ export function SpeechFixes() {
       }
     >
       {heals.error ? (
-        <ProblemNotice error={heals.error} onRetry={() => void heals.refetch()} />
+        <ReadFailure error={heals.error} what="The rules tried could not be read." onRetry={() => void heals.refetch()} />
       ) : !heals.data ? (
         <Skeleton rows={3} label="Loading the rules tried" />
+      ) : heals.data.items.length === 0 ? (
+        <EmptyState align="start" message="No rules tried yet." />
       ) : (
-        <>
+        <div
+          ref={ref}
+          tabIndex={-1}
+          className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
+        >
           <DataTable
             rows={heals.data.items}
             columns={columns}
             getRowId={(row) => row.id}
             label="Rules tried by agent"
             className={heals.data.more ? "" : "-mb-2"}
-            empty="No rules tried yet."
           />
           {heals.data.more && (
             <p className="mt-2 text-meta text-ink-muted">
@@ -152,7 +173,7 @@ export function SpeechFixes() {
               ones being watched first; there are more.
             </p>
           )}
-        </>
+        </div>
       )}
     </FixLogFold>
   );

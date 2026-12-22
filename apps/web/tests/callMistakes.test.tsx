@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
 import { boardSummary, workLine } from "@/app/admin/ops/call-mistakes/boardWords";
@@ -681,11 +682,13 @@ describe("Ops > Call mistakes", () => {
     expect(workLine(row(over))).toBe(words);
   });
 
-  it("gives the healer's results in one line when nothing is waiting", async () => {
+  it("says in one line what the healer found, with the whole count behind the note", async () => {
     renderAdminPage(<CallMistakesPage />, adminRoutes());
     expect(await screen.findByRole("heading", { name: "Nothing is waiting for you" })).toBeTruthy();
+    expect(screen.getByText("12 mistakes found in 30 days, 7 fixed by itself.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About Nothing is waiting for you" }));
     expect(
-      screen.getByText("12 found in 30 days · 7 fixed by itself · 4 being worked on · 1 waiting for a person."),
+      await screen.findByText("12 found in 30 days · 7 fixed by itself · 4 being worked on · 1 waiting for a person."),
     ).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Mistakes waiting for you" })).toBeNull();
   });
@@ -706,6 +709,7 @@ describe("Ops > Call mistakes", () => {
     expect(item.textContent).toContain("A rule naming its own words. Calls showed the mistake again, so it was taken out.");
     fireEvent.click(within(item).getByRole("button", { name: "Use this rule: Said the same line again" }));
     const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Ask one short new question.");
     expect(dialog.textContent).toContain("It goes into the call rules of Varsha.");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.click(within(dialog).getByRole("button", { name: "Use this rule" }));
@@ -713,6 +717,8 @@ describe("Ops > Call mistakes", () => {
     const sent = calls.find((c) => c.method === "POST")!;
     expect(sent.path).toBe(repairDecisionPath("said_again", "accept"));
     expect(JSON.parse(sent.body!)).toEqual({ scope: "agents", rule_key: "ready:2" });
+    // The list still holds the ask here, and the question has closed all the same.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("takes one rule out of one agent once it is confirmed, and only a rule that is in", async () => {
@@ -736,7 +742,9 @@ describe("Ops > Call mistakes", () => {
     fireEvent.click(button!);
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Take it out" }));
+    expect(dialog.textContent).toContain("Start most replies with the point itself");
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe(path));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("takes a rule every agent has out again once it is confirmed", async () => {
@@ -754,7 +762,7 @@ describe("Ops > Call mistakes", () => {
         [`POST ${repairDecisionPath("restated", "take-back")}`]: { kind: "restated", agents: 0 },
       }),
     );
-    fireEvent.click(await screen.findByText("Rules every agent has (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Rules every agent has" }));
     fireEvent.click(await screen.findByRole("button", { name: `Take it out: ${rule.label}` }));
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain("Every client's agents are published again now without it.");
@@ -764,7 +772,7 @@ describe("Ops > Call mistakes", () => {
     );
   });
 
-  it("says a mistake of several agents is ours, and dismisses without a question", async () => {
+  it("says a mistake of several agents is ours, and dismisses only once that is confirmed", async () => {
     const one = ask();
     const { calls } = renderAdminPage(
       <CallMistakesPage />,
@@ -785,6 +793,10 @@ describe("Ops > Call mistakes", () => {
     expect(list.textContent).toContain("2 agents make it, so our own rules cause it.");
     expect(list.textContent).toContain("Proposed rule for every client's agents");
     fireEvent.click(within(list).getByRole("button", { name: "Dismiss: Said the same line again" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("If callers hear it again, the repairs start over.");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Dismiss" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.path).toBe(repairDecisionPath("said_again", "dismiss")),
     );
@@ -885,6 +897,51 @@ describe("Ops > Call mistakes", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save note" }));
     expect(await within(dialog).findByText(/A fix needs a note saying what changed/)).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps the reader at the panel when the decided row leaves", async () => {
+    let decided = false;
+    renderAdminPage(
+      <ToastProvider>
+        <CallMistakesPage />
+      </ToastProvider>,
+      adminRoutes({
+        [REPAIRS_PATH]: () => repairs({ asks: decided ? [] : [ask()] }),
+        [`POST ${repairDecisionPath("said_again", "dismiss")}`]: () => {
+          decided = true;
+          return { kind: "said_again", agents: 1 };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss: Said the same line again" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Nothing is waiting for you"));
+    expect(screen.getByText("Dismissed")).toBeTruthy();
+  });
+
+  it("names the client by its business name where the operator may read the directory", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [ADMIN_ME_PATH]: { ...OPERATOR, permissions: [...OPERATOR.permissions, "admin:tenants"] },
+        ["/v1/admin/tenants?limit=100"]: { rows: [{ id: "t-1", slug: "rytu", name: "Rytu Agro" }], total: 1, limit: 100, offset: 0 },
+        [HEALS]: { window_days: 30, items: [speechHeal()] },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Rules tried" }));
+    const table = await screen.findByRole("table", { name: "Rules tried by agent" });
+    expect(await within(table).findByText("Rytu Agro")).toBeTruthy();
+    expect(within(table).queryByText("rytu")).toBeNull();
+  });
+
+  it("says a read the server refused once, with nothing to press", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({ [PLATFORM_MISTAKES_PATH]: problem(403, { title: "Not allowed", detail: "Your admin account cannot see this." }) }),
+    );
+    expect(await screen.findByText("Your admin account cannot see this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Script fixes" })).toBeNull();
   });
 
   it("refuses an admin without ops:manage in words", async () => {

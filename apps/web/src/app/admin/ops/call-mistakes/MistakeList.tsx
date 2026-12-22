@@ -8,6 +8,7 @@ import { SECONDARY_BUTTON_SM, formatISTDate } from "@/components/ui";
 import type { PlatformMistake } from "@/lib/api/callMistakes";
 import { viewAsHref } from "@/lib/api/session";
 
+import { Fact } from "./Fact";
 import { REACHING, factLine, workLine } from "./boardWords";
 
 /** Kinds of mistake in one state. A row's `id` is its kind, for a healer item to link to. */
@@ -90,18 +91,13 @@ function MistakeRow({
         hidden={!open}
         className="mt-2 max-w-prose space-y-2 rounded-md bg-ink/[0.03] p-3 text-meta text-ink-muted dark:bg-white/5"
       >
-        <p>
-          <span className="font-medium text-ink">What it should do.</span> {row.instead}
-        </p>
-        <p className="[overflow-wrap:anywhere]">
-          <span className="font-medium text-ink">Our rule.</span>{" "}
-          {row.rule || "No rule of ours is known to decide it yet."}
-        </p>
+        <Fact name="What it should do">{row.instead}</Fact>
+        <Fact name="Our rule">{row.rule || "None of ours is known to decide it yet."}</Fact>
         {row.note ? (
-          <p className="[overflow-wrap:anywhere]">
-            <span className="font-medium text-ink">Last change.</span> {row.note} ({formatISTDate(row.noted_at)}
+          <Fact name="Last change">
+            {row.note} ({formatISTDate(row.noted_at)}
             {row.noted_by ? `, ${row.noted_by}` : ""})
-          </p>
+          </Fact>
         ) : null}
         <button
           type="button"

@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
-import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { EmptyState } from "@/components/console/emptyState";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -16,7 +17,6 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ModalDialog } from "@/components/modalDialog";
 import {
   FIELD,
-  ProblemNotice,
   RestrictionNote,
   Skeleton,
   formatCount,
@@ -42,10 +42,13 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
+import { ReadFailure } from "../ReadFailure";
+
+import { AgentCell } from "./AgentCell";
 import { REACHING, boardSummary, factLine, workLine } from "./boardWords";
 import { FixLogFold } from "./FixLogFold";
 import { MistakeList } from "./MistakeList";
-import { RepairsPanel, repairsLine } from "./Repairs";
+import { RepairsPanel, SharedRules, repairsLine } from "./Repairs";
 import { SpeechFixes } from "./SpeechFixes";
 
 /** Everything callers do not hear today, folded: good news first, then what nobody can judge. */
@@ -92,6 +95,8 @@ export function CallMistakesScreen() {
   const repairs = useRepairs(!access.refused);
   const [noting, setNoting] = useState<PlatformMistake | null>(null);
   const data = board.data;
+  // The account's own rights said no, or the server did: either way it is said once, here.
+  const refused = access.refused ? access.reason : isForbidden(board.error) ? forbiddenReason(board.error) : null;
   const repairsRead = repairs.data !== undefined || repairs.error !== null;
   const linked = useLinkedKind(data !== undefined);
   const linkedState = data?.items.find((row) => row.kind === linked)?.state;
@@ -153,7 +158,7 @@ export function CallMistakesScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && !data && !board.error}
+        summaryPending={refused === null && !data && !board.error}
         summary={
           summary ? (
             <>
@@ -163,72 +168,86 @@ export function CallMistakesScreen() {
           ) : undefined
         }
       />
-      {access.refused ? (
-        <RestrictionNote reason={access.reason} />
-      ) : board.error ? (
-        <Panel>
-          <ProblemNotice error={board.error} what="The call mistakes could not be read." onRetry={() => void board.refetch()} />
-        </Panel>
-      ) : !data ? (
-        <Panel>
-          <Skeleton rows={5} label="Loading the call mistakes" />
-        </Panel>
+      {refused !== null ? (
+        <RestrictionNote reason={refused} />
       ) : (
         <>
-          {repairs.error ? (
+          {board.error ? (
             <Panel>
-              <ProblemNotice
-                error={repairs.error}
-                what="The repairs could not be read."
-                onRetry={() => void repairs.refetch()}
+              <ReadFailure
+                error={board.error}
+                what="The call mistakes could not be read."
+                onRetry={() => void board.refetch()}
               />
             </Panel>
-          ) : !repairs.data ? (
+          ) : !data ? (
             <Panel>
-              <Skeleton rows={2} label="Loading the repairs" />
+              <Skeleton rows={5} label="Loading the call mistakes" />
             </Panel>
           ) : (
-            <RepairsPanel data={repairs.data} />
+            <>
+              {repairs.error ? (
+                <Panel>
+                  <ReadFailure
+                    error={repairs.error}
+                    what="The repairs could not be read."
+                    onRetry={() => void repairs.refetch()}
+                  />
+                </Panel>
+              ) : !repairs.data ? (
+                <Panel>
+                  <Skeleton rows={2} label="Loading the repairs" />
+                </Panel>
+              ) : (
+                <RepairsPanel data={repairs.data} />
+              )}
+              {reaching.length > 0 ? (
+                <Section
+                  panel
+                  title="Callers still hear these"
+                  info={
+                    <p>
+                      Worst first. A mistake leaves this list once {formatCountOf(data.enough_calls, "call")} in a row,
+                      for each client that had it, do not show it.
+                    </p>
+                  }
+                >
+                  <MistakeList
+                    rows={reaching}
+                    label="Mistakes callers still hear"
+                    checkedCalls={data.checked_calls}
+                    onNote={setNoting}
+                  />
+                </Section>
+              ) : null}
+            </>
           )}
-          {reaching.length > 0 ? (
-            <Section
-              panel
-              title="Callers still hear these"
-              info={
-                <p>
-                  Worst first. A mistake leaves this list once {formatCountOf(data.enough_calls, "call")} in a row, for
-                  each client that had it, do not show it.
-                </p>
-              }
-            >
-              <MistakeList
-                rows={reaching}
-                label="Mistakes callers still hear"
-                checkedCalls={data.checked_calls}
-                onNote={setNoting}
-              />
-            </Section>
-          ) : null}
-          {FOLDS.map(({ state, title, info }) => {
-            const rows = data.items.filter((row) => row.state === state);
-            if (rows.length === 0) return null;
-            return (
-              <FoldPanel
-                key={state}
-                title={title}
-                info={<p>{info}</p>}
-                aside={formatCount(rows.length)}
-                defaultOpen={false}
-                reveal={linkedState === state ? 1 : 0}
-              >
-                <MistakeList rows={rows} label={title} checkedCalls={data.checked_calls} onNote={setNoting} />
-              </FoldPanel>
-            );
-          })}
+          {/* Folds stand as close as they do on every page of folds. */}
+          <div className="flex min-w-0 flex-col gap-3">
+            {data
+              ? FOLDS.map(({ state, title, info }) => {
+                  const rows = data.items.filter((row) => row.state === state);
+                  if (rows.length === 0) return null;
+                  return (
+                    <FoldPanel
+                      key={state}
+                      title={title}
+                      info={<p>{info}</p>}
+                      aside={formatCount(rows.length)}
+                      defaultOpen={false}
+                      reveal={linkedState === state ? 1 : 0}
+                    >
+                      <MistakeList rows={rows} label={title} checkedCalls={data.checked_calls} onNote={setNoting} />
+                    </FoldPanel>
+                  );
+                })
+              : null}
+            <SharedRules rules={repairs.data?.shared_rules ?? []} />
+            <ScriptFixes />
+            <SpeechFixes />
+          </div>
         </>
       )}
-      {access.refused ? null : <ScriptFixes />}
-      {access.refused ? null : <SpeechFixes />}
       {noting ? <NoteChangeDialog mistake={noting} onClose={() => setNoting(null)} /> : null}
     </PageStack>
   );
@@ -301,6 +320,9 @@ function NoteChangeDialog({ mistake, onClose }: { mistake: PlatformMistake; onCl
   );
 }
 
+/** Every cell starts on the row's first line: where a fix stands is several lines long. */
+const TOP = "align-top!";
+
 const FIX_TONES: Record<FleetFix["state"], NoticeTone> = {
   fixing: "neutral",
   live: "ok",
@@ -347,21 +369,15 @@ function ScriptFixes() {
       id: "agent",
       header: "Agent",
       card: "block",
-      cell: (row) => (
-        <span className="flex min-w-0 items-start gap-2">
-          <AgentMark id={row.agent_id} name={row.agent_name || "An agent"} className="mt-0.5" />
-          <span className="min-w-0 break-words sm:min-w-24">
-            <span className="font-semibold text-ink">{row.agent_name || "An agent"}</span>
-            <span className="block text-meta text-ink-muted">{row.client_slug}</span>
-          </span>
-        </span>
-      ),
+      className: TOP,
+      cell: (row) => <AgentCell id={row.agent_id} name={row.agent_name} client={row.client_slug} />,
     },
     {
       id: "kind",
       header: "Mistake",
       card: "block",
       width: "grow",
+      className: TOP,
       cell: (row) => (
         <span className="[overflow-wrap:anywhere]">
           {row.label}
@@ -373,10 +389,14 @@ function ScriptFixes() {
       id: "state",
       header: "Where it stands",
       card: "block",
+      className: TOP,
       cell: (row) => (
         <span>
           <StatusPill tone={standing(row).tone}>{standing(row).words}</StatusPill>
           <span className="block text-meta text-ink-muted [overflow-wrap:anywhere] sm:w-64">{fixStory(row)}</span>
+          <span className="block text-meta text-ink-muted max-sm:hidden xl:hidden">
+            {formatCountOf(row.times, "try", "tries")}, last on {formatISTDate(row.created_at)}.
+          </span>
         </span>
       ),
     },
@@ -384,6 +404,9 @@ function ScriptFixes() {
       id: "times",
       header: "Tries",
       align: "right",
+      // Below 1280 the tries and their date are a line of the cell before them.
+      hideBelow: "xl",
+      className: TOP,
       cell: (row) => formatCount(row.times),
       sort: { value: (row) => row.times, kind: "number", first: "desc" },
     },
@@ -391,6 +414,8 @@ function ScriptFixes() {
       id: "opened",
       header: "Last try (IST)",
       width: "fit",
+      hideBelow: "xl",
+      className: TOP,
       cell: (row) => formatISTDate(row.created_at),
       sort: { value: (row) => row.created_at, kind: "time", first: "desc" },
     },
@@ -411,9 +436,11 @@ function ScriptFixes() {
       }
     >
       {fixes.error ? (
-        <ProblemNotice error={fixes.error} onRetry={() => void fixes.refetch()} />
+        <ReadFailure error={fixes.error} what="The script fixes could not be read." onRetry={() => void fixes.refetch()} />
       ) : !fixes.data ? (
         <Skeleton rows={3} label="Loading the script fixes" />
+      ) : fixes.data.items.length === 0 ? (
+        <EmptyState align="start" message="No script fixes yet." />
       ) : (
         <>
           <DataTable
@@ -422,7 +449,6 @@ function ScriptFixes() {
             getRowId={(row) => row.id}
             label="Script fixes by agent and mistake"
             className={fixes.data.more ? "" : "-mb-2"}
-            empty="No script fixes yet."
           />
           {fixes.data.more && (
             <p className="mt-2 text-meta text-ink-muted">

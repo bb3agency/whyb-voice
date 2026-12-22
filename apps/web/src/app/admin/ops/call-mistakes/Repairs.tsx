@@ -1,20 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import Link from "next/link";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { configHref } from "@/app/admin/ops/config/configSections";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import {
   PRIMARY_BUTTON_SM,
-  ProblemNotice,
   SECONDARY_BUTTON_SM,
   formatCount,
   formatCountOf,
-  formatINR,
+  formatINRExact,
   formatIST,
 } from "@/components/ui";
-import { Why } from "@/components/why";
 import {
   TRY_ENDED_WORDS,
   replayLine,
@@ -26,6 +27,21 @@ import {
   type SharedRule,
 } from "@/lib/api/callMistakes";
 import { viewAsHref } from "@/lib/api/session";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
+
+import { useClientNames } from "../useClientNames";
+
+import { Fact, RuleBox } from "./Fact";
+
+/** What the page says under the panel's title: how much of the work is left for a person. */
+function leftLine(data: Repairs): string {
+  const { found, fixed, waiting } = data.totals;
+  const seen = `${formatCountOf(found, "mistake")} found in ${data.window_days} days`;
+  if (found === 0) return repairsLine(data);
+  return data.asks.length > 0
+    ? `${formatCount(waiting)} of ${seen} ${waiting === 1 ? "needs" : "need"} a person.`
+    : `${seen}, ${formatCount(fixed)} fixed by itself.`;
+}
 
 /** The healer's results in one line: what it found, and who has each one now. */
 export function repairsLine(data: Repairs): string {
@@ -48,59 +64,90 @@ export function repairsLine(data: Repairs): string {
  * rule to accept or leave.
  */
 export function RepairsPanel({ data }: { data: Repairs }) {
+  // A press that ends a row takes its button with it; the reader is put on the panel.
+  const { ref, arrive } = useArrivalFocus<HTMLDivElement>();
+  const title = data.asks.length > 0 ? "Waiting for you" : "Nothing is waiting for you";
+  const filled = data.asks.findIndex((ask) => ask.proposal !== null);
   return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="group"
+      aria-label={title}
+      className="rounded-card outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    >
     <Section
       panel
-      title={data.asks.length > 0 ? "Waiting for you" : "Nothing is waiting for you"}
-      description={repairsLine(data)}
+      title={title}
       info={
         <>
+          <p>{repairsLine(data)}</p>
           <p>
             Each mistake is repaired by itself: in the script line that causes it, or by one rule in the agent&apos;s own
             call rules. A rule goes in only after the call it happened on was replayed with it and it clearly helped.
           </p>
           <p>
-            Replays cost us {formatINR(data.spent_today_inr)} of {formatINR(data.daily_limit_inr)} allowed today. Clients
-            are never charged for them.
+            Replays cost us {formatINRExact(data.spent_today_inr)} of {formatINRExact(data.daily_limit_inr)} allowed
+            today. Clients are never charged for them.
           </p>
         </>
       }
     >
+      <p className="text-body text-ink-muted">{leftLine(data)}</p>
       {data.on ? null : (
-        <p className="mb-2 text-body text-ink">
-          Automatic repairs are switched off in configuration, so nothing new is tried.
+        <p className="mt-1 text-body text-ink">
+          Automatic repairs are off, so nothing new is tried.{" "}
+          <Link href={configHref("healer")} className="font-emphasis underline underline-offset-2">
+            Open the healer&apos;s settings
+          </Link>
         </p>
       )}
       {data.asks.length > 0 ? (
-        <ul className="divide-y divide-line" aria-label="Mistakes waiting for you">
-          {data.asks.map((ask) => (
-            <AskRow key={ask.kind} ask={ask} />
+        <ul className="mt-1.5 divide-y divide-line" aria-label="Mistakes waiting for you">
+          {data.asks.map((ask, at) => (
+            <AskRow key={ask.kind} ask={ask} filled={at === filled} onDecided={arrive} />
           ))}
         </ul>
       ) : null}
-      {data.shared_rules.length > 0 ? (
-        <Why label={`Rules every agent has (${formatCount(data.shared_rules.length)})`}>
-          <ul className="space-y-2" aria-label="Rules every agent has">
-            {data.shared_rules.map((rule) => (
-              <SharedRuleRow key={rule.kind} rule={rule} />
-            ))}
-          </ul>
-        </Why>
-      ) : null}
     </Section>
+    </div>
+  );
+}
+
+/** The rules every client's agents carry, each with the way to take it out again. */
+export function SharedRules({ rules }: { rules: readonly SharedRule[] }) {
+  const { ref, arrive } = useArrivalFocus<HTMLUListElement>();
+  if (rules.length === 0) return null;
+  return (
+    <FoldPanel title="Rules every agent has" aside={formatCount(rules.length)} defaultOpen={false}>
+      <ul
+        ref={ref}
+        tabIndex={-1}
+        className="divide-y divide-line rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
+        aria-label="Rules every agent has"
+      >
+        {rules.map((rule) => (
+          <SharedRuleRow key={rule.kind} rule={rule} onTaken={arrive} />
+        ))}
+      </ul>
+    </FoldPanel>
   );
 }
 
 /** A rule accepted for every client's agents, and the way to take it out again. */
-function SharedRuleRow({ rule }: { rule: SharedRule }) {
+function SharedRuleRow({ rule, onTaken }: { rule: SharedRule; onTaken: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const takeBack = useTakeBackRepair();
   const feedback = useActionFeedback(takeBack, { errorDisplay: "inline", successToast: "The rule is coming out" });
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-      <p className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
-        <span className="text-ink">{`“${rule.rule}”`}</span> Against: {rule.label}. Since {formatIST(rule.accepted_at)}{rule.accepted_by ? `, accepted by ${rule.accepted_by}` : ""}
-      </p>
+    <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="min-w-0 max-w-prose flex-1 basis-60 space-y-0.5 [overflow-wrap:anywhere]">
+        <p className="text-body text-ink">{`“${rule.rule}”`}</p>
+        <p className="text-meta text-ink-muted">
+          Against: {rule.label}. Since {formatIST(rule.accepted_at)}
+          {rule.accepted_by ? `, accepted by ${rule.accepted_by}` : ""}.
+        </p>
+      </div>
       <button
         type="button"
         className={SECONDARY_BUTTON_SM}
@@ -118,21 +165,47 @@ function SharedRuleRow({ rule }: { rule: SharedRule }) {
           status={feedback.status}
           error={takeBack.error}
           onCancel={() => setConfirming(false)}
-          onConfirm={() => feedback.run(rule.kind)}
+          onConfirm={() => {
+            onTaken();
+            takeBack.mutate(rule.kind, { onSuccess: () => setConfirming(false) });
+          }}
         >
-          <p>Every client&apos;s agents are published again now without it.</p>
+          <div className="space-y-3">
+            <RuleBox rule={rule.rule} />
+            <p>Every client&apos;s agents are published again now without it.</p>
+          </div>
         </ConfirmDialog>
       ) : null}
     </li>
   );
 }
 
-function AskRow({ ask }: { ask: RepairAsk }) {
-  const [confirming, setConfirming] = useState(false);
+function AskRow({
+  ask,
+  filled,
+  onDecided,
+}: {
+  ask: RepairAsk;
+  /** Its button is the page's one filled button: the first ask with a rule to use. */
+  filled: boolean;
+  onDecided: () => void;
+}) {
+  const [showTries, setShowTries] = useState(false);
+  const triesId = useId();
+  const [asking, setAsking] = useState<"accept" | "dismiss" | null>(null);
   const decide = useDecideRepair();
   const accept = useActionFeedback(decide, { errorDisplay: "inline", successToast: "The rule is going in" });
   const dismiss = useDecideRepair();
-  const dismissing = useActionFeedback(dismiss, { errorDisplay: "inline" });
+  const dismissing = useActionFeedback(dismiss, {
+    errorDisplay: "inline",
+    successToast: "Dismissed",
+    successDescription: "If callers hear it again, the repairs start over.",
+  });
+  const send = (by: typeof decide, decision: "accept" | "dismiss") => {
+    // Said before the answer: the list is read again first, and the row may leave with it.
+    onDecided();
+    by.mutate({ ask, decision }, { onSuccess: () => setAsking(null) });
+  };
   const calls = ask.cases.reduce((sum, c) => sum + c.calls, 0);
   const newest = ask.cases.flatMap((c) => c.examples).sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
   const { proposal } = ask;
@@ -146,8 +219,8 @@ function AskRow({ ask }: { ask: RepairAsk }) {
       <div className="space-y-0.5 [overflow-wrap:anywhere]">
         <h3 className="text-body font-semibold text-ink">{ask.label}</h3>
         <p className="text-meta text-ink-muted">
-          Callers heard it on {formatCountOf(calls, "call")} · {agents.slice(0, 3).join(", ")}
-          {agents.length > 3 ? ` and ${agents.length - 3} more` : ""}
+          Callers heard it on {formatCountOf(calls, "call")} · {agents[0]}
+          {agents.length > 1 ? ` and ${agents.length - 1} more` : ""}
         </p>
         <p className="text-body text-ink">
           {ask.everyone
@@ -156,61 +229,73 @@ function AskRow({ ask }: { ask: RepairAsk }) {
         </p>
       </div>
       {proposal ? (
-        <div className="max-w-prose rounded-md bg-ink/[0.03] p-3 dark:bg-white/5">
-          <p className="text-meta text-ink-muted">
-            {proposal.scope === "everyone"
+        <RuleBox
+          about={
+            proposal.scope === "everyone"
               ? "Proposed rule for every client's agents"
               : proposal.proven
                 ? "Proposed rule"
-                : "Best rule tried so far"}
-          </p>
-          <p className="mt-0.5 text-body text-ink [overflow-wrap:anywhere]">
-            {proposal.rule ?? "It names the agent's own words, which stay on the client's account."}
-          </p>
-          {replayLine(proposal) ? (
-            <p className="mt-1 text-meta tabular-nums text-ink-muted">{replayLine(proposal)}</p>
-          ) : null}
-        </div>
+                : "Best rule tried so far"
+          }
+          rule={proposal.rule}
+          note={replayLine(proposal)}
+        />
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {proposal ? (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {proposal ? (
+            <button
+              type="button"
+              className={filled ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM}
+              aria-label={`Use this rule: ${ask.label}`}
+              onClick={() => setAsking("accept")}
+            >
+              Use this rule
+            </button>
+          ) : null}
           <button
             type="button"
-            className={PRIMARY_BUTTON_SM}
-            aria-label={`Use this rule: ${ask.label}`}
-            onClick={() => setConfirming(true)}
+            className={SECONDARY_BUTTON_SM}
+            aria-label={`Dismiss: ${ask.label}`}
+            onClick={() => setAsking("dismiss")}
           >
-            Use this rule
+            Dismiss
           </button>
-        ) : null}
-        <ActionButton
-          variant="secondary-sm"
-          aria-label={`Dismiss: ${ask.label}`}
-          status={dismissing.status}
-          pendingLabel="Dismissing…"
-          successLabel="Dismissed"
-          onClick={() => dismissing.run({ ask, decision: "dismiss" })}
-        >
-          Dismiss
-        </ActionButton>
-        {newest ? (
-          <a
-            href={viewAsHref(newest.client_slug, `/calls/${newest.call_id}`)}
-            className={`${TEXT_ACTION_SM} max-sm:-ml-2`}
-            aria-label={`Open the newest call: ${ask.label}`}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-1 max-sm:-ml-2">
+          <button
+            type="button"
+            className={TEXT_ACTION_SM}
+            aria-expanded={showTries}
+            aria-controls={triesId}
+            aria-label={`What was tried: ${ask.label}`}
+            onClick={() => setShowTries((was) => !was)}
           >
-            Open the newest call
-          </a>
-        ) : null}
+            What was tried
+          </button>
+          {newest ? (
+            <a
+              href={viewAsHref(newest.client_slug, `/calls/${newest.call_id}`)}
+              className={TEXT_ACTION_SM}
+              aria-label={`Open the newest call: ${ask.label}`}
+            >
+              Open the newest call
+            </a>
+          ) : null}
+        </div>
       </div>
-      {dismiss.error ? <ProblemNotice error={dismiss.error} /> : null}
-      <Why label="What was tried">
+      <div
+        id={triesId}
+        hidden={!showTries}
+        className="max-w-prose space-y-3 rounded-md bg-ink/[0.03] p-3 text-meta text-ink-muted dark:bg-white/5"
+      >
+        <div className="space-y-1">
+          <Fact name="What it should do">{ask.instead}</Fact>
+          {ask.platform_rule ? <Fact name="Our rule">{ask.platform_rule}</Fact> : null}
+        </div>
         <Tries ask={ask} />
-        <p>What it should do: {ask.instead}</p>
-        {ask.platform_rule ? <p>Our own rule: {ask.platform_rule}</p> : null}
-        <p>Dismiss leaves every agent as it is. If callers hear it again, the repairs start over.</p>
-      </Why>
-      {confirming && proposal ? (
+      </div>
+      {asking === "accept" && proposal ? (
         <ConfirmDialog
           title={`Use this rule against: ${ask.label}`}
           confirmLabel="Use this rule"
@@ -219,14 +304,32 @@ function AskRow({ ask }: { ask: RepairAsk }) {
           pending={decide.isPending}
           status={accept.status}
           error={decide.error}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => accept.run({ ask, decision: "accept" })}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => send(decide, "accept")}
         >
-          <p>
-            {proposal.scope === "everyone"
-              ? "It goes into the call rules of every client's agents, and they are published again now."
-              : `It goes into the call rules of ${agents.join(", ")}. The next calls are watched, and it comes out if it does not help.`}
-          </p>
+          <div className="space-y-3">
+            <RuleBox rule={proposal.rule} />
+            <p>
+              {proposal.scope === "everyone"
+                ? "It goes into the call rules of every client's agents, and they are published again now."
+                : `It goes into the call rules of ${agents.join(", ")}. The next calls are watched, and it comes out if it does not help.`}
+            </p>
+          </div>
+        </ConfirmDialog>
+      ) : null}
+      {asking === "dismiss" ? (
+        <ConfirmDialog
+          title={`Dismiss: ${ask.label}`}
+          confirmLabel="Dismiss"
+          pendingLabel="Dismissing…"
+          tone="primary"
+          pending={dismiss.isPending}
+          status={dismissing.status}
+          error={dismiss.error}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => send(dismiss, "dismiss")}
+        >
+          <p>Every agent stays as it is. If callers hear it again, the repairs start over.</p>
         </ConfirmDialog>
       ) : null}
     </li>
@@ -235,13 +338,14 @@ function AskRow({ ask }: { ask: RepairAsk }) {
 
 function Tries({ ask }: { ask: RepairAsk }) {
   const several = ask.cases.length > 1;
+  const nameOf = useClientNames();
   return (
     <ul className="space-y-2">
       {ask.cases.map((c) => (
         <li key={c.agent_id}>
           {several ? (
-            <p className="font-medium text-ink">
-              {c.agent_name || "An agent"}, {c.client_slug}
+            <p className="font-semibold text-ink">
+              {c.agent_name || "An agent"}, {nameOf(c.client_slug) ?? c.client_slug}
             </p>
           ) : null}
           {c.tries.length === 0 ? (

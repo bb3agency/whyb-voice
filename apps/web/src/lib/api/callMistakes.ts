@@ -23,6 +23,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
+import { formatCount } from "@/components/ui";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { lookup } from "@/lib/lookup";
 
@@ -291,7 +292,7 @@ export function clientStateLine(
 }
 
 function callsWord(calls: number): string {
-  return `${calls} ${calls === 1 ? "call" : "calls"}`;
+  return `${formatCount(calls)} ${calls === 1 ? "call" : "calls"}`;
 }
 
 /** The operator's words for a script fix's state and why it stopped (`FleetFixOut`). */
@@ -342,8 +343,8 @@ export const TRY_ENDED_WORDS: Record<NonNullable<RepairTry["ended_because"]>, st
 export function replayLine(tried: Pick<RepairTry, "replay_before" | "replay_after">): string | null {
   const { replay_before: before, replay_after: after } = tried;
   if (!before) return null;
-  const was = `Mistake in ${before.made} of ${before.replies} replays before`;
-  return after ? `${was}, ${after.made} of ${after.replies} with the rule` : was;
+  const was = `Mistake in ${formatCount(before.made)} of ${formatCount(before.replies)} replays before`;
+  return after ? `${was}, ${formatCount(after.made)} of ${formatCount(after.replies)} with the rule` : was;
 }
 
 /** What happened after it was tried, in one sentence. */
@@ -351,7 +352,7 @@ export function speechHealStory(heal: FleetSpeechHeal): string {
   if (heal.state === "watching") {
     return heal.calls_watched === 0
       ? "No calls since it went in, so there is nothing to judge yet."
-      : `${heal.calls_watched} of the ${callsWord(heal.calls_needed)} that decide it.`;
+      : `${formatCount(heal.calls_watched)} of the ${callsWord(heal.calls_needed)} that decide it.`;
   }
   if (heal.state === "fixed") return `The mistake stopped. Judged on ${callsWord(heal.calls_watched)}.`;
   return heal.ended_because ? TRY_ENDED_WORDS[heal.ended_because] : "";
