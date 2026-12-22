@@ -482,6 +482,7 @@ function RunHistory({ session, routineId }: { session: Session; routineId: strin
       rows={runs.data.runs}
       columns={columns}
       getRowId={(row) => row.id}
+      defaultSort={{ id: "when", direction: "desc" }}
       label="Runs of this routine"
     />
   );
