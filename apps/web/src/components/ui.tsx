@@ -149,7 +149,7 @@ export function Fact({
       </dt>
       {/* `anywhere`: an email or a GSTIN is one unbroken token, and in a two-column grid
           on a phone it would otherwise push past the card. */}
-      <dd className="mt-0.5 text-body font-medium text-ink [overflow-wrap:anywhere]">{children}</dd>
+      <dd className="mt-0.5 text-body text-ink [overflow-wrap:anywhere]">{children}</dd>
       {hint && <dd className="mt-0.5 text-xs text-ink-muted">{hint}</dd>}
     </div>
   );
@@ -488,7 +488,7 @@ export function Disclosure({
             read "Hide" while closed. Muted ink,
             not brand green: green is the console's colour for the one action on a screen,
             and a stack of closed panels each wearing it read as a column of calls to act. */}
-        <span className="shrink-0 text-meta font-medium text-ink-muted [summary:hover_&]:text-ink">
+        <span className="shrink-0 text-meta font-emphasis text-ink-muted [summary:hover_&]:text-ink">
           <span className="[details[open]>summary_&]:hidden">{showLabel}</span>
           <span className="hidden [details[open]>summary_&]:inline">{hideLabel}</span>
         </span>
@@ -573,7 +573,7 @@ export function StatTile({
         </div>
       )}
       <div className="min-w-0">
-        <p className="text-[13px] font-medium text-ink-muted">{label}</p>
+        <p className="text-meta text-ink-muted">{label}</p>
         {/* `tabular-nums` so a polling number does not make the card twitch as digits
             change width (D-24: this screen refetches on an interval). Never truncated and
             never broken inside a figure — "₹9,19,87,65,4" over "3,210" reads as two numbers —
@@ -586,7 +586,7 @@ export function StatTile({
         >
           {value ?? "—"}
         </p>
-        {hint && <div className="mt-1 text-[12px] text-ink-muted">{hint}</div>}
+        {hint && <div className={`mt-1 ${FIELD_NOTE} text-ink-muted`}>{hint}</div>}
       </div>
     </div>
   );
@@ -992,7 +992,7 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
  * and `overflow-wrap` does not inherit past a child that sets its own.
  */
 /** "Not found" and "Not found." are one sentence: a title its detail repeats is not printed twice. */
-function sameSentence(a: string, b: string): boolean {
+export function sameSentence(a: string, b: string): boolean {
   const bare = (text: string) => text.trim().replace(/[.!]+$/, "").toLowerCase();
   return bare(a) === bare(b);
 }
@@ -1048,6 +1048,11 @@ export function ProblemNotice({
   const canRetry =
     Boolean(onRetry) &&
     (what !== undefined || problem === null || problem.retryable || (problem.wasRead && ours));
+  // Beside "Try again" a sentence that says only that is the button read twice.
+  const remediation =
+    canRetry && /^try again( in a (minute|moment))?\.?$/i.test(problem?.remediation?.trim() ?? "")
+      ? null
+      : problem?.remediation;
   // A RESPONSE THAT ARRIVED speaks for itself: its own headline above its own sentence.
   // Only a received problem (`status > 0`) gets the headline — the browser's own problems
   // (`status: 0`: no reply, a timeout, a local auth refusal) restate their title in their
@@ -1064,8 +1069,8 @@ export function ProblemNotice({
       <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>
         {title}
       </p>
-      {problem?.remediation && (
-        <p className="break-words text-ink-muted">{problem.remediation}</p>
+      {remediation && (
+        <p className="break-words text-ink-muted">{remediation}</p>
       )}
       {problem === null && (
         /* A plain `Error` thrown by a screen reaches this arm, never a transport failure
@@ -1081,7 +1086,7 @@ export function ProblemNotice({
         <ul className="mt-1 list-inside list-disc text-ink-muted">
           {listed.map((f) => (
             <li key={f.field} className="break-words">
-              {f.label ? <span className="break-words font-medium text-ink">{f.label}: </span> : null}
+              {f.label ? <span className="break-words font-semibold text-ink">{f.label}: </span> : null}
               {f.message}
             </li>
           ))}
@@ -1123,7 +1128,7 @@ export function ProblemNotice({
 export function RestrictionNote({ reason }: { reason: string | null }) {
   if (!reason) return null;
   return (
-    <p data-notice="neutral" className={clsx("border-l-2 bg-surface py-1 pl-3 text-body text-ink-muted", NOTICE_BAR.neutral)}>
+    <p data-notice="neutral" data-restriction className={clsx("border-l-2 bg-surface py-1 pl-3 text-body text-ink-muted", NOTICE_BAR.neutral)}>
       {reason}
     </p>
   );
@@ -1179,9 +1184,10 @@ export { NOTICE_DOT };
  */
 /**
  * A site-wide strip above the content (offline, maintenance, view-as): a hairline under
- * white, ink text, and a tone dot before the sentence. Never a tinted band.
+ * white, ink text, and a tone dot before the sentence. Never a tinted band. It begins on the bar's
+ * own left edge, the logo's.
  */
-export const SITE_STRIP = "flex items-start gap-2 border-b border-line bg-surface px-4 py-2 text-sm text-ink lg:px-8";
+export const SITE_STRIP = "flex items-start gap-2 border-b border-line bg-surface px-4 py-2 text-sm text-ink lg:px-[18px]";
 
 export const NOTICE_BASE = "space-y-1 border-l-2 bg-surface py-1 pl-3 text-body text-ink";
 
@@ -1284,12 +1290,13 @@ export const FIELD_HINT = `mt-1 block ${FIELD_NOTE} text-ink-faint`;
  * lightens. One per view. A screen that writes its own primary button instead of using
  * these constants is the drift these exist to end.
  */
-// A filled button carries the bordered one's line, clear, so the two are one height side by side.
+// A filled button carries the bordered one's line, clear, so the two are one height side by side;
+// switched off, both kinds are the same pale outline.
 // `button-words` (globals.css) centres the label and keeps it on one line from `sm`.
 // `[&:not(:disabled)]:hover` rather than `enabled:hover`: `:enabled` never matches an `<a>`,
 // so these constants on a `<Link>` would have no hover state at all.
 export const PRIMARY_BUTTON =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-action px-4 py-1.5 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-action px-4 py-1.5 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 
 /**
  * The primary button at HERO size — the one action a screen exists for.
@@ -1304,7 +1311,7 @@ export const PRIMARY_BUTTON =
  * 25 Aug 2026). One of these per screen. UX-DOCTRINE §4.
  */
 export const PRIMARY_BUTTON_LG =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md bg-action px-5 py-3 text-base font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-action px-5 py-3 text-base font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 
 /** Beside a button or text action class whose label holds a name a person typed: it can be of any
  *  length, so it wraps inside its column instead of staying on one line. */
@@ -1312,7 +1319,7 @@ export const ANY_LENGTH_LABEL = "shrink whitespace-normal [overflow-wrap:anywher
 
 /** The same buttons at the size an inline action wants. */
 export const PRIMARY_BUTTON_SM =
-  "button-words inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent bg-action px-3 py-1.5 text-xs font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent bg-action px-3 py-1.5 text-xs font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 export const SECONDARY_BUTTON_SM =
   "button-words inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 // Both sizes label in ink: a muted label reads as disabled beside a primary button (D-771).
@@ -1335,7 +1342,7 @@ export const QUIET_ICON_BUTTON =
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11";
 
 export const DANGER_BUTTON =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-danger px-4 py-1.5 text-sm font-semibold text-white dark:text-app [&:not(:disabled)]:hover:bg-danger/90 disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-danger px-4 py-1.5 text-sm font-semibold text-white dark:text-app [&:not(:disabled)]:hover:bg-danger/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 press";
 
 /**
  * A MODAL: a bottom sheet on a phone, a centred card from `sm`. Class strings rather than
@@ -1562,7 +1569,7 @@ export function SkipLink() {
   return (
     <a
       href={`#${MAIN_CONTENT_ID}`}
-      className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-raised"
+      className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-raised"
     >
       Skip to main content
     </a>
@@ -1669,7 +1676,7 @@ export function FilterChip({
         "press rounded-full px-3 py-1.5 text-xs touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         active
           ? "border border-ink bg-ink/[0.06] font-emphasis text-ink"
-          : "border border-line bg-surface font-medium text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
+          : "border border-line bg-surface text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
         mark && "inline-flex items-center gap-1.5 py-1! pl-1.5!",
       )}
     >
@@ -1723,17 +1730,29 @@ export function formatCallCap(seconds: number): string {
   return `${minutes} min ${rest} s`;
 }
 
+const METRO_LANDLINE = /^\+91(11|20|22|33|40|44)(\d{4})(\d{4})$/;
+const OTHER_LANDLINE = /^\+91((?!1[46]0)[1-5]\d{9})$/;
+
 /**
  * A phone number for READING: "+91 98765 43210" from the E.164 "+919876543210".
  *
  * Display only. The E.164 string stays the value everywhere else — in request bodies, in
  * what a copy button puts on the clipboard, in what a test or a CSV compares — and it is
  * never put in a URL (hard rule 6). An Indian mobile (+91 and ten digits) is grouped 5-5,
- * the way it is written on a business card; every other shape is returned unchanged
- * rather than guessed at, because a wrongly grouped number reads as a different number.
+ * the way it is written on a business card, and a landline of a two-digit area code by that
+ * code; every other shape is returned unchanged rather than guessed at, because a wrongly
+ * grouped number reads as a different number.
+ *
+ * Landlines are told from mobiles by their first digit: Indian mobiles begin 6 to 9. That
+ * leaves out Ahmedabad (79) and Bengaluru (80), whose codes mobiles share, and the 140 and 160
+ * numbers businesses call from, which keep the 5-5 grouping.
  */
 export function formatPhone(e164: string | null | undefined): string {
   if (!e164) return "—";
+  const metro = METRO_LANDLINE.exec(e164);
+  if (metro) return `+91 ${metro[1]} ${metro[2]} ${metro[3]}`;
+  const landline = OTHER_LANDLINE.exec(e164);
+  if (landline) return `+91 ${landline[1]}`;
   const india = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return india ? `+91 ${india[1]} ${india[2]}` : e164;
 }

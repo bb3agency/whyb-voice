@@ -90,7 +90,27 @@ describe("ProblemNotice", () => {
       expect(cls).not.toMatch(/\b(?:bg|text|border)-rose-/);
     }
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(container.textContent).toContain("Try again in a minute.");
+    // The button says it: the same words in a line above it were one instruction read twice.
+    expect(container.textContent).not.toContain("Try again in a minute.");
+  });
+
+  it("keeps the server's own advice, and the plain one where there is no button", () => {
+    const problem = (remediation: string, retryable: boolean) =>
+      new ApiProblem(retryable ? 503 : 409, {
+        type: "https://whybvoice.com/problems/upstream_unavailable",
+        title: "Service unavailable",
+        detail: "We could not load your calls.",
+        remediation,
+        retryable,
+        kind: retryable ? "transient" : "conflict",
+        trace_id: "abc123",
+      });
+    const { rerender } = render(
+      <ProblemNotice error={problem("Try again in a minute, once the update has finished.", true)} onRetry={() => undefined} />,
+    );
+    expect(screen.getByText("Try again in a minute, once the update has finished.")).toBeTruthy();
+    rerender(<ProblemNotice error={problem("Try again in a minute.", false)} />);
+    expect(screen.getByText("Try again in a minute.")).toBeTruthy();
   });
 });
 
