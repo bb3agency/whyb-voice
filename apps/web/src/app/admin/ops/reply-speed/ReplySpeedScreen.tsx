@@ -118,7 +118,7 @@ export function ReplySpeedScreen() {
     <PageStack>
       <PageTop
         status={data && !data.public_page_enabled ? <StatusPill tone="neutral">Not public</StatusPill> : undefined}
-        summaryPending={!access.refused && !data && report.error == null}
+        summaryPending={!access.refused && !data && report.error == null && "18 clients had calls."}
         summary={
           <>
             {data ? (

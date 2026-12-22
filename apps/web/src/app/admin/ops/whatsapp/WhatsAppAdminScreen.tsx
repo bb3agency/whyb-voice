@@ -74,7 +74,7 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       id: "app",
       label: "Meta app ID and Embedded Signup configuration",
       ...saved(data.configured),
-      info: "Which Meta app every client connects through. Steps 1 and 3 of runbooks/whatsapp-tech-provider.md.",
+      info: "Which Meta app every client connects through. Steps 1 and 3 of the WhatsApp set-up runbook say how to make one.",
       link: { href: APP_SETTINGS, label: "Open" },
     },
     {
@@ -151,7 +151,7 @@ export function WhatsAppAdminScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && report.isPending}
+        summaryPending={!access.refused && report.isPending && "3 numbers connected."}
         summary={
           <>
             {data ? (
@@ -361,6 +361,7 @@ const COLUMNS: DataColumn<AccountRow>[] = [
   {
     id: "limit",
     header: "Daily limit",
+    width: "fit",
     hideBelow: "xl",
     // A tier Meta adds that `limitLabel` cannot read is shown as Meta sent it, not hidden.
     cell: ({ account: a }) => limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "Not set by Meta yet",
@@ -380,6 +381,7 @@ const COLUMNS: DataColumn<AccountRow>[] = [
   {
     id: "templates",
     header: "Templates",
+    className: "sm:min-w-28",
     hideBelow: "xl",
     cell: ({ account: a }) => templatesLine(a),
   },

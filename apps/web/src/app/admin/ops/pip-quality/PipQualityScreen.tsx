@@ -124,15 +124,16 @@ export function PipQualityScreen() {
     },
   });
 
+  const pending = !access.refused && !data && report.error == null;
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && !data && report.error == null}
+        summaryPending={pending && "2 areas and 1 tool are low."}
         summary={
           <>
             {data && data.questions > 0 ? (
               <NeedsALook report={data} />
-            ) : (
+            ) : pending ? null : (
               "How Pip's answers went: done, rated, failed or slow."
             )}{" "}
             <InfoTip label="What these scores are">
@@ -275,6 +276,8 @@ const AREA_COLUMNS: DataColumn<PipAreaQuality>[] = [
   {
     id: "actions",
     header: "Actions",
+    // Counts, not buttons: a phone's card keeps the column's name beside them.
+    card: "field",
     align: "right",
     cell: (row) => <Actions figures={row.figures} />,
   },
@@ -323,6 +326,8 @@ const TOOL_COLUMNS: DataColumn<PipToolQuality>[] = [
   {
     id: "actions",
     header: "Actions",
+    // Counts, not buttons: a phone's card keeps the column's name beside them.
+    card: "field",
     align: "right",
     cell: (row) => (row.is_action ? <Actions figures={row.figures} /> : DASH),
   },
@@ -436,10 +441,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       </Panel>
 
       {/* What to open next comes straight after the score; the tables behind it follow. */}
-      <Section
-        panel
-        title="Answers to review"
-      >
+      <Section panel title="Answers to review">
         {lowGroups.length === 0 ? (
           <p className="text-body text-ink-muted">No area or tool is low in this window.</p>
         ) : (

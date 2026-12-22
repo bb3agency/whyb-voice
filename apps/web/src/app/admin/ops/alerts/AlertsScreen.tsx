@@ -161,7 +161,7 @@ export function AlertsScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && !data && report.error == null}
+        summaryPending={!access.refused && !data && report.error == null && "3 alarms are still happening, 1 urgent."}
         summary={
           <>
             {data ? (

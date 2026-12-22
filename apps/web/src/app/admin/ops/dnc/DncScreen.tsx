@@ -184,7 +184,7 @@ export function DncScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={entries.isLoading}
+        summaryPending={entries.isLoading && "12 numbers are never called for any client."}
         summary={
           <>
             {rows ? (
@@ -194,7 +194,7 @@ export function DncScreen() {
                 {!truncated && rows.length === 1 ? "number is" : "numbers are"}{" "}
                 never called for any client.{" "}
               </>
-            ) : (
+            ) : entries.isLoading ? null : (
               // Said once: with the count above it, this sentence repeated it.
               "Numbers WHYB Voice never dials for any client. "
             )}

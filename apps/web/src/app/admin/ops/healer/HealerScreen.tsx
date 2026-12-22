@@ -45,10 +45,11 @@ export function HealerScreen() {
   const ready = useMayRead(access);
   const overview = useHealerOverview(ready);
   const results = useHealerResults(ready);
+  const pending = !access.refused && (!ready || overview.isLoading || results.isLoading);
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && (!ready || overview.isLoading || results.isLoading)}
+        summaryPending={pending && "3 problems need you now, 2 wait for something else. In the last 7 days Pip repaired 12 and closed 4 more."}
         summary={
           <>
             <PipMark size={18} className="mr-1.5 inline-block align-[-3px]" />
@@ -64,7 +65,7 @@ export function HealerScreen() {
                 {formatCount(results.data.counts.repaired)} and closed {formatCount(results.data.counts.closed)} more.
               </>
             )}
-            {!overview.data && !results.data && `What ${ASSISTANT_NAME} repairs on its own, and what it needs you for.`}
+            {!pending && !overview.data && !results.data && `What ${ASSISTANT_NAME} repairs on its own, and what it needs you for.`}
           </>
         }
       />

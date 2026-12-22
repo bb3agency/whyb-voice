@@ -5,9 +5,10 @@ import { useState } from "react";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { EmptyState } from "@/components/console/emptyState";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Disclosure, NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useMaintenanceBoard, type MaintenanceBoard } from "@/lib/api/maintenance";
 
 import { CurrentWindow } from "./CurrentWindow";
@@ -78,19 +79,17 @@ export default function MaintenancePage() {
 
       {read !== undefined && <WindowHistory history={read.history} />}
 
-      <Panel>
-        <Disclosure
-          variant="inline"
-          title="A window never hangs up a call or deletes anything"
-          subtitle="Nor does it cancel a queued job or lock operators out."
-        >
-          <p className="pb-3 text-body text-ink-muted">
-            The longest wait limits how long we wait before closing the portals. Work still
-            running then carries on. This console, the health checks and the reports of finished
-            calls stay open throughout.
-          </p>
-        </Disclosure>
-      </Panel>
+      <FoldPanel
+        title="A window never hangs up a call or deletes anything"
+        hint="Nor does it cancel a queued job or lock operators out."
+        defaultOpen={false}
+      >
+        <p className="text-body text-ink-muted">
+          The longest wait limits how long we wait before closing the portals. Work still
+          running then carries on. This console, the health checks and the reports of finished
+          calls stay open throughout.
+        </p>
+      </FoldPanel>
     </PageStack>
   );
 }

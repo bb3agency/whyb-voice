@@ -160,7 +160,7 @@ export function CallMistakesScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={refused === null && !data && !board.error}
+        summaryPending={refused === null && !data && !board.error && "2 kinds of mistake still reach callers, from 40 calls in 7 days."}
         summary={
           summary ? (
             <>

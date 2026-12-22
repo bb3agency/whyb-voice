@@ -96,7 +96,7 @@ export const SPLIT_STEPS: readonly {
   {
     key: "wait_before_decision_ms",
     label: "Knowing they finished",
-    gloss: "From the caller stopping to the agent deciding they have finished. Hearing the last words and the Ear check are part of it.",
+    gloss: "From the caller stopping to the agent deciding they have finished. Hearing the last words and checking they finished are part of it.",
     view: "steps",
   },
   {
@@ -107,8 +107,8 @@ export const SPLIT_STEPS: readonly {
   },
   {
     key: "ear_check_ms",
-    label: "Ear check",
-    gloss: "From the last words arriving to Ear deciding the caller had finished. Blank where Ear is not used.",
+    label: "Checking they finished",
+    gloss: "From the last words arriving to Ear, our check for the end of a sentence, deciding the caller had finished. Blank where Ear is not used.",
     view: "inside",
   },
   {

@@ -257,9 +257,11 @@ export function SuppressForm({
             successLabel="Suppressed"
           >
             <ListPlus aria-hidden className="h-4 w-4 max-sm:hidden" />
-            Suppress {parsed.length === 0 ? "numbers" : formatCountOf(parsed.length, "number")}
-            {/* The drawer's title says "for every client"; a phone's half-width button has no room to. */}
-            <span className="max-sm:hidden"> platform-wide</span>
+            <span>
+              Suppress {parsed.length === 0 ? "numbers" : formatCountOf(parsed.length, "number")}
+              {/* The drawer's title says "for every client"; a phone's half-width button has no room to. */}
+              <span className="max-sm:hidden"> platform-wide</span>
+            </span>
           </ActionButton>
         </FormFoot>
       </form>

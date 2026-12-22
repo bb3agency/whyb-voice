@@ -157,15 +157,16 @@ export function ReplyTimesScreen() {
     },
   });
 
+  const pending = !access.refused && !data && report.error == null;
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && !data && report.error == null}
+        summaryPending={pending && "Callers usually wait 1.3 s. 3 of 10 calls are over target."}
         summary={
           <>
             {data && !data.empty_reason ? (
               <OverTargetSummary report={data} />
-            ) : (
+            ) : pending ? null : (
               "How long callers waited for an answer, and where the wait went."
             )}{" "}
             <InfoTip label="What a wait is">

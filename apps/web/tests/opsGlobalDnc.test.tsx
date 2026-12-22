@@ -247,7 +247,9 @@ describe("the platform-wide do-not-call list", () => {
 
   it("says once that the listed numbers are never dialled", async () => {
     const { container } = renderAdminPage(<GlobalDncPage />, routes());
-    await screen.findByText(/never called for any client/);
+    // While the list is read the line's length is held by a sentence of the same words.
+    await waitFor(() => expect(container.querySelector('[data-slot="page-top"] b')).not.toBeNull());
+    expect(container.textContent).toContain("never called for any client");
     expect(container.textContent).not.toContain("Numbers WHYB Voice never dials for any client");
   });
 
