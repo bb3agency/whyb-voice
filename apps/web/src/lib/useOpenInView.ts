@@ -1,0 +1,33 @@
+"use client";
+
+import { useEffect, type RefObject } from "react";
+
+/**
+ * Brings the open tab of a sideways row into view, when the page opens on it and whenever
+ * `open` changes. `list` is the row itself, directly inside its `ScrollRegion`; the open one
+ * is found by `aria-selected` or `aria-current`, which a tab or a link already carries.
+ *
+ * The row alone is scrolled: `scrollIntoView` would move the page as well.
+ */
+export function useOpenInView(list: RefObject<HTMLElement | null>, open: string): void {
+  useEffect(() => {
+    const row = list.current;
+    const bring = () => {
+      const tab = row?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current]');
+      const region = row?.parentElement;
+      if (!tab || !region) return;
+      const box = region.getBoundingClientRect();
+      const at = tab.getBoundingClientRect();
+      const end = box.left + region.clientWidth;
+      if (at.left < box.left) region.scrollLeft -= box.left - at.left + 16;
+      else if (at.right > end) region.scrollLeft += at.right - end + 16;
+    };
+    bring();
+    // Measured again whenever the row changes width (the web font arriving, a badge appearing
+    // once its count is read), or the open tab can end up half off the row.
+    if (typeof ResizeObserver === "undefined" || !row) return;
+    const watch = new ResizeObserver(bring);
+    watch.observe(row);
+    return () => watch.disconnect();
+  }, [list, open]);
+}

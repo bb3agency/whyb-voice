@@ -7,7 +7,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { ScrollRegion } from "@/components/ui";
-
+import { useOpenInView } from "@/lib/useOpenInView";
 
 export type TabItem = {
   value: string;
@@ -210,6 +210,8 @@ export function Tabs({
   variant = "underline",
 }: TabsProps) {
   const tabs = useTabs({ items, value, defaultValue, onValueChange, activation });
+  const listRef = useRef<HTMLDivElement>(null);
+  useOpenInView(listRef, tabs.value);
 
   return (
     <div className={`w-full ${className}`}>
@@ -220,6 +222,7 @@ export function Tabs({
         className="border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div
+          ref={listRef}
           {...tabs.tabListProps}
           aria-label={label}
           className={variant === "pills" ? "flex w-max gap-2 pb-3" : "flex w-max gap-6"}

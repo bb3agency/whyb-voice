@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { useTabs } from "@/components/interior/tabs";
 import { ScrollRegion } from "@/components/ui";
+import { useOpenInView } from "@/lib/useOpenInView";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
 
 export type SettingsSection = {
@@ -157,6 +158,8 @@ export function SettingsLayout({
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const picked = useRef(false);
+  const menuRef = useRef<HTMLUListElement>(null);
+  useOpenInView(menuRef, active);
   // Which guarded forms in the open section hold unsaved edits.
   const drafts = useRef(new Set<string>());
   const registry = useMemo<UnsavedRegistryValue>(
@@ -249,7 +252,7 @@ export function SettingsLayout({
             label={label}
             className={`-mx-1 px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${row ? "" : "lg:mx-0 lg:overflow-visible lg:p-0"}`}
           >
-            <ul className={row ? "flex w-max gap-1" : "flex w-max gap-1 lg:w-auto lg:flex-col lg:gap-0.5"}>
+            <ul ref={menuRef} className={row ? "flex w-max gap-1" : "flex w-max gap-1 lg:w-auto lg:flex-col lg:gap-0.5"}>
               {sections.map((section) => {
                 const on = section.id === active;
                 return (
@@ -358,27 +361,7 @@ function TabbedSections({
   const tabs = useTabs({ items, value: active, onValueChange: onPick, activation: "manual" });
   const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const bring = () => {
-      const list = listRef.current;
-      const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-      const region = list?.parentElement;
-      if (!tab || !region) return;
-      // Scrolled inside the row only: `scrollIntoView` would also move the page.
-      const box = region.getBoundingClientRect();
-      const at = tab.getBoundingClientRect();
-      if (at.left < box.left) region.scrollLeft -= box.left - at.left + 16;
-      else if (at.right > box.left + region.clientWidth)
-        region.scrollLeft += at.right - (box.left + region.clientWidth) + 16;
-    };
-    bring();
-    // Measured again whenever the row changes width (the web font arriving, a badge
-    // appearing once its count is read), or the open tab can end up half off the row.
-    if (typeof ResizeObserver === "undefined" || !listRef.current) return;
-    const watch = new ResizeObserver(bring);
-    watch.observe(listRef.current);
-    return () => watch.disconnect();
-  }, [active]);
+  useOpenInView(listRef, active);
 
   const current = sections.find((s) => s.id === active);
   return (
