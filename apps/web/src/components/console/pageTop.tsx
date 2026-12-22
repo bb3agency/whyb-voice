@@ -31,7 +31,9 @@ const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [
 // button that does not fit beside its neighbour takes the next line rather than breaking its words.
 const ACTIONS = "flex w-full flex-wrap items-center gap-2 sm:w-auto sm:pt-0.5 [&>*]:max-sm:flex-auto";
 const BACK =
-  "press mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-mt-3 touch:mb-0 touch:min-h-11";
+  "press inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+/** A line of its own above the title, so the actions stand level with the title and not with it. */
+const BACK_LINE = "-mb-1.5 basis-full empty:hidden touch:-mb-3 touch:-mt-3";
 
 /**
  * THE TOP OF A CONVERTED PAGE, drawn by the shell: the one `h1`, with empty places for the
@@ -77,8 +79,8 @@ export function PageTopFrame({
     <FrameContext.Provider value={frame}>
       {on ? (
         <header data-slot="page-top" className={GRID}>
+          <div ref={setBack} className={BACK_LINE} />
           <div className="min-w-0 flex-1 basis-72">
-            <div ref={setBack} className="empty:hidden" />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <div className={NAMED}>
                 <div ref={setMark} className="flex empty:hidden" />
@@ -172,8 +174,8 @@ export function PageTop(props: PageTopProps) {
   // a landmark error.
   return (
     <div data-slot="page-top" className={GRID}>
+      {back ? <div className={BACK_LINE}>{back}</div> : null}
       <div className="min-w-0 flex-1 basis-72">
-        {back ? <div>{back}</div> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {props.title ? (
             <div className={NAMED}>
