@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1749 faults: 35 A (broken or unreadable), 442 B (clearly wrong), 1272 C (polish).** 16 of 21 areas are in.
+**1849 faults: 36 A (broken or unreadable), 473 B (clearly wrong), 1340 C (polish).** 17 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -12,6 +12,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
 | [05-agent-page](05-agent-page.md) | Agents list and one agent's page (05-agent-page) | 2 | 32 | 77 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
+| [07-calls](07-calls.md) | Calls, call-backs, Follow-ups and Make a call | 1 | 31 | 68 |
 | [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
 | [09-campaigns](09-campaigns.md) | 09 Campaigns (client list, new, one campaign, edit; admin Campaigns and Campaign setup) | 2 | 24 | 93 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
@@ -35,6 +36,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
 | 05-1 | A | Actions tab, 375, every row with its own settings (Tool 1, 2, 3), payi | "Has its own settings. | open |
 | 05-2 | A | Voice tab, How it sounds, Speed and Loudness, all widths, keyboard and | Arrow keys cannot move the slider off Normal. | open |
+| 07-1 | A | /callbacks, 1024, owner, default data | The Move and Cancel buttons sit past the right edge of the table: | open |
 | 08-1 | A | /leads table, a person whose name is one long unbroken word (an email) | The name runs over Phone, Stage and Owner; four columns print on top of each other and cannot be read | open |
 | 08-2 | A | /leads table and phone cards, any choice or many-part detail, all widt | A choice prints in its stored form ("site_visit"), several answers run together ("Braces,Cleaning"), a detail in parts prints "[object Object]". | open |
 | 08-3 | A | /settings/lead-details, How calls end, all widths | The bin deletes an outcome at once: | open |
@@ -168,6 +170,37 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-22 | B | /inbound/<line>, a script exists, all widths | "Let Pip write it" stays the only filled button and the loudest thing in the section when the owner most likely came to edit | open |
 | 06-23 | B | Every row where a box sits beside a button | The box is 4px lower and the row is out of line: | open |
 | 06-24 | B | /knowledge, saving a "staff may add" change that failed, 375 | The notice opens under the switch behind the bottom bar | open |
+| 07-2 | B | /calls/<id> live call, all widths | While the person is still on the line the filled button is "Call back now", with Mark, Call back later and Send WhatsApp beside it, and the panel says | open |
+| 07-3 | B | /calls/<id> finished with a call-back overdue, all widths | "Goal reached" (a good result) is drawn in amber warning ink, because the call-back is late. | open |
+| 07-4 | B | /calls/<id> finished, all widths | One result is said four ways: | open |
+| 07-5 | B | /calls/<id> finished | Two "Next step" entries on one page, which can disagree: | open |
+| 07-6 | B | /calls/<id> What they told you; same on a lead | A date detail prints as a machine date: | open |
+| 07-7 | B | /calls/<id> header, 1440 | Four full buttons take 713 px, so the name and facts are squeezed into about 408 px: | open |
+| 07-8 | B | /calls/<id> header, 1024 | "Call back now" stands alone on its own row above the other three buttons, leaving about 530 px empty beside it, and the actions take two rows | open |
+| 07-9 | B | /calls/<id>, 1024 | The conversation is 345 px wide and the side column 340 px: | open |
+| 07-10 | B | /calls/<id> missed and live | With no words spoken the Conversation panel still offers "Show full transcript" and says "Personal details are hidden here.", above "Nobody spoke on t | open |
+| 07-11 | B | /calls/<id> missed | "Your agent picks up where this call stopped." under "The call did not connect, so nobody spoke." There is nothing to pick up | open |
+| 07-12 | B | /calls/<id> Show where (4 step rows, What went wrong) | Pressing with a mouse or finger scrolls the conversation but nothing marks which line was meant. | open |
+| 07-13 | B | /calls, 1440 and 1024 | Outcome chips wrap to two lines ("Appointment moved", "Question answered") though the row has room. | open |
+| 07-15 | B | /calls saved view, all widths | After choosing a view and pressing Clear all (or changing any filter) the picker still says "Call saved view 1" and the line still says "Shows calls f | open |
+| 07-16 | B | /calls saved view | "Delete view" deletes at one press, with no question and no undo | open |
+| 07-17 | B | /calls Missed, with "Not handled yet" or a call-back filter on | "Call them again" does not carry those two filters, so the plan covers more people than the list on screen. | open |
+| 07-18 | B | /calls broken, all widths | Two red notices stacked. | open |
+| 07-19 | B | /make-a-call broken, all widths | Where the Agent field should be: | open |
+| 07-20 | B | /make-a-call, 375, empty number | Call now is at the foot of the form. | open |
+| 07-21 | B | /make-a-call, after a call that nobody answered (from code; the sample | The progress bar ticks "Talking" as done for No answer, Busy and Did not connect, because an ended call jumps to step 3 and every earlier step gets a  | open |
+| 07-22 | B | /callbacks, all widths | The time a call-back finished ("13 Dec, 11:30 pm") sits in the column headed "Action" with no label, 200 to 400 px from the status it belongs to; on a | open |
+| 07-23 | B | /callbacks, all widths | Rows that are finished ("Ran out of time", "Called", "Cancelled") have a tick box and count in "2 call-backs selected", though they cannot be moved or | open |
+| 07-24 | B | /callbacks, 1440 and 1024 | On one row: | open |
+| 07-25 | B | /callbacks, all widths | Rows name only the number; to learn who it is the owner must press Open lead. | open |
+| 07-26 | B | /follow-ups, all widths | On the filled "New Follow-up" button Pip's mark is dark green on dark green: | open |
+| 07-27 | B | /follow-ups/<id> draft | "Not published yet. | open |
+| 07-28 | B | /follow-ups/<id> Change the wait | Typing "abc" shows "Enter a whole number." while the field keeps its green focus border; the box is not marked wrong for a screen reader and the messa | open |
+| 07-29 | B | /follow-ups/<id> Results, 375 | Under each step a bare "—" with no label. | open |
+| 07-30 | B | /calls and /calls/<id>, all widths | The button "Let Pip do this" says nothing about what Pip will do (it asks for a summary of the latest calls), and Ask Pip already stands in the top ba | open |
+| 07-31 | B | /calls, 1024 | The caller column is about 250 px, so the number drops to its own line on some rows and not others, and agent, direction and line each take another; r | open |
+| 07-32 | B | /calls phone rows | The words Incoming and Outgoing are missing: | open |
+| 07-33 | B | /calls filters, all widths | Every chosen filter is shown twice: | open |
 | 08-4 | B | /leads and phone cards, /leads/<id> What they told you | Dates people gave print raw, "2026-12-16", while every other date on the page reads "14 Dec" | open |
 | 08-5 | B | /leads phone list, 375 | The last-call sentence is meant to stop at two lines; it runs to 6 lines with long text and 3 with ordinary text, a card grows to about 300px | open |
 | 08-6 | B | /leads, default five columns, 1024 and 1280 | Stage, Call and the row menu are all off the right edge; the last visible column is cut mid-word ("Appointment move"). | open |
@@ -808,6 +841,74 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-129 | C | "Add a detail" empty box under What it notes, /inbound/<line> | "No details yet." has 48px on the left and 24 on the right | open |
 | 06-130 | C | This area's code, 35 uses in 20 files | `font-medium` asks for a weight the Nilo face does not have, so it looks like regular text | open |
 | 06-131 | C | Code comments | Two say what is no longer so: | open |
+| 07-14 | C | /calls, 375 | The same chip wraps for "Appointment moved" (142 px box) because the right column is capped | open |
+| 07-34 | C | /calls filters 1440 and 1024; Make this call a test; about 35 other fi | `FIELD` followed by `mt-0` keeps its 4 px top margin, because the stylesheet writes `.mt-1` after `.mt-0`. | open |
+| 07-35 | C | /calls table, all widths from 640 | The number after the name sits about 2 px lower than the name, and "Live" and "Test call" sit higher than the number | open |
+| 07-36 | C | /calls and /calls/<id>, missed calls | "0:00" is shown as the length of a call nobody answered, on desktop and in the call's header; the phone list leaves it out | open |
+| 07-37 | C | /calls/<id> header | Facts have no labels: | open |
+| 07-38 | C | /calls/<id> header, 375 (and 1440) | The number row has a 44 px copy button, so "Incoming" is pushed 34 px to the right of the icon and the facts row starts 60 px lower than the number ro | open |
+| 07-39 | C | /calls/<id>, 375 | On a phone the finished call's page is about 4,540 px long and the conversation starts about 1,860 px down, after Team notes and Who talked more | open |
+| 07-40 | C | /calls/<id> Call back row | "Move" (103 px) and "Cancel call-back" (170 px) stack at two different widths, in 234 px where they need 281 | open |
+| 07-41 | C | /calls/<id> Summary, What they told you | "The full chat is below." and "Check the chat below." The section is called Conversation, and on a desktop it is to the left | open |
+| 07-42 | C | live calls, several places | One state, three wordings: | open |
+| 07-43 | C | calling someone again, all these screens | Six names for one act: | open |
+| 07-44 | C | WhatsApp action | "Send a WhatsApp" (row menu, dialog title), "Send WhatsApp" (call page), "WhatsApp" (swipe) | open |
+| 07-45 | C | /calls preview card (hover and keyboard focus), 1440 | The card opens over the row's own summary and the next row, and for most calls repeats what the row says (name, number, line, direction, agent, time). | open |
+| 07-46 | C | /calls filters opened, 375 | Chips take three rows and each select its own row at a different width (124, 225, 165, 200 px): | open |
+| 07-47 | C | /calls phone, filters closed | Filters, Saved view and Save this view take three rows, about 180 px, before the first call; the first call starts at y 465 of 812 | open |
+| 07-48 | C | /calls Save this view form, 1440 | The Save button is 30 px beside a 35 px field; the row jumps 13 px taller, and "Name this view" floats above while "Saved view" sits beside its box | open |
+| 07-49 | C | /calls saved view line | "one agent's, one campaign's, one Inbound line's" reads broken and names none of them | open |
+| 07-50 | C | /calls filtered | "Clear all" starts 5 px right of the chips above it when it wraps to its own line; the chip's × leaves 7 px right against 11 px left | open |
+| 07-51 | C | /calls filtered-empty, all widths | "No calls match this filter" has no full stop ("No calls yet." has one) and says "filter" when ten are on; 58 px are empty under the button against 18 | open |
+| 07-52 | C | /calls empty, all widths | With no calls at all the page still offers Export CSV (an empty file), "Let Pip do this" (summarise nothing) and every filter; the panel has 36 px und | open |
+| 07-53 | C | /calls empty | "Make a test call" goes to the Agents list, not to a test call | open |
+| 07-54 | C | /calls phone | "Swipe a call for quick actions." stays under the title for ever, and is the only sign that a call can be acted on from the list | open |
+| 07-55 | C | /calls, date panel, 1440 and 375 | 35 to 40 px stay empty at the foot of the calendar (a place kept for a hint shown only between two presses) | open |
+| 07-56 | C | /calls row menu and Missed box | "Call them again" is a filled button on a page whose other buttons are quiet; the notice inside it has a grey bar and starts 34 px in, while the panel | open |
+| 07-57 | C | /calls sort headings; all lists at 375 | On a phone no list here can be sorted, and /callbacks has no way to tick all rows, because the heading row that holds both is hidden | open |
+| 07-58 | C | /calls/<id> Conversation | "Listen to this call" sits on its own row under the title with 28 px above it, then a line, then "Personal details are hidden here.", then the languag | open |
+| 07-59 | C | /calls/<id> player | Mute is 28 px tall beside 30 px buttons; "Private to this page." does not say what is private; at 375 Download drops alone to a second row | open |
+| 07-60 | C | /calls/<id> Copy link for your team | With no talk share (missed or live call) the panel holds only this button and its caption, a whole card for one small action; button to caption is 4 p | open |
+| 07-61 | C | /calls/<id> What went wrong on this call | 30 px under the last row against 18 px above the title | open |
+| 07-62 | C | /calls/<id> Make this call a test | A second filled button ("Save test") on a page that already has Call back now; the title is 15 px where every other card title is 17; Remove has 7.3 p | open |
+| 07-63 | C | /calls/<id> all cards | Twelve cards in the side column with near-equal titles: | open |
+| 07-64 | C | /calls/<id> How the call went | "Looked up your information when it was needed" is a system matter in a list for owners, and its figure prints as a range ("3 to 9 of 3" in the sample | open |
+| 07-65 | C | /calls/<id> refused for staff | Three grey buttons in the header and one in the Conversation title, plus two sentences "Only an account owner can…" in two places | open |
+| 07-66 | C | /calls/<id> and /follow-ups/<id> broken | The title falls back to the list's name ("Call logs", "Follow-ups") under a link "All calls" to the same list, so the page looks like the list | open |
+| 07-67 | C | all broken states here | "Your calls did not load. | open |
+| 07-68 | C | /callbacks, 1440 and 1024 | "How it works" floats on the canvas at the right as a 288 px strip, its title and "Show" 134 px apart; at 1024 it drops to the left with its arrow 270 | open |
+| 07-69 | C | /callbacks, 375 | The tick box's right edge is at 332 and the panel's content edge at 342 (10 px short); the ticked row's fill stops 5 px from the panel's sides | open |
+| 07-70 | C | /callbacks, 375, one or more ticked | The bar wraps: | open |
+| 07-71 | C | /callbacks, 1440, ticked | The bar lies over the last rows (it covers the note of row five) with a gap of 12 px under it | open |
+| 07-72 | C | /callbacks, 1440 | Number, links and date are not on one line: | open |
+| 07-73 | C | /callbacks, 375 | Status and note have no label while "Agent" beside them has one; the phone number is in heavy mono type where other card titles are plain | open |
+| 07-74 | C | /callbacks and How it works, 375 | "call-back" breaks at its hyphen: | open |
+| 07-75 | C | /callbacks Upcoming with a server that has none due | "6 still to come" under a sentence "3 call-backs still to come": | open |
+| 07-76 | C | Move this call-back; Make a call, At a time | The Day box is capped at 256 px beside a full-width Time box: | open |
+| 07-77 | C | /make-a-call form | The words in a select start at x 70 and in the inputs at x 65 ("Asha" against "+91"), because the browser adds its own 4 to 5 px inside a select | open |
+| 07-78 | C | /make-a-call form | "Now / At a time" has no visible label, while every other control in the form has one | open |
+| 07-79 | C | /make-a-call form, 1440 | Number and Name have their hint above the box and an error below; the date hint is below the box. | open |
+| 07-80 | C | /make-a-call Booked for later | Past times ("13 Dec, 12:30 am") look the same as coming ones, all amber chips; /callbacks says Overdue. | open |
+| 07-81 | C | /make-a-call, 1440 | Recent calls stands under the form while the right column is empty from the end of the short Booked panel (about y 610) to the end of the page | open |
+| 07-82 | C | /make-a-call from a call, At a time | The band still says "Calling back" and the page still says "Have an agent call one person, now or at a time you pick." though who is settled | open |
+| 07-83 | C | /make-a-call for staff | The whole page is one grey line in a panel, with no way on | open |
+| 07-84 | C | /follow-ups, 375 | The "Starts when…" line under each name takes the title's half-bold weight in grey, so it reads as a second title | open |
+| 07-85 | C | /follow-ups list, 1440 | Two different names for one figure: | open |
+| 07-86 | C | /follow-ups status column | "Changes not published" is amber text under the chip, so two states stack, and On + Changes makes the row 22 px taller than a draft | open |
+| 07-87 | C | /follow-ups empty | "Pick a ready-made one below, or describe your own to Pip." has no button in the panel, and points "below" even if no ready-made ones are left | open |
+| 07-88 | C | /follow-ups ready-made | The + tile makes a new Follow-up at one press and opens it, with no word that it will; the row looks like a link to read more | open |
+| 07-89 | C | /follow-ups/<id> Leads, 375 | "Stop" is a 53 px button alone at the bottom left of each card; on /callbacks the same kind of action fills the card | open |
+| 07-90 | C | /follow-ups/<id> Results, 375 | "Started, 19 days" wraps to two lines, so its figure sits 20 px lower than Finished and Reached goal | open |
+| 07-91 | C | /follow-ups/<id> Results, 1440 | The Reached figure is about 700 px from the step's name, and only one figure of the three is coloured green | open |
+| 07-92 | C | /follow-ups/<id> Turn off while Paused (from code) | The confirm dialog's quiet button says "Keep it on" though it is paused | open |
+| 07-93 | C | /follow-ups/<id> a refused Pause or Resume (from code) | The error is drawn inside the button group at the top right of the page, squeezed into the buttons' width | open |
+| 07-94 | C | /follow-ups/<id> step menu | "Change the wait before calling" opens a dialog called "Change the wait"; the first box is labelled "Wait" and the second "Unit" | open |
+| 07-95 | C | times here | A clock time has two forms on one card: | open |
+| 07-96 | C | /calls long names, 1440 and 375 | A line or campaign name is cut after two lines with nothing that shows the whole of it (no title); the agent column breaks a long agent name over thre | open |
+| 07-97 | C | /calls phone, long lead name | The name takes three lines in a 190 px column while the date column beside it is mostly empty | open |
+| 07-98 | C | Swipe panel, 375 | "Call back later" breaks over three lines in a 76 px button beside "Mark" and "WhatsApp" on one | open |
+| 07-99 | C | Phone, small text | Phone rows, table times and captions use 12 to 13 px; agent initials are 11 px (kit choice). | open |
+| 07-100 | C | /calls trial | Test calls count in "32 calls. | open |
 | 08-49 | C | /leads Desk, 1440 and 1024 | The board is fixed at 1500px, so at 1440 (1121px shown) the last stage and most of the fifth are off the edge, and at 1024 (705px) only two and a half | open |
 | 08-50 | C | /leads Desk | "Columns 17/17" stays although Desk has no columns | open |
 | 08-51 | C | /leads Desk on a phone | The stage picker leaves the panel and becomes a second one on the page background, under it | open |
