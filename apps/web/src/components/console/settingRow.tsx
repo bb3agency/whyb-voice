@@ -14,10 +14,14 @@ import { InfoTip } from "./infoTip";
  * - `action` is the quiet "Change" link of a label–value summary (REDESIGN-2). It sits
  *   after the value, so a settings summary reads "Calendar   Google · sri@…   Change".
  *
+ * From `sm` the value stands beside the name, in one column down the list, and the action or the
+ * control at the row's end: a value at the far end of a page-wide row was read against the wrong
+ * name.
+ *
  * Below `sm` every row has one shape: the value or control on its own line under the label,
- * left-aligned, and the action at the top right beside the label. Letting a short value sit
- * beside its label while a long one wrapped underneath put the value in a different place on
- * every row, so a list of them had no column to scan.
+ * left-aligned. Letting a short value sit beside its label while a long one wrapped underneath
+ * put the value in a different place on every row, so a list of them had no column to scan. The
+ * action stands on the line of what it changes: the value, or the label of a row without one.
  *
  * Compose rows inside a `<SettingRows>` (or any element with `divide-y divide-line`).
  */
@@ -46,36 +50,57 @@ export function SettingRow({
   className?: string;
 }) {
   const Label = htmlFor ? "label" : "span";
-  // Below `sm` the right-hand group is `display: contents`, so its children are placed by
-  // this row's two-column grid: the action beside the label, the value or control under it.
+  const valued = value !== undefined;
+  // Below `sm` the right-hand group is `display: contents`, so its children wrap in this row: a
+  // wide button goes under words it would squeeze below 12rem.
   return (
     <div
-      className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 py-3.5 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-6 ${className}`}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3.5 sm:flex-nowrap sm:gap-x-6 ${className}`}
     >
-      <div className="col-start-1 row-start-1 min-w-0 sm:flex-1">
-        <div className="flex items-center gap-1">
-          {icon ? <span className="mr-1 inline-flex shrink-0">{icon}</span> : null}
-          <Label {...(htmlFor ? { htmlFor } : {})} className="text-body font-emphasis text-ink">
+      <div className={`min-w-0 ${valued ? "basis-full sm:max-w-md sm:shrink-0 sm:basis-2/5" : "flex-1 basis-48 sm:basis-0"}`}>
+        <div className="text-body [overflow-wrap:anywhere]">
+          {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
+          <Label {...(htmlFor ? { htmlFor } : {})} className="font-emphasis text-ink">
             {label}
           </Label>
-          {info && <InfoTip label={label}>{info}</InfoTip>}
+          {/* The word joiner keeps the ⓘ on the line of the label's last word. */}
+          {info && (
+            <>
+              {"\u2060"}
+              <InfoTip label={label} className="-my-1 ml-1">
+                {info}
+              </InfoTip>
+            </>
+          )}
         </div>
         {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
       </div>
-      {(value !== undefined || control || action) && (
-        <div className="contents sm:flex sm:min-w-0 sm:max-w-[65%] sm:shrink-0 sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-4 sm:gap-y-1 sm:text-right">
-          {value !== undefined && (
-            <div className="col-span-2 min-w-0 text-body text-ink [overflow-wrap:anywhere]">{value}</div>
+      {(valued || control || action) && (
+        <div
+          className={`contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1 ${
+            valued ? "sm:flex-1 sm:justify-between" : "sm:max-w-[65%] sm:shrink-0 sm:justify-end"
+          }`}
+        >
+          {valued && (
+            <div className="min-w-0 flex-1 basis-24 text-body text-ink [overflow-wrap:anywhere] sm:flex-initial sm:basis-auto">
+              {value}
+            </div>
           )}
-          {control && <div className="col-span-2 min-w-0 sm:contents">{control}</div>}
-          {action && (
-            <div className="col-start-2 row-start-1 self-start justify-self-end sm:contents">{action}</div>
-          )}
+          {control && <div className="order-1 min-w-0 basis-full sm:contents">{control}</div>}
+          {action && <div className={ACTION}>{action}</div>}
         </div>
       )}
     </div>
   );
 }
+
+/**
+ * A text action on a phone takes only its line's height, whatever its touch target, so its word
+ * stands level with the line beside it. A bordered button keeps its box, or it would touch its
+ * neighbours.
+ */
+const ACTION =
+  "shrink-0 self-start has-[>.border]:self-center max-sm:[&>:is(a,button):not(.border)]:-my-1.5 max-sm:touch:[&>:is(a,button):not(.border)]:-my-3 sm:contents";
 
 /** A list of `SettingRow`s with hairlines between them. */
 export function SettingRows({ children, className = "" }: { children: ReactNode; className?: string }) {
