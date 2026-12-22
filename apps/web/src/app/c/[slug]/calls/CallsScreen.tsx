@@ -591,6 +591,37 @@ export function CallsScreen({ slug }: { slug: string }) {
   const needYou = rows.filter((call) => call.outcome_tag === "needs_you" && !call.follow_up_state).length;
   const toCallBack = rows.filter((call) => call.callback?.status === "scheduled").length;
 
+  // On a phone they are one more way to narrow the list, inside its Filters: on rows of their
+  // own they pushed the first call half a screen down.
+  const savedViews = (
+    <SavedViewBar<CallView, CallViewBody>
+      views={callViews.data}
+      error={callViews.error}
+      onRetry={() => void callViews.refetch()}
+      activeViewId={activeViewId}
+      canWrite={mayView.allowed}
+      writeReason={mayView.reason}
+      onApply={applyCallView}
+      bodyFor={(name, rolling) => ({ name, filters: callViewFilters(rolling) })}
+      session={session}
+      useSave={useSaveCallView}
+      useRemove={useDeleteCallView}
+      allLabel="All calls"
+      describe={(view) =>
+        describeCallView(view.filters, {
+          agent: agents.data?.find((one) => one.id === view.filters.agent_id)?.name,
+          campaign: campaigns.data?.find((one) => one.id === view.filters.campaign_id)?.name,
+          line: lines.data?.find((one) => one.id === view.filters.inbound_line_id)?.name,
+        })
+      }
+      rollingNote={
+        dates && endsToday(dates, today)
+          ? `saved as the last ${daysBetween(dates.start, dates.end)} days, so it stays up to date`
+          : null
+      }
+    />
+  );
+
   return (
     <PageStack>
       <PageTop
@@ -681,25 +712,11 @@ export function CallsScreen({ slug }: { slug: string }) {
                 clearLabel="Show calls from any time"
                 className="max-sm:w-full [&>div]:mt-0"
               />
-              {/* Two to a row on a phone, all one width: each on its own row was a ragged stack. */}
+              {/* Two to a row on a phone, all one width: each on its own row was a ragged stack. The
+                  longest words get a whole row, so no choice is cut. */}
               <div className="contents max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2">
-              <label className="block">
-                <span className="sr-only">Which way</span>
-                <select
-                  value={direction ?? ""}
-                  onChange={(e) => setDirection(DIRECTIONS.find((d) => d.value === e.target.value)?.value)}
-                  className={`${FIELD} mt-0 w-full sm:w-auto`}
-                >
-                  <option value="">Both ways</option>
-                  {DIRECTIONS.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
               {offerSource ? (
-                <label className="block min-w-0 max-w-full">
+                <label className="block min-w-0 max-w-full max-sm:col-span-2">
                   <span className="sr-only">From a campaign or an Inbound line</span>
                   <select
                     value={sourceValue({ campaignId, inboundLineId })}
@@ -734,17 +751,32 @@ export function CallsScreen({ slug }: { slug: string }) {
                   </select>
                 </label>
               ) : null}
+              <label className="block">
+                <span className="sr-only">Which way</span>
+                <select
+                  value={direction ?? ""}
+                  onChange={(e) => setDirection(DIRECTIONS.find((d) => d.value === e.target.value)?.value)}
+                  className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
+                >
+                  <option value="">Both ways</option>
+                  {DIRECTIONS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {sourcesUnread ? (
-                <p className="text-meta text-ink-muted">We could not list your lines and campaigns.</p>
+                <p className="text-meta text-ink-muted max-sm:col-span-2">We could not list your lines and campaigns.</p>
               ) : null}
               <label className="block">
                 <span className="sr-only">Handled</span>
                 <select
                   value={followUpFilter ?? ""}
                   onChange={(e) => setFollowUpFilter(FOLLOW_UP.find((f) => f.value === e.target.value)?.value)}
-                  className={`${FIELD} mt-0 w-full sm:w-auto`}
+                  className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                 >
-                  <option value="">Handled or not</option>
+                  <option value="">Handled?</option>
                   {FOLLOW_UP.map((f) => (
                     <option key={f.value} value={f.value}>
                       {f.label}
@@ -759,7 +791,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                   onChange={(e) =>
                     setCallbackOpen(e.target.value === "" ? undefined : e.target.value === "true")
                   }
-                  className={`${FIELD} mt-0 w-full sm:w-auto`}
+                  className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                 >
                   <option value="">Any call-back</option>
                   <option value="true">Call-back waiting</option>
@@ -776,6 +808,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                 Include test calls
               </label>
               </div>
+              {phone ? <div className="w-full">{savedViews}</div> : null}
               {filtered && !phone ? (
                 <button type="button" onClick={clearAll} className={TEXT_ACTION_SM}>
                   Clear all
@@ -787,31 +820,7 @@ export function CallsScreen({ slug }: { slug: string }) {
           onClearAll={clearAll}
           removeLabel={(filter) => `Remove the filter: ${filter.label}`}
         />
-        <SavedViewBar<CallView, CallViewBody>
-          views={callViews.data}
-          error={callViews.error}
-          activeViewId={activeViewId}
-          canWrite={mayView.allowed}
-          writeReason={mayView.reason}
-          onApply={applyCallView}
-          bodyFor={(name, rolling) => ({ name, filters: callViewFilters(rolling) })}
-          session={session}
-          useSave={useSaveCallView}
-          useRemove={useDeleteCallView}
-          allLabel="All calls (no view)"
-          describe={(view) =>
-            describeCallView(view.filters, {
-              agent: agents.data?.find((one) => one.id === view.filters.agent_id)?.name,
-              campaign: campaigns.data?.find((one) => one.id === view.filters.campaign_id)?.name,
-              line: lines.data?.find((one) => one.id === view.filters.inbound_line_id)?.name,
-            })
-          }
-          rollingNote={
-            dates && endsToday(dates, today)
-              ? `saved as the last ${daysBetween(dates.start, dates.end)} days, so it stays up to date`
-              : null
-          }
-        />
+        {phone ? null : savedViews}
         </>
         )}
         {live.isError ? (
