@@ -8,7 +8,6 @@ import { ArrowRight, Check } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
-import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
@@ -27,6 +26,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
+import { FROM_GO_LIVE } from "@/lib/useBackToGoLive";
 
 import { StepRail, StepScreen } from "../agents/first/shell";
 import { PutLineLive } from "../inbound/PutLineLive";
@@ -70,9 +70,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   const guide = useGoLive(session);
   const write = useWriteAccess(session, "org:manage", "go live");
   const dismiss = useDismissGoLive(session);
-  // The skip leaves this page whatever the answer, so a failure is told in the toast stack
-  // (it outlives the navigation); an inline notice here would never be seen.
-  const dismissFeedback = useActionFeedback(dismiss, { errorTitle: "Could not put the guide away" });
+  const dismissFeedback = useActionFeedback(dismiss, { errorDisplay: "inline" });
   const [stage, setStage] = useState<Stage | null>(null);
   // The server's step as last read. When the poll moves it (the check passed, the number
   // was approved), an owner still on the step it moved from is taken on, as the waiting
@@ -86,13 +84,15 @@ export function GoLiveGuide({ slug }: { slug: string }) {
     }
   }
 
-  const skip = () => dismiss.mutate(undefined, { onSettled: () => router.push(href(`/c/${slug}`)) });
-  const step = stage === null ? 0 : GO_LIVE_STEPS.findIndex((entry) => entry.id === stage);
+  // Leaves only once it is put away: a refusal is said here, beside the button that was pressed.
+  const skip = () => dismiss.mutate(undefined, { onSuccess: () => router.push(href(`/c/${slug}`)) });
+  const live = stage === "switch_on" && guide.data?.switch_on === "done";
+  const step = live ? GO_LIVE_STEPS.length : stage === null ? 0 : GO_LIVE_STEPS.findIndex((entry) => entry.id === stage);
   const go = (to: Stage) => setStage(to);
   const to = (path: string) => href(`/c/${slug}${path}`);
 
   let body: React.ReactNode;
-  if (guide.isError) body = <Panel><ProblemNotice error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
+  if (guide.isError) body = <Panel><ProblemNotice what="Your steps did not load." error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
   else if (guide.data === undefined || stage === null || write.unknown) body = <Panel><Skeleton rows={5} label="Checking where you are…" /></Panel>;
   else if (!write.allowed) body = <Panel><RestrictionNote reason={write.reason} /></Panel>;
   else {
@@ -121,41 +121,44 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   return (
     <>
       <PageTop
-        summary={
-          stage === null ? (
-            GO_LIVE.subtitle
-          ) : (
-            <>
-              {GO_LIVE.subtitle}. You are on step <b>{step + 1}</b>.
-            </>
-          )
-        }
+        summary={live ? GO_LIVE.liveHint : GO_LIVE.subtitle}
         actions={
-          <ActionButton
-            variant="secondary"
-            onClick={skip}
-            status={dismissFeedback.status}
-            pendingLabel={GO_LIVE.skipping}
-          >
-            {GO_LIVE.skip}
-          </ActionButton>
+          write.allowed && !live ? (
+            <ActionButton
+              variant="secondary"
+              onClick={skip}
+              status={dismissFeedback.status}
+              pendingLabel={GO_LIVE.skipping}
+            >
+              {GO_LIVE.skip}
+            </ActionButton>
+          ) : undefined
         }
       />
       <PageStack>
-        <PageColumns
-          sideFirst
-          side={
-            <aside className="min-w-0" aria-label="Your progress">
-              <Panel>
-                <StepRail steps={GO_LIVE_STEPS} current={step} onGo={(at) => at < step && go(GO_LIVE_STEPS[at].id)} />
-              </Panel>
-            </aside>
-          }
-        >
+        <ProblemNotice error={dismiss.error} />
+        {/* The rail is drawn only once the page knows where the owner is, and for someone who can
+            take the steps: a failed read or a colleague gets the one notice alone. */}
+        {stage === null || !write.allowed || guide.isError ? (
           <section className="min-w-0" aria-label="This step">
             {body}
           </section>
-        </PageColumns>
+        ) : (
+          <PageColumns
+            sideFirst
+            side={
+              <aside className="min-w-0" aria-label="Your progress">
+                <Panel>
+                  <StepRail steps={GO_LIVE_STEPS} current={step} onGo={(at) => at < step && go(GO_LIVE_STEPS[at].id)} />
+                </Panel>
+              </aside>
+            }
+          >
+            <section className="min-w-0" aria-label="This step">
+              {body}
+            </section>
+          </PageColumns>
+        )}
       </PageStack>
     </>
   );
@@ -204,12 +207,19 @@ export const VERIFY_COPY: Record<GoLive["verify"], StepCopy & { action: string |
 
 /** The three things the first step holds, as the rows the owner ticks off. */
 export const VERIFY_ITEMS = {
-  business: { label: "Business check", done: "Verified", review: "Being checked", todo: "To do" },
+  business: {
+    label: "Business check",
+    done: "Verified",
+    review: "Being checked",
+    refused: "Needs another look",
+    todo: "To do",
+  },
   agreements: { label: "Agreements", done: "Accepted", todo: "To do", action: "Read and accept" },
   pledge: {
     label: "No-cold-calls pledge",
     done: "Accepted",
-    todo: "Needed before your agent calls out",
+    todo: "To do",
+    why: "Needed before your agent calls out",
     action: "Accept the pledge",
   },
 } as const;
@@ -219,14 +229,26 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
   const kycDone = guide.verify === "done";
   const agreementsDone = guide.agreements === "done";
   const done = kycDone && agreementsDone;
-  // The business check's own words while it is the open item; once it is through, the
-  // step speaks for the agreements that still hold it.
-  const copy: StepCopy & { action: string | null } = kycDone
-    ? agreementsDone
-      ? VERIFY_COPY.done
-      : { title: GO_LIVE.agreementsTitle, hint: GO_LIVE.agreementsHint, action: VERIFY_ITEMS.agreements.action }
-    : VERIFY_COPY[guide.verify];
-  const primaryHref = kycDone ? to("/agreements") : to("/verify-business");
+  const inReview = guide.verify === "in_review";
+  // What the main button does: the business check while it is the owner's turn there, then
+  // whatever else is left. While we check, the owner's own turn is the agreements, then the pledge.
+  const next: "business" | "agreements" | "pledge" | null =
+    !kycDone && !inReview ? "business" : !agreementsDone ? "agreements" : inReview && guide.pledge !== "done" ? "pledge" : null;
+  const copy: StepCopy = done
+    ? VERIFY_COPY.done
+    : kycDone
+      ? { title: GO_LIVE.agreementsTitle, hint: GO_LIVE.agreementsHint }
+      : inReview && next !== null
+        ? { ...VERIFY_COPY.in_review, hint: next === "pledge" ? GO_LIVE.meanwhilePledge : GO_LIVE.meanwhileAgreements }
+        : VERIFY_COPY[guide.verify];
+  // Each opens a page that leads back here.
+  const doors = {
+    business: { href: to(`/verify-business?${FROM_GO_LIVE}`), label: VERIFY_COPY[guide.verify].action ?? GO_LIVE.seeSent },
+    agreements: { href: to(`/agreements?${FROM_GO_LIVE}`), label: VERIFY_ITEMS.agreements.action },
+    pledge: { href: to(`/verify-business?${FROM_GO_LIVE}#step-pledge`), label: VERIFY_ITEMS.pledge.action },
+  };
+  // The row the main button already serves carries no second button for it.
+  const door = (id: keyof typeof doors) => (id === next ? null : doors[id]);
   return (
     <StepScreen
       title={copy.title}
@@ -238,32 +260,39 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
             <ArrowRight aria-hidden className="h-4 w-4" />
           </>
         ) : (
-          copy.action ?? undefined
+          next !== null ? doors[next].label : undefined
         )
       }
-      onSubmit={() => (done ? onNext() : router.push(primaryHref))}
+      onSubmit={() => (done ? onNext() : next !== null ? router.push(doors[next].href) : undefined)}
     >
       <ul className="divide-y divide-line">
         <ItemRow
           label={VERIFY_ITEMS.business.label}
           done={kycDone}
           state={
-            kycDone ? VERIFY_ITEMS.business.done : guide.verify === "in_review" ? VERIFY_ITEMS.business.review : VERIFY_ITEMS.business.todo
+            kycDone
+              ? VERIFY_ITEMS.business.done
+              : inReview
+                ? VERIFY_ITEMS.business.review
+                : guide.verify === "needs_attention"
+                  ? VERIFY_ITEMS.business.refused
+                  : VERIFY_ITEMS.business.todo
           }
-          waiting={guide.verify === "in_review"}
-          action={guide.verify === "in_review" ? { href: to("/verify-business"), label: GO_LIVE.seeSent } : null}
+          tone={kycDone ? "ok" : guide.verify === "todo" ? "neutral" : "warn"}
+          action={inReview ? door("business") : null}
         />
         <ItemRow
           label={VERIFY_ITEMS.agreements.label}
           done={agreementsDone}
           state={agreementsDone ? VERIFY_ITEMS.agreements.done : VERIFY_ITEMS.agreements.todo}
-          action={agreementsDone ? null : { href: to("/agreements"), label: VERIFY_ITEMS.agreements.action }}
+          action={agreementsDone ? null : door("agreements")}
         />
         <ItemRow
           label={VERIFY_ITEMS.pledge.label}
           done={guide.pledge === "done"}
           state={guide.pledge === "done" ? VERIFY_ITEMS.pledge.done : VERIFY_ITEMS.pledge.todo}
-          action={guide.pledge === "done" ? null : { href: to("/verify-business#step-pledge"), label: VERIFY_ITEMS.pledge.action }}
+          why={guide.pledge === "done" ? undefined : VERIFY_ITEMS.pledge.why}
+          action={guide.pledge === "done" ? null : door("pledge")}
         />
       </ul>
     </StepScreen>
@@ -275,18 +304,20 @@ function ItemRow({
   label,
   done,
   state,
-  waiting = false,
+  tone = done ? "ok" : "neutral",
+  why,
   action,
 }: {
   label: string;
   done: boolean;
   state: string;
-  /** Somebody else's turn: we are checking it. */
-  waiting?: boolean;
+  tone?: "ok" | "warn" | "neutral";
+  /** What it is needed for, under its name. */
+  why?: string;
   action: { href: string; label: string } | null;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3.5 first:pt-0 last:pb-0">
+    <li className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
       <div className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden
@@ -296,13 +327,14 @@ function ItemRow({
         </span>
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">{label}</p>
-          <StatusPill tone={done ? "ok" : waiting ? "warn" : "neutral"} className="mt-1">
+          <StatusPill tone={tone} className="mt-1">
             {state}
           </StatusPill>
+          {why ? <p className="mt-0.5 text-meta text-ink-muted">{why}</p> : null}
         </div>
       </div>
       {action ? (
-        <Link href={action.href} className={SECONDARY_BUTTON_SM}>
+        <Link href={action.href} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
           {action.label}
         </Link>
       ) : null}
@@ -344,7 +376,7 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
   },
   being_got: {
     title: "We're getting your number",
-    hint: "Nothing to do. This page moves on by itself.",
+    hint: "Leave and come back any time. This page moves on by itself.",
     action: null,
     path: null,
   },
@@ -376,6 +408,7 @@ function NumberStep({
   const router = useRouter();
   const copy = NUMBER_COPY[guide.number];
   const done = guide.number === "done";
+  const locked = guide.number === "locked";
   return (
     <StepScreen
       title={copy.title}
@@ -384,21 +417,15 @@ function NumberStep({
       primary={
         done ? (
           <>
-            Put it live
+            Next
             <ArrowRight aria-hidden className="h-4 w-4" />
           </>
         ) : (
-          copy.action ?? undefined
+          (locked ? GO_LIVE.backToVerify : copy.action) ?? undefined
         )
       }
-      onSubmit={() => (done ? onNext() : copy.path !== null ? router.push(to(copy.path)) : undefined)}
-    >
-      {guide.number === "locked" ? (
-        <button type="button" className={PRIMARY_BUTTON} onClick={onBack}>
-          {GO_LIVE.backToVerify}
-        </button>
-      ) : null}
-    </StepScreen>
+      onSubmit={() => (done ? onNext() : locked ? onBack() : copy.path !== null ? router.push(to(copy.path)) : undefined)}
+    />
   );
 }
 
@@ -433,6 +460,14 @@ function SwitchOnStep({
   const onNumbers = new Set(
     lines.isSuccess ? lines.data.filter((line) => line.numbers.length > 0).map((line) => line.agent_id) : [],
   );
+  // Switched on, but every line it answers is still a draft: its line's row says so, and
+  // "Taking calls" under it would not be true.
+  const answered = lines.isSuccess ? lines.data.filter((line) => line.numbers.length > 0) : [];
+  const onlyWaiting = new Set(
+    answered
+      .map((line) => line.agent_id)
+      .filter((id) => !answered.some((line) => line.live && line.agent_id === id)),
+  );
   // An account with lines is answered only through them, so a number on none of them (bought to
   // call out from, or taken off its line) leaves nothing to switch on until it joins one.
   const numberOffLine = !live && lines.isSuccess && lines.data.length > 0 && onNumbers.size === 0;
@@ -440,7 +475,8 @@ function SwitchOnStep({
     ? []
     : lines.data.length === 0
       ? listed
-      : listed.filter((agent) => onNumbers.has(agent.id));
+      : listed.filter((agent) => onNumbers.has(agent.id) && !(agent.status === "live" && onlyWaiting.has(agent.id)));
+  const toSwitch = switches.filter((agent) => agent.status !== "live").length;
   return (
     <StepScreen
       title={live ? GO_LIVE.liveTitle : GO_LIVE.switchTitle}
@@ -453,37 +489,41 @@ function SwitchOnStep({
     >
       <WaitingLines lines={lines} />
       {numberOffLine ? (
-        <EmptyState
-          message={GO_LIVE.numberOffLine}
-          action={
-            <Link href={lineHref(lines.data.length === 1 ? lines.data[0].id : null)} className={PRIMARY_BUTTON}>
-              {GO_LIVE.putNumberOnLine}
-            </Link>
-          }
-        />
+        <NothingYet message={GO_LIVE.numberOffLine}>
+          <Link href={lineHref(lines.data.length === 1 ? lines.data[0].id : null)} className={PRIMARY_BUTTON}>
+            {GO_LIVE.putNumberOnLine}
+          </Link>
+        </NothingYet>
       ) : null}
-      {agents.isError ? <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} /> : null}
+      {agents.isError ? <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} /> : null}
       {agents.isPending ? <Skeleton rows={2} label="Getting your agents…" /> : null}
       {switches.length > 0 ? (
         <ul className="divide-y divide-line">
           {switches.map((agent) => (
-            <SwitchRow key={agent.id} agent={agent} agentHref={agentHref(agent.id)} />
+            <SwitchRow key={agent.id} agent={agent} agentHref={agentHref(agent.id)} only={toSwitch === 1} />
           ))}
         </ul>
       ) : agents.isSuccess && listed.length === 0 ? (
         // Every agent deleted, or none made yet: the step has nothing to switch on, so it
         // says so and points at the one thing that gives it something.
-        <EmptyState
-          message={GO_LIVE.noAgent}
-          action={
-            <Link href={newAgentHref} className={PRIMARY_BUTTON}>
-              {GO_LIVE.makeAgent}
-            </Link>
-          }
-        />
+        <NothingYet message={GO_LIVE.noAgent}>
+          <Link href={newAgentHref} className={PRIMARY_BUTTON}>
+            {GO_LIVE.makeAgent}
+          </Link>
+        </NothingYet>
       ) : null}
       {finish.error ? <ProblemNotice error={finish.error} /> : null}
     </StepScreen>
+  );
+}
+
+/** A step with nothing in it yet: what is missing and the one button that gives it, at the step's own edge. */
+function NothingYet({ message, children }: { message: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-body text-ink">{message}</p>
+      {children}
+    </div>
   );
 }
 
@@ -494,7 +534,7 @@ function SwitchOnStep({
  * rather than reading as "no line is waiting".
  */
 function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) {
-  if (lines.error) return <ProblemNotice error={lines.error} onRetry={() => void lines.refetch()} />;
+  if (lines.error) return <ProblemNotice what="Your lines did not load." error={lines.error} onRetry={() => void lines.refetch()} />;
   if (!lines.data) return <Skeleton rows={1} label="Getting your lines…" />;
   const waiting = lines.data.filter((line) => !line.live && line.numbers.length > 0);
   if (waiting.length === 0) return null;
@@ -515,7 +555,16 @@ function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) 
 }
 
 /** One agent and its own switch: the server's refusal is shown as it is worded. */
-function SwitchRow({ agent, agentHref }: { agent: Agent; agentHref: string }) {
+function SwitchRow({
+  agent,
+  agentHref,
+  only,
+}: {
+  agent: Agent;
+  agentHref: string;
+  /** The one agent left to switch on, so its button is the step's filled one. */
+  only: boolean;
+}) {
   const { session } = useClientRealm();
   const lifecycle = useAgentLifecycle(session, agent.id);
   const lifecycleFeedback = useActionFeedback(lifecycle, { errorDisplay: "inline" });
@@ -541,7 +590,7 @@ function SwitchRow({ agent, agentHref }: { agent: Agent; agentHref: string }) {
         </div>
         {isLive ? null : (
           <ActionButton
-            variant="primary"
+            variant={only ? "primary" : "secondary"}
             status={lifecycleFeedback.status}
             pendingLabel="Switching on…"
             successLabel="Switched on"

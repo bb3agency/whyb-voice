@@ -90,7 +90,7 @@ describe("the guide", () => {
     await screen.findByRole("heading", { name: "Verify your business" });
     const list = screen.getByRole("navigation", { name: "Steps" }).querySelector("ol");
     const classes = (list?.className ?? "").split(/\s+/);
-    expect(classes).toContain("lg:grid-cols-1");
+    expect(classes).toContain("page-lg:grid-cols-1");
     expect(classes).not.toContain("grid-cols-1");
   });
 
@@ -100,11 +100,52 @@ describe("the guide", () => {
       routes({ "/v1/go-live": guide({ verify: "done", agreements: "todo", pledge: "todo" }) }),
     );
     expect(await screen.findByRole("heading", { name: "Accept the agreements" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Read and accept" }).getAttribute("href")).toBe("/c/acme/agreements");
+    // The main button serves the agreements, so their row has no second one; the pledge has its own.
+    expect(screen.queryByRole("link", { name: "Read and accept" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read and accept" }));
+    expect(nav.pushed).toContain("/c/acme/agreements?from=go-live");
     expect(screen.getByRole("link", { name: "Accept the pledge" }).getAttribute("href")).toBe(
-      "/c/acme/verify-business#step-pledge",
+      "/c/acme/verify-business?from=go-live#step-pledge",
     );
     expect(screen.getByText("Needed before your agent calls out")).toBeTruthy();
+  });
+
+  it("gives the owner their own turn while we check the business", async () => {
+    await renderClientPage(page, routes({ "/v1/go-live": guide({ verify: "in_review", agreements: "todo" }) }));
+    expect(await screen.findByText("While we check, accept the agreements.")).toBeTruthy();
+    expect(screen.queryByText(/Nothing to do/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read and accept" }));
+    expect(nav.pushed).toContain("/c/acme/agreements?from=go-live");
+  });
+
+  it("stays, and says why, when Skip for now is refused", async () => {
+    await renderClientPage(
+      page,
+      routes({ "POST /v1/go-live/dismiss": problem(409, { title: "Not now", detail: "The guide could not be put away." }) }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
+    expect(await screen.findByText("The guide could not be put away.")).toBeTruthy();
+    expect(nav.pushed).toEqual([]);
+  });
+
+  it("offers staff neither a skip nor steps they cannot take", async () => {
+    await renderClientPage(page, routes({ "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["org:read"] } }));
+    expect(await screen.findByText(/Only an account owner/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Steps" })).toBeNull();
+  });
+
+  it("ends with every step ticked and nothing left to skip", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/go-live": guide({ current: "done", verify: "done", pledge: "done", number: "done", switch_on: "done" }),
+        "/v1/inbound-lines": { lines: [] },
+      }),
+    );
+    await screen.findByRole("heading", { name: "You're live" });
+    expect(screen.getByText("Every step done")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   });
 
   it.each([
@@ -154,7 +195,7 @@ describe("the guide", () => {
   it("opens the existing business check from the first step", async () => {
     await renderClientPage(page, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Verify my business" }));
-    await waitFor(() => expect(nav.pushed).toContain("/c/acme/verify-business"));
+    await waitFor(() => expect(nav.pushed).toContain("/c/acme/verify-business?from=go-live"));
   });
 
 

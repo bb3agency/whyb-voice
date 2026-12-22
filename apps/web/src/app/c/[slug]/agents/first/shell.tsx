@@ -46,7 +46,7 @@ export function StepScreen({
 }: {
   title: string;
   hint?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   /** The consequence as a verb: "Build my agent", never "Next". Omitted with no `aside`: no bar. */
   primary?: ReactNode;
   onSubmit?: () => void;
@@ -145,7 +145,7 @@ export function StepScreen({
  * The four steps of a guided flow ("Meet your agent", D-855; the go-live guide, D-859).
  *
  * Narrow, it is four short bars and one line naming where the owner is ("Step 3 of 4 · Hear
- * it"). Wide, every step is named: a column beside the content from `lg`, or one row above
+ * it"). Wide, every step is named: a column beside the content once the page splits, or one row above
  * it joined by lines. The row switches on the width IT is given (a container query), not on
  * the window's: it shares its line with the screen's title and the way out, so at a laptop
  * width the window is wide while the rail is not, and four names forced into too little room
@@ -160,6 +160,7 @@ export function StepRail({
 }: {
   /** Three or four steps: the narrow shape is one column per step. */
   steps: readonly { id: string; label: string }[];
+  /** The step the owner is on; the number of steps once every one is done. */
   current: number;
   onGo: (step: number) => void;
   /** Wide: a column beside the content, or one row above it joined by lines, which
@@ -171,7 +172,6 @@ export function StepRail({
 }) {
   const row = layout === "row";
   const look = row ? ROW : COLUMN;
-  const at = Math.min(current, steps.length - 1);
   return (
     <nav aria-label="Steps" className={look.nav}>
       <ol className={steps.length === 3 ? look.list3 : look.list4}>
@@ -182,7 +182,7 @@ export function StepRail({
             <>
               <span
                 aria-hidden
-                className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border text-[12px] font-semibold tabular-nums ${
+                className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border text-meta font-semibold tabular-nums ${
                   done
                     ? "border-brand-strong bg-brand-strong text-white"
                     : here
@@ -230,7 +230,14 @@ export function StepRail({
         })}
       </ol>
       <p className={`mt-2 text-meta text-ink-muted ${look.where}`}>
-        Step {at + 1} of {steps.length} · <span className="font-semibold text-ink">{steps[at]?.label}</span>
+        {current < steps.length ? (
+          <>
+            Step {current + 1} of {steps.length} ·{" "}
+            <span className="font-semibold text-ink">{steps[current].label}</span>
+          </>
+        ) : (
+          "Every step done"
+        )}
       </p>
     </nav>
   );
@@ -243,8 +250,8 @@ export function StepRail({
  */
 const ROW = {
   nav: "@container",
-  list3: "grid grid-cols-3 gap-1.5 @min-[44rem]:flex @min-[44rem]:items-center @min-[44rem]:gap-0",
-  list4: "grid grid-cols-4 gap-1.5 @min-[44rem]:flex @min-[44rem]:items-center @min-[44rem]:gap-0",
+  list3: "grid grid-cols-3 gap-1.5 @min-[44rem]:-mx-1 @min-[44rem]:flex @min-[44rem]:items-center @min-[44rem]:gap-0",
+  list4: "grid grid-cols-4 gap-1.5 @min-[44rem]:-mx-1 @min-[44rem]:flex @min-[44rem]:items-center @min-[44rem]:gap-0",
   item: "flex min-w-0 flex-col gap-1.5 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-0",
   joined: "@min-[44rem]:flex-1",
   line: "mx-3 hidden h-px min-w-6 flex-1 @min-[44rem]:block",
@@ -256,18 +263,18 @@ const ROW = {
 } as const;
 
 const COLUMN = {
-  nav: "lg:-mx-1",
-  // Three or four across on a narrow screen; one stacked column in the wide side column.
-  list3: "grid grid-cols-3 gap-1.5 lg:grid-cols-1 lg:gap-1",
-  list4: "grid grid-cols-4 gap-1.5 lg:grid-cols-1 lg:gap-1",
-  item: "flex min-w-0 flex-col gap-1.5 lg:block",
+  nav: "page-lg:-mx-1",
+  // Three or four across until the page splits; one stacked column in the side column.
+  list3: "grid grid-cols-3 gap-1.5 page-lg:grid-cols-1 page-lg:gap-1",
+  list4: "grid grid-cols-4 gap-1.5 page-lg:grid-cols-1 page-lg:gap-1",
+  item: "flex min-w-0 flex-col gap-1.5 page-lg:block",
   joined: "",
   line: "",
-  bar: "lg:hidden",
-  step: "hidden w-full items-center lg:flex",
-  label: "hidden lg:inline",
-  srLabel: "sr-only lg:hidden",
-  where: "lg:hidden",
+  bar: "page-lg:hidden",
+  step: "hidden w-full items-center page-lg:flex",
+  label: "hidden page-lg:inline",
+  srLabel: "sr-only page-lg:hidden",
+  where: "page-lg:hidden",
 } as const;
 
 /** The first run's cards are the console's one choice card. */
