@@ -16722,7 +16722,7 @@ export interface paths {
         put?: never;
         /**
          * Record a future rate card (step-up confirmed, audited, clients notified)
-         * @description Publishes a whole twelve-cell card — six pack rungs on each of the two voice qualities — to take effect on a date at least 30 days out. Requires `X-Confirm-Action: record_rate_card:<effective_from>`. Rates are exact decimal strings, never JSON numbers. The write is refused if the date is sooner than the notice period (a price CUT included), if any cell is below its voice's per-minute cost floor, if a bigger pack would buy a dearer minute, if a cell is missing or sent twice, or if a card is already scheduled at that instant. Nothing changes until the date: credit already bought keeps the rates it was bought at, because every purchase freezes its rates onto its own lot.
+         * @description Publishes one price for a Clear minute and one for a Studio minute, the same on every pack, to take effect on a date at least 30 days out. Requires `X-Confirm-Action: record_rate_card:<effective_from>`. Prices are exact decimal strings, never JSON numbers. The write is refused if the date is sooner than the notice period (a price CUT included), if a price is below its voice's per-minute cost floor, if Studio costs less than Clear, or if a card is already scheduled at that instant. Nothing changes until the date: credit already bought keeps the rates it was bought at, because every purchase freezes its rates onto its own lot.
          */
         post: operations["record_rate_card_v1_ops_rate_card_post"];
         delete?: never;
@@ -40483,24 +40483,6 @@ export interface components {
             effective_from: string;
         };
         /**
-         * RateCardCellIn
-         * @description One posted cell: a pack rung, a voice, and the ₹/min to sell that minute at.
-         *
-         *     **MONEY ARRIVES AS AN EXACT DECIMAL STRING** (hard rule 7, which does not stop at the
-         *     database). A JSON number is an IEEE double before Pydantic ever sees it, so `4.85`
-         *     reaches the process as 4.8499999999999996447 and a rate card would be published from a
-         *     value nobody typed. `mode="before"` is what makes that refusable — by the time the
-         *     field is coerced the damage is done and both spellings look identical.
-         */
-        RateCardCellIn: {
-            /** Inr Per Min */
-            inr_per_min: number | string;
-            /** Pack Id */
-            pack_id: string;
-            /** Voice Tier */
-            voice_tier: string;
-        };
-        /**
          * RateCardCellOut
          * @description One rung on one voice: what we sell it at, what it costs us, and the verdict.
          *
@@ -40556,18 +40538,19 @@ export interface components {
         };
         /**
          * RateCardIn
-         * @description A whole card and the date it starts. Twelve cells, exactly — no partial edits.
+         * @description The two prices of a minute and the date they start.
          *
-         *     **THE CARD IS POSTED WHOLE BECAUSE IT IS JUDGED WHOLE.** `credit_packs.card_refusals`
-         *     scores a rate against its voice's cost floor AND against the rung either side of it
-         *     (invariant 6: a bigger pack never buys a dearer minute), so a one-cell PATCH could only
-         *     ever be validated against eleven cells read back from somewhere else — which is a
-         *     read-then-write on money, and the shape BACKEND-PATTERNS §4 refuses. The console sends
-         *     what it is showing.
+         *     ONE CLEAR PRICE AND ONE STUDIO PRICE, never one per pack: every pack sells a minute at
+         *     the same price (D-1182), so a card where they differ cannot be written down here.
+         *
+         *     **MONEY ARRIVES AS AN EXACT DECIMAL STRING** (hard rule 7, which does not stop at the
+         *     database). A JSON number is an IEEE double before Pydantic ever sees it, so `4.85`
+         *     reaches the process as 4.8499999999999996447 and a price would be published from a value
+         *     nobody typed. `mode="before"` is what makes that refusable.
          */
         RateCardIn: {
-            /** Cells */
-            cells: components["schemas"]["RateCardCellIn"][];
+            /** Clear Inr Per Min */
+            clear_inr_per_min: number | string;
             /**
              * Effective From
              * Format: date-time
@@ -40575,6 +40558,8 @@ export interface components {
             effective_from: string;
             /** Reason */
             reason: string;
+            /** Studio Inr Per Min */
+            studio_inr_per_min: number | string;
         };
         /** RateCardOut */
         RateCardOut: {

@@ -804,16 +804,16 @@ carries its term (D-840, on since D-897, Terms 6.1 revision 19): credit bought f
 lasts 12 months from the day it is credited, the buy screen states the term and the date
 (`credit_lapses_on_if_bought_now` on the pack card), the billing page shows each purchase's
 lapse date, the owner is emailed 30 days before, and the hourly expiry job then lapses what is
-left. Credit bought before then, grants and operator overrides never lapse. Where the card
-discounts a bigger pack it does so as a falling rate, never as bonus credits (the D-728 card
-is flat); and it is two rates,
+left. Credit bought before then, grants and operator overrides never lapse. Every pack sells a
+minute at the same price (D-1182), and there are two prices,
 because the voice tier is chosen per agent (D-547,
 `docs/PLAN-CREDIT-LOTS-AND-VOICE-TIERS.md`). What carries the pair is the **lot** each
 purchase opens (DATA-MODEL §8 `credit_lots`).
 
 ### The card
 
-D-728 (founder, 11 Oct 2026): flat on every pack. `billing/credit_packs.PACK_CATALOGUE` is the
+D-728 (founder, 11 Oct 2026), and D-1182 (23 Dec 2026): one price on every pack, enforced.
+The ops console records one Clear price and one Studio price. `billing/credit_packs.PACK_CATALOGUE` is the
 single source; BRD §6.1 carries the decision and the cost behind it.
 
 | Pack | Amount | Clear ₹/min | Studio ₹/min |
@@ -825,11 +825,9 @@ single source; BRD §6.1 carries the decision and the cost behind it.
 | `pro` | ₹25,000 | 4.50 | 6.00 |
 | `max` | ₹50,000 | 4.50 | 6.00 |
 
-A **free amount** (any top-up ≥ `MIN_TOPUP_INR`) takes the rates of the largest pack whose
-price is ≤ the amount, so ₹3,400 is priced at the ₹2,000 pack's rates and ₹4,999 is not
-punished for being ₹1 short. Operator grants, trial credit and any legacy bonus row take
-the `starter` rates — a gift is spent at the standard price, or a ₹50,000 grant would be a
-cheaper minute than a ₹50,000 purchase.
+A **free amount** (any top-up ≥ `MIN_TOPUP_INR`), an operator grant, trial credit and any legacy
+bonus row take the same two prices. An operator override can still give one client's credit
+prices of its own.
 
 ### Buying
 

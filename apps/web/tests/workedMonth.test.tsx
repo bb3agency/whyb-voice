@@ -55,10 +55,10 @@ describe("the worked month", () => {
   it("never says 'nothing added' while the number price is unknown", () => {
     const month = RATE_CARD.worked_month;
     const lines = workedMonthLines(month, month.voices[0], LABELS);
-    expect(lines.headline).toBe("A month of 3,000 minutes on Studio: ₹17,400 of talk time");
+    expect(lines.headline).toBe("A month of 3,000 minutes on Studio: ₹18,000 of talk time");
     expect(lines.headline).not.toMatch(/nothing added/);
     expect(lines.breakdown).toBe(
-      "That is ₹5.80 a minute. Your phone number's monthly fee is added to it, and shown before you buy the number.",
+      "That is ₹6.00 a minute. Your phone number's monthly fee is added to it, and shown before you buy the number.",
     );
   });
 

@@ -1306,8 +1306,8 @@ describe("the ROI calculator", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "Calls a day" }), {
       target: { value: "100" },
     });
-    // 100 × 26 × 2 × ₹7.00 = ₹36,400.00.
-    expect(calc(container).textContent).toContain("₹36,400");
+    // 100 × 26 × 2 × ₹6.00 = ₹31,200.00.
+    expect(calc(container).textContent).toContain("₹31,200");
   });
 
   it("exposes an assumptions disclosure, closed by default and labelled illustrative", async () => {
@@ -1427,19 +1427,21 @@ describe("the ROI calculator", () => {
     // Four salespeople on the whole list at ₹1,28,000 …
     expect(text).toMatch(/hire\s*4\s*salespeople/);
     expect(text).toContain("₹1,28,000");
-    // … versus ₹72,800 of first calls (5,200 × 2 min × ₹7.00, the STUDIO list rate) plus
-    // two salespeople at ₹64,000 = ₹1,36,800.
-    //
-    // At the Studio rate the two-stage funnel costs ₹8,800 MORE than the team on the whole
-    // list, and the page says so in those words rather than hiding it — the property the
-    // next assertion pins. A calculator that cannot lose is a brochure.
-    expect(text).toContain("₹72,800");
+    // … versus ₹62,400 of first calls (5,200 × 2 min × ₹6.00, the STUDIO price) plus two
+    // salespeople at ₹64,000 = ₹1,26,400.
+    expect(text).toContain("₹62,400");
     expect(text).toContain("₹64,000");
-    expect(text).toContain("₹1,36,800");
-    expect(text).toMatch(/₹8,800\s*more a month, not less/);
+    expect(text).toContain("₹1,26,400");
+    expect(text).toMatch(/come out close \(about ₹1,600/);
     // The capacity line — the actual argument, and pure arithmetic off the buyer's inputs.
     expect(text).toMatch(/3,640[^]*never reach a person/);
     expect(text).toMatch(/364[^]*hours a month/);
+    // With 3-minute first calls the two-stage funnel costs MORE (₹93,600 + ₹64,000), and the
+    // page says so rather than hiding it. A calculator that cannot lose is a brochure.
+    fireEvent.change(screen.getByRole("spinbutton", { name: "WHYB Voice's first call" }), {
+      target: { value: "3" },
+    });
+    expect(calc(container).textContent).toMatch(/₹29,600\s*more a month, not less/);
   });
 
   it("says so plainly when the two-stage funnel costs MORE", async () => {

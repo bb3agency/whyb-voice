@@ -98,35 +98,27 @@ def _later(days: int = CARD_NOTICE_DAYS + 1) -> datetime:
     return datetime.now(UTC) + timedelta(days=days)
 
 
-def _cells(overrides: dict[tuple[str, str], str] | None = None) -> list[dict[str, str]]:
-    """The whole card as the console posts it: twelve cells, money as exact strings."""
-    moved = overrides or {}
-    return [
-        {
-            "pack_id": pack.pack_id,
-            "voice_tier": voice,
-            "inr_per_min": moved.get((pack.pack_id, voice), str(pack.inr_per_min(voice))),
-        }
-        for pack in PACK_CATALOGUE
-        for voice in VOICE_TIERS
-    ]
-
-
-def _rise(paise: str = "0.50") -> dict[tuple[str, str], str]:
-    """The whole card, up by one amount. A rise rather than a cut so the card still clears
-    every cost floor and the only thing under test is the scheduling."""
+def _prices(moved_by: str = "0") -> dict[str, str]:
+    """One price per voice, moved from the catalogue's by an amount, as exact strings."""
+    base = PACK_CATALOGUE[0]
     return {
-        (pack.pack_id, voice): str(pack.inr_per_min(voice) + Decimal(paise))
-        for pack in PACK_CATALOGUE
+        f"{voice}_inr_per_min": str(base.inr_per_min(voice) + Decimal(moved_by))
         for voice in VOICE_TIERS
     }
 
 
-def _body(at: datetime, overrides: dict[tuple[str, str], str] | None = None) -> dict[str, Any]:
+def _rise(rupees: str = "0.50") -> dict[str, str]:
+    """Both prices up by one amount. A rise rather than a cut so the card still clears every
+    cost floor and the only thing under test is the scheduling."""
+    return _prices(rupees)
+
+
+def _body(at: datetime, prices: dict[str, str] | None = None) -> dict[str, Any]:
     return {
         "effective_from": at.isoformat(),
         "reason": "annual list price review",
-        "cells": _cells(overrides),
+        **_prices(),
+        **(prices or {}),
     }
 
 
@@ -139,10 +131,10 @@ def _headers(token: str, at: datetime | None, *, confirm: str | None = None) -> 
     return headers
 
 
-async def _post(at: datetime, overrides: dict[tuple[str, str], str] | None = None) -> Any:
+async def _post(at: datetime, prices: dict[str, str] | None = None) -> Any:
     token = await _make_admin()
     async with _client() as http:
-        return await http.post(PATH, json=_body(at, overrides), headers=_headers(token, at))
+        return await http.post(PATH, json=_body(at, prices), headers=_headers(token, at))
 
 
 async def _card_row_count() -> int:
@@ -196,14 +188,8 @@ async def test_a_card_starting_sooner_than_the_notice_period_is_refused_and_writ
 async def test_a_price_cut_gets_the_same_thirty_days_as_a_rise() -> None:
     """THE FOUNDER'S DECISION, PINNED. The obvious exception — "a cut helps everyone, let it
     land immediately" — is refused, because a rule with an exception is a rule an operator
-    has to adjudicate, and a twelve-cell card makes "is this a cut for everybody?" a
-    question nobody can answer at the console."""
-    cut = {
-        (pack.pack_id, voice): str(pack.inr_per_min(voice) - Decimal("0.10"))
-        for pack in PACK_CATALOGUE
-        for voice in VOICE_TIERS
-    }
-    response = await _post(_later(days=CARD_NOTICE_DAYS - 1), cut)
+    has to adjudicate."""
+    response = await _post(_later(days=CARD_NOTICE_DAYS - 1), _prices("-0.10"))
     assert response.status_code == 422, response.text
     assert _code(response) == "rate_card_too_soon"
 
@@ -302,7 +288,7 @@ async def test_recording_a_card_promises_one_notice_per_date() -> None:
 
 async def test_a_card_is_audited_with_the_operators_address() -> None:
     """§9's row, and `check_audit_ip`'s third property: a human actor reached us over a
-    connection we can name. The card's twelve rates are in the summary that goes into the
+    connection we can name. The card's two prices are in the summary that goes into the
     hash chain and the log stream; what is queryable is the row itself."""
     at = _later()
     assert (await _post(at, _rise())).status_code == 201
@@ -325,57 +311,39 @@ async def test_a_card_is_audited_with_the_operators_address() -> None:
 # ── the refusals ─────────────────────────────────────────────────────────────────────
 
 
-async def test_a_cell_below_its_voices_cost_floor_is_refused() -> None:
-    below = {("starter", "clear"): "3.0000"}
-    response = await _post(_later(), below)
+async def test_a_price_below_its_voices_cost_floor_is_refused_in_one_sentence() -> None:
+    response = await _post(_later(), {"clear_inr_per_min": "3.0000"})
     assert response.status_code == 409, response.text
     assert _code(response) == "rate_card_below_floor"
-    assert "starter" in response.json()["detail"]
+    assert response.json()["detail"].count("a clear minute at") == 1
 
 
-async def test_a_column_that_is_not_monotone_is_refused() -> None:
-    """A bigger pack that buys a dearer minute is arbitrageable by buying the smaller one
-    twice — invariant 6, reused from `card_refusals` rather than re-derived here."""
-    dearest = max(PACK_CATALOGUE, key=lambda pack: pack.amount_inr)
-    response = await _post(_later(), {(dearest.pack_id, "clear"): "9.0000"})
+async def test_studio_cheaper_than_clear_is_refused() -> None:
+    response = await _post(_later(), {"clear_inr_per_min": "9.0000"})
     assert response.status_code == 409, response.text
     assert "invariant 6" in response.json()["detail"]
 
 
-async def test_a_missing_cell_is_refused_rather_than_defaulted() -> None:
-    """A missing cell would fall back to the catalogue rate through `card_with_rates` and
-    publish a price nobody typed, which is the silent version of the whole defect."""
+async def test_a_price_per_pack_cannot_be_sent() -> None:
+    """D-1182: the request has one price for each voice and no place for a second."""
     token = await _make_admin()
     at = _later()
-    body = _body(at)
-    dropped = body["cells"].pop()
+    body = _body(at) | {
+        "cells": [{"pack_id": "max", "voice_tier": "studio", "inr_per_min": "5.5000"}]
+    }
     async with _client() as http:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text
-    assert _code(response) == "rate_card_malformed"
-    assert f"{dropped['pack_id']}/{dropped['voice_tier']}" in response.json()["detail"]
 
 
-async def test_a_duplicated_cell_is_refused_because_there_is_no_way_to_choose() -> None:
+async def test_a_missing_price_is_refused_rather_than_defaulted() -> None:
     token = await _make_admin()
     at = _later()
     body = _body(at)
-    body["cells"].append(dict(body["cells"][0], inr_per_min="7.0000"))
+    del body["studio_inr_per_min"]
     async with _client() as http:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text
-    assert "twice" in response.json()["detail"]
-
-
-async def test_a_cell_this_card_does_not_have_is_refused_by_name() -> None:
-    token = await _make_admin()
-    at = _later()
-    body = _body(at)
-    body["cells"][0] = {"pack_id": "enterprise", "voice_tier": "clear", "inr_per_min": "5.0000"}
-    async with _client() as http:
-        response = await http.post(PATH, json=body, headers=_headers(token, at))
-    assert response.status_code == 422, response.text
-    assert "enterprise" in response.json()["detail"]
 
 
 async def test_money_sent_as_a_json_number_is_refused() -> None:
@@ -384,7 +352,7 @@ async def test_money_sent_as_a_json_number_is_refused() -> None:
     token = await _make_admin()
     at = _later()
     body = _body(at)
-    body["cells"][0]["inr_per_min"] = 4.85
+    body["clear_inr_per_min"] = 4.85
     async with _client() as http:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text
@@ -395,7 +363,7 @@ async def test_money_finer_than_the_column_is_refused_rather_than_rounded() -> N
     token = await _make_admin()
     at = _later()
     body = _body(at)
-    body["cells"][0]["inr_per_min"] = "5.000001"
+    body["clear_inr_per_min"] = "5.000001"
     async with _client() as http:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text
@@ -405,7 +373,7 @@ async def test_money_that_is_not_a_number_at_all_is_refused() -> None:
     token = await _make_admin()
     at = _later()
     body = _body(at)
-    body["cells"][0]["inr_per_min"] = "five rupees"
+    body["clear_inr_per_min"] = "five rupees"
     async with _client() as http:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text
@@ -415,7 +383,7 @@ async def test_a_non_positive_rate_is_refused() -> None:
     token = await _make_admin()
     at = _later()
     body = _body(at)
-    body["cells"][0]["inr_per_min"] = "0"
+    body["clear_inr_per_min"] = "0"
     async with _client() as http:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text

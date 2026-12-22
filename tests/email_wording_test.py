@@ -137,7 +137,10 @@ EMAILS: Final[dict[str, tuple[Email, str | None]]] = {
     ),
     "rates": (
         rate_card_notice.compose(
-            starts_on="1 December 2026", rungs=(), business=BUSINESS, slug="acme"
+            starts_on="1 December 2026",
+            prices=(("Clear", Decimal("4.50")), ("Studio", Decimal("6.00"))),
+            business=BUSINESS,
+            slug="acme",
         ),
         "/c/acme/credits",
     ),

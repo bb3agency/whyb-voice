@@ -242,7 +242,8 @@ rather than copied. `Settings.self_serve_inr_per_min` moves with the Clear entry
 replaced the 14 Sep 2026 one (D-601: Clear ₹4.00 flat, Studio ₹7.00 at the ₹2,000 pack falling
 in ₹0.30 steps to ₹5.50 at the ₹50,000 pack). Studio may come down towards ₹5.00 only once
 Studio volume fills a Cartesia plan, and then through the ops console's scheduled card with its
-30-day notice (D-728). A cell below cost is refused by the ops console (`card_refusals`); a
+30-day notice (D-728), on every pack at once: a card where two packs differ is refused
+(D-1182, founder, 23 Dec 2026). A price below cost is refused by the ops console (`card_refusals`); a
 cell under the 20% gross-margin target is warned, not refused, and the fix for a thin cell is a
 founder decision, never a nudged rate.
 

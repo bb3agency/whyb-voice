@@ -116,7 +116,7 @@ def test_the_guard_has_teeth_on_a_below_cost_rate() -> None:
     below_cost = _pack("greedy", "50000", str(half_floor), "6.00")
     verdict = pack_rate_margin(below_cost, voice="clear")
     assert verdict.below_cost is True
-    assert [f for f in card_refusals((below_cost,)) if "below cost" in f]
+    assert [f for f in card_refusals((below_cost,)) if "is below its" in f]
 
     # DERIVED for the same reason as the rate above: a literal ₹4.50 was thin against a
     # ₹4.1211 floor and earns 26% against ₹3.3111. Ten paisa over the floor is thin at any
@@ -148,15 +148,15 @@ def test_invariant_6_cartesia_is_never_cheaper_than_sarvam() -> None:
     assert [f for f in card_refusals((inverted,)) if "invariant 6" in f]
 
 
-def test_invariant_6_a_bigger_pack_never_buys_a_dearer_minute() -> None:
-    """Plan §2.3.6, second half — checked on BOTH columns, because a card can be monotone
-    on one and not the other and the reader would see a sensible-looking table."""
+def test_every_pack_sells_a_minute_at_the_same_price() -> None:
+    """D-1182 (founder, 23 Dec 2026): the price does not depend on the pack. A cheaper minute
+    on a bigger pack is refused as firmly as a dearer one, on each voice."""
     for voice in VOICE_TIERS:
-        rates = [pack.inr_per_min(voice) for pack in PACK_CATALOGUE]
-        assert rates == sorted(rates, reverse=True), f"the {voice} column must not rise"
-    climbing = (_pack("small", "2000", "5.00", "8.00"), _pack("big", "50000", "5.50", "8.50"))
-    failures = card_refusals(climbing)
-    assert len([f for f in failures if "dearer minute" in f]) == 2, failures
+        assert len({pack.inr_per_min(voice) for pack in PACK_CATALOGUE}) == 1, voice
+    small = _pack("small", "2000", "5.00", "8.00")
+    for clear, studio, broken in (("4.90", "8.00", 1), ("5.10", "8.10", 2), ("5.00", "8.00", 0)):
+        failures = card_refusals((small, _pack("big", "50000", clear, studio)))
+        assert len([f for f in failures if "one price" in f]) == broken, failures
 
 
 def test_the_founder_approved_card_is_pinned() -> None:

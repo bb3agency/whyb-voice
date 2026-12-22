@@ -1387,9 +1387,9 @@ credit_lots(id, tenant_id, source ENUM-as-CHECK[topup,grant,bonus_legacy,migrati
 --   and never expire. `workers/credit_expiry.expire_credit_lots` (hourly at :11) lapses what
 --   is left by one negative `adjustment` row (`meta.kind = credit_expiry`) and closes the lot,
 --   and promises one `notify_credit_lapsing` email per lot 30 days before.
---   What a bigger pack buys is no longer BONUS
---   CREDITS on the balance — it is a CHEAPER MINUTE, and a minute has two prices because the
---   voice tier is chosen per agent (`clear` | `studio`). A price that varies by purchase
+--   A minute has two prices because the
+--   voice tier is chosen per agent (`clear` | `studio`), the same on every pack (D-1182), and
+--   a price change must not reach credit already bought. A price that varies by purchase
 --   cannot live on the tenant and cannot live on the ledger row that spends it: it belongs to
 --   the credits themselves. A lot IS that grouping — the credits one purchase (or grant, or
 --   the migration, or an operator override) created, carrying the two per-minute rates FROZEN

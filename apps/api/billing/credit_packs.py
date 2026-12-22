@@ -1,25 +1,21 @@
-"""Prepaid CREDIT PACKS, each carrying TWO per-minute rates (D-547, 7 Sep 2026).
+"""Prepaid CREDIT PACKS, all selling a minute at the same two rates (D-547, D-1182).
 
 A credit pack is a PRICING SHAPE on top of the wallet (`credit_ledger`): the client pays a
-fixed amount and gets that many credits (**1 credit = ₹1**, always, `CREDIT_INR`). What a
-bigger pack buys is not more credits — it is a **CHEAPER MINUTE**.
+fixed amount and gets that many credits (**1 credit = ₹1**, always, `CREDIT_INR`). Packs
+differ in amount only: **a minute costs the same whichever pack bought it** (founder, 23 Dec
+2026, D-1182), one price on Clear and one on Studio, and `card_refusals` refuses a card where
+two packs differ.
 
-⚠ **THIS MODULE USED TO SAY "the list rate never changes; the bonus is the only thing that
-moves the effective per-minute price down", AND THAT IS NO LONGER TRUE OF ANY PACK.** Until
-this change a pack granted `paid x bonus_pct` BONUS credits at a single list rate, and the
-effective rate was `list_rate / (1 + bonus)` — a discount expressed as extra rupees in the
-wallet. The founder replaced it with a falling rate (§2.2 of
-`docs/PLAN-CREDIT-LOTS-AND-VOICE-TIERS.md`) for two reasons that the bonus shape could not
-serve: a rate can differ PER VOICE (a Cartesia minute costs us more than a Sarvam one, so
-it must cost the client more), and a rate can be FROZEN ON A PURCHASE (Phase B's lot),
-which bonus credits sitting in one undifferentiated balance never could.
+The rates still sit on each pack rather than on the card as a whole, because the lot a
+purchase opens freezes its own copy of them: a later price change never reprices credit
+already bought (`billing/lots.py`).
 
 THE MODEL, in one paragraph
 ---------------------------
 Every pack carries `clear_inr_per_min` and `studio_inr_per_min`. Which one prices a call
 is a property of the AGENT that took it — its voice tier, derived from the voice's provider
 (`rates.VoiceTier`, plan §2.3.7) — never of the wallet. So the same 15,000 credits buy
-3,750 minutes on a Clear agent and 2,459 on a Studio one, and the wallet screen quotes
+3,333 minutes on a Clear agent and 2,500 on a Studio one, and the wallet screen quotes
 both (plan Q7). `bonus_pct` is zero on every pack and is retained ONLY as the deprecated
 field named in §10; nothing sets it and nothing new may read it.
 
@@ -52,18 +48,14 @@ a screen and a test cannot disagree about what "thin" means:
   ⚠ **DO NOT "FIX" A THIN CELL BY MOVING A RATE** — that is a pricing decision, not a test
   failure.
 
-Invariant 6 (plan §2.3) is checked here too: on every pack `cartesia >= sarvam`, and
-neither column RISES as `amount_inr` rises. ⚠ It is "never rises", not "always falls": the
-Clear and Studio columns are FLAT across all six rungs since 11 Oct 2026, and a guard written
-as strict descent would refuse the card that is on sale. A card that inverts either is
-refused.
+Two more refusals: Studio may not cost less than Clear (invariant 6, plan §2.3), and every
+pack must sell a minute at one price (D-1182).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from itertools import pairwise
 from typing import Final
 
 from apps.api.billing.rates import (
@@ -182,11 +174,28 @@ class CreditPack:
         return self.paid_credits + self.bonus_credits
 
 
+def one_price_card(
+    amounts: tuple[tuple[str, Decimal], ...], *, clear: Decimal, studio: Decimal
+) -> tuple[CreditPack, ...]:
+    """The packs of these amounts, every one selling a minute at the same two prices."""
+    largest = max(amount for _, amount in amounts)
+    return tuple(
+        CreditPack(
+            pack_id=pack_id,
+            amount_inr=amount,
+            clear_inr_per_min=clear,
+            studio_inr_per_min=studio,
+            best_value=amount == largest,
+        )
+        for pack_id, amount in amounts
+    )
+
+
 #: THE RATE CARD (D-728, founder 11 Oct 2026, replacing the 14 Sep card of Clear ₹4.00 and
-#: Studio ₹7.00 → ₹5.50). Six rungs from ₹2,000 to ₹50,000, every one at **Clear ₹4.50** and
-#: **Studio ₹6.00** a minute.
+#: Studio ₹7.00 → ₹5.50). Six packs from ₹2,000 to ₹50,000, every one at **Clear ₹4.50** and
+#: **Studio ₹6.00** a minute, and no pack may ever be sold at another price (D-1182).
 #:
-#: * **Both columns are flat.** Clear has no monthly allotment to amortise, so a falling
+#: * **Why Studio does not fall yet.** Clear has no monthly allotment to amortise, so a falling
 #:   Clear rate would be a discount against a cost that never falls. Studio's Cartesia leg
 #:   IS a monthly plan whose per-minute cost falls with volume, but with no paying client
 #:   yet the volume is unknown; the founder's rule is that Studio may come down towards
@@ -200,46 +209,18 @@ class CreditPack:
 #: model until D-547 (`effective = list / (1 + bonus)`); the rates below ARE the margin
 #: model now, and `card_refusals` scores them directly against `rates.cost_floor_inr_per_min`
 #: for each voice rather than against a derived effective rate.
-PACK_CATALOGUE: Final[tuple[CreditPack, ...]] = (
-    CreditPack(
-        pack_id="starter",
-        amount_inr=Decimal("2000"),
-        clear_inr_per_min=Decimal("4.50"),
-        studio_inr_per_min=Decimal("6.00"),
+PACK_CATALOGUE: Final[tuple[CreditPack, ...]] = one_price_card(
+    (
+        ("starter", Decimal("2000")),
+        ("growth", Decimal("5000")),
+        ("scale", Decimal("10000")),
+        ("plus", Decimal("15000")),
+        ("pro", Decimal("25000")),
+        ("max", Decimal("50000")),
     ),
-    CreditPack(
-        pack_id="growth",
-        amount_inr=Decimal("5000"),
-        clear_inr_per_min=Decimal("4.50"),
-        studio_inr_per_min=Decimal("6.00"),
-    ),
-    CreditPack(
-        pack_id="scale",
-        amount_inr=Decimal("10000"),
-        clear_inr_per_min=Decimal("4.50"),
-        studio_inr_per_min=Decimal("6.00"),
-    ),
-    CreditPack(
-        pack_id="plus",
-        amount_inr=Decimal("15000"),
-        clear_inr_per_min=Decimal("4.50"),
-        studio_inr_per_min=Decimal("6.00"),
-    ),
-    CreditPack(
-        pack_id="pro",
-        amount_inr=Decimal("25000"),
-        clear_inr_per_min=Decimal("4.50"),
-        studio_inr_per_min=Decimal("6.00"),
-    ),
-    CreditPack(
-        pack_id="max",
-        amount_inr=Decimal("50000"),
-        clear_inr_per_min=Decimal("4.50"),
-        studio_inr_per_min=Decimal("6.00"),
-        best_value=True,
-    ),
+    clear=Decimal("4.50"),
+    studio=Decimal("6.00"),
 )
-
 _BY_ID: Final[dict[str, CreditPack]] = {pack.pack_id: pack for pack in PACK_CATALOGUE}
 
 
@@ -359,24 +340,25 @@ def card_refusals(
 ) -> list[str]:
     """Why this card may not be sold — empty when it may. Each string names one break.
 
-    TWO KINDS, and both are refusals rather than warnings because both mean the card is
-    wrong rather than thin:
+    THREE KINDS, refusals rather than warnings because each means the card is wrong rather
+    than thin:
 
     1. **A rate below its voice's cost floor.** Selling a minute for less than it costs us
        is not a pricing decision, it is a leak; `MIN_GROSS_MARGIN` is a target and being
        under it is reported by `card_margins`, not refused (see the module docstring).
-    2. **Invariant 6 (plan §2.3.6)** — `cartesia >= sarvam` on every pack, and neither
-       column rising as `amount_inr` rises. A card where a bigger pack buys a dearer minute
-       is a card a client can arbitrage by buying the smaller one twice.
+    2. **Studio cheaper than Clear** (invariant 6, plan §2.3.6): the dearer voice sold at
+       the lower price.
+    3. **Two packs selling a minute at different prices** (D-1182).
     """
-    failures = [
-        f"pack {pack_id!r} sells a {voice} minute at ₹{verdict.rate} against a "
-        f"₹{verdict.cost} cost floor — below cost"
-        for pack_id, voice, verdict in card_margins(
+    # One sentence per price: packs sharing a price share its verdict.
+    below = {
+        f"a {voice} minute at ₹{verdict.rate} is below its ₹{verdict.cost} cost floor"
+        for _, voice, verdict in card_margins(
             card, engine=engine, own_model_prompt_tokens=own_model_prompt_tokens, inputs=inputs
         )
         if verdict.below_cost
-    ]
+    }
+    failures = sorted(below)
     failures += [
         # NAMED FOR THE RUNGS, not for the vendors serving them — this sentence read
         # "prices Cartesia ... and Sarvam" until 19 Sep 2026, and by then Sarvam did not
@@ -389,16 +371,13 @@ def card_refusals(
         for pack in card
         if pack.studio_inr_per_min < pack.clear_inr_per_min
     ]
-    ordered = sorted(card, key=lambda pack: pack.amount_inr)
-    failures += [
-        f"pack {bigger.pack_id!r} (₹{bigger.amount_inr}) sells a {voice} minute at "
-        f"₹{bigger.inr_per_min(voice)}, dearer than {smaller.pack_id!r} "
-        f"(₹{smaller.amount_inr}) at ₹{smaller.inr_per_min(voice)}: a bigger pack never "
-        "buys a dearer minute (invariant 6)"
-        for smaller, bigger in pairwise(ordered)
-        for voice in VOICE_TIERS
-        if bigger.inr_per_min(voice) > smaller.inr_per_min(voice)
-    ]
+    for voice in VOICE_TIERS:
+        prices = sorted({pack.inr_per_min(voice) for pack in card})
+        if len(prices) > 1:
+            failures.append(
+                f"a {voice} minute costs {' and '.join(f'₹{price}' for price in prices)} on "
+                "different packs: every pack sells a minute at one price"
+            )
     return failures
 
 
@@ -414,6 +393,7 @@ __all__ = [
     "card_margins",
     "card_refusals",
     "deployment_engine",
+    "one_price_card",
     "pack_by_id",
     "pack_paid_for",
     "pack_rate_margin",

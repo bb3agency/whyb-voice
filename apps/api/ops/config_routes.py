@@ -69,6 +69,7 @@ from apps.api.billing.credit_packs import (
     card_margins,
     card_refusals,
     deployment_engine,
+    one_price_card,
 )
 from apps.api.billing.display import fixed_point
 from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
@@ -100,7 +101,6 @@ from apps.api.billing.rates import (
     ROUNDING,
     TTS_ASSUMED_CHARS_PER_CALL_MINUTE,
     VALUE_VOICE_TIER,
-    VOICE_TIERS,
     CartesiaPlan,
     ClearCostFloor,
     FloorInputs,
@@ -1054,13 +1054,12 @@ def _refuse_bad_card(
             title="The rate card cannot be published",
             detail=(
                 "WHYB Voice refused to record this rate card because it would sell minutes "
-                "below what they cost, or would let a bigger pack buy a dearer minute: "
+                "below what they cost, or at different prices on different packs: "
                 + "; ".join(refusals)
             ),
             remediation=(
-                "Raise the rates named above, or lower the ones they are compared against, "
-                "and record the card again. The per-minute cost floor for each voice is on "
-                "the rate-card read."
+                "Set one price for each voice, above its cost floor, and record the card "
+                "again. The per-minute cost floor for each voice is on the rate-card read."
             ),
         )
 
@@ -1959,23 +1958,29 @@ def _cartesia_plan_out(plan: CartesiaPlan, *, studio: _StudioMonth) -> CartesiaP
 # purchase made AFTER it takes effect. Nothing on this route can reach money already paid.
 
 
-class RateCardCellIn(BaseModel):
-    """One posted cell: a pack rung, a voice, and the ₹/min to sell that minute at.
+class RateCardIn(BaseModel):
+    """The two prices of a minute and the date they start.
+
+    ONE CLEAR PRICE AND ONE STUDIO PRICE, never one per pack: every pack sells a minute at
+    the same price (D-1182), so a card where they differ cannot be written down here.
 
     **MONEY ARRIVES AS AN EXACT DECIMAL STRING** (hard rule 7, which does not stop at the
     database). A JSON number is an IEEE double before Pydantic ever sees it, so `4.85`
-    reaches the process as 4.8499999999999996447 and a rate card would be published from a
-    value nobody typed. `mode="before"` is what makes that refusable — by the time the
-    field is coerced the damage is done and both spellings look identical.
+    reaches the process as 4.8499999999999996447 and a price would be published from a value
+    nobody typed. `mode="before"` is what makes that refusable.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    pack_id: str = Field(min_length=1, max_length=64)
-    voice_tier: str = Field(min_length=1, max_length=32)
-    inr_per_min: Decimal
+    #: When the card starts. Timezone-aware, and at least `CARD_NOTICE_DAYS` ahead.
+    effective_from: Annotated[datetime, HAS_UTC_INSTANT]
+    #: The operator's ground, required for `ConfigSetIn.reason`'s reason: it lands in the
+    #: rate row's `source_note` (the live answer) AND in `audit_log` (the history).
+    reason: str = Field(min_length=3, max_length=500)
+    clear_inr_per_min: Decimal
+    studio_inr_per_min: Decimal
 
-    @field_validator("inr_per_min", mode="before")
+    @field_validator("clear_inr_per_min", "studio_inr_per_min", mode="before")
     @classmethod
     def _exact_decimal_string(cls, value: object) -> Decimal:
         if not isinstance(value, str):
@@ -1995,27 +2000,6 @@ class RateCardCellIn(BaseModel):
                 "database would round it silently, so it is refused here instead"
             )
         return amount
-
-
-class RateCardIn(BaseModel):
-    """A whole card and the date it starts. Twelve cells, exactly — no partial edits.
-
-    **THE CARD IS POSTED WHOLE BECAUSE IT IS JUDGED WHOLE.** `credit_packs.card_refusals`
-    scores a rate against its voice's cost floor AND against the rung either side of it
-    (invariant 6: a bigger pack never buys a dearer minute), so a one-cell PATCH could only
-    ever be validated against eleven cells read back from somewhere else — which is a
-    read-then-write on money, and the shape BACKEND-PATTERNS §4 refuses. The console sends
-    what it is showing.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    #: When the card starts. Timezone-aware, and at least `CARD_NOTICE_DAYS` ahead.
-    effective_from: Annotated[datetime, HAS_UTC_INSTANT]
-    #: The operator's ground, required for `ConfigSetIn.reason`'s reason: it lands in the
-    #: rate row's `source_note` (the live answer) AND in `audit_log` (the history).
-    reason: str = Field(min_length=3, max_length=500)
-    cells: list[RateCardCellIn] = Field(min_length=1, max_length=64)
 
     @field_validator("effective_from")
     @classmethod
@@ -2078,61 +2062,6 @@ class RateCardCancelOut(BaseModel):
     cancelled: bool
 
 
-def _posted_card(cells: list[RateCardCellIn]) -> tuple[CreditPack, ...]:
-    """Twelve posted cells as a priced pack ladder, or a 422 naming exactly what is wrong.
-
-    FOUR WAYS A CARD CAN BE MALFORMED and each gets its own sentence, because "invalid
-    card" is the error message an operator cannot act on: an unknown rung, an unknown
-    voice, the same cell twice, and a cell that is simply missing. The last one is the one
-    a console loses to a rendering bug and the one a silent default would hide — a missing
-    cell would fall back to the catalogue rate through `card_with_rates` and publish a
-    price nobody typed.
-    """
-    wanted = {(pack.pack_id, voice) for pack in PACK_CATALOGUE for voice in VOICE_TIERS}
-    seen: dict[tuple[str, VoiceTier], Decimal] = {}
-    problems: list[str] = []
-    for cell in cells:
-        key = (cell.pack_id, cell.voice_tier)
-        if key not in wanted:
-            problems.append(
-                f"{cell.pack_id!r}/{cell.voice_tier!r} is not a cell on this card — the "
-                f"rungs are {', '.join(sorted(pack.pack_id for pack in PACK_CATALOGUE))} "
-                f"and the voices are {', '.join(VOICE_TIERS)}"
-            )
-            continue
-        # The narrowing mypy cannot do from a `str` field: membership in `wanted` proves
-        # the voice is a `VoiceTier`, and the tuple is rebuilt from the pack id and the
-        # matching literal rather than cast, so no unreachable arm is introduced.
-        voice = next(tier for tier in VOICE_TIERS if tier == cell.voice_tier)
-        if (cell.pack_id, voice) in seen:
-            problems.append(f"{cell.pack_id!r}/{voice} was sent twice with no way to choose")
-            continue
-        seen[(cell.pack_id, voice)] = cell.inr_per_min
-    missing = sorted(f"{pack_id}/{voice}" for pack_id, voice in wanted - set(seen))
-    if missing:
-        problems.append(
-            "the card is incomplete — every rung is priced on both voices or none is, and "
-            f"these are missing: {', '.join(missing)}"
-        )
-    if problems:
-        raise ProblemError(
-            kind="validation",
-            code="rate_card_malformed",
-            title="This is not a whole rate card",
-            detail="; ".join(problems),
-            remediation=(
-                "Send every pack rung once on each voice. A card is judged as a ladder, so "
-                "it cannot be written one cell at a time."
-            ),
-        )
-    return card_with_rates(
-        {
-            pack.pack_id: {voice: seen[(pack.pack_id, voice)] for voice in VOICE_TIERS}
-            for pack in PACK_CATALOGUE
-        }
-    )
-
-
 @rate_card_router.post(
     "",
     response_model=RateCardWriteOut,
@@ -2140,13 +2069,13 @@ def _posted_card(cells: list[RateCardCellIn]) -> tuple[CreditPack, ...]:
     openapi_extra=permission_meta("platform:config"),
     summary="Record a future rate card (step-up confirmed, audited, clients notified)",
     description=(
-        "Publishes a whole twelve-cell card — six pack rungs on each of the two voice "
-        "qualities — to take effect on a date at least 30 days out. Requires "
-        "`X-Confirm-Action: record_rate_card:<effective_from>`. Rates are exact decimal "
+        "Publishes one price for a Clear minute and one for a Studio minute, the same on every "
+        "pack, to take effect on a date at least 30 days out. Requires "
+        "`X-Confirm-Action: record_rate_card:<effective_from>`. Prices are exact decimal "
         "strings, never JSON numbers. The write is refused if the date is sooner than the "
-        "notice period (a price CUT included), if any cell is below its voice's per-minute "
-        "cost floor, if a bigger pack would buy a dearer minute, if a cell is missing or "
-        "sent twice, or if a card is already scheduled at that instant. Nothing changes "
+        "notice period (a price CUT included), if a price is below its voice's per-minute "
+        "cost floor, if Studio costs less than Clear, or if a card is already scheduled at "
+        "that instant. Nothing changes "
         "until the date: credit already bought keeps the rates it was bought at, because "
         "every purchase freezes its rates onto its own lot."
     ),
@@ -2191,7 +2120,11 @@ async def record_rate_card(
                 "deployment will accept, as `earliest_effective_from`."
             ),
         )
-    card = _posted_card(payload.cells)
+    card = one_price_card(
+        tuple((pack.pack_id, pack.amount_inr) for pack in PACK_CATALOGUE),
+        clear=payload.clear_inr_per_min,
+        studio=payload.studio_inr_per_min,
+    )
     prompt_tokens = tokens_of(await floor_prompt_basis())
     fx = usd_inr_rate_now()
     inputs = await _deployment_floor_inputs(session, fx=fx)
@@ -2239,11 +2172,8 @@ async def record_rate_card(
             "effective_from": at.isoformat(),
             "reason": payload.reason,
             # Money as strings, hard rule 7, in the order the guard scores them.
-            "cells": {
-                f"{pack.pack_id}:{voice}": str(pack.inr_per_min(voice))
-                for pack in card
-                for voice in VOICE_TIERS
-            },
+            "clear_inr_per_min": str(payload.clear_inr_per_min),
+            "studio_inr_per_min": str(payload.studio_inr_per_min),
         },
     )
     notified = await enqueue_outbox_once(

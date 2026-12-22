@@ -29,7 +29,7 @@ import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE
 from apps.api.billing.display import display_inr
 from apps.api.billing.list_rates import record_card
-from apps.api.billing.rates import VOICE_TIERS, voice_tier_label
+from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.workers import rate_card_notice
@@ -39,8 +39,8 @@ from apps.workers.rate_card_notice import (
     _starts_on,
     compose,
     fan_out_rate_card_notice,
+    minute_prices,
     notify_rate_card_change,
-    pack_rates,
 )
 from arq import Retry
 from httpx import ASGITransport, AsyncClient
@@ -119,54 +119,52 @@ def _payload(tenant_id: UUID) -> dict[str, Any]:
 # ── the wording ──────────────────────────────────────────────────────────────────────
 
 
-def test_the_rungs_carry_the_cards_rates_and_the_clients_word_for_each_voice() -> None:
-    """`pack_rates` is where a card becomes something a client reads. The AMOUNT is the
-    catalogue's (a card dates ₹/min cells and nothing else); the RATES are the card's; the
-    voice NAMES are `rates.voice_tier_label`, never a vendor's."""
-    cells = {
-        pack.pack_id: {voice: pack.inr_per_min(voice) + Decimal("1") for voice in VOICE_TIERS}
+def _catalogue_cells(moved_by: str = "0") -> dict[str, dict[VoiceTier, Decimal]]:
+    return {
+        pack.pack_id: {voice: pack.inr_per_min(voice) + Decimal(moved_by) for voice in VOICE_TIERS}
         for pack in PACK_CATALOGUE
     }
-    rungs = pack_rates(cells)
-    assert [rung.amount_inr for rung in rungs] == sorted(pack.amount_inr for pack in PACK_CATALOGUE)
-    labels = {label for rung in rungs for label, _ in rung.rates}
-    assert labels == {voice_tier_label(voice) for voice in VOICE_TIERS}
-    cheapest = min(PACK_CATALOGUE, key=lambda pack: pack.amount_inr)
-    assert rungs[0].rates[0][1] == cheapest.inr_per_min(VOICE_TIERS[0]) + Decimal("1")
+
+
+def test_the_email_carries_one_price_for_each_voice_by_the_clients_word() -> None:
+    """The prices are the card's; the voice NAMES are `rates.voice_tier_label`, never a
+    vendor's."""
+    base = PACK_CATALOGUE[0]
+    assert minute_prices(_catalogue_cells("1")) == tuple(
+        (voice_tier_label(voice), base.inr_per_min(voice) + Decimal("1")) for voice in VOICE_TIERS
+    )
+
+
+def test_a_card_with_two_prices_for_one_voice_sends_no_email() -> None:
+    cells = _catalogue_cells()
+    cells["max"] = {voice: price - Decimal("0.10") for voice, price in cells["max"].items()}
+    with pytest.raises(ValueError):
+        minute_prices(cells)
 
 
 def test_the_body_says_the_date_the_rates_and_that_bought_credit_is_untouched() -> None:
     """THE THREE THINGS THE MAIL EXISTS FOR, and the third is the one that stops a ticket."""
-    rungs = pack_rates(
-        {
-            pack.pack_id: {voice: pack.inr_per_min(voice) for voice in VOICE_TIERS}
-            for pack in PACK_CATALOGUE
-        }
+    prices = minute_prices(_catalogue_cells())
+    email = compose(
+        starts_on="1 December 2026", prices=prices, business="Sri Clinic", slug="clinic"
     )
-    email = compose(starts_on="1 December 2026", rungs=rungs, business="Sri Clinic", slug="clinic")
     body = email.text
     assert email.subject == "Your calling rates change on 1 December 2026"
     assert "1 December 2026" in body
     assert "already bought is NOT affected" in body
     assert "keeps the rates it was bought at" in body
-    for rung in rungs:
-        for label, rate in rung.rates:
-            assert f"/min on {label}" in body
-            assert f"{display_inr(rate)}/min on {label}" in body
+    for label, price in prices:
+        assert f"A minute on {label}" in body
+        assert display_inr(price) in body
     assert "/c/clinic/credits" in body
 
 
 def test_the_body_names_no_vendor_and_no_internal_vocabulary() -> None:
     """A client reads about voice QUALITY, never about who speaks it, and never about our
     own machinery — the same rule `wallet_alerts.compose` holds."""
-    rungs = pack_rates(
-        {
-            pack.pack_id: {voice: pack.inr_per_min(voice) for voice in VOICE_TIERS}
-            for pack in PACK_CATALOGUE
-        }
-    )
+    prices = minute_prices(_catalogue_cells())
     body = compose(
-        starts_on="1 December 2026", rungs=rungs, business="Sri Clinic", slug="clinic"
+        starts_on="1 December 2026", prices=prices, business="Sri Clinic", slug="clinic"
     ).text.lower()
     for forbidden in ("sarvam", "cartesia", "lot", "tier", "pack_id", "self_serve", "ledger"):
         assert forbidden not in body

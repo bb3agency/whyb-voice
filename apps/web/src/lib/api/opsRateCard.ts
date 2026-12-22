@@ -329,11 +329,11 @@ export function useOpsRateCard(): UseQueryResult<RateCard> {
  *
  * ## Money never becomes a number
  *
- * Every rate the operator types is sent as the exact string they typed. `RateCardCellIn.
- * inr_per_min` is `number | string` on the wire (Pydantic's `Decimal`), and the API's own
+ * Every price the operator types is sent as the exact string they typed. `RateCardIn`'s
+ * two prices are `number | string` on the wire (Pydantic's `Decimal`), and the API's own
  * validator REFUSES the number arm — "a JSON number is a binary float and cannot hold a
- * rupee amount" — so `CellDraft.inr_per_min` is `string` here and a float cannot be sent
- * from this console at all.
+ * rupee amount" — so `RecordCardInput` holds strings and a float cannot be sent from this
+ * console at all.
  */
 
 /** A card recorded and not yet in force, as the read publishes it. */
@@ -436,24 +436,19 @@ export function cancelCardConfirmation(effectiveFrom: string): string {
   return `cancel_rate_card:${effectiveFrom}`;
 }
 
-/** One cell of a card being drafted. The rate is the operator's exact typed string. */
-export interface CellDraft {
-  pack_id: string;
-  voice_tier: string;
-  inr_per_min: string;
-}
-
 export interface RecordCardInput {
   /** The instant, offset-spelled, from `cardInstant`. */
   effectiveFrom: string;
   reason: string;
-  cells: readonly CellDraft[];
+  /** The price of a minute on each voice, as typed. Every pack sells at it (D-1182). */
+  clear: string;
+  studio: string;
 }
 
 export function useRecordRateCard() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ effectiveFrom, reason, cells }: RecordCardInput) =>
+    mutationFn: ({ effectiveFrom, reason, clear, studio }: RecordCardInput) =>
       confirmedAdminRequest<RateCardWrite>(
         OPS_RATE_CARD_PATH,
         {
@@ -462,11 +457,8 @@ export function useRecordRateCard() {
             effective_from: effectiveFrom,
             reason,
             // The typed strings, unchanged. No `Number()` anywhere on this path.
-            cells: cells.map((cell) => ({
-              pack_id: cell.pack_id,
-              voice_tier: cell.voice_tier,
-              inr_per_min: cell.inr_per_min,
-            })),
+            clear_inr_per_min: clear,
+            studio_inr_per_min: studio,
           },
           confirmAction: recordCardConfirmation(effectiveFrom),
         },
@@ -635,7 +627,6 @@ export interface CardRefusal {
 const REFUSAL_TITLES: Record<string, string> = {
   rate_card_too_soon: "This card starts too soon — nothing was saved",
   rate_card_below_floor: "The rate card was refused — nothing was saved",
-  rate_card_malformed: "This is not a whole card — nothing was saved",
   rate_card_already_scheduled: "A card already starts on that date — nothing was saved",
   rate_card_not_scheduled: "There is no card to withdraw",
   rate_card_already_in_force: "That card has already taken effect",
@@ -659,10 +650,7 @@ function refusalAdvice(error: ApiProblem, earliestDay: string | null): string {
       : `Clients are given notice before their rates move. The earliest date this deployment will accept is ${earliestDay} — pick that or later and save again.`;
   }
   if (error.code === "rate_card_below_floor") {
-    return "Raise the rates named below. A minute may not be sold for less than it costs us, and a bigger pack may never buy a dearer minute than a smaller one.";
-  }
-  if (error.code === "rate_card_malformed") {
-    return "This is a fault in the console, not in what you typed: a card is sent whole, every pack on both voices. Reload the page and try once; if it happens again, say so in the deploy channel rather than working around it.";
+    return "Raise the price named below. A minute may not be sold for less than it costs us.";
   }
   if (error.code === "rate_card_already_scheduled") {
     return "Withdraw the card already scheduled for that date first — it has not taken effect, so nothing has been priced at it — then record this one. Or pick a different date.";

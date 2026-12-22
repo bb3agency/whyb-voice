@@ -25,12 +25,8 @@ import type { PublicRateCard } from "@/lib/api/rateCard";
  * way `_pack_out` floors it. `tests/public_rate_card_test.py` is what pins the server's
  * arithmetic; this is only the shape the browser is handed.
  *
- * ⚠ **THE CARD IS THE FOUNDER'S OF 14 SEP 2026** (`docs/BRD.md` §6.1): Clear
- * FLAT at ₹4.00 on all six rungs, Studio falling 7.00 → 5.50. The flat column is not a
- * copy-paste slip — it is what makes `from_clear_inr_per_min` equal `list_rate_inr_per_min`
- * here, which is the case `pricing/page.tsx::bandSentence` and
- * `billing/WhatCallsCost.tsx::rateBand` collapse to a single figure rather than rendering
- * "₹4.00 a minute, down to ₹4.00 on the largest pack".
+ * THE CARD IS THE ONE ON SALE (D-728): Clear ₹4.50 and Studio ₹6.00 on every pack. Every
+ * pack sells a minute at the same price (D-1182), so no two rows may differ here either.
  *
  * The two tier LABELS are values the API sends, not names the web knows: no client-facing
  * surface names a vendor as a product tier (founder, 7 Sep 2026), so a page may only print
@@ -38,10 +34,10 @@ import type { PublicRateCard } from "@/lib/api/rateCard";
  * a page a card with different labels and requiring THOSE on screen.
  */
 export const RATE_CARD = {
-  list_rate_inr_per_min: "4.0000",
-  from_inr_per_min: "4.0000",
-  from_clear_inr_per_min: "4.0000",
-  from_studio_inr_per_min: "5.5000",
+  list_rate_inr_per_min: "4.5000",
+  from_inr_per_min: "4.5000",
+  from_clear_inr_per_min: "4.5000",
+  from_studio_inr_per_min: "6.0000",
   clear_tier_label: "Clear",
   studio_tier_label: "Studio",
   voice_not_offered: "clear",
@@ -49,12 +45,12 @@ export const RATE_CARD = {
     "Not open yet: we are still confirming what this voice costs to run. Credit you buy today keeps its rate, and moving an agent onto it later costs nothing.",
   billing_step_seconds: 30,
   packs: [
-    { pack_id: "starter", amount_inr: "2000.00", paid_credits: "2000.00", bonus_credits: "0.00", total_credits: "2000.00", bonus_pct: "0", clear_inr_per_min: "4.0000", studio_inr_per_min: "7.0000", clear_minutes: 500, studio_minutes: 285, effective_rate_inr_per_min: "4.0000", talk_time_minutes: 500, best_value: false },
-    { pack_id: "growth", amount_inr: "5000.00", paid_credits: "5000.00", bonus_credits: "0.00", total_credits: "5000.00", bonus_pct: "0", clear_inr_per_min: "4.0000", studio_inr_per_min: "6.7000", clear_minutes: 1250, studio_minutes: 746, effective_rate_inr_per_min: "4.0000", talk_time_minutes: 1250, best_value: false },
-    { pack_id: "scale", amount_inr: "10000.00", paid_credits: "10000.00", bonus_credits: "0.00", total_credits: "10000.00", bonus_pct: "0", clear_inr_per_min: "4.0000", studio_inr_per_min: "6.4000", clear_minutes: 2500, studio_minutes: 1562, effective_rate_inr_per_min: "4.0000", talk_time_minutes: 2500, best_value: false },
-    { pack_id: "plus", amount_inr: "15000.00", paid_credits: "15000.00", bonus_credits: "0.00", total_credits: "15000.00", bonus_pct: "0", clear_inr_per_min: "4.0000", studio_inr_per_min: "6.1000", clear_minutes: 3750, studio_minutes: 2459, effective_rate_inr_per_min: "4.0000", talk_time_minutes: 3750, best_value: false },
-    { pack_id: "pro", amount_inr: "25000.00", paid_credits: "25000.00", bonus_credits: "0.00", total_credits: "25000.00", bonus_pct: "0", clear_inr_per_min: "4.0000", studio_inr_per_min: "5.8000", clear_minutes: 6250, studio_minutes: 4310, effective_rate_inr_per_min: "4.0000", talk_time_minutes: 6250, best_value: false },
-    { pack_id: "max", amount_inr: "50000.00", paid_credits: "50000.00", bonus_credits: "0.00", total_credits: "50000.00", bonus_pct: "0", clear_inr_per_min: "4.0000", studio_inr_per_min: "5.5000", clear_minutes: 12500, studio_minutes: 9090, effective_rate_inr_per_min: "4.0000", talk_time_minutes: 12500, best_value: true },
+    { pack_id: "starter", amount_inr: "2000.00", paid_credits: "2000.00", bonus_credits: "0.00", total_credits: "2000.00", bonus_pct: "0", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000", clear_minutes: 444, studio_minutes: 333, effective_rate_inr_per_min: "4.5000", talk_time_minutes: 444, best_value: false },
+    { pack_id: "growth", amount_inr: "5000.00", paid_credits: "5000.00", bonus_credits: "0.00", total_credits: "5000.00", bonus_pct: "0", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000", clear_minutes: 1111, studio_minutes: 833, effective_rate_inr_per_min: "4.5000", talk_time_minutes: 1111, best_value: false },
+    { pack_id: "scale", amount_inr: "10000.00", paid_credits: "10000.00", bonus_credits: "0.00", total_credits: "10000.00", bonus_pct: "0", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000", clear_minutes: 2222, studio_minutes: 1666, effective_rate_inr_per_min: "4.5000", talk_time_minutes: 2222, best_value: false },
+    { pack_id: "plus", amount_inr: "15000.00", paid_credits: "15000.00", bonus_credits: "0.00", total_credits: "15000.00", bonus_pct: "0", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000", clear_minutes: 3333, studio_minutes: 2500, effective_rate_inr_per_min: "4.5000", talk_time_minutes: 3333, best_value: false },
+    { pack_id: "pro", amount_inr: "25000.00", paid_credits: "25000.00", bonus_credits: "0.00", total_credits: "25000.00", bonus_pct: "0", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000", clear_minutes: 5555, studio_minutes: 4166, effective_rate_inr_per_min: "4.5000", talk_time_minutes: 5555, best_value: false },
+    { pack_id: "max", amount_inr: "50000.00", paid_credits: "50000.00", bonus_credits: "0.00", total_credits: "50000.00", bonus_pct: "0", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000", clear_minutes: 11111, studio_minutes: 8333, effective_rate_inr_per_min: "4.5000", talk_time_minutes: 11111, best_value: true },
   ],
   // `worked_month_out` on this card: Clear is not offered, no number price is attested, so
   // the month is Studio's talk time alone, at the first pack covering 3,000 Studio minutes.
@@ -66,7 +62,7 @@ export const RATE_CARD = {
     registered_buyer_note:
       "If your business is registered for GST: we charge no GST, so there is no input tax credit to claim on what you pay us. Compare our price with another supplier's price before GST, not with the total you pay them.",
     voices: [
-      { voice: "studio", pack_id: "pro", inr_per_min: "5.80", talk_inr: "17400.00", total_inr: null, all_in_inr_per_min: null },
+      { voice: "studio", pack_id: "pro", inr_per_min: "6.00", talk_inr: "18000.00", total_inr: null, all_in_inr_per_min: null },
     ],
   },
 } satisfies PublicRateCard;
