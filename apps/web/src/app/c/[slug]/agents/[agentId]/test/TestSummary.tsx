@@ -357,7 +357,7 @@ export function Verdict(props: NextStepProps) {
             {fixLeads && props.canWrite && props.holderPicker}
             {fixLeads && props.canWrite && (
               <button type="button" className={PRIMARY_WIDE} onClick={props.onFix}>
-                <PipMark size={18} className="shrink-0" />
+                <PipMark plain size={18} className="shrink-0" />
                 Fix {fixable} with {ASSISTANT_NAME}
               </button>
             )}

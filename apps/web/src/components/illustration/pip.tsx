@@ -27,6 +27,8 @@
  * `--brand-soft` dot, `--brand-strong` ink, `--brand` trail. None of the three is
  * redefined by `.dark`, so the mark is the same on a white card, a dark card and the admin
  * realm's slate launcher tile, and the outline holds 3:1 against both grounds (WCAG 1.4.11).
+ * On a filled button those greens are lost, and in a menu they read as the chosen row: `plain`
+ * draws the whole mark in the colour of the words beside it.
  *
  * ## Labelled or decorative
  *
@@ -50,6 +52,7 @@ export function PipMark({
   size = 24,
   label,
   thinking = false,
+  plain = false,
   className,
   ...props
 }: {
@@ -62,9 +65,14 @@ export function PipMark({
    * the reader asked for less motion.
    */
   thinking?: boolean;
+  /** One colour, that of the text around it: on a filled button, and among a menu's icons. */
+  plain?: boolean;
 } & Omit<SVGProps<SVGSVGElement>, "children">) {
   const small = size < DETAIL_FROM_PX;
   const outline = small ? 2 : 1.6;
+  const trail = plain ? "currentColor" : "var(--brand)";
+  const ring = plain ? "currentColor" : "var(--brand-strong)";
+  const body = plain ? "none" : "var(--brand-soft)";
   return (
     <svg
       viewBox="0 0 24 24"
@@ -80,7 +88,7 @@ export function PipMark({
       {label ? <title>{label}</title> : null}
       {thinking ? (
         // At work: three separate dots that light in turn (`pip-dot` in globals.css).
-        <g fill="var(--brand)">
+        <g fill={trail}>
           {TRAIL_DOTS.map(([cx, cy], i) => (
             <circle
               key={i}
@@ -96,7 +104,7 @@ export function PipMark({
         // The trail: dots, drawn as near-zero dashes with round caps.
         <path
           d={small ? "M3.6 20.6C6 20.1 8 18.3 9.6 15.6" : "M3.2 20.8C5.8 20.3 7.9 18.4 9.6 15.4"}
-          stroke="var(--brand)"
+          stroke={trail}
           strokeWidth={small ? 2.2 : 1.8}
           strokeLinecap="round"
           strokeDasharray={small ? "0.1 3.6" : "0.1 3"}
@@ -105,18 +113,18 @@ export function PipMark({
       {/* The pip. The full drawing's outline runs on past its start. */}
       <g className={thinking ? "pip-lift" : undefined}>
         {small ? (
-          <circle cx={14.6} cy={9.5} r={5.2} fill="var(--brand-soft)" stroke="var(--brand-strong)" strokeWidth={outline} />
+          <circle cx={14.6} cy={9.5} r={5.2} fill={body} stroke={ring} strokeWidth={outline} />
         ) : (
           <>
             <path
               d="M14.6 4C17.8 3.9 20.3 6.4 20.1 9.6 19.9 12.7 17.3 15 14.3 14.9 11.2 14.8 9 12.3 9.2 9.2 9.4 6.2 11.8 4.1 14.9 4.1"
-              fill="var(--brand-soft)"
-              stroke="var(--brand-strong)"
+              fill={body}
+              stroke={ring}
               strokeWidth={outline}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <path d="M12.5 7.6C13.2 6.9 14.2 6.6 15.2 6.8" stroke="var(--brand)" strokeWidth={1.3} strokeLinecap="round" />
+            <path d="M12.5 7.6C13.2 6.9 14.2 6.6 15.2 6.8" stroke={trail} strokeWidth={1.3} strokeLinecap="round" />
           </>
         )}
       </g>
@@ -124,7 +132,10 @@ export function PipMark({
   );
 }
 
-/** Pip's mark at icon size, for the navigation tables, whose icons take only a class. */
+/**
+ * Pip's mark as one of a menu's icons, which take only a class: in the row's own colour, and
+ * without the margin the mark carries, so it is as large as the icons above and below it.
+ */
 export function PipIcon({ className }: { className?: string }) {
-  return <PipMark size={16} className={className} />;
+  return <PipMark plain size={16} viewBox="0.6 1.4 21.6 21.6" className={className} />;
 }

@@ -40,7 +40,7 @@ export function NewFollowUpButton({ quiet = false }: { /** The page's filled one
       className={`${quiet ? SECONDARY_BUTTON : PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
       onClick={() => openAssistant({ prompt: NEW_FOLLOW_UP_PROMPT })}
     >
-      <PipMark size={16} className="shrink-0" />
+      <PipMark plain={!quiet} size={16} className="shrink-0" />
       New Follow-up
     </button>
   );

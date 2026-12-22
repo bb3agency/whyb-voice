@@ -75,8 +75,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
         onClick={() => openAssistant()}
         className={`${TAB} ${onPip ? `font-semibold ${chosen}` : "text-ink-muted"}`}
       >
-        {/* Grey away from its own page, like the others: the mark's own green read as the chosen tab. */}
-        <PipIcon className={onPip ? "h-5 w-5" : "h-5 w-5 opacity-60 grayscale"} />
+        <PipIcon className={`h-5 w-5 ${onPip ? chosen : "text-ink-faint"}`} />
         {ASSISTANT_NAME}
         {onPip ? <span className="sr-only"> (this page)</span> : null}
       </button>
