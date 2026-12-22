@@ -50,7 +50,7 @@ export function CancelCallbackDialog({
     >
       {children}
       <p>
-        <strong className="font-semibold text-ink">Nobody tells them.</strong> Ring them if it matters.
+        <strong className="font-semibold text-ink">Nobody tells them.</strong> Call them if it matters.
       </p>
     </ConfirmDialog>
   );
@@ -136,7 +136,7 @@ export function CallbackControls({
   const cancelFeedback = useActionFeedback(cancel, {
     errorDisplay: "inline",
     successToast: "Call-back cancelled",
-    successDescription: "Nobody will ring them for it.",
+    successDescription: "Nobody will call them for it.",
   });
   const moveFeedback = useActionFeedback(move, {
     errorDisplay: "inline",
@@ -175,11 +175,12 @@ export function CallbackControls({
           </ActionButton>
           <ActionButton
             variant="secondary-sm"
+            aria-label="Cancel call-back"
             onClick={() => show("cancel")}
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-            Cancel call-back
+            Cancel
           </ActionButton>
         </div>
       )}

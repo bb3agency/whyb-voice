@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import CallbacksPage from "@/app/c/[slug]/callbacks/page";
 import { CallAgain, type Dialer } from "@/app/c/[slug]/calls/CallAgain";
 import type { CallbacksBulkResult, ScheduledCallback } from "@/lib/api/callbacks";
@@ -14,7 +15,7 @@ import { dltRegistrationRoute } from "./campaignFixtures";
 
 /**
  * Moving and calling off call-backs, one or many (D-893 L1), and the Calls screen's
- * "Call them again", which asks for a plan and dials nobody.
+ * "Call again", which asks for a plan and dials nobody.
  */
 
 const OWNER: Me = {
@@ -122,6 +123,31 @@ describe("changing the ticked call-backs", () => {
     });
     // The selection is spent.
     expect(screen.queryByRole("region", { name: /selected/ })).toBeNull();
+    // What was left is read out where the person is, not where the list starts.
+    expect(document.activeElement?.textContent).toContain("1 left as it was");
+  });
+
+  it("says a change that left nobody out in a message that is seen anywhere on the page", async () => {
+    const row = waiting(1);
+    await renderClientPage(
+      <ToastProvider>
+        <CallbacksPage />
+      </ToastProvider>,
+      {
+        "/v1/me": OWNER,
+        [LIST]: [row],
+        "POST /v1/callbacks/bulk": {
+          changed: 1,
+          results: [{ callback_id: row.id, status: "cancelled", requested_at: null, reason: null }],
+        } satisfies CallbacksBulkResult,
+      },
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select every call-back listed" }));
+    const bar = await screen.findByRole("region", { name: "1 call-back selected" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Yes, cancel/ }));
+    expect(await screen.findByText("Cancelled 1 call-back")).toBeTruthy();
+    expect(screen.queryByText(/left as it was/)).toBeNull();
   });
 });
 
@@ -147,9 +173,9 @@ describe("calling the unanswered again", () => {
       [`/v1/copilot/plans/${PLAN_ID}`]: planFixture({ tool: "calls_place_bulk" }),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Call them again" }));
-    const dialog = await screen.findByRole("dialog", { name: "Call them again" });
-    await expectNoA11yViolations(dialog, "Call them again");
+    fireEvent.click(await screen.findByRole("button", { name: "Call again" }));
+    const dialog = await screen.findByRole("dialog", { name: "Call again" });
+    await expectNoA11yViolations(dialog, "Call again");
     fireEvent.click(within(dialog).getByRole("button", { name: "Show me the plan" }));
     expect(await within(dialog).findByText("Choose how they agreed to be called.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -183,7 +209,7 @@ describe("calling the unanswered again", () => {
     await renderClientPage(<Again dialers={[]} />, { "/v1/me": OWNER });
     expect(await screen.findByText(/No agent can call out right now/)).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: "Call them again" }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: "Call again" }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 });
@@ -199,14 +225,13 @@ describe("a call-back row", () => {
     };
     await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: [linked, waiting(2)] });
 
-    expect((await screen.findByRole("link", { name: "Open lead" })).getAttribute("href")).toBe(
+    // The waiting row has neither, so there is one menu.
+    fireEvent.click(await screen.findByRole("button", { name: /More actions for the call-back to/ }));
+    expect((await screen.findByRole("menuitem", { name: "Open lead" })).getAttribute("href")).toBe(
       `/c/acme/leads/${linked.lead_id}`,
     );
-    expect(screen.getByRole("link", { name: "Open call" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("menuitem", { name: "Open call" }).getAttribute("href")).toBe(
       `/c/acme/calls/${linked.last_call_id}`,
     );
-    // The waiting row has neither, so each link appears once.
-    expect(screen.getAllByRole("link", { name: "Open lead" })).toHaveLength(1);
-    expect(screen.getAllByRole("link", { name: "Open call" })).toHaveLength(1);
   });
 });

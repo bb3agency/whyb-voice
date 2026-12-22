@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarClock, CircleAlert, Clock, Pause, PhoneOff, ShieldCheck } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SelectionBar } from "@/components/arc/filter-toolbar";
+import { RowMenu } from "@/components/arc/menu";
 import { CancelCallbackDialog, MoveCallbackDialog } from "@/components/calls/callbackDialogs";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
-import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
-import { HowItWorks } from "@/components/console/howItWorks";
+import { TEXT_ACTION } from "@/components/console/section";
+import { InfoTip } from "@/components/console/infoTip";
 import { LiveDot } from "@/components/console/liveCalls";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -66,7 +67,7 @@ import { windowWords } from "../campaigns/callingWindow";
  * - The checks a call-back passes (do-not-call, calling hours, credit) qualify a compliance
  *   control, so they stay visible as chips under the title rather than folding away.
  * - One short line per item (founder, Oct 2026: "buttons, not paragraphs"): the row actions
- *   are real buttons, and the detail sits behind How it works.
+ *   are real buttons, and the detail sits behind the ⓘ.
  */
 
 /** The heading a row sits under. Our status words never reach the screen; these do. */
@@ -157,6 +158,18 @@ function Status({ row }: { row: ScheduledCallback }) {
   );
 }
 
+function leftOutOf(result: CallbacksBulkResult): CallbacksBulkResult["results"] {
+  return result.results.filter((r) => r.status !== "moved" && r.status !== "cancelled");
+}
+
+/** "Moved 3 call-backs", or null when none changed. */
+function changedWords(result: CallbacksBulkResult): string | null {
+  const moved = result.results.filter((r) => r.status === "moved").length;
+  const cancelled = result.results.filter((r) => r.status === "cancelled").length;
+  if (moved) return `Moved ${plural(moved, "call-back", "call-backs")}`;
+  return cancelled ? `Cancelled ${plural(cancelled, "call-back", "call-backs")}` : null;
+}
+
 function plural(n: number, one: string, many: string): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
@@ -177,13 +190,14 @@ export function CallbacksScreen() {
   const cancelFeedback = useActionFeedback(cancel, {
     errorDisplay: "inline",
     successToast: "Call-back cancelled",
-    successDescription: "Nobody will ring them for it.",
+    successDescription: "Nobody will call them for it.",
   });
   const moveFeedback = useActionFeedback(move, {
     errorDisplay: "inline",
     successToast: (row) => `Moved to ${formatIST(row.requested_at)}`,
   });
-  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline" });
+  // The answer comes when the dialog has gone, wherever the person has scrolled to.
+  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: changedWords });
   const write = useWriteAccess(session, "leads:dispatch", "move or cancel a call-back");
   const [stopping, setStopping] = useState<ScheduledCallback | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
@@ -256,7 +270,8 @@ export function CallbacksScreen() {
   });
 
   const finishBulk = (result: CallbacksBulkResult) => {
-    setBulkResult(result);
+    // Only what was left as it was needs reading; the rest is said in the toast.
+    setBulkResult(leftOutOf(result).length > 0 ? result : null);
     // The selection is spent; leaving it ticked invites a second run.
     setSelected(new Set());
   };
@@ -275,21 +290,6 @@ export function CallbacksScreen() {
             {formatIST(row.requested_at)}
             <DueMark row={row} now={now} />
           </p>
-          {/* Who it is for, and the call it placed (its latest attempt), when there are. */}
-          {row.lead_id || row.last_call_id ? (
-            <p className="-mx-2 mt-0.5 flex flex-wrap gap-x-1 text-meta sm:flex-nowrap">
-              {row.lead_id ? (
-                <Link href={href(`/c/${session.orgSlug}/leads/${row.lead_id}`)} className={`${TEXT_ACTION_SM} whitespace-nowrap`}>
-                  Open lead
-                </Link>
-              ) : null}
-              {row.last_call_id ? (
-                <Link href={href(`/c/${session.orgSlug}/calls/${row.last_call_id}`)} className={`${TEXT_ACTION_SM} whitespace-nowrap`}>
-                  Open call
-                </Link>
-              ) : null}
-            </p>
-          ) : null}
         </div>
       ),
     },
@@ -321,8 +321,14 @@ export function CallbacksScreen() {
       flash: (row) => row.status,
       cell: (row) => (
         <div className="max-w-prose space-y-1">
-          <Status row={row} />
-          {row.explanation && <p className="text-meta text-ink-muted">{row.explanation}</p>}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <Status row={row} />
+            {row.settled_at && row.status !== "scheduled" && row.status !== "dialing" ? (
+              <span className="whitespace-nowrap text-meta text-ink-muted">{formatIST(row.settled_at)}</span>
+            ) : null}
+          </p>
+          {/* The sentence promises the time, so a time that has passed drops it. */}
+          {row.explanation && !dueSoon(row, now)?.overdue && <p className="text-meta text-ink-muted">{row.explanation}</p>}
           {/* Not "They said": the note is the agent's summary, a team member's note, or ours
               ("A new enquiry who did not answer the last try"), never the caller's words. */}
           {row.note && <p className="text-meta text-ink-muted">Note: {row.note}</p>}
@@ -347,11 +353,12 @@ export function CallbacksScreen() {
       align: "right",
       card: "block",
       width: "fit",
-      cell: (row) =>
-        // `dialing` is not stoppable: that phone may be ringing as this renders.
-        row.status === "scheduled" && write.allowed ? (
+      cell: (row) => (
+        <div className="flex items-center gap-2 max-sm:pt-1 sm:ml-auto sm:w-max">
+        {/* `dialing` is not stoppable: that phone may be ringing as this renders. */}
+        {row.status === "scheduled" && write.allowed ? (
           // Two equal buttons, side by side and full width on a phone (44px targets).
-          <div className="grid grid-cols-2 gap-2 max-sm:pt-1 sm:ml-auto sm:flex sm:w-max">
+          <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
             <ActionButton
               variant="secondary-sm"
               // Not while this call-back is being cancelled: there may be nothing left to move.
@@ -378,9 +385,25 @@ export function CallbacksScreen() {
           </div>
         ) : row.status === "dialing" ? (
           <span className="text-meta text-ink-faint">Too late to stop</span>
-        ) : row.settled_at ? (
-          <span className="whitespace-nowrap text-meta text-ink-faint">{formatIST(row.settled_at)}</span>
-        ) : null,
+        ) : null}
+        {/* Who it is for, and the call it placed (its latest attempt), when there are. */}
+        {row.lead_id || row.last_call_id ? (
+          <span className="ml-auto">
+            <RowMenu
+              label={`the call-back to ${formatPhone(row.phone_e164)}`}
+              items={[
+                ...(row.lead_id
+                  ? [{ id: "lead", label: "Open lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }]
+                  : []),
+                ...(row.last_call_id
+                  ? [{ id: "call", label: "Open call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
+                  : []),
+              ]}
+            />
+          </span>
+        ) : null}
+        </div>
+      ),
     },
   ];
 
@@ -394,11 +417,20 @@ export function CallbacksScreen() {
       <PageTop
         summary={
           <>
-            Calls your agents promised to make.
+            Calls your agents promised to make.{" "}
+            <InfoTip label="call-backs">
+              <ul className="list-disc space-y-1 pl-4">
+                <li>It rings at the time the caller asked for.</li>
+                <li>Calls a Follow-up books show here too.</li>
+                <li>If a check stops it, the row says why.</li>
+                <li>Move it to any time, {windowWords()}.</li>
+                <li>Cancelling does not tell the caller. Call them yourself if it matters.</li>
+              </ul>
+            </InfoTip>
             {waiting.length > 0 ? (
               <>
                 {" "}
-                <b>
+                <b className="whitespace-nowrap">
                   {plural(waiting.length, "call-back", "call-backs").replace(" ", `${atLeast} `)}
                 </b>{" "}
                 still to come{overdue > 0 ? <>, {formatCount(overdue)} overdue</> : null}.
@@ -407,10 +439,8 @@ export function CallbacksScreen() {
           </>
         }
       />
-      {/* The checks every call-back passes qualify a compliance control, so they stay on the
-          page; the rest is behind How it works. */}
-      <div className="-mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-1">
-        <ul aria-label="Checked before each call-back" className="flex min-h-10 flex-wrap items-center gap-1.5 text-meta text-ink-muted">
+      {/* The checks every call-back passes qualify a compliance control, so they stay on the page. */}
+        <ul aria-label="Checked before each call-back" className="-mt-2 flex min-h-10 flex-wrap items-center gap-1.5 text-meta text-ink-muted">
           <li className="inline-flex items-center gap-1">
             <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
             Checked first:
@@ -421,19 +451,6 @@ export function CallbacksScreen() {
             </li>
           ))}
         </ul>
-        <HowItWorks
-          headingLevel={3}
-          className="w-full sm:w-72"
-          items={[
-            "It rings at the time the caller asked for.",
-            "Calls a Follow-up books show here too.",
-            "If a check stops it, the row says why.",
-            `Move it to any time, ${windowWords()}.`,
-            "Cancelling does not tell the caller.",
-            "Ring them yourself if it matters.",
-          ]}
-        />
-      </div>
 
       <Panel className="space-y-3 empty:hidden">
         <RestrictionNote reason={write.reason} />
@@ -446,7 +463,7 @@ export function CallbacksScreen() {
           {rows && (
             <p className="text-meta text-ink-muted">
               <span className="font-semibold tabular-nums text-ink">
-                {formatCount(rows.length)}
+                {formatCount(openOnly ? waiting.length : rows.length)}
                 {atLeast}
               </span>{" "}
               {openOnly ? "still to come" : rows.length === 1 ? "call-back" : "call-backs"}
@@ -515,7 +532,7 @@ export function CallbacksScreen() {
             setStoppingMany(ticked);
           }}
         >
-          Cancel them
+          {ticked.length === 1 ? "Cancel" : "Cancel them"}
         </button>
       </SelectionBar>
 
@@ -572,7 +589,7 @@ export function CallbacksScreen() {
           description={
             moving.one ? (
               <>
-                <MonoValue className="block tabular-nums font-medium text-ink">
+                <MonoValue className="block tabular-nums font-semibold text-ink">
                   {formatPhone(moving.one.phone_e164)}
                 </MonoValue>
                 Now due {formatIST(moving.one.requested_at)}. Pick a time, {windowWords()}.
@@ -609,34 +626,32 @@ export function CallbacksScreen() {
   );
 }
 
-/** What a change to the ticked rows did, in the server's words for each one left out. */
+/** The ticked rows a change left as they were, in the server's words for each. */
 function BulkResult({ result, onDismiss }: { result: CallbacksBulkResult; onDismiss: () => void }) {
-  const moved = result.results.filter((r) => r.status === "moved").length;
-  const cancelled = result.results.filter((r) => r.status === "cancelled").length;
-  const leftOut = result.results.filter((r) => r.status !== "moved" && r.status !== "cancelled");
+  const leftOut = leftOutOf(result);
+  const box = useRef<HTMLDivElement>(null);
+  // Brought to the person: the rows they ticked may be far down the list.
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: "center" });
+    box.current?.focus({ preventScroll: true });
+  }, [result]);
   const reasons = new Map<string, number>();
   for (const r of leftOut) {
     const reason = r.reason ?? "It could not be found any more.";
     reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
   }
-  const done = [
-    moved ? `Moved ${plural(moved, "call-back", "call-backs")}.` : null,
-    cancelled ? `Cancelled ${plural(cancelled, "call-back", "call-backs")}.` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
   return (
-    <NoticeBox
-      tone={leftOut.length ? "warn" : "ok"}
-      role="status"
-      title={done || "Nothing was changed."}
-      action={
-        <button type="button" className={TEXT_ACTION} onClick={onDismiss}>
-          Dismiss
-        </button>
-      }
-    >
-      {leftOut.length > 0 && (
+    <div ref={box} tabIndex={-1} className="rounded-md outline-none">
+      <NoticeBox
+        tone="warn"
+        role="status"
+        title={changedWords(result) ? `${changedWords(result)}.` : "Nothing was changed."}
+        action={
+          <button type="button" className={TEXT_ACTION} onClick={onDismiss}>
+            Dismiss
+          </button>
+        }
+      >
         <ul className="space-y-0.5 text-meta text-ink-muted [overflow-wrap:anywhere]">
           {[...reasons.entries()].map(([reason, count]) => (
             <li key={reason}>
@@ -644,7 +659,7 @@ function BulkResult({ result, onDismiss }: { result: CallbacksBulkResult; onDism
             </li>
           ))}
         </ul>
-      )}
-    </NoticeBox>
+      </NoticeBox>
+    </div>
   );
 }
