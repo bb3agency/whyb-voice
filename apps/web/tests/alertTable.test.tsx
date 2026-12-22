@@ -54,6 +54,8 @@ describe("the alert table", () => {
     const [email] = await screen.findAllByRole("checkbox", { name: /by Email/ });
     expect(screen.queryByRole("checkbox", { name: /Low credit/ })).toBeNull();
     expect(screen.getAllByText("Always").length).toBeGreaterThan(0);
+    // Nothing to save until something changes.
+    expect(screen.queryByRole("button", { name: /Save alerts/ })).toBeNull();
     fireEvent.click(email!);
     fireEvent.click(screen.getByRole("button", { name: /Save alerts/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
@@ -85,6 +87,20 @@ describe("the alert table", () => {
  * the permission is asked from the tap and the subscription the browser returns is what the
  * server receives; a device already on offers pause and test.
  */
+describe("a sample", () => {
+  it("wears no tick when the server sent nothing", async () => {
+    await renderClientPage(
+      <AlertsPage />,
+      routes({ "POST /v1/notifications/preferences/sample": { queued: false } }),
+    );
+    const button = await screen.findByRole("button", { name: "Send me a sample email" });
+    fireEvent.click(button);
+    expect(await screen.findByText("Sent a moment ago. Try again in a few minutes.")).toBeTruthy();
+    expect(button.textContent).toContain("Send me a sample email");
+    expect(button.textContent).not.toContain("Sent");
+  });
+});
+
 describe("phone alerts", () => {
   const KEY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
   const DEVICE = {

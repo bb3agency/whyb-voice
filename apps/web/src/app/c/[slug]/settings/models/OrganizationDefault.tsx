@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ModelTierSetting } from "@/components/modelTierSetting";
-import { PageColumns, Panel } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
 import { Disclosure, NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -33,8 +33,9 @@ export function OrganizationDefault({
   const session = useClientSession();
   const save = useSetOrganizationLlmDefault(session);
   // `ModelTierSetting` draws the save bar's faces and the refusal beside it, so a failure
-  // stays inline. The bar closes on success; the summary row's `SavedTick` says it, not a toast.
-  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
+  // stays inline. The bar closes on success and the summary row is off a phone's screen by then,
+  // so a toast says it.
+  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Model saved" });
   /**
    * `org:manage` — the owner's own permission, the one that already governs the account's
    * settings and its spending limit. An operator in view-as holds it too (D-587).
@@ -67,7 +68,7 @@ export function OrganizationDefault({
         write={write}
         status={feedback.status}
         error={save.error}
-        savedAt={save.isSuccess ? save.submittedAt : 0}
+        savedAt={0}
         onSave={(tier, done) =>
           save.mutate({ default_llm_tier: tier }, { onSuccess: done })
         }
@@ -92,44 +93,41 @@ export function OrganizationDefault({
   // Nothing to choose and nothing extra to bill where the model is included (D-750).
   if (defaults.tier_choosable === false) return choice;
   return (
-    <PageColumns
-      side={
-        <Disclosure title="How the model is billed" subtitle="Added to your per-minute rate.">
-          <ul className="space-y-2 text-body text-ink-muted">
-            <li>Changing the model does not change the voice your callers hear.</li>
-            <li>
-              {/* A SURCHARGE, not a replacement rate: the plan's per-minute rate is unchanged
-                and this is added to it (`plans.llm_model_surcharge`). One span inside the
-                flex <li>, so the link stays inline text rather than its own flex item. */}
-              <span>
-                A model&apos;s extra charge is added to your per-minute rate, as
-                its own line. What you paid this month is on the{" "}
-                <Link
-                  href={href(`/c/${slug}/billing?tab=usage`)}
-                  className="font-medium underline underline-offset-2 hover:text-ink touch:py-3.5"
-                >
-                  Usage tab of Credits &amp; billing
-                </Link>
-                .
-              </span>
-            </li>
-            <li>
-              <span>
-                Want one agent on a different model? Open it in{" "}
-                <Link
-                  href={href(`/c/${slug}/agents`)}
-                  className="font-medium underline underline-offset-2 hover:text-ink touch:py-3.5"
-                >
-                  Agents
-                </Link>{" "}
-                and pick under Model. It keeps that choice.
-              </span>
-            </li>
-          </ul>
-        </Disclosure>
-      }
-    >
+    <>
       {choice}
-    </PageColumns>
+      <Disclosure title="How the model is billed" subtitle="Added to your per-minute rate.">
+        <ul className="space-y-2 text-body text-ink-muted">
+          <li>Changing the model does not change the voice your callers hear.</li>
+          <li>
+            {/* A SURCHARGE, not a replacement rate: the plan's per-minute rate is unchanged
+              and this is added to it (`plans.llm_model_surcharge`). One span inside the
+              flex <li>, so the link stays inline text rather than its own flex item. */}
+            <span>
+              A model&apos;s extra charge is added to your per-minute rate, as
+              its own line. What you paid this month is on the{" "}
+              <Link
+                href={href(`/c/${slug}/billing?tab=usage`)}
+                className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright touch:py-3.5"
+              >
+                Usage tab of Credits &amp; billing
+              </Link>
+              .
+            </span>
+          </li>
+          <li>
+            <span>
+              Want one agent on a different model? Open it in{" "}
+              <Link
+                href={href(`/c/${slug}/agents`)}
+                className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright touch:py-3.5"
+              >
+                Agents
+              </Link>{" "}
+              and pick under Model. It keeps that choice.
+            </span>
+          </li>
+        </ul>
+      </Disclosure>
+    </>
   );
 }

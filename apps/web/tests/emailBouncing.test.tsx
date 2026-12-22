@@ -26,7 +26,7 @@ describe("emails that bounce", () => {
     expect(screen.queryByText(/are bouncing/)).toBeNull();
   });
 
-  it("names the address, explains behind Why?, and tries again on one press", async () => {
+  it("names the address, says why in the open, and tries again on one press", async () => {
     let cleared = false;
     const { calls } = await renderClientPage(<EmailBouncing canWrite reason={null} />, {
       "/v1/me": OWNER_ME,
@@ -38,7 +38,7 @@ describe("emails that bounce", () => {
       },
     });
     expect(await screen.findByText("Emails to owner@rytu.in are bouncing")).toBeTruthy();
-    expect(screen.getByText("Why?")).toBeTruthy();
+    expect(screen.getByText(/so we stopped/)).toBeTruthy();
     expect(screen.queryByText(/resend/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(cleared).toBe(true));

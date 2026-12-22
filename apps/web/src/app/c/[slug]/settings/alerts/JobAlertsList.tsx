@@ -39,6 +39,7 @@ export function JobAlertsList() {
       {failed != null ? (
         <ProblemNotice
           error={failed}
+          what="Your campaigns and lines"
           onRetry={() => {
             void campaigns.refetch();
             void lines.refetch();

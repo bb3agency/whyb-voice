@@ -13,7 +13,7 @@ import { TeamList } from "./TeamList";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -31,7 +31,6 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { addMobileNumberPath } from "@/lib/authn/mobileNumber";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { useClientRealm } from "@/lib/api/session";
-import { useDailySummary } from "@/lib/api/proof";
 import { useTeamContacts } from "@/lib/api/teamAlerts";
 import { useMyAlertOptIn, useRecordMyAlertOptIn } from "@/lib/api/whatsappAlerts";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -87,9 +86,8 @@ export function AlertsScreen() {
   const write = useWriteAccess(session, "org:manage", `change who hears about ${words.hotLeads}`);
 
   const current = state.data;
-  // The reads `TeamList` and `DailySummary` make, from the cache; each half is said once it lands.
+  // The read `TeamList` makes, from the cache.
   const team = useTeamContacts(session).data?.contacts.filter((contact) => contact.verified).length;
-  const summary = useDailySummary(session).data?.enabled;
 
   /*
    * NOTHING IS WRITABLE BY THE ASSISTANT HERE: the owner's WhatsApp is a consent recorded
@@ -145,11 +143,10 @@ export function AlertsScreen() {
       <PageTop
         summary={
           <>
-            {`${heading}, where each alert reaches you, and your daily summary.`}
+            What we tell you, and where.
             {team !== undefined ? (
               <b>{team === 0 ? " Only you hear now." : ` You and ${formatCount(team)} from your team hear now.`}</b>
             ) : null}
-            {summary !== undefined ? <b>{summary ? " Daily summary is on." : " Daily summary is off."}</b> : null}
           </>
         }
       />
@@ -194,7 +191,7 @@ export function AlertsScreen() {
                         </Link>
                       </div>
                     ) : state.error != null ? (
-                      <ProblemNotice error={state.error} onRetry={() => state.refetch()} />
+                      <ProblemNotice error={state.error} what="Your WhatsApp alerts" onRetry={() => state.refetch()} />
                     ) : !current ? (
                       <Skeleton rows={1} label="Checking your WhatsApp alerts" />
                     ) : (
@@ -217,11 +214,9 @@ export function AlertsScreen() {
                             <p>Our side, not yours. Email still works.</p>
                           </NoticeBox>
                         ) : null}
-                        {record.error != null && <ProblemNotice error={record.error} />}
                         {current.messageable ? (
                           <WithdrawControl
                             allowed={write.allowed}
-                            reason={write.reason}
                             status={feedbackFor("withdrawn")}
                             onWithdraw={() =>
                               record.mutate({
@@ -236,7 +231,7 @@ export function AlertsScreen() {
                           <GrantControl
                             notice={current.current_notice_text}
                             allowed={write.allowed && current.delivery_available}
-                            reason={write.reason ?? (current.delivery_available ? null : "Opens once WhatsApp is ready.")}
+                            reason={current.delivery_available ? null : "Opens once WhatsApp is ready."}
                             status={feedbackFor("granted")}
                             onGrant={() =>
                               record.mutate({
@@ -246,6 +241,7 @@ export function AlertsScreen() {
                             }
                           />
                         )}
+                        {record.error != null && <ProblemNotice error={record.error} />}
                       </div>
                     )}
                   </li>
@@ -253,7 +249,7 @@ export function AlertsScreen() {
                 </ul>
                 <p className="mt-4 flex flex-wrap items-center gap-x-3 border-t border-line pt-2 text-meta text-ink-muted">
                   <span>Each agent sets what counts.</span>
-                  <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION}>
+                  <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION_SM}>
                     Open agents
                   </Link>
                 </p>
@@ -262,10 +258,11 @@ export function AlertsScreen() {
             <InOrder place={4}>
               <DailySummary />
             </InOrder>
-            <InOrder place={5}>
+            {/* One column is a phone's width, where the phone's own panel comes first. */}
+            <InOrder place={6}>
               <DesktopAlerts />
             </InOrder>
-            <InOrder place={6}>
+            <InOrder place={5}>
               <PhoneAlerts />
             </InOrder>
           </>

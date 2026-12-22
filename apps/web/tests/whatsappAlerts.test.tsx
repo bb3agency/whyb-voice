@@ -516,7 +516,7 @@ describe("the owner's daily summary (D-944)", () => {
     );
     const toggle = await screen.findByRole("switch", { name: /Send me a daily summary/ });
     expect((toggle as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText(/By email, around 9 pm/)).toBeTruthy();
+    expect(screen.getByText(/By email, around 9pm/)).toBeTruthy();
     fireEvent.click(toggle);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ enabled: true });

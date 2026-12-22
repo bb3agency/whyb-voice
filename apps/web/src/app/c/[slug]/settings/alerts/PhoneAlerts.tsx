@@ -38,7 +38,7 @@ export function PhoneAlerts() {
   return (
     <Section panel title="On your phone" description="Alerts even when WHYB Voice is closed.">
       {status.error != null ? (
-        <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
+        <ProblemNotice error={status.error} what="Phone alerts" onRetry={() => void status.refetch()} />
       ) : !status.data ? (
         <Skeleton rows={2} label="Loading your phone alerts" />
       ) : (
@@ -120,10 +120,9 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
   const pause = usePausePhoneDevice(session);
   const pauseFeedback = useActionFeedback(pause, { errorTitle: "Could not change the pause" });
   const test = useTestPhoneDevice(session);
-  const testFeedback = useActionFeedback(test, {
-    errorTitle: "Could not send a test",
-    successToast: (data) => (data.queued ? "Test on its way" : "Sent a moment ago. Try again in a minute."),
-  });
+  const testFeedback = useActionFeedback(test, { errorTitle: "Could not send a test" });
+  // A second press within a minute sends nothing, so it wears no tick.
+  const held = test.data !== undefined && !test.data.queued;
   const remove = useRemovePhoneDevice(session);
   const removeFeedback = useActionFeedback(remove, {
     errorTitle: "Could not turn off phone alerts",
@@ -157,9 +156,14 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
             </ActionButton>
           </>
         )}
-        <ActionButton variant="secondary-sm" status={testFeedback.status} successLabel="Sent" onClick={() => testFeedback.run(device.id)}>
+        <ActionButton variant="secondary-sm" status={held ? "idle" : testFeedback.status} successLabel="Sent" onClick={() => testFeedback.run(device.id)}>
           Send a test
         </ActionButton>
+        {held ? (
+          <span role="status" className="text-meta text-ink-muted">
+            Sent a moment ago. Try again in a minute.
+          </span>
+        ) : null}
         <ActionButton variant="text" status={removeFeedback.status} successLabel="Off" onClick={() => removeFeedback.run(device.id)}>
           Turn off
         </ActionButton>
@@ -170,7 +174,7 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
 function OtherDevice({ device }: { device: PushDevice }) {
   const session = useClientSession();
   const remove = useRemovePhoneDevice(session);
-  const feedback = useActionFeedback(remove, { errorTitle: "Could not remove the device", successToast: "Device removed" });
+  const feedback = useActionFeedback(remove, { errorTitle: "Could not remove the device", successToast: `${device.label ?? "The device"} removed` });
   const paused = pausedWords(device);
   return (
     <DeviceRow

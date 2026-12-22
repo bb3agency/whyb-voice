@@ -34,9 +34,9 @@ export function GrantControl({
     <div className="space-y-3">
       <blockquote className="border-l-2 border-brand pl-4 text-body text-ink">{notice}</blockquote>
       {/* The accessible name stays "I agree…" through the write, so a screen reader never
-          loses the control while it shows pending, then recorded or failed. */}
-      <ActionButton type="button" variant="secondary" status={status} successLabel="Recorded" disabled={!allowed} onClick={onGrant}>
-        <BellRing aria-hidden className="h-4 w-4" />
+          loses the control while it shows pending, then on or failed. */}
+      <ActionButton type="button" variant="secondary" status={status} successLabel="On" disabled={!allowed} onClick={onGrant} className="max-sm:w-full">
+        <BellRing aria-hidden className="h-4 w-4 max-sm:hidden" />
         I agree, send me WhatsApp alerts
       </ActionButton>
       {!allowed && reason && (
@@ -58,12 +58,10 @@ export function GrantControl({
  */
 export function WithdrawControl({
   allowed,
-  reason,
   status,
   onWithdraw,
 }: {
   allowed: boolean;
-  reason: string | null;
   status: FeedbackStatus;
   onWithdraw: () => void;
 }) {
@@ -99,12 +97,6 @@ export function WithdrawControl({
       <p className="text-meta text-ink-muted">
         Email alerts continue. Turn back on any time.
       </p>
-      {!allowed && reason && (
-        <p className="flex items-start gap-2 text-meta text-ink-muted">
-          <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {reason}
-        </p>
-      )}
     </div>
   );
 }

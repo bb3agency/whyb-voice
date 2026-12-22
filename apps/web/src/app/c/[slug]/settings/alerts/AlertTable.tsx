@@ -3,8 +3,9 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
 import { InfoTip } from "@/components/console/infoTip";
+import { SaveBar } from "@/components/console/saveBar";
+import { Section } from "@/components/console/section";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
   offCells,
@@ -18,6 +19,7 @@ import {
 import { useClientSession } from "@/lib/api/session";
 import { hourWords } from "@/lib/clock";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048): one table, rows = what happened, columns = where it arrives.
@@ -53,9 +55,9 @@ export function AlertTable() {
       }
     >
       {prefs.error != null ? (
-        <ProblemNotice error={prefs.error} onRetry={() => void prefs.refetch()} />
+        <ProblemNotice error={prefs.error} what="Your alerts" onRetry={() => void prefs.refetch()} />
       ) : !prefs.data ? (
-        <Skeleton rows={6} label="Loading your alerts" />
+        <Skeleton rows={14} label="Loading your alerts" />
       ) : (
         <AlertForm key={JSON.stringify(prefs.data)} prefs={prefs.data} />
       )}
@@ -74,6 +76,23 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
   const [until, setUntil] = useState(prefs.quiet_end_hour);
   const [cap, setCap] = useState(prefs.daily_cap);
   const account = prefs.account_editable;
+  const saved = offCells(prefs);
+  const changed =
+    off.size !== saved.length ||
+    saved.some((cell) => !off.has(cell)) ||
+    quiet !== prefs.quiet_enabled ||
+    from !== prefs.quiet_start_hour ||
+    until !== prefs.quiet_end_hour ||
+    cap !== prefs.daily_cap;
+  useUnsavedGuard(changed);
+  const undo = () => {
+    save.reset();
+    setOff(new Set(saved));
+    setQuiet(prefs.quiet_enabled);
+    setFrom(prefs.quiet_start_hour);
+    setUntil(prefs.quiet_end_hour);
+    setCap(prefs.daily_cap);
+  };
 
   const label = (row: AlertKindRow) =>
     row.key === "hot_lead" ? `${words.hotLead.charAt(0).toUpperCase()}${words.hotLead.slice(1)}` : row.label;
@@ -100,6 +119,13 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
         });
       }}
     >
+      {/* Before the choices, not after Save: a sample goes out with the saved ones. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-meta text-ink-muted max-sm:basis-full">Try it:</span>
+        <SampleButton channel="email">Send me a sample email</SampleButton>
+        {prefs.governs_account ? <SampleButton channel="whatsapp">Send me a sample WhatsApp</SampleButton> : null}
+      </div>
+
       <div role="table" aria-label="Where each alert reaches you">
         <div role="row" className="hidden grid-cols-[1fr_repeat(5,4.5rem)] gap-2 pb-2 sm:grid">
           <span role="columnheader" className="text-meta text-ink-muted">
@@ -115,9 +141,9 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
           <div
             key={row.key}
             role="row"
-            className="grid grid-cols-3 items-center gap-2 border-t border-line py-3 sm:grid-cols-[1fr_repeat(5,4.5rem)]"
+            className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line py-3 last:pb-0 sm:grid sm:grid-cols-[1fr_repeat(5,4.5rem)] sm:gap-2"
           >
-            <span role="rowheader" className="col-span-3 flex items-center gap-1 text-body font-semibold text-ink sm:col-span-1">
+            <span role="rowheader" className="flex items-center gap-1 text-body font-semibold text-ink max-sm:basis-full">
               {label(row)}
               {row.always && row.why ? (
                 <InfoTip label={`${label(row)}, always on`}>
@@ -172,17 +198,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
         </label>
       </div>
 
-      {save.error ? <ProblemNotice error={save.error} /> : null}
-      <ActionButton type="submit" status={feedback.status} successLabel="Saved">
-        Save alerts
-      </ActionButton>
-
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        {/* Its own line on a phone, so the buttons wrap under one another instead of under the label. */}
-        <span className="text-meta text-ink-muted max-sm:basis-full">Try it:</span>
-        <SampleButton channel="email">Send me a sample email</SampleButton>
-        {prefs.governs_account ? <SampleButton channel="whatsapp">Send me a sample WhatsApp</SampleButton> : null}
-      </div>
+      {changed ? <SaveBar label="Save alerts" status={feedback.status} error={save.error} onCancel={undo} /> : null}
     </form>
   );
 }
@@ -204,7 +220,8 @@ function Cell({
 }) {
   if (state === "none") {
     return (
-      <span role="cell" className="text-meta text-ink-faint sm:text-center">
+      // On a phone a bare dash would not say which channel it is, so nothing is drawn there.
+      <span role="cell" className="text-meta text-ink-faint max-sm:sr-only sm:text-center">
         <span aria-hidden>–</span>
         <span className="sr-only">{`${channel}: not sent here`}</span>
       </span>
@@ -212,7 +229,7 @@ function Cell({
   }
   if (state === "always") {
     return (
-      <span role="cell" className="text-meta text-ink-muted sm:text-center">
+      <span role="cell" className="whitespace-nowrap text-meta text-ink-muted sm:text-center">
         <span className="sm:sr-only">{channel}: </span>Always
       </span>
     );
@@ -274,11 +291,24 @@ function SampleButton({ channel, children }: { channel: SampleChannel; children:
   const send = useSendAlertSample(session);
   const feedback = useActionFeedback(send, {
     errorDisplay: "toast",
-    successToast: (data) => (data.queued ? "Sample on its way" : "Sent a moment ago. Try again in a few minutes."),
   });
+  // A second press within minutes sends nothing, so it wears no tick.
+  const held = send.data !== undefined && !send.data.queued;
   return (
-    <ActionButton variant="secondary-sm" status={feedback.status} successLabel="Sent" onClick={() => feedback.run(channel)}>
-      {children}
-    </ActionButton>
+    <>
+      <ActionButton
+        variant="secondary-sm"
+        status={held ? "idle" : feedback.status}
+        successLabel="Sent"
+        onClick={() => feedback.run(channel)}
+      >
+        {children}
+      </ActionButton>
+      {held ? (
+        <span role="status" className="text-meta text-ink-muted">
+          Sent a moment ago. Try again in a few minutes.
+        </span>
+      ) : null}
+    </>
   );
 }

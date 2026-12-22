@@ -1,6 +1,6 @@
 "use client";
 
-import { ProblemNotice, Skeleton, formatINR } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -8,8 +8,6 @@ import { useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
-
-import { compareRates } from "@/lib/llmRates";
 
 import { OrganizationDefault } from "./OrganizationDefault";
 
@@ -118,12 +116,6 @@ export function ModelsScreen({ slug }: { slug: string }) {
         summary={
           <>
             The AI all your agents use.{" "}
-            {state.data && state.data.tier_choosable !== false ? (
-              <>
-                Now <b>{state.data.effective_tier_label}</b>
-                {priceInWords(state.data.in_force_surcharge_inr_per_minute)}.{" "}
-              </>
-            ) : null}
             {/* Negative margin: the 44px touch target must not stretch the line it sits in. */}
             <InfoTip label="AI model" align="end" className="touch:-my-2.5">
               <p>
@@ -136,7 +128,7 @@ export function ModelsScreen({ slug }: { slug: string }) {
       />
       {state.error != null && (
         <Panel>
-          <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+          <ProblemNotice error={state.error} what="Your AI model" onRetry={() => void state.refetch()} />
         </Panel>
       )}
 
@@ -152,10 +144,4 @@ export function ModelsScreen({ slug }: { slug: string }) {
       )}
     </PageStack>
   );
-}
-
-/** What the tier in force adds, after its name. Nothing when the server sent no figure. */
-function priceInWords(surcharge: string | null): string {
-  if (surcharge === null) return "";
-  return compareRates(surcharge, "0") === "same" ? ", no extra charge" : `, +${formatINR(surcharge)} a minute`;
 }

@@ -118,8 +118,10 @@ describe("the account's call notices (D-1021)", () => {
     const patched = calls.find((call) => call.method === "PATCH");
     expect(patched?.path).toBe("/v1/organization/call-notices");
     expect(JSON.parse(patched?.body ?? "{}")).toEqual({ ai_disclosure_enabled: true });
-    const saved = await screen.findByText("Saved. The next call uses this.");
+    // Said beside the switch that was pressed, and only there.
+    const saved = await screen.findByText("Saved");
     expect(saved.getAttribute("role")).toBe("status");
+    expect(saved.closest("label")?.contains(aiSwitch())).toBe(true);
   });
 
   it("does not hand staff switches the route refuses", async () => {
@@ -175,7 +177,14 @@ describe("a switch an agent's opening cannot take (D-865)", () => {
     await waitFor(() => expect(aiSwitch().disabled).toBe(false));
     fireEvent.click(aiSwitch());
     expect(await screen.findByRole("button", { name: /Ask .* to rewrite it/ })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Opening line"), { target: { value: "Emi kavali andi?" } });
+    // Under the switch it belongs to, so the switch never moves away from the finger.
+    const fix = screen.getByLabelText("Opening line");
+    expect(aiSwitch().compareDocumentPosition(fix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      fix.compareDocumentPosition(screen.getByRole("switch", { name: /Say the call is being recorded/ })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.change(fix, { target: { value: "Emi kavali andi?" } });
     fireEvent.click(screen.getByRole("button", { name: "Save and switch on" }));
     await waitFor(() => expect(tries).toBe(2));
     const put = calls.find((c: ApiCall) => c.method === "PUT");

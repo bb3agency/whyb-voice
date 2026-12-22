@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { TeamAlertsPanel } from "@/app/c/[slug]/agents/panels/teamAlerts";
@@ -65,6 +65,8 @@ describe("the team on the hot-lead list", () => {
     const post = calls.find((c) => c.method === "POST");
     expect(JSON.parse(post?.body ?? "{}")).toEqual({ channel: "email", address: "team@rytu.in" });
     expect(await screen.findByText(/Waiting for the code/)).toBeTruthy();
+    // The code is the next thing to type.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Code we sent there")));
   });
 
   const WAITING = {
@@ -73,12 +75,14 @@ describe("the team on the hot-lead list", () => {
     whatsapp_accounts: [],
   };
 
-  it("shows Remove working while it removes, and takes no second press", async () => {
+  it("asks before it removes someone, and takes no second press", async () => {
     const { calls } = await renderClientPage(
       list(),
       routes({ "/v1/team-alerts/contacts": WAITING, "DELETE /v1/team-alerts/contacts/c1": stillLoading() }),
     );
-    const remove = await screen.findByRole("button", { name: "Remove" });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove team@rytu.in" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    const remove = within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" });
     fireEvent.click(remove);
     await waitFor(() => expect(remove.getAttribute("aria-busy")).toBe("true"));
     fireEvent.click(remove);
@@ -101,8 +105,17 @@ describe("the team on the hot-lead list", () => {
     await waitFor(() => expect(screen.queryByText(/Check the code and try again\./)).toBeNull());
   });
 
+  const APPROVED = {
+    id: "t1",
+    account_id: "w1",
+    name: "new_enquiry",
+    language: "en",
+    status: "approved",
+    body: "{{1}} on {{2}}. Why: {{3}}",
+  };
+
   it("offers WhatsApp when the account has its own connection", async () => {
-    await renderClientPage(
+    const { calls } = await renderClientPage(
       list(),
       routes({
         "/v1/team-alerts/contacts": {
@@ -110,12 +123,36 @@ describe("the team on the hot-lead list", () => {
           max_contacts: 10,
           whatsapp_accounts: [{ id: "w1", label: "Rytu WhatsApp" }],
         },
+        "/v1/whatsapp/templates": [
+          APPROVED,
+          { ...APPROVED, id: "t2", name: "two_blanks", body: "{{1}} called about {{2}}" },
+          { ...APPROVED, id: "t3", name: "not_yet", status: "pending" },
+        ],
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Add someone from your team" }));
-    fireEvent.click(screen.getByLabelText("WhatsApp, from your own account"));
-    expect(screen.getByLabelText("Their WhatsApp number")).toBeTruthy();
-    expect(screen.getByLabelText("Approved template")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "WhatsApp" }));
+    fireEvent.change(screen.getByLabelText("Their WhatsApp number"), { target: { value: "+919000000011" } });
+    // Only a message Meta approved whose blanks we can fill; one that fits is already chosen.
+    const message = (await screen.findByLabelText("Message to send")) as HTMLSelectElement;
+    expect([...message.options].map((o) => o.text)).toEqual(["Choose a message", "new_enquiry (English)"]);
+    fireEvent.click(screen.getByRole("button", { name: "Add and send code" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({
+      channel: "whatsapp",
+      address: "+919000000011",
+      whatsapp: { account_id: "w1", template: "new_enquiry", language: "en", body_values: ["name", "phone", "why"] },
+    });
+  });
+
+  it("says what is missing instead of doing nothing", async () => {
+    const { calls } = await renderClientPage(list(), routes({ "/v1/team-alerts/contacts": WAITING }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+    expect(screen.getByText("Enter the code.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add someone from your team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add and send code" }));
+    expect(screen.getByText("Enter their email.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 });
 
@@ -143,8 +180,10 @@ describe("an agent's alerts", () => {
       "/c/acme/inbound/line-1#line-alerts",
     );
     expect(screen.getByText(/If Varsha can.t help, your team gets the caller.s details/)).toBeTruthy();
+    // It saves at once, like every other switch on the page.
+    await waitFor(() => expect(inCall.disabled).toBe(false));
     fireEvent.click(inCall);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ in_call: true });
   });

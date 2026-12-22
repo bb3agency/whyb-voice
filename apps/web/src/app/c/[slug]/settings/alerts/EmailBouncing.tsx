@@ -1,8 +1,9 @@
 "use client";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { NoticeBox, ProblemNotice } from "@/components/ui";
-import { Why } from "@/components/why";
+import { NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
+import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useEmailHealth, useRetryEmail, type BouncingAddress } from "@/lib/api/emailHealth";
 import { useClientSession } from "@/lib/api/session";
 
@@ -13,45 +14,72 @@ const WHY: Record<BouncingAddress["reason"], string> = {
 };
 
 /**
- * One line per address of this account that our email service stopped delivering to
- * (D-1130), with one button: try again once the mailbox works. Nothing while none bounce, and
+ * The addresses of this account that our email service stopped delivering to (D-1130), in one
+ * notice, each with one button: try again once the mailbox works. Nothing while none bounce, and
  * nothing while the read is loading or failed: this is a warning, not the page's content.
  */
 export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason: string | null }) {
   const session = useClientSession();
   const health = useEmailHealth(session);
-  if (!health.data || health.data.bouncing.length === 0) return null;
+  const bouncing = health.data?.bouncing ?? [];
+  const only = bouncing.length === 1 ? bouncing[0] : undefined;
+  if (bouncing.length === 0) return null;
   return (
-    <div className="space-y-2">
-      {health.data.bouncing.map((entry) => (
-        <BouncingRow key={entry.address} entry={entry} canWrite={canWrite} reason={reason} />
-      ))}
-    </div>
+    <NoticeBox
+      tone="warn"
+      role="status"
+      title={
+        <span className="[overflow-wrap:anywhere]">
+          {only ? `Emails to ${only.address} are bouncing` : `${formatCount(bouncing.length)} email addresses are bouncing`}
+        </span>
+      }
+    >
+      <ul className="mt-1 divide-y divide-line">
+        {bouncing.map((entry) => (
+          <BouncingRow key={entry.address} entry={entry} named={!only} canWrite={canWrite} reason={reason} />
+        ))}
+      </ul>
+      <p className="mt-1 text-meta text-ink-muted">
+        Check the address can receive email, then press Try again. If it still fails, it shows here again.
+      </p>
+      <p className="text-meta text-ink-muted">
+        To use a different address,{" "}
+        <a href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}`} className={TEXT_ACTION}>
+          ask us
+        </a>
+        .
+      </p>
+    </NoticeBox>
   );
 }
 
 function BouncingRow({
   entry,
+  named,
   canWrite,
   reason,
 }: {
   entry: BouncingAddress;
+  /** More than one address is listed, so each row says which it is. */
+  named: boolean;
   canWrite: boolean;
   reason: string | null;
 }) {
   const session = useClientSession();
   const retry = useRetryEmail(session);
-  const feedback = useActionFeedback(retry, { errorDisplay: "inline", successToast: "We'll send there again" });
+  const feedback = useActionFeedback(retry, { errorDisplay: "inline", successToast: `We'll send to ${entry.address} again` });
   return (
-    <NoticeBox
-      tone="warn"
-      role="status"
-      title={<span className="[overflow-wrap:anywhere]">{`Emails to ${entry.address} are bouncing`}</span>}
-      action={
+    <li className="py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span className="min-w-0 flex-1 basis-60 text-ink-muted">
+          {named ? <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{entry.address}</span> : null}
+          {WHY[entry.reason]}
+        </span>
         <ActionButton
           variant="secondary-sm"
           status={feedback.status}
-          pendingLabel="Trying"
+          pendingLabel="Trying…"
+          aria-label={named ? `Try ${entry.address} again` : undefined}
           successLabel="Trying again"
           disabled={!canWrite}
           title={reason ?? undefined}
@@ -59,14 +87,8 @@ function BouncingRow({
         >
           Try again
         </ActionButton>
-      }
-    >
-      <Why>
-        <p>{WHY[entry.reason]}</p>
-        <p>Check the address can receive email, then press Try again. If it still fails, it shows here again.</p>
-        <p>To use a different address, ask us.</p>
-      </Why>
+      </div>
       {retry.error != null ? <ProblemNotice error={retry.error} /> : null}
-    </NoticeBox>
+    </li>
   );
 }

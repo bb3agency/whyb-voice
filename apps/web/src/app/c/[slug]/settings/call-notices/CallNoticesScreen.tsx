@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import {
@@ -48,7 +48,6 @@ export function CallNoticesScreen() {
   const save = useSetCallNotices(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "change the call notices");
-  const locked = save.isPending || !write.allowed;
   // The switch last turned on, so a refusal naming an agent can be fixed in place and the
   // same switch turned on again once that agent's opening line is changed.
   const [lastOn, setLastOn] = useState<DisclosureIn | null>(null);
@@ -59,61 +58,51 @@ export function CallNoticesScreen() {
   const blocked = problemOf<"OpeningIntroducesOnAgent">(save.error, OPENING_INTRODUCES);
   const agentId = typeof blocked?.agent_id === "string" ? blocked.agent_id : "";
   const agentName = typeof blocked?.agent_name === "string" ? blocked.agent_name : "";
+  // Beside the switch that was pressed: its saving, its tick, or what refused it.
+  const pressed = save.variables ? (save.variables.ai_disclosure_enabled !== undefined ? "ai" : "recording") : null;
+  const statusOf = (which: "ai" | "recording") => (pressed === which ? feedback.status : "idle");
+  const refusal =
+    save.error == null ? null : agentId && lastOn ? (
+      <BlockedAgent
+        agentId={agentId}
+        agentName={agentName}
+        error={save.error}
+        retrying={save.isPending}
+        retry={() => save.mutate(lastOn)}
+        agentHref={href(`/c/${session.orgSlug}/agents/${agentId}`)}
+      />
+    ) : (
+      <ProblemNotice error={save.error} />
+    );
 
   return (
     <PageStack>
       <PageTop
         summary={
           <>
-            {notices.data ? <b>{inForce(notices.data.ai_disclosure_enabled, notices.data.recording_notice_enabled)} </b> : null}
-            What every call says first, answered or placed.{" "}
-            <span>One setting for all your agents, lines and campaigns.</span>
+            What every call says first, answered or placed.
+            {notices.data ? <b> {inForce(notices.data.ai_disclosure_enabled, notices.data.recording_notice_enabled)}</b> : null}
           </>
         }
       />
       <RestrictionNote reason={write.reason} />
       <Panel>
         {notices.error ? (
-          <ProblemNotice error={notices.error} onRetry={() => void notices.refetch()} />
+          <ProblemNotice error={notices.error} what="Your call notices" onRetry={() => void notices.refetch()} />
         ) : !notices.data ? (
           <Skeleton rows={2} label="Checking your call notices" />
         ) : (
           <>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              {/* Above the switches, so two "off" positions are never read as "it may pass
-                  for human". Quiet on purpose: a guarantee, not an alert. */}
-              <p className="text-meta text-ink-muted">
-                {splitPromise(notices.data.truthful_answer_rule).lead}
-              </p>
-              <p role="status" className="text-meta text-ink-muted">
-                {feedback.status === "pending"
-                  ? "Saving…"
-                  : feedback.status === "success"
-                    ? "Saved. The next call uses this."
-                    : ""}
-              </p>
-            </div>
-            {save.error != null && agentId && lastOn ? (
-              <BlockedAgent
-                agentId={agentId}
-                agentName={agentName}
-                error={save.error}
-                retrying={save.isPending}
-                retry={() => save.mutate(lastOn)}
-                agentHref={href(`/c/${session.orgSlug}/agents/${agentId}`)}
-              />
-            ) : (
-              save.error != null && (
-                <div className="mt-3">
-                  <ProblemNotice error={save.error} />
-                </div>
-              )
-            )}
+            {/* Above the switches, so two "off" positions are never read as "it may pass
+                for human". Quiet on purpose: a guarantee, not an alert. */}
+            <p className="text-meta text-ink-muted">{splitPromise(notices.data.truthful_answer_rule).lead}</p>
             <div className="mt-2 divide-y divide-line border-y border-line">
               <NoticeToggle
                 label="Say it is an AI assistant"
                 checked={notices.data.ai_disclosure_enabled}
-                pending={locked}
+                locked={!write.allowed || (save.isPending && pressed !== "ai")}
+                status={statusOf("ai")}
+                refusal={pressed === "ai" ? refusal : null}
                 onLine="Every call says so when it starts."
                 offLine="Calls won't bring it up, but always say so if asked."
                 onChange={(next) => flip({ ai_disclosure_enabled: next }, next)}
@@ -121,7 +110,9 @@ export function CallNoticesScreen() {
               <NoticeToggle
                 label="Say the call is being recorded"
                 checked={notices.data.recording_notice_enabled}
-                pending={locked}
+                locked={!write.allowed || (save.isPending && pressed !== "recording")}
+                status={statusOf("recording")}
+                refusal={pressed === "recording" ? refusal : null}
                 onLine={
                   notices.data.calls_recorded
                     ? "Every call says so when it starts."
@@ -150,7 +141,7 @@ export function CallNoticesScreen() {
                   <Term id="dpdp" term="DPDP Act" />; with this off, your own privacy notice has
                   to cover it.
                 </p>
-                <p>Changes take effect on the next call.</p>
+                <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
               </div>
             </Disclosure>
           </>
@@ -189,7 +180,7 @@ function BlockedAgent({
   const { session } = useClientRealm();
   const agent = useAgent(session, agentId);
   return (
-    <div className="mt-3 space-y-2">
+    <div className="space-y-2">
       {!agent.data ? (
         <ProblemNotice error={error} />
       ) : (
@@ -205,13 +196,15 @@ function BlockedAgent({
 /**
  * One notice, as a switch and one line saying what its current position does.
  *
- * `pending` disables BOTH switches while either is in flight: the two write one row, and a
- * second click before the first response would race it.
+ * While either is saving, neither takes a press: the two write one row, and a second click
+ * before the first response would race it. What refused it opens under it, never above.
  */
 function NoticeToggle({
   label,
   checked,
-  pending,
+  locked,
+  status,
+  refusal,
   onLine,
   offLine,
   offIsWarning = false,
@@ -219,7 +212,9 @@ function NoticeToggle({
 }: {
   label: string;
   checked: boolean;
-  pending: boolean;
+  locked: boolean;
+  status: FeedbackStatus;
+  refusal: ReactNode;
   onLine: string;
   offLine: string;
   /** Off leaves a duty the owner must meet elsewhere, so the off line is a warning. */
@@ -232,7 +227,8 @@ function NoticeToggle({
     <ToggleSwitch
       label={label}
       checked={checked}
-      disabled={pending}
+      disabled={locked}
+      status={status}
       onChange={onChange}
       describedBy={lineId}
       className="py-3"
@@ -246,6 +242,7 @@ function NoticeToggle({
         {warn && <TriangleAlert aria-hidden className="mt-[3px] h-3.5 w-3.5 shrink-0 text-warn" />}
         <span>{checked ? onLine : offLine}</span>
       </p>
+      {refusal ? <div className="mt-3 sm:pl-12">{refusal}</div> : null}
     </ToggleSwitch>
   );
 }
