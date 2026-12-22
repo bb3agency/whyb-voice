@@ -70,6 +70,27 @@ describe("LineChart", () => {
   });
 });
 
+describe("A chart that is its own panel", () => {
+  it("carries its note and its switch on the heading's row, before Show as table", () => {
+    render(
+      <BarChart
+        heading={2}
+        title="Busy hours"
+        info="Each square is an hour."
+        action={<button type="button">Leads</button>}
+        categories={["Mon"]}
+        series={[{ label: "Calls", values: [3] }]}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Busy hours", level: 2 })).toBeTruthy();
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "About Busy hours",
+      "Leads",
+      "Show as table",
+    ]);
+  });
+});
+
 describe("BarChart", () => {
   it("prints the screen's own money text, never a re-derived float", () => {
     render(
@@ -104,7 +125,7 @@ describe("DonutChart", () => {
 });
 
 describe("ActivityHeatmap", () => {
-  it("adds up the IST buckets into a seven by twenty-four table", () => {
+  it("reads as hours down and seven days across, without the hours nobody called in", () => {
     render(
       <ActivityHeatmap
         title="When callers ring"
@@ -116,9 +137,10 @@ describe("ActivityHeatmap", () => {
       />,
     );
     const rows = within(screen.getByRole("table", { name: "When callers ring" })).getAllByRole("row");
-    expect(rows).toHaveLength(8);
-    expect(within(rows[0]).getAllByRole("columnheader")).toHaveLength(25);
-    expect(within(rows[1]).getAllByRole("cell")[10].textContent).toBe("5");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getAllByRole("columnheader")).toHaveLength(8);
+    expect(within(rows[1]).getByRole("rowheader").textContent).toBe("10am");
+    expect(within(rows[1]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["5", "0", "0", "0", "0", "0", "0"]);
   });
 });
 

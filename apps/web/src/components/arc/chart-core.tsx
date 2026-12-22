@@ -26,6 +26,7 @@ import {
 import clsx from "clsx";
 import { Table2 } from "lucide-react";
 
+import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ScrollRegion, Skeleton, formatCount } from "@/components/ui";
 
@@ -70,6 +71,15 @@ export function niceTicks(max: number, count = 4): number[] {
   const ticks: number[] = [];
   for (let v = 0; v < max + step * 0.999; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
   return ticks;
+}
+
+/**
+ * The room left of a plot for its scale, whose words start on the chart's own left edge (so on
+ * the heading's, in a panel). Digits run about 7px each at the scale's 12px, and the least room
+ * fits "100", so charts of small counts share one plot edge.
+ */
+export function scaleRoom(max: number, formatTick: (value: number) => string): number {
+  return Math.max(34, ...niceTicks(max).map((t) => Array.from(formatTick(t)).length * 7 + 8));
 }
 
 /** The rendered width of a container, following it as the layout changes. */
@@ -146,6 +156,10 @@ export type ChartStateProps = {
    * `Panel`, not into a `Section panel`, whose title would be a second one.
    */
   heading?: 2 | 3;
+  /** With `heading`: the reasoning behind an ⓘ beside the title, as `Section`'s `info`. */
+  info?: ReactNode;
+  /** With `heading`: a switch or a quiet link on the heading's row, before "Show as table". */
+  action?: ReactNode;
 };
 
 export type ChartFrameProps = ChartStateProps & {
@@ -187,6 +201,8 @@ export function ChartFrame({
   showTableLabel = "Show as table",
   hideTableLabel = "Hide table",
   heading,
+  info,
+  action,
   className,
   children,
 }: ChartFrameProps) {
@@ -200,9 +216,12 @@ export function ChartFrame({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {heading ? (
           <figcaption className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-3">
-            <Heading id={titleId} className="text-heading text-ink [overflow-wrap:anywhere]">
-              {title}
-            </Heading>
+            <span className="flex min-w-0 items-center gap-1">
+              <Heading id={titleId} className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">
+                {title}
+              </Heading>
+              {info ? <InfoTip label={title}>{info}</InfoTip> : null}
+            </span>
             {description ? <span className="text-meta text-ink-muted">{description}</span> : null}
           </figcaption>
         ) : (
@@ -213,20 +232,24 @@ export function ChartFrame({
             {description ? <p className="text-meta text-ink-muted">{description}</p> : null}
           </div>
         )}
-        {plotState === "ready" ? (
-          <button
-            type="button"
-            data-chart-toggle
-            aria-expanded={tableShown}
-            onClick={() => setTableShown((shown) => !shown)}
-            // The console's one text action, so it reads like every other "do something"
-            // link; the negative margin keeps a 44px touch target without pushing it below
-            // the line it sits on.
-            className={clsx(TEXT_ACTION_SM, "shrink-0 touch:-my-2.5", heading ? "-mx-2 -my-1" : "-my-1.5")}
-          >
-            <Table2 aria-hidden className="h-3.5 w-3.5" />
-            {tableShown ? hideTableLabel : showTableLabel}
-          </button>
+        {(heading && action) || plotState === "ready" ? (
+          <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
+            {heading ? action : null}
+            {plotState === "ready" ? (
+              <button
+                type="button"
+                data-chart-toggle
+                aria-expanded={tableShown}
+                onClick={() => setTableShown((shown) => !shown)}
+                // The negative margins put its words, not its padding, on the chart's edges, and
+                // keep a 44px touch target without pushing it below the line it sits on.
+                className={clsx(TEXT_ACTION_SM, "-mx-2 shrink-0 touch:-my-2.5", heading ? "-my-1" : "-my-1.5")}
+              >
+                <Table2 aria-hidden className="h-3.5 w-3.5" />
+                {tableShown ? hideTableLabel : showTableLabel}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {plotState === "loading" ? (
@@ -255,14 +278,18 @@ export function ChartFrame({
   );
 }
 
+/** The first column names the row and stays in sight; figures end their column, as in every other table. */
+const ROW_NAME = "sticky left-0 bg-surface py-1.5 pr-4 text-left";
+const FIGURE = "py-1.5 pl-4 text-right";
+
 function DataTable({ title, table, visible }: { title: string; table: ChartTable; visible: boolean }) {
   const body = (
-      <table className="w-full text-left text-meta">
+      <table className="w-full text-meta">
         <caption className="sr-only">{title}</caption>
         <thead>
           <tr className="border-b border-line">
-            {table.columns.map((column) => (
-              <th key={column} scope="col" className="py-1.5 pr-4 font-semibold text-ink-muted">
+            {table.columns.map((column, i) => (
+              <th key={column} scope="col" className={clsx(i === 0 ? ROW_NAME : FIGURE, "font-semibold text-ink-muted")}>
                 {column}
               </th>
             ))}
@@ -273,11 +300,11 @@ function DataTable({ title, table, visible }: { title: string; table: ChartTable
             <tr key={i} className="border-b border-line last:border-0">
               {row.map((cell, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row" className="py-1.5 pr-4 font-medium text-ink">
+                  <th key={j} scope="row" className={clsx(ROW_NAME, "font-normal text-ink")}>
                     {cell}
                   </th>
                 ) : (
-                  <td key={j} className="py-1.5 pr-4 tabular-nums text-ink">
+                  <td key={j} className={clsx(FIGURE, "tabular-nums text-ink")}>
                     {typeof cell === "number" ? formatCount(cell) : cell}
                   </td>
                 ),

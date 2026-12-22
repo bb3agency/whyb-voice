@@ -21,6 +21,7 @@ import {
   ChartTooltip,
   formatCompact,
   niceTicks,
+  scaleRoom,
   seriesColor,
   usePlotWidth,
   type ChartStateProps,
@@ -67,9 +68,8 @@ export type BarChartProps = ChartStateProps & {
   className?: string;
 };
 
-const MARGIN = { top: 8, right: 8, bottom: 22, left: 40 };
-/** In a panel the scale starts on the heading's edge and the last bar ends on the panel's. */
-const PANEL_MARGIN = { top: 8, right: 0, bottom: 22, left: 34 };
+/** The scale starts on the chart's left edge and the last bar ends on its right one. */
+const MARGIN = { top: 8, right: 0, bottom: 22 };
 const MAX_BAR = 24;
 const GAP = 2;
 
@@ -128,7 +128,6 @@ export function BarChart({
           peak={peak}
           formatTick={formatTick}
           text={text}
-          inPanel={state.heading !== undefined}
         />
       ) : (
         <Rows
@@ -154,9 +153,7 @@ function Columns({
   peak,
   formatTick,
   text,
-  inPanel,
 }: {
-  inPanel: boolean;
   categories: string[];
   series: BarSeries[];
   stacked: boolean;
@@ -167,7 +164,7 @@ function Columns({
   text: (s: BarSeries, i: number) => string;
 }) {
   const { ref, width } = usePlotWidth();
-  const margin = inPanel ? PANEL_MARGIN : MARGIN;
+  const margin = { ...MARGIN, left: scaleRoom(peak, formatTick) };
   const [hover, setHover] = useState<number | null>(null);
   const ticks = niceTicks(peak);
   const top = ticks[ticks.length - 1] || 1;
@@ -193,13 +190,7 @@ function Columns({
         {ticks.map((t) => (
           <g key={t}>
             <line x1={margin.left} x2={width - margin.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-            <text
-              x={inPanel ? 0 : margin.left - 6}
-              y={y(t)}
-              dy="0.32em"
-              textAnchor={inPanel ? "start" : "end"}
-              className="fill-ink-faint text-[12px] tabular-nums"
-            >
+            <text x={0} y={y(t)} dy="0.32em" className="fill-ink-faint text-[12px] tabular-nums">
               {formatTick(t)}
             </text>
           </g>

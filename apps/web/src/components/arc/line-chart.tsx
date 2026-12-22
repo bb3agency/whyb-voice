@@ -17,6 +17,7 @@ import {
   ChartTooltip,
   formatCompact,
   niceTicks,
+  scaleRoom,
   seriesColor,
   usePlotWidth,
   type ChartStateProps,
@@ -40,13 +41,16 @@ export type LineChartProps = ChartStateProps & {
   /** A wash under a single series. Ignored for two or more, where washes would overlap. */
   area?: boolean;
   height?: number;
+  /** Room for the scale, when something under the chart must stand on the same plot edge. */
+  axisWidth?: number;
   formatTick?: (value: number) => string;
   /** Heading of the table's first column. */
   labelColumn?: string;
   className?: string;
 };
 
-const MARGIN = { top: 8, right: 8, bottom: 22, left: 40 };
+/** The scale starts on the chart's left edge and the last point stands on its right one. */
+const MARGIN = { top: 8, right: 0, bottom: 22 };
 
 export function LineChart({
   title,
@@ -56,6 +60,7 @@ export function LineChart({
   series,
   area = false,
   height = 200,
+  axisWidth,
   formatTick = formatCompact,
   labelColumn = "Period",
   className,
@@ -67,11 +72,12 @@ export function LineChart({
   const isEmpty = labels.length === 0 || values.length === 0;
   const ticks = niceTicks(Math.max(0, ...values));
   const top = ticks[ticks.length - 1] || 1;
-  const plotW = Math.max(40, width - MARGIN.left - MARGIN.right);
+  const left = axisWidth ?? scaleRoom(top, formatTick);
+  const plotW = Math.max(40, width - left - MARGIN.right);
   const plotH = height - MARGIN.top - MARGIN.bottom;
-  const x = (i: number) => MARGIN.left + (labels.length <= 1 ? plotW / 2 : (i / (labels.length - 1)) * plotW);
+  const x = (i: number) => left + (labels.length <= 1 ? plotW / 2 : (i / (labels.length - 1)) * plotW);
   const y = (v: number) => MARGIN.top + (1 - v / top) * plotH;
-  // Label every k-th x so labels never collide: a slot sized to the longest label (11px text
+  // Label every k-th x so labels never collide: a slot sized to the longest label (12px text
   // runs about 6.5px a character) plus a gap. The last is always kept, so a regular label
   // too close to it gives way.
   const slot = Math.max(56, Math.max(0, ...labels.map((label) => label.length)) * 6.5 + 20);
@@ -104,11 +110,11 @@ export function LineChart({
       {...state}
     >
       <div ref={ref} className="w-full">
-        <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} className="block max-w-full">
+        <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} className="block max-w-full overflow-visible">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-              <text x={MARGIN.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-faint text-[12px] tabular-nums">
+              <line x1={left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
+              <text x={0} y={y(t)} dy="0.32em" className="fill-ink-faint text-[12px] tabular-nums">
                 {formatTick(t)}
               </text>
             </g>
@@ -181,7 +187,7 @@ export function LineChart({
             </g>
           ) : null}
           <rect
-            x={MARGIN.left}
+            x={left}
             y={MARGIN.top}
             width={plotW}
             height={plotH}

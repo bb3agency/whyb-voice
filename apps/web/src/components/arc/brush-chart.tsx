@@ -17,7 +17,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { lookup } from "@/lib/lookup";
 
 import { LineChart } from "./line-chart";
-import { usePlotWidth, type ChartStateProps } from "./chart-core";
+import { formatCompact, scaleRoom, usePlotWidth, type ChartStateProps } from "./chart-core";
 
 export type BrushChartProps = ChartStateProps & {
   title: string;
@@ -82,6 +82,8 @@ export function BrushChart({
   // strip rather than in pixels: right at any width, before the strip is measured too.
   const pctOf = (i: number) => `${last === 0 ? 0 : (i / last) * 100}%`;
   const peak = Math.max(1, ...values);
+  // Measured on the whole period, so the plot above does not shift as the window moves.
+  const axisWidth = scaleRoom(peak, formatCompact);
   const overview =
     n > 1
       ? values.map((v, i) => `${i ? "L" : "M"}${xOf(i).toFixed(1)},${(STRIP - 4 - (v / peak) * (STRIP - 8)).toFixed(1)}`).join(" ")
@@ -132,12 +134,15 @@ export function BrushChart({
         series={[{ label: seriesLabel, values: values.slice(from, to + 1), display: display?.slice(from, to + 1) }]}
         area
         height={height}
+        axisWidth={axisWidth}
         {...state}
       />
       {n > 1 && !state.loading && !state.error ? (
-        // Clipped sideways: the end handle's touch area reaches past the strip's edge.
-        <div className="mt-3 space-y-1 overflow-x-clip">
-          <div ref={ref} className="relative w-full select-none" style={{ height: STRIP }} onPointerMove={onMove} onPointerUp={onUp}>
+        // The strip keeps the plot's own margins, so a day stands under the same day above.
+        // Clipped sideways, 4px past the edge: the end handle shows whole, its touch area does not
+        // widen the page.
+        <div className="-mr-1 mt-3 space-y-1 overflow-x-clip pr-1">
+          <div ref={ref} className="relative select-none" style={{ height: STRIP, marginLeft: axisWidth }} onPointerMove={onMove} onPointerUp={onUp}>
             <svg aria-hidden width="100%" height={STRIP} viewBox={`0 0 ${width} ${STRIP}`} className="block max-w-full rounded-md bg-surface-muted">
               <path d={overview} fill="none" stroke="var(--text-faint)" strokeWidth={1.5} />
             </svg>

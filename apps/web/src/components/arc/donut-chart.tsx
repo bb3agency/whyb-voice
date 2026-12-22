@@ -95,7 +95,7 @@ export function DonutChart({
       className={className}
       {...state}
     >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+      <div className="flex flex-wrap items-center justify-center gap-4">
         <div className="relative shrink-0" style={{ width: size, height: size }}>
           <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
             <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-muted)" strokeWidth={stroke} />
@@ -129,7 +129,7 @@ export function DonutChart({
             <span className="text-meta text-ink-muted">{hover !== null ? parts[hover].label : centerLabel}</span>
           </div>
         </div>
-        <ul className="min-w-0 grow basis-48 space-y-1.5">
+        <ul className="min-w-0 grow basis-36 space-y-1.5">
           {parts.map((s, i) => (
             <li key={s.label} className="flex items-center gap-2 text-meta" onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
               <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color ?? seriesColor(i) }} />

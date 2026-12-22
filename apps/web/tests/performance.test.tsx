@@ -210,11 +210,11 @@ describe("the performance report", () => {
   it("puts the server's Monday on the chart's Monday", async () => {
     await renderClientPage(page, routes());
     const table = await screen.findByRole("table", { name: "Calls by day and hour" });
-    const monday = within(table).getByRole("rowheader", { name: "Mon" }).closest("tr") as HTMLElement;
-    const sunday = within(table).getByRole("rowheader", { name: "Sun" }).closest("tr") as HTMLElement;
-    // Column 0 is the day; 10:00 is column 11, 18:00 column 19.
-    expect(monday.children[11]?.textContent).toBe("5");
-    expect(sunday.children[19]?.textContent).toBe("2");
+    const ten = within(table).getByRole("rowheader", { name: "10am" }).closest("tr") as HTMLElement;
+    const six = within(table).getByRole("rowheader", { name: "6pm" }).closest("tr") as HTMLElement;
+    // Column 0 is the hour; Monday is column 1, Sunday column 7.
+    expect(ten.children[1]?.textContent).toBe("5");
+    expect(six.children[7]?.textContent).toBe("2");
   });
 
   it("states the server's median and 90th percentile, not ones re-derived from the bins", async () => {

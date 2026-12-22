@@ -63,6 +63,8 @@ export function ActivityHeatmap({
     if (c.weekday >= 0 && c.weekday < 7 && c.hour >= 0 && c.hour < 24) grid[c.weekday][c.hour] += Math.max(0, c.count);
   }
   const peak = Math.max(0, ...grid.flat());
+  // An hour with no call all week is left out of the table: the grid already shows it empty.
+  const hours = Array.from({ length: 24 }, (_, h) => h).filter((h) => grid.some((row) => row[h] > 0));
   const { ref, width } = usePlotWidth();
   const [hover, setHover] = useState<{ d: number; h: number; x: number; y: number } | null>(null);
   const step = (v: number) => (v <= 0 || peak === 0 ? 0 : Math.min(4, Math.ceil((v / peak) * 4)));
@@ -77,8 +79,8 @@ export function ActivityHeatmap({
       height={190}
       isEmpty={peak === 0}
       table={{
-        columns: ["Day", ...Array.from({ length: 24 }, (_, h) => hourWords(h))],
-        rows: grid.map((row, d) => [weekdays[d] ?? DAYS[d], ...row]),
+        columns: ["Hour", ...DAYS.map((day, d) => weekdays[d] ?? day)],
+        rows: hours.map((h) => [hourWords(h), ...grid.map((row) => row[h])]),
       }}
       className={className}
       {...state}
@@ -105,7 +107,7 @@ export function ActivityHeatmap({
           ))}
           <span />
           {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="whitespace-nowrap text-[11px] text-ink-faint">
+            <span key={h} className="whitespace-nowrap text-[12px] text-ink-faint">
               {h % 6 === 0 ? hourWords(h) : ""}
             </span>
           ))}
