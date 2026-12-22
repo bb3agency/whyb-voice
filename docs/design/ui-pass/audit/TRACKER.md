@@ -83,7 +83,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | fixed 816bb40 |
 | 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
 | 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | fixed 2c40b33 |
-| 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open: the logo stays in the bar (founder, 22 Dec 2026), only the balance moves |
+| 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | fixed 9973f1a |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
 | 01-7 | B | /assistant, a task running, all widths | The running task is a floating card inside the panel: | open |
@@ -108,7 +108,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-1 | B | Every button, chip, pill and field, all widths | Words sit 1.5 to 2.3 px above the middle. | fixed 2a4293d |
 | 02-2 | B | Any row with two kinds of control, desktop | Heights never match: | fixed 2a4293d |
 | 02-3 | B | Every confirm dialog and every ActionButton, desktop | A short label floats in a wide button: | fixed 2c40b33 |
-| 02-5 | B | Labels, table heads, small buttons, all widths | Every "medium" weight shows as ordinary text, because Nilo has only 200, 400 and 600. | open |
+| 02-5 | B | Labels, table heads, small buttons, all widths | Every "medium" weight shows as ordinary text, because Nilo has only 200, 400 and 600. | fixed 759414b |
 | 02-6 | B | Every form, all widths | Labels, help and error sentences are 12 px, while the look's small text is 13.5 and table text 15. | fixed 2a4293d |
 | 02-7 | B | Disabled text fields, all widths | A switched-off text field looks exactly like a live one: | fixed 2a4293d |
 | 02-9 | B | Tick boxes and round buttons, desktop and phone | 88 hand-made ones in 12, 13, 14, 16 and 20 px; about 25 name no colour, so the browser draws them blue; the rest come in two greens. | fixed fdead54 |
