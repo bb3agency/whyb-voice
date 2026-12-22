@@ -1001,6 +1001,7 @@ def koyal_link(cfg: WorkerSettings, session: VoiceSession) -> KoyalLink:
         voice_language=speaking.voice_language or speaking.language,
         speed=speaking.speed,
         volume=speaking.volume,
+        dictionary=speaking.dictionary_id,
         sample_rate=SAMPLE_RATE,
     )
 
@@ -1142,20 +1143,29 @@ async def _koyal_bytes(
     speaking, keys = session.speaking, session.keys
     if keys.plivo_id is None or keys.plivo_token is None:
         raise ValueError("a Koyal voice needs a Plivo speech account")
-    account = keys.plivo_id.get_secret_value()
-    answered = await http.post(
-        cfg.koyal_speech_http_url.replace("{auth_id}", account),
-        auth=(account, keys.plivo_token.get_secret_value()),
-        json={
-            "text": koyal_speech.readable(text),
-            **koyal_speech.options(
-                voice=speaking.voice,
-                speed=speaking.speed,
-                volume=speaking.volume,
-                audio=koyal_speech.phone_audio(SAMPLE_RATE),
-            ),
-        },
-    )
+    account, token = keys.plivo_id.get_secret_value(), keys.plivo_token.get_secret_value()
+
+    async def ask(dictionary: str | None) -> httpx.Response:
+        return await http.post(
+            cfg.koyal_speech_http_url.replace("{auth_id}", account),
+            auth=(account, token),
+            json={
+                "text": koyal_speech.readable(text),
+                **koyal_speech.options(
+                    voice=speaking.voice,
+                    speed=speaking.speed,
+                    volume=speaking.volume,
+                    audio=koyal_speech.phone_audio(SAMPLE_RATE),
+                    dictionary=dictionary,
+                ),
+            },
+        )
+
+    answered = await ask(speaking.dictionary_id)
+    if speaking.dictionary_id is not None and answered.status_code in (400, 404):
+        # The dictionary only betters how a name sounds, so the words are asked for without it. A
+        # refusal of anything else is refused again.
+        answered = await ask(None)
     answered.raise_for_status()
     return answered.content
 

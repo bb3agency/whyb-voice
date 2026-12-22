@@ -18,7 +18,7 @@ import base64
 import json
 import ssl
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
-from contextlib import suppress
+from contextlib import aclosing, suppress
 from typing import Any, Final, Literal
 from uuid import uuid4
 
@@ -318,6 +318,14 @@ _KOYAL_WHY: Final[dict[str, Why]] = {
 }
 
 
+class _DictionaryRefusedError(Exception):
+    """Plivo no longer has the pronunciation dictionary the words were asked for with."""
+
+
+async def _charged_already() -> None:
+    """The refused request cost nothing, and what is asked for in its place was counted with it."""
+
+
 class KoyalLink(VoiceLink):
     """Plivo's Koyal (www.plivo.com/docs/models/text-to-speech `api/realtime`, 19 Dec 2026): each
     piece is a reply of its own, named by a `context_id` never used before. Its sound comes as
@@ -338,6 +346,7 @@ class KoyalLink(VoiceLink):
         voice_language: str,
         speed: float | None,
         volume: float | None,
+        dictionary: str | None = None,
         sample_rate: int,
     ) -> None:
         super().__init__(
@@ -349,6 +358,7 @@ class KoyalLink(VoiceLink):
             speed=speed,
             volume=volume,
             audio=koyal_speech.phone_audio(sample_rate),
+            dictionary=dictionary,
         )
         self._context = ""
 
@@ -366,6 +376,28 @@ class KoyalLink(VoiceLink):
             "finish": True,
             **self._options,
         }
+
+    async def say(
+        self,
+        text: str,
+        language: str,
+        *,
+        by: Callable[[], float],
+        sent: Callable[[], Awaitable[None]],
+    ) -> AsyncGenerator[bytes, None]:
+        """A dictionary only betters how a name sounds, so one Plivo refuses is left out for the
+        rest of the call and the same words are asked for again, in the same voice."""
+        try:
+            async with aclosing(super().say(text, language, by=by, sent=sent)) as sounds:
+                async for sound in sounds:
+                    yield sound
+            return
+        except _DictionaryRefusedError:
+            logger.warning("koyal_dictionary_refused")
+            del self._options[koyal_speech.DICTIONARY]
+        async with aclosing(super().say(text, language, by=by, sent=_charged_already)) as sounds:
+            async for sound in sounds:
+                yield sound
 
     def _why_refused(self, exc: Exception) -> Why:
         if isinstance(exc, InvalidStatus):
@@ -409,6 +441,11 @@ class KoyalLink(VoiceLink):
             case "done":
                 return None
             case "error":
+                if (
+                    message.get("param") == koyal_speech.DICTIONARY
+                    and koyal_speech.DICTIONARY in self._options
+                ):
+                    raise _DictionaryRefusedError
                 code = str(message.get("code") or "")
                 logger.bind(code=code).warning("koyal_refused")
                 raise VoiceLostError(_KOYAL_WHY.get(code, "error"))

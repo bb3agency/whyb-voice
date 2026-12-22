@@ -147,6 +147,9 @@ class CallWorld:
     koyal_refuses: deque[tuple[int, str]] = field(default_factory=deque)
     koyal_waits: deque[float | None] = field(default_factory=deque)
     koyal_errors: deque[str] = field(default_factory=deque)
+    #: The pronunciation dictionaries the account has.
+    koyal_dictionaries: set[str] = field(default_factory=set)
+    koyal_http_asked: list[dict[str, Any]] = field(default_factory=list)
     koyal_drops: deque[tuple[float, int]] = field(default_factory=deque)
     #: Cancelled replies go on sounding for this many pieces, as what was on its way does.
     koyal_late_pieces: int = 0
@@ -731,7 +734,16 @@ def build(world: World) -> FastAPI:
 
     # -- Koyal (www.plivo.com/docs/models/text-to-speech `api/realtime`, read 19 Dec 2026) -------
 
-    _first = {"model_id", "voice_id", "output_format", "pace", "volume"}
+    _first = {"model_id", "voice_id", "output_format", "pace", "volume"} | {
+        "pronunciation_dictionary_id"
+    }
+
+    def unknown_dictionary(call: CallWorld, asked: dict[str, Any]) -> dict[str, Any] | None:
+        """`troubleshooting/errors`, for a deleted or unknown one."""
+        named = asked.get("pronunciation_dictionary_id")
+        if named is None or named in call.koyal_dictionaries:
+            return None
+        return {"code": "not_found", "number": 7040, "param": "pronunciation_dictionary_id"}
 
     def koyal_call(headers: Any, auth_id: str) -> CallWorld | None:
         kind, _, pair = headers.get("authorization", "").partition(" ")
@@ -816,6 +828,9 @@ def build(world: World) -> FastAPI:
                     await ws.send_json({**error, "code": "invalid_request", "param": field_})
                     continue
                 used.add(key)
+                if (gone := unknown_dictionary(call, message)) is not None:
+                    await ws.send_json({**error, "status_code": 404, **gone})
+                    continue
                 if call.koyal_errors:
                     await ws.send_json({**error, "code": call.koyal_errors.popleft()})
                     continue
@@ -834,6 +849,9 @@ def build(world: World) -> FastAPI:
         body = await request.json()
         if call is None or call.refuse_speech_http:
             return JSONResponse({"code": "unauthorized", "number": 4260}, status_code=401)
+        call.koyal_http_asked.append(body)
+        if (gone := unknown_dictionary(call, body)) is not None:
+            return JSONResponse(gone, status_code=404)
         call.spoken_http.append(body["text"])
         return Response(_said(body["text"], KOYAL_HERTZ), media_type="application/octet-stream")
 

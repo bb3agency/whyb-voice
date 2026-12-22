@@ -376,3 +376,69 @@ async def test_a_koyal_voice_without_its_account_is_refused_by_name(
         koyal_link(worker_settings(stand.doubles), session)
     with pytest.raises(ValueError, match="Plivo speech account"):
         await in_own_voice(worker_settings(stand.doubles), session, FIRST, "te-IN", timeout_s=5)
+
+
+# -- the names it is taught --------------------------------------------------
+
+TAUGHT = "pd_2bb70cb1eea545e08c83a98076802c8f"
+
+
+async def test_every_reply_names_the_dictionary_and_one_without_it_names_none(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(
+        FIRST, words=TURNS[:1], voice="plivo", speaking={"dictionary_id": TAUGHT}
+    )
+    call.koyal_dictionaries.add(TAUGHT)
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    await ask(phone)
+    await over(call, phone)
+    assert [a["text"] for a in call.koyal_asked] == [OPENING, FIRST]
+    assert {a["pronunciation_dictionary_id"] for a in call.koyal_asked} == {TAUGHT}
+    plain, phone = await answered(stand, FIRST)
+    await over(plain, phone)
+    assert all("pronunciation_dictionary_id" not in a for a in plain.koyal_asked)
+
+
+async def test_a_dictionary_plivo_no_longer_has_costs_the_caller_nothing(stand: Stand) -> None:
+    call, phone = await answered(stand, FIRST, speaking={"dictionary_id": TAUGHT})
+    _, sound = await ask(phone)
+    report = await over(call, phone)
+    assert who_spoke(sound) == ["koyal"] and call.spoken == [], "not the stand-in"
+    assert [a["text"] for a in call.koyal_asked] == [OPENING, FIRST]
+    assert all("pronunciation_dictionary_id" not in a for a in call.koyal_asked)
+    assert call.koyal_sockets == 1 and report["stand_in_why"] == ""
+    assert said_by(report, "agent") == [OPENING, FIRST]
+    assert report["spend"]["spoken_characters"] == len(OPENING) + len(FIRST) == call.koyal_billed
+
+
+async def test_an_interruption_while_asking_again_leaves_nothing_behind(stand: Stand) -> None:
+    key, call = stand.call(voice="plivo", speaking={"dictionary_id": TAUGHT})
+    link = _link(stand, key)
+    until = asyncio.get_running_loop().time() + 3
+
+    async def sent() -> None: ...
+
+    sounds = link.say(LONG, "te-IN", by=lambda: until, sent=sent)
+    assert await anext(sounds)
+    await sounds.aclose()
+    await asyncio.sleep(0.2)
+    assert call.koyal_cancelled == [call.koyal_asked[0]["context_id"]]
+    assert await _all_of(link, "Two.") and call.koyal_sockets == 1
+    link.close()
+
+
+async def test_over_http_the_words_are_said_without_a_dictionary_that_is_gone(
+    stand: Stand,
+) -> None:
+    _, call = stand.call(voice="plivo", speaking={"dictionary_id": TAUGHT})
+    session = VoiceSession.model_validate(call.session)
+    cfg = worker_settings(stand.doubles)
+    assert who_spoke(await in_own_voice(cfg, session, FIRST, "te-IN", timeout_s=5)) == ["koyal"]
+    named = [body.get("pronunciation_dictionary_id") for body in call.koyal_http_asked]
+    assert named == [TAUGHT, None] and call.spoken_http == [FIRST]
+    call.koyal_dictionaries.add(TAUGHT)
+    await in_own_voice(cfg, session, FIRST, "te-IN", timeout_s=5)
+    assert call.koyal_http_asked[-1]["pronunciation_dictionary_id"] == TAUGHT
+    assert len(call.koyal_http_asked) == 3

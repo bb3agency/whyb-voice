@@ -180,6 +180,8 @@ class SpeakingConfig(BaseModel):
     volume: float | None = None
     emotion: str | None = None
     dictionary_id: str | None = None
+    #: Which version of it a Koyal voice reads, so an opening made with an older one is made again.
+    dictionary_version: int | None = None
     #: The other languages the agent speaks. A reply in the letters of one of them is spoken as it.
     other_languages: list[str] = Field(default_factory=list, max_length=20)
     #: Whose way of reading digits, dates and amounts, when it is not the language's own (Cartesia).

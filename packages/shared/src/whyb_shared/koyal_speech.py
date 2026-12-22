@@ -1,8 +1,9 @@
 """What Plivo's Koyal Text-to-Speech takes, for the call loop and the API alike.
 
 VENDOR-PUBLISHED, www.plivo.com/docs/models/text-to-speech, read 19 Dec 2026: `api/realtime`,
-`api/stream` (the options are the same on the WebSocket and over HTTP) and `api/voices`. No call
-has been made to it yet, so nothing here is measured.
+`api/stream` (the options are the same on the WebSocket and over HTTP) and `api/voices`; and
+`api/pronunciation-dictionaries`, `concepts/pronunciation`, read 22 Dec 2026. No call has been made
+to it yet, so nothing here is measured.
 """
 
 from __future__ import annotations
@@ -20,6 +21,9 @@ PACE: Final = (0.7, 1.2)
 VOLUME: Final = (0.5, 2.0)
 #: The most one reply may hold; what is past it is dropped.
 TEXT_MAX: Final = 20_000
+#: The option that names a pronunciation dictionary, and the `param` of the refusal when Plivo no
+#: longer has it. The words are fine then, and are asked for again without it.
+DICTIONARY: Final = "pronunciation_dictionary_id"
 #: Text between braces is read as phonemes, never as words.
 _PHONEME_MARKS: Final = str.maketrans("{}", "  ")
 
@@ -53,7 +57,12 @@ def phone_audio(sample_rate: int) -> dict[str, Any]:
 
 
 def options(
-    *, voice: str, speed: float | None, volume: float | None, audio: dict[str, Any]
+    *,
+    voice: str,
+    speed: float | None,
+    volume: float | None,
+    audio: dict[str, Any],
+    dictionary: str | None = None,
 ) -> dict[str, Any]:
     """Everything but the text. The language is left out: it is then the voice's own, and naming
     one the voice does not have is refused. An option with no value is left out too, because a
@@ -64,10 +73,12 @@ def options(
         "output_format": audio,
         **({"pace": _within(speed, PACE)} if speed is not None else {}),
         **({"volume": _within(volume, VOLUME)} if volume is not None else {}),
+        **({DICTIONARY: dictionary} if dictionary is not None else {}),
     }
 
 
 __all__ = [
+    "DICTIONARY",
     "MODEL",
     "PACE",
     "PROVIDER",
