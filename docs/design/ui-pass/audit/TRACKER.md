@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2973 faults: 66 A (broken or unreadable), 805 B (clearly wrong), 2102 C (polish).** 29 of 21 areas are in.
+**3022 faults: 68 A (broken or unreadable), 824 B (clearly wrong), 2130 C (polish).** 30 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -32,6 +32,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
 | [32-after-save-agents](32-after-save-agents.md) | After a save: the agent's page, the inbound script and Knowledge (32-after-save-agents) | 2 | 24 | 42 |
 | [33-after-save-calls-leads](33-after-save-calls-leads.md) | After a save: Calls and Leads | 3 | 18 | 48 |
+| [34-after-save-campaigns-inbound](34-after-save-campaigns-inbound.md) | After a save: campaigns, inbound lines and phone numbers (second round) | 2 | 19 | 28 |
 | [35-after-save-integrations-billing](35-after-save-integrations-billing.md) | Integrations | 0 | 12 | 14 |
 | [36-after-save-admin-money](36-after-save-admin-money.md) | 36 After a save: admin main and admin money (second round) | 4 | 29 | 33 |
 | [37-after-save-admin-client](37-after-save-admin-client.md) | Admin client pages and operator tools, after a save (key 37) | 1 | 21 | 70 |
@@ -98,6 +99,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-1 | A | /callbacks, 375, several rows ticked far down, Move or Cancel them | The sheet closes, the ticks and the bar vanish, and nothing on the screen says it worked: | open |
 | 33-2 | A | /make-a-call, 375, Call now or Book the call works | The button is at the foot of a long form; the short result card takes the form's place above the screen, so the person sees only "Booked for later" an | open |
 | 33-3 | A | /follow-ups/<id>, 375, Start for leads | Opens /leads, which says "Tick the leads to start the Follow-up for.", but the phone list has no tick boxes: | open |
+| 34-1 | A | /phone-number/existing-number, after "Save and show my codes", both wi | The guide vanishes the moment it saves. | open |
+| 34-2 | A | /phone-number?section=existing, "Stop using this number", both | The dialog says "Also switch the forward off on your phone, or calls keep coming". | open |
 | 36-1 | A | /admin/announcements, New or Change, refused (403, 409) / 1440, 375 | The refusal is drawn at the very end of the form, y=1295 of 900 and y=1482 of 812. | open |
 | 36-2 | A | /admin/announcements, New or Change, a field is wrong / 1440, 375 | Pressing Save does nothing you can see: | open |
 | 36-3 | A | T/credits, Refund, accepted / 375 | The form empties and the receipt starts at y=804 of 812. | open |
@@ -825,6 +828,25 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-19 | B | /lead-sources, Receiving switched off or on is refused, 375 | Nothing visible happens: | open |
 | 33-20 | B | /lead-sources, a source switched off | The toast says "New leads from it are turned away for now." while the row's chip says "Saved, not called". | open |
 | 33-21 | B | /lead-sources, Meta setup, Recover unread leads finds some | The button shows a tick and "Recovered" and the box a green bar when only 1 of 3 came back. | open |
+| 34-3 | B | /phone-number, "Yes, they have it", both | The whole step goes with no word. | open |
+| 34-4 | B | /phone-number?section=existing, Change, Save, both | The form closes with no word, and the one instruction that matters, "Then dial the new codes and test again.", closes with it. | open |
+| 34-5 | B | /inbound/[id], choosing another voice agent, both | The choice springs back to the old agent for the whole 3 s wait, with no waiting sign, so it looks refused. | open |
+| 34-6 | B | /campaigns, Pause on a row, both | The button ends with a tick and "Resumed" for 2 s while the row says Paused. | open |
+| 34-7 | B | /campaigns/[id], Stop campaign, start again, all three widths | Pressing Stop answers "Campaign paused / Calls not yet made wait until you resume." and starting again answers "Campaign resumed". | open |
+| 34-8 | B | /campaigns/[id], after confirming the opt-out review, both | It says "Reviewed 22 Dec, 10:30 am. | open |
+| 34-9 | B | /campaigns/[id] Script and /inbound/[id], saving one part refused (409 | The reason is drawn at the top of the Script fold, not by the Save just pressed. | open |
+| 34-10 | B | Campaign and line, "main task" Save, both | The box closes with no tick, toast or word. | open |
+| 34-11 | B | /campaigns/[id], Stop repeating, both | Toast: | open |
+| 34-12 | B | Integrations, "Save for this campaign only", both | The drawer closes with no toast or tick. | open |
+| 34-13 | B | /campaigns/[id], changing the campaign's agent, both | For the whole wait the old agent stays green and all cards fade, with no "Saving". | open |
+| 34-14 | B | Integrations switches (during and after the call), both | Every switch fades, the pressed one keeps its old position, and nothing is said when it is done. | open |
+| 34-15 | B | Integrations, Put back to shared, both | Pressing one row shows "Putting back…" on every changed row (three at y 490, 579, 688). | open |
+| 34-16 | B | /campaigns/[id] Improve, "Keep this answer", both | It throws the owner to the Script tab at once. | open |
+| 34-17 | B | Results, "Make the spreadsheet" with no Google account, 375 | "Connect Google Sheets first." appears below the drawer's visible part, so the press seems to do nothing. | open |
+| 34-18 | B | /campaigns/[id] Improve, after "Fix this step" or "Rewrite the opening | It says "Review it in Set up, under Script." There is no "Set up": | open |
+| 34-19 | B | /phone-number, Release this number, both | "… is released. | open |
+| 34-20 | B | /phone-number, Confirm this number, both | The notice disappears with no word; "Confirmed" is never seen. | open |
+| 34-21 | B | /phone-number, "It's approved, use it", and the Save our number switch | The drawer closes with no word, on a change that decides whose WhatsApp callers hear from. | open |
 | 35-1 | B | WhatsApp: Edit details saved, New message and Edit message sent to Met | The drawer closes and nothing at all is said, though the words are written in the code ("Profile saved", "Sent to Meta") and can never appear. | open |
 | 35-2 | B | After these work, 1440 and 375: Add a key, Replace, Disconnect (key, a | Focus falls to the page body (recorded each time), so a keyboard or screen reader user is thrown to the top of a page that is over 3,000px long on a p | open |
 | 35-3 | B | Used on calls, set-up changed and saved, 1440 and 375 | The panel comes back looking exactly as before. | open |
@@ -2845,6 +2867,34 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-67 | C | /lead-sources, Meta setup, after Recover | "1 refused, see each row": | open |
 | 33-68 | C | /lead-sources, Meta setup, 375 | Both copy buttons drop to a line of their own under the thing they copy, 18px in from the edge; at 1440 they sit beside it | open |
 | 33-69 | C | /lead-sources, one source being switched | Every source's switch fades at once, and the one pressed goes on saying "On" with no sign of its own | open |
+| 34-22 | C | Every screen here, both | After an action whose button goes, fades or is replaced, the keyboard falls to the page: | open |
+| 34-23 | C | Every toast at 375 | The toast (351x66 at 12,12) covers the whole top bar, menu, search, live calls and bell, for 5 s. | open |
+| 34-24 | C | Buttons while they work: Pause, Restore, What it notes Save | The spinner stands beside the button's own icon, so two pictures at once (spinner and disk). | open |
+| 34-25 | C | Rename a campaign or line, all widths | The old name shows with a green "Saved" for about 650 ms before the new one. | open |
+| 34-26 | C | Save alerts, campaign and line | The toast says only "Saved". | open |
+| 34-27 | C | Start campaign refused (409), both | The reason shows twice, in the dialog and on the page behind, and both buttons say "Try again". | open |
+| 34-28 | C | Buttons whose waiting word is the same as before: What it notes, Call  | They say "Save", "Remove" and so on beside a spinner, where others say "Saving…". | open |
+| 34-29 | C | What it notes, Accept a suggested detail, both | "Accepting…" is bare text, no spinner. | open |
+| 34-30 | C | /campaigns/[id], schedule a start, both | The card disappears. | open |
+| 34-31 | C | Add people, both | The old line "Added 4 rows from what you pasted." stays above "1,204 added · 312 already on the list …": | open |
+| 34-32 | C | Checks, consent "Record this", both | "Recorded" is never seen. | open |
+| 34-33 | C | People left out, Put back, 375 | "Putting back" fills the 87px button. | open |
+| 34-34 | C | What it notes, Save, both | "You have unsaved changes." stays beside the spinner and beside "Saved". | open |
+| 34-35 | C | /campaigns, archive or delete a draft | "You can restore it" in the dialog, but the toast has no Undo. | open |
+| 34-36 | C | Improve and People, small switches: "Let Pip do this once it is clear" | They save with no word, where the switches beside them say it in a toast. | open |
+| 34-37 | C | /phone-number, after buying a number, both | "… is yours / ₹500 charged now, then monthly." stands above the city search, under the heading "Choose a number", and step 3 still says "Next step" in | open |
+| 34-38 | C | Existing number, Test again, 1440 | The last result is taken away as soon as it is pressed, so the button jumps up 100px (y 856 to 756) and the red "Stop using this number" comes up to 3 | open |
+| 34-39 | C | Script, "Let Pip write it"; failed draft, Dismiss | "Let Pip plan what callers might say" also turns to "Pip is planning…", which nobody pressed. | open |
+| 34-40 | C | /phone-number, Add a line when it goes to our team | Said three times: | open |
+| 34-41 | C | /inbound/[id], add a number that another line had | "Number added" only. | open |
+| 34-42 | C | /inbound/[id], Archive | The dialog sits on "Done" for 1 to 3 s before the page moves. | open |
+| 34-43 | C | Line protection, both | Remove backup phone: | open |
+| 34-44 | C | Admin, a client's Campaigns: archive, restore, delete | "January health camp Already archived." has nothing between the name and the sentence. | open |
+| 34-45 | C | Admin, Record registration, both | "Recorded: | open |
+| 34-46 | C | A refused confirm (409): Yes, they have it; Turn it off; admin Archive | The button returns to its own word, while other refused dialogs say "Try again". | open |
+| 34-47 | C | Add a note, campaign | "Adding…" is bare text on a grey button, no spinner. | open |
+| 34-48 | C | Edit campaign, both | Said twice: | open |
+| 34-49 | C | Toasts that name nothing: "Saved" after a script part, "Turned on" and | Five seconds on, or read out alone, they do not say what was saved. | open |
 | 35-10 | C | Set-up drawer, every agent switched on (one could not), then off again | "Not on for every agent / Lakshmi could not take it." stays after the owner switched every agent off | open |
 | 35-11 | C | "Every agent, new ones too", Messages to your callers, Top up automati | The switch only greys, in its old place, for the whole wait: | open |
 | 35-12 | C | Edit details, New message, Edit message, provider set-up, while saving | Waiting is a grey button "Saving…" or "Sending…" with no spinner, a different width, and focus lost. | open |
@@ -2961,7 +3011,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 37-89 | C | Do-not-call, search the full list, answered. Measured | The answer is not read out, and focus falls to the page body because the button that asked is removed. | open |
 | 37-90 | C | Healer, Check again, sent. Seen | "Checking again on the next minute's run" is our own way of speaking, and does not say which problem. | open |
 | 37-91 | C | Healer, Post on the status page, sent, all widths. Seen | The page the public reads has changed, and the only sign is "Posted" for 2 s in pale grey. | open |
-| 37-92 | C | Numbers, Add a number drawer, Tab key, all widths. Measured | Tab from "Which number" leaves the drawer for the page once before it comes back to Close. | open |
+| 37-92 | C | Numbers, Add a number drawer, Tab key, all widths. Measured | Tab from "Which number" leaves the drawer for the page once before it comes back to Close. | fixed c695eb7 |
 | 39-26 | C | About 147 routes walked: the Wide / Mobile switch (62 pages), every sc | Tab draws the browser's own hard black line, tight against the letters, where the next control has our green ring. | open |
 | 39-27 | C | Kit and pages, focus rings | Eight ring recipes in use: | open |
 | 39-28 | C | 128 places: every table or strip that could scroll | Tab stops on an empty frame even when nothing scrolls. | fixed c7fa5d0 |
