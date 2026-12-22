@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
-import { formatINR, formatPayableINR } from "@/lib/numberDisplay";
+import { formatPayableINR } from "@/lib/numberDisplay";
 
 import {
   fetchPublicRateCard,
@@ -119,7 +119,7 @@ const metered = (step: number | null): readonly { title: string; body: string }[
 
 /** What a minute on one voice costs: "₹5 a minute". */
 function minutePrice(card: PublicRateCard, voice: VoiceTier): string {
-  return `${formatINR(minuteRate(card, voice))} a minute`;
+  return `${formatPayableINR(minuteRate(card, voice))} a minute`;
 }
 
 /** A section heading under its label. */
@@ -198,7 +198,7 @@ export default async function PricingPage() {
           <Eyebrow>Rate card</Eyebrow>
           <h2 className={SECTION_HEADING}>
             {/* No figure here: the price is overhead in the h1. */}
-            {rateCard === null ? "Our rate card" : "Prepaid credit, at one published rate with no minimum"}
+            {rateCard === null ? "Our rate card" : "Prepaid credit, at a published rate with no minimum"}
           </h2>
           {rateCard === null ? (
             <p role="status" className={SECTION_LEDE}>

@@ -20,10 +20,8 @@ import { noReply, stubApi } from "./harness";
 
 /** `"50000.00"` → `"₹50,000"`. The page's own rule: whole rupees drop the paise. */
 function formatRateForTest(rate: string): string {
-  const tenThousandths = Math.round(Number(rate) * 10_000);
-  const tenths = Math.floor((tenThousandths + 500) / 1000);
-  const fraction = tenths % 10;
-  return `₹${Math.floor(tenths / 10).toLocaleString("en-IN")}${fraction ? `.${fraction}` : ""}`;
+  const [whole, fraction = ""] = Number(rate).toFixed(2).split(".");
+  return `₹${Number(whole).toLocaleString("en-IN")}${fraction === "00" ? "" : `.${fraction}`}`;
 }
 
 function formatAmountForTest(amount: string): string {
@@ -242,16 +240,8 @@ describe("the pricing page", () => {
         .concat(
           RATE_CARD.packs.map((pack) => formatAmountForTest(pack.amount_inr)),
         )
-        // The worked month's figures, as the server priced them (whole rupees without
-        // paise; the scan below keeps one decimal of what it matches).
         .concat(
-          RATE_CARD.worked_month.voices.flatMap((row) =>
-            [row.inr_per_min, row.talk_inr].map((value) => {
-              const [whole, fraction = ""] = value.split(".");
-              const paise = Number(fraction) === 0 ? "" : `.${fraction.slice(0, 1)}`;
-              return `₹${Number(whole).toLocaleString("en-IN")}${paise}`;
-            }),
-          ),
+          RATE_CARD.worked_month.voices.flatMap((row) => [row.inr_per_min, row.talk_inr].map(formatRateForTest)),
         ),
     );
     // Per text node: a whole-rupee figure ("₹4") followed by a sibling's digits ("500 min")
@@ -259,7 +249,7 @@ describe("the pricing page", () => {
     const walker = document.createTreeWalker(container.querySelector("main") ?? container, NodeFilter.SHOW_TEXT);
     const rendered: string[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      rendered.push(...(node.textContent?.match(/₹[\d,]+(\.\d)?/g) ?? []));
+      rendered.push(...(node.textContent?.match(/₹[\d,]+(\.\d+)?/g) ?? []));
     }
     expect(text).toContain("₹");
     expect(rendered.length, "the page shows no price at all").toBeGreaterThan(

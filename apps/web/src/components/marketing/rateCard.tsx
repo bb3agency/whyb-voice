@@ -1,5 +1,5 @@
 import { ScrollRegion } from "@/components/ui";
-import { formatINR } from "@/lib/numberDisplay";
+import { formatINR, formatPayableINR } from "@/lib/numberDisplay";
 import {
   headlineVoice,
   minuteRate,
@@ -133,7 +133,7 @@ function VoicePrice({ card, voice }: { card: PublicRateCard; voice: VoiceTier })
       <span className="text-sm font-emphasis">{tierLabel(card, voice)} voice</span>{" "}
       <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-2xl font-semibold tracking-tight tabular-nums text-ink sm:text-3xl">
-          {formatINR(minuteRate(card, voice))}
+          {formatPayableINR(minuteRate(card, voice))}
         </span>{" "}
         <span className="text-sm">a minute</span>
       </span>
@@ -205,7 +205,7 @@ function PackColumns({ card, voice }: { card: PublicRateCard; voice: VoiceTier }
         </tr>
       </thead>
       <tbody>
-        <tr className="border-b border-line">
+        <tr>
           <th scope="row" className="py-4 pe-4 font-emphasis text-ink">
             Talk time
           </th>

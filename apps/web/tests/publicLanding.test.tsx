@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Home from "@/app/page";
 import { HOME } from "@/components/marketing/home/band";
-import { formatINR } from "@/components/ui";
+import { formatPayableINR } from "@/lib/numberDisplay";
 import { minuteRate } from "@/lib/api/rateCard";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
@@ -1274,7 +1274,7 @@ describe("the ROI calculator", () => {
     const { container } = render(await Home());
     // Inside the calculator, never leaking into the rest of the page, which the no-price bans
     // still guard. Read from the fixture rather than typed.
-    expect(calc(container).textContent).toContain(`${formatINR(minuteRate(ONE_PRICE_CARD, "studio"))}/min`);
+    expect(calc(container).textContent).toContain(`${formatPayableINR(minuteRate(ONE_PRICE_CARD, "studio"))}/min`);
   });
 
   it("computes headcount and recomputes live when call volume changes", async () => {

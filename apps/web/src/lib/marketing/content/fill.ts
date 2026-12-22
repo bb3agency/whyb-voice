@@ -6,7 +6,7 @@ import {
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
-import { formatINRExact } from "@/lib/numberDisplay";
+import { formatPayableINR } from "@/lib/numberDisplay";
 
 import { typeset } from "./typeset";
 
@@ -36,9 +36,6 @@ const TOKEN = /\{\{([a-z.]+)\}\}/g;
 /** The minutes of the month `/guides/ai-calling-agent-price-in-india` counts out in its table. */
 export const GUIDE_MONTH_MINUTES = 935;
 
-/** In a sentence a whole-rupee figure reads better without its paise. */
-const rupees = (value: string) => formatINRExact(value).replace(/\.00$/, "");
-
 const NATURE: Record<VoiceTier, string> = {
   clear: "our everyday voice",
   studio: "our most natural voice",
@@ -48,7 +45,7 @@ function offeredVoice(card: PublicRateCard): VoiceTier {
   return voiceNotOffered(card) === "clear" ? "studio" : "clear";
 }
 
-const rate = (card: PublicRateCard, voice: VoiceTier) => `${rupees(minuteRate(card, voice))} a minute`;
+const rate = (card: PublicRateCard, voice: VoiceTier) => `${formatPayableINR(minuteRate(card, voice))} a minute`;
 
 function rates(card: PublicRateCard): string {
   const shut = voiceNotOffered(card);
@@ -63,7 +60,7 @@ function rates(card: PublicRateCard): string {
 const guideTalk = (card: PublicRateCard) =>
   rateToTenThousandths(minuteRate(card, offeredVoice(card))) * GUIDE_MONTH_MINUTES;
 
-const fromTenThousandths = (value: number) => rupees((value / 10_000).toFixed(2));
+const fromTenThousandths = (value: number) => formatPayableINR((value / 10_000).toFixed(2));
 
 function figure(token: ContentToken, card: PublicRateCard): string | null {
   const fee = card.platform_fee_inr_per_month ?? null;
@@ -77,9 +74,9 @@ function figure(token: ContentToken, card: PublicRateCard): string | null {
     case "prices":
       return rates(card);
     case "price.number":
-      return card.number_inr_per_month ? `${rupees(card.number_inr_per_month)} a month` : null;
+      return card.number_inr_per_month ? `${formatPayableINR(card.number_inr_per_month)} a month` : null;
     case "plan":
-      return fee === null ? "no monthly plan fee" : `a monthly platform fee of ${rupees(fee)}`;
+      return fee === null ? "no monthly plan fee" : `a monthly platform fee of ${formatPayableINR(fee)}`;
     case "month.talk":
       return `${fromTenThousandths(guideTalk(card))}, at ${rate(card, offeredVoice(card))}`;
     case "month.total": {
