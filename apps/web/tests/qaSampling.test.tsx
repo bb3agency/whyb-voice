@@ -140,10 +140,10 @@ describe("the QA sampling queue", () => {
     expect(start.getAttribute("href")).toBe("/admin/qa-sampling/s1");
     // The draw's evidence: what makes 5% a claim somebody can check.
     expect(container.textContent).toContain("Week of 3 Aug 2026");
-    expect(container.textContent).toContain("Pick #1 of 2 from 40 calls");
+    expect(container.textContent).toContain("1 of 2 picked");
   });
 
-  it("puts each client's calls under its name, with that client's count", async () => {
+  it("names the client on each of its calls, with that client's count in the client filter", async () => {
     const other: QaSample = {
       ...SAMPLE,
       id: "s2",
@@ -160,9 +160,10 @@ describe("the QA sampling queue", () => {
         ],
       }),
     });
-    const heading = await screen.findByRole("heading", { name: "Raghava Organics" });
-    expect(heading.parentElement?.textContent).toContain("2 of 3 to review, all weeks");
-    const row = screen.getByRole("link", { name: /Raghava Organics, Orders/ });
+    const row = await screen.findByRole("link", { name: /Raghava Organics, Orders/ });
+    expect(within(row).getByText("Raghava Organics")).toBeTruthy();
+    fireEvent.focus(screen.getByRole("combobox", { name: "Client" }));
+    expect(screen.getByRole("option", { name: /Raghava Organics.*2 of 3 to review/ })).toBeTruthy();
     expect(row.getAttribute("href")).toBe("/admin/qa-sampling/s2");
     // The slug path is not printed on the row.
     expect(row.textContent).not.toContain("/c/raghava");
@@ -205,7 +206,8 @@ describe("the QA sampling queue", () => {
     expect(screen.queryByRole("combobox", { name: "Week picked" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "More filters" }));
     expect(screen.getByRole("combobox", { name: "Week picked" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Verdict" })).toBeTruthy();
+    // A waiting call has no verdict to narrow by.
+    expect(screen.queryByRole("combobox", { name: "Verdict" })).toBeNull();
   });
 
   it("opens the verdict filter when reviewed calls are shown", async () => {
@@ -257,11 +259,13 @@ describe("the QA sampling queue", () => {
     const { container } = await renderAdminRoute(<QaSamplingPage />, {
       [QUEUE]: problem(401, { title: "Unauthorized" }),
     });
-    await screen.findByText("Call check list did not load");
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("The calls to check did not load.");
+    expect(notice.textContent).toContain("Calls may still be waiting for review.");
+    expect(within(notice).getByRole("button", { name: "Try again" })).toBeTruthy();
+    // Said once, and never as a queue with nothing in it.
+    expect(container.textContent?.match(/did not load/g)).toHaveLength(1);
     expect(container.textContent).not.toContain("Every picked call has been reviewed");
-    // The headline says so too, rather than going on checking.
-    expect(container.textContent).toContain("List did not load");
-    expect(container.textContent).not.toContain("Checking the queue");
   });
 
   it("counts one waiting call in the singular", async () => {
@@ -314,7 +318,7 @@ describe("the QA sampling queue", () => {
     browserOffline();
     const { container } = await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([SAMPLE]) });
     expect(container.textContent).not.toContain("Every picked call has been reviewed");
-    expect(container.textContent).toContain("Call check list did not load");
+    expect(container.textContent).toContain("The calls to check did not load");
   });
 });
 
@@ -369,7 +373,7 @@ describe("reviewing a sampled call", () => {
 
   it("shows why THIS call was picked, with the seed behind its info", async () => {
     await open();
-    await screen.findByText(/Pick #1 of 2/);
+    await screen.findByText(/1 of 2 picked/);
     fireEvent.click(screen.getByRole("button", { name: /How this call was picked/ }));
     await screen.findByText("t1:2026-08-03");
   });
@@ -378,12 +382,15 @@ describe("reviewing a sampled call", () => {
     const { calls } = await open();
     const group = await screen.findByRole("radiogroup", { name: "What did this call show?" });
     expect(within(group).getAllByRole("radio")).toHaveLength(3);
-    const button = screen.getByRole("button", { name: "Record verdict" }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    // Greyed with its reason beside it, and still found by the Tab key.
+    const button = screen.getByRole("button", { name: "Record verdict" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Pick one first.")).toBeTruthy();
+    fireEvent.click(button);
 
     fireEvent.click(within(group).getByRole("radio", { name: /Concern/ }));
     expect((within(group).getByRole("radio", { name: /Concern/ }) as HTMLInputElement).checked).toBe(true);
-    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).not.toBe("true");
     // A choice is not a verdict: nothing has been sent.
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
@@ -468,7 +475,13 @@ describe("reviewing a sampled call", () => {
       }),
     });
     await record(/Clean/);
-    await screen.findByText(/already reviewed/);
+    const refusal = await screen.findByRole("alert");
+    expect(refusal.textContent).toMatch(/already reviewed/);
+    // Directly above the button that was pressed, under the choices.
+    const last = screen.getAllByRole("radio").at(-1)!;
+    expect(last.compareDocumentPosition(refusal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const press = screen.getByRole("button", { name: "Record verdict" });
+    expect(refusal.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The choices stay: the reviewer needs to see what happened, not a panel gone quiet.
     expect(screen.getAllByRole("radio")).toHaveLength(3);
   });

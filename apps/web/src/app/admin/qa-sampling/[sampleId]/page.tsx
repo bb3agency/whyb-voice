@@ -3,6 +3,7 @@
 import { Suspense, use } from "react";
 
 import { QaReviewScreen } from "./QaReviewScreen";
+import { ReviewWaiting } from "./ReviewWaiting";
 
 /**
  * Outside the tenant pages, so the screen prints its own back link and an `h2` title. The
@@ -15,7 +16,7 @@ export default function QaSampleReviewPage({
 }) {
   const { sampleId } = use(params);
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ReviewWaiting />}>
       <QaReviewScreen sampleId={sampleId} />
     </Suspense>
   );

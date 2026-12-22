@@ -20,7 +20,6 @@ import {
   PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
-  Skeleton,
   formatDuration,
   formatIST,
 } from "@/components/ui";
@@ -36,10 +35,14 @@ import {
   type QaSampleDetail,
   type QaVerdict,
 } from "@/lib/api/qaSamples";
+import { FormEnd } from "@/components/admin/writeEnd";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill, type CopilotFact } from "@/lib/copilot/types";
 
+import { RowFacts } from "../RowFacts";
+import { ReviewWaiting } from "./ReviewWaiting";
 import { calls, directionLabel, reviewHref, weekLabel } from "../queueWords";
 
 /**
@@ -146,32 +149,46 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
   });
 
   const queueHref = search ? `/admin/qa-sampling?${search}` : "/admin/qa-sampling";
+  if (detail.isLoading) return <ReviewWaiting queueHref={queueHref} />;
+
   return (
     <PageStack>
       <PageTop
         back={{ href: queueHref, label: "Call quality checks" }}
-        title={sample?.tenant_name}
-        summaryPending={detail.isLoading}
+        title={sample?.tenant_name ?? "This call"}
         summary={
           call && sample
-            ? `${sample.agent_name} · ${formatIST(call.started_at)} · ${directionLabel(call.direction)} · ${formatDuration(call.duration_s)}`
+            ? (
+                <RowFacts
+                  facts={[
+                    sample.agent_name,
+                    formatIST(call.started_at),
+                    directionLabel(call.direction),
+                    formatDuration(call.duration_s),
+                  ]}
+                />
+              )
             : undefined
         }
       />
 
-      {detail.isLoading ? (
-        <Panel>
-          <Skeleton rows={8} label="Loading the sampled call" />
-        </Panel>
-      ) : detail.error || !detail.data ? (
+      {detail.error || !detail.data ? (
         /* A refusal, never an empty review: a reviewer shown a blank transcript would
            record a verdict about a call they never read. A paused read (offline) has no
            error and no data, and gets the same sentence. */
-        <Panel className="space-y-3">
-          <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
-          <p className="text-body text-ink-muted">
-            This call did not load. Nothing was recorded.
-          </p>
+        <Panel>
+          {detail.error ? (
+            <ProblemNotice
+              what="This call did not load."
+              note="Nothing was recorded."
+              error={detail.error}
+              onRetry={() => void detail.refetch()}
+            />
+          ) : (
+            <NoticeBox tone="warn" title="This call did not load">
+              <p>You look to be offline. Nothing was recorded.</p>
+            </NoticeBox>
+          )}
         </Panel>
       ) : (
         <Review
@@ -267,14 +284,12 @@ function Review({
               }
             />
           )}
-          <p className="flex flex-wrap items-center gap-1 border-t border-line pt-3 text-meta text-ink-muted">
-            Pick #{sample.selection_rank} of {sample.target} from the{" "}
-            {calls(sample.population)} this client finished in the week of{" "}
-            {weekLabel(sample.week_start)}.
+          <p className="border-t border-line pt-3 text-meta text-ink-muted">
+            {sample.selection_rank} of {sample.target} picked, week of {weekLabel(sample.week_start)}
             <InfoTip label="How this call was picked">
               <p>
-                Its place in the pick is fixed by this seed: re-run the pick and this call
-                comes back in the same place.
+                From the {calls(sample.population)} this client finished that week. This seed fixes
+                its place: pick again and it comes back the same.
               </p>
               <p>
                 Seed <MonoValue className="break-all text-ink">{sample.selection_seed}</MonoValue>
@@ -333,6 +348,7 @@ function VerdictForm({
   onRecord: (verdict: QaVerdict) => void;
 }) {
   const [choice, setChoice] = useState<QaVerdict | null>(null);
+  useUnsavedGuard(choice !== null);
   return (
     <form
       noValidate
@@ -341,13 +357,6 @@ function VerdictForm({
         if (choice) onRecord(choice);
       }}
     >
-      {/* Above the choices rather than replacing them: a 409 means somebody else reviewed
-          this call first, and the reviewer needs that sentence, not a panel gone quiet. */}
-      {error !== null && error !== undefined && (
-        <div className="mb-3">
-          <ProblemNotice error={error} />
-        </div>
-      )}
       <RadioGroup
         label={<span className="text-body font-semibold text-ink">What did this call show?</span>}
         name="qa-verdict"
@@ -360,19 +369,25 @@ function VerdictForm({
           hint: VERDICTS[verdict].meaning,
         }))}
       />
-      <ActionButton
-        type="submit"
-        status={status}
-        disabled={choice === null}
-        pendingLabel="Recording…"
-        successLabel="Recorded"
-        className="mt-4 w-full"
-      >
-        Record verdict
-      </ActionButton>
-      <p className="mt-2 text-meta text-ink-muted">
-        {choice === null ? "Pick one to record it." : "A verdict can't be changed once it is recorded."}
-      </p>
+      {/* A 409 means somebody else reviewed this call first: the reviewer needs that sentence, and
+          the choices stay. */}
+      <div className="mt-4">
+        <FormEnd error={error}>
+          <ActionButton
+            type="submit"
+            status={status}
+            waitingFor={choice === null ? "Pick one first." : undefined}
+            pendingLabel="Recording…"
+            successLabel="Recorded"
+            className="w-full"
+          >
+            Record verdict
+          </ActionButton>
+          {choice !== null && (
+            <p className="text-meta text-ink-muted">A verdict can&apos;t be changed once it is recorded.</p>
+          )}
+        </FormEnd>
+      </div>
     </form>
   );
 }
@@ -463,7 +478,7 @@ function NextCall({
   }
   return (
     <div className="space-y-2">
-      <p className="text-body font-medium text-ink">
+      <p className="text-body font-semibold text-ink">
         {next === null ? "All caught up" : "The queue could not be read"}
       </p>
       <p className="text-meta text-ink-muted">

@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/console/emptyState";
+import { RowActionFace } from "@/components/console/actionRow";
 import { InfoTip } from "@/components/console/infoTip";
-import { AgentName } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { Combobox } from "@/components/arc/combobox";
@@ -23,6 +23,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
+  formatCount,
   formatDuration,
   formatIST,
 } from "@/components/ui";
@@ -45,6 +46,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
+import { RowFacts } from "./RowFacts";
 import { calls, directionLabel, reviewHref, weekLabel } from "./queueWords";
 
 const QUEUE_ROUTE = "/admin/qa-sampling";
@@ -59,9 +61,9 @@ const QUEUE_ROUTE = "/admin/qa-sampling";
  *    the first of them, under the filters on screen.
  * 2. Every filter is in the URL, so a filtered view can be shared and survives a refresh,
  *    and the review screen inherits it for its own "Next call to review".
- * 3. Rows are grouped by draw week and then by client, in the order the API merges them
- *    (week, client name, draw rank), so one client's calls read as one block under its
- *    name. Paging is the server's; nothing here filters a partial page.
+ * 3. Rows are grouped by draw week, in the order the API merges them (week, client name, draw
+ *    rank), so one client's calls stand together. Paging is the server's; nothing here filters
+ *    a partial page.
  * 4. Empty is the good state and says what happens next. A failed or paused read is a
  *    third branch: "nobody is waiting" is a claim about the world, and a dead token is not
  *    evidence.
@@ -123,32 +125,9 @@ export function QaQueueScreen() {
         failed={queue.error !== null}
         filters={filters}
         search={search}
-        description={
-          <>
-            About 5% of each client&apos;s finished calls, picked every Monday for a person to
-            check.{" "}
-            <InfoTip label="How calls are picked">
-              <p>
-                Each Monday at 07:20 IST we pick about 5% of every client&apos;s finished calls
-                from the week that just ended, at least one per client with calls.
-              </p>
-              <p>
-                The pick can be re-run and checked: every call gets a fixed place from a seed
-                shown on its review, so the same week always gives the same calls. A call is
-                never picked twice.
-              </p>
-            </InfoTip>
-          </>
-        }
       />
 
       <Filters data={data} filters={filters} update={update} />
-
-      {queue.error && (
-        <Panel>
-          <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />
-        </Panel>
-      )}
 
       <div className="flex flex-col gap-(--panel-gap,1.25rem)">
         {queue.isLoading ? (
@@ -158,10 +137,21 @@ export function QaQueueScreen() {
         ) : /* `!data` as well as `error`: an offline browser PAUSES the query, which reports
                neither loading nor error with no data — and "every call reviewed" off a
                request nobody made is the sentence this branch exists to refuse. */
-        queue.error || !data ? (
-          <NoticeBox tone="warn" title="Call check list did not load">
-            <p>Calls may still be waiting for review.</p>
-          </NoticeBox>
+        queue.error ? (
+          <Panel>
+            <ProblemNotice
+              what="The calls to check did not load."
+              note="Calls may still be waiting for review."
+              error={queue.error}
+              onRetry={() => void queue.refetch()}
+            />
+          </Panel>
+        ) : !data ? (
+          <Panel>
+            <NoticeBox tone="warn" title="The calls to check did not load">
+              <p>You look to be offline. Calls may still be waiting for review.</p>
+            </NoticeBox>
+          </Panel>
         ) : data.total === 0 ? (
           <Panel>
             <Empty filters={filters} data={data} onClear={() => update(DEFAULT_FILTERS)} />
@@ -197,8 +187,6 @@ function useQueueFilters(): [QueueFilters, (change: Partial<QueueFilters>) => vo
   const update = (change: Partial<QueueFilters>) => {
     // Any change but the page itself starts again at page 1.
     const next = { ...filters, ...change, page: change.page ?? 1 };
-    // A verdict only narrows reviewed calls; picking one while "Waiting" shows reviewed.
-    if (change.verdict && next.status === "waiting") next.status = "reviewed";
     if (change.status === "waiting") next.verdict = null;
     setFilters(next);
     const query = filtersToSearch(next);
@@ -213,11 +201,9 @@ function WorkBand({
   failed,
   filters,
   search,
-  description,
 }: {
   data: QaQueuePage | undefined;
-  description: ReactNode;
-  /** The last read failed: with nothing held, the headline must not go on "checking". */
+  /** The last read failed: with nothing held, the notice below says so and the headline is not drawn. */
   failed: boolean;
   filters: QueueFilters;
   search: string;
@@ -234,25 +220,22 @@ function WorkBand({
   return (
     // The page's own sentence and its one main action: the page top, not a band of its own.
     <PageTop
+      summaryPending={waitingHere === undefined && !failed}
       summary={
-        <>
-          <b>
-          {waitingHere === undefined
-            ? failed
-              ? "List did not load"
-              : "Checking the queue…"
-            : waitingHere === 0
-              ? "Nothing waiting for review"
-              : `${calls(waitingHere)} waiting for review`}
-          </b>
-          {". "}
-          {client
-            ? `${client.tenant_name}: ${client.waiting} of ${client.sampled} picked calls still to review. `
-            : data
-              ? `Across ${data.clients.length} ${data.clients.length === 1 ? "client" : "clients"}. Oldest week first. `
-              : ""}
-          {description}
-        </>
+        waitingHere === undefined ? undefined : (
+          <>
+            <b>{waitingHere === 0 ? "Nothing waiting for review" : `${calls(waitingHere)} waiting for review`}</b>
+            {client ? `, of ${formatCount(client.sampled)} picked for ${client.tenant_name}.` : "."}
+            <InfoTip label="How calls are picked">
+              <p>
+                Each Monday at 07:20 IST we pick about 5% of every client&apos;s finished calls
+                from the week before, at least one per client. Oldest week first.
+              </p>
+              <p>&ldquo;1 of 5 picked&rdquo; is a call&apos;s place in its client&apos;s pick for that week.</p>
+              {data && !client ? <p>Clients with picked calls: {formatCount(data.clients.length)}.</p> : null}
+            </InfoTip>
+          </>
+        )
       }
       actions={
         first ? (
@@ -291,7 +274,7 @@ function Filters({
   const weeks = data?.weeks ?? [];
   const weekOptions = filters.week && !weeks.includes(filters.week) ? [filters.week, ...weeks] : weeks;
 
-  // Neither narrows the everyday view: the verdict is closed while "Waiting", and waiting calls
+  // Neither narrows the everyday view: a waiting call has no verdict, and waiting calls
   // are worked oldest week first. Looking at reviewed calls, or a link that carries one, opens
   // them; they then stay, or choosing "All weeks" would take the select from under the keyboard.
   const narrowed = (filters.verdict ? 1 : 0) + (filters.week ? 1 : 0);
@@ -302,10 +285,9 @@ function Filters({
   }, [wanted]);
 
   return (
-    <div className="flex flex-col gap-3">
-    <div className="flex flex-wrap items-start gap-3">
+    // One grid, so the boxes behind "More filters" stand under the ones they narrow.
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-[20rem_minmax(0,1fr)]">
       <Combobox
-        className="w-full sm:w-80"
         label="Client"
         allLabel="All clients"
         placeholder="Type a client's name"
@@ -313,12 +295,24 @@ function Filters({
         value={filters.client}
         onChange={(client) => update({ client })}
       />
-      <div className="min-w-0">
-        <span className={FIELD_LABEL}>
-          Show
-        </span>
+      <div className="min-w-0 sm:w-fit">
+        {/* On the label's line, so it takes no row of its own beside or under the switch. */}
+        <div className="flex items-center justify-between gap-4">
+          <span className={FIELD_LABEL}>Show</span>
+          <button
+            type="button"
+            className={`${TEXT_ACTION} -my-2 touch:-my-3`}
+            aria-expanded={more}
+            aria-controls="qa-more-filters"
+            onClick={() => setMore((was) => !was)}
+          >
+            {narrowed > 0 ? `More filters (${narrowed} on)` : "More filters"}
+            <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
+          </button>
+        </div>
         <div className="mt-1">
           <SegmentedControl
+            fill
             label="Show"
             value={filters.status}
             onValueChange={(value) => update({ status: value as QueueStatus })}
@@ -326,55 +320,42 @@ function Filters({
           />
         </div>
       </div>
-      <button
-        type="button"
-        className={`${TEXT_ACTION} h-10 self-end sm:mx-0`}
-        aria-expanded={more}
-        aria-controls="qa-more-filters"
-        onClick={() => setMore((was) => !was)}
-      >
-        {narrowed > 0 ? `More filters (${narrowed} on)` : "More filters"}
-        <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
-      </button>
-    </div>
-      <div id="qa-more-filters" hidden={!more}>
-        <div className="grid grid-cols-1 gap-3 sm:max-w-2xl sm:grid-cols-2">
-      <label className="block">
-        <span className={FIELD_LABEL}>Verdict</span>
-        {/* The same 36px as the client box and the switch beside them; disabled while
-            "Waiting" is shown, and it looks it. */}
-        <select
-          className={`${FIELD} min-h-9 disabled:cursor-not-allowed disabled:opacity-60`}
-          value={filters.verdict ?? ""}
-          disabled={filters.status === "waiting"}
-          onChange={(event) =>
-            update({ verdict: (event.target.value || null) as QaVerdict | null })
-          }
-        >
-          <option value="">{filters.status === "waiting" ? "Not reviewed yet" : "Any result"}</option>
-          {(Object.keys(VERDICTS) as QaVerdict[]).map((verdict) => (
-            <option key={verdict} value={verdict}>
-              {VERDICTS[verdict].label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className={FIELD_LABEL}>Week picked</span>
-        <select
-          className={`${FIELD} min-h-9`}
-          value={filters.week ?? ""}
-          onChange={(event) => update({ week: event.target.value || null })}
-        >
-          <option value="">All weeks</option>
-          {weekOptions.map((week) => (
-            <option key={week} value={week}>
-              Week of {weekLabel(week)}
-            </option>
-          ))}
-        </select>
-      </label>
-        </div>
+      <div id="qa-more-filters" hidden={!more} className={more ? "contents" : undefined}>
+        <label className="block">
+          <span className={FIELD_LABEL}>Week picked</span>
+          <select
+            className={`${FIELD} min-h-9`}
+            value={filters.week ?? ""}
+            onChange={(event) => update({ week: event.target.value || null })}
+          >
+            <option value="">All weeks</option>
+            {weekOptions.map((week) => (
+              <option key={week} value={week}>
+                Week of {weekLabel(week)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {/* A waiting call has no verdict yet, so the box comes with the reviewed ones. */}
+        {filters.status !== "waiting" && (
+          <label className="block sm:max-w-80">
+            <span className={FIELD_LABEL}>Verdict</span>
+            <select
+              className={`${FIELD} min-h-9`}
+              value={filters.verdict ?? ""}
+              onChange={(event) =>
+                update({ verdict: (event.target.value || null) as QaVerdict | null })
+              }
+            >
+              <option value="">Any result</option>
+              {(Object.keys(VERDICTS) as QaVerdict[]).map((verdict) => (
+                <option key={verdict} value={verdict}>
+                  {VERDICTS[verdict].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
     </div>
   );
@@ -412,40 +393,18 @@ function Empty({
   );
 }
 
-/** One block per week, one sub-block per client inside it, in the API's merge order. */
-interface ClientRun {
-  key: string;
-  tenantId: string;
-  client: QaQueueClient | undefined;
-  name: string;
-  rows: QaSample[];
-}
+/** One block per draw week, in the API's merge order. */
 interface WeekRun {
   week: string;
-  clients: ClientRun[];
+  rows: QaSample[];
 }
 
-function group(rows: QaSample[], clients: QaQueueClient[]): WeekRun[] {
-  const byId = new Map(clients.map((client) => [client.tenant_id, client]));
+function group(rows: QaSample[]): WeekRun[] {
   const weeks: WeekRun[] = [];
   for (const row of rows) {
-    let week = weeks.at(-1);
-    if (week?.week !== row.week_start) {
-      week = { week: row.week_start, clients: [] };
-      weeks.push(week);
-    }
-    let run = week.clients.at(-1);
-    if (run?.tenantId !== row.tenant_id) {
-      run = {
-        key: `${row.week_start}:${row.tenant_id}`,
-        tenantId: row.tenant_id,
-        client: byId.get(row.tenant_id),
-        name: row.tenant_name,
-        rows: [],
-      };
-      week.clients.push(run);
-    }
-    run.rows.push(row);
+    const week = weeks.at(-1);
+    if (week?.week === row.week_start) week.rows.push(row);
+    else weeks.push({ week: row.week_start, rows: [row] });
   }
   return weeks;
 }
@@ -461,7 +420,7 @@ function Results({
   search: string;
   update: (change: Partial<QueueFilters>) => void;
 }) {
-  const weeks = group(data.items, data.clients);
+  const weeks = group(data.items);
   const from = data.offset + 1;
   const to = data.offset + data.items.length;
   // The API answers offsets up to QUEUE_MAX_OFFSET; past that the filters narrow it.
@@ -487,16 +446,18 @@ function Results({
       </p>
       {weeks.map((week) => (
         <Panel key={week.week}>
-        <section aria-labelledby={`qa-week-${week.week}`} className="space-y-3">
-          <h3 id={`qa-week-${week.week}`} className="text-heading text-ink">
-            Week of {weekLabel(week.week)}
-          </h3>
-          <div className="space-y-4">
-            {week.clients.map((run) => (
-              <ClientBlock key={run.key} run={run} search={search} />
-            ))}
-          </div>
-        </section>
+          <section aria-labelledby={`qa-week-${week.week}`}>
+            <h3 id={`qa-week-${week.week}`} className="text-heading text-ink">
+              Week of {weekLabel(week.week)}
+            </h3>
+            {/* Pulled into the panel's foot by the last row's own padding, so the space above and
+                below the list is the same. */}
+            <ul className="-mb-3 mt-1 divide-y divide-line">
+              {week.rows.map((row) => (
+                <SampleRow key={row.id} row={row} search={search} />
+              ))}
+            </ul>
+          </section>
         </Panel>
       ))}
       {pages > 1 && (
@@ -518,33 +479,6 @@ function Results({
   );
 }
 
-function ClientBlock({ run, search }: { run: ClientRun; search: string }) {
-  const counts = run.client;
-  return (
-    // One client's calls for one week: a quiet header row, then the calls, inside the
-    // week's single list. A card per client would stack a hundred boxes on a busy Monday.
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md bg-surface-muted/70 px-3 py-2">
-        <h4 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]" title={`/c/${run.rows[0]?.tenant_slug ?? ""}`}>
-          {run.name}
-        </h4>
-        {counts && (
-          <span className="text-meta text-ink-muted">
-            {counts.waiting === 0
-              ? "All reviewed"
-              : `${counts.waiting} of ${counts.sampled} to review, all weeks`}
-          </span>
-        )}
-      </div>
-      <ul className="divide-y divide-line">
-        {run.rows.map((row) => (
-          <SampleRow key={row.id} row={row} search={search} />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** One call: the whole row is the link into its review (UX-DOCTRINE §4, one target). */
 function SampleRow({ row, search }: { row: QaSample; search: string }) {
   const verdict = row.verdict ? VERDICTS[row.verdict] : null;
@@ -558,18 +492,16 @@ function SampleRow({ row, search }: { row: QaSample; search: string }) {
         className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-3 transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11"
       >
         <span className="min-w-0 flex-1">
-          {/* The queue's rows carry no agent id, so the mark is the neutral one. */}
-          <span className="block text-body font-semibold text-ink">
-            <AgentName id={null} name={row.agent_name} />
-          </span>
-          <span className="mt-0.5 block text-meta text-ink-muted">
-            {formatIST(row.started_at)} · {directionLabel(row.direction)} ·{" "}
-            {formatDuration(row.duration_s)}
-            <span className="hidden sm:inline">
-              {" "}
-              · Pick #{row.selection_rank} of {row.target} from {calls(row.population)}
-            </span>
-          </span>
+          <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{row.tenant_name}</span>
+          <RowFacts
+            facts={[
+              row.agent_name,
+              formatIST(row.started_at),
+              directionLabel(row.direction),
+              formatDuration(row.duration_s),
+              `${row.selection_rank} of ${row.target} picked`,
+            ]}
+          />
         </span>
         {verdict ? (
           <span className="flex shrink-0 flex-col items-end">
@@ -579,9 +511,8 @@ function SampleRow({ row, search }: { row: QaSample; search: string }) {
             <span className="block text-meta text-ink-muted">{formatIST(row.reviewed_at)}</span>
           </span>
         ) : (
-          <span className="inline-flex shrink-0 items-center gap-1 text-meta font-semibold text-brand-strong">
-            Review
-            <ChevronRight aria-hidden className="h-4 w-4 transition-transform duration-(--duration-fast) group-hover:translate-x-0.5" />
+          <span className="shrink-0">
+            <RowActionFace>Review</RowActionFace>
           </span>
         )}
       </Link>
