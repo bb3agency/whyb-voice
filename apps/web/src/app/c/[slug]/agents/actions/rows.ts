@@ -184,9 +184,9 @@ const CHANGED: readonly [RegExp, string][] = [
 export function changedWords(keys: readonly string[], kind: string): string {
   const words = new Set<string>();
   for (const key of keys) {
-    // Booking's instructions are written from its hours and length, so they are no change of
-    // their own.
-    if (kind === "calendar" && key === "description") continue;
+    // Booking's instructions and what it asks the caller for are written from its hours and
+    // length, so they are no change of their own.
+    if (kind === "calendar" && /^(description|params|config\.\w+_param)$/.test(key)) continue;
     words.add(CHANGED.find(([pattern]) => pattern.test(key))?.[1] ?? "settings");
   }
   const all = [...words];

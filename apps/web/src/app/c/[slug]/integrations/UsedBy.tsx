@@ -52,7 +52,7 @@ export function WhatStops({
   usage: readonly CredentialUsage[] | undefined;
   id: string | null;
 }) {
-  if (!usage || !id) return <p>Actions that use it stop on your agents now.</p>;
+  if (!usage || !id) return <p>What uses it stops on your agents now.</p>;
   const { agents, sheets, messages } = together(usage, [id]);
   if (!agents.length && !sheets && !messages.length) return <p>No agent uses it.</p>;
   const all = agents.length > 1 ? `${agents.slice(0, -1).join(", ")} and ${agents[agents.length - 1]}` : agents[0];

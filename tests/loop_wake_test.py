@@ -236,7 +236,7 @@ async def test_a_dial_that_cannot_wait_is_put_off_and_its_copy_goes_on_starting(
         await loop_wake.before_a_dial(_waits(1), _cold(), "two")
     assert asyncio.get_running_loop().time() - began < 0.5
     assert gateway.knocks == 1
-    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    await _wakings_done()
     await loop_wake.before_a_dial(_waits(1), _cold(), "one")
     assert gateway.knocks == 1
 
@@ -329,7 +329,7 @@ async def test_a_loop_too_slow_for_a_caller_goes_on_starting(
     await loop_reading.keep_reading(_cold(taken_at=time.time()))
     cfg = get_settings().model_copy(update={"own_loop_answer_hold_seconds": 1})
     assert await loop_wake.before_an_answer(cfg, 1) == "slow"
-    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    await _wakings_done()
     assert await loop_awake.kept_awake() is not None
 
 
@@ -340,6 +340,12 @@ def _stood_in(**more: Any) -> LoopReading:
     return _cold(**{"place": "pipecat_cloud", "stands_in": True, **more})
 
 
+async def _wakings_done() -> None:
+    """Every wake-up under way has ended; one may have ended before we looked."""
+    async with asyncio.timeout(5):
+        await asyncio.gather(*loop_wake._WAKINGS)
+
+
 async def test_the_stand_in_is_woken_at_once_and_no_oftener_than_its_rest(
     hosted: Cloud, gateway: Gateway
 ) -> None:
@@ -347,13 +353,13 @@ async def test_the_stand_in_is_woken_at_once_and_no_oftener_than_its_rest(
     # Every ten seconds the watch reads the same.
     for _ in range(5):
         assert not await loop_wake.keep_the_stand_in_awake(get_settings(), _stood_in())
-    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    await _wakings_done()
     assert gateway.knocks == 1
     assert 0 < await get_redis().ttl(loop_wake._STAND_IN_KEY) <= loop_wake.AWAKE_FOR_S < 300
     # Its rest is nearly over and our server is still away: again, though the copy is still there.
     await get_redis().delete(loop_wake._STAND_IN_KEY)
     assert await loop_wake.keep_the_stand_in_awake(get_settings(), _stood_in(free=1))
-    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    await _wakings_done()
     assert gateway.knocks == 2
 
 
@@ -406,7 +412,7 @@ async def test_the_watch_wakes_it_whatever_took_our_server_away(
     }
     with configured(FakeCarrier(), engine="pipecat", **beside):
         assert await voice_loop_watch.read_voice_loop({}) == "takes_calls"
-        await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+        await _wakings_done()
     assert gateway.knocks == 1
 
 
@@ -471,7 +477,7 @@ async def test_the_button_does_not_hold_the_screen_for_a_slow_start(
     tried = await loop_wake.try_the_call_service(get_settings(), wait_s=0.2)
     assert tried.knock.state == "slow"
     assert call_service_routes._verdict(tried)[0] == "starting"
-    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    await _wakings_done()
 
 
 async def test_nothing_answers_at_the_address(

@@ -386,11 +386,11 @@ export function ConnectedAccounts({
           {complete.isSuccess ? (
             complete.variables.replaces ? (
               <NoticeBox tone="ok" title="Reconnected" className="mt-3">
-                {complete.data.label} works again. Its actions carry on as before.
+                {complete.data.label} works again. Everything that uses it carries on as before.
               </NoticeBox>
             ) : (
               <NoticeBox tone="ok" title="Connected" className="mt-3">
-                {complete.data.label} is connected. Choose it on an agent&rsquo;s Actions.
+                {complete.data.label} is connected. Set it up under Used on calls.
               </NoticeBox>
             )
           ) : null}

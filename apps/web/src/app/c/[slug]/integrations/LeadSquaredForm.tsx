@@ -18,6 +18,7 @@ import { useCreateLeadSquaredEndpoint } from "@/lib/api/integrations";
 import { capturedDetails, useLeadFields, type LeadFields } from "@/lib/api/leadFields";
 
 import { INPUT } from "./EventChoices";
+import { EveryCallChoice } from "./EveryCallChoice";
 
 /**
  * SEND LEADS AND CALL RESULTS TO LEADSQUARED (D-942) — one form, three things to paste from
@@ -60,6 +61,7 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
   const [accessKey, setAccessKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [outcomeField, setOutcomeField] = useState("");
+  const [everyCall, setEveryCall] = useState(true);
   const [extras, setExtras] = useState<ExtraField[]>([]);
   const choices = detailChoices(useLeadFields(session).data);
   const accessTrack = valid.track("accessKey", "Paste the access key.");
@@ -94,6 +96,7 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
           secret_key: secretKey.trim(),
           events: sendsCalls ? ["lead.created", "call.completed"] : ["lead.created"],
           fields: mapped,
+          every_call: everyCall,
         }),
       )}
     >
@@ -199,6 +202,7 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
       >
         Send another detail from each call
       </button>
+      <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
       <ActionButton
         type="submit"
         status={feedback.status}

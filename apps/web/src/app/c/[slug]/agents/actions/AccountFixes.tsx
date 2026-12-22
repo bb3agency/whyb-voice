@@ -18,17 +18,17 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { useConnectionsStatus, type ActionTool, type IntegrationCredential } from "@/lib/api/actions";
+import { useConnectionsStatus, type IntegrationCredential } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
 import { useAccountSignIn } from "../../integrations/useAccountSignIn";
-import { accountFix } from "./jobs";
+import { accountFix, type SetUpAction } from "./jobs";
 
 /** The button for one action, or null when its account is not the problem. */
-export type FixFor = (tool: ActionTool | undefined, title: string, openForm: () => void) => ReactNode;
+export type FixFor = (tool: (SetUpAction & { stopped?: string | null }) | undefined, title: string, openForm: () => void) => ReactNode;
 
 export function AccountFixes({
   session,

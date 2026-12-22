@@ -422,6 +422,13 @@ export function stubApi(routes: Routes): ApiCall[] {
         // deployment until an operator switches it on: an agent's Actions area then shows nothing.
         if (/^GET \/v1\/agents\/[^/]+\/public-lookups$/.test(scoped)) return jsonResponse(NO_PUBLIC_LOOKUPS);
         if (scoped === "GET /v1/integrations/credentials/usage") return jsonResponse([]);
+        // WHAT THE BUSINESS SET UP FOR CALLS (D-1178), answered "nothing yet" by default: the
+        // Integrations page reads it. A test about a set-up names the route.
+        if (scoped === "GET /v1/action-setups") return jsonResponse([]);
+        // A CAMPAIGN'S OR LINE'S INTEGRATIONS (D-1178), answered "none allowed, results nowhere".
+        if (/^GET \/v1\/job-integrations\/(campaign|line)\/[^/]+$/.test(scoped)) {
+          return jsonResponse({ agent_id: "agent-1", agent_name: "Priya", actions: [], results: [], columns: [] });
+        }
         if (scoped === "GET /v1/agents/languages") return jsonResponse(DEFAULT_AGENT_LANGUAGES);
         // THE WORKING ROSTER, answered "no agents" by default: the client shell reads it for
         // whether every agent helps customers (`useLeadNouns`), and none keeps the lead words

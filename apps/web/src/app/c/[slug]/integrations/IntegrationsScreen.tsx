@@ -39,6 +39,7 @@ import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DeliveryLog } from "./DeliveryLog";
 import { EditEndpointDrawer } from "./EditEndpointDrawer";
 import { EndpointList } from "./EndpointList";
+import { SharedSetups } from "./SharedSetups";
 import { useIntegrationsCopilot } from "./copilot";
 
 /**
@@ -54,8 +55,8 @@ import { useIntegrationsCopilot } from "./copilot";
  * re-fetchable: a settings page that re-displays a shared secret turns every screenshot
  * into a key disclosure. The list shows a fingerprint so two endpoints can be told apart.
  *
- * The order is: accounts agents use with the keys beside them, where results go, WhatsApp, and
- * what was sent. Destinations stand full width: their columns and three buttons do not fit a
+ * The order is: accounts agents use with the keys beside them, what they do with them on calls,
+ * where results go, WhatsApp, and what was sent. Destinations stand full width: their columns and three buttons do not fit a
  * side column.
  *
  * No `<h1>`: the shell prints "Integrations".
@@ -161,6 +162,7 @@ export function IntegrationsScreen() {
 
       {connect.reason !== write.reason && <RestrictionNote reason={connect.reason} />}
       <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed}>
+        <SharedSetups session={session} canWrite={write.allowed} />
         <Section
           panel
           title="Send results to"
@@ -310,7 +312,7 @@ export function IntegrationsScreen() {
           onConfirm={() => deactivate.mutate(stopping.id, { onSuccess: () => setStopping(null) })}
         >
           <p>
-            <span className="break-all font-mono text-ink">{stopping.url}</span> will stop
+            <span className="break-all font-mono text-ink">{stopping.name ?? stopping.url}</span> will stop
             receiving leads and call results immediately.
           </p>
           <p>

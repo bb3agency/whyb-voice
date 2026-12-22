@@ -60,6 +60,8 @@ export const SCRIPT_SECTION = "campaign-script";
 export const CALL_SETTINGS_SECTION = "campaign-call-settings";
 /** `jobAlertsAnchor("campaign")`, which alert emails and the Alerts screen link to. */
 export const ALERTS_SECTION = "campaign-alerts";
+/** `jobIntegrationsAnchor("campaign")`. */
+export const INTEGRATIONS_SECTION = "campaign-integrations";
 
 /** The tab that holds `sectionId`, or `null` for an id this page does not know. */
 export function campaignTabFor(sectionId: string, campaignId: string, launched: boolean): CampaignTab | null {
@@ -71,7 +73,7 @@ export function campaignTabFor(sectionId: string, campaignId: string, launched: 
   )
     return "script";
   if (sectionId === peopleSectionId(campaignId)) return "people";
-  if (sectionId === ALERTS_SECTION || sectionId === CALL_SETTINGS_SECTION) return "settings";
+  if ([ALERTS_SECTION, CALL_SETTINGS_SECTION, INTEGRATIONS_SECTION].includes(sectionId)) return "settings";
   // Before launch the checks are their own tab; after it, their record sits in Settings.
   if (sectionId === complianceCardId(campaignId)) return launched ? "settings" : "checks";
   return null;

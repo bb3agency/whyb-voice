@@ -1,21 +1,17 @@
 "use client";
 
 /**
- * ONE ACTION, ONE ROW, and every action the same row (founder, REDESIGN-2): its icon, its
- * name, one line of how it is set up, its own switch, a chip only when something is wrong,
- * and Change. Where its account is what is wrong, the button says Reconnect or Connect instead
- * and starts it, and the chevron beside it still opens the action. Booking is not special here;
- * it opens into its own view like the rest.
- *
- * `ActionHeader` is the top of every action's own view, so a set-up row and the page it
- * opens read as the same thing.
+ * ONE INTEGRATION, ONE ROW, and the same row on every page that lists them (D-1178): its icon,
+ * its name, one line of how it is set up, one line of who or what uses it, and what this page
+ * lets you do with it. A chip shows only when something is wrong. Where its account is what is
+ * wrong, a button says Reconnect or Connect and starts it.
  */
 
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { IconTile } from "@/components/console/iconTile";
-import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ToggleSwitch } from "@/components/ui";
 
@@ -26,35 +22,24 @@ export function ActionRow({
   summary,
   logo,
   icon,
-  problem,
-  enabled,
-  switchDisabled,
-  share = null,
-  sharedBy,
-  onUseShared,
-  usingShared = false,
+  problem = null,
+  note,
+  toggle,
   fix = null,
-  onToggle,
-  onOpen,
+  open,
 }: {
   title: string;
-  summary: string;
+  summary?: string | null;
   logo: string | null;
   icon: Icon;
-  problem: string | null;
-  enabled: boolean;
-  switchDisabled?: boolean;
-  /** "Same for all" or "Only this agent"; null when no other agent uses it. */
-  share?: string | null;
-  /** The other agents that use it, by name. */
-  sharedBy?: string;
-  /** The way back to the shared settings, for an agent that has its own. */
-  onUseShared?: () => void;
-  usingShared?: boolean;
+  problem?: string | null;
+  /** Who uses it, or how it differs here, with any one-press way back. */
+  note?: ReactNode;
+  /** The page's one switch; the shared list has none. */
+  toggle?: { on: boolean; disabled?: boolean; onChange: (next: boolean) => void };
   /** The button that mends its account (`AccountFixes`). */
   fix?: ReactNode;
-  onToggle: (next: boolean) => void;
-  onOpen: () => void;
+  open?: { label: string; onClick: () => void };
 }) {
   return (
     // On a phone the mending button takes a line of its own, under the words it answers.
@@ -64,65 +49,44 @@ export function ActionRow({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
           <span className="[overflow-wrap:anywhere]">{title}</span>
           {problem ? (
-            <StatusPill tone="warn" wrap>{problem}</StatusPill>
+            <StatusPill tone="warn" wrap>
+              {problem}
+            </StatusPill>
           ) : null}
         </p>
         {summary ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{summary}</p> : null}
-        {share ? (
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
-            <span>
-              <span className="font-medium text-ink">{share}</span>
-              {sharedBy ? ` · ${sharedBy}` : ""}
-            </span>
-            {onUseShared ? (
-              <button type="button" className={`-mx-2 ${TEXT_ACTION_SM}`} disabled={usingShared} onClick={onUseShared}>
-                Use the shared one
-              </button>
-            ) : null}
-          </p>
+        {note ? (
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted [overflow-wrap:anywhere]">
+            {note}
+          </div>
         ) : null}
       </div>
-      <ToggleSwitch
-        label={<span className="sr-only">{title}</span>}
-        checked={enabled}
-        disabled={switchDisabled}
-        onChange={onToggle}
-      />
-      {fix ? <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13 sm:w-32 sm:[&>:is(a,button)]:w-full">{fix}</span> : null}
-      <button
-        type="button"
-        // On a phone the word is hidden and the chevron alone is the target, so it takes
-        // the 44 px width a finger needs.
-        className={`${TEXT_ACTION} inline-flex items-center justify-center gap-0.5 touch:min-w-11`}
-        aria-label={`Change ${title}`}
-        onClick={onOpen}
-      >
-        <span className={fix ? "sr-only" : "max-sm:sr-only"}>Change</span>
-        <ChevronRight aria-hidden className="h-4 w-4" />
-      </button>
+      {fix ? (
+        <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13 sm:w-32 sm:[&>:is(a,button)]:w-full">
+          {fix}
+        </span>
+      ) : null}
+      {toggle ? (
+        <ToggleSwitch
+          label={<span className="sr-only">{title}</span>}
+          checked={toggle.on}
+          disabled={toggle.disabled}
+          onChange={toggle.onChange}
+        />
+      ) : null}
+      {open ? (
+        <button
+          type="button"
+          // On a phone the word is hidden and the chevron alone is the target, so it takes
+          // the 44 px width a finger needs.
+          className={`${TEXT_ACTION} inline-flex items-center justify-center gap-0.5 touch:min-w-11`}
+          aria-label={`${open.label} ${title}`}
+          onClick={open.onClick}
+        >
+          <span className="max-sm:sr-only">{open.label}</span>
+          <ChevronRight aria-hidden className="h-4 w-4" />
+        </button>
+      ) : null}
     </li>
-  );
-}
-
-/** The top of an action's own view: its icon, its name and what it does. */
-export function ActionHeader({
-  title,
-  line,
-  logo,
-  icon,
-}: {
-  title: string;
-  line: string;
-  logo: string | null;
-  icon: Icon;
-}) {
-  return (
-    <div className="flex items-start gap-4">
-      <IconTile service={logo} icon={icon} />
-      <div className="min-w-0">
-        <h3 className="text-heading text-ink">{title}</h3>
-        <p className="mt-0.5 text-meta text-ink-muted">{line}</p>
-      </div>
-    </div>
   );
 }

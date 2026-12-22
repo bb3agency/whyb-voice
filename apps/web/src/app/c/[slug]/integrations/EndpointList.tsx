@@ -7,6 +7,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
+import { SheetLink } from "@/components/spreadsheetField";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
@@ -17,6 +18,8 @@ import {
   type Endpoint,
 } from "@/lib/api/integrations";
 import { StatusPill } from "@/components/console/statusPill";
+
+import { namesOf } from "../agents/actions/sharing";
 
 /**
  * Every destination this account has registered, and the one thing you can do to each.
@@ -59,9 +62,15 @@ export function EndpointList({
         <div className="flex min-w-0 items-start gap-3">
           <IconTile service={endpoint.kind === SHEET_KIND ? "google_sheets" : null} icon={Webhook} />
           <div className="min-w-0 space-y-1">
-            <p className="font-mono text-meta text-ink [overflow-wrap:anywhere]">{endpoint.url}</p>
+            {endpoint.kind === SHEET_KIND && endpoint.url ? (
+              <p className="text-body [overflow-wrap:anywhere]">
+                <SheetLink id={endpoint.url} name={endpoint.name ?? "Google Sheet"} />
+              </p>
+            ) : (
+              <p className="font-mono text-meta text-ink [overflow-wrap:anywhere]">{endpoint.url}</p>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-normal empty:hidden">
-              {endpoint.kind === SHEET_KIND && <span className="text-meta text-ink-muted">Google Sheet</span>}
+              {endpoint.kind === SHEET_KIND && <span className="text-meta text-ink-muted">{endpoint.worksheet ? `${endpoint.worksheet} tab` : "Google Sheet"}</span>}
               {endpoint.kind === LEADSQUARED_KIND && (
                 <span className="text-meta text-ink-muted">LeadSquared</span>
               )}
@@ -84,6 +93,13 @@ export function EndpointList({
       cell: (endpoint) => (
         <span className="text-meta text-ink-muted">
           {endpoint.events.map((name) => eventLabel(name) ?? name).join(", ")}
+          <span className="block [overflow-wrap:anywhere]">
+            {endpoint.every_call
+              ? "for every call and lead"
+              : endpoint.chosen_by?.length
+                ? `only for ${namesOf(endpoint.chosen_by)}`
+                : "for no campaign or line yet"}
+          </span>
           {endpoint.include_raw_phone && <span className="block">with full phone numbers</span>}
         </span>
       ),

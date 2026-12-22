@@ -303,7 +303,7 @@ export interface AccountFix {
  * chosen in the action's own form: one is connected already.
  */
 export function accountFix(
-  tool: SetUpAction & Pick<ActionTool, "stopped">,
+  tool: SetUpAction & { stopped?: string | null },
   accounts: readonly { id: string; kind: string }[] | undefined,
 ): AccountFix | null {
   if (accounts === undefined) return null;
@@ -636,18 +636,6 @@ export function bookingTools(
 
 /** One calendar action or set-up, as far as the booking settings need it. */
 type BookingHalf = Pick<ActionTool, "config" | "credential_id" | "description">;
-
-/** The calendar tools on an agent, split into the booking job's two halves. */
-export function bookingParts(tools: readonly ActionTool[]): {
-  check: ActionTool | undefined;
-  book: ActionTool | undefined;
-} {
-  const calendar = tools.filter((t) => t.kind === "calendar");
-  return {
-    check: calendar.find((t) => t.config.operation === "check"),
-    book: calendar.find((t) => t.config.operation === "book"),
-  };
-}
 
 /**
  * A booking job's settings, read back from its tools (for the summary and for Change): the

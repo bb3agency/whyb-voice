@@ -1,0 +1,200 @@
+"use client";
+
+/**
+ * USED ON CALLS: everything the business has set up for its agents, once each (D-1178). This is
+ * the one place an integration is added or its shared settings change. Agents switch each one on
+ * or off, and a campaign or line may set it differently on its own page.
+ */
+
+import { useState } from "react";
+
+import { Chooser, ChooserItem } from "@/components/console/chooser";
+import { Drawer } from "@/components/console/drawer";
+import { EmptySketch } from "@/components/console/emptySketch";
+import { EmptyState } from "@/components/console/emptyState";
+import { IconTile } from "@/components/console/iconTile";
+import { Section, TEXT_ACTION } from "@/components/console/section";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { useActionSetups, useConnectionsStatus, useCredentials, useSaveSetups } from "@/lib/api/actions";
+import { useBusinessCopy } from "@/lib/api/businessCopy";
+import type { Session } from "@/lib/api/client";
+import { capabilitiesOf } from "@/lib/businessCapabilities";
+import { useScrollToHash } from "@/lib/scrollToHash";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
+
+import { AccountFixes } from "../agents/actions/AccountFixes";
+import { ActionRow } from "../agents/actions/ActionRow";
+import { IntegrationForm } from "../agents/actions/IntegrationForm";
+import { JOB_ICONS } from "../agents/actions/icons";
+import {
+  JOBS,
+  REPEATABLE_JOBS,
+  RETIRED_JOBS,
+  jobLine,
+  jobLogo,
+  jobTitle,
+  needsConnecting,
+  type Job,
+} from "../agents/actions/jobs";
+import {
+  asIntegrations,
+  everyone,
+  integrationLogo,
+  integrationProblem,
+  integrationSummary,
+  integrationTitle,
+  jobOf,
+} from "../agents/actions/rows";
+import { namesOf } from "../agents/actions/sharing";
+import { INTEGRATIONS_ON_CALLS } from "./anchors";
+import { SetupDrawer } from "./SetupDrawer";
+
+export function SharedSetups({ session, canWrite }: { session: Session; canWrite: boolean }) {
+  const setups = useActionSetups(session);
+  const creds = useCredentials(session);
+  const status = useConnectionsStatus(session);
+  const save = useSaveSetups(session);
+  const eg = useVerticalExamples();
+  const caps = capabilitiesOf(useBusinessCopy(session).data);
+  const [adding, setAdding] = useState<Job | "choosing" | null>(null);
+  const [opened, setOpened] = useState<{ id: string; changing: boolean } | null>(null);
+  useScrollToHash(!setups.isLoading);
+
+  const rows = asIntegrations(setups.data ?? []);
+  const kinds = new Set(setups.data?.map((s) => s.kind));
+  const catalogue = JOBS.filter(
+    (job) =>
+      !RETIRED_JOBS.includes(job.id) &&
+      // A business judged not to take bookings is not offered the booking job.
+      (job.id !== "booking" || caps.takesBookings !== false),
+  );
+  const openedRow = rows.find((parts) => parts.some((p) => p.id === opened?.id));
+  const takenNames = setups.data?.map((s) => s.name) ?? [];
+  const add = (
+    <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} onClick={() => setAdding("choosing")}>
+      Add an integration
+    </button>
+  );
+
+  return (
+    <div id={INTEGRATIONS_ON_CALLS} className="scroll-mt-5">
+      <Section
+        panel
+        title="Used on calls"
+        description="Set up once. Each agent, campaign and line starts from this."
+        info={
+          <p>
+            Switch one on or off for an agent on the agent&rsquo;s own page. To save somewhere else for one campaign or
+            line, customise it on that campaign&rsquo;s or line&rsquo;s page.
+          </p>
+        }
+        action={rows.length > 0 ? add : undefined}
+      >
+        {setups.isPending ? (
+          <Skeleton rows={3} label="Loading integrations…" />
+        ) : !setups.data ? (
+          <ProblemNotice error={setups.error} onRetry={() => void setups.refetch()} />
+        ) : rows.length === 0 ? (
+          <EmptyState illustration={<EmptySketch kind="deliveries" />} message="Nothing is set up yet." action={add} />
+        ) : (
+          <AccountFixes session={session} accounts={creds.data}>
+            {(fixFor) => (
+              <ul className="-my-4 divide-y divide-line">
+                {rows.map((parts) => {
+                  const title = integrationTitle(parts, eg);
+                  const users = everyone(parts.map((p) => p.used_by));
+                  const id = parts[0]!.id;
+                  return (
+                    <ActionRow
+                      key={id}
+                      title={title}
+                      summary={integrationSummary(parts, creds.data)}
+                      logo={integrationLogo(parts)}
+                      icon={JOB_ICONS[jobOf(parts[0]!).id]}
+                      problem={integrationProblem(parts, creds.data)}
+                      note={
+                        parts.every((p) => p.every_agent)
+                          ? "Every agent"
+                          : users.length > 0
+                            ? `Used by ${namesOf(users)}`
+                            : "No agent uses it yet"
+                      }
+                      fix={canWrite ? fixFor(parts[0], title, () => setOpened({ id, changing: true })) : null}
+                      open={{ label: "Change", onClick: () => setOpened({ id, changing: false }) }}
+                    />
+                  );
+                })}
+              </ul>
+            )}
+          </AccountFixes>
+        )}
+      </Section>
+
+      <Drawer
+        open={adding !== null}
+        onClose={() => setAdding(null)}
+        title={adding === null || adding === "choosing" ? "Add an integration" : jobTitle(adding, eg)}
+        description={adding === null || adding === "choosing" ? undefined : jobLine(adding, eg)}
+        width="lg"
+      >
+        {adding === "choosing" ? (
+          <Chooser label="Things your agents can do">
+            {catalogue.map((job) => {
+              const unavailable = job.id === "booking" && status.data?.google_calendar === false;
+              const again = kinds.has(job.kind) && !REPEATABLE_JOBS.includes(job.id);
+              return (
+                <ChooserItem
+                  key={job.id}
+                  title={jobTitle(job, eg)}
+                  description={
+                    unavailable
+                      ? "Not on your account yet. Ask us."
+                      : again
+                        ? "You have one. Add another for a different account."
+                        : jobLine(job, eg)
+                  }
+                  icon={<IconTile service={jobLogo(job)} icon={JOB_ICONS[job.id]} />}
+                  disabled={unavailable}
+                  action={unavailable ? undefined : needsConnecting(job, creds.data) ? "Connect" : "Set up"}
+                  onSelect={() => setAdding(job)}
+                />
+              );
+            })}
+          </Chooser>
+        ) : adding ? (
+          <div className="space-y-4">
+            <button type="button" className={TEXT_ACTION} onClick={() => setAdding("choosing")}>
+              ← All integrations
+            </button>
+            <IntegrationForm
+              kind={adding.kind}
+              session={session}
+              route="/c/{slug}/integrations"
+              takenNames={takenNames}
+              fields={null}
+              saveLabel="Save"
+              onSave={async (halves) => {
+                const saved = await save.mutateAsync(halves);
+                // Straight on to who may use it: a set-up no agent has does nothing.
+                if (saved[0]) setOpened({ id: saved[0].id, changing: false });
+              }}
+              onDone={() => setAdding(null)}
+            />
+          </div>
+        ) : null}
+      </Drawer>
+
+      {openedRow && opened ? (
+        <SetupDrawer
+          key={openedRow[0]!.id}
+          parts={openedRow}
+          startChanging={opened.changing}
+          takenNames={takenNames}
+          session={session}
+          canWrite={canWrite}
+          onClose={() => setOpened(null)}
+        />
+      ) : null}
+    </div>
+  );
+}

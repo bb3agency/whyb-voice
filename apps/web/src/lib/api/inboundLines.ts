@@ -179,17 +179,6 @@ export function useSetLineSources(session: Session, lineId: string) {
   );
 }
 
-/** The agent's actions this line does not use, by name; every other one stays on. */
-export function useSetLineActions(session: Session, lineId: string) {
-  return useLineMutation(
-    session,
-    lineId,
-    (off: string[]) => apiRequest<InboundLine>(session, `${linePath(lineId)}/actions`, { method: "PUT", body: { off } }),
-    [],
-    () => true,
-  );
-}
-
 /**
  * A script to save. `expectedVersion` is the line's `version` the editor opened and
  * `editedFrom` the script it showed then: what Pip or a colleague saved since is kept, and the

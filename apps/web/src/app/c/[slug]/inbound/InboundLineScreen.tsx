@@ -25,7 +25,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
-import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { DiagnoseCards } from "@/components/improve/DiagnoseCards";
 import { GiveCallersTimeCard } from "@/components/improve/GiveCallersTimeCard";
@@ -38,12 +38,10 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
-  ToggleSwitch,
   formatDuration,
   formatIST,
   formatPhone,
 } from "@/components/ui";
-import { useAgentActions } from "@/lib/api/actions";
 import { LINE_TEST_ANCHOR } from "@/lib/api/agentJobs";
 import { useAgents } from "@/lib/api/agents";
 import { DAYS, DAY_LABELS, useBusinessProfile } from "@/lib/api/businessProfile";
@@ -66,7 +64,6 @@ import {
   useRequestLineScript,
   useRestoreLineScript,
   useSaveLineScript,
-  useSetLineActions,
   useSetLineSources,
   useUpdateInboundLine,
   type InboundLine,
@@ -80,7 +77,6 @@ import { callResult } from "@/lib/resultTone";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
-import { toolTitle } from "../agents/actions/jobs";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import {
@@ -96,6 +92,7 @@ import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
 import { AnswersBeforeStart } from "../campaigns/AnswersBeforeStart";
 import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { JobAlerts } from "../campaigns/JobAlerts";
+import { JobIntegrations } from "../campaigns/JobIntegrations";
 import { TestCallRows } from "../campaigns/TestCallList";
 import { GENERATE_LABEL, PipGenerateBand } from "../campaigns/PipGenerateBand";
 import { jobBack } from "../campaigns/jobBack";
@@ -142,7 +139,6 @@ export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. 
 export const SOURCES_INFO = "Pick from What your agents know. Pip reads them when it writes the script.";
 export const SCRIPT_INFO = "Pip writes it from what this line is for and its files and notes. Saving puts it live on this line.";
 const SCRIPT_LOCKED = "You can't change this line's script.";
-export const ACTIONS_INFO = "Actions are set up on the agent. Switch off the ones this line should not use.";
 export const NUMBERS_INFO = "A number answers with one line. Adding it here moves it from its old line.";
 export const ARCHIVE_INFO = "A line that still answers a number cannot be archived. Move its numbers first.";
 const ARCHIVE_BLOCKED = "Move its numbers to another line first.";
@@ -278,8 +274,8 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             refusal={refusal}
             takeEffect={lineNotesTakeEffect}
           />
+          <JobIntegrations kind="line" jobId={data.id} jobName={data.name} />
           <JobAlerts kind="line" jobId={data.id} />
-          <ActionsSection {...props} slug={slug} />
           <OutsideHoursSection slug={slug} lineId={data.id} />
           <NumbersSection
             {...props}
@@ -698,54 +694,6 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
               {hasTask ? `No script yet. Press ${GENERATE_LABEL} above.` : "Say what this line is for first."}
             </p>
           )}
-        </div>
-      )}
-    </FoldSection>
-  );
-}
-
-function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: string }) {
-  const { session, href } = useClientRealm();
-  const actions = useAgentActions(session, line.agent_id);
-  const save = useSetLineActions(session, line.id);
-  const feedback = useActionFeedback(save, { errorTitle: "Could not change the action" });
-  const setUp = href(`/c/${slug}/agents/${line.agent_id}?section=actions`);
-  const tools = (actions.data?.tools ?? []).filter((tool) => tool.enabled);
-  const flip = (name: string, on: boolean) => {
-    const off = on ? line.actions_off.filter((x) => x !== name) : [...line.actions_off, name];
-    feedback.run(off);
-  };
-  return (
-    <FoldSection id="line-actions" title="Actions" tone="generate" hint="What the agent may do on this line." info={ACTIONS_INFO}>
-      {actions.isLoading ? (
-        <Skeleton rows={2} label="Loading the agent's actions" />
-      ) : !actions.data ? (
-        <ProblemNotice error={actions.error ?? new Error("The agent's actions did not load.")} onRetry={() => actions.refetch()} />
-      ) : tools.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 [overflow-wrap:anywhere] text-body text-ink-muted">{line.agent_name} has no actions yet.</p>
-          <Link href={setUp} className={SECONDARY_BUTTON_SM}>
-            Set up actions
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <ul className="max-w-3xl space-y-1">
-            {tools.map((tool) => (
-              <li key={tool.id}>
-                <ToggleSwitch
-                  label={toolTitle(tool)}
-                  hint={tool.description || undefined}
-                  checked={!line.actions_off.includes(tool.name)}
-                  disabled={!canWrite || save.isPending}
-                  onChange={(on) => flip(tool.name, on)}
-                />
-              </li>
-            ))}
-          </ul>
-          <Link href={setUp} className={`${TEXT_ACTION_SM} max-w-full`} title={refusal}>
-            <span className="min-w-0 [overflow-wrap:anywhere]">Change {line.agent_name}&apos;s actions</span>
-          </Link>
         </div>
       )}
     </FoldSection>

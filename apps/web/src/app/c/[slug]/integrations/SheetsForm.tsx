@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD_LABEL, NoticeBox, ProblemNotice } from "@/components/ui";
+import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { NoticeBox, ProblemNotice } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
-import { type ChosenSheet, SheetChooser } from "@/components/sheetChooser";
+import { SpreadsheetField, newSheetDraft, sheetReady, useSheetFile, type SheetDraft } from "@/components/spreadsheetField";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
@@ -15,8 +15,11 @@ import {
   type OutboundEvent,
 } from "@/lib/api/integrations";
 
-import { EventChoices, INPUT } from "./EventChoices";
+import { EventChoices } from "./EventChoices";
+import { EveryCallChoice } from "./EveryCallChoice";
 
+/** What a new file is called until the owner renames it. */
+const NEW_FILE_NAME = "Call results";
 
 /**
  * "You cannot send to a Google Sheet from this account" — rendered ONCE, for the two
@@ -96,11 +99,28 @@ export function SheetsForm({
   write: WriteAccess;
 }) {
   const create = useCreateSheetsEndpoint(session);
-  const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
-  const [sheet, setSheet] = useState<ChosenSheet | null>(null);
+  const makeFile = useSheetFile(session);
+  const [sheet, setSheet] = useState<SheetDraft>(() => newSheetDraft(NEW_FILE_NAME));
   const valid = useFormValidation();
-  const [worksheet, setWorksheet] = useState("");
   const [events, setEvents] = useState<OutboundEvent[]>(["lead.created"]);
+  const [everyCall, setEveryCall] = useState(true);
+  const save = useAsyncAction(
+    async () => {
+      const file = await makeFile(sheet);
+      // Kept before the next step can fail, so trying again never makes a second file.
+      setSheet(file);
+      await create.mutateAsync({
+        spreadsheet: file.spreadsheetId,
+        credential_id: file.credentialId,
+        worksheet: file.worksheet,
+        name: file.name,
+        events,
+        every_call: everyCall,
+      });
+      setSheet({ ...newSheetDraft(NEW_FILE_NAME), credentialId: file.credentialId });
+    },
+    { errorDisplay: "inline" },
+  );
 
   // The one refusal that is a statement about the DEPLOYMENT rather than about this
   // request, read off the problem's stable machine code rather than off its prose.
@@ -110,8 +130,8 @@ export function SheetsForm({
   // deployment that changed under it. Rare, and kept precisely because it is the seam
   // where the server, not this screen, is proved to be the authority.
   const unavailable =
-    create.error instanceof ApiProblem && create.error.code === SHEETS_UNAVAILABLE_CODE
-      ? create.error
+    save.error instanceof ApiProblem && save.error.code === SHEETS_UNAVAILABLE_CODE
+      ? save.error
       : null;
 
   if (unavailable) {
@@ -129,10 +149,10 @@ export function SheetsForm({
 
   return (
     <div className="space-y-3">
-      <p className="text-meta text-ink-faint">One row per event, in the sheet you pick.</p>
-      {create.error && (
+      <p className="text-meta text-ink-faint">One row per event.</p>
+      {save.error != null && (
         <div className="mt-3">
-          <ProblemNotice error={create.error} />
+          <ProblemNotice error={save.error} />
         </div>
       )}
       {create.data && (
@@ -148,42 +168,10 @@ export function SheetsForm({
         className="mt-3 space-y-3"
         noValidate
         onSubmit={valid.onSubmit(() => {
-          if (!sheet) return;
-          create.mutate(
-            {
-              spreadsheet: sheet.spreadsheetId,
-              credential_id: sheet.credentialId,
-              events,
-              // An empty tab name is not a tab name. The server strips it to the same
-              // effect; sending null says what we mean.
-              worksheet: worksheet.trim() === "" ? null : worksheet.trim(),
-            },
-            { onSuccess: () => setSheet(null) },
-          );
+          if (sheetReady(sheet) && save.status !== "pending") save.run();
         })}
       >
-        {/* The hint sits OUTSIDE the label on purpose. A `<label>` wrapping both the
-            field and a sentence of guidance makes the whole paragraph the field's
-            accessible name, which is what a screen reader then announces on focus. The
-            visible label stays one short phrase; the guidance is a sibling. */}
-        <SheetChooser
-          session={session}
-          value={sheet}
-          onChange={setSheet}
-          disabled={!write.allowed}
-          label="Which spreadsheet?"
-        />
-        <label className="block">
-          <span className={FIELD_LABEL}>Which tab? (optional)</span>
-          <input
-            value={worksheet}
-            disabled={!write.allowed}
-            onChange={(e) => setWorksheet(e.target.value)}
-            maxLength={100}
-            placeholder="Leads"
-            className={INPUT}
-          />
-        </label>
+        <SpreadsheetField session={session} value={sheet} onChange={setSheet} allowNew valid={valid} />
         <EventChoices
           catalogue={catalogue.filter((name) => !WEBHOOK_ONLY_EVENTS.includes(name))}
           selected={events}
@@ -194,10 +182,11 @@ export function SheetsForm({
             )
           }
         />
+        <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
         <ActionButton
           type="submit"
-          status={createFeedback.status}
-          disabled={!write.allowed || (!sheet && createFeedback.status === "idle") || events.length === 0}
+          status={save.status}
+          disabled={!write.allowed || (!sheetReady(sheet) && save.status === "idle") || events.length === 0}
           pendingLabel="Adding…"
           successLabel="Added"
         >

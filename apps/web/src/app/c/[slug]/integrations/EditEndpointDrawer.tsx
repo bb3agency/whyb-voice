@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
+import { SheetLink } from "@/components/spreadsheetField";
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
@@ -12,14 +13,17 @@ import {
   LEADSQUARED_EVENTS,
   LEADSQUARED_KIND,
   SHEET_KIND,
+  useSetEveryCall,
   useUpdateEndpoint,
   type Endpoint,
   type OutboundEvent,
 } from "@/lib/api/integrations";
 import { hasKey } from "@/lib/lookup";
 
+import { namesOf } from "../agents/actions/sharing";
 import { EndpointExtras, wireExtras, type ExtrasState } from "./EndpointExtras";
 import { EventChoices } from "./EventChoices";
+import { EveryCallChoice } from "./EveryCallChoice";
 
 /**
  * CHANGE WHAT A DESTINATION IS SENT: its events, and for your own system the recording
@@ -44,12 +48,8 @@ export function EditEndpointDrawer({
   onClose: () => void;
 }) {
   const update = useUpdateEndpoint(session);
-  const feedback = useActionFeedback(update, { errorDisplay: "inline", successToast: "Saved" });
-  // Closed from the outcome, not a per-call onSuccess: only run raises the toast from its
-  // own promise, which still settles after this drawer has unmounted.
-  useEffect(() => {
-    if (feedback.status === "success") onClose();
-  }, [feedback.status, onClose]);
+  const setEvery = useSetEveryCall(session);
+  const chosenBy = endpoint.chosen_by ?? [];
   const sheet = endpoint.kind === SHEET_KIND;
   const crm = endpoint.kind === LEADSQUARED_KIND;
   // Only a signed webhook carries recordings and transcripts; a sheet and LeadSquared take events.
@@ -64,6 +64,7 @@ export function EditEndpointDrawer({
     includeTranscript: endpoint.include_transcript,
     includeRawTranscript: endpoint.include_raw_transcript,
   });
+  const [everyCall, setEveryCall] = useState(endpoint.every_call);
   // A sheet cannot carry the recording link, so the one event that exists to send it is
   // not offered for one.
   const offered = crm
@@ -72,9 +73,9 @@ export function EditEndpointDrawer({
       ? catalogue.filter((name) => name !== "call.recording_ready")
       : catalogue;
 
-  const save = () =>
-    feedback.run(
-      {
+  const save = useAsyncAction(
+    async () => {
+      await update.mutateAsync({
         endpointId: endpoint.id,
         change: {
           ...(eventsOnly
@@ -88,8 +89,12 @@ export function EditEndpointDrawer({
           // Sent only to switch it off; left out, the server keeps it as it is.
           ...(endpoint.include_raw_phone && !rawPhone ? { include_raw_phone: false } : {}),
         },
-      },
-    );
+      });
+      if (everyCall !== endpoint.every_call) await setEvery.mutateAsync({ endpointId: endpoint.id, everyCall });
+      onClose();
+    },
+    { errorDisplay: "inline", successToast: "Saved" },
+  );
 
   return (
     <Drawer
@@ -101,11 +106,11 @@ export function EditEndpointDrawer({
         <div className="flex flex-wrap gap-2">
           <ActionButton
             type="button"
-            status={feedback.status}
+            status={save.status}
             disabled={!write.allowed || events.length === 0}
             pendingLabel="Saving…"
             successLabel="Saved"
-            onClick={save}
+            onClick={() => save.run()}
           >
             Save
           </ActionButton>
@@ -118,9 +123,13 @@ export function EditEndpointDrawer({
       <div className="space-y-4">
         <p className="text-body text-ink-muted">
           {sheet ? "Your spreadsheet" : crm ? "Your LeadSquared at" : "Your system at"}{" "}
-          <span className="break-all font-mono text-ink">{endpoint.url}</span>
+          {sheet && endpoint.url ? (
+            <SheetLink id={endpoint.url} name={endpoint.name ?? "Google Sheet"} />
+          ) : (
+            <span className="break-all font-mono text-ink">{endpoint.url}</span>
+          )}
         </p>
-        {update.error && <ProblemNotice error={update.error} />}
+        {save.error != null && <ProblemNotice error={save.error} />}
         <EventChoices
           catalogue={offered}
           selected={events}
@@ -135,6 +144,10 @@ export function EditEndpointDrawer({
           <p className="text-meta text-warn">
             Choose at least one, or stop this destination.
           </p>
+        )}
+        <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
+        {chosenBy.length > 0 && (
+          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">Chosen by {namesOf(chosenBy)}.</p>
         )}
         {endpoint.include_raw_phone && (
           <label className="flex items-start gap-2 text-body">

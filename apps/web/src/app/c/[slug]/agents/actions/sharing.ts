@@ -1,6 +1,6 @@
 /** Naming the agents that use a shared set-up (D-1155), in one short phrase. */
 
-import type { AgentRef } from "@/lib/api/actions";
+import type { AgentRef, SetupSaved } from "@/lib/api/actions";
 
 /** "Varsha", "Varsha and Kiran", "Varsha, Kiran and 3 more". */
 export function namesOf(agents: readonly (Pick<AgentRef, "name"> | string)[]): string {
@@ -11,7 +11,7 @@ export function namesOf(agents: readonly (Pick<AgentRef, "name"> | string)[]): s
 }
 
 /** What a save told us about the agents that use it, or null when there is nothing to say. */
-export function savedNote(saved: readonly { kept?: string[]; switched_off?: string[] }[]): string | null {
+export function savedNote(saved: readonly (Partial<Pick<SetupSaved, "kept" | "switched_off">> & { id: string })[]): string | null {
   const kept = [...new Set(saved.flatMap((s) => s.kept ?? []))];
   const off = [...new Set(saved.flatMap((s) => s.switched_off ?? []))];
   const parts = [

@@ -296,6 +296,8 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
                 {"i": row_id, "t": tenant_id, "a": agent_id, "u": user_id, **extra},
             )
             ids[key] = str(row_id)
+        # The other half of a merge: its own set-up is enough to be refused on.
+        ids["into_id"] = ids["setup_id"]
 
         # THE UPLOADED DOCUMENT (D-534). It hangs off the `kb_sources` row seeded above
         # rather than off the tenant directly, so it is inserted after the loop. It matters
@@ -1272,7 +1274,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # neighbour's is absent (404).
     ("POST", "/v1/agents/{agent_id}/actions/use/{setup_id}", {}, {}),
     ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/use-shared", {}, {}),
-    ("POST", "/v1/action-setups/{setup_id}/merge/{setup_id}", {}, {}),
+    ("POST", "/v1/action-setups/{setup_id}/merge/{into_id}", {}, {}),
     ("PUT", "/v1/action-setups/{setup_id}/every-agent", {"enabled": False}, {}),
     ("DELETE", "/v1/action-setups/{setup_id}", {}, {}),
     ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/test", {}, {}),

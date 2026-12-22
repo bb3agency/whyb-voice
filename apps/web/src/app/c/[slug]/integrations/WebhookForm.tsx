@@ -11,6 +11,7 @@ import { useCreateEndpoint, type OutboundEvent } from "@/lib/api/integrations";
 
 import { EndpointExtras, wireExtras, type ExtrasState } from "./EndpointExtras";
 import { EventChoices, INPUT } from "./EventChoices";
+import { EveryCallChoice } from "./EveryCallChoice";
 
 /**
  * Register a webhook. Its events come from the catalogue and its extras from
@@ -32,6 +33,7 @@ export function WebhookForm({
   const [url, setUrl] = useState("");
   const valid = useFormValidation();
   const [events, setEvents] = useState<OutboundEvent[]>(["lead.created"]);
+  const [everyCall, setEveryCall] = useState(true);
   const [extras, setExtras] = useState<ExtrasState>({
     includeRecordingUrl: false,
     includeTranscript: false,
@@ -50,7 +52,7 @@ export function WebhookForm({
         noValidate
         onSubmit={valid.onSubmit(() => {
           create.mutate(
-            { url, events, auto_subscribe_new_events: false, ...wireExtras(events, extras) },
+            { url, events, every_call: everyCall, auto_subscribe_new_events: false, ...wireExtras(events, extras) },
             {
               onSuccess: (data) => {
                 onSecret(data.secret);
@@ -89,6 +91,7 @@ export function WebhookForm({
             )
           }
         />
+        <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
         <EndpointExtras
           events={events}
           extras={extras}

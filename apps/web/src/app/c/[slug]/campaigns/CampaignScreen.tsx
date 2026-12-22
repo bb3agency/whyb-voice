@@ -55,6 +55,7 @@ import {
 import { CutShortPeople } from "./CutShortPeople";
 import { FoldGroup, FoldSection } from "./FoldSection";
 import { JobAlerts } from "./JobAlerts";
+import { JobIntegrations } from "./JobIntegrations";
 import { jobBack } from "./jobBack";
 import { jobFacts } from "./jobFacts";
 import { OtherCallSettings } from "./OtherCallSettings";
@@ -401,6 +402,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             ) : undefined
           }
         />
+        <JobIntegrations kind="campaign" jobId={campaignId} jobName={data.name} />
         <JobAlerts kind="campaign" jobId={campaignId} />
         {/* Launched: the checks as they were answered, kept with the rest of its settings. */}
         {launched && launchGate}
