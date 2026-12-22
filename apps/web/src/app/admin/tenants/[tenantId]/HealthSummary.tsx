@@ -1,11 +1,14 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { MetricRow, StatusPill } from "@/components/admin/kit";
 import { AgentName } from "@/components/console/agentMark";
 import { EmptyState } from "@/components/console/emptyState";
+import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
@@ -16,6 +19,7 @@ import {
   Skeleton,
   StatusBadge,
   formatCount,
+  formatCountOf,
   formatDuration,
   formatINRExact,
   formatIST,
@@ -42,8 +46,7 @@ const RECENT_CALLS = 5;
 
 /**
  * THE TOP OF A CLIENT'S PAGE (founder, 10 Oct 2026): is this account working, what is
- * wrong with it now, how long its credit lasts, its last few calls, and the three things an
- * operator most often does next.
+ * wrong with it now, how long its credit lasts and its last few calls.
  *
  * Every figure is the server's own:
  * - what is wrong is `GET /v1/admin/client-health/{id}` — the board's judgement for this
@@ -57,9 +60,8 @@ const RECENT_CALLS = 5;
  * The holds and the account state keep their own banners above this block: their wording
  * is the gate's and is not repeated here.
  *
- * The quick actions are LINKS to the screens that act, so each keeps its own confirmation
- * and step-up: pausing goes to Account state, adding credit to Credits, viewing as the
- * client to the logged view-as session.
+ * Pausing and recording a payment are LINKS to the screens that act, so each keeps its own
+ * confirmation and step-up. Viewing as the client is in the header above every section.
  */
 function useHealthSummary(tenant: TenantSummary) {
   const health = useTenantHealth(tenant.id);
@@ -144,12 +146,20 @@ export function OverviewTop({ tenant }: { tenant: TenantSummary }) {
           <b>{formatCount(tenant.live_agents)}</b> live {tenant.live_agents === 1 ? "agent" : "agents"}.
         </>
       }
+      // A closed account takes no payment and cannot be paused; its banner has its one link.
       actions={
-        prepaid ? (
-          <Link href={`/admin/tenants/${tenant.id}/credits`} className={PRIMARY_BUTTON}>
-            Record a payment
-          </Link>
-        ) : undefined
+        tenant.status === "churned" ? undefined : (
+          <>
+            <Link href={`/admin/tenants/${tenant.id}/lifecycle`} className={TEXT_ACTION}>
+              {tenant.status === "suspended" ? "Reactivate the account" : "Pause the account"}
+            </Link>
+            {prepaid && (
+              <Link href={`/admin/tenants/${tenant.id}/credits`} className={PRIMARY_BUTTON}>
+                Record a payment
+              </Link>
+            )}
+          </>
+        )
       }
     />
   );
@@ -188,7 +198,8 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
         ) : health.error || !health.data ? (
           /* Never "nothing is wrong" from a read that did not arrive. */
           <ProblemNotice
-            error={health.error ?? new Error("This account's health could not be read.")}
+            what="This account's health did not load."
+            error={health.error ?? new Error("No answer came back.")}
             onRetry={() => void health.refetch()}
           />
         ) : nothingWrong ? (
@@ -284,10 +295,13 @@ export function CreditAndActivity({ tenant }: { tenant: TenantSummary }) {
           <Metric label="Calls (7d)" value={formatCount(tenant.calls_7d)} />
           <Metric
             label="Live agents"
-            value={formatCount(tenant.live_agents)}
-            hint={
-              <Link href={`/admin/tenants/${tenant.id}/agents`} className={TEXT_ACTION}>
-                Open agents
+            value={
+              <Link
+                href={`/admin/tenants/${tenant.id}/agents`}
+                aria-label={`${formatCount(tenant.live_agents)} live, open agents`}
+                className="rounded-sm underline decoration-line underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                {formatCount(tenant.live_agents)}
               </Link>
             }
           />
@@ -319,7 +333,8 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
           <Skeleton rows={3} />
         ) : calls.error || !calls.data ? (
           <ProblemNotice
-            error={calls.error ?? new Error("This client's calls could not be read.")}
+            what="This client's calls did not load."
+            error={calls.error ?? new Error("No answer came back.")}
             onRetry={() => void calls.refetch()}
           />
         ) : calls.data.length === 0 ? (
@@ -335,7 +350,8 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
               >
                 <AgentName id={call.agent_id} name={call.agent_name ?? "Agent"} className="text-body font-semibold text-ink" />
                 <span className="row-start-2 text-meta tabular-nums text-ink-muted @lg:row-start-auto">
-                  {call.direction === "inbound" ? "incoming" : "outgoing"} · {formatDuration(call.duration_s)}
+                  {call.direction === "inbound" ? "Incoming" : "Outgoing"}
+                  {call.duration_s == null ? null : <> · {formatDuration(call.duration_s)}</>}
                 </span>
                 <span className="justify-self-end @lg:justify-self-start">
                   <StatusBadge value={call.status} kind="call" />
@@ -351,35 +367,6 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
   );
 }
 
-export function QuickActions({ tenant }: { tenant: TenantSummary }) {
-  const prepaid = tenant.plan_tier !== "managed";
-  return (
-      <Section
-        panel
-        headingLevel={3}
-        title="Quick actions"
-        description="Each asks before it acts."
-      >
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <a href={viewAsHref(tenant.slug)} className={TEXT_ACTION}>
-            View as client
-            <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-          </a>
-          {prepaid && (
-            <Link href={`/admin/tenants/${tenant.id}/credits`} className={TEXT_ACTION}>
-              Record a payment
-              <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-            </Link>
-          )}
-          <Link href={`/admin/tenants/${tenant.id}/lifecycle`} className={TEXT_ACTION}>
-            {tenant.status === "suspended" ? "Reactivate the account" : "Pause the account"}
-            <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </Section>
-  );
-}
-
 /** The figure: the first voice quality's whole minutes, or the word for why there are none. */
 function creditFigure(tenant: TenantSummary): string {
   if (tenant.plan_tier === "managed") return "Invoiced";
@@ -388,16 +375,18 @@ function creditFigure(tenant: TenantSummary): string {
   return tenant.credit_inr == null ? "—" : "On trial";
 }
 
-/** Under the figure: which quality it was, the other one, the balance and the runway. */
-function creditHint(tenant: TenantSummary, runwayDays: number | null): string | undefined {
+/** Under the figure, a line each: the quality it is of and the other one, then the rupees. */
+function creditHint(tenant: TenantSummary, runwayDays: number | null): ReactNode {
   if (tenant.plan_tier === "managed") return undefined;
   const [first, ...rest] = tenant.minutes_left ?? [];
-  const parts = [
-    first ? `${first.label}${rest.map((tier) => ` · ${tier.label} ${formatCount(tier.minutes)} min`).join("")}` : null,
-    tenant.credit_inr == null ? null : formatINRExact(tenant.credit_inr),
-    runwayDays == null ? null : `about ${formatCount(runwayDays)} days at the recent rate`,
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : undefined;
+  const lines = [
+    first
+      ? [first.label, ...rest.map((tier) => `${tier.label} ${formatCount(tier.minutes)} min`)].join(", ")
+      : null,
+    tenant.credit_inr == null ? null : `${formatINRExact(tenant.credit_inr)} balance`,
+    runwayDays == null ? null : `About ${formatCountOf(runwayDays, "day")} at the recent rate`,
+  ].filter((line) => line !== null);
+  return lines.length > 0 ? lines.map((line) => <div key={line}>{line}</div>) : undefined;
 }
 
 /**
@@ -412,7 +401,9 @@ function elsewhere(href: string, tenant: TenantSummary): string | null {
 function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSummary }) {
   const copy = signalCopy(signal.rule);
   const count = signalCount(signal);
-  const detail = [count, copy?.meaning].filter(Boolean).join(". ");
+  // The first sentence says what is wrong; the rest, why it matters, is one tap away.
+  const [first, ...rest] = (copy?.meaning ?? "").split(/(?<=\.)\s+/);
+  const detail = [count, first].filter(Boolean).join(". ");
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <ProblemLine
@@ -420,6 +411,7 @@ function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSum
         // A signal this build cannot name still shows, as itself.
         label={copy?.label ?? signal.rule}
         detail={detail || "Unknown signal. It still flags the account."}
+        info={rest.length > 0 ? rest.join(" ") : undefined}
         href={copy ? elsewhere(copy.screen(tenant.id, tenant.slug), tenant) : null}
         cta={copy?.cta ?? "Open the account"}
       />
@@ -457,6 +449,7 @@ function ProblemLine({
   status,
   label,
   detail,
+  info,
   href,
   cta,
 }: {
@@ -466,6 +459,8 @@ function ProblemLine({
   status?: HealthStatus;
   label: string;
   detail: string;
+  /** The rest of the explanation, behind the ⓘ after the name. */
+  info?: string;
   /** Null when the only place to send the operator is the page they are on. */
   href: string | null;
   cta: string;
@@ -477,7 +472,17 @@ function ProblemLine({
       <div className="min-w-0 flex-1 basis-72">
         <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
           <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
-          {label}
+          <span>
+            {label}
+            {info && (
+              <>
+                {"\u2060"}
+                <InfoTip label={label} className="-my-1 ml-1">
+                  {info}
+                </InfoTip>
+              </>
+            )}
+          </span>
         </p>
         <p className="mt-1 text-meta text-ink-muted">{detail}</p>
       </div>

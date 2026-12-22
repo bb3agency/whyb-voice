@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import { Check } from "lucide-react";
+
 import { useAdminAccess } from "@/app/admin/access";
 import { Why } from "@/components/why";
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import {
@@ -43,6 +46,12 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
   const copy = useAdminBusinessCopy(tenantId);
   const refresh = useAdminRefreshBusinessCopy(tenantId);
   const refreshFeedback = useActionFeedback(refresh, { errorDisplay: "inline" });
+  // Two buttons ask for the same thing; only the pressed one shows how it went.
+  const [asked, setAsked] = useState<"notice" | "row">("row");
+  const ask = (from: "notice" | "row") => {
+    setAsked(from);
+    refreshFeedback.run();
+  };
   const access = useAdminAccess("ops:manage", "write a client's examples again");
   const tenantWrite = useAdminAccess("admin:tenants", "correct what this business does");
   const setCapability = useAdminSetCapability(tenantId);
@@ -51,7 +60,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
   if (copy.isError)
     return (
       <Section panel headingLevel={3} title="Business examples">
-        <ProblemNotice error={copy.error} onRetry={() => void copy.refetch()} />
+        <ProblemNotice what="The business examples did not load." error={copy.error} onRetry={() => void copy.refetch()} />
       </Section>
     );
   if (!copy.data)
@@ -61,7 +70,9 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
       </Section>
     );
   const data = copy.data;
-  const learning = !data.refreshing && !profileJudged(data);
+  // Pressing the row's button must not make a notice appear above it and push it away.
+  const quiet = asked === "notice" || (!refresh.isPending && !refresh.isSuccess);
+  const learning = !data.refreshing && !profileJudged(data) && quiet;
   return (
     <FoldedPanel
       title="Business examples"
@@ -82,7 +93,12 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
           title="Still learning what this business does"
           action={
             access.allowed ? (
-              <ActionButton variant="text" status={refreshFeedback.status} onClick={() => refreshFeedback.run()}>
+              <ActionButton
+                variant="text"
+                status={asked === "notice" ? refreshFeedback.status : "idle"}
+                successLabel="Asked"
+                onClick={() => ask("notice")}
+              >
                 Retry
               </ActionButton>
             ) : undefined
@@ -100,18 +116,18 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
             access.allowed ? (
               <ActionButton
                 variant="secondary-sm"
-                status={refreshFeedback.status}
+                status={asked === "row" ? refreshFeedback.status : "idle"}
                 pendingLabel="Asking…"
                 successLabel="Asked"
                 disabled={data.refreshing}
-                onClick={() => refreshFeedback.run()}
+                onClick={() => ask("row")}
               >
                 {data.refreshing ? "Writing…" : "Write again at our cost"}
               </ActionButton>
             ) : null
           }
         />
-        <SettingRow label="Cost" value={costLine(data)} />
+        <SettingRow label="Cost" value={costLine(data)} info={data.model ? `Written by the model ${data.model}.` : undefined} />
         {lastRunLine(data) ? <SettingRow label="Last try" value={lastRunLine(data)} /> : null}
         {problems(data).length > 0 ? (
           <SettingRow
@@ -134,29 +150,32 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
           />
         ) : null}
         <SettingRow label="Calls its callers" value={data.caller_noun ?? NOT_CHECKED} />
-        {CAPABILITY_ROWS.map(([key, label]) => (
-          <SettingRow
-            key={key}
-            label={label}
-            value={
-              <>
-                {capabilityLine(data.capabilities?.[key], Boolean(data.generated_at))}
-                <CapabilityReason reason={data.capabilities?.[key]?.reason} />
-              </>
-            }
-            hint={lookup(data.capability_overrides ?? {}, key) !== undefined ? "Set by us" : undefined}
-            action={
-              tenantWrite.allowed ? (
+        {CAPABILITY_ROWS.map(([key, label]) => {
+          const judged = data.capabilities?.[key];
+          const chosen = lookup(data.capability_overrides ?? {}, key);
+          const line = capabilityLine(judged, Boolean(data.generated_at));
+          const reason = judged?.reason || undefined;
+          return tenantWrite.allowed ? (
+            <SettingRow
+              key={key}
+              label={label}
+              info={reason}
+              control={
                 <CapabilityChoice
                   label={label}
-                  chosen={lookup(data.capability_overrides ?? {}, key)}
-                  pending={setCapability.isPending}
+                  chosen={chosen}
+                  judged={line}
+                  saving={setCapability.variables?.key === key && setCapability.isPending ? setCapability.variables.applies : undefined}
+                  status={setCapability.variables?.key === key ? capabilityFeedback.status : "idle"}
+                  disabled={setCapability.isPending}
                   onChoose={(applies) => capabilityFeedback.run({ key, applies })}
                 />
-              ) : null
-            }
-          />
-        ))}
+              }
+            />
+          ) : (
+            <SettingRow key={key} label={label} info={reason} value={chosen === undefined ? line : `${line}, set by us`} />
+          );
+        })}
       </SettingRows>
       <ProblemNotice error={refresh.error} />
       <ProblemNotice error={setCapability.error} />
@@ -164,48 +183,58 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
   );
 }
 
-/** The AI's reason for a Yes or No, behind a tap. Exported for the test. */
-export function CapabilityReason({ reason }: { reason: string | null | undefined }) {
-  if (!reason) return null;
-  return (
-    <>
-      {" "}
-      <Why inline>{reason}</Why>
-    </>
-  );
-}
-
 /**
  * One capability's correction: the AI's judgement, or Yes / No decided by us (A7-08). Saved
- * at once and audited; a regeneration keeps it, and "AI's judgement" restores the AI's.
+ * at once and audited; a regeneration keeps it, and "AI decides" restores the AI's.
  */
 function CapabilityChoice({
   label,
   chosen,
-  pending,
+  judged,
+  saving,
+  status,
+  disabled,
   onChoose,
 }: {
   label: string;
   chosen: boolean | undefined;
-  pending: boolean;
+  /** What the AI made of it, said in its own option. */
+  judged: string;
+  /** The choice on its way to the server; undefined when none is. */
+  saving: boolean | null | undefined;
+  status: FeedbackStatus;
+  disabled: boolean;
   onChoose: (applies: boolean | null) => void;
 }) {
-  const value = chosen === undefined ? "ai" : chosen ? "yes" : "no";
+  const held = saving !== undefined ? (saving ?? undefined) : chosen;
+  const value = held === undefined ? "ai" : held ? "yes" : "no";
   return (
-    <select
-      aria-label={`${label}: who decides`}
-      className={FIELD_INLINE}
-      value={value}
-      disabled={pending}
-      onChange={(event) => {
-        const next = event.target.value;
-        onChoose(next === "ai" ? null : next === "yes");
-      }}
-    >
-      <option value="ai">AI decides</option>
-      <option value="yes">Yes</option>
-      <option value="no">No</option>
-    </select>
+    <span className="flex flex-wrap items-center gap-2 sm:flex-row-reverse">
+      <select
+        aria-label={`${label}: who decides`}
+        className={FIELD_INLINE}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => {
+          const next = event.target.value;
+          onChoose(next === "ai" ? null : next === "yes");
+        }}
+      >
+        <option value="ai">{chosen === undefined ? `AI decides (${judged})` : "AI decides"}</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+      <span role="status" className="flex items-center gap-1 text-meta text-ink-muted">
+        {status === "pending" ? (
+          "Saving…"
+        ) : status === "success" ? (
+          <>
+            <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
+            Saved
+          </>
+        ) : null}
+      </span>
+    </span>
   );
 }
 
@@ -242,7 +271,7 @@ function hasUnknown(data: AdminBusinessCopy): boolean {
 }
 
 /**
- * The capability's status in a word; its reason sits behind "Why?" in the row. Exported for
+ * The capability's status in a word; its reason is behind the row's ⓘ. Exported for
  * the test. `written`: a copy is on file, so a null is the run's own answer (the owner's
  * details do not say), not a run still to come.
  */
@@ -288,5 +317,5 @@ export function learningLine(data: AdminBusinessCopy): string {
 /** Exported for the test. */
 export function costLine(data: AdminBusinessCopy): string {
   if (!data.cost_inr) return "—";
-  return `${formatINRExact(data.cost_inr)}, ${data.absorbed ? "paid by us" : "from the client's AI allowance"}${data.model ? ` (${data.model})` : ""}`;
+  return `${formatINRExact(data.cost_inr)}, ${data.absorbed ? "paid by us" : "from the client's AI allowance"}`;
 }

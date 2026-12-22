@@ -2,7 +2,7 @@
 
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { Metric } from "@/components/console/metric";
-import { MetricRow } from "@/components/admin/kit";
+import { MetricRow, sentenceCase } from "@/components/admin/kit";
 import { Section } from "@/components/console/section";
 import {
   Disclosure,
@@ -37,7 +37,7 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
   if (margin.error)
     return (
       <Section panel headingLevel={3} title="Margin">
-        <ProblemNotice error={margin.error} onRetry={() => margin.refetch()} />
+        <ProblemNotice what="This month's margin did not load." error={margin.error} onRetry={() => margin.refetch()} />
       </Section>
     );
   if (!data)
@@ -53,36 +53,37 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
   return (
     <Section panel headingLevel={3} title={`Margin for ${formatBillingMonth(data.month)}`} info={info}>
       <MetricRow className="border-b-0 pb-0">
-        <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
-        <Metric
-          label={trialCost ? "Our cost of paid calls" : "Our cost"}
-          value={formatINRExact(data.paid_cost_inr)}
-        />
-        {trialCost && (
-          <Metric
-            label="Trial calls we cover"
-            value={formatINRExact(data.trial_cost_inr)}
-            hint="Free trial calls, not in the margin."
-          />
-        )}
+        {/* null, not 0%: "nothing billed yet" and "we made nothing" are different
+            facts, and an operator acts differently on each. */}
         <Metric
           label="Margin"
           value={formatINRExact(data.paid_margin_inr)}
           tone={negative ? "danger" : "default"}
-          hint={negative ? "Below cost this month" : undefined}
-        />
-        {/* null, not 0%: "nothing billed yet" and "we made nothing" are different
-            facts, and an operator acts differently on each. */}
-        <Metric
-          label="Margin %"
-          value={marginPctLabel(data.paid_margin_pct ?? null, data.trial_in_month)}
+          hint={`${sentenceCase(marginPctLabel(data.paid_margin_pct ?? null, data.trial_in_month))}${negative ? ". Below cost this month" : ""}`}
         />
       </MetricRow>
-      <p className="mt-3 text-meta text-ink-muted">
-        {data.minutes_used} minutes across {formatCount(data.calls)} calls
-      </p>
+      <dl className="mt-3 divide-y divide-line">
+        <Row label="Revenue" value={formatINRExact(data.revenue_inr)} />
+        <Row
+          label={trialCost ? "Our cost of paid calls" : "Our cost"}
+          value={formatINRExact(data.paid_cost_inr)}
+        />
+        {trialCost && (
+          <Row label="Trial calls we cover, not in the margin" value={formatINRExact(data.trial_cost_inr)} />
+        )}
+        <Row label="Calls" value={`${formatCount(data.calls)}, ${data.minutes_used} minutes`} />
+      </dl>
       <TierSplit tiers={data.tiers} />
     </Section>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5">
+      <dt className="text-meta text-ink-muted">{label}</dt>
+      <dd className="ml-auto text-right text-body tabular-nums text-ink">{value}</dd>
+    </div>
   );
 }
 
@@ -146,7 +147,7 @@ function TierSplit({ tiers }: { tiers: Margin["tiers"] }) {
       cost: tiers.cost_second_rung_inr ?? tiers.cost_value_inr,
     },
     {
-      label: "Unattributed",
+      label: "Rate not known",
       minutes: tiers.minutes_unattributed,
       cost: tiers.cost_unattributed_inr,
     },
@@ -154,7 +155,7 @@ function TierSplit({ tiers }: { tiers: Margin["tiers"] }) {
   // Disclosed: the split answers "why is the margin thin", which is asked after the totals
   // above, not before. `h3` because it sits under the card's `h2`; the rows stay in the DOM.
   return (
-    <Disclosure title="Cost by overage rung" variant="inline" headingLevel={3} className="mt-3 border-t border-line pt-1">
+    <Disclosure title="Cost by the plan's two rates" variant="inline" headingLevel={3} className="mt-3 border-t border-line pt-1">
       <dl className="grid grid-cols-1 gap-x-6 gap-y-2 pb-2 sm:grid-cols-3">
         {rungs.map((rung) => (
           <div key={rung.label}>

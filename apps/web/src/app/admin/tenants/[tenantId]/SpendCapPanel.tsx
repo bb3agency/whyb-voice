@@ -97,7 +97,7 @@ export function SpendCapPanel({
           <p className="mb-3 text-body text-ink-muted">
             The cap state could not be read, so nothing is offered here.
           </p>
-          <ProblemNotice error={caps.error} onRetry={() => caps.refetch()} />
+          <ProblemNotice what="The spending limit did not load." error={caps.error} onRetry={() => caps.refetch()} />
         </>
       ) : caps.isLoading || !data ? (
         <Skeleton rows={3} />

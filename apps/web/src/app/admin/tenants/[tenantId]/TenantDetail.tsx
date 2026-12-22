@@ -16,7 +16,7 @@ import { HoldsBanner } from "./HoldsBanner";
 import { NoOwnerBanner } from "./NoOwnerBanner";
 import { accountFacts, useAccountReads } from "./accountFacts";
 import { KnowledgeQueue, unpublishedSources } from "./KnowledgeQueue";
-import { CreditAndActivity, LastCalls, OverviewTop, QuickActions, WrongNow } from "./HealthSummary";
+import { CreditAndActivity, LastCalls, OverviewTop, WrongNow } from "./HealthSummary";
 import { MonthMoney } from "./MonthMoney";
 import { useUsageFacts } from "./UsagePanel";
 
@@ -210,9 +210,6 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
             <InOrder place={2}>
               <HoldsBanner tenantId={tenantId} holds={tenant.holds} />
             </InOrder>
-            <InOrder place={8}>
-              <QuickActions tenant={tenant} />
-            </InOrder>
             <InOrder place={9}>
               <MonthMoney tenantId={tenantId} />
             </InOrder>
@@ -224,9 +221,11 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         </InOrder>
         {/* An account given a business type by default runs on neutral lead details until an
             operator confirms one (D-722). */}
-        <InOrder place={4}>
-          <BusinessTypeBanner tenantId={tenantId} />
-        </InOrder>
+        {tenant.status !== "churned" && (
+          <InOrder place={4}>
+            <BusinessTypeBanner tenantId={tenantId} />
+          </InOrder>
+        )}
         <InOrder place={5}>
           <PanelBoundary title="Credit and activity">
             <CreditAndActivity tenant={tenant} />

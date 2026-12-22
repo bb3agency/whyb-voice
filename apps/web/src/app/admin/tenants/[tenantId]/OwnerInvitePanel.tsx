@@ -196,7 +196,8 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                    `error === null`, so both arms above were skipped and `?? []` rendered
                    "no pending invites" against the 409 that put this panel on screen. */
                 <ProblemNotice
-                  error={pending.error ?? new Error("The pending invitations did not load.")}
+                  what="The pending invitations did not load."
+                  error={pending.error ?? new Error("No answer came back.")}
                   onRetry={() => void pending.refetch()}
                 />
               ) : (

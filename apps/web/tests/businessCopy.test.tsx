@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BusinessCopySection, NEEDS_DETAILS, REFRESH_REQUEST, lastRefreshed, notJudged } from "@/app/c/[slug]/settings/business/BusinessCopySection";
 import { TeachBox, exampleSentences } from "@/app/c/[slug]/knowledge/TeachBox";
 import {
-  CapabilityReason,
+  BusinessCopyPanel,
   capabilityLine,
   costLine,
   lastRunLine,
@@ -19,7 +19,7 @@ import { withGeneratedCopy } from "@/lib/verticalExamples";
 
 import { examplesOf } from "./businessTypesFixture";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { NO_BUSINESS_COPY, renderClientPage } from "./harness";
+import { NO_BUSINESS_COPY, renderAdminPage, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * D-827: the account's own AI-written examples are laid over the per-trade table, which
@@ -308,10 +308,32 @@ describe("the operator's lines", () => {
     expect(capabilityLine(admin.capabilities.sells, true)).toBe("Not known yet");
   });
 
-  it("keeps the reason for a Yes or No one tap away", () => {
-    render(<CapabilityReason reason="Callers order oil." />);
+  const judged: AdminBusinessCopy = {
+    ...admin,
+    capabilities: { ...admin.capabilities, takes_orders: { applies: true, reason: "Callers order oil." } },
+  };
+  const PANEL_PATH = "/v1/admin/tenants/t-1/business-copy";
+  const renderPanel = (routes: Routes = {}) =>
+    renderAdminPage(<BusinessCopyPanel tenantId="t-1" />, {
+      "/v1/admin/me": { realm: "admin", user_id: "a-1", role: "superadmin", permissions: ["admin:tenants", "ops:manage"] },
+      [PANEL_PATH]: judged,
+      ...routes,
+    });
+
+  it("keeps the reason for a Yes or No one tap away", async () => {
+    renderPanel();
+    await screen.findByRole("button", { name: "About Takes orders" });
     expect(screen.queryByText("Callers order oil.")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Why?" }));
-    expect(screen.getByText("Callers order oil.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "About Takes orders" }));
+    expect(await screen.findByText("Callers order oil.")).toBeDefined();
+  });
+
+  it("says the AI's answer in its own choice, and keeps the chosen one shown while it saves", async () => {
+    renderPanel({ [`PUT ${PANEL_PATH}/capabilities/takes_orders`]: stillLoading() });
+    const choice = (await screen.findByRole("combobox", { name: "Takes orders: who decides" })) as HTMLSelectElement;
+    expect(choice.selectedOptions[0]?.textContent).toBe("AI decides (Yes)");
+    fireEvent.change(choice, { target: { value: "no" } });
+    expect(await screen.findByText("Saving…")).toBeDefined();
+    expect(choice.value).toBe("no");
   });
 });

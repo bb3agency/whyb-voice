@@ -105,7 +105,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
         {/* A failed read never prints "No numbers on file": that sentence has an operator
             ask a client who already has a number to go and get another. */}
         {numbers.error ? (
-          <ProblemNotice error={numbers.error} onRetry={() => numbers.refetch()} />
+          <ProblemNotice what="The numbers did not load." error={numbers.error} onRetry={() => numbers.refetch()} />
         ) : numbers.isLoading || !numbers.data ? (
           <Skeleton rows={2} />
         ) : numbers.data.length === 0 ? (
@@ -154,7 +154,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
         {register.error && <ProblemNotice error={register.error} />}
         {setStatus.error && <ProblemNotice error={setStatus.error} />}
         {templates.error ? (
-          <ProblemNotice error={templates.error} onRetry={() => templates.refetch()} />
+          <ProblemNotice what="The voice templates did not load." error={templates.error} onRetry={() => templates.refetch()} />
         ) : templates.isLoading || !templates.data ? (
           <Skeleton rows={2} />
         ) : templates.data.length === 0 ? (

@@ -1,7 +1,6 @@
 "use client";
 
 import { formatBillingMonth } from "@/lib/billingMonth";
-import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
 
 import { MetricRow } from "@/components/admin/kit";
@@ -37,7 +36,7 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
       panel
       headingLevel={3}
       title={`Usage for ${formatBillingMonth(month)}`}
-      info="What this client used this month and what it cost us at our supplier rates, including the AI we absorb. Never shown to the client."
+      info="What this client used this month and what it cost us at our supplier rates, including the AI help we pay for. Never shown to the client."
       action={
         <Link href={`/admin/tenants/${tenantId}/spend`} className={TEXT_ACTION}>
           Open spend
@@ -45,7 +44,7 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
       }
     >
       {spend.error ? (
-        <ProblemNotice error={spend.error} onRetry={() => void spend.refetch()} />
+        <ProblemNotice what="This month's cost did not load." error={spend.error} onRetry={() => void spend.refetch()} />
       ) : !spend.data ? (
         <Skeleton rows={3} />
       ) : (
@@ -54,17 +53,7 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
             <Metric
               label="Cost to us this month"
               value={all ? formatINRExact(all.total_inr) : "—"}
-              hint="Calls and the AI we absorb"
-            />
-            <Metric
-              label={ASSISTANT_NAME}
-              value={all ? formatINRExact(all.assistant_inr) : "—"}
-              hint={all ? formatCountOf(all.assistant_requests, "action") : undefined}
-            />
-            <Metric
-              label="Calls this month"
-              value={formatCount(spend.data.calls)}
-              hint={`${spend.data.minutes_used} minutes`}
+              hint={`${formatCountOf(spend.data.calls, "call")}, ${spend.data.minutes_used} minutes`}
             />
             {t?.active ? (
               <Metric
@@ -82,7 +71,7 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
               />
             ) : null}
           </MetricRow>
-          {all && <CostBreakdownList breakdown={all} />}
+          {all && <CostBreakdownList breakdown={all} total={false} />}
           {t?.active && (
             <p className="text-meta text-ink-muted">
               On trial: {formatCountOf(t.days_remaining ?? 0, "day")} left. Cost to us since the

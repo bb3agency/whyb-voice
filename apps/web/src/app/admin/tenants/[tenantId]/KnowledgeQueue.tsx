@@ -1,19 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { lookup } from "@/lib/lookup";
 
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION, TEXT_DANGER_LOOK } from "@/components/console/section";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
   ProblemNotice,
   RestrictionNote,
   Skeleton,
+  formatCountOf,
 } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { useAdminAccess } from "@/app/admin/access";
@@ -64,22 +66,39 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
   const [rejectReason, setRejectReason] = useState("");
   const preview = useKbPreview(slug, selected);
   const decide = useKbDecision(tenantId);
-  const decideFeedback = useActionFeedback(decide, { errorDisplay: "inline" });
+  // The row leaves with the decision, so what was decided is said in a toast. Its name is held
+  // because the list is read again, without it, before the toast is raised.
+  const decidedName = useRef("");
+  const decideFeedback = useActionFeedback(decide, {
+    errorDisplay: "inline",
+    successToast: (_data, vars) =>
+      vars.decision === "approve"
+        ? `${decidedName.current} approved. It is going live for every agent.`
+        : `${decidedName.current} rejected.`,
+  });
+  // Approving puts these words in every agent's answers, so one nobody opened is asked about.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [approving, setApproving] = useState<KbSource | null>(null);
   const kbWrite = useAdminAccess("admin:tenants", "decide on this client's knowledge");
   // One mutation serves every row, so its state belongs only on the button that sent it.
   const statusFor = (sourceId: string, decision: string) =>
     decide.variables?.sourceId === sourceId && decide.variables.decision === decision
       ? decideFeedback.status
       : "idle";
-  // Every other decision waits while one is in flight, the same row's other verdict too.
-  const waitingFor = (sourceId: string, decision: string) =>
-    decide.isPending && statusFor(sourceId, decision) !== "pending"
-      ? "Waiting for the other decision to save."
-      : null;
+  // Every other decision waits while one is in flight, the same row's other verdict too. The
+  // reason is on the greyed button and not in a line beside it, which grew every row at once.
+  const held = (sourceId: string, decision: string) =>
+    decide.isPending && statusFor(sourceId, decision) !== "pending";
+  const heldTitle = (sourceId: string, decision: string) =>
+    held(sourceId, decision) ? "Waiting for the other decision to save." : undefined;
+  const approve = (source: KbSource) => {
+    decidedName.current = source.name;
+    decide.mutate({ sourceId: source.id, decision: "approve" }, { onSuccess: () => setApproving(null) });
+  };
 
   return (
     <div className="flex flex-col gap-(--panel-gap,1.25rem)">
-        {decide.error && (
+        {decide.error && !approving && (
           <Panel>
             <ProblemNotice error={decide.error} />
           </Panel>
@@ -95,7 +114,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
           {queue.error ? (
             /* Never an empty queue on a failed read: "nothing is waiting" is a claim about
                this client's work, and an expired token is not evidence for it. */
-            <ProblemNotice error={queue.error} onRetry={() => queue.refetch()} />
+            <ProblemNotice what="The knowledge queue did not load." error={queue.error} onRetry={() => queue.refetch()} />
           ) : queue.isLoading ? (
             <Skeleton rows={3} />
           ) : !queue.data ? (
@@ -104,7 +123,8 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                approval" — a claim about this client's work made from a read that never
                arrived. Refuse instead, the way the preview branch below already does. */
             <ProblemNotice
-              error={new Error("The knowledge queue did not load.")}
+              what="The knowledge queue did not load."
+              error={new Error("No answer came back.")}
               onRetry={() => queue.refetch()}
             />
           ) : queue.data.length ? (
@@ -117,7 +137,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         {source.name} <span className="text-meta font-normal text-ink-muted">v{source.version}</span>
                       </p>
                       <p className="text-meta text-ink-muted">
-                        {source.chunks} chunks · {lookup(SOURCE_KIND, source.kind) ?? source.kind}
+                        {formatCountOf(source.chunks, "part")} · {lookup(SOURCE_KIND, source.kind) ?? source.kind}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -128,31 +148,36 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                       <button
                         type="button"
                         className={TEXT_ACTION}
-                        onClick={() => setSelected(selected === source.id ? null : source.id)}
+                        aria-expanded={selected === source.id}
+                        onClick={() => {
+                          setSelected(selected === source.id ? null : source.id);
+                          setOpened((current) => new Set(current).add(source.id));
+                        }}
                       >
                         {selected === source.id ? "Hide" : "Preview"}
                       </button>
-      {/* Reject is a two-stage act (the ops/dnc pattern): this quiet text
-                          action only OPENS the confirmation below — nothing is sent until
+                      {/* Reject is a two-stage act (the ops/dnc pattern): this quiet
+                          button only OPENS the confirmation below — nothing is sent until
                           the operator has written why and pressed the rose submit there. */}
                       <ActionButton
-                        variant="text"
-                        className={TEXT_DANGER_LOOK}
+                        variant="secondary-sm"
+                        aria-expanded={rejecting === source.id}
+                        title={heldTitle(source.id, "reject")}
                         disabled={decide.isPending || !kbWrite.allowed}
                         onClick={() => {
                           setRejecting(rejecting === source.id ? null : source.id);
                           setRejectReason("");
                         }}
                       >
-                        {rejecting === source.id ? "Cancel reject" : "Reject…"}
+                        Reject…
                       </ActionButton>
                       <ActionButton
                         variant="secondary-sm"
                         status={statusFor(source.id, "approve")}
                         successLabel="Approved"
-                        disabled={!kbWrite.allowed}
-                        waitingFor={waitingFor(source.id, "approve")}
-                        onClick={() => decideFeedback.run({ sourceId: source.id, decision: "approve" })}
+                        title={heldTitle(source.id, "approve")}
+                        disabled={!kbWrite.allowed || held(source.id, "approve")}
+                        onClick={() => (opened.has(source.id) ? approve(source) : setApproving(source))}
                       >
                         Approve
                       </ActionButton>
@@ -160,10 +185,11 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                   </div>
                   {rejecting === source.id && (
                     <form
-                      className="mt-3 max-w-xl space-y-3 border-l-2 border-danger pl-4"
+                      className="mt-3 max-w-xl space-y-3 border-l-2 border-danger pl-3"
                       noValidate
                       onSubmit={(event) => {
                         event.preventDefault();
+                        decidedName.current = source.name;
                         decide.mutate(
                           { sourceId: source.id, decision: "reject", reason: rejectReason.trim() },
                           {
@@ -175,11 +201,12 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         );
                       }}
                     >
-                      <p className="text-body text-danger">
-                        Rejecting <span className="font-semibold">{source.name}</span> v
-                        {source.version}. It stays out of the agents&apos; answers, and the
-                        reason below is recorded on the document permanently — a repeat
-                        rejection does not rewrite it.
+                      <p className="text-body font-semibold text-danger">
+                        Rejecting {source.name} v{source.version}
+                      </p>
+                      <p className="text-body text-ink">
+                        It stays out of the agents&apos; answers, and the reason below is recorded
+                        on the document permanently: a repeat rejection does not rewrite it.
                       </p>
                       <label className="block">
                         <span className={FIELD_LABEL}>Why it can&apos;t be used</span>
@@ -190,13 +217,9 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                           disabled={!kbWrite.allowed}
                           onChange={(event) => setRejectReason(event.target.value)}
                           className={FIELD}
-                          /* The example must name an action the client can actually take. It used to say
-                             "upload the current rate card", and there is no upload: knowledge is
-                             submitted as TEXT (`POST /v1/kb/sources` refuses `kind="file"` and
-                             `kind="url"`, `apps/api/kb/routes.py:44`) and the console has no file
-                             input at all. An operator copying the example would send a client
-                             looking for a control that does not exist. */
-                          placeholder="e.g. These prices are last year's — send us the current ones and we will put them in"
+                          /* The example asks for something the client can do: knowledge is sent as
+                             text, and there is no file for them to upload. */
+                          placeholder="These prices are last year's. Send us the new ones."
                         />
                       </label>
                       <div className="flex flex-wrap items-center gap-2">
@@ -206,15 +229,22 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                           status={statusFor(source.id, "reject")}
                           pendingLabel="Rejecting…"
                           successLabel="Rejected"
-                          disabled={!kbWrite.allowed || rejectReason.trim().length < 3}
-                          waitingFor={waitingFor(source.id, "reject")}
+                          title={heldTitle(source.id, "reject")}
+                          disabled={
+                            !kbWrite.allowed || rejectReason.trim().length < 3 || held(source.id, "reject")
+                          }
                         >
                           Reject this document
                         </ActionButton>
+                        <ActionButton
+                          variant="secondary"
+                          disabled={decide.isPending}
+                          onClick={() => setRejecting(null)}
+                        >
+                          Cancel
+                        </ActionButton>
                         {rejectReason.trim().length < 3 && (
-                          <span className="text-meta text-danger">
-                            Write the reason in your own words first — it goes on the record.
-                          </span>
+                          <span className="text-meta text-ink-muted">Write the reason in your own words first.</span>
                         )}
                       </div>
                     </form>
@@ -222,7 +252,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                   {selected === source.id && (
                     <div className="mt-3 space-y-2">
                       {preview.error ? (
-                        <ProblemNotice error={preview.error} onRetry={() => preview.refetch()} />
+                        <ProblemNotice what="The preview did not load." error={preview.error} onRetry={() => preview.refetch()} />
                       ) : preview.isLoading ? (
                         <Skeleton rows={2} />
                       ) : !preview.data ? (
@@ -230,19 +260,19 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                            `?? []` below would have shown an operator an EMPTY source and
                            invited them to approve it on that evidence. */
                         <ProblemNotice
-                          error={new Error("The preview did not load.")}
+                          what="The preview did not load."
+                          error={new Error("No answer came back.")}
                           onRetry={() => preview.refetch()}
                         />
                       ) : (
-                        /* Chunk-by-chunk is how it is reviewed because chunk-by-chunk is
-                           how it will be retrieved and read aloud. */
-                        preview.data.map((chunk) => (
-                          <div key={chunk.idx} className="border-l border-line pl-3 text-meta text-ink-muted">
-                            <span className="mr-2 text-ink-faint">#{chunk.idx}</span>
-                            {chunk.content}
-                            <span className="ml-2 text-ink-faint">({chunk.chars} chars)</span>
-                          </div>
-                        ))
+                        /* Part by part, because part by part is how it is retrieved and read aloud. */
+                        <ol className="list-decimal space-y-2 border-l-2 border-line pl-8 text-body text-ink marker:text-ink-faint">
+                          {preview.data.map((chunk) => (
+                            <li key={chunk.idx} className="[overflow-wrap:anywhere]">
+                              {chunk.content}
+                            </li>
+                          ))}
+                        </ol>
                       )}
                     </div>
                   )}
@@ -253,6 +283,22 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             <EmptyState message="Nothing awaiting approval" />
           )}
         </Section>
+
+        {approving && (
+          <ConfirmDialog
+            title={`Approve ${approving.name}?`}
+            confirmLabel="Approve"
+            pendingLabel="Approving…"
+            tone="primary"
+            status={statusFor(approving.id, "approve")}
+            error={decide.error}
+            onCancel={() => setApproving(null)}
+            onConfirm={() => approve(approving)}
+          >
+            You have not opened its preview. Every agent of this client will use these words in its
+            answers.
+          </ConfirmDialog>
+        )}
 
         {/* What was approved and is not live yet. No button: approving queued the publish
             and the knowledge sweep retries one that did not take (D-951).
@@ -267,7 +313,8 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
         ) : approvedQueue.error || !approvedQueue.data ? (
           <Section panel headingLevel={3} title="Going live">
             <ProblemNotice
-              error={approvedQueue.error ?? new Error("The approved knowledge did not load.")}
+              what="The approved knowledge did not load."
+              error={approvedQueue.error ?? new Error("No answer came back.")}
               onRetry={() => approvedQueue.refetch()}
             />
           </Section>
@@ -280,9 +327,9 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             <ul className={`mt-3 ${HAIRLINE_LIST}`}>
               {goingLive.map((source) => (
                 <li key={source.id} className="flex flex-wrap items-center gap-2 py-2.5 text-body">
-                  <span className="font-medium text-ink">{source.name}</span>
+                  <span className="font-emphasis text-ink">{source.name}</span>
                   <span className="text-meta text-ink-muted">
-                    v{source.version} · {source.chunks} chunks
+                    v{source.version} · {formatCountOf(source.chunks, "part")}
                   </span>
                 </li>
               ))}

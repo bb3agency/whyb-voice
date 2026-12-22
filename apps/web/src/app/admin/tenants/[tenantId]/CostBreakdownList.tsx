@@ -11,7 +11,14 @@ import type { CostBreakdown } from "@/lib/api/spend";
  * Admin realm only: every figure is our supplier cost. Nothing is added up here; the total
  * is the server's.
  */
-export function CostBreakdownList({ breakdown }: { breakdown: CostBreakdown }) {
+export function CostBreakdownList({
+  breakdown,
+  total = true,
+}: {
+  breakdown: CostBreakdown;
+  /** Off where the total already stands above the list as the screen's figure. */
+  total?: boolean;
+}) {
   const rows = [
     {
       label: `${ASSISTANT_NAME} and other AI help`,
@@ -46,12 +53,14 @@ export function CostBreakdownList({ breakdown }: { breakdown: CostBreakdown }) {
           </dd>
         </div>
       ))}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
-        <dt className="text-meta font-semibold text-ink">Total cost to us</dt>
-        <dd className="ml-auto text-right text-body font-semibold tabular-nums text-ink">
-          {formatINRExact(breakdown.total_inr)}
-        </dd>
-      </div>
+      {total && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
+          <dt className="text-meta font-semibold text-ink">Total cost to us</dt>
+          <dd className="ml-auto text-right text-body font-semibold tabular-nums text-ink">
+            {formatINRExact(breakdown.total_inr)}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

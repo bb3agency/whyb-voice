@@ -520,7 +520,7 @@ describe("the client detail screen", () => {
     expect(text).toContain("₹1.08");
     // Absorbed costs that are not dashboard AI have their own line, inside the total.
     expect(text).toContain("Forwarding checks, WhatsApp and voice notes₹0.25");
-    expect(text).toContain("Total cost to us₹1.33");
+    expect(text).toContain("₹1.33");
   });
 
   // The view-as link moved to the tenant layout's header (D-661); its "never
@@ -538,7 +538,7 @@ describe("the client detail screen", () => {
     expect(container.textContent).toContain("₹10,15,900.00");
     expect(container.textContent).not.toContain("₹1015900.00");
     // Nothing billed is not zero margin. An operator acts differently on each.
-    expect(container.textContent).toContain("not billed yet");
+    expect(container.textContent).toContain("Not billed yet");
     expect(container.textContent).not.toContain("0%");
   });
 
@@ -695,7 +695,7 @@ describe("the client's health summary", () => {
       },
     });
     expect(await screen.findByText("Needs to accept the updated agreements")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Identity (KYC)" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Check identity" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Open the account/ })).toBeNull();
   });
 
@@ -720,15 +720,12 @@ describe("the client's health summary", () => {
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
-  it("offers the quick actions as links to the screens that confirm them", async () => {
+  it("offers pausing and paying as links to the screens that confirm them", async () => {
     render();
     const pause = await screen.findByRole("link", { name: /Pause the account/ });
     expect(pause.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/lifecycle`);
-    // The page's main button and the quick action: both go to the same screen.
     const pay = screen.getAllByRole("link", { name: /Record a payment/ });
-    expect(new Set(pay.map((link) => link.getAttribute("href")))).toEqual(
-      new Set([`/admin/tenants/${TENANT}/credits`]),
-    );
+    expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits`]);
   });
 });
 

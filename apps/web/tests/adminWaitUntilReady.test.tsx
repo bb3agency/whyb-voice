@@ -191,9 +191,13 @@ const SUBMITTED_KYC: AdminKyc = {
 };
 
 describe("a KYC review's two decisions", () => {
-  it("holds Reject, with the reason, while the approval is out", async () => {
+  it("asks first, naming the client, and holds the page while the approval is out", async () => {
     const { calls } = renderAdminPage(
-      <KycReviewPanel tenantId={TENANT} access={{ allowed: true, refused: false, reason: null }} />,
+      <KycReviewPanel
+        tenantId={TENANT}
+        tenantName="Sri Traders"
+        access={{ allowed: true, refused: false, reason: null }}
+      />,
       {
         [ADMIN_ME_PATH]: OPERATOR,
         [`${TENANT_PATH}/kyc`]: SUBMITTED_KYC,
@@ -203,15 +207,41 @@ describe("a KYC review's two decisions", () => {
     fireEvent.change(await screen.findByLabelText(/Reason \(required to reject/), {
       target: { value: "The name does not match." },
     });
-    const approve = screen.getByRole("button", { name: "Approve" });
-    fireEvent.click(approve);
-    await waitFor(() => expect(approve.getAttribute("aria-busy")).toBe("true"));
-    const reject = screen.getByRole("button", { name: "Reject" });
-    expect(reject.getAttribute("aria-disabled")).toBe("true");
-    screen.getByText("Waiting for the approval to save.");
-    fireEvent.click(reject);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const dialog = await screen.findByRole("dialog", { name: "Approve Sri Traders?" });
+    // What cannot be undone is said again where the decision is made, and nothing is sent yet.
+    expect(dialog.textContent).toContain("Either decision deletes the owner's ID file.");
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+
+    const confirm = within(dialog).getByRole("button", { name: "Approve" });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm.getAttribute("aria-busy")).toBe("true"));
+    // The question stays up, so the other decision cannot be sent beside this one.
+    expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(confirm);
     await new Promise((settle) => setTimeout(settle, 50));
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  });
+
+  it("says which box holds Approve, and quotes the reason the client will read", async () => {
+    renderAdminPage(
+      <KycReviewPanel
+        tenantId={TENANT}
+        tenantName="Sri Traders"
+        access={{ allowed: true, refused: false, reason: null }}
+      />,
+      { [ADMIN_ME_PATH]: OPERATOR, [`${TENANT_PATH}/kyc`]: { ...SUBMITTED_KYC, kyc_path: "manual" } },
+    );
+    await screen.findByText("Tick the PAN check before you approve.");
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.queryByText("Tick the PAN check before you approve.")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Reason \(required to reject/), {
+      target: { value: "The name does not match." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reject Sri Traders?" });
+    expect(dialog.textContent).toContain("The name does not match.");
   });
 });
 
@@ -236,6 +266,7 @@ function renderQueue(approve: unknown) {
     [ADMIN_ME_PATH]: OPERATOR,
     "/v1/kb/sources?status=pending_approval": [source(FIRST, "Price list"), source(SECOND, "Opening hours")],
     "/v1/kb/sources?status=approved": [],
+    [`/v1/kb/sources/${FIRST}/preview`]: [],
     [`POST ${TENANT_PATH}/kb/${FIRST}/approve`]: approve,
   });
 }
@@ -248,13 +279,15 @@ describe("the knowledge queue's one decision at a time", () => {
   it("holds every other decision, the same row's reject too, while an approval is out", async () => {
     const { calls } = renderQueue(stillLoading());
     await screen.findByText("Price list");
+    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Preview" }));
     const approve = within(rowOf("Price list")).getByRole("button", { name: "Approve" });
+    await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(approve);
     await waitFor(() => expect(approve.getAttribute("aria-busy")).toBe("true"));
 
     const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve" });
-    expect(other.getAttribute("aria-disabled")).toBe("true");
-    within(rowOf("Opening hours")).getByText("Waiting for the other decision to save.");
+    expect((other as HTMLButtonElement).disabled).toBe(true);
+    expect(other.title).toBe("Waiting for the other decision to save.");
     fireEvent.click(other);
     await new Promise((settle) => setTimeout(settle, 50));
     expect(calls.filter((call) => call.method === "POST" && call.path.includes("/kb/"))).toHaveLength(1);
@@ -263,10 +296,24 @@ describe("the knowledge queue's one decision at a time", () => {
   it("gives every decision back once the approval is refused", async () => {
     renderQueue(problem(409, { title: "Already decided" }));
     await screen.findByText("Price list");
+    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Preview" }));
     fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Approve" }));
     await screen.findByText("Already decided");
-    const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve" });
-    expect(other.getAttribute("aria-disabled")).toBeNull();
-    expect(screen.queryByText("Waiting for the other decision to save.")).toBeNull();
+    const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    expect(other.disabled).toBe(false);
+    expect(other.title).toBe("");
+  });
+
+  it("asks before approving a document nobody has opened", async () => {
+    const { calls } = renderQueue(stillLoading());
+    await screen.findByText("Price list");
+    const approve = within(rowOf("Price list")).getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    await waitFor(() => expect(approve.disabled).toBe(false));
+    fireEvent.click(approve);
+    const dialog = await screen.findByRole("dialog", { name: "Approve Price list?" });
+    const approvals = () => calls.filter((call) => call.method === "POST" && call.path.includes("/kb/"));
+    expect(approvals()).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(approvals()).toHaveLength(1));
   });
 });
