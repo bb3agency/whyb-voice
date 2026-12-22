@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1242 faults: 28 A (broken or unreadable), 338 B (clearly wrong), 876 C (polish).** 12 of 21 areas are in.
+**1319 faults: 29 A (broken or unreadable), 355 B (clearly wrong), 935 C (polish).** 13 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -19,6 +19,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
 | [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
 | [19-admin-ops-b](19-admin-ops-b.md) | Admin: how agents speak, call mistakes, Pip quality, reply speed, voice response time (key 19-admin-ops-b) | 3 | 24 | 71 |
+| [20-auth](20-auth.md) | Sign in, sign up, invitations, account and security, error pages | 1 | 17 | 59 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -50,6 +51,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 19-1 | A | /admin/ops/reply-times · 1440 and 1024 · all eight tables (By client,  | Every table is wider than its panel, so the figure it is sorted by is off the screen. | open |
 | 19-2 | A | /admin/ops/reply-times · 375 · By client, By agent, By day, By voice,  | A phone shows no wait at all in the breakdowns. | open |
 | 19-3 | A | /admin/ops/how-agents-speak #words and #sound · every width · a save,  | The reason a save failed is shown far off screen. | open |
+| 20-1 | A | Both sidebars (client and operator), Sign out when the request fails;  | The strip says "Signed out on this device only", which is not true: | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -388,6 +390,23 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 19-25 | B | /admin/ops/reply-times · every table with a client, voice or setting n | Names are squeezed to one word a line while figures have room: | open |
 | 19-26 | B | /admin/ops/reply-times · 375 · every table card | One value is torn into two. | open |
 | 19-27 | B | /admin/ops/how-agents-speak, its review, /admin/ops/reply-times, /admi | Pip's round button covers things in use: | open |
+| 20-2 | B | Main button after any refusal, all widths: /auth/sign-in, /auth/admin/ | The button's words change to "Try again" with a retry arrow and a 1px red ring, also for refusals another press cannot cure: | open |
+| 20-3 | B | /signup business step and its success screen, all widths; /auth/sign-i | Text stands on the ASCII voice pattern. | open |
+| 20-4 | B | All 11 /auth/** pages, all widths, whenever the page is taller than th | The build number stands in its own 48px strip under the scrolling page (y 852 to 900 at 1440x900; 764 to 812 at 375x812). | open |
+| 20-5 | B | Grey main buttons: sign-in (both realms), both code steps, reset passw | The button is dead with no reason given. | open |
+| 20-6 | B | /auth/sign-in, /auth/admin/sign-in, both forgot-password pages, /signu | The malformed address goes to the server; the answer comes back as a general red notice, the field is not marked and focus does not go to it | open |
+| 20-7 | B | Every sign-in and signup form while offline | The button spins on "Signing in…" for ever, with no refusal; the request then goes by itself when the line returns. | open |
+| 20-8 | B | /signup code step, wrong code, all widths | The six boxes keep the refused code, never turn red, never shake, and focus stays in the password. | open |
+| 20-9 | B | /signup code step, password on the blocked list | The server says "That password is a run of keys next to each other"; the screen gives the general "That password is too easy to guess" in a notice, an | open |
+| 20-10 | B | /auth/accept-invitation, person who already has an account | The words say "Already have an account? Enter its password.", but the box is "New password", must be typed twice, shows the rule for making one, and i | open |
+| 20-11 | B | /signup business step, agreements not loaded or still loading | "Set up my business" stays green and does nothing when pressed with the other fields filled: | open |
+| 20-12 | B | /signup business step, list of business kinds not loaded | The box says "Loading the kinds of business…" while the line under it says "Could not load the list. | open |
+| 20-13 | B | /signup, "Confirm your email address first" | The step sends the person to /auth/account, where the first line is "Not linked to an account yet. | open |
+| 20-14 | B | /auth/account, a person with no business yet | "Not linked to an account yet. | open |
+| 20-15 | B | /auth/admin/bootstrap, used or expired link | The form stays up under "This setup link cannot be used", with a green "Try again" that can only fail again | open |
+| 20-16 | B | Operator "Still there?" dialog, all operator pages | On a phone the red "Sign out now" stands first, above "Stay signed in", in a dialog that comes up unasked over someone's typing. | open |
+| 20-17 | B | "Email me a code" in the step-up dialog (any guarded operator action)  | The pressed button disappears and focus falls to the page body (measured BODY in both), in the dialog's case behind the dialog. | open |
+| 20-18 | B | Password set, dead reset link, reset link sent; by the same code invit | The form is replaced and focus falls to the body (measured on the first three); the new words are not announced | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -1264,3 +1283,62 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 19-96 | C | /admin/ops/reply-times, /admin/ops/pip-quality · while loading · 1440 | The page moves down 22 px when the figures arrive: | open |
 | 19-97 | C | /admin/ops/reply-times · calls but none with an answer time · every wi | The first line would read "Callers usually wait — for an answer. | open |
 | 19-98 | C | /admin/ops/pip-quality, /admin/ops/reply-times against each other · no | Empty states are set three ways: | open |
+| 20-19 | C | /auth/account and /auth/admin rows at 375 | The label sits 11px higher than its action ("Password" y 454, "Change" y 465; same for "This browser" and "Sign out") | open |
+| 20-20 | C | Same rows at 375 | The actions end on two edges: | open |
+| 20-21 | C | /auth/account, long address, 375 | The address breaks as "…example.co.i / n", one letter alone, and the "Not verified" pill is thrown to the right while the address starts at the left | open |
+| 20-22 | C | /auth/account, details failed to load | A green "Verified" pill stands with no address beside it | open |
+| 20-23 | C | /auth/account, details failed to load | The refusal, its explanation and "Try again" stand loose above the panels, and "Try again" (15px) drops to a line of its own after a 13.5px sentence | open |
+| 20-24 | C | /auth/account and /auth/admin, "We could not check your session" | The card starts about 4px under the page heading; the loaded page leaves 24px or more | open |
+| 20-25 | C | Same notice | "We do not know whether your session is still good. | open |
+| 20-26 | C | /auth/account and /auth/admin while loading | The waiting shape is the old page (three hairline sections, 40px apart, a name line); the page is two white panels, so it jumps | open |
+| 20-27 | C | Sessions panel, Sign out refused | The refusal is drawn under "Every device", two rows below the "This browser" button that was pressed; at 375 it is under the fold | open |
+| 20-28 | C | Code steps: both sign-ins, /signup, email check, step-up | "Send a new code in 58s" is about 2.5:1 on white though the person waits for it, with a double space before the number | open |
+| 20-29 | C | Code steps: both sign-ins, /signup | An empty 20px status line leaves about 60px between the notice and the button | open |
+| 20-30 | C | Code steps | Resend has three looks and two wordings: | open |
+| 20-31 | C | Change password on /auth/account and /auth/admin | "Cancel" stands about 40px from the main button, against 8px between buttons elsewhere | open |
+| 20-32 | C | Code steps | "6-digit code" in the lead, "Six-digit code" on the label; the code label is 15px where the other labels on the same form are 12px | open |
+| 20-33 | C | /signup code step and sign-in code step, working | "Creating your account…" and "Checking the code…" show in the button and again on the line above it | open |
+| 20-34 | C | Step-up dialog | "This needs a second factor proved in the last 30 minutes." is engineer's wording; "Not your session? Sign out. | open |
+| 20-35 | C | /signup code step | "Your name" may be left empty but is not marked so; the invitation says "Your name (optional)" | open |
+| 20-36 | C | /signup business step | A second way to say optional: | open |
+| 20-37 | C | /signup business step | The placeholder "Your business name" repeats the label and is dark enough to read as an answer; same for "owner@example.com" | open |
+| 20-38 | C | /signup business step on a phone | Billing email's keyboard key says Done though Partner code follows | open |
+| 20-39 | C | /signup business step, address taken | The suggestion is said twice: | open |
+| 20-40 | C | /signup business step, agreements | "Tick to accept the agreements." stands under three links, about 150px below its box at 375; neither box is outlined red though the text fields are | open |
+| 20-41 | C | /signup business step, agreements, 375 | The three links start 8px left of the words above them (x 65 against 73): | open |
+| 20-42 | C | /signup business step, "Change" beside the web address, 375 | The focus outline is the browser's black box, tight to the letters (52x44); the word sits 4px lower than "Free" | open |
+| 20-43 | C | /signup success screen | Ordinary next steps carry a warning circle each; "Your business is at /c/slug. | open |
+| 20-44 | C | /signup, business name step heading | "Create your WHYB Voice workspace" and "You will be its owner.", while the fields and button say "business" | open |
+| 20-45 | C | Reset, invitation and bootstrap links after a reload (a phone reloads  | "This reset link is missing its code. | open |
+| 20-46 | C | /auth/admin/bootstrap without its code | "Or run scripts/bootstrap_admin.py for a fresh link." on a public page | open |
+| 20-47 | C | /auth/reset-password, /auth/admin/reset-password | The same fact twice: | open |
+| 20-48 | C | /auth/accept-invitation | Three lines of words in two sizes stand between "or choose a password" and the first box (15, 15 and 12px) | open |
+| 20-49 | C | /auth/accept-invitation and /auth/admin/bootstrap | Small print is 12px where the kit's small text is 13.5px | open |
+| 20-50 | C | /auth/accept-invitation, joined | "You joined … as operator" uses our role word; "This invite link is now used up" and "Next time, sign in with the address…" are two more lines before  | open |
+| 20-51 | C | Not-found pages (/nope, /auth/nope, /c/…/nope, /admin/nope, /legal/nop | No WHYB Voice mark on the page; inside /c/… and /admin/… the menu is gone too | open |
+| 20-52 | C | Not-found and error pages at 375 | The buttons are three widths in a ragged stack (177, 159, 149px) | open |
+| 20-53 | C | Not-found and error pages at 1440 | The filled button is 37px high beside 35px ones | open |
+| 20-54 | C | Not-found under /auth | "/auth/nope" offers homepage, console and legal papers but not sign-in | open |
+| 20-55 | C | Error page after a crash | "Nothing was changed or lost." is claimed whatever happened; anything typed and not saved is lost | open |
+| 20-56 | C | Refusal notices on every page of this area | "That did not work" reads in ordinary weight while the kit's other notice title is bold, so two refusals on one page look like two kinds of thing | open |
+| 20-57 | C | Same notices | The title "That did not work" says nothing on a page that has not been asked to do anything (dead reset or invitation link) | open |
+| 20-58 | C | New password fields: reset, invitation, bootstrap, /signup | The hint is 26 words over three lines; the account page says it shorter and turns it into "Long enough" | open |
+| 20-59 | C | Password too long or short, refused by the server | The words send the person to a rule "below" that stands above | open |
+| 20-60 | C | Auth fields against the business step and the consoles | Hints stand under the box in steps 1 and 2 of signup and above it in step 3; in step 3 one hint ("Use 3 to 40 small letters…") is under the box | open |
+| 20-61 | C | /auth/forgot-password and /auth/admin/forgot-password, all widths | 36px of white under the button where the card's edge is 20px everywhere else | open |
+| 20-62 | C | Google and email buttons: /auth/sign-in, /signup step 1, invitation, 1 | 43px above 41px (both 44 at 375) | open |
+| 20-63 | C | /signup business step | "Set up my business" is 192px wide and 37px high where every other step's button fills the card at 41px | open |
+| 20-64 | C | /auth/sign-in at 1440 and 1024 | The card's inside is 278px in a 720px half, so "Welcome back. | open |
+| 20-65 | C | Green side panel, /auth/sign-in and /signup at 1440 | "Answers in your customer's language. | open |
+| 20-66 | C | Green side panel, /signup business step at 1440x900 | It is centred on the tall form, not the window, so the lead card runs off the bottom on arrival | open |
+| 20-67 | C | Page headings | 22px on /auth/account and /auth/admin, 24px on every other page of the same frame | open |
+| 20-68 | C | Signed-out strip on both sign-in pages | The dismiss cross is 24px square on a phone and has no focus ring of ours | open |
+| 20-69 | C | Same strip | It leaves by itself after 6 seconds, and the form jumps up while the person may be tapping | open |
+| 20-70 | C | "Still there?" countdown | The clock is a polite live region that changes every second, so a screen reader talks for the whole wait | open |
+| 20-71 | C | Google sign-in cancelled or failed after "Accept with Google" | The one way on is "Back to sign-in"; the invitation is dropped and nothing says to open its link again | open |
+| 20-72 | C | /auth/google/callback, Google did not answer | Three refusals in a row: | open |
+| 20-73 | C | /oauth/callback/<anything> | An address we do not know says "Cancelled before it finished." | open |
+| 20-74 | C | /auth/admin at 1440 and 1024, "Email address"; "Every device" on both  | The hint is squeezed to three lines of about 18 letters beside empty space | open |
+| 20-75 | C | /auth/admin, "Stay signed in" row | Its hint is 12px where the other rows' hints are 13.5px, and the switch is on the left where every other control is on the right | open |
+| 20-76 | C | /auth/admin | "Two-factor complete" is our word, and it can only ever say this | open |
+| 20-77 | C | /auth/forgot-password and its operator twin | The address already typed on sign-in must be typed again; the field has no `name`, so some browsers offer no saved address | open |
