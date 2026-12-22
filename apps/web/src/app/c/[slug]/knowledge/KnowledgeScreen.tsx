@@ -1,21 +1,22 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { Tabs } from "@/components/interior/tabs";
-import { ProblemNotice, RestrictionNote, formatCount, formatCountOf } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, formatCount, formatCountOf } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { useKbNotes } from "@/lib/api/kb";
+import { isTeachingBusy, useOpenTeaching } from "@/lib/api/teach";
 import { QUESTION_PARAM, useTeachQuestions } from "@/lib/api/teachQuestions";
 
 import { AddArea } from "./AddArea";
 import { HowTheySpeak } from "./HowTheySpeak";
-import { WhatItKnows } from "./WhatItKnows";
+import { ANCHORS, WhatItKnows } from "./WhatItKnows";
 import { StaffCurationSwitch } from "./permissions";
 
 /**
@@ -23,7 +24,7 @@ import { StaffCurationSwitch } from "./permissions";
  * agent of the business (D-689). The route keeps its old path, `/c/{slug}/knowledge`, so
  * every link, bookmark and copilot route that names it still lands here.
  *
- * One Add area at the top (write it, send a file, save a link), then three views: everything
+ * One place to teach (write it, send a file, save a link), beside three views: everything
  * the agents were given, grouped by kind with each item's plain status; the questions they
  * need answered (D-893), the same list as an agent's Training tab, account-wide; and How they
  * speak (D-996), the training every agent is given, which Pip writes from the owner's words
@@ -34,7 +35,7 @@ import { StaffCurationSwitch } from "./permissions";
  *
  * Adding is `kb:write`: the owner, `staff` whose owner switched curation on
  * (`apps/api/kb/curation.py`; `/v1/me` reports the effective set), and a view-as operator,
- * whose additions wait for review. Anyone else gets the reason beside the disabled control.
+ * whose additions wait for review. Anyone else gets the reason in place of the form.
  */
 /** `?tab=training`: Company training, the training every agent is given (D-996). Named for
  * what it holds, the business and how its agents speak (founder, 24 Nov 2026). */
@@ -71,6 +72,24 @@ export function KnowledgeScreen() {
         : "knows",
   );
 
+  // On a phone the card is a screen tall and stands before the tabs, so there it is one button
+  // until it is wanted; a teaching waiting to be checked opens it.
+  const teaching = useOpenTeaching(session).data?.status;
+  const [teachPressed, setTeachPressed] = useState(false);
+  const teachOpen = teachPressed || teaching === "ready" || isTeachingBusy(teaching) || write.reason !== null;
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (teachPressed) card.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+  }, [teachPressed]);
+
+  // A file sent from the card lands in What they know, whichever tab is open.
+  const showFiles = () => {
+    setTab("knows");
+    requestAnimationFrame(() =>
+      document.getElementById(ANCHORS.files)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
+  };
+
   // A count only from a read that answered: while it is out or after it failed, the tab
   // says nothing about how many there are, and its panel says why.
   const open =
@@ -92,10 +111,13 @@ export function KnowledgeScreen() {
         }
       />
       <PageStack>
-        {write.reason || notes.error ? (
-          <Panel className="space-y-3">
-            <RestrictionNote reason={write.reason} />
-            {notes.error && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
+        {notes.error ? (
+          <Panel>
+            <ProblemNotice
+              what="Your notes did not load."
+              error={notes.error}
+              onRetry={() => notes.refetch()}
+            />
           </Panel>
         ) : null}
 
@@ -106,7 +128,18 @@ export function KnowledgeScreen() {
           side={
             <>
               <InOrder place={1}>
-                <AddArea allowed={write.allowed} reason={write.reason} />
+                {teachOpen ? null : (
+                  <button
+                    type="button"
+                    className={`${PRIMARY_BUTTON} w-full @4xl:hidden`}
+                    onClick={() => setTeachPressed(true)}
+                  >
+                    Add something they should know
+                  </button>
+                )}
+                <div ref={card} className={teachOpen ? undefined : "@max-4xl:hidden"}>
+                  <AddArea allowed={write.allowed} reason={write.reason} onShowList={showFiles} />
+                </div>
               </InOrder>
               <InOrder place={3}>
                 <Panel>
@@ -134,7 +167,7 @@ export function KnowledgeScreen() {
               panelClassName="pt-5"
               renderPanel={(current) =>
                 current === "questions" ? (
-                  <QuestionsToAnswer focus={focus} />
+                  <QuestionsToAnswer focus={focus} counted={false} />
                 ) : current === TRAINING_TAB ? (
                   <HowTheySpeak />
                 ) : (

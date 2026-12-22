@@ -15,7 +15,7 @@ import { apiRequest, apiUpload, type Session, type UploadProgress } from "./clie
 import { queryKeys } from "./hooks";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
-import { noteStillInScripts, type Removed } from "./stillInScripts";
+import { clearStillInScripts, noteStillInScripts, type Removed } from "./stillInScripts";
 import { knowsKey } from "./teach";
 
 type Schemas = components["schemas"];
@@ -260,13 +260,17 @@ export function useConfirmUpload(session: Session) {
   });
 }
 
-export function useDeleteUpload(session: Session) {
+/**
+ * `wasInUse`: whether agents had it. The words of a file no agent ever used are in no script
+ * because of it, so throwing it away sends nobody to look at their scripts.
+ */
+export function useDeleteUpload(session: Session, { wasInUse }: { wasInUse: boolean }) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (uploadId: string) =>
       apiRequest<Removed>(session, `/v1/kb/uploads/${uploadId}`, { method: "DELETE" }),
-    onSuccess: (done) => {
-      noteStillInScripts(client, session.orgSlug, done.still_in_scripts);
+    onSuccess: (done, uploadId) => {
+      if (wasInUse) noteStillInScripts(client, session.orgSlug, uploadId, done.still_in_scripts);
       invalidateKnowledge(client, session);
     },
   });
@@ -309,8 +313,8 @@ export function useRemoveNote(session: Session) {
   return useMutation({
     mutationFn: (noteId: string) =>
       apiRequest<KbNote>(session, `/v1/kb/notes/${noteId}/remove`, { method: "POST" }),
-    onSuccess: (note) => {
-      noteStillInScripts(client, session.orgSlug, note.still_in_scripts ?? []);
+    onSuccess: (note, noteId) => {
+      noteStillInScripts(client, session.orgSlug, noteId, note.still_in_scripts ?? []);
       invalidateNotes(client, session);
     },
   });
@@ -322,7 +326,10 @@ export function useRestoreNote(session: Session) {
   return useMutation({
     mutationFn: (noteId: string) =>
       apiRequest<KbNote>(session, `/v1/kb/notes/${noteId}/restore`, { method: "POST" }),
-    onSuccess: () => invalidateNotes(client, session),
+    onSuccess: (_note, noteId) => {
+      clearStillInScripts(client, session.orgSlug, noteId);
+      invalidateNotes(client, session);
+    },
   });
 }
 

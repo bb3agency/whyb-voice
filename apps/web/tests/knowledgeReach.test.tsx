@@ -136,7 +136,7 @@ async function renderKnowledge(over: Routes = {}) {
 
 describe("the one teach card (D-874)", () => {
   it("offers every way in one row and opens on typing or saying it", async () => {
-    await renderKnowledge();
+    await renderKnowledge({ "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage"] } });
     const ways = await screen.findByRole("radiogroup", { name: "What do you want to add?" });
     // The owner still says what it is (D-968): an offer and a question go into the profile.
     expect(within(ways).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
@@ -149,7 +149,7 @@ describe("the one teach card (D-874)", () => {
     expect((within(ways).getByRole("radio", { name: "Type or say it" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole("button", { name: "Teach this" })).toBeTruthy();
     fireEvent.click(within(ways).getByRole("radio", { name: "Question and answer" }));
-    expect(screen.getByLabelText("What callers ask")).toBeTruthy();
+    expect(await screen.findByLabelText("What callers ask")).toBeTruthy();
   });
 
   it("says before a PDF or a link is sent what we do with it, and promises nothing the row may deny", async () => {

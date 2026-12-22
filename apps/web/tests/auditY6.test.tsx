@@ -184,7 +184,8 @@ describe("Y6-02 what the reader did is said after it closes", () => {
 
   it("says Renamed once the rename form closes", async () => {
     const { dialog } = await openReader({ "PATCH /v1/kb/uploads/u1": { ...MENU, name: "Lunch menu" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "More actions for Menu.pdf" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     fireEvent.change(within(dialog).getByLabelText("New name"), { target: { value: "Lunch menu" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
     await waitFor(() => expect(within(dialog).queryByLabelText("New name")).toBeNull());
@@ -237,7 +238,7 @@ describe("Y6-03 the rights desk", () => {
     fireEvent.change(within(drawer).getByLabelText("Their phone number"), { target: { value: "9876543210" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Log it" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Log a request" })).toBeNull());
-    expect(await screen.findByText("Logged")).toBeTruthy();
+    expect(await screen.findByText("Request logged")).toBeTruthy();
   });
 
   it("offers Try again when the desk did not load", async () => {
@@ -258,7 +259,7 @@ describe("Y6-03 the rights desk", () => {
 });
 
 describe("Y6-04 adding a team address says the code went", () => {
-  it("toasts Code sent after the form closes", async () => {
+  it("says where the code went after the form closes", async () => {
     const reads = teamAlertReads();
     let added = false;
     await renderClientPage(
@@ -287,7 +288,7 @@ describe("Y6-04 adding a team address says the code went", () => {
     fireEvent.change(screen.getByLabelText("Their email"), { target: { value: "team@rytu.in" } });
     fireEvent.click(screen.getByRole("button", { name: "Add and send code" }));
     expect(await screen.findByText(/Waiting for the code/)).toBeTruthy();
-    expect(await screen.findByText("Code sent")).toBeTruthy();
+    expect(await screen.findByText("Code sent to team@rytu.in")).toBeTruthy();
   });
 });
 

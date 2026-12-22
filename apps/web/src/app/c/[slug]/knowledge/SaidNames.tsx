@@ -62,7 +62,13 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
     if (problems.some(Boolean)) return;
     save.mutate(
       kept.map((row) => ({ word: row.word.trim(), say_as: row.say_as.trim() })),
-      { onSuccess: cancel },
+      {
+        // Not `cancel`: its `reset` would clear the save before it is announced.
+        onSuccess: () => {
+          setDraft(null);
+          setChecked(false);
+        },
+      },
     );
   };
 
@@ -94,38 +100,37 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
             } as const;
             return (
               <li key={at}>
-                <div className="flex items-end gap-2">
-                  <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className="block" htmlFor={field("word")}>
-                      <span className={FIELD_LABEL}>Name</span>
-                      <input
-                        {...control}
-                        id={field("word")}
-                        maxLength={60}
-                        value={row.word}
-                        onChange={(e) => edit(at, { word: e.target.value })}
-                      />
-                    </label>
-                    <label className="block" htmlFor={field("say")}>
-                      <span className={FIELD_LABEL}>Say it as</span>
-                      <input
-                        {...control}
-                        id={field("say")}
-                        maxLength={80}
-                        value={row.say_as}
-                        onChange={(e) => edit(at, { say_as: e.target.value })}
-                      />
-                    </label>
-                  </div>
+                {/* On a phone the bin stands on the Name line and "Say it as" takes the next one. */}
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <label className="block min-w-0" htmlFor={field("word")}>
+                    <span className={FIELD_LABEL}>Name</span>
+                    <input
+                      {...control}
+                      id={field("word")}
+                      maxLength={60}
+                      value={row.word}
+                      onChange={(e) => edit(at, { word: e.target.value })}
+                    />
+                  </label>
+                  <label className="block min-w-0 max-sm:col-span-2 max-sm:row-start-2" htmlFor={field("say")}>
+                    <span className={FIELD_LABEL}>Say it as</span>
+                    <input
+                      {...control}
+                      id={field("say")}
+                      maxLength={80}
+                      value={row.say_as}
+                      onChange={(e) => edit(at, { say_as: e.target.value })}
+                    />
+                  </label>
                   <button
-                    type="button"
-                    className={`${QUIET_ICON_BUTTON} mb-1`}
-                    disabled={!canWrite}
-                    title={refusal}
-                    aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
-                    onClick={() => setDraft(rows.filter((_, i) => i !== at))}
+                  type="button"
+                  className={`${QUIET_ICON_BUTTON} touch:mb-0 mb-1 max-sm:col-start-2 max-sm:row-start-1`}
+                  disabled={!canWrite}
+                  title={refusal}
+                  aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
+                  onClick={() => setDraft(rows.filter((_, i) => i !== at))}
                   >
-                    <Trash2 aria-hidden className="h-3.5 w-3.5" />
+                  <Trash2 aria-hidden className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 {problem ? (
@@ -151,7 +156,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
         ) : null}
         {save.error != null ? (
           <div className="mt-3">
-            <ProblemNotice error={save.error} />
+            <ProblemNotice what="The names were not saved." error={save.error} />
           </div>
         ) : null}
         {draft !== null ? (

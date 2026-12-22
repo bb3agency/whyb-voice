@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/console/emptyState";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { formatCount } from "@/components/ui";
 
@@ -49,16 +50,35 @@ export function Group({
   );
 }
 
+/**
+ * A row that turns into a form and back: the form opens with the cursor in its first box, and
+ * closing it gives focus back to the row's own menu.
+ */
+export function useRowFocus(editing: boolean) {
+  const row = useRef<HTMLLIElement>(null);
+  const was = useRef(editing);
+  useEffect(() => {
+    if (was.current === editing) return;
+    was.current = editing;
+    row.current
+      ?.querySelector<HTMLElement>(editing ? "input, textarea" : "[aria-haspopup=menu]")
+      ?.focus({ preventScroll: !editing });
+  }, [editing]);
+  return row;
+}
+
 /** A list the search emptied: says so, and offers the way back. */
 export function NoMatch({ message, onClear }: { message: string; onClear: () => void }) {
   return (
-    <EmptyState
-      variant="filtered"
-      align="start"
-      className="py-4"
-      message={message}
-      onClear={onClear}
-      clearLabel="Clear the search"
-    />
+    <Panel>
+      <EmptyState
+        variant="filtered"
+        align="start"
+        className="py-0"
+        message={message}
+        onClear={onClear}
+        clearLabel="Clear the search"
+      />
+    </Panel>
   );
 }

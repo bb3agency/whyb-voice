@@ -41,7 +41,8 @@ function Sections({ sourceId, total, query }: { sourceId: string; total: number;
   if (chunks.error || !chunks.data) {
     return (
       <ProblemNotice
-        error={chunks.error ?? new Error("We could not show what it learned.")}
+        what="What it learned did not load."
+        error={chunks.error ?? new Error("No answer yet.")}
         onRetry={() => void chunks.refetch()}
       />
     );
@@ -59,7 +60,7 @@ function Sections({ sourceId, total, query }: { sourceId: string; total: number;
           const heading = chunk.section && chunk.section !== shown[index - 1]?.section ? chunk.section : null;
           return (
             <li key={chunk.idx} className="py-2.5">
-              {heading ? <p className="text-meta font-medium text-ink-muted">{heading}</p> : null}
+              {heading ? <p className="text-meta font-semibold text-ink-muted">{heading}</p> : null}
               <p className="whitespace-pre-line text-body text-ink [overflow-wrap:anywhere]">
                 {chunk.body}
               </p>

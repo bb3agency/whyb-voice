@@ -846,15 +846,14 @@ describe("who may add, and what happens to what they add", () => {
     expect(container.textContent).not.toContain("read off a photo");
   });
 
-  it("tells a staff member nobody reviews what they add, and closes the control when they may not", async () => {
+  it("offers a staff member who may not add nothing to press, and says who may", async () => {
     // A staff member in an account whose owner has not switched curation on holds no
-    // `kb:write`, so the upload control is dead — and it says why, beside itself, rather
-    // than answering 403 after they have chosen a 20 MB file.
+    // `kb:write`, so there is no upload control, only why: never a 403 after they have
+    // chosen a 20 MB file.
     const { container } = await renderKnowledge([], { "/v1/me": STAFF });
 
     await screen.findByRole("heading", { name: "Teach your agents" });
-    expect(filePicker().disabled).toBe(true);
-    expect(container.textContent).toContain("No approval needed");
+    await waitFor(() => expect(screen.queryByRole("radio", { name: "Photo or file" })).toBeNull());
     expect(container.textContent).not.toContain("reviewed before your agents start using it");
     expect(container.textContent).toContain(
       "Only an account owner can teach your agents on this account.",

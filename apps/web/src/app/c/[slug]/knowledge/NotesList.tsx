@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw, Trash2, Type } from "lucide-react";
+import { RotateCcw, Type } from "lucide-react";
 
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { InlineEdit } from "@/components/arc/inline-edit";
+import { RowMenu } from "@/components/arc/menu";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   Disclosure,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatIST,
@@ -109,12 +109,16 @@ function NoteRow({
   const renameFeedback = useActionFeedback(rename, { errorDisplay: "inline" });
   const remove = useRemoveNote(session);
   const restore = useRestoreNote(session);
-  useActionFeedback(restore, { successToast: `${note.name} is back` });
+  // Started from the "Removed" toast, when this row is already gone: only `run` still says it.
+  const restoreFeedback = useActionFeedback(restore, {
+    errorTitle: `Could not put ${note.name} back`,
+    successToast: `${note.name} is back`,
+  });
   const removeFeedback = useActionFeedback(remove, {
     errorDisplay: "inline",
     successToast: `Removed ${note.name}`,
     successDescription: "Your agents stop using it within a minute.",
-    undo: (_data, noteId) => restore.mutate(noteId),
+    undo: (_data, noteId) => restoreFeedback.run(noteId),
   });
   const state = lookup(STATE_COPY, note.state) ?? { label: note.state, tone: "neutral" as const };
 
@@ -135,16 +139,16 @@ function NoteRow({
                 errorMessage={problemToast(rename.error, "That name did not save").description}
                 maxLength={MAX_NAME}
                 editLabel={() => "Rename note"}
-                textClassName="text-sm font-medium"
+                textClassName="text-body font-emphasis"
                 wrap
-                className="min-w-0 max-w-full"
+                className="min-w-0 max-w-full has-[input]:basis-full"
               />
             ) : (
-              <span className="text-sm font-medium text-ink [overflow-wrap:anywhere]">{note.name}</span>
+              <span className="text-body font-emphasis text-ink [overflow-wrap:anywhere]">{note.name}</span>
             )}
             <StatusPill tone={state.tone}>{state.label}</StatusPill>
           </div>
-          <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-ink-faint">
+          <p className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-ink-faint">
             <span>Note</span>
             <span className="tabular-nums">
               {formatCount(note.chunks)} {note.chunks === 1 ? "answer" : "answers"}
@@ -152,25 +156,27 @@ function NoteRow({
             <span className="whitespace-nowrap">Changed {formatIST(note.changed_at)}</span>
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className={`${SECONDARY_BUTTON_SM} shrink-0`}
-        >
-          {open ? "Hide" : "Preview"}
-        </button>
-        {canWrite ? (
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            aria-label={`Remove ${note.name}`}
-            className={`${SECONDARY_BUTTON_SM} shrink-0`}
-          >
-            <Trash2 aria-hidden className="h-3.5 w-3.5" />
-            <span className="max-sm:sr-only">Remove</span>
-          </button>
-        ) : null}
+        <RowMenu
+          label={note.name}
+          className="-my-1 touch:my-0"
+          items={[
+            { id: "preview", label: open ? "Hide the words" : "Show the words", onSelect: onToggle },
+            ...(canWrite
+              ? [
+                  {
+                    id: "remove",
+                    label: "Remove",
+                    tone: "danger" as const,
+                    separated: true,
+                    onSelect: () => {
+                      remove.reset();
+                      setConfirming(true);
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
 
       {open ? <Preview chunks={chunks} /> : null}
@@ -201,19 +207,20 @@ function Preview({ chunks }: { chunks: ReturnType<typeof useKbChunks> }) {
         <Skeleton rows={2} />
       ) : chunks.error || !chunks.data ? (
         <ProblemNotice
-          error={chunks.error ?? new Error("This preview could not be loaded.")}
+          what="This note's words did not load."
+          error={chunks.error ?? new Error("No answer yet.")}
           onRetry={() => void chunks.refetch()}
         />
       ) : chunks.data.length ? (
         <div className="space-y-2">
           {chunks.data.map((chunk) => (
-            <p key={chunk.idx} className="break-words border-l-2 border-line pl-3 text-xs text-ink-muted">
+            <p key={chunk.idx} className="break-words border-l-2 border-line pl-3 text-meta text-ink-muted">
               {chunk.content}
             </p>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-ink-muted">There is nothing in this submission for the agent to say.</p>
+        <p className="text-meta text-ink-muted">There are no words in this note.</p>
       )}
     </div>
   );
@@ -221,7 +228,7 @@ function Preview({ chunks }: { chunks: ReturnType<typeof useKbChunks> }) {
 
 function RemovedNotes({ notes, canWrite }: { notes: KbNote[]; canWrite: boolean }) {
   return (
-    <Disclosure title="Removed notes" status={formatCount(notes.length)} headingLevel={4}>
+    <Disclosure variant="row" title="Removed notes" status={formatCount(notes.length)} headingLevel={4}>
       <ul className="-my-3 divide-y divide-line">
         {notes.map((note) => (
           <RemovedRow key={note.id} note={note} canWrite={canWrite} />
@@ -243,8 +250,8 @@ function RemovedRow({ note, canWrite }: { note: KbNote; canWrite: boolean }) {
     <li className="py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <p className="break-words text-sm text-ink [overflow-wrap:anywhere]">{note.name}</p>
-          <p className="text-xs text-ink-faint">Removed {formatIST(note.changed_at)}</p>
+          <p className="text-body text-ink [overflow-wrap:anywhere]">{note.name}</p>
+          <p className="text-meta text-ink-faint">Removed {formatIST(note.changed_at)}</p>
         </div>
         {canWrite && note.restorable ? (
           <ActionButton
@@ -258,12 +265,12 @@ function RemovedRow({ note, canWrite }: { note: KbNote; canWrite: boolean }) {
             Put back
           </ActionButton>
         ) : !note.restorable ? (
-          <p className="text-xs text-ink-muted">Never went live, so there is nothing to put back.</p>
+          <p className="text-meta text-ink-muted">Never went live, so there is nothing to put back.</p>
         ) : null}
       </div>
       {restore.error ? (
         <div className="mt-2">
-          <ProblemNotice error={restore.error} />
+          <ProblemNotice what={`${note.name} is not back.`} error={restore.error} />
         </div>
       ) : null}
     </li>

@@ -73,7 +73,8 @@ export function HowTheySpeak() {
               <Skeleton rows={4} label="Loading the company training" />
             ) : (
               <ProblemNotice
-                error={training.error ?? new Error("The company training did not load.")}
+                what="The company training did not load."
+                error={training.error ?? new Error("No answer yet.")}
                 onRetry={() => training.refetch()}
               />
             )}
@@ -97,7 +98,7 @@ function Overview({ data, canWrite, refusal }: Props) {
   const [editing, setEditing] = useState(data.overview.trim() === "");
   const [text, setText] = useState(data.overview);
   const save = useSaveOverview(session);
-  useActionFeedback(save, { errorDisplay: "inline" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Every agent gets it now." });
   // This business's own one-line description once its copy is written, a neutral one before.
   const placeholder = `For example: ${useVerticalExamples().businessLine}`;
   const dirty = text.trim() !== data.overview.trim();
@@ -150,7 +151,7 @@ function Overview({ data, canWrite, refusal }: Props) {
           </div>
           {save.error != null && (
             <div className="mt-2">
-              <ProblemNotice error={save.error} />
+              <ProblemNotice what="That was not saved." error={save.error} />
             </div>
           )}
         </>
@@ -190,11 +191,12 @@ const REASON_WORDS: Record<WriteReason, string> = {
   knowledge_changed: "knowledge changed",
   profile_changed: "business details changed",
   owner_words: "About the business changed",
-  owner_asked: "you asked",
+  owner_asked: "you asked for it",
 };
 
 export function reasonWords(reasons: readonly WriteReason[]): string {
-  return [...new Set(reasons.map((r) => REASON_WORDS[r]))].join(", ");
+  const words = [...new Set(reasons.map((r) => REASON_WORDS[r]))].join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function Training({ data, canWrite, refusal }: Props) {
@@ -223,14 +225,13 @@ function Training({ data, canWrite, refusal }: Props) {
     <FoldPanel
       id="training-text"
       title="Training"
-     
       hint={TRAINING_HINT}
       info="Each line and campaign script adds to this. A script wins on its own calls. Pip writes this and keeps your edits."
       aside={data.version > 0 ? `Version ${data.version}` : undefined}
     >
       {save.error != null && (
         <div className="mb-3 space-y-2">
-          <ProblemNotice error={save.error} />
+          <ProblemNotice what="That was not saved." error={save.error} />
         </div>
       )}
       {rewrite.error != null && (
@@ -326,40 +327,42 @@ export const EMPTY_TRAINING = "Pip writes this once you add your first agent.";
 function WriteStatus({ data }: { data: CompanyTraining }) {
   const proposal = data.proposal;
   const last = data.last_write;
-  if (proposal && proposal.status !== "failed") {
-    return (
-      <p role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusPill tone="info" dot={`${STATE_DOT.waiting} animate-pulse motion-reduce:animate-none`}>
-          {proposal.status === "drafting" ? "Pip is rewriting it" : "Pip rewrites it shortly"}
-        </StatusPill>
-        {proposal.reasons.length > 0 && (
-          <span className="text-meta text-ink-muted">{reasonWords(proposal.reasons)}</span>
-        )}
-      </p>
-    );
-  }
-  if (!last && !data.owner_edited) return null;
+  const writing = proposal && proposal.status !== "failed" ? proposal : null;
+  if (!writing && !last && !data.owner_edited) return null;
   return (
     <div className="mb-4 space-y-1">
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {last && (
-          <StatusPill tone="ok">
-            Pip wrote it {formatIST(last.at)}
+      {/* The last write's notes stay under this while Pip writes, so the buttons below do not move
+          from under the finger that pressed one of them. */}
+      {writing ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <StatusPill tone="info" dot={`${STATE_DOT.waiting} animate-pulse motion-reduce:animate-none`}>
+            {writing.status === "drafting" ? "Pip is rewriting it" : "Pip rewrites it shortly"}
           </StatusPill>
-        )}
-        {last && last.reasons.length > 0 && (
-          <span className="text-meta text-ink-muted">{reasonWords(last.reasons)}</span>
-        )}
-        {last && last.owner_edits_kept > 0 && (
-          <span className="text-meta text-ink-muted">Your edits kept: {last.owner_edits_kept}</span>
-        )}
-        {data.owner_edited && <StatusPill tone="neutral">Has your edits</StatusPill>}
-      </p>
+          {writing.reasons.length > 0 && (
+            <span className="text-meta text-ink-muted">{reasonWords(writing.reasons)}</span>
+          )}
+        </p>
+      ) : (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {last && (
+            <StatusPill tone="ok">
+              Pip wrote it {formatIST(last.at)}
+            </StatusPill>
+          )}
+          {last && last.reasons.length > 0 && (
+            <span className="text-meta text-ink-muted">{reasonWords(last.reasons)}</span>
+          )}
+          {last && last.owner_edits_kept > 0 && (
+            <span className="text-meta text-ink-muted">Your edits kept: {last.owner_edits_kept}</span>
+          )}
+          {data.owner_edited && <StatusPill tone="neutral">Has your edits</StatusPill>}
+        </p>
+      )}
       {last?.disclosure && <p className="text-meta text-ink-muted">{last.disclosure}</p>}
       {last?.missing && last.missing.length > 0 && <MissingParts missing={last.missing} />}
       {last && last.superseded.length > 0 && (
         <details className="text-meta text-ink-muted">
-          <summary className="cursor-pointer">Newer knowledge replaced {last.superseded.length}</summary>
+          <summary className="cursor-pointer hover:text-ink">Newer knowledge replaced {last.superseded.length}</summary>
           <ul className="mt-1 space-y-1">
             {last.superseded.map((fact) => (
               <li key={fact} className="[overflow-wrap:anywhere]">

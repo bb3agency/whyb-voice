@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+import { useToast } from "@/components/arc/toast";
 import { Panel } from "@/components/console/panel";
 import { ProblemNotice, SECONDARY_BUTTON_SM, formatCountOf } from "@/components/ui";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -21,11 +22,13 @@ export function FindByMeaning() {
   const consent = usePipConsent(session);
   if (consent.isError && !consent.data) {
     return (
-      <ProblemNotice
-        what={`We could not check whether ${ASSISTANT_NAME} is on`}
-        error={consent.error}
-        onRetry={() => void consent.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          what={`We could not check whether ${ASSISTANT_NAME} is on.`}
+          error={consent.error}
+          onRetry={() => void consent.refetch()}
+        />
+      </Panel>
     );
   }
   if (!consent.data || !pipLocked(consent.data)) return null;
@@ -57,20 +60,37 @@ export function StillInScripts() {
   const session = useClientSession();
   const { href } = useClientRealm();
   const { scripts, dismiss } = useStillInScripts(session.orgSlug);
+  const { toast } = useToast();
   const top = useRef<HTMLDivElement>(null);
-  const any = scripts.length > 0;
-  // What was removed may be far down the page, and this is the one thing left to do about it.
+  const which = scripts.map((script) => script.id).join();
+  const said = `${
+    scripts.length === 1 ? "One script still says" : `${formatCountOf(scripts.length, "script")} still say`
+  } what you removed.`;
+  // What was removed may be far down the page. The toast says it there and offers the way up,
+  // rather than moving the page and losing the owner's place in the list. Only news is told:
+  // coming back to the page, or one script fewer, is not.
+  const told = useRef(which);
   useEffect(() => {
-    if (any) top.current?.scrollIntoView?.({ block: "center" });
-  }, [any]);
-  if (!any) return null;
+    const before = told.current.split(",");
+    told.current = which;
+    if (!which || which.split(",").every((id) => before.includes(id))) return;
+    toast({
+      id: "still-in-scripts",
+      title: said,
+      action: {
+        label: "See them",
+        onClick: () => {
+          top.current?.scrollIntoView?.({ block: "center" });
+          top.current?.focus({ preventScroll: true });
+        },
+      },
+    });
+  }, [which, said, toast]);
+  if (scripts.length === 0) return null;
   return (
-    <div ref={top}>
+    <div ref={top} tabIndex={-1} className="focus:outline-none">
     <Panel className="space-y-3">
-      <p role="status" className="text-body text-ink">
-        {scripts.length === 1 ? "One script still says" : `${formatCountOf(scripts.length, "script")} still say`}{" "}
-        what you removed.
-      </p>
+      <p className="text-body text-ink">{said}</p>
       <ul className="divide-y divide-line border-y border-line">
         {scripts.map((script) => (
           <li key={script.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">

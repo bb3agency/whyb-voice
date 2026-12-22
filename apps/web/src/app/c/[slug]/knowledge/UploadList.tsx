@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, FileText, Globe, ImageIcon, Trash2 } from "lucide-react";
+import { CheckCircle2, FileText, ImageIcon, Link2, Trash2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
@@ -36,7 +36,7 @@ import { awaitsConfirmation, fileSize, isMachineRead, uploadState, uploadSteps }
 import { StatusPill } from "@/components/console/statusPill";
 
 const KIND_ICONS = {
-  url: Globe,
+  url: Link2,
   image: ImageIcon,
 } as const;
 
@@ -58,7 +58,7 @@ export function UploadRow({
   const watch = useKbUpload(session, upload);
   const shown = watch.data ?? upload;
   const state = uploadState(shown);
-  const remove = useDeleteUpload(session);
+  const remove = useDeleteUpload(session, { wasInUse: shown.is_live });
   const original = useOriginalLink(session);
   // The row leaves the list on success, so the toast is the only place left to say it.
   const removeFeedback = useActionFeedback(remove, {
@@ -68,7 +68,7 @@ export function UploadRow({
   // Held by the row rather than by the panels that start them: "Throw this away" closes
   // its panel and Replace file closes the reader on success, and a toast belongs to the
   // component that is still mounted when the answer lands.
-  const discard = useDeleteUpload(session);
+  const discard = useDeleteUpload(session, { wasInUse: false });
   const discardFeedback = useActionFeedback(discard, {
     errorDisplay: "inline",
     successToast: `Threw away what we read from ${shown.name}`,
@@ -98,20 +98,20 @@ export function UploadRow({
   return (
     <li className="py-3">
       <div className="flex items-start gap-3">
-        <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+        <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint touch:mt-3.5" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {/* The name opens the reader: what we hold for it, and whether the agents use it. */}
             <button
               type="button"
               onClick={() => setReading(true)}
-              className="min-w-0 break-words text-left text-sm font-medium text-ink underline-offset-2 hover:underline touch:min-h-11"
+              className="min-w-0 break-words text-left text-body font-emphasis text-ink underline-offset-2 hover:underline touch:min-h-11"
             >
               {shown.name}
             </button>
             <StatusPill tone={state.tone}>{state.label}</StatusPill>
           </div>
-          <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-ink-faint">
+          <p className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-ink-faint">
             <span>{kind}</span>
             {size && <span className="tabular-nums">{size}</span>}
             {shown.change_detected_at && (
@@ -120,9 +120,9 @@ export function UploadRow({
               </span>
             )}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">{state.meaning}</p>
+          <p className="mt-1 text-meta text-ink-muted">{state.meaning}</p>
           {learned > 0 || instructions > 0 ? (
-            <p className="mt-1 text-xs text-ink-muted">
+            <p className="mt-1 text-meta text-ink-muted">
               {[
                 learned > 0
                   ? formatCountOf(learned, shown.source_kind === "url" ? "part read" : "thing learned", shown.source_kind === "url" ? "parts read" : "things learned")
@@ -142,7 +142,7 @@ export function UploadRow({
                   aria-expanded={panel === "learned"}
                   onClick={() => setPanel((open) => (open === "learned" ? null : "learned"))}
                 >
-                  {panel === "learned" ? "Hide" : shown.source_kind === "url" ? "Show what we read" : "Show what it learned"}
+                  {`${panel === "learned" ? "Hide" : "Show"} ${shown.source_kind === "url" ? "what we read" : "what it learned"}`}
                 </button>
               ) : null}
               {instructions > 0 ? (
@@ -152,19 +152,18 @@ export function UploadRow({
                   aria-expanded={panel === "instructions"}
                   onClick={() => setPanel((open) => (open === "instructions" ? null : "instructions"))}
                 >
-                  {panel === "instructions" ? "Hide" : "Show call instructions"}
+                  {panel === "instructions" ? "Hide call instructions" : "Show call instructions"}
                 </button>
               ) : null}
             </div>
           ) : null}
-          {panel === "learned" ? <FileContents upload={shown} query={query} /> : null}
-          {panel === "instructions" ? <CallInstructions upload={shown} expanded /> : null}
 
           {/* The SPECIFIC reason, when the server has one. It is written for a client
               (`kb/routes.py::UploadOut.ingest_detail`: "a sentence to show the client …
-              never a key or a stack"), so it is shown as it stands. */}
-          {shown.ingest_detail && (
-            <p className="mt-1 break-words text-xs text-ink-muted">{shown.ingest_detail}</p>
+              never a key or a stack"), so it is shown as it stands, once: for a refusal it is
+              already the sentence above. */}
+          {shown.ingest_detail && shown.ingest_detail !== state.meaning && (
+            <p className="mt-1 break-words text-meta text-ink-muted">{shown.ingest_detail}</p>
           )}
 
           {/* Steps only while the row is MOVING, from the server's own ingest and review
@@ -183,7 +182,7 @@ export function UploadRow({
               type="button"
               onClick={() => setReviewing((open) => !open)}
               aria-expanded={reviewing}
-              className={`${PRIMARY_BUTTON_SM} mt-2`}
+              className={`${reviewing ? SECONDARY_BUTTON_SM : PRIMARY_BUTTON_SM} mt-2`}
             >
               {reviewing ? "Hide what we read" : "Read it and confirm"}
             </button>
@@ -221,9 +220,17 @@ export function UploadRow({
         />
       </div>
 
+      {panel ? (
+        // Beside the row's words on the left, and out to the panel's own edge on the right.
+        <div className="ml-7">
+          {panel === "learned" ? <FileContents upload={shown} query={query} /> : null}
+          {panel === "instructions" ? <CallInstructions upload={shown} expanded /> : null}
+        </div>
+      ) : null}
+
       {original.error && (
         <div className="mt-2">
-          <ProblemNotice error={original.error} />
+          <ProblemNotice what="The file did not open." error={original.error} />
         </div>
       )}
 
@@ -315,12 +322,15 @@ function ExtractedText({
     "kb.self_approve",
     "publish what we read under this account's name",
   );
-  const confirmFeedback = useActionFeedback(confirm, { errorDisplay: "inline" });
+  const confirmFeedback = useActionFeedback(confirm, {
+    errorDisplay: "inline",
+    successToast: "Confirmed. Your agents get it in a minute.",
+  });
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   return (
-    <div className="mt-3 space-y-3 rounded-md bg-surface-muted p-3">
-      <p className="text-xs text-ink-muted">
+    <div className="mt-3 ml-7 space-y-3 rounded-md bg-surface-muted p-3">
+      <p className="text-meta text-ink-muted">
         <span>
           {isMachineRead(upload)
             ? "We read this off your photo. Check numbers and spellings."
@@ -332,7 +342,8 @@ function ExtractedText({
         <Skeleton rows={3} />
       ) : chunks.error || !chunks.data ? (
         <ProblemNotice
-          error={chunks.error ?? new Error("We could not show you what we read.")}
+          what="What we read did not load."
+          error={chunks.error ?? new Error("No answer yet.")}
           onRetry={() => void chunks.refetch()}
         />
       ) : chunks.data.length ? (
@@ -340,17 +351,17 @@ function ExtractedText({
           {chunks.data.map((chunk) => (
             <p
               key={chunk.idx}
-              className="whitespace-pre-wrap break-words border-l-2 border-line pl-3 text-xs text-ink"
+              className="whitespace-pre-wrap break-words border-l-2 border-line pl-3 text-meta text-ink"
             >
               {chunk.content}
             </p>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-ink-muted">Nothing readable. Send a clearer photo.</p>
+        <p className="text-meta text-ink-muted">Nothing readable. Send a clearer photo.</p>
       )}
 
-      {confirm.error && <ProblemNotice error={confirm.error} />}
+      {confirm.error && <ProblemNotice what="That was not confirmed." error={confirm.error} />}
       <RestrictionNote reason={approve.reason} />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -359,7 +370,7 @@ function ExtractedText({
           status={confirmFeedback.status}
           pendingLabel="Saving…"
           successLabel="Confirmed"
-          disabled={!approve.allowed}
+          disabled={!approve.allowed || discard.isPending}
           title={approve.reason ?? undefined}
           onClick={() => confirm.mutate(upload.id, { onSuccess: onDone })}
         >
@@ -367,17 +378,17 @@ function ExtractedText({
           Yes, this is right
         </ActionButton>
         {canWrite ? (
-          <button
-            type="button"
+          <ActionButton
+            variant="secondary-sm"
+            disabled={confirm.isPending}
             onClick={() => {
               discard.reset();
               setConfirmingDiscard(true);
             }}
-            className={SECONDARY_BUTTON_SM}
           >
             <Trash2 aria-hidden className="h-3.5 w-3.5" />
             Throw this away
-          </button>
+          </ActionButton>
         ) : null}
       </div>
 

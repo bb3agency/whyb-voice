@@ -31,7 +31,7 @@ export function CallInstructions({
     <ul className="divide-y divide-line" aria-label={`Call instructions in ${upload.name}`}>
       {items.map((item, index) => (
         <li key={`${index}-${item.section ?? ""}`} className="py-2">
-          {item.section ? <p className="text-meta font-medium text-ink-muted">{item.section}</p> : null}
+          {item.section ? <p className="text-meta font-semibold text-ink-muted">{item.section}</p> : null}
           <p className="whitespace-pre-line text-body text-ink [overflow-wrap:anywhere]">{item.text}</p>
         </li>
       ))}
@@ -46,10 +46,8 @@ export function CallInstructions({
     );
   }
   return (
-    <div className="space-y-3 rounded-lg border border-line p-4">
-      <p className="text-body text-ink">
-        {count} in {upload.name}. Not used as facts.
-      </p>
+    <div className="space-y-2">
+      <p className="text-body text-ink">{count}. Not used as facts.</p>
       <Disclosure variant="inline" headingLevel={4} title="See them">
         {list}
       </Disclosure>

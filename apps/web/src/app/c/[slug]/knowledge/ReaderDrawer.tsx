@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { RowMenu } from "@/components/arc/menu";
 import { Drawer } from "@/components/console/drawer";
+import { SavedTick } from "@/components/console/savedTick";
 import { StatusPill } from "@/components/console/statusPill";
 import { FileDrop } from "@/components/fileDrop";
 import {
@@ -69,9 +71,16 @@ export function ReaderDrawer({
   const write = useWriteAccess(session, "kb:write", "change your knowledge");
   const [renaming, setRenaming] = useState(false);
   const [replacing, setReplacing] = useState(false);
-  // Held here, not in the form: the form closes on success, and "Renamed" is said after.
   const rename = useRenameUpload(session);
-  const renameFeedback = useActionFeedback(rename, { errorDisplay: "inline", successToast: "Renamed" });
+  // Said beside the name, which is the thing that changed: a toast would lie over it on a phone.
+  const renameFeedback = useActionFeedback(rename, { errorDisplay: "inline" });
+  const [renamedAt, setRenamedAt] = useState(0);
+  const body = useRef<HTMLDivElement>(null);
+  const closeRename = () => {
+    setRenaming(false);
+    // Back inside the drawer, so Escape and Tab go on from here.
+    body.current?.focus({ preventScroll: true });
+  };
   const state = uploadState(upload);
   const reaches = reachesAgents(upload) && upload.is_live && upload.ingest_status !== "error";
   const isLink = upload.source_kind === "url";
@@ -86,22 +95,14 @@ export function ReaderDrawer({
       description={
         <span className="flex flex-wrap items-center gap-2">
           <StatusPill tone={state.tone}>{state.label}</StatusPill>
-          <span>{reaches ? "Your agents use this." : "Your agents don't use this yet."}</span>
+          {reaches ? null : <span>Your agents don&apos;t use this yet.</span>}
+          <SavedTick at={renamedAt} label="Renamed" />
         </span>
       }
       footer={
         write.allowed ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              className={SECONDARY_BUTTON_SM}
-              onClick={() => {
-                rename.reset();
-                setRenaming(true);
-              }}
-            >
-              Rename
-            </button>
+          <div className="flex items-center justify-end gap-2">
+            {isReadCopy(upload) && upload.read_state !== "reading" ? <ReadAgain upload={upload} /> : null}
             {!isLink ? (
               <button
                 type="button"
@@ -115,15 +116,25 @@ export function ReaderDrawer({
                 Replace file
               </button>
             ) : null}
-            {isReadCopy(upload) && upload.read_state !== "reading" ? <ReadAgain upload={upload} /> : null}
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={onRemove}>
-              Remove
-            </button>
+            <RowMenu
+              label={upload.name}
+              items={[
+                {
+                  id: "rename",
+                  label: "Rename",
+                  onSelect: () => {
+                    rename.reset();
+                    setRenaming(true);
+                  },
+                },
+                { id: "remove", label: "Remove", tone: "danger", separated: true, onSelect: onRemove },
+              ]}
+            />
           </div>
         ) : undefined
       }
     >
-      <div className="space-y-4">
+      <div ref={body} tabIndex={-1} className="space-y-4 focus:outline-none">
         <RestrictionNote reason={write.allowed ? null : write.reason} />
         <p className="text-meta text-ink-muted [text-wrap:pretty]">{state.meaning}</p>
         <CallInstructions upload={upload} />
@@ -132,7 +143,8 @@ export function ReaderDrawer({
             upload={upload}
             rename={rename}
             status={renameFeedback.status}
-            onDone={() => setRenaming(false)}
+            onSaved={() => setRenamedAt(Date.now())}
+            onDone={closeRename}
           />
         ) : null}
         {replacing ? <ReplaceFile upload={upload} send={replace} onDone={onClose} /> : null}
@@ -141,7 +153,8 @@ export function ReaderDrawer({
           <Skeleton rows={6} label={`Loading the words of ${upload.name}`} />
         ) : words.error || !words.data ? (
           <ProblemNotice
-            error={words.error ?? new Error("We could not show you the words we hold for this.")}
+            what="The words we hold did not load."
+            error={words.error ?? new Error("No answer yet.")}
             onRetry={() => void words.refetch()}
           />
         ) : (
@@ -157,7 +170,7 @@ export function ReaderDrawer({
               words.data.sections.map((section, index) => (
                 <section key={`${words.data.page}-${index}`} aria-label={section.label || undefined}>
                   {section.label ? (
-                    <h3 className="mb-1 text-meta font-medium text-ink-muted">{section.label}</h3>
+                    <h3 className="mb-1 text-meta font-semibold text-ink-muted">{section.label}</h3>
                   ) : null}
                   <p className="whitespace-pre-wrap text-body text-ink [overflow-wrap:anywhere]">{section.content}</p>
                 </section>
@@ -197,14 +210,18 @@ function RenameForm({
   upload,
   rename,
   status,
+  onSaved,
   onDone,
 }: {
   upload: KbUpload;
   rename: ReturnType<typeof useRenameUpload>;
   status: FeedbackStatus;
+  onSaved: () => void;
   onDone: () => void;
 }) {
   const [name, setName] = useState(upload.name);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => box.current?.select(), []);
   const cleaned = name.trim();
   const valid = cleaned.length >= 2 && cleaned.length <= 120;
   return (
@@ -214,7 +231,12 @@ function RenameForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (valid && cleaned !== upload.name && !rename.isPending) {
-          rename.mutate({ uploadId: upload.id, name: cleaned }, { onSuccess: onDone });
+          rename.mutate({ uploadId: upload.id, name: cleaned }, {
+            onSuccess: () => {
+              onSaved();
+              onDone();
+            },
+          });
         }
       }}
     >
@@ -222,13 +244,14 @@ function RenameForm({
         New name
       </label>
       <input
+        ref={box}
         id={`rename-${upload.id}`}
         value={name}
         maxLength={120}
         onChange={(event) => setName(event.target.value)}
         className={FIELD}
       />
-      {rename.error ? <ProblemNotice error={rename.error} /> : null}
+      {rename.error ? <ProblemNotice what="That name was not saved." error={rename.error} /> : null}
       <div className="flex gap-2">
         <ActionButton
           type="submit"
@@ -240,9 +263,9 @@ function RenameForm({
         >
           Save name
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
+        <ActionButton variant="secondary-sm" disabled={rename.isPending} onClick={onDone}>
           Cancel
-        </button>
+        </ActionButton>
       </div>
     </form>
   );
@@ -263,6 +286,7 @@ function ReplaceFile({
 }) {
   const [percent, setPercent] = useState<number | null>(null);
   const [sending, setSending] = useState<File | null>(null);
+  const [refused, setRefused] = useState("");
   return (
     <div className="space-y-2">
       <FileDrop
@@ -284,11 +308,11 @@ function ReplaceFile({
                   progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null,
                 ),
             },
-            { onSuccess: onDone, onSettled: () => setSending(null) },
+            { onSuccess: onDone, onError: () => setRefused(file.name), onSettled: () => setSending(null) },
           );
         }}
       />
-      {send.error ? <ProblemNotice error={send.error} /> : null}
+      {send.error ? <ProblemNotice what={refused ? `${refused} was not added.` : undefined} error={send.error} /> : null}
     </div>
   );
 }
@@ -303,9 +327,9 @@ function ReadAgain({ upload }: { upload: KbUpload }) {
   return (
     <ActionButton
       variant="secondary-sm"
-      status={feedback.status}
+      // The toast says it started, and the button goes once the file is being read.
+      status={feedback.status === "success" ? "idle" : feedback.status}
       pendingLabel="Starting…"
-      successLabel="Reading"
       onClick={() => feedback.run(upload.id)}
     >
       Read it again

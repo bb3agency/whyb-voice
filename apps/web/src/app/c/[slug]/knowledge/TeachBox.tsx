@@ -211,7 +211,7 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
             </div>
           </div>
           {valid.error("teach")}
-          {voice.error ? <ProblemNotice error={voice.error} /> : null}
+          {voice.error ? <ProblemNotice what="We did not get that recording." error={voice.error} /> : null}
           {voice.failure ? (
             <p role="alert" className="text-sm text-ink">
               {voice.failure}
@@ -226,7 +226,7 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
           )}
           {examples.length ? (
             <div className="space-y-2">
-              <p id={`${inputId}-ideas`} className="text-meta font-medium text-ink-muted">
+              <p id={`${inputId}-ideas`} className="text-meta font-semibold text-ink-muted">
                 {ownExample ? "Tap an example to start" : "Start with"}
               </p>
               <ul aria-labelledby={`${inputId}-ideas`} className="flex flex-wrap gap-2">
@@ -248,7 +248,13 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
           ) : null}
         </form>
       )}
-      {open.error ? <ProblemNotice error={open.error} onRetry={() => void open.refetch()} /> : null}
+      {open.error ? (
+        <ProblemNotice
+          what="We could not check for facts waiting for you."
+          error={open.error}
+          onRetry={() => void open.refetch()}
+        />
+      ) : null}
     </div>
   );
 }
@@ -309,8 +315,8 @@ function Review({
       )}
 
 
-      {save.error ? <ProblemNotice error={save.error} /> : null}
-      {discard.error ? <ProblemNotice error={discard.error} /> : null}
+      {save.error ? <ProblemNotice what="The facts were not saved." error={save.error} /> : null}
+      {discard.error ? <ProblemNotice what="The facts were not discarded." error={discard.error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton
           status={saveFeedback.status}
@@ -371,7 +377,7 @@ function ReviewRow({
           aria-label={`Keep: ${item.text}`}
         />
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-meta font-medium text-ink-muted">
+          <p className="text-meta font-semibold text-ink-muted">
             {item.pinned ? "Fact, pinned" : "Fact"}
           </p>
           {editing ? (

@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { RowMenu } from "@/components/arc/menu";
 import { inSentence } from "@/components/businessProfile/SectionEditor";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import { Panel } from "@/components/console/panel";
+import { useFormValidation, type FieldProps, type FormValidation, FieldMessage } from "@/components/formValidation";
 import {
   FIELD,
-  FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   Skeleton,
 } from "@/components/ui";
 import {
@@ -27,7 +29,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
-import { Group } from "./KnowledgeGroup";
+import { Group, useRowFocus } from "./KnowledgeGroup";
 
 /**
  * WHAT THE BUSINESS OFFERS AND WHAT CALLERS OFTEN ASK, on the knowledge screen (D-968).
@@ -60,6 +62,9 @@ const same = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Thrown when the row being changed is no longer in the profile as it was shown. */
 const MOVED_ON = "This changed elsewhere. Reload the page.";
+
+/** A row that moved on is not cured by pressing again, so its own way out leads the notice. */
+const notSaved = (error: Error) => (error.message === MOVED_ON ? MOVED_ON : "That was not saved.");
 
 function replaceOne<T>(list: T[], before: T, after: T | null): T[] {
   const index = list.findIndex((item) => same(item, before));
@@ -95,14 +100,23 @@ export function ProfileKnowledge({ query }: { query: string }) {
   const write = useProfileWrite();
   const filtered = query.trim() !== "";
 
-  if (profile.isLoading) return <Skeleton rows={3} label="Loading your business details" />;
+  if (profile.isLoading) {
+    return (
+      <Panel>
+        <Skeleton rows={8} label="Loading your business details" />
+      </Panel>
+    );
+  }
   // A later read that fails keeps the list, and with it an entry being typed.
   if (!profile.data) {
     return (
-      <ProblemNotice
-        error={profile.error ?? new Error("We could not load your business details.")}
-        onRetry={() => void profile.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          what="Your business details did not load."
+          error={profile.error ?? new Error("No answer yet.")}
+          onRetry={() => void profile.refetch()}
+        />
+      </Panel>
     );
   }
 
@@ -121,7 +135,16 @@ export function ProfileKnowledge({ query }: { query: string }) {
 
   return (
     <>
-      {profile.error ? <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} /> : null}
+      {profile.error ? (
+        <Panel>
+          <ProblemNotice
+            what="Your business details did not load again."
+            note="What is below is from a moment ago."
+            error={profile.error}
+            onRetry={() => void profile.refetch()}
+          />
+        </Panel>
+      ) : null}
       <Group
         title={stepCopy("services").short}
         count={services.length}
@@ -169,55 +192,73 @@ export function ProfileKnowledge({ query }: { query: string }) {
 /* ----------------------------------------------------------------------- the rows */
 
 function RowShell({
+  name,
   editing,
   form,
   view,
   canWrite,
   onEdit,
-  onRemove,
-  removeStatus,
-  busy,
-  error,
+  remove,
 }: {
+  /** What the row holds, named in its menu and in the question before it goes. */
+  name: string;
   editing: boolean;
   form: ReactNode;
   view: ReactNode;
   canWrite: boolean;
   onEdit: () => void;
-  onRemove: () => void;
-  removeStatus: ReturnType<typeof useActionFeedback>["status"];
-  busy: boolean;
-  error: Error | null;
+  remove: {
+    title: string;
+    run: (done: () => void) => void;
+    reset: () => void;
+    status: ReturnType<typeof useActionFeedback>["status"];
+    error: Error | null;
+  };
 }) {
+  const row = useRowFocus(editing);
+  const [confirming, setConfirming] = useState(false);
   return (
-    <li className="py-3">
+    <li ref={row} className="py-3">
       {editing ? (
         form
       ) : (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0 sm:flex-1">{view}</div>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">{view}</div>
           {canWrite ? (
-            <div className="flex min-w-0 flex-wrap gap-1.5 sm:shrink-0">
-              <ActionButton variant="secondary-sm" onClick={onEdit} disabled={busy}>
-                Edit
-              </ActionButton>
-              <ActionButton
-                variant="secondary-sm"
-                status={removeStatus}
-                successLabel="Removed"
-                disabled={busy && removeStatus !== "pending"}
-                onClick={onRemove}
-              >
-                Remove
-              </ActionButton>
-            </div>
+            <RowMenu
+              label={name}
+              className="-my-1 touch:-my-2.5"
+              items={[
+                { id: "edit", label: "Edit", onSelect: onEdit },
+                {
+                  id: "remove",
+                  label: "Remove",
+                  tone: "danger",
+                  separated: true,
+                  onSelect: () => {
+                    remove.reset();
+                    setConfirming(true);
+                  },
+                },
+              ]}
+            />
           ) : null}
         </div>
       )}
-      {error && !editing ? (
-        <div className="mt-2">
-          <ProblemNotice error={error} />
-        </div>
+      {confirming ? (
+        <ConfirmDialog
+          title={remove.title}
+          confirmLabel="Remove it"
+          pendingLabel="Removing…"
+          status={remove.status}
+          successLabel="Removed"
+          error={remove.error}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => remove.run(() => setConfirming(false))}
+        >
+          <p className="[overflow-wrap:anywhere]">{name}</p>
+          <p>It leaves your business details, and calls stop using it.</p>
+        </ConfirmDialog>
       ) : null}
     </li>
   );
@@ -236,24 +277,33 @@ function ServiceRow({
 }) {
   const session = useClientSession();
   const change = useChangeProfileList(session);
-  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline" });
+  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: "Saved" });
   const remove = useChangeProfileList(session);
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Removed" });
   const [editing, setEditing] = useState(false);
   return (
     <RowShell
+      name={item.name}
       editing={editing}
       canWrite={canWrite}
-      busy={change.isPending || remove.isPending}
-      error={remove.error}
-      removeStatus={removeFeedback.status}
-      onEdit={() => setEditing(true)}
-      onRemove={() =>
-        removeFeedback.run({ section: "services", change: (list) => replaceOne(list, item, null) })
-      }
+      onEdit={() => {
+        change.reset();
+        setEditing(true);
+      }}
+      remove={{
+        title: `Remove this ${inSentence(wording.offer_label)}?`,
+        run: (done) =>
+          remove.mutate(
+            { section: "services", change: (list) => replaceOne(list, item, null) },
+            { onSuccess: done },
+          ),
+        reset: remove.reset,
+        status: removeFeedback.status,
+        error: remove.error,
+      }}
       view={
         <>
-          <p className="text-sm text-ink [overflow-wrap:anywhere]">
+          <p className="text-body text-ink [overflow-wrap:anywhere]">
             {item.name}
             {item.price_inr ? (
               <span className="ml-2 tabular-nums text-ink-muted">{formatPayableINR(item.price_inr)}</span>
@@ -286,23 +336,34 @@ function ServiceRow({
 function FaqRow({ item, canWrite }: { item: FaqItem; canWrite: boolean }) {
   const session = useClientSession();
   const change = useChangeProfileList(session);
-  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline" });
+  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: "Saved" });
   const remove = useChangeProfileList(session);
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Removed" });
   const [editing, setEditing] = useState(false);
   return (
     <RowShell
+      name={item.question}
       editing={editing}
       canWrite={canWrite}
-      busy={change.isPending || remove.isPending}
-      error={remove.error}
-      removeStatus={removeFeedback.status}
-      onEdit={() => setEditing(true)}
-      onRemove={() => removeFeedback.run({ section: "faqs", change: (list) => replaceOne(list, item, null) })}
+      onEdit={() => {
+        change.reset();
+        setEditing(true);
+      }}
+      remove={{
+        title: "Remove this question?",
+        run: (done) =>
+          remove.mutate(
+            { section: "faqs", change: (list) => replaceOne(list, item, null) },
+            { onSuccess: done },
+          ),
+        reset: remove.reset,
+        status: removeFeedback.status,
+        error: remove.error,
+      }}
       view={
         <>
           <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{item.question}</p>
-          <p className="text-sm text-ink [overflow-wrap:anywhere]">{item.answer}</p>
+          <p className="text-body text-ink [overflow-wrap:anywhere]">{item.answer}</p>
         </>
       }
       form={
@@ -329,39 +390,36 @@ function FaqRow({ item, canWrite }: { item: FaqItem; canWrite: boolean }) {
 type ChangeMutation = ReturnType<typeof useChangeProfileList>;
 type Feedback = Pick<ReturnType<typeof useActionFeedback>, "status">;
 
+/** A labelled box whose refusal stands right under it (`useFormValidation`). */
 function TextField({
   label,
   value,
   onChange,
-  hint,
   multiline,
+  field,
+  message,
+  className = "",
   ...input
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  hint?: string;
   multiline?: boolean;
+  field?: FieldProps;
+  /** The refusal, drawn after the box. */
+  message?: ReactNode;
+  required?: boolean;
   maxLength: number;
   placeholder?: string;
   inputMode?: "decimal";
   className?: string;
-  invalid?: boolean;
 }) {
-  const id = useId();
-  const hintId = hint ? `${id}-hint` : undefined;
-  const { invalid, className, ...rest } = input;
-  const props = {
-    id,
-    value,
-    "aria-describedby": hintId,
-    ...(invalid ? { "aria-invalid": true as const } : {}),
-    className: `${FIELD} ${className ?? ""}`,
-    ...rest,
-  };
+  const own = useId();
+  const props = { id: own, ...field, value, className: `${FIELD} ${className}`, ...input } as InputHTMLAttributes<HTMLInputElement> &
+    TextareaHTMLAttributes<HTMLTextAreaElement>;
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={FIELD_LABEL}>
+      <label htmlFor={props.id} className={FIELD_LABEL}>
         {label}
       </label>
       {multiline ? (
@@ -369,11 +427,7 @@ function TextField({
       ) : (
         <input {...props} onChange={(e) => onChange(e.target.value)} />
       )}
-      {hint ? (
-        <span id={hintId} className={FIELD_HINT}>
-          {hint}
-        </span>
-      ) : null}
+      {message}
     </div>
   );
 }
@@ -381,12 +435,10 @@ function TextField({
 function FormButtons({
   status,
   submitLabel,
-  waitingFor,
   onCancel,
 }: {
   status: ReturnType<typeof useActionFeedback>["status"];
   submitLabel: string;
-  waitingFor: string | null;
   onCancel?: () => void;
 }) {
   return (
@@ -397,17 +449,28 @@ function FormButtons({
         status={status}
         pendingLabel="Saving…"
         successLabel={submitLabel === "Add" ? "Added" : "Saved"}
-        waitingFor={waitingFor}
       >
         {submitLabel}
       </ActionButton>
       {onCancel ? (
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onCancel}>
+        <ActionButton variant="secondary-sm" disabled={status === "pending"} onClick={onCancel}>
           Cancel
-        </button>
+        </ActionButton>
       ) : null}
     </div>
   );
+}
+
+/** For an Add form that stays open: empty it and put the cursor back in its first box. */
+function useAddAnother(valid: FormValidation) {
+  const form = useRef<HTMLFormElement>(null);
+  return {
+    form,
+    next: () => {
+      valid.reset();
+      form.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+    },
+  };
 }
 
 /** One thing the business offers, in its own words; the price only where it gives one. */
@@ -437,25 +500,35 @@ export function OfferForm({
   const [price, setPrice] = useState(initial?.price_inr ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const badPrice = price.trim() !== "" && !PRICE.test(price.trim());
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (disabled || !name.trim() || badPrice || mutation.isPending) return;
+  const valid = useFormValidation();
+  const { form, next } = useAddAnother(valid);
+  const priceId = useId();
+  const submit = () => {
+    if (disabled || mutation.isPending) return;
+    if (badPrice) {
+      document.getElementById(priceId)?.focus();
+      return;
+    }
     onSubmit(
       { name: name.trim(), price_inr: priced ? clean(price) : (initial?.price_inr ?? null), notes: clean(notes) },
       () => {
         setName("");
         setPrice("");
         setNotes("");
+        next();
       },
     );
   };
   return (
-    <form className="@container max-w-2xl space-y-3" noValidate onSubmit={submit}>
+    <form ref={form} className="@container max-w-2xl space-y-3" noValidate onSubmit={valid.onSubmit(submit)}>
       <fieldset disabled={disabled} className="grid grid-cols-1 gap-3 @md:grid-cols-3">
         <TextField
           label={wording.offer_label}
           value={name}
           onChange={setName}
+          field={valid.field("name", `Write the ${inSentence(wording.offer_label)}.`)}
+          message={valid.error("name")}
+          required
           maxLength={120}
           placeholder={wording.examples.offer_name ?? undefined}
         />
@@ -467,8 +540,17 @@ export function OfferForm({
             maxLength={20}
             inputMode="decimal"
             className="font-mono"
-            hint={badPrice ? "Digits only, like 1500 or 1500.50." : undefined}
-            invalid={badPrice}
+            field={
+              {
+                id: priceId,
+                ...(badPrice ? { "aria-invalid": true, "aria-describedby": `${priceId}-error` } : {}),
+              } as FieldProps
+            }
+            message={
+              badPrice ? (
+                <FieldMessage id={`${priceId}-error`}>Digits only, like 1500 or 1500.50.</FieldMessage>
+              ) : null
+            }
             placeholder={wording.examples.offer_price ?? undefined}
           />
         ) : null}
@@ -480,11 +562,10 @@ export function OfferForm({
           placeholder={wording.examples.offer_note ?? undefined}
         />
       </fieldset>
-      {mutation.error ? <ProblemNotice error={mutation.error} /> : null}
+      {mutation.error ? <ProblemNotice what={notSaved(mutation.error)} error={mutation.error} /> : null}
       <FormButtons
         status={feedback.status}
         submitLabel={submitLabel}
-        waitingFor={!name.trim() ? `Write the ${inSentence(wording.offer_label)}.` : badPrice ? "Fix the price." : null}
         onCancel={onCancel}
       />
     </form>
@@ -514,31 +595,44 @@ export function QuestionForm({
 }) {
   const [question, setQuestion] = useState(initial?.question ?? "");
   const [answer, setAnswer] = useState(initial?.answer ?? "");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (disabled || !question.trim() || !answer.trim() || mutation.isPending) return;
+  const valid = useFormValidation();
+  const { form, next } = useAddAnother(valid);
+  const submit = () => {
+    if (disabled || mutation.isPending) return;
     onSubmit({ question: question.trim(), answer: answer.trim() }, () => {
       setQuestion("");
       setAnswer("");
+      next();
     });
   };
   return (
-    <form className="max-w-2xl space-y-3" noValidate onSubmit={submit}>
+    <form ref={form} className="max-w-2xl space-y-3" noValidate onSubmit={valid.onSubmit(submit)}>
       <fieldset disabled={disabled} className="space-y-3">
         <TextField
           label="What callers ask"
           value={question}
           onChange={setQuestion}
+          field={valid.field("question", "Write the question.")}
+          message={valid.error("question")}
+          required
           maxLength={300}
           placeholder={placeholder}
         />
-        <TextField label="The answer" value={answer} onChange={setAnswer} maxLength={1000} multiline />
+        <TextField
+          label="The answer"
+          value={answer}
+          onChange={setAnswer}
+          field={valid.field("answer", "Write the answer.")}
+          message={valid.error("answer")}
+          required
+          maxLength={1000}
+          multiline
+        />
       </fieldset>
-      {mutation.error ? <ProblemNotice error={mutation.error} /> : null}
+      {mutation.error ? <ProblemNotice what={notSaved(mutation.error)} error={mutation.error} /> : null}
       <FormButtons
         status={feedback.status}
         submitLabel={submitLabel}
-        waitingFor={!question.trim() ? "Write the question." : !answer.trim() ? "Write the answer." : null}
         onCancel={onCancel}
       />
     </form>
@@ -556,7 +650,8 @@ export function AddToProfile({ kind, allowed }: { kind: "offer" | "question"; al
   if (!profile.data) {
     return (
       <ProblemNotice
-        error={profile.error ?? new Error("We could not load your business details.")}
+        what="Your business details did not load."
+        error={profile.error ?? new Error("No answer yet.")}
         onRetry={() => void profile.refetch()}
       />
     );

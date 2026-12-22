@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { USED_WHERE } from "@/app/c/[slug]/knowledge/CallInstructions";
@@ -84,6 +84,12 @@ async function openReader(me: Me = OWNER, over: Routes = {}) {
   return { ...rendered, dialog };
 }
 
+/** Presses an item of the reader's own menu. */
+async function fromMenu(dialog: HTMLElement, item: string) {
+  fireEvent.click(within(dialog).getByRole("button", { name: "More actions for Menu.pdf" }));
+  await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
+}
+
 describe("the reader", () => {
   it("shows the stored words a page at a time and says the agents don't use them yet", async () => {
     const { dialog } = await openReader();
@@ -100,7 +106,7 @@ describe("the reader", () => {
     const { dialog, calls } = await openReader(OWNER, {
       "PATCH /v1/kb/uploads/u1": { ...MENU, name: "Lunch menu" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    await fromMenu(dialog, "Rename");
     const field = within(dialog).getByLabelText("New name");
     fireEvent.change(field, { target: { value: "Lunch menu" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
@@ -122,7 +128,7 @@ describe("the reader", () => {
         return listed;
       },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    await fromMenu(dialog, "Rename");
     fireEvent.change(within(dialog).getByLabelText("New name"), { target: { value: "Lunch menu" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
     expect(await screen.findByRole("button", { name: "Lunch menu" })).toBeTruthy();
@@ -140,7 +146,7 @@ describe("the reader", () => {
 
   it("hands Remove to the row's own question", async () => {
     const { dialog } = await openReader();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await fromMenu(dialog, "Remove");
     expect(await screen.findByRole("dialog", { name: "Remove Menu.pdf?" })).toBeTruthy();
     // The reader closed: one modal at a time, so the question owns focus.
     expect(screen.queryByRole("dialog", { name: "Menu.pdf" })).toBeNull();
@@ -149,7 +155,7 @@ describe("the reader", () => {
   it("shows a reader who may not change knowledge the words and no buttons", async () => {
     const { dialog } = await openReader(STAFF);
     expect(await within(dialog).findByText("Thali costs 180 rupees.")).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Rename" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^More actions/ })).toBeNull();
   });
 
   it("is accessible", async () => {
@@ -171,7 +177,7 @@ describe("a guide's call instructions", () => {
 
   it("are listed apart from the facts, with where a script picks them up", async () => {
     const { dialog } = await openReader(OWNER, { "/v1/kb/uploads": [GUIDE] });
-    expect(await within(dialog).findByText("1 call instruction in Menu.pdf. Not used as facts.")).toBeTruthy();
+    expect(await within(dialog).findByText("1 call instruction. Not used as facts.")).toBeTruthy();
     expect(within(dialog).getByText(USED_WHERE)).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toBe("/c/acme/inbound");
     expect(within(dialog).queryByRole("button", { name: "Use in call scripts" })).toBeNull();

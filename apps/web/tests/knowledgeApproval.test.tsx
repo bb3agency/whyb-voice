@@ -265,7 +265,7 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
     await waitFor(() => expect(submitButton().disabled).toBe(false));
   });
 
-  it("disables the submit control for a role the route refuses, and says which", async () => {
+  it("offers no way to add for a role the route refuses, and says which once", async () => {
     // `POST /v1/kb/sources` is `kb:write`, which `staff` does not hold (core/rbac.py).
     // The button used to render live for them: the 403 arrived after the client had
     // typed the text, and it reads as a fault in the product rather than as a rule.
@@ -274,13 +274,12 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
     });
 
     await screen.findByText("Opening hours");
-    expect(submitButton().disabled).toBe(true);
-    expect(container.textContent).toContain(
-      "Only an account owner can teach your agents on this account.",
-    );
-    // The reason travels with the control as well: on a phone the note at the top of the
-    // screen is nowhere near the button that is refusing to work.
-    expect(submitButton().title).toContain("Only an account owner");
+    // One sentence in place of a form that would be all dead.
+    expect(screen.queryByRole("radio", { name: "Type or say it" })).toBeNull();
+    expect(
+      container.textContent?.split("Only an account owner can teach your agents on this account.").length,
+    ).toBe(2);
+    expect(screen.queryByRole("button", { name: "Teach this" })).toBeNull();
     // Reading is `agents:read` and stays open — a staff user still sees the queue.
     expect(container.textContent).toContain("In review");
   });
@@ -330,7 +329,8 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
     });
 
     await screen.findByText("Opening hours");
-    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Opening hours" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show the words" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(container.textContent).not.toContain(
@@ -348,7 +348,8 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
     await screen.findByText("Opening hours");
 
     browserOffline();
-    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Opening hours" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show the words" }));
 
     await waitFor(() =>
       expect(container.textContent).toContain(

@@ -45,22 +45,27 @@ import {
  * The new row lands in the list below, often off screen on a phone, so a toast says the
  * file arrived and what happens next.
  */
-export function AddFile({ allowed }: { allowed: boolean }) {
+export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList: () => void }) {
   const session = useClientSession();
   const upload = useUploadDocument(session);
-  // The refusal is drawn above the control (ProblemNotice), so no toast repeats it.
+  // The refusal is drawn under the control (ProblemNotice), so no toast repeats it.
   useActionFeedback(upload, {
     errorDisplay: "inline",
     successToast: (sent) => `${sent.name} received`,
     successDescription: (sent) =>
       sent.source_kind === "pdf"
-        ? "Reading every page now. See the list below."
-        : "Reading it now. See the list below.",
+        ? "Reading every page now."
+        : "Reading it now.",
+    // The toast's one button, here a way to the new row: sending a file is undone from there.
+    undo: onShowList,
+    undoLabel: "See it",
   });
 
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   /** The last file this panel accepted, so the row can say what it is sending. */
   const [sending, setSending] = useState<File | null>(null);
+  /** The file the server refused, named in the notice. */
+  const [refused, setRefused] = useState("");
   const disabled = !allowed || upload.isPending;
 
   function send(file: File): void {
@@ -72,6 +77,7 @@ export function AddFile({ allowed }: { allowed: boolean }) {
       {
         // Cleared on BOTH outcomes: a bar left at 100% under a refusal is the screen
         // saying the file arrived, which is the opposite of what happened.
+        onError: () => setRefused(file.name),
         onSettled: () => {
           setProgress(null);
           setSending(null);
@@ -95,8 +101,6 @@ export function AddFile({ allowed }: { allowed: boolean }) {
         </InfoTip>
       </p>
 
-      {upload.error && <ProblemNotice error={upload.error} />}
-
       <FileDrop
         label="Your file or photo"
         hint={`One file, up to ${MAX_UPLOAD_MB} MB.`}
@@ -106,6 +110,9 @@ export function AddFile({ allowed }: { allowed: boolean }) {
         onFiles={([file]) => send(file)}
         sending={sending ? { file: sending, percent } : null}
       />
+      {upload.error && (
+        <ProblemNotice what={refused ? `${refused} was not added.` : undefined} error={upload.error} />
+      )}
 
       <p className="text-meta text-ink-muted">{PDF_LINE}</p>
 
@@ -168,38 +175,41 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
         <label htmlFor={urlInputId} className={FIELD_LABEL}>
           Web address
         </label>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 basis-60">
-            <Link2
-              aria-hidden
-              className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint"
-            />
-            <input
-              {...valid.field("url", "Enter the full web address.")}
-              id={urlInputId}
-              type="url"
-              inputMode="url"
-              autoCapitalize="none"
-              autoCorrect="off"
-              enterKeyHint="done"
-              required
-              value={url}
-              disabled={!allowed || link.isPending}
-              onChange={(event) => {
-                setUrl(event.target.value);
-                // The refusal was about the address before this one.
-                if (link.error != null) link.reset();
-              }}
-              placeholder="https://your-website.in/about"
-              className={`${FIELD_INLINE} w-full pl-8`}
-            />
+        <div className="mt-1.5 flex flex-wrap items-start gap-2">
+          <div className="min-w-0 flex-1 basis-60">
+            <div className="relative">
+              <Link2
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint"
+              />
+              <input
+                {...valid.field("url", "Enter the full web address.")}
+                id={urlInputId}
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                enterKeyHint="done"
+                required
+                value={url}
+                disabled={!allowed || link.isPending}
+                onChange={(event) => {
+                  setUrl(event.target.value);
+                  // The refusal was about the address before this one.
+                  if (link.error != null) link.reset();
+                }}
+                placeholder="https://your-website.in/about"
+                className={`${FIELD_INLINE} w-full pl-8`}
+              />
+            </div>
+            {valid.error("url")}
           </div>
           <ActionButton
             type="submit"
             variant="secondary"
-            status={linkFeedback.status}
+            // The toast says it was saved, and when the agents get it.
+            status={linkFeedback.status === "success" ? "idle" : linkFeedback.status}
             pendingLabel="Saving…"
-            successLabel="Saved"
             /* The empty-address rule is NOT repeated here: pressing answers in words,
                where a dead button answers with nothing. */
             disabled={!allowed}
@@ -208,9 +218,8 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
             Save link
           </ActionButton>
         </div>
-        {valid.error("url")}
       </div>
-      {link.error && <ProblemNotice error={link.error} />}
+      {link.error && <ProblemNotice what="That link was not saved." error={link.error} />}
     </form>
   );
 }

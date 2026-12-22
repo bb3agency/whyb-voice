@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pin } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { RowMenu, type MenuItem } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { Panel } from "@/components/console/panel";
@@ -21,6 +23,7 @@ import {
   formatCountOf,
   type NoticeTone,
 } from "@/components/ui";
+import { useFormValidation } from "@/components/formValidation";
 import { useBusinessProfile, type BusinessProfile } from "@/lib/api/businessProfile";
 import { useKbUploads, type KbUpload, type useKbNotes } from "@/lib/api/kb";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -39,7 +42,7 @@ import {
 
 import { AgentScripts } from "./AgentScripts";
 import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
-import { Group, NoMatch, ROWS_IN_PANEL } from "./KnowledgeGroup";
+import { Group, NoMatch, ROWS_IN_PANEL, useRowFocus } from "./KnowledgeGroup";
 import { FindByMeaning, StillInScripts } from "./KnowledgeNotices";
 import { NotesList, noteTone } from "./NotesList";
 import { ProfileKnowledge, profileMatchCount } from "./ProfileKnowledge";
@@ -99,19 +102,29 @@ export function WhatItKnows({
 
   if (knows.isLoading) {
     return (
-      <Panel>
-        <Skeleton rows={5} label="Loading what your agents know" />
-      </Panel>
+      <div className={STACK}>
+        <Panel>
+          <Skeleton rows={2} label="Loading what your agents know" />
+        </Panel>
+        <Panel>
+          <Skeleton rows={4} label="Loading pinned facts" />
+        </Panel>
+        <Panel>
+          <Skeleton rows={8} label="Loading your business details" />
+        </Panel>
+      </div>
     );
   }
   if (!knows.data) {
     return (
-      <EmptyState
-        variant="error"
-        message="We could not load what your agents know."
-        error={knows.error}
-        onRetry={() => void knows.refetch()}
-      />
+      <Panel>
+        <EmptyState
+          variant="error"
+          message="We could not load what your agents know."
+          error={knows.error}
+          onRetry={() => void knows.refetch()}
+        />
+      </Panel>
     );
   }
 
@@ -149,16 +162,16 @@ export function WhatItKnows({
     (profile.data ? profileBasics(profile.data).filter((b) => matches(query, b.label, b.value)).length : 0);
 
   if (empty) {
-    // The Add area above is the one way in, so the empty list offers no second form.
+    // Teach your agents, on this same page, is the one way in, so the empty list offers no second form.
     return (
-      <div>
+      <Panel>
         <EmptyState
           align="start"
           illustration={<EmptySketch kind="knowledge" />}
           message={
             <>
               {/* Its own script may already state facts (A-20): only this page is empty. */}
-              <span className="block font-medium text-ink">Nothing added yet</span>
+              <span className="block font-semibold text-ink">Nothing added yet</span>
               <span className="mt-1 block">Start with what callers ask most.</span>
             </>
           }
@@ -174,7 +187,7 @@ export function WhatItKnows({
             ) : undefined
           }
         />
-      </div>
+      </Panel>
     );
   }
 
@@ -186,9 +199,21 @@ export function WhatItKnows({
       {/* A re-read that failed after the page arrived: what is below was true when read. */}
       {knows.error || (uploads.error && uploads.data) ? (
         <Panel className="space-y-3">
-          {knows.error ? <ProblemNotice error={knows.error} onRetry={() => void knows.refetch()} /> : null}
+          {knows.error ? (
+            <ProblemNotice
+              what="What your agents know did not load again."
+              note="The list below is from a moment ago."
+              error={knows.error}
+              onRetry={() => void knows.refetch()}
+            />
+          ) : null}
           {uploads.error && uploads.data ? (
-            <ProblemNotice error={uploads.error} onRetry={() => void uploads.refetch()} />
+            <ProblemNotice
+              what="Your files and links did not load again."
+              note="The list below is from a moment ago."
+              error={uploads.error}
+              onRetry={() => void uploads.refetch()}
+            />
           ) : null}
         </Panel>
       ) : null}
@@ -220,16 +245,17 @@ export function WhatItKnows({
         <NoMatch message="Nothing matches your search." onClear={clearQuery} />
       ) : null}
 
-      <div id={ANCHORS.pinned} className="scroll-mt-24">
-        <PinnedFacts
-          facts={shownPinned}
-          all={pinned}
-          canWrite={canWrite}
-          filtered={filtered}
-          onClearFilter={clearQuery}
-          notYetOn={knows.data.pinned_not_yet_on}
-        />
-      </div>
+      {filtered && shownPinned.length === 0 ? null : (
+        <div id={ANCHORS.pinned} className="scroll-mt-24">
+          <PinnedFacts
+            facts={shownPinned}
+            all={pinned}
+            canWrite={canWrite}
+            filtered={filtered}
+            notYetOn={knows.data.pinned_not_yet_on}
+          />
+        </div>
+      )}
 
       {/* Everything the business details tell every agent, together (D-968). */}
       <div id={ANCHORS.business} className={`scroll-mt-24 ${STACK}`}>
@@ -260,7 +286,8 @@ export function WhatItKnows({
       {uploadsFailed ? (
         <Panel>
           <ProblemNotice
-            error={uploads.error ?? new Error("We could not load the files and links you sent.")}
+            what="Your files and links did not load."
+            error={uploads.error ?? new Error("No answer yet.")}
             onRetry={() => void uploads.refetch()}
           />
         </Panel>
@@ -293,7 +320,12 @@ export function WhatItKnows({
               item whose words do not reach the agents yet (D-868). */}
           {links.length > 0 ? (
             <div id={ANCHORS.links} className="scroll-mt-24">
-              <Group title="Links" count={links.length} hidden={filtered && shownLinks.length === 0}>
+              <Group
+                title="Links"
+                count={links.length}
+                hidden={filtered && shownLinks.length === 0}
+                info={<p>Open a page to see what we read from it.</p>}
+              >
                 <ul className="divide-y divide-line border-y border-line">
                   {shownLinks.map((upload) => (
                     <UploadRow key={upload.id} upload={upload} canWrite={canWrite} />
@@ -372,14 +404,12 @@ function PinnedFacts({
   all,
   canWrite,
   filtered,
-  onClearFilter,
   notYetOn,
 }: {
   facts: Fact[];
   all: Fact[];
   canWrite: boolean;
   filtered: boolean;
-  onClearFilter: () => void;
   /** Agents whose live instructions do not carry these facts yet, with the server's reason. */
   notYetOn: PinnedNotYetOn[];
 }) {
@@ -400,6 +430,24 @@ function PinnedFacts({
     setPressed(`${moved}:${by}`);
     reorderFeedback.run(ids);
   };
+  // The row that moved takes its button to a new place, and at either end that button goes
+  // dead: focus goes with the fact, to the arrow that can still be pressed.
+  const list = useRef<HTMLUListElement>(null);
+  const order = all.map((f) => f.id).join();
+  const lastOrder = useRef(order);
+  useEffect(() => {
+    if (lastOrder.current === order) return;
+    lastOrder.current = order;
+    if (!pressed) return;
+    const [id, by] = pressed.split(":");
+    const arrows = [...(list.current?.querySelectorAll<HTMLButtonElement>(`[data-moves="${id}"]`) ?? [])];
+    const own = arrows[by === "-1" ? 0 : 1];
+    const at = document.activeElement;
+    if (at !== document.body && at !== own) return;
+    const usable = (arrow: HTMLButtonElement) =>
+      !arrow.disabled && arrow.getAttribute("aria-disabled") !== "true";
+    (own && usable(own) ? own : arrows.find(usable))?.focus();
+  }, [order, pressed]);
   const arrowStatus = (id: string, by: -1 | 1) =>
     pressed === `${id}:${by}` ? reorderFeedback.status : "idle";
 
@@ -424,9 +472,9 @@ function PinnedFacts({
     >
       <div className={ROWS_IN_PANEL}>
         {adding ? <PinnedForm onDone={() => setAdding(false)} /> : null}
-        {reorder.error ? <ProblemNotice error={reorder.error} /> : null}
+        {reorder.error ? <ProblemNotice what="The order did not change." error={reorder.error} /> : null}
         {notYetOn.length > 0 ? (
-          <ul className="mt-0! space-y-1 pb-2" aria-label="Agents that do not have these facts yet">
+          <ul className="mt-0! mb-3! space-y-1" aria-label="Agents that do not have these facts yet">
             {notYetOn.map((entry) => (
               <li
                 key={entry.agent_id}
@@ -438,7 +486,7 @@ function PinnedFacts({
                     {" "}
                     <Link
                       href={href(`/c/${session.orgSlug}/agents/${entry.agent_id}`)}
-                      className="underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+                      className="underline underline-offset-2 hover:text-ink touch:py-3"
                     >
                       Open {entry.agent_name}
                     </Link>
@@ -449,13 +497,9 @@ function PinnedFacts({
           </ul>
         ) : null}
         {facts.length === 0 && !adding ? (
-          all.length && filtered ? (
-            <NoMatch message="No pinned facts match your search." onClear={onClearFilter} />
-          ) : (
-            <p className="text-meta text-ink-muted">Nothing pinned yet.</p>
-          )
+          <p className="text-meta text-ink-muted">Nothing pinned yet.</p>
         ) : (
-          <ul className="divide-y divide-line border-y border-line" aria-label="Pinned facts">
+          <ul ref={list} className="divide-y divide-line border-y border-line" aria-label="Pinned facts">
             {facts.map((fact) => {
               const index = all.findIndex((f) => f.id === fact.id);
               return (
@@ -464,40 +508,14 @@ function PinnedFacts({
                   fact={fact}
                   canWrite={canWrite}
                   ordering={
-                    canWrite && !filtered && all.length > 1 ? (
-                      <span className="flex gap-1">
-                        {/* Icon-only faces (null labels) keep each arrow its own width. */}
-                        <ActionButton
-                          variant="secondary-sm"
-                          aria-label="Move up"
-                          status={arrowStatus(fact.id, -1)}
-                          pendingLabel={null}
-                          successLabel={null}
-                          errorLabel={null}
-                          disabled={
-                            index === 0 || (reorder.isPending && arrowStatus(fact.id, -1) !== "pending")
-                          }
-                          onClick={() => move(index, -1)}
-                        >
-                          <ArrowUp aria-hidden className="h-3.5 w-3.5" />
-                        </ActionButton>
-                        <ActionButton
-                          variant="secondary-sm"
-                          aria-label="Move down"
-                          status={arrowStatus(fact.id, 1)}
-                          pendingLabel={null}
-                          successLabel={null}
-                          errorLabel={null}
-                          disabled={
-                            index === all.length - 1 ||
-                            (reorder.isPending && arrowStatus(fact.id, 1) !== "pending")
-                          }
-                          onClick={() => move(index, 1)}
-                        >
-                          <ArrowDown aria-hidden className="h-3.5 w-3.5" />
-                        </ActionButton>
-                      </span>
-                    ) : null
+                    canWrite && !filtered && all.length > 1
+                      ? {
+                          status: (by) => arrowStatus(fact.id, by),
+                          up: index === 0 ? null : () => move(index, -1),
+                          down: index === all.length - 1 ? null : () => move(index, 1),
+                          busy: reorder.isPending,
+                        }
+                      : undefined
                   }
                 />
               );
@@ -514,8 +532,12 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const add = useAddFact(session);
-  // The form closes on success and the fact appears in the list; a refusal stays here.
-  const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
+  // The form closes on success, so the toast says it; a refusal stays here.
+  const addFeedback = useActionFeedback(add, {
+    errorDisplay: "inline",
+    successToast: "Pinned. Agents always have it.",
+  });
+  const valid = useFormValidation();
   // A question and its answer written as one pair (D-827), so the answer always fits the
   // question shown above it.
   const eg = useVerticalExamples();
@@ -523,14 +545,13 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
     <form
       className="mb-4 max-w-2xl space-y-3"
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (answer.trim() && !add.isPending)
-          add.mutate(
-            { text: answer.trim(), question: question.trim() || null, pinned: true },
-            { onSuccess: onDone },
-          );
-      }}
+      onSubmit={valid.onSubmit(() => {
+        if (add.isPending) return;
+        add.mutate(
+          { text: answer.trim(), question: question.trim() || null, pinned: true },
+          { onSuccess: onDone },
+        );
+      })}
     >
       <div>
         <label htmlFor="pinned-question" className={FIELD_LABEL}>
@@ -549,6 +570,8 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
           The fact
         </label>
         <textarea
+          {...valid.field("fact", "Write the fact.")}
+          required
           id="pinned-answer"
           rows={2}
           value={answer}
@@ -556,8 +579,9 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
           placeholder={eg.factAnswer}
           className={FIELD}
         />
+        {valid.error("fact")}
       </div>
-      {add.error ? <ProblemNotice error={add.error} /> : null}
+      {add.error ? <ProblemNotice what="That fact was not pinned." error={add.error} /> : null}
       <div className="flex gap-2">
         <ActionButton
           type="submit"
@@ -565,58 +589,121 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
           status={addFeedback.status}
           pendingLabel="Adding…"
           successLabel="Added"
-          disabled={!answer.trim()}
         >
           Add
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
+        <ActionButton variant="secondary-sm" disabled={add.isPending} onClick={onDone}>
           Cancel
-        </button>
+        </ActionButton>
       </div>
     </form>
   );
 }
 
-function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; ordering?: ReactNode }) {
+/** How a pinned fact is moved: `null` where it is already at that end. */
+type Ordering = {
+  status: (by: -1 | 1) => FeedbackStatus;
+  up: (() => void) | null;
+  down: (() => void) | null;
+  busy: boolean;
+};
+
+/** Icon-only faces (null labels) keep an arrow its own width while it works. */
+function Arrow({ id, by, ordering }: { id: string; by: -1 | 1; ordering: Ordering }) {
+  const press = by === -1 ? ordering.up : ordering.down;
+  const status = ordering.status(by);
+  const Icon = by === -1 ? ArrowUp : ArrowDown;
+  return (
+    <ActionButton
+      variant="secondary-sm"
+      aria-label={by === -1 ? "Move up" : "Move down"}
+      data-moves={id}
+      status={status}
+      pendingLabel={null}
+      successLabel={null}
+      errorLabel={null}
+      disabled={press === null || (ordering.busy && status !== "pending")}
+      onClick={() => press?.()}
+    >
+      <Icon aria-hidden className="h-3.5 w-3.5" />
+    </ActionButton>
+  );
+}
+
+function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; ordering?: Ordering }) {
   const session = useClientSession();
   const edit = useEditFact(session);
   const remove = useRemoveFact(session);
-  const editFeedback = useActionFeedback(edit, { errorDisplay: "inline" });
-  // The row leaves the list on success, so the toast is where that is said.
+  // The form closes, or the row moves to the other list, so the toast says what happened.
+  const editFeedback = useActionFeedback(edit, {
+    errorDisplay: "inline",
+    successToast: (_fact, sent) =>
+      sent.pinned === undefined
+        ? "Saved"
+        : sent.pinned
+          ? "Pinned. Agents always have it."
+          : "Unpinned. It is with your other facts.",
+  });
   const removeFeedback = useActionFeedback(remove, {
     errorDisplay: "inline",
     successToast: "Fact removed",
   });
-  /** `edit` both saves the text and pins; only the control that started it shows its state. */
-  const [editKind, setEditKind] = useState<"text" | "pin">("text");
+  const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(fact.text);
   const [question, setQuestion] = useState(fact.question ?? "");
-  const busy = edit.isPending || remove.isPending;
-  const error = edit.error ?? remove.error;
+  const valid = useFormValidation();
+  const row = useRowFocus(editing);
+  const pinning = edit.isPending && !editing;
   // Each Edit starts from the fact as stored now, so text left by a Cancel, or a fact that
   // changed since (Pip, another tab, the server tidying a save), is never saved back over it.
   const startEditing = () => {
     setText(fact.text);
     setQuestion(fact.question ?? "");
     edit.reset();
+    valid.reset();
     setEditing(true);
   };
   const stopEditing = () => {
     edit.reset();
     setEditing(false);
   };
+  const items: MenuItem[] = [
+    { id: "edit", label: "Edit", disabled: pinning, onSelect: startEditing },
+    {
+      id: "pin",
+      label: fact.pinned ? "Unpin" : "Pin",
+      disabled: pinning,
+      onSelect: () => editFeedback.run({ id: fact.id, pinned: !fact.pinned }),
+    },
+    // The arrows stand on the row where there is room for them; on a phone they are here.
+    ...(ordering
+      ? [
+          { id: "up", label: "Move up", disabled: !ordering.up || ordering.busy, onSelect: () => ordering.up?.() },
+          { id: "down", label: "Move down", disabled: !ordering.down || ordering.busy, onSelect: () => ordering.down?.() },
+        ]
+      : []),
+    {
+      id: "remove",
+      label: "Remove",
+      tone: "danger",
+      separated: true,
+      disabled: pinning,
+      onSelect: () => {
+        remove.reset();
+        setConfirming(true);
+      },
+    },
+  ];
 
   return (
-    <li className="py-3">
+    <li ref={row} className="py-3">
       {editing ? (
         <form
-          className="space-y-2"
+          className="space-y-3"
           noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!text.trim() || busy) return;
-            setEditKind("text");
+          onSubmit={valid.onSubmit(() => {
+            if (edit.isPending) return;
             edit.mutate(
               {
                 id: fact.id,
@@ -625,51 +712,62 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
               },
               { onSuccess: () => setEditing(false) },
             );
-          }}
+          })}
         >
           {fact.pinned ? (
-            <input
-              aria-label="What callers ask"
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              placeholder="What callers ask (optional)"
-              className={`${FIELD} mt-0`}
-            />
+            <div>
+              <label htmlFor={`fact-question-${fact.id}`} className={FIELD_LABEL}>
+                What callers ask (optional)
+              </label>
+              <input
+                id={`fact-question-${fact.id}`}
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                className={FIELD}
+              />
+            </div>
           ) : null}
-          <textarea
-            aria-label="The fact"
-            rows={2}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            className={`${FIELD} mt-0`}
-          />
+          <div>
+            <label htmlFor={`fact-text-${fact.id}`} className={FIELD_LABEL}>
+              The fact
+            </label>
+            <textarea
+              {...valid.field("text", "Write the fact.")}
+              required
+              id={`fact-text-${fact.id}`}
+              rows={2}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              className={FIELD}
+            />
+            {valid.error("text")}
+          </div>
+          {edit.error ? <ProblemNotice what="That fact was not saved." error={edit.error} /> : null}
           <div className="flex gap-2">
             <ActionButton
               type="submit"
               variant="primary-sm"
-              status={editKind === "text" ? editFeedback.status : "idle"}
+              status={editFeedback.status}
               pendingLabel="Saving…"
               successLabel="Saved"
-              disabled={!text.trim() || remove.isPending}
             >
               Save
             </ActionButton>
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={stopEditing}>
+            <ActionButton variant="secondary-sm" disabled={edit.isPending} onClick={stopEditing}>
               Cancel
-            </button>
+            </ActionButton>
           </div>
         </form>
       ) : (
-        // Stacked on a phone: beside three buttons the fact was squeezed to a word a line.
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0 sm:flex-1">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
             {/* A pinned "Never" line is the owner's rule for the agents, not a fact to say. */}
             {fact.is_rule || fact.question ? (
               <p className="text-meta text-ink-muted">
                 {[fact.is_rule ? "Rule" : null, fact.question].filter(Boolean).join(" · ")}
               </p>
             ) : null}
-            <p className="text-sm text-ink [overflow-wrap:anywhere]">
+            <p className="text-body text-ink [overflow-wrap:anywhere]">
               {fact.pinned ? (
                 <Pin aria-label="Pinned" className="mr-1.5 inline h-3.5 w-3.5 text-brand-strong" />
               ) : null}
@@ -677,41 +775,40 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
             </p>
           </div>
           {canWrite ? (
-            // Wraps within itself on a phone: the kit buttons are as wide as their widest face.
-            <div className="flex min-w-0 flex-wrap gap-1.5 sm:shrink-0">
-              {ordering}
-              <ActionButton variant="secondary-sm" onClick={startEditing} disabled={busy}>
-                Edit
-              </ActionButton>
-              <ActionButton
-                variant="secondary-sm"
-                status={editKind === "pin" ? editFeedback.status : "idle"}
-                successLabel={fact.pinned ? "Pinned" : "Unpinned"}
-                disabled={remove.isPending || (edit.isPending && editKind !== "pin")}
-                onClick={() => {
-                  setEditKind("pin");
-                  editFeedback.run({ id: fact.id, pinned: !fact.pinned });
-                }}
-              >
-                {fact.pinned ? "Unpin" : "Pin"}
-              </ActionButton>
-              <ActionButton
-                variant="secondary-sm"
-                status={removeFeedback.status}
-                successLabel="Removed"
-                disabled={edit.isPending}
-                onClick={() => removeFeedback.run(fact.id)}
-              >
-                Remove
-              </ActionButton>
+            <div className="-my-1 flex shrink-0 items-center touch:-my-2.5">
+              {ordering ? (
+                <span className="mr-1 flex gap-1 max-sm:hidden">
+                  <Arrow id={fact.id} by={-1} ordering={ordering} />
+                  <Arrow id={fact.id} by={1} ordering={ordering} />
+                </span>
+              ) : null}
+              <RowMenu label={fact.question || fact.text} items={items} busy={pinning} />
             </div>
           ) : null}
         </div>
       )}
-      {error ? (
+      {edit.error && !editing ? (
         <div className="mt-2">
-          <ProblemNotice error={error} />
+          <ProblemNotice
+            what={fact.pinned ? "That fact was not unpinned." : "That fact was not pinned."}
+            error={edit.error}
+          />
         </div>
+      ) : null}
+      {confirming ? (
+        <ConfirmDialog
+          title="Remove this fact?"
+          confirmLabel="Remove it"
+          pendingLabel="Removing…"
+          status={removeFeedback.status}
+          successLabel="Removed"
+          error={remove.error}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => remove.mutate(fact.id, { onSuccess: () => setConfirming(false) })}
+        >
+          <p className="[overflow-wrap:anywhere]">{fact.text}</p>
+          <p>Your agents stop using it.</p>
+        </ConfirmDialog>
       ) : null}
     </li>
   );
@@ -807,7 +904,7 @@ function TallyList({ tally }: { tally: KnowledgeTally }) {
         <li key={entry.anchor}>
           <a
             href={`#${entry.anchor}`}
-            className="text-meta tabular-nums text-ink-muted underline-offset-2 hover:text-ink hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+            className="text-meta tabular-nums text-ink-muted underline-offset-2 hover:text-ink hover:underline touch:py-3"
           >
             {entry.label}
           </a>

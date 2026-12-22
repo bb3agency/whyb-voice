@@ -6,7 +6,6 @@ import { useMe, type WriteAccess } from "@/lib/api/hooks";
 import { useSetStaffCuration, useStaffCuration } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
 
-
 /**
  * WHO ON THIS TEAM MAY ADD KNOWLEDGE — the owner's switch.
  *
@@ -28,12 +27,17 @@ export function StaffCurationSwitch({ write }: { write: WriteAccess }) {
   const session = useClientSession();
   const curation = useStaffCuration(session);
   const setCuration = useSetStaffCuration(session);
-  // The switch's own position is the success; the refusal is drawn under it.
-  useActionFeedback(setCuration, { errorDisplay: "inline" });
+  // The switch says "Saved" itself. On a phone it is the last thing above the bottom bar, so a
+  // refusal drawn under it would open out of sight: it is a toast.
+  const feedback = useActionFeedback(setCuration, { errorTitle: "Could not change who may add here" });
 
   if (curation.isPending) return <Skeleton rows={1} label="Checking who may add things here…" />;
   if (curation.isError) {
-    return <ProblemNotice error={curation.error} onRetry={() => curation.refetch()} />;
+    return <ProblemNotice
+        what="We could not check who may add here."
+        error={curation.error}
+        onRetry={() => curation.refetch()}
+      />;
   }
 
   const on = curation.data.staff_may_curate_knowledge;
@@ -41,17 +45,13 @@ export function StaffCurationSwitch({ write }: { write: WriteAccess }) {
     <div className="space-y-2">
       <ToggleSwitch
         label="Let staff add to what your agents know"
-        hint={
-          on
-            ? "Staff can add here too. No approval needed."
-            : "Only owners can add things here."
-        }
+        hint={on ? "No approval needed." : undefined}
         checked={on}
-        disabled={!write.allowed || setCuration.isPending}
-        onChange={(next) => setCuration.mutate(next)}
+        disabled={!write.allowed}
+        status={feedback.status}
+        onChange={(next) => feedback.run(next)}
       />
       <RestrictionNote reason={write.reason} />
-      {setCuration.error && <ProblemNotice error={setCuration.error} />}
     </div>
   );
 }
@@ -73,7 +73,7 @@ export function SubmissionConsequence() {
   const me = useMe(session);
   if (!me.data?.role) return null;
   return (
-    <p className="text-xs text-ink-muted">
+    <p className="text-meta text-ink-muted">
       <span>No approval needed. You never wait for us.</span>
     </p>
   );

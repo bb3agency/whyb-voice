@@ -65,6 +65,12 @@ async function renderNotes(me: Me = OWNER, notes: KbNote[] = [PARKING, DIWALI], 
   });
 }
 
+/** Opens a row's menu and presses one of its items. */
+async function fromMenu(row: string, item: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `More actions for ${row}` }));
+  await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
+}
+
 describe("typed notes", () => {
   it("renames a note in place through the notes route", async () => {
     const { calls } = await renderNotes(OWNER, [PARKING], {
@@ -95,7 +101,7 @@ describe("typed notes", () => {
       "POST /v1/kb/notes/n1/remove": { ...PARKING, state: "removed" },
       "POST /v1/kb/notes/n1/restore": PARKING,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove Parking" }));
+    await fromMenu("Parking", "Remove");
     const question = await screen.findByRole("dialog", { name: "Remove Parking?" });
     expect(question.textContent).toContain("put it back");
     expect(calls.some((c) => c.path === "/v1/kb/notes/n1/remove")).toBe(false);
@@ -130,7 +136,9 @@ describe("typed notes", () => {
   it("shows a reader who may not change knowledge the notes and no buttons", async () => {
     await renderNotes(STAFF);
     expect(await screen.findByText("Parking")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Remove Parking" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Parking" }));
+    expect(await screen.findByRole("menuitem", { name: "Show the words" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Remove" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Rename note/ })).toBeNull();
   });
 
@@ -138,7 +146,7 @@ describe("typed notes", () => {
     await renderNotes(OWNER, [PARKING], {
       "POST /v1/kb/notes/n1/remove": problem(409, { title: "Conflict", detail: "Try again in a moment." }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove Parking" }));
+    await fromMenu("Parking", "Remove");
     const question = await screen.findByRole("dialog", { name: "Remove Parking?" });
     await act(async () => fireEvent.click(within(question).getByRole("button", { name: "Remove it" })));
     expect(await within(question).findByText(/Try again in a moment/)).toBeTruthy();

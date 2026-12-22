@@ -14,16 +14,24 @@ export type ScriptStillSays = components["schemas"]["ScriptStillSaysOut"];
 
 const key = (slug: string) => ["still-in-scripts", slug] as const;
 
+/** Kept by what was removed, so putting that one thing back takes only its own scripts away. */
+type Held = Record<string, ScriptStillSays[]>;
+
 export function noteStillInScripts(
   client: QueryClient,
   slug: string,
+  removed: string,
   found: readonly ScriptStillSays[],
 ): void {
   if (found.length === 0) return;
-  client.setQueryData<ScriptStillSays[]>(key(slug), (held = []) => [
-    ...held.filter((one) => !found.some((other) => other.id === one.id)),
-    ...found,
-  ]);
+  client.setQueryData<Held>(key(slug), (held = {}) => ({ ...held, [removed]: [...found] }));
+}
+
+/** The removed thing is back, so what its scripts say is right again. */
+export function clearStillInScripts(client: QueryClient, slug: string, removed: string): void {
+  client.setQueryData<Held>(key(slug), (held = {}) =>
+    Object.fromEntries(Object.entries(held).filter(([id]) => id !== removed)),
+  );
 }
 
 export function useStillInScripts(slug: string): {
@@ -31,12 +39,13 @@ export function useStillInScripts(slug: string): {
   dismiss: () => void;
 } {
   const client = useQueryClient();
-  const held = useQuery<ScriptStillSays[]>({
+  const held = useQuery<Held>({
     queryKey: key(slug),
-    queryFn: () => [],
+    queryFn: () => ({}),
     enabled: false,
-    initialData: [],
+    initialData: {},
     gcTime: Infinity,
   });
-  return { scripts: held.data, dismiss: () => client.setQueryData(key(slug), []) };
+  const scripts = [...new Map(Object.values(held.data).flat().map((one) => [one.id, one])).values()];
+  return { scripts, dismiss: () => client.setQueryData<Held>(key(slug), {}) };
 }

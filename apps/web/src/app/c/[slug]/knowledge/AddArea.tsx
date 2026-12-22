@@ -25,6 +25,12 @@ const ICONS: Record<Way, ComponentType<{ className?: string; "aria-hidden"?: boo
   link: Link2,
 };
 
+/** One way to add: icon above its label; the first lies along the top until the card is wide. */
+const WAY_TILE =
+  "press relative flex min-h-[4.25rem] min-w-0 cursor-pointer flex-col items-start justify-center gap-1.5 rounded-xl border px-3.5 py-3 text-left text-body font-emphasis leading-snug first:col-span-2 first:min-h-12 first:flex-row first:items-center first:justify-start first:gap-2 @3xl:first:col-span-1 @3xl:first:min-h-[4.25rem] @3xl:first:flex-col @3xl:first:items-start @3xl:first:justify-center @3xl:first:gap-1.5 transition-colors duration-(--duration-fast) ease-out has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11";
+const WAY_CHOSEN = "border-brand-strong bg-brand-soft text-brand-strong";
+const WAY_OTHER = "border-line bg-surface text-ink hover:bg-ink/[0.04]";
+
 /**
  * TEACH YOUR AGENTS: the one card for telling the agents something, on the knowledge page
  * and in an agent's Training tab alike, so an owner learns one way to teach (D-874).
@@ -43,12 +49,12 @@ const ICONS: Record<Way, ComponentType<{ className?: string; "aria-hidden"?: boo
 export function AddArea({
   allowed,
   reason,
-  headingLevel = 2,
+  onShowList,
 }: {
   allowed: boolean;
   reason: string | null;
-  /** 3 inside an agent's Training tab, whose tab label is the h2. */
-  headingLevel?: 2 | 3;
+  /** Shows the list a file sent here lands in. */
+  onShowList: () => void;
 }) {
   const session = useClientSession();
   const profile = useBusinessProfile(session);
@@ -67,7 +73,6 @@ export function AddArea({
   }
   const way = chosen;
   const headingId = useId();
-  const Heading = headingLevel === 3 ? "h3" : "h2";
 
   const ways: { value: Way; label: string }[] = [
     { value: "say", label: "Type or say it" },
@@ -80,13 +85,27 @@ export function AddArea({
     { value: "link", label: "Website link" },
   ];
 
+  // Someone who can add nothing here is told so once, in place of a form that is all dead.
+  if (!allowed && reason && !profileWrite.allowed) {
+    return (
+      <Panel>
+        <section aria-labelledby={headingId} className="space-y-2">
+          <h2 id={headingId} className="text-heading text-ink">
+            Teach your agents
+          </h2>
+          <RestrictionNote reason={reason} />
+        </section>
+      </Panel>
+    );
+  }
+
   return (
     <Panel>
-      <section aria-labelledby={headingId}>
+      <section aria-labelledby={headingId} className="@container">
         <div>
-          <Heading id={headingId} className="text-heading text-ink">
+          <h2 id={headingId} className="text-heading text-ink">
             Teach your agents
-          </Heading>
+          </h2>
           <p className="mt-1 text-body text-ink-muted">
             Anything you would tell a new member of staff.
           </p>
@@ -95,9 +114,10 @@ export function AddArea({
         <div
           role="radiogroup"
           aria-label="What do you want to add?"
-          // Two columns of equal tiles on a phone (icon above the label, so a label that wraps
-          // stays aligned) with the always-works way across the top; one row of pills from `sm`.
-          className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+          // Two columns of equal tiles (icon above the label, so a label that wraps stays aligned)
+          // with the always-works way across the top; one row of five where the card is wide. It
+          // goes by the card's own width: the page's side column is as narrow as a phone.
+          className="mt-4 grid grid-cols-2 gap-2 @3xl:grid-cols-5"
         >
           {ways.map(({ value, label }) => {
             const Icon = ICONS[value];
@@ -105,11 +125,7 @@ export function AddArea({
             return (
               <label
                 key={value}
-                className={`press relative flex min-h-[4.25rem] min-w-0 cursor-pointer flex-col items-start justify-center gap-1.5 rounded-xl border px-3.5 py-3 text-left text-sm font-medium leading-snug first:col-span-2 first:min-h-12 first:flex-row first:items-center first:justify-start first:gap-2.5 sm:h-10 sm:min-h-0 sm:flex-row sm:items-center sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-0 sm:leading-none sm:first:min-h-0 transition-colors duration-(--duration-fast) ease-out has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11 ${
-                  on
-                    ? "border-brand-strong bg-brand-soft text-brand-strong"
-                    : "border-line bg-surface text-ink hover:bg-ink/[0.04]"
-                }`}
+                className={`${WAY_TILE} ${on ? WAY_CHOSEN : WAY_OTHER}`}
               >
                 <input
                   type="radio"
@@ -133,16 +149,22 @@ export function AddArea({
           <div hidden={way !== "say"}>
             <TeachBox allowed={allowed} reason={reason} />
           </div>
-          <div hidden={way !== "offer"} className="space-y-3">
-            <RestrictionNote reason={profileWrite.reason} />
-            <AddToProfile kind="offer" allowed={profileWrite.allowed} />
+          <div hidden={way !== "offer"}>
+            {profileWrite.reason ? (
+              <RestrictionNote reason={profileWrite.reason} />
+            ) : (
+              <AddToProfile kind="offer" allowed={profileWrite.allowed} />
+            )}
           </div>
-          <div hidden={way !== "question"} className="space-y-3">
-            <RestrictionNote reason={profileWrite.reason} />
-            <AddToProfile kind="question" allowed={profileWrite.allowed} />
+          <div hidden={way !== "question"}>
+            {profileWrite.reason ? (
+              <RestrictionNote reason={profileWrite.reason} />
+            ) : (
+              <AddToProfile kind="question" allowed={profileWrite.allowed} />
+            )}
           </div>
           <div hidden={way !== "file"}>
-            <AddFile allowed={allowed} />
+            <AddFile allowed={allowed} onShowList={onShowList} />
           </div>
           <div hidden={way !== "link"}>
             <AddLink allowed={allowed} reason={reason} />

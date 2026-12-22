@@ -214,6 +214,12 @@ describe("the teach box", () => {
   });
 });
 
+/** Opens a fact's menu and presses one of its items. */
+async function fromMenu(fact: string, item: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `More actions for ${fact}` }));
+  await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
+}
+
 describe("what it knows", () => {
   it("marks pinned facts and moves one up by sending the whole order", async () => {
     const { calls } = await renderKnowledge({
@@ -276,11 +282,31 @@ describe("what it knows", () => {
       "/v1/kb/uploads": [],
     });
     await screen.findByText("We deliver in Kukatpally.");
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await fromMenu("We deliver in Kukatpally.", "Edit");
     fireEvent.change(screen.getByLabelText("The fact"), { target: { value: "We deliver everywhere." } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await fromMenu("We deliver in Kukatpally.", "Edit");
     expect((screen.getByLabelText("The fact") as HTMLTextAreaElement).value).toBe("We deliver in Kukatpally.");
+  });
+
+  it("asks before a fact is removed", async () => {
+    const { calls } = await renderKnowledge({
+      "/v1/kb/knows": {
+        facts: [
+          { id: "f3", text: "We deliver in Kukatpally.", question: null, pinned: false, origin: "taught", created_at: "2026-10-10T10:00:00Z" },
+        ],
+        facts_state: "live",
+        items: [],
+        pinned_not_yet_on: [],
+      },
+      "/v1/kb/uploads": [],
+      "DELETE /v1/kb/facts/f3": { still_in_scripts: [] },
+    });
+    await fromMenu("We deliver in Kukatpally.", "Remove");
+    const question = await screen.findByRole("dialog", { name: "Remove this fact?" });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await act(async () => fireEvent.click(within(question).getByRole("button", { name: /^Remove/ })));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/v1/kb/facts/f3")).toBe(true));
   });
 
   it("names each agent that does not have the pinned facts yet, and links to its script", async () => {

@@ -191,8 +191,8 @@ export function useRemoveFact(session: Session) {
   return useMutation({
     mutationFn: (id: string) =>
       apiRequest<Removed>(session, `/v1/kb/facts/${id}`, { method: "DELETE" }),
-    onSuccess: (done) => {
-      noteStillInScripts(client, session.orgSlug, done.still_in_scripts);
+    onSuccess: (done, id) => {
+      noteStillInScripts(client, session.orgSlug, id, done.still_in_scripts);
       afterFactChange(client, session.orgSlug);
     },
   });

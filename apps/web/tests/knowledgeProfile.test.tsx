@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
@@ -53,6 +53,12 @@ async function renderKnowledge(profile: BusinessProfile, over: Routes = {}, who:
 function patched(calls: { method: string; path: string; body?: string | null }[]) {
   const patch = calls.find((c) => c.method === "PATCH" && c.path === "/v1/business-profile");
   return patch ? JSON.parse(patch.body ?? "{}") : null;
+}
+
+/** Opens the menu of the one row in a list and presses one of its items. */
+async function fromMenu(list: HTMLElement, item: string) {
+  fireEvent.click(within(list).getByRole("button", { name: /^More actions for/ }));
+  await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
 }
 
 describe("the business profile on What your agents know", () => {
@@ -117,25 +123,40 @@ describe("the business profile on What your agents know", () => {
     });
   });
 
-  it("edits and removes a row through the profile", async () => {
+  it("edits a row, and removes one only after asking, through the profile", async () => {
     const { calls } = await renderKnowledge(PLANS, { "PATCH /v1/business-profile": PLANS });
     const questions = await screen.findByRole("list", { name: "Common questions" });
-    fireEvent.click(within(questions).getByRole("button", { name: "Edit" }));
+    await fromMenu(questions, "Edit");
     fireEvent.change(within(questions).getByLabelText("The answer"), { target: { value: "Yes, and cards." } });
     fireEvent.click(within(questions).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(patched(calls)).toEqual({ faqs: [{ question: "Do you take UPI?", answer: "Yes, and cards." }] }));
 
     const offers = screen.getByRole("list", { name: "What you offer" });
-    fireEvent.click(within(offers).getByRole("button", { name: "Remove" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "PATCH" && JSON.parse(c.body ?? "{}").services?.length === 0)).toBe(true),
-    );
+    await fromMenu(offers, "Remove");
+    const question = await screen.findByRole("dialog", { name: "Remove this plan?" });
+    const removed = () =>
+      calls.some((c) => c.method === "PATCH" && JSON.parse(c.body ?? "{}").services?.length === 0);
+    expect(removed()).toBe(false);
+    await act(async () => fireEvent.click(within(question).getByRole("button", { name: /^Remove/ })));
+    await waitFor(() => expect(removed()).toBe(true));
+  });
+
+  it("says what is missing under the box when Add is pressed too early", async () => {
+    const { calls } = await renderKnowledge(PLANS);
+    fireEvent.click(await screen.findByRole("radio", { name: "Question and answer" }));
+    await screen.findByLabelText("What callers ask");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add" })));
+    expect(screen.getByLabelText("What callers ask").getAttribute("aria-invalid")).toBe("true");
+    expect(patched(calls)).toBeNull();
   });
 
   it("shows the rows but no way to change them without the right to change business details", async () => {
     await renderKnowledge(PLANS, {}, me(["agents:read", "calls:read", "kb:write", "org:read"]));
     const offers = await screen.findByRole("list", { name: "What you offer" });
-    expect(within(offers).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect((await screen.findByLabelText("Plan")).closest("fieldset")?.disabled).toBe(true);
+    expect(within(offers).queryByRole("button")).toBeNull();
+    // The form is not drawn dead: the reason stands in its place.
+    fireEvent.click(await screen.findByRole("radio", { name: "Plan and monthly fee" }));
+    expect(screen.queryByLabelText("Plan")).toBeNull();
+    expect(screen.getAllByText(/change your business details/).length).toBeGreaterThan(0);
   });
 });
