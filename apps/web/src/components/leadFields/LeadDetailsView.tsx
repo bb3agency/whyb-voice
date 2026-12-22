@@ -290,9 +290,9 @@ function CoreFields({
               <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" />
               <span className="min-w-0">
                 <span className="block text-body font-semibold text-ink">{field.label}</span>
-                <span className="block text-meta text-ink-muted">
-                  {lookup(CORE_MEANING, field.key) ?? field.label}
-                </span>
+                {lookup(CORE_MEANING, field.key) && (
+                  <span className="block text-meta text-ink-muted">{lookup(CORE_MEANING, field.key)}</span>
+                )}
               </span>
             </li>
           ))}
@@ -310,6 +310,7 @@ export function keptDraft(data: Pick<LeadFields, "draft">): boolean {
 
 /** Where the starting set came from; nothing while there is none to speak of. */
 function origin(data: LeadFields, your: string): ReactNode {
+  if (data.draft?.status === "queued" || data.draft?.status === "running") return undefined;
   if (data.draft?.status === "done" && !data.draft.reviewed) {
     return (
       <>
@@ -712,7 +713,7 @@ function JobList({
           }
         />
       ) : (
-        <FoldGroup className="space-y-3">
+        <Jobs many={jobs.length > 1}>
           {jobs.map((job) => (
             <JobNotes
               key={job.id}
@@ -727,10 +728,15 @@ function JobList({
               takeEffect={(now) => (kind === "campaign" ? notesTakeEffect(now, job.status) : lineNotesTakeEffect(now))}
             />
           ))}
-        </FoldGroup>
+        </Jobs>
       )}
     </Section>
   );
+}
+
+/** Collapse all and Expand all only where there is more than one to fold. */
+function Jobs({ many, children }: { many: boolean; children: ReactNode }) {
+  return many ? <FoldGroup className="space-y-3">{children}</FoldGroup> : <>{children}</>;
 }
 
 function JobHint({ job, links }: { job: LeadFieldsJob; links: JobLinks | null }): ReactNode {

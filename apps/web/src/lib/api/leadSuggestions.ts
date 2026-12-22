@@ -11,6 +11,7 @@
  * `LeadSuggestionsApi`, so What it notes renders one component for either.
  */
 
+import { useRef } from "react";
 import {
   useMutation,
   useQuery,
@@ -20,10 +21,17 @@ import {
 } from "@tanstack/react-query";
 
 import { adminSession } from "./admin";
-import { isSavedNotOnCalls, jobNotesKey, type JobKind } from "./campaignWorkspace";
+import {
+  isSavedNotOnCalls,
+  jobNotesKey,
+  jobNotesPath,
+  type JobKind,
+  type JobNotes,
+  type JobNotesInput,
+} from "./campaignWorkspace";
 import { apiRequest, type ApiProblem, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
-import { leadFieldsKeys } from "./leadFields";
+import { adminNotesPath, leadFieldsKeys } from "./leadFields";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -58,6 +66,8 @@ export interface LeadSuggestionsApi {
   /** Several in one save, so the job is put live once rather than once per suggestion. */
   acceptAll: UseMutationResult<LeadSuggestionsAccepted, Error, string[]>;
   dismiss: UseMutationResult<LeadSuggestionAnswered, Error, string>;
+  /** Puts the job's list back as it was before the last accept; refused once it changed again. */
+  undo: UseMutationResult<JobNotes, Error, void>;
   check: UseMutationResult<LeadSuggestions, Error, void>;
   /**
    * The latest accept saved its change but could not put it on the job's calls
@@ -73,6 +83,7 @@ function useAnswers(
   session: Session,
   base: string,
   key: readonly unknown[],
+  notes: { key: readonly unknown[]; path: string },
   afterAccept: () => Promise<unknown>,
 ): Omit<LeadSuggestionsApi, "query"> {
   const client = useQueryClient();
@@ -84,23 +95,35 @@ function useAnswers(
   // suggestions, and a refused put-live (`SAVED_NOT_ON_CALLS_TITLE`) still saved the change,
   // so the editor must show the list it saved rather than the one it had.
   const refused = () => Promise.all([client.invalidateQueries({ queryKey: key }), afterAccept()]);
+  // The list as it was before the last accept, and the digest that accept left behind: with it
+  // the server refuses an undo over a later edit.
+  const undoable = useRef<JobNotesInput>({ fields: [] });
+  const listNow = () => client.getQueryData<JobNotes>(notes.key);
+  const keepList = () => {
+    undoable.current = { fields: listNow()?.fields ?? [] };
+  };
+  const accepted = async (remaining: LeadSuggestions) => {
+    client.setQueryData(key, remaining);
+    // The job's list changed: its editor re-reads it, as after its own Save.
+    await afterAccept();
+    undoable.current.expected_digest = listNow()?.digest;
+  };
   const accept = useMutation({
     mutationFn: answer("accept"),
-    onSuccess: (out) => {
-      client.setQueryData(key, out.remaining);
-      // The job's list changed: its editor re-reads it, as after its own Save.
-      return afterAccept();
-    },
+    onMutate: keepList,
+    onSuccess: (out) => accepted(out.remaining),
     onError: refused,
   });
   const acceptAll = useMutation({
     mutationFn: (ids: string[]) =>
       apiRequest<LeadSuggestionsAccepted>(session, `${base}/accept`, { method: "POST", body: { ids } }),
-    onSuccess: (out) => {
-      client.setQueryData(key, out.remaining);
-      return afterAccept();
-    },
+    onMutate: keepList,
+    onSuccess: (out) => accepted(out.remaining),
     onError: refused,
+  });
+  const undo = useMutation({
+    mutationFn: () => apiRequest<JobNotes>(session, notes.path, { method: "PUT", body: undoable.current }),
+    onSuccess: afterAccept,
   });
   const dismiss = useMutation({
     mutationFn: answer("dismiss"),
@@ -116,7 +139,7 @@ function useAnswers(
     accept.reset();
     acceptAll.reset();
   };
-  return { accept, acceptAll, dismiss, check, kept, clearKept };
+  return { accept, acceptAll, undo, dismiss, check, kept, clearKept };
 }
 
 export function useLeadSuggestions(session: Session, kind: JobKind, jobId: string): LeadSuggestionsApi {
@@ -127,9 +150,11 @@ export function useLeadSuggestions(session: Session, kind: JobKind, jobId: strin
     queryFn: () => apiRequest<LeadSuggestions>(session, base),
     refetchInterval: untilRefused((q) => (checking(q.state.data) ? PASS_POLL_MS : false)),
   });
-  const answers = useAnswers(session, base, leadSuggestionKeys.client(session.orgSlug, kind, jobId), () =>
+  const notesKey = jobNotesKey(session.orgSlug, kind, jobId);
+  const notes = { key: notesKey, path: jobNotesPath(kind, jobId) };
+  const answers = useAnswers(session, base, leadSuggestionKeys.client(session.orgSlug, kind, jobId), notes, () =>
     Promise.all([
-      client.invalidateQueries({ queryKey: jobNotesKey(session.orgSlug, kind, jobId) }),
+      client.invalidateQueries({ queryKey: notesKey }),
       client.invalidateQueries({ queryKey: leadFieldsKeys.client(session.orgSlug) }),
     ]),
   );
@@ -145,7 +170,11 @@ export function useAdminLeadSuggestions(tenantId: string, kind: JobKind, jobId: 
     queryFn: () => apiRequest<LeadSuggestions>(session, base),
     refetchInterval: untilRefused((q) => (checking(q.state.data) ? PASS_POLL_MS : false)),
   });
-  const answers = useAnswers(session, base, leadSuggestionKeys.admin(tenantId, kind, jobId), () =>
+  const notes = {
+    key: leadFieldsKeys.adminNotes(tenantId, kind, jobId),
+    path: adminNotesPath(tenantId, kind, jobId),
+  };
+  const answers = useAnswers(session, base, leadSuggestionKeys.admin(tenantId, kind, jobId), notes, () =>
     client.invalidateQueries({ queryKey: leadFieldsKeys.admin(tenantId) }),
   );
   return { query, ...answers };

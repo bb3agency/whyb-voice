@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
+import { ToastProvider } from "@/components/arc/toast";
 import { DRAFT_REQUEST } from "@/components/leadFields/LeadDetailsView";
 import { followServer, ontoLatest, toWire, type OutcomeRow } from "@/components/leadFields/CallOutcomesView";
 import type { CallOutcomes } from "@/lib/api/callOutcomes";
@@ -720,6 +721,39 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("heading", { name: "Suggested changes (2)" });
     expect(calls.filter((c) => c.method === "GET" && c.path === BASE).length).toBeGreaterThan(1);
+  });
+
+  it("says what was accepted, and Undo puts the list back as it was", async () => {
+    const NOTES_PATH = "/v1/inbound-lines/l1/notes";
+    const SAVED = { ...BHK_NOTES, fields: [{ ...BHK, enum_values: [...BHK.enum_values, "6BHK"] }], digest: "d2" };
+    let list = BHK_NOTES;
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <LeadDetailsScreen />
+      </ToastProvider>,
+      {
+        "/v1/me": OWNER,
+        "/v1/call-outcomes": callOutcomes(),
+        "/v1/lead-fields": withBhk(),
+        [NOTES_PATH]: () => list,
+        [`PUT ${NOTES_PATH}`]: () => (list = { ...BHK_NOTES, digest: "d3" }),
+        [BASE]: suggestions(),
+        [`POST ${BASE}/0123456789abcdef/accept`]: () => {
+          list = SAVED;
+          return { answered: ADD, remaining: suggestions({ suggestions: [NEW] }) };
+        },
+      },
+    );
+    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    expect(await screen.findByText("Added to BHK")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === "PUT" && c.path === NOTES_PATH);
+      // Against the list the accept left, so a later edit is never overwritten.
+      expect(JSON.parse(put?.body ?? "{}")).toEqual({ fields: BHK_NOTES.fields, expected_digest: "d2" });
+    });
+    expect(await screen.findByText("Put back")).toBeTruthy();
   });
 
   it("accepts all of them in one request", async () => {

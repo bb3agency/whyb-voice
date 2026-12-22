@@ -15,8 +15,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 
-import { ActionButton } from "@/components/arc/feedback";
-import { ProblemNotice, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM, formatISTStamp } from "@/components/ui";
+import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ProblemNotice, QUIET_ICON_BUTTON, formatISTStamp } from "@/components/ui";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { useLook } from "@/lib/look";
 import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
@@ -34,6 +34,14 @@ function title(s: LeadSuggestion): string {
   if (s.kind === "remove_choices") return `Remove from ${s.field_label}`;
   if (s.kind === "remove_fields") return s.values.length === 1 ? "Stop noting 1 detail" : `Stop noting ${s.values.length} details`;
   return `New detail: ${s.field_label}`;
+}
+
+/** What an accept did, for the toast. */
+function accepted(s: LeadSuggestion): string {
+  if (s.kind === "add_choices") return `Added to ${s.field_label}`;
+  if (s.kind === "remove_choices") return `Removed from ${s.field_label}`;
+  if (s.kind === "remove_fields") return s.values.length === 1 ? "1 detail no longer noted" : `${s.values.length} details no longer noted`;
+  return `Added ${s.field_label}`;
 }
 
 /** Struck through: the choices or details this change takes away. */
@@ -77,7 +85,24 @@ export function LeadSuggestions({
   // One filled button on a page: a screen lists one of these per campaign and line, so under the
   // look "Accept all" is bordered. Campaigns keep the old look, filled.
   const look = useLook();
-  const { query, accept, acceptAll, dismiss, check } = api;
+  const { query, accept, acceptAll, undo, dismiss, check } = api;
+  useActionFeedback(undo, { errorTitle: "It was not put back", successToast: "Put back" });
+  const accepting = useActionFeedback(accept, {
+    errorDisplay: "inline",
+    successToast: (out) => accepted(out.answered),
+    undo: () => undo.mutate(),
+  });
+  const acceptingAll = useActionFeedback(acceptAll, {
+    errorDisplay: "inline",
+    successToast: (out) => (out.accepted.length === 1 ? "1 change accepted" : `${out.accepted.length} changes accepted`),
+    undo: () => undo.mutate(),
+  });
+  useActionFeedback(dismiss, {
+    errorDisplay: "inline",
+    successToast: "Turned down",
+    successDescription: "It will not be offered again.",
+  });
+  const checkingNow = useActionFeedback(check, { errorDisplay: "inline" });
   const failed = latestFailure(accept, acceptAll);
   const data = query.data;
   if (!data) {
@@ -95,7 +120,7 @@ export function LeadSuggestions({
       </section>
     );
   }
-  const busy = acceptAll.isPending || accept.isPending || dismiss.isPending;
+  const busy = acceptAll.isPending || accept.isPending || dismiss.isPending || undo.isPending;
   const reading = data.state === "queued" || data.state === "running";
   const suggestions = data.suggestions;
   const count = suggestions.length;
@@ -110,7 +135,8 @@ export function LeadSuggestions({
           <ActionButton
             variant="text"
             className="-my-1 shrink-0"
-            status={check.isPending ? "pending" : "idle"}
+            status={checkingNow.status}
+            retryable={checkingNow.retryable}
             pendingLabel="Starting…"
             onClick={() => check.mutate()}
           >
@@ -138,7 +164,7 @@ export function LeadSuggestions({
               canWrite={canWrite}
               acceptDisabled={busy || dirty}
               dismissDisabled={busy}
-              accepting={(accept.isPending && accept.variables === s.id) || acceptAll.isPending}
+              accept={accept.variables === s.id ? accepting : null}
               onAccept={() => accept.mutate(s.id)}
               onDismiss={() => dismiss.mutate(s.id)}
             />
@@ -150,7 +176,8 @@ export function LeadSuggestions({
         <div className="mt-3">
           <ActionButton
             variant={look ? "secondary-sm" : "primary-sm"}
-            status={acceptAll.isPending ? "pending" : "idle"}
+            status={acceptingAll.status}
+            retryable={acceptingAll.retryable}
             pendingLabel="Accepting…"
             // `dirty`'s reason is printed below; a single accept or dismiss holds it too.
             disabled={dirty || accept.isPending || dismiss.isPending}
@@ -191,7 +218,7 @@ function Row({
   canWrite,
   acceptDisabled,
   dismissDisabled,
-  accepting,
+  accept,
   onAccept,
   onDismiss,
 }: {
@@ -199,7 +226,8 @@ function Row({
   canWrite: boolean;
   acceptDisabled: boolean;
   dismissDisabled: boolean;
-  accepting: boolean;
+  /** This row's own accept, while it is the last one asked for. */
+  accept: { status: FeedbackStatus; retryable: boolean } | null;
   onAccept: () => void;
   onDismiss: () => void;
 }) {
@@ -245,9 +273,16 @@ function Row({
         {canWrite && (
           // The cross itself ends on the card's edge, where the row's rule ends.
           <div className="-mr-2.5 flex shrink-0 items-center gap-0.5 touch:-mr-4">
-            <button type="button" className={SECONDARY_BUTTON_SM} disabled={acceptDisabled} onClick={onAccept}>
-              {accepting ? "Accepting…" : "Accept"}
-            </button>
+            <ActionButton
+              variant="secondary-sm"
+              status={accept?.status ?? "idle"}
+              retryable={accept?.retryable}
+              pendingLabel="Accepting…"
+              disabled={acceptDisabled && accept?.status !== "pending"}
+              onClick={onAccept}
+            >
+              Accept
+            </ActionButton>
             <button
               type="button"
               className={QUIET_ICON_BUTTON}

@@ -219,7 +219,7 @@ export function useAdminNameCoreDetails(
 }
 
 /** One client job's notes path, the operator's twin of `campaignWorkspace.jobNotesPath`. */
-function adminNotesPath(tenantId: string, kind: JobKind, jobId: string): string {
+export function adminNotesPath(tenantId: string, kind: JobKind, jobId: string): string {
   const tenant = encodeURIComponent(tenantId);
   const id = encodeURIComponent(jobId);
   return kind === "campaign"
