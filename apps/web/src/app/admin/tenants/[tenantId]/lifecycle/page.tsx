@@ -4,9 +4,9 @@ import { RowLink } from "@/components/console/checklist";
 import Link from "next/link";
 import { use } from "react";
 
-import { NoticeBox, ProblemNotice } from "@/components/ui";
+import { NoticeBox } from "@/components/ui";
 import { useActionFeedback } from "@/components/arc/feedback";
-import { StatusPill, sentenceCase } from "@/components/admin/kit";
+import { StatusPill } from "@/components/admin/kit";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { adminSession, useTenant } from "@/lib/api/admin";
@@ -18,7 +18,7 @@ import { noFill } from "@/lib/copilot/types";
 import { useAdminAccess } from "@/app/admin/access";
 import { lookup } from "@/lib/lookup";
 
-import { TENANT_STATUS_TONE } from "../statePill";
+import { TENANT_STATUS_TONE, tenantStateLabel } from "../statePill";
 import { MovePanel } from "./MovePanel";
 
 const LINK =
@@ -89,48 +89,36 @@ export default function LifecyclePage({
   return (
     <PageStack>
       <PageTop
-        status={<StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>{sentenceCase(tenant.status)}</StatusPill>}
-        summary="Suspending stops outgoing calls. Incoming calls still answered."
+        status={<StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>{tenantStateLabel(tenant.status)}</StatusPill>}
+        summary={
+          tenant.status === "churned"
+            ? undefined
+            : tenant.status === "suspended"
+              ? "Outgoing calls are stopped. Incoming calls still answered."
+              : "Suspending stops outgoing calls. Incoming calls still answered."
+        }
       />
 
       {tenant.status === "churned" ? (
         <ClosedNotice tenantId={tenantId} />
       ) : (
-        <>
-          <MovePanel
-            move={move}
-            moveStatus={moveFeedback.status}
-            currentStatus={tenant.status}
-            tenantName={tenant.name}
-            write={write}
-          />
-          <p className="text-body text-ink-muted">
+        // Keyed by the state: the reason given for one move is never carried into the next.
+        <MovePanel
+          key={tenant.status}
+          move={move}
+          moveStatus={moveFeedback.status}
+          currentStatus={tenant.status}
+          tenantName={tenant.name}
+          write={write}
+        >
+          <p className="border-t border-line pt-4 text-body text-ink-muted">
             Ending the relationship for good is on{" "}
             <Link href={`/admin/tenants/${tenantId}/closure`} className={LINK}>
               Closing the account
             </Link>
             . It tells the client, sets an erasure date, and can be undone.
           </p>
-        </>
-      )}
-
-      {move.error != null && (
-        <Panel>
-          <ProblemNotice error={move.error} />
-        </Panel>
-      )}
-      {move.data && (
-        <Panel>
-        <NoticeBox
-          tone={move.data.changed ? "ok" : "neutral"}
-        >
-          <p>
-            {move.data.changed
-              ? `Now ${move.data.status}, from the next call.`
-              : `Already ${move.data.status}. Nothing changed.`}
-          </p>
-        </NoticeBox>
-        </Panel>
+        </MovePanel>
       )}
     </PageStack>
   );

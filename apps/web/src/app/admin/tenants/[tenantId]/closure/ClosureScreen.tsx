@@ -25,8 +25,10 @@ import { Why } from "@/components/why";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
-import { useCachedTenant } from "@/lib/api/admin";
+import { adminSession, useCachedTenant } from "@/lib/api/admin";
 import { useClosure, useCloseAccount, useRestoreAccount, type Closure } from "@/lib/api/closure";
+import { useTenantErasures } from "@/lib/api/erasure";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -54,7 +56,12 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
   const tenantQuery = useCachedTenant(tenantId);
   const closure = useClosure(tenantId);
   const restore = useRestoreAccount(tenantId);
-  const restoreFeedback = useActionFeedback(restore, { errorDisplay: "inline" });
+  // The answer swaps the closed panels for the close form, so it is said in a toast.
+  const restoreFeedback = useActionFeedback(restore, {
+    errorDisplay: "inline",
+    successToast: "Active again. Erasure cancelled, and the client emailed.",
+  });
+  const erasures = useTenantErasures(adminSession(), tenantId, closure.data?.closed_at != null);
   const write = useAdminAccess("admin:tenants", "close or reopen a client account");
   // `ops:manage` is the superadmin marker the API checks IN ADDITION to `admin:tenants`
   // before it will erase; previewed so the reason is on screen before anything is typed.
@@ -133,7 +140,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
   if (closure.error)
     return (
       <Panel>
-        <ProblemNotice error={closure.error} onRetry={() => closure.refetch()} />
+        <ProblemNotice what="The closing record did not load." error={closure.error} onRetry={() => closure.refetch()} />
       </Panel>
     );
   if (!closure.data)
@@ -143,7 +150,13 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
       </Panel>
     );
 
-  const record = closure.data;
+  // The erasure's own record is read apart from the closure's and can be ahead of it. Once it
+  // says the records are gone, nothing here may still count down to it or offer a way back.
+  const finished = erasures.data?.find((row) => row.status === "completed");
+  const record: Closure =
+    closure.data.erased_at == null && finished
+      ? { ...closure.data, erased_at: finished.completed_at ?? finished.requested_at, restorable: false }
+      : closure.data;
   const name = tenantQuery.data?.name ?? "this client";
   const reopenable = record.closed_at != null && record.erased_at == null && record.restorable;
 
@@ -161,25 +174,17 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
             <ActionButton
               type="button"
               status={restoreFeedback.status}
+              pendingLabel="Reopening…"
+              successLabel="Reopened"
               disabled={!write.allowed}
               onClick={() => restore.mutate()}
             >
-              <Undo2 className="mr-1.5 h-4 w-4" aria-hidden />
+              <Undo2 className="h-4 w-4" aria-hidden />
               Reopen the account
             </ActionButton>
           ) : undefined
         }
       />
-
-      {/* Outside the closed branch on purpose: the successful reopen re-reads the closure,
-          which swaps the branch, and the confirmation must survive that swap. */}
-      {restore.data != null && restore.data.closed_at == null && record.closed_at == null && (
-        <Panel>
-          <NoticeBox tone="ok">
-            <p>Active again. Erasure cancelled, and the client emailed.</p>
-          </NoticeBox>
-        </Panel>
-      )}
 
       {record.erased_at != null ? (
         <>
@@ -265,6 +270,14 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
  * (what the client was told) and the whole days left (what makes it a decision).
  */
 function ClosedPanel({ record }: { record: Closure }) {
+  // The days left are in the chip beside the page's title; only what a count cannot say is here.
+  const undo = !record.restorable
+    ? "none. This close can no longer be undone"
+    : record.days_remaining == null
+      ? "no erasure is scheduled, so there is no deadline"
+      : record.days_remaining === 0
+        ? "due today. The next hourly sweep will file the erasure"
+        : null;
   return (
     <Panel>
     <NoticeBox
@@ -284,18 +297,12 @@ function ClosedPanel({ record }: { record: Closure }) {
           <dt className="inline font-semibold">Reason given to the client: </dt>
           <dd className="inline">{record.reason ?? "none recorded"}</dd>
         </div>
-        <div>
-          <dt className="inline font-semibold">Time left to undo: </dt>
-          <dd className="inline">
-            {!record.restorable
-              ? "none. This close can no longer be undone"
-              : record.days_remaining == null
-                ? "no erasure is scheduled, so there is no deadline"
-                : record.days_remaining === 0
-                  ? "due today. The next hourly sweep will file the erasure"
-                  : `${record.days_remaining} day${record.days_remaining === 1 ? "" : "s"}`}
-          </dd>
-        </div>
+        {undo && (
+          <div>
+            <dt className="inline font-semibold">Time left to undo: </dt>
+            <dd className="inline">{undo}</dd>
+          </div>
+        )}
       </dl>
       <p className="mt-2 text-meta">
         Numbers are unhooked from the agents. The numbers are not released: only release or port
@@ -325,12 +332,18 @@ function CloseForm({
   forfeitedInr: string;
 }) {
   const close = useCloseAccount(tenantId);
-  const closeFeedback = useActionFeedback(close, { errorDisplay: "inline" });
+  // The form leaves with the answer, so the answer is said in a toast.
+  const closeFeedback = useActionFeedback(close, {
+    errorDisplay: "inline",
+    successToast: `${tenantName} is closed. The client is emailed.`,
+  });
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
   const reasonMissing = reason.trim().length < 3;
   const wordMissing = !confirmationMatches(typed, "CLOSE");
   const blocked = reasonMissing || wordMissing;
+  const touched = reason !== "" || typed !== "";
+  useUnsavedGuard(touched && close.data == null);
 
   return (
     <Section panel headingLevel={3} title={`Close ${tenantName}`}>
@@ -384,7 +397,7 @@ function CloseForm({
               setReason(event.target.value);
               resetIfSettled(close);
             }}
-            className={FIELD}
+            className={`${FIELD} block`}
           />
           <span id="closure-reason-hint" className={FIELD_HINT}>
             Required. The client&apos;s email quotes it, so write it for them.
@@ -402,6 +415,7 @@ function CloseForm({
           disabled={!write.allowed}
         />
 
+        {close.error != null && <ProblemNotice error={close.error} />}
         <div className="flex flex-wrap items-center gap-3">
           <ActionButton
             type="submit"
@@ -414,21 +428,15 @@ function CloseForm({
           >
             Close this account
           </ActionButton>
-          {blocked && (
-            <span className="text-meta text-warn">
+          {blocked && write.allowed && (
+            <span className={`text-meta ${touched ? "text-warn" : "text-ink-muted"}`}>
               {reasonMissing
-                ? "A reason is required — the client is sent it."
+                ? "A reason is required: the client is sent it."
                 : "Type CLOSE above to confirm before this can be applied."}
             </span>
           )}
         </div>
       </form>
-
-      {close.error != null && (
-        <div className="mt-4">
-          <ProblemNotice error={close.error} />
-        </div>
-      )}
     </Section>
   );
 }

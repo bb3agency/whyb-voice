@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/components/admin/kit";
 import type { NoticeTone } from "@/components/ui";
 
 /** An agent's lifecycle status in the operator's palette: live is the healthy case. */
@@ -17,3 +18,8 @@ export const TENANT_STATUS_TONE: Record<string, NoticeTone> = {
   suspended: "warn",
   churned: "stop",
 };
+
+/** The state in words. `churned` is said as "Closed", the word every screen about closing uses. */
+export function tenantStateLabel(status: string): string {
+  return status === "churned" ? "Closed" : sentenceCase(status);
+}

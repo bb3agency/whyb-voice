@@ -1,9 +1,10 @@
 "use client";
 
 import { Section } from "@/components/console/section";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
-import { FIELD, FIELD_HINT, FIELD_LABEL, RestrictionNote } from "@/components/ui";
+import { SavedNote } from "@/components/admin/kit";
+import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, RestrictionNote } from "@/components/ui";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
@@ -11,7 +12,14 @@ import {
   type LifecycleStatus,
   type useSetTenantStatus,
 } from "@/lib/api/commercials";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+
+/** What a move did, said under the button. */
+const MOVED: Record<LifecycleStatus, string> = {
+  suspended: "Suspended. Outgoing calls stop from the next call.",
+  active: "Active. Outgoing calls may start from the next call.",
+};
 
 const CHOICES = Object.keys(LIFECYCLE_COPY) as LifecycleStatus[];
 
@@ -34,6 +42,7 @@ export function MovePanel({
   currentStatus,
   tenantName,
   write,
+  children,
 }: {
   move: ReturnType<typeof useSetTenantStatus>;
   /** The move's state from `useActionFeedback`, held by the page with the mutation. */
@@ -41,6 +50,8 @@ export function MovePanel({
   currentStatus: string;
   tenantName: string;
   write: ReturnType<typeof useAdminAccess>;
+  /** What stands under the form, in the same panel. */
+  children?: ReactNode;
 }) {
   const fixed: LifecycleStatus | null =
     currentStatus === "active" ? "suspended" : currentStatus === "suspended" ? "active" : null;
@@ -50,17 +61,20 @@ export function MovePanel({
   const copy = LIFECYCLE_COPY[status];
   // The API refuses a reasonless suspension with a 422; this previews it.
   const blocked = copy.needsReason && reason.trim().length < 3;
+  useUnsavedGuard(reason !== "");
 
   return (
     <Section panel headingLevel={3} title={fixed ? `${copy.action} ${tenantName}` : `Move ${tenantName}`}>
       <form
-        className="max-w-xl space-y-4"
+        className="max-w-prose space-y-4"
         // Our own refusals are written beside each control; `noValidate` keeps a rule added
         // later from being answered in the browser's language instead.
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          move.mutate({ status, reason: reason.trim() === "" ? null : reason.trim() });
+          // A reason typed for a suspension is not the reason for the opposite move.
+          const why = copy.needsReason ? reason.trim() : "";
+          move.mutate({ status, reason: why === "" ? null : why }, { onSuccess: () => setReason("") });
         }}
       >
         <RestrictionNote reason={write.reason} />
@@ -107,7 +121,7 @@ export function MovePanel({
                 setReason(event.target.value);
                 resetIfSettled(move);
               }}
-              className={FIELD}
+              className={`${FIELD} block`}
             />
             <span className={FIELD_HINT}>
               Required. Others will ask why it was stopped.
@@ -115,6 +129,7 @@ export function MovePanel({
           </div>
         )}
 
+        {move.error != null && <ProblemNotice error={move.error} />}
         <div className="flex flex-wrap items-center gap-3">
           {/* The label stays mounted while pending so the button's accessible name never
               flickers to "Applying…" mid-request. */}
@@ -122,16 +137,25 @@ export function MovePanel({
             type="submit"
             // Amber and bordered, not red: it stops a business calling and can be undone.
             variant={status === "suspended" ? "secondary" : "primary"}
-            status={moveStatus}
+            // After a move this is the button for the opposite one, so the tick stands in the line below.
+            status={moveStatus === "success" ? "idle" : moveStatus}
             disabled={blocked || !write.allowed}
-            className={`max-sm:w-full max-sm:justify-center ${status === "suspended" ? "border-warn-line! text-warn!" : ""}`}
+            className={`max-sm:w-full max-sm:justify-center ${status === "suspended" ? "[&:not(:disabled)]:border-warn-line! [&:not(:disabled)]:text-warn!" : ""}`}
           >
             {copy.action}
           </ActionButton>
-          {blocked && (
-            <span className="text-meta text-warn">A reason is required before this can be applied.</span>
+          {blocked && write.allowed && (
+            <span className="text-meta text-ink-muted">A reason is required before this can be applied.</span>
           )}
         </div>
+        {move.data && (
+          <SavedNote>
+            {move.data.changed
+              ? MOVED[move.data.status as LifecycleStatus]
+              : `Already ${move.data.status}. Nothing changed.`}
+          </SavedNote>
+        )}
+        {children}
       </form>
     </Section>
   );

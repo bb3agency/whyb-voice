@@ -13,6 +13,7 @@ import {
   ProblemNotice,
   RestrictionNote,
   Skeleton,
+  formatCount,
   formatIST,
 } from "@/components/ui";
 import { WriteFailure } from "@/app/admin/writeFailure";
@@ -20,7 +21,13 @@ import type { useAdminAccess } from "@/app/admin/access";
 import { adminSession } from "@/lib/api/admin";
 import { erasureConfirmation, useEraseTenant, useTenantErasures } from "@/lib/api/erasure";
 import { engineDeletionCopy } from "@/lib/engineDeletion";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+
+/** A count on the certificate; null is a certificate from before we counted this. */
+function counted(value: number | null | undefined): string {
+  return value == null ? "not recorded" : formatCount(value);
+}
 
 /**
  * The offboarding trigger (SURFACES §1, the last step of FLOWS §9), and the certificate it
@@ -47,11 +54,16 @@ export function ErasurePanel({
   const filed = useTenantErasures(session, tenantId);
   const erase = useEraseTenant(session, tenantId);
   // `WriteFailure` below owns the refusal (it handles the step-up and re-sign-in answers).
-  const eraseFeedback = useActionFeedback(erase, { errorDisplay: "inline" });
+  // The form leaves with the answer, so the answer is said in a toast.
+  const eraseFeedback = useActionFeedback(erase, {
+    errorDisplay: "inline",
+    successToast: "Erasure started. This page shows the result when it is done.",
+  });
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
   const confirmation = erasureConfirmation(tenantId);
   const blocked = reason.trim().length < 3 || typed.trim() !== confirmation;
+  useUnsavedGuard((reason !== "" || typed !== "") && erase.data == null);
 
   // §52 at its most expensive: `filed.data` is undefined while loading AND after a failure,
   // and reading that as "none filed" would offer an irreversible erasure that may already be
@@ -66,7 +78,7 @@ export function ErasurePanel({
   if (filed.error) {
     return (
       <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
-        <ProblemNotice error={filed.error} onRetry={() => void filed.refetch()} />
+        <ProblemNotice what="The erasure record did not load." error={filed.error} onRetry={() => void filed.refetch()} />
         <p className="mt-3 text-body text-ink-muted">
           Erase is hidden until this loads.{" "}
           <Why inline>
@@ -91,30 +103,27 @@ export function ErasurePanel({
         <p className="mt-2 text-meta text-ink-muted">Reason: {existing.reason}</p>
         {existing.proof && (
           <ul className="mt-3 space-y-1 text-meta text-ink-muted">
-            <li>Calls stripped: {existing.proof.scope.calls_erased ?? "not recorded"}</li>
-            <li>Leads anonymised: {existing.proof.scope.leads_erased ?? "not recorded"}</li>
+            <li>Calls erased: {counted(existing.proof.scope.calls_erased)}</li>
+            <li>Leads erased: {counted(existing.proof.scope.leads_erased)}</li>
             <li>
-              Recordings destroyed: {existing.proof.scope.recordings_destroyed ?? "not recorded"}
+              Recordings erased: {counted(existing.proof.scope.recordings_destroyed)}
               {/* An ISO instant, so IST like every other: a browser-zone date can move a
                   retention deadline by a day. */}
               {existing.proof.recording_hold_until
-                ? ` — the rest are destroyed by ${formatIST(existing.proof.recording_hold_until, { year: true })}`
+                ? `. The rest are erased by ${formatIST(existing.proof.recording_hold_until, { year: true })}`
                 : ""}
             </li>
             <li>Voice platform copies: {engineDeletionCopy(existing.proof.engine_deletion)}</li>
           </ul>
         )}
         {existing.limitations.length > 0 && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-meta font-semibold text-ink touch:min-h-11">
-              What this erasure did not remove ({existing.limitations.length})
-            </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-meta text-ink-muted">
+          <Why label={`What this erasure did not remove (${existing.limitations.length})`} className="mt-2">
+            <ul className="list-disc space-y-1 pl-5">
               {existing.limitations.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          </details>
+          </Why>
         )}
       </Section>
     );
@@ -160,7 +169,7 @@ export function ErasurePanel({
               setReason(event.target.value);
               resetIfSettled(erase);
             }}
-            className={FIELD}
+            className={`${FIELD} block`}
           />
           <span id="erase-reason-hint" className={FIELD_HINT}>Required.</span>
         </div>
@@ -169,19 +178,23 @@ export function ErasurePanel({
           <label htmlFor="erase-confirm" className={FIELD_LABEL}>
             Type the confirmation
           </label>
-          <input
+          {/* Two rows, so the whole of a long text can be checked on a phone. */}
+          <textarea
             id="erase-confirm"
+            rows={2}
             required
             aria-describedby="erase-confirm-hint"
             value={typed}
             disabled={!access.allowed}
             autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
             spellCheck={false}
             onChange={(event) => {
-              setTyped(event.target.value);
+              setTyped(event.target.value.replace(/\n/g, ""));
               resetIfSettled(erase);
             }}
-            className={`${FIELD} font-mono`}
+            className={`${FIELD} block resize-none break-all font-mono`}
           />
           <span id="erase-confirm-hint" className={FIELD_HINT}>
             <code className="break-all">{confirmation}</code> — the same string the API demands
@@ -189,25 +202,25 @@ export function ErasurePanel({
           </span>
         </div>
 
+        {erase.error != null && (
+          <WriteFailure error={erase.error} actionLabel="Erase this client’s data" />
+        )}
         {/* The danger fill is reserved for exactly this, the most irreversible control in
             the product (ux-audit F-2). */}
-        <ActionButton
-          type="submit"
-          variant="danger"
-          status={eraseFeedback.status}
-          pendingLabel="Erasing…"
-          successLabel="Started"
-          disabled={blocked || !access.allowed}
-          className="max-sm:w-full"
-        >
-          Erase this client&apos;s data
-        </ActionButton>
-      </form>
-      {erase.error != null && (
-        <div className="mt-4">
-          <WriteFailure error={erase.error} actionLabel="Erase this client’s data" />
+        <div>
+          <ActionButton
+            type="submit"
+            variant="danger"
+            status={eraseFeedback.status}
+            pendingLabel="Erasing…"
+            successLabel="Started"
+            disabled={blocked || !access.allowed}
+            className="max-sm:w-full"
+          >
+            Erase this client&apos;s data
+          </ActionButton>
         </div>
-      )}
+      </form>
     </Section>
   );
 }

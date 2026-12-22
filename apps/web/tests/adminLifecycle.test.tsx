@@ -185,6 +185,30 @@ describe("the account state screen", () => {
     ).toBe("active");
   });
 
+  it("never sends a suspension's reason as the reason for reactivating", async () => {
+    let status: TenantSummary["status"] = "active";
+    const { calls } = await render({
+      [TENANT_PATH]: () => tenant(status),
+      [`POST ${STATUS_PATH}`]: () => {
+        status = status === "active" ? "suspended" : "active";
+        return { tenant_id: TENANT, status, changed: true };
+      },
+    });
+    fireEvent.change(await screen.findByLabelText("Why"), { target: { value: "non-payment" } });
+    fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
+
+    const back = await screen.findByRole("button", { name: /Reactivate/ });
+    expect(screen.getByText("Suspended. Outgoing calls stop from the next call.")).toBeTruthy();
+    // The tick belongs to the move just made, not to the button for the opposite one.
+    expect(back.getAttribute("data-status")).toBe("idle");
+    fireEvent.click(back);
+    await waitFor(() => expect(calls.filter((call) => call.method === "POST")).toHaveLength(2));
+    expect(JSON.parse(calls.filter((call) => call.method === "POST")[1]?.body ?? "{}")).toEqual({
+      status: "active",
+    });
+    expect(((await screen.findByLabelText("Why")) as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("offers no state control on a closed account, and points at the one that reopens it", async () => {
     const { container } = await render({
       [TENANT_PATH]: tenant("churned"),

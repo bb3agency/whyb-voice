@@ -63,11 +63,14 @@ export function erasureConfirmation(tenantId: string): string {
 export function useTenantErasures(
   session: Session,
   tenantId: string,
+  /** False while there can be none to read: an account that was never closed. */
+  enabled = true,
 ): UseQueryResult<TenantErasure[]> {
   const client = useQueryClient();
   const read = useQuery<TenantErasure[]>({
     queryKey: ["admin", "tenant-erasure", tenantId],
     queryFn: () => apiRequest<TenantErasure[]>(session, erasurePath(tenantId)),
+    enabled,
     // An erasure runs in the background; read again until none is pending.
     refetchInterval: untilRefused((query) =>
       query.state.data?.some((erasure) => erasure.status === "pending") ? ERASURE_POLL_MS : false),
