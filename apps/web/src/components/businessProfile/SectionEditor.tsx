@@ -1,7 +1,7 @@
 "use client";
 
 import { FieldMessage } from "@/components/formValidation";
-import { FIELD } from "@/components/ui";
+import { FIELD, FIELD_HINT } from "@/components/ui";
 import type { LanguageChoice } from "@/lib/api/agentLanguages";
 import {
   blankBranch,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/api/businessProfile";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
 
-import { Field, RowList } from "./fields";
+import { Field, LineField, PhoneField, RowList, TICK_BOX } from "./fields";
 import { HoursEditor, hoursProblems } from "./HoursEditor";
 
 /**
@@ -56,24 +56,9 @@ export function SectionEditor({
 }) {
   const eg = wording.examples;
   const example = (value: string | null | undefined) => value ?? undefined;
-  const input = (path: string, label: string, value: string, set: (v: string) => void, extra?: {
-    placeholder?: string;
-    hint?: string;
-    inputMode?: "decimal" | "tel";
-    mono?: boolean;
-  }) => (
-    <Field id={profileFieldId(path)} label={label} hint={extra?.hint} error={errorAt(path)}>
-      {(props) => (
-        <input
-          {...props}
-          value={value}
-          disabled={disabled}
-          inputMode={extra?.inputMode}
-          placeholder={extra?.placeholder}
-          onChange={(e) => set(e.target.value)}
-          className={`${FIELD}${extra?.mono ? " font-mono" : ""}`}
-        />
-      )}
+  const line = (path: string, label: string, value: string, set: (v: string) => void, placeholder?: string) => (
+    <Field id={profileFieldId(path)} label={label} error={errorAt(path)}>
+      {(props) => <LineField {...props} value={value} disabled={disabled} placeholder={placeholder} onValue={set} />}
     </Field>
   );
 
@@ -93,6 +78,7 @@ export function SectionEditor({
       return (
         <RowList
           noun="branch"
+          columns={1}
           rows={draft.branches}
           blank={blankBranch}
           addLabel="Add a branch"
@@ -102,12 +88,8 @@ export function SectionEditor({
         >
           {(row, i, patch) => (
             <>
-              {input(`branches.${i}.label`, "Name", row.label, (label) => patch({ label }), {
-                placeholder: example(eg.branch_label),
-              })}
-              {input(`branches.${i}.address`, "Address", row.address, (address) => patch({ address }), {
-                placeholder: "Road, area, city, PIN",
-              })}
+              {line(`branches.${i}.label`, "Name", row.label, (label) => patch({ label }), example(eg.branch_label))}
+              {line(`branches.${i}.address`, "Address", row.address, (address) => patch({ address }), "Road, area, city, PIN")}
             </>
           )}
         </RowList>
@@ -116,41 +98,54 @@ export function SectionEditor({
       // A business that quotes no price gets no price column; a price already on file
       // keeps it, so nothing stored is hidden.
       const priced = showsPrice(wording, draft.services);
+      const priceHint = profileFieldId("services.price-hint");
       return (
-        <RowList
-          noun={wording.offer_label}
-          rows={draft.services}
-          blank={blankService}
-          addLabel={`Add ${inSentence(wording.offer_label)}`}
-          empty="Nothing listed yet."
-          columns={priced ? 3 : 2}
-          disabled={disabled}
-          onChange={(services) => onChange({ ...draft, services })}
-        >
-          {(row, i, patch) => (
-            <>
-              {input(`services.${i}.name`, wording.offer_label, row.name, (name) => patch({ name }), {
-                placeholder: example(eg.offer_name),
-              })}
-              {priced &&
-                input(
-                  `services.${i}.price_inr`,
-                  `${wording.price_label ?? "Price"} (₹)`,
-                  row.price_inr,
-                  (price_inr) => patch({ price_inr }),
-                  {
-                    placeholder: example(eg.offer_price),
-                    hint: "Digits only. Leave blank if you do not say it on the phone.",
-                    inputMode: "decimal",
-                    mono: true,
-                  },
-                )}
-              {input(`services.${i}.notes`, "Note", row.notes, (notes) => patch({ notes }), {
-                placeholder: example(eg.offer_note),
-              })}
-            </>
-          )}
-        </RowList>
+        <div className="space-y-3">
+          {priced && draft.services.length > 0 ? (
+            <p id={priceHint} className={FIELD_HINT}>
+              Prices in digits. Leave blank any you do not say on calls.
+            </p>
+          ) : null}
+          <RowList
+            noun={wording.offer_label}
+            rows={draft.services}
+            blank={blankService}
+            addLabel={`Add ${inSentence(wording.offer_label)}`}
+            empty="Nothing listed yet."
+            columns={1}
+            disabled={disabled}
+            onChange={(services) => onChange({ ...draft, services })}
+          >
+            {(row, i, patch) => (
+              <>
+                {line(`services.${i}.name`, wording.offer_label, row.name, (name) => patch({ name }), example(eg.offer_name))}
+                <div className={priced ? "grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]" : undefined}>
+                  {priced && (
+                    <Field
+                      id={profileFieldId(`services.${i}.price_inr`)}
+                      label={`${wording.price_label ?? "Price"} (₹)`}
+                      error={errorAt(`services.${i}.price_inr`)}
+                    >
+                      {(props) => (
+                        <input
+                          {...props}
+                          aria-describedby={[priceHint, props["aria-describedby"]].filter(Boolean).join(" ")}
+                          value={row.price_inr}
+                          disabled={disabled}
+                          inputMode="decimal"
+                          placeholder={example(eg.offer_price)}
+                          onChange={(e) => patch({ price_inr: e.target.value })}
+                          className={`${FIELD} tabular-nums`}
+                        />
+                      )}
+                    </Field>
+                  )}
+                  {line(`services.${i}.notes`, "Note", row.notes, (notes) => patch({ notes }), example(eg.offer_note))}
+                </div>
+              </>
+            )}
+          </RowList>
+        </div>
       );
     }
     case "faqs":
@@ -167,10 +162,8 @@ export function SectionEditor({
         >
           {(row, i, patch) => (
             <>
-              {input(`faqs.${i}.question`, "Question", row.question, (question) => patch({ question }), {
-                placeholder: example(eg.faq_question),
-              })}
-              {input(`faqs.${i}.answer`, "Answer", row.answer, (answer) => patch({ answer }))}
+              {line(`faqs.${i}.question`, "Question", row.question, (question) => patch({ question }), example(eg.faq_question))}
+              {line(`faqs.${i}.answer`, "Answer", row.answer, (answer) => patch({ answer }))}
             </>
           )}
         </RowList>
@@ -189,15 +182,15 @@ export function SectionEditor({
         >
           {(row, i, patch) => (
             <>
-              {input(`staff.${i}.name`, "Name", row.name, (name) => patch({ name }), {
-                placeholder: example(eg.staff_name),
-              })}
-              {input(`staff.${i}.pronunciation`, "Said as", row.pronunciation, (pronunciation) => patch({ pronunciation }), {
-                placeholder: example(eg.staff_spoken),
-              })}
-              {input(`staff.${i}.role`, "Role", row.role, (role) => patch({ role }), {
-                placeholder: example(eg.staff_role),
-              })}
+              {line(`staff.${i}.name`, "Name", row.name, (name) => patch({ name }), example(eg.staff_name))}
+              {line(
+                `staff.${i}.pronunciation`,
+                "Said as",
+                row.pronunciation,
+                (pronunciation) => patch({ pronunciation }),
+                example(eg.staff_spoken),
+              )}
+              {line(`staff.${i}.role`, "Role", row.role, (role) => patch({ role }), example(eg.staff_role))}
             </>
           )}
         </RowList>
@@ -240,17 +233,23 @@ export function SectionEditor({
         >
           {(row, i, patch) => (
             <>
-              {input(`contacts.${i}.label`, "Name", row.name, (name) => patch({ name }), {
-                placeholder: example(eg.contact_name),
-              })}
-              {input(`contacts.${i}.phone_e164`, "Mobile", row.phone_e164, (phone_e164) => patch({ phone_e164 }), {
-                placeholder: "+919876543210",
-                inputMode: "tel",
-                mono: true,
-              })}
-              {input(`contacts.${i}.note`, "When to call", row.hours, (hours) => patch({ hours }), {
-                placeholder: "Weekdays, 9 to 6",
-              })}
+              {line(`contacts.${i}.label`, "Name", row.name, (name) => patch({ name }), example(eg.contact_name))}
+              <Field
+                id={profileFieldId(`contacts.${i}.phone_e164`)}
+                label="Mobile"
+                error={errorAt(`contacts.${i}.phone_e164`)}
+              >
+                {(props) => (
+                  <PhoneField
+                    {...props}
+                    value={row.phone_e164}
+                    disabled={disabled}
+                    placeholder="+91 98765 43210"
+                    onValue={(phone_e164) => patch({ phone_e164 })}
+                  />
+                )}
+              </Field>
+              {line(`contacts.${i}.note`, "When to call", row.hours, (hours) => patch({ hours }), "Weekdays, 9 to 6")}
             </>
           )}
         </RowList>
@@ -266,6 +265,7 @@ export function SectionEditor({
                 <input
                   id={profileFieldId(`languages.${option.value}`)}
                   type="checkbox"
+                  className={TICK_BOX}
                   checked={checked}
                   disabled={disabled}
                   onChange={(e) =>

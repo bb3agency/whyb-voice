@@ -13,7 +13,7 @@ import {
 } from "@/lib/api/businessProfile";
 
 import { NEUTRAL_WORDING } from "./businessProfileFixture";
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 
 /**
  * The client's business profile (D-695): the setup wizard, the Business profile screen
@@ -291,7 +291,7 @@ describe("the business profile screen", () => {
     // Before the save answers, the owner is already typing in another section.
     const other = textboxesOf(5)[0] as HTMLInputElement | HTMLTextAreaElement;
     fireEvent.change(other, { target: { value: "Walk-ins before noon only" } });
-    await screen.findByText("Your agents use this now.");
+    await screen.findByText("Saved. Your agents use this now.");
     expect((textboxesOf(5)[0] as HTMLInputElement).value).toBe("Walk-ins before noon only");
   });
 
@@ -347,5 +347,74 @@ describe("the setup checklist on Business profile (founder, 22 Oct 2026)", () =>
       "/v1/business-profile": off,
     });
     expect(await screen.findByText("Your setup")).toBeTruthy();
+  });
+});
+
+describe("the setup steps say where they stand", () => {
+  const steps = (state: (id: string) => "done" | "skipped" | "todo") =>
+    STEPS.map((id) => ({ id, state: state(id) }));
+
+  it("counts only answered steps, and names the skipped ones apart", async () => {
+    await renderClientPage(<SetupWizard />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({
+        setup: { ...profile().setup, steps: steps((id) => (id === "hours" ? "done" : id === "staff" ? "skipped" : "todo")) },
+      }),
+    });
+    expect(await screen.findByText("1 of 8 answered")).toBeTruthy();
+    expect(screen.getByText("1 skipped")).toBeTruthy();
+  });
+
+  it("never ticks a skipped step on the last page, and puts focus on its heading", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=languages");
+    const skipped = profile({
+      setup: { ...profile().setup, steps: steps((id) => (id === "hours" ? "done" : "skipped")) },
+      blockers: [{ code: "branch_missing", step: "branches", message: "Add your address." }],
+    });
+    await renderClientPage(<SetupWizard />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": skipped,
+      "/v1/business-profile/setup": skipped,
+    });
+    await screen.findByRole("heading", { name: /languages/i });
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    const heading = await screen.findByRole("heading", { name: "Almost there" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(screen.getByText("1 of 8 done")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Setup steps" })).toBeNull();
+  });
+
+  it("clears a refused save when Skip is pressed, so one refusal is said at a time", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=hours");
+    const refusal = (detail: string) => problem(409, { detail });
+    await renderClientPage(<SetupWizard />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile(),
+      "PATCH /v1/business-profile": refusal("The save was refused."),
+      "/v1/business-profile/setup": refusal("The skip was refused."),
+    });
+    await screen.findByRole("heading", { name: "When are you open?" });
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    await screen.findByText("The save was refused.");
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    await screen.findByText("The skip was refused.");
+    expect(screen.queryByText("The save was refused.")).toBeNull();
+  });
+
+  it("shows a long address whole, still as one line of text", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=branches");
+    const { calls } = await renderClientPage(<SetupWizard />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile(),
+      "PATCH /v1/business-profile": profile(),
+    });
+    const address = await screen.findByLabelText("Address");
+    expect(address.tagName).toBe("TEXTAREA");
+    fireEvent.change(address, { target: { value: "1-8-303, Sindhi Colony,\nSecunderabad" } });
+    fireEvent.keyDown(address, { key: "Enter" });
+    await waitFor(() => {
+      const patch = calls.find((call) => call.method === "PATCH");
+      expect(JSON.parse(patch?.body ?? "{}").branches[0].address).toBe("1-8-303, Sindhi Colony, Secunderabad");
+    });
   });
 });

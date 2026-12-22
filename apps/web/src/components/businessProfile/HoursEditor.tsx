@@ -1,7 +1,9 @@
 "use client";
 
-import { FIELD } from "@/components/ui";
+import { TEXT_ACTION } from "@/components/console/section";
+import { FIELD, FIELD_LABEL } from "@/components/ui";
 import {
+  DAYS,
   DAY_LABELS,
   profileFieldId,
   type DayDraft,
@@ -9,7 +11,12 @@ import {
   type Weekday,
 } from "@/lib/api/businessProfile";
 
-import { Field } from "./fields";
+import { Field, TICK_BOX } from "./fields";
+
+/** From `sm` the two times are headed once above the week; on a phone each day names its own. */
+const WEEK_COLUMNS = "sm:grid-cols-[9rem_1fr_1fr_5rem]";
+const DAY_LABEL = `${FIELD_LABEL} sm:sr-only`;
+const WEEKDAYS: readonly Weekday[] = ["tue", "wed", "thu", "fri"];
 
 /**
  * The week as a fixed grid. A day left blank is NOT ANSWERED; ticking Closed is an answer.
@@ -32,31 +39,35 @@ export function HoursEditor({
       business_hours: draft.business_hours.map((row) => (row.day === day ? { ...row, ...change } : row)),
     });
 
-  const copyMonday = () => {
+  const copyMonday = (to: readonly Weekday[]) => {
     const monday = draft.business_hours.find((row) => row.day === "mon");
     if (!monday) return;
     onChange({
       ...draft,
       business_hours: draft.business_hours.map((row) =>
-        row.day === "sat" || row.day === "sun" || row.day === "mon"
-          ? row
-          : { ...row, opens: monday.opens, closes: monday.closes, closed: monday.closed },
+        to.includes(row.day)
+          ? { ...row, opens: monday.opens, closes: monday.closes, closed: monday.closed }
+          : row,
       ),
     });
   };
 
   return (
     <div className="space-y-2">
+      <div aria-hidden className={`hidden gap-2 sm:grid ${WEEK_COLUMNS} ${FIELD_LABEL}`}>
+        <span className="col-start-2">Opens</span>
+        <span>Closes</span>
+      </div>
       <ul className="divide-y divide-line">
         {draft.business_hours.map((row) => {
           const answered = row.closed || (row.opens !== "" && row.closes !== "");
           return (
-            <li key={row.day} className="grid grid-cols-2 items-end gap-2 py-2.5 sm:grid-cols-[9rem_1fr_1fr_auto]">
-              <p className="col-span-2 flex items-center gap-2 text-body font-medium text-ink sm:col-span-1 sm:pb-2">
+            <li key={row.day} className={`grid grid-cols-2 items-end gap-2 py-2.5 sm:items-center ${WEEK_COLUMNS}`}>
+              <p className="col-span-2 flex items-center gap-2 text-body font-semibold text-ink sm:col-span-1">
                 {DAY_LABELS[row.day]}
                 {!answered && <span className="whitespace-nowrap text-meta font-normal text-ink-faint">Not set</span>}
               </p>
-              <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label="Opens" error={errorAt(row.day)}>
+              <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label="Opens" labelClassName={DAY_LABEL} error={errorAt(row.day)}>
                 {(props) => (
                   <input
                     {...props}
@@ -68,7 +79,7 @@ export function HoursEditor({
                   />
                 )}
               </Field>
-              <Field id={profileFieldId(`business_hours.${row.day}.closes`)} label="Closes">
+              <Field id={profileFieldId(`business_hours.${row.day}.closes`)} label="Closes" labelClassName={DAY_LABEL}>
                 {(props) => (
                   <input
                     {...props}
@@ -80,10 +91,11 @@ export function HoursEditor({
                   />
                 )}
               </Field>
-              <label className="col-span-2 flex items-center gap-2 text-body text-ink-muted sm:col-span-1 sm:pb-2 touch:min-h-11">
+              <label className="col-span-2 flex items-center gap-2 text-body text-ink-muted sm:col-span-1 touch:min-h-11">
                 <input
                   id={profileFieldId(`business_hours.${row.day}.closed`)}
                   type="checkbox"
+                  className={TICK_BOX}
                   checked={row.closed}
                   disabled={disabled}
                   onChange={(e) => setDay(row.day, { closed: e.target.checked })}
@@ -94,14 +106,14 @@ export function HoursEditor({
           );
         })}
       </ul>
-      <button
-        type="button"
-        onClick={copyMonday}
-        disabled={disabled}
-        className="press rounded-sm text-meta font-medium text-brand-strong hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-      >
-        Copy Monday to Tuesday–Friday
-      </button>
+      <div className="flex flex-wrap gap-x-5">
+        <button type="button" onClick={() => copyMonday(WEEKDAYS)} disabled={disabled} className={TEXT_ACTION}>
+          Copy Monday to Tuesday–Friday
+        </button>
+        <button type="button" onClick={() => copyMonday(DAYS)} disabled={disabled} className={TEXT_ACTION}>
+          Copy Monday to every day
+        </button>
+      </div>
     </div>
   );
 }

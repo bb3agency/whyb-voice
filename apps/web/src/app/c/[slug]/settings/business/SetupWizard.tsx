@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SkipForward } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PageColumns, Panel } from "@/components/console/panel";
+import { SavedTick } from "@/components/console/savedTick";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
@@ -99,7 +100,7 @@ export function SetupWizard() {
         {profile.isPending ? (
           <Skeleton rows={6} />
         ) : (
-          <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+          <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} />
         )}
       </Panel>
     );
@@ -108,7 +109,7 @@ export function SetupWizard() {
     <>
       {profile.isError && (
         <Panel>
-          <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+          <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} />
         </Panel>
       )}
       <Wizard profile={profile.data} canWrite={write.allowed} reason={write.reason} href={href} />
@@ -139,7 +140,6 @@ function Wizard({
   // `setup` also records the wizard being opened; only a skip belongs on the Skip button.
   const skipStatus = setup.variables?.action === "skip" ? setupFeedback.status : "idle";
   const reduced = useReducedMotion();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
   // A refetch never overwrites what the client is typing, but a step nobody has touched
@@ -169,22 +169,15 @@ function Wizard({
     setup.mutate({ action: "start" });
   }, [canWrite, profile.setup.started, setup]);
 
-  useEffect(() => {
-    if (!moved.current) return;
-    moved.current = false;
-    headingRef.current?.focus();
-  }, [index]);
-
   const states = stepStates(profile);
-  /* The steps that stop an agent taking calls until answered: the server's list, which
-     names people who take calls only when an agent answers calls or hands them over. */
-  const needed = new Set<StepId>(profile.required_steps);
-  const blocking = new Set<StepId>(profile.blockers.map((blocker) => blocker.step));
-  const done = profile.setup.steps.filter((step) => step.state !== "todo").length;
+  const needed = neededSteps(profile);
+  const answered = profile.setup.steps.filter((step) => step.state === "done").length;
+  const skipped = profile.setup.steps.filter((step) => step.state === "skipped").length;
   const go = (to: number) => {
     moved.current = true;
     setDirection(to > index ? 1 : -1);
     save.reset();
+    setup.reset();
     setIndex(to);
     const step = steps[to];
     router.replace(setupHref(href, step?.id), { scroll: false });
@@ -200,6 +193,8 @@ function Wizard({
 
   const saveAndNext = () => {
     if (!step || problem || busy) return;
+    // One refusal at a time: the one for the button just pressed.
+    setup.reset();
     save.mutate(toPatch(draft, step.id), {
       onSuccess: (saved) => {
         setDraft((current) => takeSavedStep(current, draftFromProfile(saved), step.id));
@@ -209,9 +204,21 @@ function Wizard({
   };
   const skip = () => {
     if (!step || busy) return;
-    if (!canWrite) return go(index + 1);
+    save.reset();
     setup.mutate({ action: "skip", step: step.id }, { onSuccess: () => go(index + 1) });
   };
+
+  if (!step)
+    return (
+      <Panel>
+        <SetupDone
+          profile={profile}
+          href={href}
+          heading={(words) => <StepHeading moved={moved}>{words}</StepHeading>}
+          onOpen={(id: StepId) => go(steps.findIndex((s) => s.id === id))}
+        />
+      </Panel>
+    );
 
   return (
     <PageColumns
@@ -220,15 +227,18 @@ function Wizard({
         // One column is a phone or a narrow window: the line over the question says where it stands.
         <nav aria-label="Setup steps" className="hidden @4xl:block">
           <Panel className="space-y-4">
-            <ProgressBar value={done} max={steps.length} label={`${done} of ${steps.length} done`} />
+            <div className="space-y-1.5">
+              <ProgressBar value={answered} max={steps.length} label={`${answered} of ${steps.length} answered`} />
+              {skipped > 0 ? <p className="text-meta tabular-nums text-ink-muted">{skipped} skipped</p> : null}
+            </div>
             <StepList
               items={steps.map((item) => ({
                 id: item.id,
                 label: item.short,
                 state: states[item.id],
-                needed: blocking.has(item.id),
+                needed: needed.has(item.id),
               }))}
-              current={step?.id}
+              current={step.id}
               onPick={(id) => go(steps.findIndex((s) => s.id === id))}
             />
           </Panel>
@@ -236,9 +246,23 @@ function Wizard({
       }
     >
       <Panel>
-        <p className="mb-3 text-meta tabular-nums text-ink-muted @4xl:hidden">
-          {step ? SETUP.stepOf(index + 1, steps.length) : SETUP.allSeen}
-        </p>
+        <div className="mb-4 space-y-2 @4xl:hidden">
+          <p className="flex flex-wrap items-center gap-x-3 text-meta tabular-nums text-ink-muted">
+            {SETUP.stepOf(index + 1, steps.length)}
+            {/* The list of steps ticks it on a wide screen; here the next question replaces the last. */}
+            <SavedTick at={save.isSuccess ? save.submittedAt : 0} />
+          </p>
+          <div aria-hidden className="flex gap-1">
+            {steps.map((item, at) => (
+              <span
+                key={item.id}
+                className={`h-1 flex-1 rounded-full ${
+                  at === index ? "bg-brand-bright" : states[item.id] === "done" ? "bg-brand-strong" : "bg-line"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
         {reason && (
           <div className="mb-4">
             <RestrictionNote reason={reason} />
@@ -246,87 +270,121 @@ function Wizard({
         )}
         <AnimatePresence mode="wait" initial={false} custom={direction}>
           <motion.section
-            key={step?.id ?? "done"}
+            key={step.id}
             custom={direction}
             initial={reduced ? { opacity: 0 } : { opacity: 0, x: direction * 16 }}
             animate={{ opacity: 1, x: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: direction * -16 }}
             transition={{ duration: reduced ? 0 : 0.2, ease: EASE }}
           >
-            {step ? (
-              <form
-                noValidate
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  saveAndNext();
-                }}
-                className="space-y-5"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h2 ref={headingRef} tabIndex={-1} className="text-heading text-ink focus-visible:outline-none">
-                      {step.title}
-                    </h2>
-                    {needed.has(step.id) ? <StatusPill tone="warn">{SETUP.needed}</StatusPill> : null}
-                  </div>
-                  {/* The hint's first sentence stays; anything after it waits behind "Why?". */}
-                  <p className="mt-1 text-body text-ink-muted">{hint?.lead}</p>
-                  {hint?.rest ? <Why>{hint.rest}</Why> : null}
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveAndNext();
+              }}
+              className="space-y-5"
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <StepHeading moved={moved}>{step.title}</StepHeading>
+                  {needed.has(step.id) ? <StatusPill tone="warn">{SETUP.needed}</StatusPill> : null}
                 </div>
-                <fieldset disabled={!canWrite || busy} className="min-w-0">
-                  <SectionEditor
-                    step={step.id}
-                    draft={draft}
-                    onChange={setDraft}
-                    disabled={!canWrite}
-                    errorAt={(path) => fieldMessage(fields, path)}
-                    wording={profile.wording}
-                    languages={languages}
-                  />
-                </fieldset>
-                {problem && (
-                  <p role="alert" className="text-meta font-medium text-danger">
-                    {problem}
-                  </p>
-                )}
-                {save.error && <ProblemNotice error={save.error} />}
-                {setup.error && <ProblemNotice error={setup.error} />}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-                  <div className="flex gap-2">
-                    {index > 0 && (
-                      // Held while Skip or Save works; the pressed one spins.
-                      <ActionButton variant="secondary" onClick={() => go(index - 1)} disabled={busy}>
-                        Back
-                      </ActionButton>
-                    )}
+                {/* The hint's first sentence stays; anything after it waits behind "Why?". */}
+                <p className="mt-1 text-body text-ink-muted">{hint?.lead}</p>
+                {hint?.rest ? <Why className="-mb-2">{hint.rest}</Why> : null}
+              </div>
+              <fieldset disabled={!canWrite || busy} className="min-w-0">
+                <SectionEditor
+                  step={step.id}
+                  draft={draft}
+                  onChange={setDraft}
+                  disabled={!canWrite}
+                  errorAt={(path) => fieldMessage(fields, path)}
+                  wording={profile.wording}
+                  languages={languages}
+                />
+              </fieldset>
+              {problem && (
+                <p role="alert" className="text-meta font-semibold text-danger">
+                  {problem}
+                </p>
+              )}
+              {save.error && <ProblemNotice error={save.error} />}
+              {setup.error && <ProblemNotice error={setup.error} />}
+              {/* On a phone the main action comes first and fills the row, the ways round it under it. */}
+              <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex gap-2 max-sm:*:flex-1">
+                  {index > 0 && (
+                    // Held while Skip or Save works; the pressed one spins.
+                    <ActionButton variant="secondary" onClick={() => go(index - 1)} disabled={busy}>
+                      Back
+                    </ActionButton>
+                  )}
+                  {canWrite ? (
                     <ActionButton
                       variant="secondary"
-                      status={skipStatus}
+                      // The next question is the answer: a tick here would mark that one skipped.
+                      status={skipStatus === "success" ? "idle" : skipStatus}
                       onClick={skip}
                       disabled={save.isPending}
-                      successLabel="Skipped"
                     >
                       <SkipForward aria-hidden className="h-4 w-4" />
                       Skip
                     </ActionButton>
-                  </div>
+                  ) : (
+                    <ActionButton variant="secondary" onClick={() => go(index + 1)}>
+                      Next
+                    </ActionButton>
+                  )}
+                </div>
+                {canWrite ? (
                   <ActionButton
                     type="submit"
                     status={saveFeedback.status}
-                    disabled={!canWrite || setup.isPending || Boolean(problem)}
+                    disabled={setup.isPending || Boolean(problem)}
                     pendingLabel="Saving…"
                     successLabel="Saved"
                   >
                     {index === steps.length - 1 ? "Save and finish" : "Save and continue"}
                   </ActionButton>
-                </div>
-              </form>
-            ) : (
-              <SetupDone profile={profile} href={href} onOpen={(id: StepId) => go(steps.findIndex((s) => s.id === id))} />
-            )}
+                ) : null}
+              </div>
+            </form>
           </motion.section>
         </AnimatePresence>
       </Panel>
     </PageColumns>
+  );
+}
+
+/**
+ * The steps that stop an agent taking calls until answered: the server's list, which names
+ * people who take calls only when an agent answers calls or hands them over. Once answered a
+ * step is needed again only if the server still says something in it is missing.
+ */
+function neededSteps(profile: BusinessProfile): Set<StepId> {
+  const states = stepStates(profile);
+  return new Set<StepId>([
+    ...profile.required_steps.filter((id) => states[id] !== "done"),
+    ...profile.blockers.map((blocker) => blocker.step),
+  ]);
+}
+
+/**
+ * The question a step asks. It takes focus when it arrives after a move: the old step stays on
+ * screen until it has faded out, so the heading can only be focused from its own first render.
+ */
+function StepHeading({ moved, children }: { moved: RefObject<boolean>; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    heading.current?.focus();
+  }, [moved]);
+  return (
+    <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-heading text-ink focus:outline-none">
+      {children}
+    </h2>
   );
 }

@@ -1,10 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { FieldMessage } from "@/components/formValidation";
-import { FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, formatPhone } from "@/components/ui";
+
+/** The profile's tick box: the brand's green at 16px, rather than the browser's own. */
+export const TICK_BOX = "h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
 
 /**
  * One labelled control with its hint and its error WIRED to it (`aria-describedby`,
@@ -16,12 +19,14 @@ export function Field({
   label,
   hint,
   error,
+  labelClassName = FIELD_LABEL,
   children,
 }: {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  labelClassName?: string;
   children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 }) {
   const hintId = hint ? `${id}-hint` : undefined;
@@ -29,7 +34,7 @@ export function Field({
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={FIELD_LABEL}>
+      <label htmlFor={id} className={labelClassName}>
         {label}
       </label>
       {children({
@@ -44,6 +49,60 @@ export function Field({
       )}
       {error && errorId && <FieldMessage id={errorId}>{error}</FieldMessage>}
     </div>
+  );
+}
+
+/**
+ * A one-line answer that grows instead of hiding its end: an address or a service's name is
+ * longer than the box on a phone, and an `<input>` shows only the part that fits. It stays one
+ * line of text (Enter submits the form and a pasted line break becomes a space), so what is
+ * saved is what an `<input>` would have saved.
+ */
+export function LineField({
+  value,
+  onValue,
+  ...props
+}: Omit<ComponentProps<"textarea">, "value" | "onChange" | "rows" | "className"> & {
+  value: string;
+  onValue: (value: string) => void;
+}) {
+  return (
+    <textarea
+      {...props}
+      value={value}
+      // Read only by a browser without `field-sizing`.
+      rows={Math.min(4, 1 + Math.floor(value.length / 40))}
+      onChange={(event) => onValue(event.target.value.replace(/\s*\n\s*/g, " "))}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.currentTarget.form?.requestSubmit();
+      }}
+      className={`${FIELD} block field-sizing-content resize-none touch:min-h-11 touch:py-2.5`}
+    />
+  );
+}
+
+/** A mobile number, spaced as it is everywhere else while nobody is typing in it. */
+export function PhoneField({
+  value,
+  onValue,
+  ...props
+}: Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "className"> & {
+  value: string;
+  onValue: (value: string) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  return (
+    <input
+      {...props}
+      type="tel"
+      value={typing || value === "" ? value : formatPhone(value)}
+      onFocus={() => setTyping(true)}
+      onBlur={() => setTyping(false)}
+      onChange={(event) => onValue(event.target.value)}
+      className={`${FIELD} tabular-nums`}
+    />
   );
 }
 
@@ -80,24 +139,30 @@ export function RowList<T>({
   return (
     <div className="space-y-3">
       {rows.length === 0 && <p className="text-body text-ink-muted">{empty}</p>}
-      {rows.map((row, index) => (
-        <div key={index} className="relative border-l-2 border-line py-1 pl-3 pr-11">
-          <button
-            type="button"
-            aria-label={`Remove ${noun} ${index + 1}`}
-            disabled={disabled}
-            onClick={() => onChange(rows.filter((_, i) => i !== index))}
-            className="press absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-faint enabled:hover:bg-ink/[0.05] enabled:hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
-          >
-            <Trash2 aria-hidden className="h-4 w-4" />
-          </button>
-          <div className={`grid gap-3 ${grid}`}>
-            {children(row, index, (change) =>
-              onChange(rows.map((current, i) => (i === index ? { ...current, ...change } : current))),
-            )}
-          </div>
+      {rows.length > 0 && (
+        <div className="divide-y divide-line">
+          {rows.map((row, index) => (
+            <div key={index} className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:gap-2">
+              <div className={`grid min-w-0 flex-1 grid-cols-1 gap-3 ${grid}`}>
+                {children(row, index, (change) =>
+                  onChange(rows.map((current, i) => (i === index ? { ...current, ...change } : current))),
+                )}
+              </div>
+              {/* Beside the first row of boxes, so below the line their labels stand on. */}
+              <button
+                type="button"
+                aria-label={`Remove ${noun} ${index + 1}`}
+                disabled={disabled}
+                onClick={() => onChange(rows.filter((_, i) => i !== index))}
+                className="press inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 self-end rounded-md px-2 text-meta text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:mt-[calc(var(--field-note-line)+0.25rem)] sm:self-start touch:min-h-11 touch:sm:w-11"
+              >
+                <Trash2 aria-hidden className="h-4 w-4" />
+                <span className="sm:hidden">Remove</span>
+              </button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       <button
         type="button"
         disabled={disabled}

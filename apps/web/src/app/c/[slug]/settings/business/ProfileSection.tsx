@@ -72,11 +72,12 @@ export function ProfileSection({
           {render((path) => fieldMessage(fields, path))}
         </fieldset>
         {problem && (
-          <p role="alert" className="text-meta font-medium text-danger">
+          <p role="alert" className="text-meta font-semibold text-danger">
             {problem}
           </p>
         )}
-        {save.error && <ProblemNotice error={save.error} />}
+        {/* Each answer that needs a change says so under its own box. */}
+        {save.error && <ProblemNotice error={save.error} shownAtField={fields?.map((f) => f.field)} />}
         {canWrite && (
           <div className="flex flex-wrap items-center gap-3">
             {/* Stays enabled while it shows "Saved", so the tick is not greyed out; a press
@@ -90,7 +91,7 @@ export function ProfileSection({
               Save
             </ActionButton>
             {save.isSuccess && !dirty && (
-              <span className="text-meta text-ink-muted">Your agents use this now.</span>
+              <span className="text-meta text-ink-muted">Saved. Your agents use this now.</span>
             )}
           </div>
         )}

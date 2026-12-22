@@ -173,7 +173,7 @@ function AllAnswers() {
     return (
       <Panel>
         {profile.error ? (
-          <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+          <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} />
         ) : (
           <Skeleton rows={8} />
         )}
@@ -181,7 +181,7 @@ function AllAnswers() {
     );
   return (
     <>
-    {profile.error ? <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} /> : null}
+    {profile.error ? <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} /> : null}
     <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason}>
       <BusinessCopySection session={session} canWrite={write.allowed} />
     </Profile>
@@ -233,7 +233,7 @@ function Profile({
                       {profile.legal_name ?? (
                         <Link
                           href={href("/verify-business")}
-                          className="font-medium text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+                          className="font-emphasis text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
                         >
                           Verify your business
                         </Link>

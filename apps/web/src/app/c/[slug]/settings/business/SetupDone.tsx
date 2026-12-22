@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CircleCheck } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { TEXT_ACTION_SM } from "@/components/console/section";
@@ -19,10 +20,13 @@ import { SETUP } from "../../_ui/copy";
 export function SetupDone({
   profile,
   href,
+  heading,
   onOpen,
 }: {
   profile: BusinessProfile;
   href: (path: string) => string;
+  /** Draws the page's heading, which takes focus when the last step gives way to it. */
+  heading: (words: string) => ReactNode;
   onOpen: (step: StepId) => void;
 }) {
   const states = stepStates(profile);
@@ -30,7 +34,8 @@ export function SetupDone({
   const items: ChecklistItem[] = STEPS.map((step) => ({
     id: step.id,
     label: step.short,
-    state: states[step.id] === "todo" ? "todo" : "done",
+    // A skipped step is not a finished one: it keeps the empty mark.
+    state: states[step.id] === "done" ? "done" : "todo",
     detail: states[step.id] === "skipped" ? "Skipped" : undefined,
     action:
       states[step.id] === "done" ? undefined : (
@@ -47,28 +52,23 @@ export function SetupDone({
   const ready = profile.blockers.length === 0;
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-3">
-        <CircleCheck aria-hidden className={`mt-0.5 h-5 w-5 shrink-0 ${ready ? "text-brand-strong" : "text-ink-faint"}`} />
-        <div>
-          <h2 className="text-heading text-ink">{ready ? SETUP.readyTitle : SETUP.almostTitle}</h2>
-          {ready ? (
-            <p className="mt-1 text-body text-ink-muted">{SETUP.readyHint}</p>
-          ) : (
-            // One line per thing still missing, in the server's words, rather than one sentence.
-            <div className="mt-1">
-              <p className="text-meta font-medium text-ink">{SETUP.stillNeeded}</p>
-              <ul className="mt-1 space-y-0.5 text-body text-ink-muted">
-                {profile.blockers.map((blocker) => (
-                  <li key={`${blocker.step}:${blocker.message}`}>{blocker.message}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+      <div>
+        {heading(ready ? SETUP.readyTitle : SETUP.almostTitle)}
+        {ready ? (
+          <p className="mt-1 text-body text-ink-muted">{SETUP.readyHint}</p>
+        ) : (
+          // One line per thing still missing, in the server's words, rather than one sentence.
+          <div className="mt-1">
+            <p className="text-meta font-semibold text-ink">{SETUP.stillNeeded}</p>
+            <ul className="mt-1 space-y-0.5 text-body text-ink-muted">
+              {profile.blockers.map((blocker) => (
+                <li key={`${blocker.step}:${blocker.message}`}>{blocker.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-      {/* Not `foldDone`: a skipped step counts as done here, and folding would hide its
-          "Answer now" with the finished ones. */}
-      <Checklist label="Your answers" items={items} emphasizeNext />
+      <Checklist label="Your answers" items={items} />
       <div className="flex flex-wrap gap-2">
         {/* An account with no agent yet goes on to build its first (D-854): the facts just
             answered are what its ready-made script is written from. */}
