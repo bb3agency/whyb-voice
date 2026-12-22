@@ -171,6 +171,7 @@ export function SpeedToLead({
           value={period}
           onValueChange={(next) => setPeriod(PERIODS.find((p) => p.value === next)?.value ?? "7d")}
           options={PERIODS}
+          className="max-[22.4375rem]:[&_[role=radio]]:px-1"
         />
       }
     >

@@ -193,7 +193,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
           >
             {CAPS.map((n) => (
               <option key={n} value={n}>
-                {n}, then one email with the rest
+                {n}, then one with the rest
               </option>
             ))}
           </select>

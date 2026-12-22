@@ -253,9 +253,9 @@ export function AlertsScreen() {
                     </li>
                     <TeamList canWrite={write.allowed} reason={write.reason} />
                   </ul>
-                  <p className="mt-4 flex flex-wrap items-center gap-x-3 border-t border-line pt-2 text-meta text-ink-muted">
+                  <p className="mt-4 flex flex-wrap items-center gap-x-5 border-t border-line pt-2 text-meta text-ink-muted">
                     <span>Each agent sets what counts.</span>
-                    <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION_SM}>
+                    <Link href={href(`/c/${session.orgSlug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
                       Open agents
                     </Link>
                   </p>
