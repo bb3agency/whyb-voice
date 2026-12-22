@@ -212,7 +212,7 @@ export function FieldsDrawer({
           <ul className="space-y-2">
             {extras.map((extra, index) => (
               <li key={extra.id} className="flex items-end gap-2 border-b border-line pb-3 last:border-0">
-                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="block min-w-0">
                   <span className={FIELD_LABEL}>
                     <span className="sr-only">Detail {index + 1}: </span>Our name

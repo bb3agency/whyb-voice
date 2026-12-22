@@ -117,6 +117,7 @@ export function HeldLeads({
             {answered.rows.map(({ item, gone, error }) => (
               <ActionRow
                 key={item.id}
+                wordy
                 title={item.lead_name ?? "No name given"}
                 detail={
                   <>

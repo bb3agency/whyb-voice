@@ -78,7 +78,7 @@ export function TestLeadDrawer({
     >
       <div className="space-y-4">
         {source && sample ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[
               { label: "Phone", key: source.mapping?.phone || "phone", type: "tel" },
               { label: "Name", key: source.mapping?.name || "name", type: "text" },

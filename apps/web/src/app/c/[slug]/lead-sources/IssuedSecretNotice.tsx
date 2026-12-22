@@ -122,7 +122,7 @@ function Issued({ issued }: { issued: IssuedSecret }) {
             label="Name of the header"
             value={issued.header}
             copyLabel="Copy header name"
-            hint="For whoever set up your form: send the secret in it, every time."
+            hint="Your form sends the secret under this name, every time."
           />
         </>
       ) : (

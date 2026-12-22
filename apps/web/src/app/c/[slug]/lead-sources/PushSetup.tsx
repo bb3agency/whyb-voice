@@ -47,7 +47,7 @@ export function PushSetup({ source, address }: { source: string; address: string
         <Steps
           steps={[
             `Send this address to your ${portal} account manager.`,
-            "Once it is on, send a test lead and check Recent deliveries here.",
+            "Then send a test lead and check Recent deliveries here.",
           ]}
         />
         <CopyButton variant="text" value={message} label="Copy message for account manager" />

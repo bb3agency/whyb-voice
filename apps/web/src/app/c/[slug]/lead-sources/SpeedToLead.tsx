@@ -22,7 +22,7 @@ import { saveCsv, tableCsv } from "@/lib/csvDownload";
 import { sourceLabel } from "./sourceKinds";
 
 const PERIODS: { value: SpeedPeriod; label: string }[] = [
-  { value: "24h", label: "24 hours" },
+  { value: "24h", label: "1 day" },
   { value: "7d", label: "7 days" },
   { value: "30d", label: "30 days" },
   { value: "90d", label: "90 days" },

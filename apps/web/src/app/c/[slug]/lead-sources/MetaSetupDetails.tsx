@@ -99,7 +99,7 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
 
         <SetupRow
           label="Name of the header"
-          hint="For whoever set up your Meta app. We check every lead with it."
+          hint="For your Meta app's set-up. We check it on every lead."
         >
           <code className={CODE}>{setup.signature_header}</code>
         </SetupRow>
