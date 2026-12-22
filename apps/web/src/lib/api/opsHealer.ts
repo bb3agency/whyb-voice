@@ -46,10 +46,11 @@ export function statusConfirmation(incidentId: string | null): string {
   return incidentId === null ? "post_status" : `post_status:${incidentId}`;
 }
 
-export function useHealerOverview(): UseQueryResult<HealerOverview> {
+export function useHealerOverview(enabled = true): UseQueryResult<HealerOverview> {
   return useQuery({
     queryKey: opsHealerKeys.overview,
     queryFn: () => apiRequest<HealerOverview>(adminSession(), OPS_HEALER_PATH),
+    enabled,
   });
 }
 
@@ -67,7 +68,7 @@ function pageOf<T>(items: T[]): HealerPage<T> {
   return { items: items.slice(0, HEALER_LIST_LIMIT), more: items.length > HEALER_LIST_LIMIT };
 }
 
-export function useHealerIncidents(): UseQueryResult<HealerPage<HealerIncident>> {
+export function useHealerIncidents(enabled = true): UseQueryResult<HealerPage<HealerIncident>> {
   return useQuery({
     queryKey: opsHealerKeys.incidents,
     queryFn: async () =>
@@ -79,15 +80,17 @@ export function useHealerIncidents(): UseQueryResult<HealerPage<HealerIncident>>
           )
         ).items,
       ),
+    enabled,
   });
 }
 
 /** What came of the healer's work over its week, and its scheduled checks in a line each. */
-export function useHealerResults(): UseQueryResult<HealerResults> {
+export function useHealerResults(enabled = true): UseQueryResult<HealerResults> {
   return useQuery({
     queryKey: opsHealerKeys.results,
     queryFn: () =>
       apiRequest<HealerResults>(adminSession(), `${OPS_HEALER_PATH}/results?limit=${HEALER_LIST_LIMIT}`),
+    enabled,
   });
 }
 

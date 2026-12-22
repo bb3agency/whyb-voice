@@ -13,7 +13,6 @@ import { FoldPanel } from "@/components/console/foldPanel";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import {
   MonoValue,
-  ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
@@ -33,6 +32,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
 import { lookup } from "@/lib/lookup";
 
+import { ReadFailure } from "../ReadFailure";
 import { ActionLink } from "./actionLink";
 import { StatusNotice } from "./StatusNotice";
 
@@ -126,7 +126,11 @@ export function Problems() {
     <>
       <Section panel title="Needs you now">
         {incidents.error != null && (
-          <ProblemNotice error={incidents.error} onRetry={() => incidents.refetch()} />
+          <ReadFailure
+            error={incidents.error}
+            what="The problems could not be read"
+            onRetry={() => void incidents.refetch()}
+          />
         )}
         {incidents.isLoading ? (
           <Skeleton rows={3} label="Loading problems" />
@@ -208,7 +212,7 @@ function Groups({
           {group.agents.map((agent) => (
             <div key={agent.key}>
               {agent.id && (
-                <p className="flex min-w-0 items-center gap-2 text-meta font-medium text-ink">
+                <p className="flex min-w-0 items-center gap-2 text-meta font-semibold text-ink">
                   <AgentMark id={agent.id} name={agent.name ?? "An agent"} />
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {agent.name ?? "An agent no longer here"}
@@ -317,12 +321,12 @@ function ProblemRow({
         <p className="text-body text-ink">{incident.why}</p>
         {incident.finding && (
           <p className="text-meta text-ink">
-            <span className="font-medium">{ASSISTANT_NAME} found: </span>
+            <span className="font-semibold">{ASSISTANT_NAME} found: </span>
             {incident.finding}
           </p>
         )}
         <StatusNotice incident={incident} editing={editing} onClose={() => setEditing(null)} />
-        <Why>
+        <Why label="Details">
           <p>{kind.meaning}</p>
           <p>{kind.next_step}</p>
           <Steps incidentId={incident.id} />
@@ -370,7 +374,7 @@ function Steps({ incidentId }: { incidentId: string }) {
 function StepList({ incidentId }: { incidentId: string }) {
   const steps = useHealerActions(incidentId);
   if (steps.error != null) {
-    return <ProblemNotice error={steps.error} onRetry={() => steps.refetch()} />;
+    return <ReadFailure error={steps.error} what="The steps could not be read" onRetry={() => void steps.refetch()} />;
   }
   if (!steps.data) return <Skeleton rows={2} label="Loading the steps" />;
   if (steps.data.items.length === 0) return <p>No step recorded yet.</p>;

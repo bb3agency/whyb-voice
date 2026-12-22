@@ -291,10 +291,13 @@ function routes(extra: Record<string, unknown> = {}) {
   };
 }
 
+/** Twice: the page asks for its data only once the account's permissions have come back. */
 async function settle() {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 0));
-  });
+  for (let turn = 0; turn < 2; turn += 1) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
 }
 
 function row(title: string): HTMLElement {
@@ -423,14 +426,14 @@ describe("the problems", () => {
     expect(screen.getByText(/most recent open problems; there are more/)).toBeTruthy();
   });
 
-  it("keeps the meaning, the code and every step behind Why?, read only when asked", async () => {
+  it("keeps the meaning, the code and every step behind Details, read only when asked", async () => {
     const { calls } = await renderAdminRoute(
       <OpsHealerPage />,
       routes({ [`/v1/ops/healer/actions?limit=51&incident_id=${MONEY}`]: { items: ACTIONS } }),
     );
     await settle();
     const money = row("The voice platform wallet is low");
-    const why = within(money).getByText("Why?").closest("details")!;
+    const why = within(money).getByText("Details").closest("details")!;
     expect(why.open).toBe(false);
     expect(why.textContent).toContain("bolna_wallet_low");
     expect(why.textContent).toContain("Top up the Bolna wallet.");
@@ -515,7 +518,7 @@ describe("what came of the healer's work", () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
     expect(
-      screen.getByText(/1 repaired, 0 undone, 0 came back, 1 closed without a repair/, { selector: "p.sm\\:block" }),
+      screen.getByText(/1 repaired, 0 undone, 0 came back, 1 closed without a repair/, { selector: "p" }),
     ).toBeTruthy();
     const repaired = row("Background jobs failed after every retry");
     expect(repaired.textContent).toContain("Repaired");
@@ -565,6 +568,57 @@ describe("the healer's set-up", () => {
     );
     await settle();
     expect(screen.getByText("A held line is passed on by the agent itself")).toBeTruthy();
+  });
+
+  it("says a switched-off healer first, above every problem", async () => {
+    await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, enabled: false } }));
+    await settle();
+    expect(screen.getByText("Pip is not repairing anything")).toBeTruthy();
+    const notice = screen.getByText("The auto-healer is switched off");
+    const problems = screen.getByRole("heading", { name: "Needs you now" });
+    expect(notice.compareDocumentPosition(problems) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("asks the server for nothing when this account may not read it", async () => {
+    const { calls } = await renderAdminRoute(
+      <OpsHealerPage />,
+      routes({ [ADMIN_ME_PATH]: { ...ME, role: "support", permissions: [] } }),
+    );
+    await settle();
+    expect(calls.some((c) => c.path.startsWith("/v1/ops/healer"))).toBe(false);
+  });
+
+  it("names what failed, each with its own way to try again", async () => {
+    await renderAdminRoute(
+      <OpsHealerPage />,
+      routes({
+        "/v1/ops/healer": problem(500),
+        "/v1/ops/healer/incidents?open_only=true&limit=51": problem(500),
+        "/v1/ops/healer/results?limit=50": problem(500),
+      }),
+    );
+    await settle();
+    for (const what of [
+      "Whether the auto-healer is on could not be read",
+      "The problems could not be read",
+      "What Pip changed could not be read",
+    ]) {
+      expect(screen.getByText(what)).toBeTruthy();
+    }
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
+  });
+
+  it("asks before a notice that belongs to no problem goes public", async () => {
+    const { calls } = await renderAdminRoute(<OpsHealerPage />, routes());
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Post a notice" }));
+    const dialog = await screen.findByRole("dialog", { name: "Post on the status page" });
+    const post = within(dialog).getByRole("button", { name: "Post it" });
+    expect(post.getAttribute("aria-disabled") ?? String((post as HTMLButtonElement).disabled)).toBe("true");
+    fireEvent.change(within(dialog).getByLabelText("What the public reads"), {
+      target: { value: "Some calls are not connecting" },
+    });
+    expect(calls.some((c) => c.method !== "GET")).toBe(false);
   });
 
   it("keeps the playbooks folded, with how many are switched off", async () => {

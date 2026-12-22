@@ -102,13 +102,14 @@ export function useAlerts(days: number, enabled = true): UseQueryResult<AlertRep
  * table, and they are the only place the console says them.
  */
 export const SEVERITY_LABELS: Record<string, string> = {
-  page: "Emailed",
+  // The kind, never "Emailed": whether the email went is the row's own column.
+  page: "Urgent",
   attention: "Needs a look",
   record: "Noted",
 };
 
 export const SEVERITY_MEANINGS: Record<string, string> = {
-  page: "Loud enough to email. Money, a legal deadline, data at risk, or something down.",
+  page: "Sent by email. Money, a legal deadline, data at risk, or something down.",
   attention: "A real failure, bounded to one call, one client or one sweep. Look today.",
   record: "Expected, or somebody else's noise. Kept so you can see how often it happens.",
 };

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { Field } from "@/components/arc/field";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FIELD, FIELD_LABEL } from "@/components/ui";
@@ -14,6 +14,68 @@ export const STATUS_COMPONENTS: { value: StatusComponentKey; label: string }[] =
   { value: "dashboard", label: "Dashboard" },
   { value: "assistant", label: "Pip" },
 ];
+
+/** Too short to tell the public anything, and what the server refuses. */
+const SHORTEST = 3;
+
+/**
+ * What the public is told, read back before it goes out: a notice on the status page cannot be
+ * taken back unseen. For an open problem (`incident`) or, without one, a notice of its own.
+ */
+export function StatusDialog({ incident, onClose }: { incident: HealerIncident | null; onClose: () => void }) {
+  const post = usePostStatus();
+  const feedback = useActionFeedback(post, { errorDisplay: "inline", successToast: "Status page updated" });
+  // Each opening mounts this afresh, so it starts from what the public reads now.
+  const [title, setTitle] = useState(incident?.public_title ?? "");
+  const [component, setComponent] = useState<StatusComponentKey>(incident?.component ?? "calls");
+  useEffect(() => {
+    if (feedback.status === "success") onClose();
+    // `onClose` is a new function on every render of the caller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedback.status]);
+  const trimmed = title.trim();
+  const changing = incident?.public ?? false;
+  return (
+    <ConfirmDialog
+      title={changing ? "Change the status page notice" : incident ? "Show this on the status page" : "Post on the status page"}
+      confirmLabel={changing ? "Change it" : "Post it"}
+      tone="primary"
+      pendingLabel="Posting…"
+      status={feedback.status}
+      confirmDisabled={trimmed.length < SHORTEST}
+      error={post.error}
+      onCancel={onClose}
+      onConfirm={() => feedback.run({ incidentId: incident?.id ?? null, title: trimmed, component })}
+    >
+      <p>The public reads this at whybvoice.com/status. Name no client and no supplier.</p>
+      <Field className="mt-3" label="What the public reads" hint="One short sentence, such as: Some calls are not connecting.">
+        {(aria) => (
+          <input
+            {...aria}
+            className={FIELD}
+            value={title}
+            maxLength={120}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        )}
+      </Field>
+      <label className="mt-3 block">
+        <span className={FIELD_LABEL}>Which part</span>
+        <select
+          className={FIELD}
+          value={component}
+          onChange={(event) => setComponent(event.target.value as StatusComponentKey)}
+        >
+          {STATUS_COMPONENTS.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </ConfirmDialog>
+  );
+}
 
 /**
  * An open problem's notice on the public status page: post it, change what it says, or take
@@ -31,92 +93,41 @@ export function StatusNotice({
   editing: "post" | "remove" | null;
   onClose: () => void;
 }) {
+  return (
+    <>
+      {incident.public && (
+        <p className="text-meta text-ink">
+          On the status page: <span className="font-semibold">“{incident.public_title}”</span>
+        </p>
+      )}
+      {editing === "post" && <StatusDialog incident={incident} onClose={onClose} />}
+      {editing === "remove" && <TakeOffDialog incident={incident} onClose={onClose} />}
+    </>
+  );
+}
+
+function TakeOffDialog({ incident, onClose }: { incident: HealerIncident; onClose: () => void }) {
   const post = usePostStatus();
-  const feedback = useActionFeedback(post, {
-    errorDisplay: "inline",
-    successToast: "Status page updated",
-  });
-  const [title, setTitle] = useState("");
-  const [component, setComponent] = useState<StatusComponentKey>(incident.component ?? "calls");
-  // Each opening starts from what the public reads now.
-  useEffect(() => {
-    if (editing === null) return;
-    resetIfSettled(post);
-    setTitle(incident.public_title ?? "");
-    setComponent(incident.component ?? "calls");
-    // Only on opening: a background refresh must not write over what is being typed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing]);
+  const feedback = useActionFeedback(post, { errorDisplay: "inline", successToast: "Status page updated" });
   useEffect(() => {
     if (feedback.status === "success") onClose();
     // `onClose` is a new function on every render of the row.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedback.status]);
-  const close = () => {
-    resetIfSettled(post);
-    onClose();
-  };
-  const trimmed = title.trim();
   return (
-    <>
-      {incident.public && (
-        <p className="text-meta text-ink">
-          On the status page: <span className="font-medium">“{incident.public_title}”</span>
-        </p>
-      )}
-      {editing === "post" && (
-        <ConfirmDialog
-          title={incident.public ? "Change the status page notice" : "Show this on the status page"}
-          confirmLabel={incident.public ? "Change it" : "Post it"}
-          tone="primary"
-          pendingLabel="Posting…"
-          status={feedback.status}
-          confirmDisabled={trimmed.length < 3}
-          error={post.error}
-          onCancel={close}
-          onConfirm={() =>
-            feedback.run({ incidentId: incident.id, title: trimmed, component })
-          }
-        >
-          <p>The public reads this at whybvoice.com/status. Name no client and no supplier.</p>
-          <label className="mt-3 block">
-            <span className={FIELD_LABEL}>What the public reads</span>
-            <input
-              className={FIELD}
-              value={title}
-              maxLength={120}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="mt-3 block">
-            <span className={FIELD_LABEL}>Which part</span>
-            <select
-              className={FIELD}
-              value={component}
-              onChange={(event) => setComponent(event.target.value as StatusComponentKey)}
-            >
-              {STATUS_COMPONENTS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </ConfirmDialog>
-      )}
-      {editing === "remove" && (
-        <ConfirmDialog
-          title="Take this off the status page?"
-          confirmLabel="Take it off"
-          pendingLabel="Taking it off…"
-          status={feedback.status}
-          error={post.error}
-          onCancel={close}
-          onConfirm={() => feedback.run({ incidentId: incident.id, title: null, component })}
-        >
-          The public stops seeing this notice. The problem itself stays open here.
-        </ConfirmDialog>
-      )}
-    </>
+    <ConfirmDialog
+      title="Take this off the status page?"
+      confirmLabel="Take it off"
+      pendingLabel="Taking it off…"
+      cancelLabel="Leave it on"
+      status={feedback.status}
+      error={post.error}
+      onCancel={onClose}
+      onConfirm={() =>
+        feedback.run({ incidentId: incident.id, title: null, component: incident.component ?? "calls" })
+      }
+    >
+      The public stops seeing this notice. The problem itself stays open here.
+    </ConfirmDialog>
   );
 }

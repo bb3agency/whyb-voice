@@ -6,11 +6,12 @@ import { useState } from "react";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, Skeleton, formatCount, formatIST, type NoticeTone } from "@/components/ui";
+import { Skeleton, formatCount, formatIST, type NoticeTone } from "@/components/ui";
 import { Why } from "@/components/why";
 import { HEALER_LIST_LIMIT, type HealerCheck, type HealerResult, type HealerResults } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
+import { ReadFailure } from "../ReadFailure";
 import { ActionLink } from "./actionLink";
 
 const RESULT_PILL: Record<HealerResult["kind"], { text: string; tone: NoticeTone }> = {
@@ -32,7 +33,13 @@ export function Results({ query }: { query: Query }) {
   const items = data?.items ?? [];
   return (
     <Section panel title={`What ${ASSISTANT_NAME} changed`} description={data && <Counts data={data} />}>
-      {query.error != null && <ProblemNotice error={query.error} onRetry={() => query.refetch()} />}
+      {query.error != null && (
+        <ReadFailure
+          error={query.error}
+          what={`What ${ASSISTANT_NAME} changed could not be read`}
+          onRetry={() => void query.refetch()}
+        />
+      )}
       {query.isLoading ? (
         <Skeleton rows={3} label="Loading the results" />
       ) : !data ? null : items.length === 0 ? (
@@ -78,7 +85,7 @@ function ResultRow({ result }: { result: HealerResult }) {
   return (
     <li className="space-y-0.5 py-3 first:pt-0 last:pb-0 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <p className="min-w-0 flex-1 basis-56 text-body font-semibold text-ink">{result.problem}</p>
+        <p className="min-w-0 flex-1 basis-40 text-body font-semibold text-ink">{result.problem}</p>
         <StatusPill tone={pill.tone}>{pill.text}</StatusPill>
       </div>
       <p className="text-body text-ink">{result.outcome}</p>

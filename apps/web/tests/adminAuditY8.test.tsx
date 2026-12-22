@@ -59,7 +59,7 @@ describe("the alert board when a later read fails", () => {
           ? problem(503, { title: "Service unavailable", detail: "The alert store is not reachable.", retryable: true })
           : QUIET,
     });
-    await screen.findByText("Nothing is happening right now");
+    await screen.findByText(/Nothing is happening right now/);
 
     failing = true;
     refocus();
@@ -67,7 +67,35 @@ describe("the alert board when a later read fails", () => {
     await screen.findByText("The alert store is not reachable.");
     // An alarm may have started since the last good read; "nothing is happening" and a row
     // of zeroes are claims the board can no longer make.
-    expect(screen.queryByText("Nothing is happening right now")).toBeNull();
+    expect(screen.queryByText(/Nothing is happening right now/)).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+describe("the alert board's words", () => {
+  const ALARM: AlertEpisode = {
+    ...STOPPED,
+    id: "0192f0aa-6666-7000-8000-0000000000e2",
+    severity: "page",
+    cleared_at: null,
+    emailed: false,
+    emailed_at: null,
+  };
+
+  it("calls the loudest kind Urgent, and leaves whether it was emailed to its own column", async () => {
+    renderAdminPage(<AlertsPage />, {
+      [ADMIN_ME_PATH]: ME,
+      "/v1/ops/alerts?days=7": { ...QUIET, episodes: [ALARM], open_by_severity: { page: 1 }, open_unmailed_pages: 1 },
+    });
+    expect((await screen.findAllByText("Urgent")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not sent").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Emailed")).toBeNull();
+    expect(screen.getByText("Some urgent alarms were not emailed")).toBeTruthy();
+  });
+
+  it("draws no row of zeroes when nothing is happening", async () => {
+    renderAdminPage(<AlertsPage />, { [ADMIN_ME_PATH]: ME, "/v1/ops/alerts?days=7": QUIET });
+    await screen.findByText(/Nothing is happening right now/);
+    expect(screen.queryByRole("heading", { name: "Still happening" })).toBeNull();
   });
 });

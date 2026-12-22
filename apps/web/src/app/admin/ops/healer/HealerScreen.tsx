@@ -4,36 +4,34 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { configHref } from "@/app/admin/ops/config/configSections";
-import { StatusPill } from "@/components/admin/kit";
 import { PipMark } from "@/components/illustration/pip";
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FoldPanel } from "@/components/console/foldPanel";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import {
-  FIELD,
-  FIELD_LABEL,
   MonoValue,
   NoticeBox,
-  ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   formatCount,
+  Skeleton,
 } from "@/components/ui";
 import { Why } from "@/components/why";
 import {
   useHealerOverview,
   useHealerResults,
-  usePostStatus,
   type HealerOverview,
-  type StatusComponentKey,
 } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
+import { ReadFailure } from "../ReadFailure";
 import { Checks, Results } from "./Results";
 import { Problems } from "./Problems";
-import { STATUS_COMPONENTS } from "./StatusNotice";
+import { StatusDialog } from "./StatusNotice";
 
 /**
  * The auto-healer, for the operator, as Pip's own repair work (D-776): the problems that need
@@ -44,21 +42,26 @@ import { STATUS_COMPONENTS } from "./StatusNotice";
  */
 export function HealerScreen() {
   const access = useAdminAccess("ops:manage", "read and steer the auto-healer");
-  const overview = useHealerOverview();
-  const results = useHealerResults();
+  const ready = useMayRead(access);
+  const overview = useHealerOverview(ready);
+  const results = useHealerResults(ready);
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && (overview.isLoading || results.isLoading)}
+        summaryPending={!access.refused && (!ready || overview.isLoading || results.isLoading)}
         summary={
           <>
             <PipMark size={18} className="mr-1.5 inline-block align-[-3px]" />
+            {overview.data && !overview.data.enabled && (
+              <>
+                <b>{ASSISTANT_NAME} is not repairing anything</b>: the auto-healer is switched off.{" "}
+              </>
+            )}
             {overview.data && <Needs data={overview.data} />}
             {results.data && (
               <>
                 In the last {results.data.days} days {ASSISTANT_NAME} repaired{" "}
-                <b>{formatCount(results.data.counts.repaired)}</b> and closed{" "}
-                <b>{formatCount(results.data.counts.closed)}</b> more.
+                {formatCount(results.data.counts.repaired)} and closed {formatCount(results.data.counts.closed)} more.
               </>
             )}
             {!overview.data && !results.data && `What ${ASSISTANT_NAME} repairs on its own, and what it needs you for.`}
@@ -66,18 +69,34 @@ export function HealerScreen() {
         }
       />
       {access.refused ? (
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <RestrictionNote reason={access.reason} />
+        </Panel>
+      ) : !ready ? (
+        <Panel>
+          <Skeleton rows={4} label="Loading the auto-healer" />
+        </Panel>
       ) : (
         <>
+          {/* Above the columns: on a phone the side one is last, and nothing else says that no
+              repair is running. */}
+          {overview.error != null ? (
+            <Panel>
+              <ReadFailure
+                error={overview.error}
+                what="Whether the auto-healer is on could not be read"
+                onRetry={() => void overview.refetch()}
+              />
+            </Panel>
+          ) : overview.data && !overview.data.enabled ? (
+            <Panel>
+              <SwitchedOff />
+            </Panel>
+          ) : null}
           {/* The problems are the work; what limits the healer and its week stand beside them. */}
           <PageColumns
             side={
               <>
-                {overview.error != null && (
-                  <Panel>
-                    <ProblemNotice error={overview.error} onRetry={() => overview.refetch()} />
-                  </Panel>
-                )}
                 {overview.data && <SetUpNotices data={overview.data} />}
                 <Checks query={results} />
                 <StatusPost />
@@ -154,7 +173,25 @@ function whatsappMissing(paging: Paging): { says: string; label: string; href: s
   };
 }
 
-/** What stops or limits the healer right now; draws nothing when nothing does. */
+function SwitchedOff() {
+  return (
+    <NoticeBox
+      tone="stop"
+      title="The auto-healer is switched off"
+      action={
+        <Link href={configHref("healer", { setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>
+          Turn it on
+        </Link>
+      }
+      info="Only the agent settings check runs, because it also enforces the AI disclosure. Detection and notices carry on."
+      infoLabel="a switched-off healer"
+    >
+      No repair, line hold or scheduled sweep runs on its own.
+    </NoticeBox>
+  );
+}
+
+/** What limits the healer right now, in one panel; draws nothing when nothing does. */
 function SetUpNotices({ data }: { data: HealerOverview }) {
   const paging = data.paging;
   const whatsappReady =
@@ -164,19 +201,10 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
     paging.founder_number_from_console;
   const missing = whatsappMissing(paging);
   const titleOf = (key: string) => data.playbooks.find((p) => p.key === key)?.title ?? key;
+  const forwarding = data.line_forwarding === "best_effort";
+  if (whatsappReady && !forwarding && data.unknown_paused.length === 0 && data.shadow.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3 empty:hidden">
-      {!data.enabled && (
-        <NoticeBox
-          tone="stop"
-          title="The auto-healer is switched off"
-          action={<Link href={configHref("healer", { setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>Turn it on</Link>}
-          info="Only the agent settings check runs, because it also enforces the AI disclosure. Detection and notices carry on."
-          infoLabel="a switched-off healer"
-        >
-          No repair, line hold or scheduled sweep runs on its own.
-        </NoticeBox>
-      )}
+    <Panel className="flex flex-col gap-3">
       {!whatsappReady && (
         <NoticeBox
           tone="warn"
@@ -196,7 +224,7 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
           )}
         </NoticeBox>
       )}
-      {data.line_forwarding === "best_effort" && (
+      {forwarding && (
         <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
           <p>
             Only our own Plivo numbers on Bolna forward to the backup phone. Others rely on the
@@ -219,69 +247,21 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
           </p>
         </NoticeBox>
       )}
-    </div>
+    </Panel>
   );
 }
 
+/** Used a few times a year. It asks the same question as a problem's own "Show on the status page". */
 function StatusPost() {
-  const post = usePostStatus();
-  const postFeedback = useActionFeedback(post, { errorDisplay: "inline" });
-  const [title, setTitle] = useState("");
-  const [component, setComponent] = useState<StatusComponentKey>("calls");
+  const [open, setOpen] = useState(false);
   return (
-    // Used a few times a year, so it is one line beside the problems until somebody needs it.
-    <FoldPanel title="Post on the status page" defaultOpen={false}>
-      <form
-        noValidate
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (title.trim().length < 3) return;
-          post.mutate(
-            { incidentId: null, title: title.trim(), component },
-            { onSuccess: () => setTitle("") },
-          );
-        }}
-      >
-        <p className="text-body text-ink-muted">
-          The public reads this at whybvoice.com/status. Name no client and no supplier.
-        </p>
-        <label className="block">
-          <span className={FIELD_LABEL}>What the public reads</span>
-          <input
-            className={FIELD}
-            value={title}
-            maxLength={120}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Some calls are not connecting"
-          />
-        </label>
-        <label className="block">
-          <span className={FIELD_LABEL}>Which part</span>
-          <select
-            className={FIELD}
-            value={component}
-            onChange={(event) => setComponent(event.target.value as StatusComponentKey)}
-          >
-            {STATUS_COMPONENTS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {post.error != null && <ProblemNotice error={post.error} />}
-        <ActionButton
-          type="submit"
-          status={postFeedback.status}
-          disabled={title.trim().length < 3}
-          pendingLabel="Posting…"
-          successLabel="Posted"
-        >
-          Post
-        </ActionButton>
-      </form>
-    </FoldPanel>
+    <Section panel title="Status page">
+      <p className="text-body text-ink-muted">Tell the public about something that is not in the list.</p>
+      <button type="button" className={`${SECONDARY_BUTTON_SM} mt-3`} onClick={() => setOpen(true)}>
+        Post a notice
+      </button>
+      {open && <StatusDialog incident={null} onClose={() => setOpen(false)} />}
+    </Section>
   );
 }
 
@@ -298,24 +278,24 @@ function Playbooks({ data }: { data: HealerOverview }) {
       <ul className="divide-y divide-line">
         {data.playbooks.map((p) => (
           <li key={p.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-body font-semibold text-ink">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
                 {p.title} <MonoValue className="text-meta font-normal text-ink-muted">{p.key}</MonoValue>
               </p>
-              <StatusPill tone={p.paused ? "warn" : "neutral"}>
+              <StatusPill className="shrink-0" tone={p.paused ? "warn" : "neutral"}>
                 {!p.automatic ? "Tells you only" : p.paused ? "Switched off" : p.pausable ? "On" : "Always on"}
               </StatusPill>
             </div>
             <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-meta text-ink-muted sm:grid-cols-[8rem_minmax(0,1fr)]">
-              <dt className="font-medium text-ink">Does</dt>
+              <dt className="font-semibold text-ink">Does</dt>
               <dd>{p.action}</dd>
-              <dt className="font-medium text-ink">How it checks</dt>
+              <dt className="font-semibold text-ink">How it checks</dt>
               <dd>{p.verify}</dd>
-              <dt className="font-medium text-ink">Undo</dt>
+              <dt className="font-semibold text-ink">Undo</dt>
               <dd>{p.undo}</dd>
               {p.automatic && (
                 <>
-                  <dt className="font-medium text-ink">Limits</dt>
+                  <dt className="font-semibold text-ink">Limits</dt>
                   <dd>
                     {p.max_attempts} tr{p.max_attempts === 1 ? "y" : "ies"},{" "}
                     {Math.round(p.cooldown_s / 60)} min apart · a mistake could reach{" "}
@@ -330,7 +310,7 @@ function Playbooks({ data }: { data: HealerOverview }) {
               )}
               {p.woken_by.length > 0 && (
                 <>
-                  <dt className="font-medium text-ink">Starts when</dt>
+                  <dt className="font-semibold text-ink">Starts when</dt>
                   <dd className="break-words">{p.woken_by.map((k) => k.title).join("; ")}</dd>
                 </>
               )}
