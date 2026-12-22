@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import { Lock } from "lucide-react";
 
+import { SavedNote } from "@/components/admin/kit";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
@@ -11,7 +12,6 @@ import { TypedConfirmation, confirmationMatches } from "@/components/typedConfir
 import {
   FIELD_INLINE,
   MonoValue,
-  NoticeBox,
   ProblemNotice,
   RestrictionNote,
   Skeleton,
@@ -23,6 +23,7 @@ import {
   useEditTenant,
   useTenantProfile,
   type EditTenantIn,
+  type EditTenantOut,
 } from "@/lib/api/tenantProfile";
 import { useBusinessTypeLabel } from "@/lib/businessTypes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -135,7 +136,7 @@ export default function TenantProfilePage({
   if (profile.error)
     return (
       <Panel>
-        <ProblemNotice error={profile.error} onRetry={() => profile.refetch()} />
+        <ProblemNotice what="The business details did not load." error={profile.error} onRetry={() => profile.refetch()} />
       </Panel>
     );
   if (!profile.data)
@@ -215,17 +216,15 @@ function EditForm({
   const blocked =
     !changed || nameTooShort || emailMalformed || emailCleared || confirmMissing;
 
-  const refusal = !changed
-    ? "Nothing has changed yet."
-    : nameTooShort
-      ? "A business name needs at least two characters."
-      : emailCleared
-        ? "It would have nowhere to send its notices. Correct the address instead of clearing it."
-        : emailMalformed
-          ? "That does not look like an email address."
-          : confirmMissing
-            ? "Type CHANGE ADDRESS above to confirm before this can be applied."
-            : null;
+  const refusal = nameTooShort
+    ? "A business name needs at least two characters."
+    : emailCleared
+      ? "It would have nowhere to send its notices. Correct the address instead of clearing it."
+      : emailMalformed
+        ? "That does not look like an email address."
+        : confirmMissing
+          ? "Type CHANGE ADDRESS above to confirm before this can be applied."
+          : null;
 
   return (
     <Section panel headingLevel={3} title="The client's record">
@@ -258,6 +257,7 @@ function EditForm({
             label={EDIT_FIELD_COPY.name.label}
             htmlFor="tenant-name"
             hint={EDIT_FIELD_COPY.name.hint}
+            info={EDIT_FIELD_COPY.name.more}
             control={
               <input
                 id="tenant-name"
@@ -276,9 +276,11 @@ function EditForm({
               they ring somebody about. A database trigger enforces it regardless. */}
           <SettingRow
             label="Web address"
-            hint="Fixed. It is in every saved link; a new one needs a new account."
-            value={
-              <span className="inline-flex items-center gap-2">
+            hint="Fixed: it is in every saved link."
+            info="A new one needs a new account."
+            // In the fields' column: a value on its own stands beside its name instead.
+            control={
+              <span className="inline-flex w-full items-center gap-2 sm:w-72">
                 <Lock className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
                 <MonoValue>{`/c/${profile.slug}`}</MonoValue>
               </span>
@@ -288,6 +290,7 @@ function EditForm({
             label={EDIT_FIELD_COPY.billing_email.label}
             htmlFor="tenant-billing-email"
             hint={EDIT_FIELD_COPY.billing_email.hint}
+            info={EDIT_FIELD_COPY.billing_email.more}
             control={
               <input
                 id="tenant-billing-email"
@@ -303,10 +306,27 @@ function EditForm({
               />
             }
           />
+          {/* Under the address it is about, not after the rows that follow it. */}
+          {emailChanged && (
+            <div className="py-3.5">
+              <TypedConfirmation
+                phrase="CHANGE ADDRESS"
+                placeholder=""
+                hint={`For ${profile.name}. Invoices, alerts and closure notices go here; the old address is told.`}
+                value={typed}
+                onChange={(value) => {
+                  setTyped(value);
+                  resetIfSettled(edit);
+                }}
+                disabled={!write.allowed}
+              />
+            </div>
+          )}
           <SettingRow
             label={EDIT_FIELD_COPY.vertical_template.label}
             htmlFor="tenant-vertical"
             hint={EDIT_FIELD_COPY.vertical_template.hint}
+            info={EDIT_FIELD_COPY.vertical_template.more}
             control={
               <select
                 id="tenant-vertical"
@@ -330,23 +350,13 @@ function EditForm({
             }
           />
         </SettingRows>
-        {emailChanged && (
-          <TypedConfirmation
-            phrase="CHANGE ADDRESS"
-            hint={`For ${profile.name}. Invoices, alerts and closure notices go here; the old address is told.`}
-            value={typed}
-            onChange={(value) => {
-              setTyped(value);
-              resetIfSettled(edit);
-            }}
-            disabled={!write.allowed}
-          />
-        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <ActionButton
             type="submit"
             status={editFeedback.status}
+            pendingLabel="Saving…"
+            successLabel="Saved"
             disabled={blocked || !write.allowed}
           >
             Save changes
@@ -358,44 +368,40 @@ function EditForm({
       </form>
 
       {edit.error != null && <ProblemNotice error={edit.error} />}
-      {edit.data != null && (
-        <NoticeBox
-          tone={edit.data.changed.length > 0 ? "ok" : "neutral"}
-        >
-          <p>
-            {edit.data.changed.length === 0
-              ? "Nothing changed. These values were already on file."
-              : `Saved: ${edit.data.changed
-                  .map((field) => EDIT_FIELD_COPY[field as keyof EditTenantIn]?.label ?? field)
-                  .join(", ")}.`}
-          </p>
-          {edit.data.changed.includes("billing_email") && (
-            <p className="mt-1">
-              The previous address has been told that this account&apos;s notices now go
-              elsewhere, and given a way to object.
-            </p>
-          )}
-          {edit.data.changed.includes("vertical_template") && edit.variables?.vertical_template && (
-            <BusinessTypeMoved
-              tenantId={profile.tenant_id}
-              vertical={edit.variables.vertical_template}
-            />
-          )}
-          {edit.data.pending_notices_retargeted > 0 && (
-            /* SAID, NOT SWALLOWED. The worker resolves a notice's recipients when it
-               delivers, so notices already queued now go to the new address. That is kept
-               on purpose — the alternative mails a client's closure notice to the dead
-               mailbox an operator just replaced — but it must never happen silently. */
-            <p className="mt-1 text-meta font-semibold">
-              {edit.data.pending_notices_retargeted} notice
-              {edit.data.pending_notices_retargeted === 1 ? " was" : "s were"} already queued
-              for this account and had not been sent. {edit.data.pending_notices_retargeted === 1 ? "It" : "They"}{" "}
-              will be delivered to the new address.
-            </p>
-          )}
-        </NoticeBox>
+      {edit.data != null && <Receipt saved={edit.data} />}
+      {/* Still to do, so it stands outside the receipt, under its own heading. */}
+      {edit.data?.changed.includes("vertical_template") && edit.variables?.vertical_template && (
+        <div className="border-t border-line pt-4 text-body text-ink">
+          <h4 className="font-semibold text-ink">Its campaigns and lines</h4>
+          <BusinessTypeMoved tenantId={profile.tenant_id} vertical={edit.variables.vertical_template} />
+        </div>
       )}
       </div>
     </Section>
+  );
+}
+
+/** What was saved, and what a new notice address did to the old one. */
+function Receipt({ saved }: { saved: EditTenantOut }) {
+  if (saved.changed.length === 0)
+    return <p className="text-meta text-ink-muted">Nothing changed. These values were already on file.</p>;
+  const moved = saved.changed.includes("billing_email");
+  const waiting = saved.pending_notices_retargeted;
+  const names = saved.changed.map((field) => EDIT_FIELD_COPY[field as keyof EditTenantIn]?.label ?? field);
+  return (
+    <div className="space-y-1">
+      <SavedNote>Saved: {names.join(", ")}.</SavedNote>
+      {moved && (
+        <p className="text-body text-ink">The previous address has been told, and can object.</p>
+      )}
+      {/* Notices already queued follow the address, because the worker reads it when it delivers:
+          kept on purpose, and never silently. */}
+      {waiting > 0 && (
+        <p className="text-body text-ink">
+          {waiting} {waiting === 1 ? "notice was" : "notices were"} already queued. {waiting === 1 ? "It" : "They"} will
+          be delivered to the new address.
+        </p>
+      )}
+    </div>
   );
 }

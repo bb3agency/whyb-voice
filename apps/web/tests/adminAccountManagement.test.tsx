@@ -260,6 +260,14 @@ describe("closing a client account", () => {
     ).toBeUndefined();
   });
 
+  it("stops counting down once the erasure's own record says it is done", async () => {
+    // The erasure's read can be ahead of the closure's, which still says 13 days are left.
+    const { container } = await renderClosed({ [ERASURE_PATH]: [ERASED] });
+    await screen.findByText(/records have been erased/);
+    expect(screen.queryByRole("button", { name: /Reopen the account/ })).toBeNull();
+    expect(container.textContent).not.toContain("days to undo");
+  });
+
   it("offers no close form for a legacy churned account the server refuses to close", async () => {
     const { container } = await renderClosure({
       [CLOSURE_PATH]: { ...OPEN, status: "churned" },
@@ -443,7 +451,7 @@ describe("the erasure panel", () => {
       expect(container.textContent).toContain("erased on 20 Aug 2026, 1:30 am");
       // 15 Nov 18:45Z is 16 Nov 00:15 IST — a retention deadline off by a day is a
       // recording kept, or destroyed, on the wrong side of the TRAI floor.
-      expect(container.textContent).toContain("destroyed by 16 Nov 2026, 12:15 am");
+      expect(container.textContent).toContain("erased by 16 Nov 2026, 12:15 am");
       // What the browser's own formatting would have produced.
       expect(container.textContent).not.toContain("8/19/2026");
       expect(container.textContent).not.toContain("11/15/2026");
@@ -538,8 +546,8 @@ describe("correcting a client's business record", () => {
     await screen.findByLabelText("Business name");
     expect(container.textContent).toContain("/c/sri-traders");
     // Not an input at all — a frozen field rendered as one is a field somebody types into.
-    expect(screen.queryByLabelText(/Web address/)).toBeNull();
-    expect(container.textContent).toContain("It is in every saved link");
+    expect(screen.queryByRole("textbox", { name: /Web address/ })).toBeNull();
+    expect(container.textContent).toContain("Fixed: it is in every saved link.");
   });
 
   it("sends only the fields that moved, and no confirmation for a name change", async () => {
@@ -577,7 +585,7 @@ describe("correcting a client's business record", () => {
     });
 
     fireEvent.change(
-      await screen.findByLabelText(/Where this account's notices go/),
+      await screen.findByRole("textbox", { name: /Where this account's notices go/ }),
       {
         target: { value: "billing@sri.example" },
       },
@@ -623,7 +631,7 @@ describe("correcting a client's business record", () => {
     });
 
     fireEvent.change(
-      await screen.findByLabelText(/Where this account's notices go/),
+      await screen.findByRole("textbox", { name: /Where this account's notices go/ }),
       {
         target: { value: "billing@sri.example" },
       },
@@ -645,7 +653,7 @@ describe("correcting a client's business record", () => {
     const { container, calls } = await renderProfile();
 
     fireEvent.change(
-      await screen.findByLabelText(/Where this account's notices go/),
+      await screen.findByRole("textbox", { name: /Where this account's notices go/ }),
       {
         target: { value: "" },
       },
@@ -705,6 +713,8 @@ describe("a client's invitations", () => {
     fireEvent.click(screen.getByRole("button", { name: /Send the invitation/ }));
 
     expect(await screen.findByText("n***@sri.example")).toBeTruthy();
+    // It closes on the answer, so a second press cannot send a second link.
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
   });
 
   it("never claims nobody holds a key when the read failed", async () => {
@@ -848,6 +858,9 @@ describe("a client's invitations", () => {
       email: "owner@sri.example",
       attestation: "confirmed on a call with the owner",
     });
+    // The drawer closes on the answer and the row says it once.
+    await screen.findByText("New link sent. The old one no longer works.");
+    expect(screen.queryByLabelText("Send it to")).toBeNull();
     // A corrected address mails a live owner key, so it carries the bound confirmation.
     expect(
       calls.find((call) => call.path === resendPath)?.headers["X-Confirm-Action"],

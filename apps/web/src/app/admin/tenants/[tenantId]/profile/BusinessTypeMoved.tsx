@@ -51,7 +51,7 @@ export function BusinessTypeMoved({
     );
   }
   if (fields.isPending) return <Skeleton rows={2} label="Loading its campaigns and lines" />;
-  if (fields.isError) return <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />;
+  if (fields.isError) return <ProblemNotice what="The new type's details did not load." error={fields.error} onRetry={() => void fields.refetch()} />;
   const label = option.label.toLowerCase();
   const kept = keptDraft(fields.data);
   if (fields.data.jobs.length === 0) {

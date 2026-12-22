@@ -64,6 +64,8 @@ export interface FieldCopy {
   label: string;
   /** What this field DOES, said before it is changed. */
   hint: string;
+  /** The rest of it, behind the ⓘ beside the name. */
+  more: string;
 }
 
 /**
@@ -74,15 +76,18 @@ export interface FieldCopy {
 export const EDIT_FIELD_COPY: Record<keyof EditTenantIn, FieldCopy> = {
   name: {
     label: "Business name",
-    hint: "What this client is called on invoices, in notices and across this console. Their web address does not change with it.",
+    hint: "Used on invoices, notices and this console.",
+    more: "Their web address does not change with it.",
   },
   billing_email: {
     label: "Where this account's notices go",
-    hint: "The invoice, the lead alerts and the closure notice are all addressed from here. It is NOT a sign-in address — nobody gains or loses access by changing it — but it does move a channel, so it takes a confirmation and the address being replaced is told.",
+    hint: "Invoices, alerts and closure notices go here.",
+    more: "It is not a sign-in address: nobody gains or loses access by changing it. A change takes a typed confirmation, and the address being replaced is told.",
   },
   vertical_template: {
     label: "Business type",
-    hint: "Picks the lead details a NEW agent starts with, and decides whether subscriber verification applies. Agents that already exist keep their details until you choose to replace them, which is offered after saving.",
+    hint: "Sets what a new agent starts with.",
+    more: "It picks the lead details a new agent starts with, and decides whether subscriber verification applies. Agents that already exist keep their details until you choose to replace them, which is offered after saving.",
   },
 };
 
