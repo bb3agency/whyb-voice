@@ -15,7 +15,6 @@ from typing import Any
 import httpx
 import pytest
 from apps.api.core import provider_health
-from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
@@ -31,6 +30,7 @@ from apps.api.whatsapp import graph
 from apps.workers import balances
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.call_fixtures import forget_outside_services
 
 NOW = datetime(2026, 12, 20, 11, 0, tzinfo=UTC)
 WEBHOOK_SECRET = "whsec_" + "c2VjcmV0LWZvci10ZXN0cy1vbmx5"
@@ -39,23 +39,12 @@ CLOUDFLARE_SECRET = "a-secret-of-our-own"
 
 @pytest.fixture(autouse=True)
 async def _clean(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
-    async def clean() -> None:
-        async with untenanted_session() as session:
-            for table in ("warnings", "states", "entries"):
-                await session.execute(text(f"DELETE FROM outside_service_{table}"))
-        await get_redis().delete(
-            service_refusals.REFUSING_KEY,
-            service_refusals.ANSWERED_KEY,
-            service_refusals.SILENT_KEY,
-            service_refusals.DOUBTED_KEY,
-        )
-
-    await clean()
+    await forget_outside_services()
     monkeypatch.setattr(service_changes, "alert", lambda *_a, **_k: None)
     monkeypatch.setattr(get_settings(), "pipecat_cloud_webhook_secret", WEBHOOK_SECRET)
     monkeypatch.setattr(get_settings(), "cloudflare_webhook_secret", CLOUDFLARE_SECRET)
     yield
-    await clean()
+    await forget_outside_services()
 
 
 @pytest.fixture

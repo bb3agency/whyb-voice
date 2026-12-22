@@ -12,7 +12,6 @@ from typing import Any
 
 import httpx
 import pytest
-from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -30,10 +29,10 @@ from apps.api.ops.balance_reading import (
 )
 from apps.api.ops.balance_registry import EMAIL_SERVICE, WHATSAPP_SERVICE, services
 from apps.api.ops.service_changes import Judged, settle
-from apps.api.reliability import service_refusals
 from apps.workers import balances
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.call_fixtures import forget_outside_services
 from tests.dispatch_budget_test import _tenant
 
 NOW = datetime(2026, 12, 20, 11, 0, tzinfo=UTC)
@@ -42,15 +41,9 @@ LEVELS = Levels(Decimal(200), Decimal(75), 7, 2)
 
 @pytest.fixture(autouse=True)
 async def _clean(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
-    async def clean() -> None:
-        async with untenanted_session() as session:
-            for table in ("warnings", "states", "entries"):
-                await session.execute(text(f"DELETE FROM outside_service_{table}"))
-        await get_redis().delete(service_refusals.REFUSING_KEY, service_refusals.ANSWERED_KEY)
-
-    await clean()
+    await forget_outside_services()
     yield
-    await clean()
+    await forget_outside_services()
 
 
 def _judged(key: str, left: Left, before: str = "not_known") -> Judged:

@@ -85,6 +85,7 @@ from apps.workers.storage import StorageUnavailableError, recording_key
 from main import app as voice_app
 from redis.exceptions import RedisError
 from sqlalchemy import text
+from tests.call_fixtures import forget_outside_services
 from tests.call_mistakes_flow_test import BOARD as MISTAKES_BOARD
 from tests.call_mistakes_flow_test import _operator as mistakes_operator
 from tests.conftest import (
@@ -222,12 +223,14 @@ async def place(carrier: FakeCarrier) -> Place:
 
 @pytest.fixture
 async def loop(carrier: FakeCarrier) -> AsyncIterator[httpx.AsyncClient]:
+    await forget_outside_services()
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url="http://api",
         headers={"Authorization": f"Bearer {LOOP_SETTINGS['voice_worker_api_token']}"},
     ) as client:
         yield client
+    await forget_outside_services()
 
 
 def _signed(claim: str, carrier_call_id: str) -> dict[str, Any]:

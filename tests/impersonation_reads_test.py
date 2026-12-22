@@ -191,6 +191,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "what is left before Plivo's Koyal voices are offered (D-1151) — admin console, "
         "platform-wide, never impersonated"
     ),
+    "/v1/ops/voices/mayna-hearing": (
+        "what is left before Plivo's Mayna can hear calls (D-1173) — admin console, "
+        "platform-wide, never impersonated"
+    ),
     "/v1/ops/voices/own-model/cache-shares": (
         "how much of each listed own-model call's input was cached (D-839) — the admin "
         "Spend screen's call list, read from the admin console, never impersonated"

@@ -26,6 +26,7 @@ from apps.api.reliability.loop_reading import LoopReading
 from apps.workers import balances, campaign_dispatch
 from sqlalchemy import text
 from tests import engine_dial_hold_test as hold
+from tests.call_fixtures import forget_outside_services
 from tests.engine_dial_hold_test import _daytime, _settle_what_this_module_started
 from whyb_shared.provider_credit import out_of_credit
 
@@ -48,15 +49,9 @@ class Asked:
 @pytest.fixture(autouse=True)
 async def _clean(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     async def clean() -> None:
-        async with untenanted_session() as session:
-            for table in ("warnings", "states", "entries"):
-                await session.execute(text(f"DELETE FROM outside_service_{table}"))
+        await forget_outside_services()
         await get_redis().delete(
-            service_refusals.REFUSING_KEY,
-            service_refusals.ANSWERED_KEY,
             loop_reading.KEY,
-            service_refusals.DOUBTED_KEY,
-            service_refusals.SILENT_KEY,
             *(service_hold._KEY_REFUSED.format(key=key) for key in services()),
             *outage.state_keys(),
         )

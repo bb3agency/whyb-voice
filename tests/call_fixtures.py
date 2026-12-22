@@ -8,8 +8,10 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.reliability import service_refusals
 from sqlalchemy import text
 
 
@@ -45,6 +47,20 @@ async def routed_tenant() -> tuple[UUID, UUID]:
             {"ref": ref, "tid": tenant_id, "aid": agent_id},
         )
     return tenant_id, agent_id
+
+
+async def forget_outside_services() -> None:
+    """No outside service has refused us, warned or been given a figure. A refusal is the
+    platform's own record, so one a test leaves is met by the calls of every test after it."""
+    async with untenanted_session() as session:
+        for table in ("warnings", "states", "entries"):
+            await session.execute(text(f"DELETE FROM outside_service_{table}"))
+    await get_redis().delete(
+        service_refusals.REFUSING_KEY,
+        service_refusals.ANSWERED_KEY,
+        service_refusals.SILENT_KEY,
+        service_refusals.DOUBTED_KEY,
+    )
 
 
 async def operator() -> UUID:

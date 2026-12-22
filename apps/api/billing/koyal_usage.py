@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.models import KoyalUsageReading
 from apps.api.billing.plans import IST
+from apps.api.billing.rates import ROUNDING
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -72,9 +73,9 @@ async def recorded(since: datetime, until: datetime) -> int:
 def gap_pct(billed: int, ours: int) -> Decimal:
     """Of the larger, so that a day only one side knows of is 100."""
     most = max(billed, ours)
-    return (
-        (Decimal(abs(billed - ours)) / most * 100).quantize(Decimal("0.1")) if most else Decimal(0)
-    )
+    if not most:
+        return Decimal(0)
+    return (Decimal(abs(billed - ours)) / most * 100).quantize(Decimal("0.1"), rounding=ROUNDING)
 
 
 def _too_far(billed: int, ours: int) -> bool:
