@@ -136,7 +136,7 @@ function Meter({
       <span
         className={clsx(
           "text-meta tabular-nums",
-          over ? "font-medium text-danger" : near ? "text-warn" : "text-ink-faint",
+          over ? "font-emphasis text-danger" : near ? "text-warn" : "text-ink-faint",
         )}
       >
         {over ? strings.over(formatCount(used - max)) : strings.left(formatCount(max - used))}
@@ -353,7 +353,7 @@ export function ScriptEditor({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             {totalMaxChars !== undefined ? (
               <div className="flex items-center gap-2">
-                <span className="text-meta font-medium text-ink">{strings.totalLabel}</span>
+                <span className="text-meta font-emphasis text-ink">{strings.totalLabel}</span>
                 <Meter used={total} max={totalMaxChars} label={strings.totalLabel} strings={strings} />
               </div>
             ) : (
@@ -389,7 +389,7 @@ export function ScriptEditor({
                   <p className="whitespace-pre-wrap break-words">{line}</p>
                   {nameless !== null && (
                     <p className="whitespace-pre-wrap break-words text-meta text-ink-muted">
-                      <span className="font-medium">{strings.withoutName}</span> {nameless}
+                      <span className="font-emphasis">{strings.withoutName}</span> {nameless}
                     </p>
                   )}
                 </div>

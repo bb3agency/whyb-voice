@@ -55,7 +55,7 @@ export function SettingRow({
       <div className="col-start-1 row-start-1 min-w-0 sm:flex-1">
         <div className="flex items-center gap-1">
           {icon ? <span className="mr-1 inline-flex shrink-0">{icon}</span> : null}
-          <Label {...(htmlFor ? { htmlFor } : {})} className="text-body font-medium text-ink">
+          <Label {...(htmlFor ? { htmlFor } : {})} className="text-body font-emphasis text-ink">
             {label}
           </Label>
           {info && <InfoTip label={label}>{info}</InfoTip>}

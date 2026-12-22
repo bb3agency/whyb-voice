@@ -311,7 +311,7 @@ export function TreeView({
 
             <span
               className={`min-w-0 flex-1 truncate text-[12.5px] ${
-                isSelected ? "font-medium" : ""
+                isSelected ? "font-emphasis" : ""
               }`}
             >
               {node.label}

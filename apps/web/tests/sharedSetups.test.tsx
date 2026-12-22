@@ -74,7 +74,7 @@ describe("adding an integration", () => {
     await renderClientPage(<Shared />, routes({}));
     fireEvent.click(await screen.findByRole("button", { name: "Add an integration" }));
     const list = await screen.findByRole("list", { name: "Things your agents can do" });
-    expect(Array.from(list.querySelectorAll("button .font-medium")).map((t) => t.textContent)).toEqual([
+    expect(Array.from(list.querySelectorAll("button .font-emphasis")).map((t) => t.textContent)).toEqual([
       "Know who is calling",
       "Take bookings",
       "Send a WhatsApp message",

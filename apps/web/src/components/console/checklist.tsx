@@ -98,7 +98,7 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
         className={
           next
             ? `${PRIMARY_BUTTON_SM} max-w-full`
-            : "inline-flex max-w-full items-center gap-1 rounded-sm text-[13px] font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+            : "inline-flex max-w-full items-center gap-1 rounded-sm text-[13px] font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         }
       >
         {item.link.label}
@@ -129,7 +129,7 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
           {next && nextLabel ? (
             <p className="text-meta font-semibold text-brand-strong">{nextLabel}</p>
           ) : null}
-          <p className={`text-[14px] font-medium ${item.state === "done" ? "text-ink-muted" : "text-ink"}`}>
+          <p className={`text-[14px] ${item.state === "done" ? "text-ink-muted" : "font-emphasis text-ink"}`}>
             <span className="sr-only">{STATE_TEXT[item.state]}: </span>
             {item.label}
           </p>
@@ -380,7 +380,7 @@ export function ChecklistRows({
           return (
             <li key={row.id} className="flex items-center gap-3 py-2">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="min-w-0 text-body font-medium text-ink">{row.label}</span>
+                <span className="min-w-0 text-body font-emphasis text-ink">{row.label}</span>
                 <StatusPill tone={status.tone}>{row.statusText ?? status.text}</StatusPill>
                 {row.info && (
                   <InfoTip label={typeof row.label === "string" ? row.label : heading}>{row.info}</InfoTip>

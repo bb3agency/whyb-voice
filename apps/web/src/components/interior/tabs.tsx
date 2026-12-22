@@ -255,7 +255,7 @@ export function Tabs({
                   item.disabled
                     ? "cursor-default border-transparent text-ink-faint"
                     : selected
-                      ? "border-brand-strong font-medium text-ink"
+                      ? "border-brand-strong font-emphasis text-ink"
                       : "border-transparent text-ink-muted hover:text-ink"
                 }`}
               >

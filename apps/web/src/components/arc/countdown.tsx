@@ -75,7 +75,7 @@ export function Countdown({
       {label && !done ? <span className="text-ink-muted">{label}</span> : null}
       {/* `role="timer"` is not live by default, so the per-second change is not read out
           every second; a reader hears it when they reach it. */}
-      <span role="timer" aria-atomic="true" className="font-medium tabular-nums text-ink">
+      <span role="timer" aria-atomic="true" className="font-emphasis tabular-nums text-ink">
         {done ? doneText : formatRemaining(remaining, units)}
       </span>
       {showTarget && !done ? <span className="text-meta text-ink-faint">({formatIST(target)})</span> : null}

@@ -106,6 +106,7 @@
 
 /* Not under `:not(.dark)`: spacing is not a colour, and without it a dark panel has no padding. */
 :root:has([data-look="whyb"]) {
+  --weight-emphasis: 600;
   /*
    * SPACING, decided once. A panel keeps `--panel-x` at its sides and `--panel-y` above and below;
    * panels stand `--panel-gap` apart, in a column or side by side. Everything that can sit in a panel

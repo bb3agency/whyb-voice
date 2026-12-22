@@ -168,7 +168,7 @@ function Node({
               <button
                 type="button"
                 onClick={() => setShown((n) => n + pageSize)}
-                className="inline-flex min-h-7 items-center rounded-sm text-meta font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className="inline-flex min-h-7 items-center rounded-sm text-meta font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
               >
                 {moreLabel.replace("{n}", String(Math.min(pageSize, entries.length - shown)))}
               </button>

@@ -314,7 +314,7 @@ export function WizardSteps({
             <span
               aria-hidden
               className={`hidden whitespace-nowrap pl-2 pr-1 text-[13px] sm:inline ${
-                here ? "font-medium text-ink" : done ? "text-ink-muted" : "text-ink-faint"
+                here ? "font-emphasis text-ink" : done ? "text-ink-muted" : "text-ink-faint"
               }`}
             >
               {s.label}
@@ -394,7 +394,7 @@ export function WizardSteps({
           >
             {complete ? (
               <div className="py-6">
-                <p className="text-body font-medium text-ink">{completeLabel}</p>
+                <p className="text-body font-emphasis text-ink">{completeLabel}</p>
                 <p className="text-meta text-ink-muted">{completeHint}</p>
               </div>
             ) : (
@@ -448,7 +448,7 @@ export function WizardSteps({
                 intent.current = "panel";
                 back();
               }}
-              className="button-words h-9 touch:h-11 rounded-[9px] border border-line bg-surface px-3 text-[13px] font-medium text-ink outline-none transition-[border-color] duration-150 hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              className="button-words h-9 touch:h-11 rounded-[9px] border border-line bg-surface px-3 text-[13px] font-emphasis text-ink outline-none transition-[border-color] duration-150 hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
               {backLabel}
             </motion.button>
@@ -473,7 +473,7 @@ export function WizardSteps({
                   : { duration: 0.14, ease: EXIT_EASE },
               }}
               transition={reduced ? { duration: 0 } : CROSSFADE}
-              className={`${extraActions ? "" : "ml-auto"} button-words grid h-9 touch:h-11 place-items-center rounded-[9px] bg-action px-3.5 text-[13px] font-medium text-on-action outline-none transition-colors duration-150 [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
+              className={`${extraActions ? "" : "ml-auto"} button-words grid h-9 touch:h-11 place-items-center rounded-[9px] bg-action px-3.5 text-[13px] font-emphasis text-on-action outline-none transition-colors duration-150 [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
             >
               <span aria-hidden className="invisible col-start-1 row-start-1">
                 {finishLabel.length > nextLabel.length ? finishLabel : nextLabel}

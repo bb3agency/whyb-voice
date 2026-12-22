@@ -109,7 +109,7 @@ export function TierComparison({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-heading text-ink">{tier.name}</h3>
                   {current ? (
-                    <span className="rounded-full bg-brand-soft px-2 py-0.5 text-meta font-medium text-brand-strong">
+                    <span className="rounded-full bg-brand-soft px-2 py-0.5 text-meta font-emphasis text-brand-strong">
                       {strings.current}
                     </span>
                   ) : null}
@@ -143,7 +143,7 @@ export function TierComparison({
               ) : null}
               {tier.bestFor ? (
                 <p className="text-body text-ink-muted">
-                  <span className="font-medium text-ink">{strings.bestFor}: </span>
+                  <span className="font-emphasis text-ink">{strings.bestFor}: </span>
                   {tier.bestFor}
                 </p>
               ) : null}

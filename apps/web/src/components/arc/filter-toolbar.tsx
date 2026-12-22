@@ -116,7 +116,7 @@ export function FilterToolbar({
                     type="button"
                     onClick={filter.onRemove}
                     aria-label={removeLabel(filter)}
-                    className="press inline-flex min-h-7 items-center gap-1 rounded-full border border-line bg-surface pl-2.5 pr-1.5 text-meta font-medium text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                    className="press inline-flex min-h-7 items-center gap-1 rounded-full border border-line bg-surface pl-2.5 pr-1.5 text-meta font-emphasis text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                   >
                     {filter.label}
                     <X aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
@@ -129,7 +129,7 @@ export function FilterToolbar({
             <button
               type="button"
               onClick={onClearAll}
-              className="press button-words inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-medium text-brand-strong hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+              className="press button-words inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-emphasis text-brand-strong hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
             >
               {clearAllLabel}
             </button>

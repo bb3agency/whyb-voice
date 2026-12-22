@@ -63,7 +63,7 @@ export function ChangelogFeed({
             {entry.href ? (
               <Link
                 href={entry.href}
-                className="inline-flex min-h-7 items-center gap-1 rounded-sm text-meta font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className="inline-flex min-h-7 items-center gap-1 rounded-sm text-meta font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
               >
                 {entry.hrefLabel ?? "Open"}
                 <ArrowRight aria-hidden className="h-3.5 w-3.5" />

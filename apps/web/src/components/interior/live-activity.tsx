@@ -331,7 +331,7 @@ export function LiveActivity({
                   {percent}%
                 </span>
               ) : (
-                <span title={activity.title} className="max-w-[120px] truncate text-[12px] font-medium text-ink sm:max-w-[16rem]">
+                <span title={activity.title} className="max-w-[120px] truncate text-[12px] font-emphasis text-ink sm:max-w-[16rem]">
                   {activity.title}
                 </span>
               )}
@@ -349,7 +349,7 @@ export function LiveActivity({
             >
               <div className="flex items-center gap-2">
                 <PhaseGlyph phase={phase} reduced={reduced} />
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-emphasis text-ink">
                   {activity.title}
                 </span>
                 {activity.action ? (

@@ -137,11 +137,11 @@ export function UsageMeter({
   return (
     <div className={clsx("min-w-0 space-y-2", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <p className="inline-flex flex-wrap items-center gap-x-2.5 text-body font-medium text-ink">
+        <p className="inline-flex flex-wrap items-center gap-x-2.5 text-body font-emphasis text-ink">
           {label}
           {state}
         </p>
-        <p className={clsx("text-meta tabular-nums", over ? (overTone === "danger" ? "font-medium text-danger" : "font-medium text-warn") : "text-ink-muted")}>
+        <p className={clsx("text-meta tabular-nums", over ? (overTone === "danger" ? "font-emphasis text-danger" : "font-emphasis text-warn") : "text-ink-muted")}>
           {words}
         </p>
       </div>

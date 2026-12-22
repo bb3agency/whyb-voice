@@ -371,7 +371,7 @@ function ToastCard({
       <div className="flex items-start gap-3 p-3">
         <Icon aria-hidden className={clsx("mt-0.5 h-4 w-4 shrink-0", ICON_TONE[toast.kind])} />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-body font-medium text-ink">{toast.title}</p>
+          <p className="break-words text-body font-emphasis text-ink">{toast.title}</p>
           {toast.description ? (
             <p className="mt-0.5 break-words text-meta text-ink-muted">{toast.description}</p>
           ) : null}

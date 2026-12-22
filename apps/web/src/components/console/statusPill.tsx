@@ -73,7 +73,7 @@ export function StatusPill({
     <StatusPillShell
       tone={tone}
       state={`${tone}\u0000${word}`}
-      className={`inline-flex items-center font-medium ${size === "mini" ? "gap-1 text-[11px] leading-4" : "gap-1.5 text-meta"} ${wrap ? "min-w-0 max-w-full [overflow-wrap:anywhere]" : "shrink-0 whitespace-nowrap"} ${WORD_TONES[tone]} ${className}`}
+      className={`inline-flex items-center font-emphasis ${size === "mini" ? "gap-1 text-[11px] leading-4" : "gap-1.5 text-meta"} ${wrap ? "min-w-0 max-w-full [overflow-wrap:anywhere]" : "shrink-0 whitespace-nowrap"} ${WORD_TONES[tone]} ${className}`}
     >
       <span aria-hidden data-pill-dot={dot ? "own" : "tone"} className={`size-1.5 shrink-0 rounded-full ${dot ?? NOTICE_DOT[tone]}`} />
       {children}

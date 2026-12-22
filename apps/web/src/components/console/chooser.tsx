@@ -56,7 +56,7 @@ export function ChooserItem({
         ) : null}
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-body font-medium text-ink group-disabled:text-ink-muted">{title}</span>
+            <span className="text-body font-emphasis text-ink group-disabled:text-ink-muted">{title}</span>
             {note ? <span className="text-meta text-ink-muted">{note}</span> : null}
           </span>
           <span className="mt-0.5 block text-meta text-ink-muted">{description}</span>

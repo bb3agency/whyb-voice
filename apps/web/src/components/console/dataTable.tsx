@@ -116,7 +116,7 @@ const CARD_ROW = "max-sm:block max-sm:px-3 max-sm:py-3";
 // `max-w-none w-auto`: a desktop title cell may use `max-w-0 w-full` to truncate inside the
 // table, and as a block that pair collapses it to nothing.
 const CARD_TITLE =
-  "max-sm:block max-sm:w-auto max-sm:max-w-none max-sm:p-0 max-sm:pb-1 max-sm:text-left max-sm:font-medium";
+  "max-sm:block max-sm:w-auto max-sm:max-w-none max-sm:p-0 max-sm:pb-1 max-sm:text-left max-sm:font-emphasis";
 // `max-sm:empty:hidden`: a cell that rendered nothing (a row with no actions) would still
 // draw its column's name from `data-label`, a label with nothing beside it.
 // A cell holding a control (a switch, a select, a button) centres its column name on it: a

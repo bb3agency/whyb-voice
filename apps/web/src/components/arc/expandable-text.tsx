@@ -90,7 +90,7 @@ export function ExpandableText({
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setExpanded((open) => !open)}
-          className="mt-1 inline-flex min-h-7 items-center rounded-sm text-meta font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          className="mt-1 inline-flex min-h-7 items-center rounded-sm text-meta font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
           {expanded ? lessLabel : moreLabel}
         </button>

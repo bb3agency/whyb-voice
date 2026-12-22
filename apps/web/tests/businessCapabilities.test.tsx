@@ -175,7 +175,7 @@ function SetupsPanel() {
 
 const offered = () =>
   Array.from(
-    screen.getByRole("list", { name: "Things your agents can do" }).querySelectorAll("button .font-medium"),
+    screen.getByRole("list", { name: "Things your agents can do" }).querySelectorAll("button .font-emphasis"),
   ).map((t) => t.textContent ?? "");
 
 async function openChooser(copy: BusinessCopy) {

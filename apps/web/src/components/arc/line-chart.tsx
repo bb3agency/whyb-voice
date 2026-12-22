@@ -197,7 +197,7 @@ export function LineChart({
               <p key={s.label} className="flex items-center gap-1.5 tabular-nums">
                 <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: seriesColor(si) }} />
                 <span className="text-ink-muted">{s.label}</span>
-                <span className="ml-auto pl-2 font-medium text-ink">{text(s, hover)}</span>
+                <span className="ml-auto pl-2 font-emphasis text-ink">{text(s, hover)}</span>
               </p>
             ))}
           </ChartTooltip>

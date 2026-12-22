@@ -179,11 +179,11 @@ export function TaskSteps({
             row.status === "done"
               ? "text-ink-muted"
               : row.status === "active"
-                ? "font-medium text-ink"
+                ? "font-emphasis text-ink"
                 : row.status === "error"
-                  ? "font-medium text-danger"
+                  ? "font-emphasis text-danger"
                   : row.status === "paused" || row.status === "stopped"
-                    ? "font-medium text-ink"
+                    ? "font-emphasis text-ink"
                     : md
                       ? "text-ink-muted"
                       : "text-ink-faint";

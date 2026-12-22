@@ -149,7 +149,7 @@ export function MultiSelect({
               <button
                 type="button"
                 onClick={() => onChange(options.filter((o) => !o.disabled || chosen.has(o.value)).map((o) => o.value))}
-                className="press rounded-md px-2 py-1 text-meta font-medium text-ink hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className="press rounded-md px-2 py-1 text-meta font-emphasis text-ink hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
               >
                 {selectAllLabel}
               </button>
@@ -157,7 +157,7 @@ export function MultiSelect({
                 type="button"
                 onClick={() => onChange([])}
                 disabled={value.length === 0}
-                className="press rounded-md px-2 py-1 text-meta font-medium text-ink hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:text-ink-faint touch:min-h-11"
+                className="press rounded-md px-2 py-1 text-meta font-emphasis text-ink hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:text-ink-faint touch:min-h-11"
               >
                 {clearLabel}
               </button>

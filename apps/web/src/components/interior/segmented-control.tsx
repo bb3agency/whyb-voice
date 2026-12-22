@@ -259,7 +259,7 @@ function Track({
                 option.disabled
                   ? "cursor-not-allowed text-ink-faint/60"
                   : checked
-                    ? "font-medium text-ink"
+                    ? "font-emphasis text-ink"
                     : "font-medium text-ink-muted hover:text-ink"
               }`}
             >

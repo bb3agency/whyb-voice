@@ -237,7 +237,7 @@ export function CollapsibleBanner({
               >
                 <span
                   id={titleId}
-                  className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-ink"
+                  className="min-w-0 flex-1 truncate text-[13px] font-emphasis leading-5 text-ink"
                 >
                   {title}
                 </span>
@@ -254,7 +254,7 @@ export function CollapsibleBanner({
             ) : (
               <span
                 id={titleId}
-                className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-ink"
+                className="min-w-0 flex-1 truncate text-[13px] font-emphasis leading-5 text-ink"
               >
                 {title}
               </span>

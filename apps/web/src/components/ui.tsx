@@ -220,7 +220,7 @@ export function ToggleSwitch({
         />
         <span aria-hidden className={SWITCH_TRACK} />
         <span className="min-w-0">
-          <span className="block text-sm font-medium text-ink">{label}</span>
+          <span className="block text-sm font-emphasis text-ink">{label}</span>
           {hint && <span className="block text-xs text-ink-muted">{hint}</span>}
         </span>
       </label>
@@ -435,7 +435,7 @@ export function Disclosure({
           <Heading
             className={clsx(
               "text-ink",
-              inline ? "text-body font-medium" : "text-[15px] font-semibold",
+              inline ? "text-body font-emphasis" : "text-[15px] font-semibold",
             )}
           >
             {title}
@@ -1381,7 +1381,7 @@ export function NoticeBox({
       <div className="min-w-0 flex-1 basis-60">
         {/* A div, not a p: callers pass a heading (FailureScreen's <h1>), and a p cannot hold one. */}
         {title && (
-          <div className="flex items-center gap-2 font-medium text-ink">
+          <div className="flex items-center gap-2 font-emphasis text-ink">
             {dot && <span aria-hidden className={clsx("h-2 w-2 shrink-0 rounded-full", NOTICE_DOT[tone])} />}
             <div className="min-w-0">{title}</div>
             {info && <InfoTip label={tipLabel}>{info}</InfoTip>}
@@ -1624,7 +1624,7 @@ export function FilterChip({
       className={clsx(
         "press rounded-full px-3 py-1.5 text-xs touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         active
-          ? "border border-ink bg-ink/[0.06] font-medium text-ink"
+          ? "border border-ink bg-ink/[0.06] font-emphasis text-ink"
           : "border border-line bg-surface font-medium text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
         mark && "inline-flex items-center gap-1.5 py-1! pl-1.5!",
       )}

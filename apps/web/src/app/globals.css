@@ -334,6 +334,10 @@
    * platform stack so a key still renders fixed-width if the webfont has not loaded. */
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
+  /* A name, a chosen option or a text action beside plain text. Nilo has 200, 400 and 600 only,
+     so `font-medium` is drawn as plain text; this is the weight that shows (`look.css`). */
+  --font-weight-emphasis: var(--weight-emphasis, 500);
+
   /* The card radius, once. The design uses 14px, which is not a Tailwind step. */
   --radius-card: var(--card-radius);
 
