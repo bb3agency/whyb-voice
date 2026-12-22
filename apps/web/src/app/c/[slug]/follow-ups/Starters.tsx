@@ -143,12 +143,12 @@ export function Starters({
                   <span aria-hidden className={`${TILE} border-line bg-surface text-brand-strong`}>
                     {busy ? <LoaderCircle className="size-4 motion-safe:animate-spin" /> : <Plus className="size-4" />}
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-0.5">
-                    <span className="min-w-0 flex-auto basis-60">
+                  <span className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-0.5 sm:flex">
+                    <span className="min-w-0 sm:flex-1">
                       <span className="block font-semibold text-ink">{busy ? "Making it…" : starter.name}</span>
                       <span className="block text-meta text-ink-muted">{starter.description}</span>
                     </span>
-                    <span className="text-meta text-ink-muted sm:text-right">
+                    <span className="text-meta text-ink-muted sm:max-w-[40%] sm:text-right">
                       {triggerWords(starter.trigger)} · {starter.steps.length}{" "}
                       {starter.steps.length === 1 ? "step" : "steps"}
                     </span>

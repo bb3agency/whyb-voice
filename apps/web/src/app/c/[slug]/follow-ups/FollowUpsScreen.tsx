@@ -146,7 +146,7 @@ export function FollowUpsScreen() {
             {rows?.length ? (
               <>
                 {" "}
-                <b>{formatCount(on)} on</b>, {formatCount(running)} going now, {formatCount(reached)} reached the goal (30 days).
+                <b className="whitespace-nowrap">{formatCount(on)} on</b>, {formatCount(running)} going now, {formatCount(reached)} reached the goal (30 days).
               </>
             ) : null}
           </>
