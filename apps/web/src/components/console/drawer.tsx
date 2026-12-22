@@ -221,7 +221,10 @@ function DrawerPanel({
             <X aria-hidden className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        {/* `relative` keeps `sr-only` text (absolutely positioned) inside this scroller.
+            Without it that text is laid out against the panel, which then has room to scroll
+            and carries the title off the top when something low in the body takes focus. */}
+        <div className="relative flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <UnsavedRegistry.Provider value={registry}>{children}</UnsavedRegistry.Provider>
         </div>
         {asking ? (
