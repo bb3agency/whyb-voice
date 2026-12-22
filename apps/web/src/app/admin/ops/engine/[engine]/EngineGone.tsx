@@ -68,12 +68,13 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
             onConfirm={(knowingly) => gone.mutate(knowingly, { onSuccess: () => setAsking(false) })}
           >
             <p className="text-ink">
-              We close {listed(held)} in our records and our checks stop asking it.
+              We close {listed(held)} in our records and stop checking{" "}
+              {engineInSentence(engine.label)}.
               {held.numbers > 0 && " Clients stop paying for those numbers today."} This cannot be
               undone.
             </p>
             <p>
-              {engine.label} is not told. If it still rents us a number, give that up in its own
+              {engine.label} is not told, so give up any number it still rents us in its own
               console.
             </p>
           </GiveUpDialog>
