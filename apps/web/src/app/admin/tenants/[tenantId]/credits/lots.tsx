@@ -96,7 +96,7 @@ export function LotOrigin({ lot }: { lot: CreditLot }) {
           <LotId label="Lot" value={lot.lot_id} />
           {lot.pack_id ? <LotId label="Pack" value={lot.pack_id} /> : null}
           {lot.override_of_pack_id ? (
-            <LotId label="Sold at the rates of pack" value={lot.override_of_pack_id} />
+            <LotId label="Price taken from" value={lot.override_of_pack_id} />
           ) : null}
         </dl>
       </InfoTip>

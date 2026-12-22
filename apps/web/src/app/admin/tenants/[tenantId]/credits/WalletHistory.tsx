@@ -351,7 +351,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
             items={[
               {
                 id: "reprice",
-                label: "Sell at another pack's rates",
+                label: "Change its price",
                 onSelect: () => onAct({ kind: "reprice", lotId: lot.lot_id }),
               },
             ]}

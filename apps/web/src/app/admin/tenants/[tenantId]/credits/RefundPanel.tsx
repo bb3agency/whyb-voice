@@ -364,8 +364,11 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
 function ProviderReference({ id }: { id: string }) {
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-1">
-      Provider reference <span className="break-all font-mono text-ink">{id}</span>
-      <CopyButton value={id} label="Copy the provider reference" />
+      Provider reference
+      <span className="inline-flex min-w-0 items-center gap-x-1">
+        <span className="break-all font-mono text-ink">{id}</span>
+        <CopyButton value={id} label="Copy the provider reference" />
+      </span>
     </p>
   );
 }

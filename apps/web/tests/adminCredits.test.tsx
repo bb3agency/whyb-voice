@@ -1413,7 +1413,7 @@ describe("what the balance is made of", () => {
   });
 });
 
-describe("selling a lot at another pack's rates", () => {
+describe("changing the price of a lot", () => {
   it("sends the pack, the reason and a step-up bound to the lot", async () => {
     const { calls } = await render({
       [CREDITS_READ]: walletWithLots(),
@@ -1422,12 +1422,12 @@ describe("selling a lot at another pack's rates", () => {
       },
     });
 
-    await openAct("Sell a lot at another pack's rates");
-    await screen.findByText("Sell a lot at another pack's rates");
+    await openAct("Change the price of a lot");
+    await screen.findByText("Change the price of a lot");
     fireEvent.change(screen.getByLabelText(/Which lot/), {
       target: { value: LOT },
     });
-    fireEvent.change(screen.getByLabelText(/Sell it at/), {
+    fireEvent.change(screen.getByLabelText(/New price a minute/), {
       target: { value: "pro" },
     });
     fireEvent.change(screen.getByLabelText(/^Reason/), {
@@ -1452,6 +1452,31 @@ describe("selling a lot at another pack's rates", () => {
     });
   });
 
+  it("says the price once when every pack carries the same one, with nothing to choose", async () => {
+    const same = OVERRIDE_PACKS.map((pack) => ({
+      ...pack,
+      clear_inr_per_min: OVERRIDE_PACKS[0]!.clear_inr_per_min,
+      studio_inr_per_min: OVERRIDE_PACKS[0]!.studio_inr_per_min,
+    }));
+    const { calls } = await render({
+      [CREDITS_READ]: walletWithLots({ override_packs: same }),
+      [`POST /v1/admin/tenants/${TENANT}/credit-lots/${LOT}/override`]: { ok: true },
+    });
+
+    await openAct("Change the price of a lot");
+    fireEvent.change(await screen.findByLabelText(/Which lot/), { target: { value: LOT } });
+    expect(screen.getByLabelText(/New price a minute/).tagName).toBe("OUTPUT");
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "founding-client promotion" } });
+    fireEvent.change(screen.getByLabelText(/Type the lot id to confirm/), { target: { value: LOT } });
+    fireEvent.click(screen.getByRole("button", { name: /^Re-price this lot$/ }));
+
+    await waitFor(() =>
+      expect(calls.find((call) => call.path.includes("/override"))?.body).toContain(
+        `"pack_id":"${same[0]!.pack_id}"`,
+      ),
+    );
+  });
+
   it("holds the write until the lot's own id is typed, and clears it when the lot changes", async () => {
     await render({
       [CREDITS_READ]: walletWithLots({
@@ -1459,8 +1484,8 @@ describe("selling a lot at another pack's rates", () => {
       }),
     });
 
-    await openAct("Sell a lot at another pack's rates");
-    await screen.findByText("Sell a lot at another pack's rates");
+    await openAct("Change the price of a lot");
+    await screen.findByText("Change the price of a lot");
     const button = () =>
       screen.getByRole("button", {
         name: /^Re-price this lot$/,
@@ -1468,7 +1493,7 @@ describe("selling a lot at another pack's rates", () => {
     fireEvent.change(screen.getByLabelText(/Which lot/), {
       target: { value: LOT },
     });
-    fireEvent.change(screen.getByLabelText(/Sell it at/), {
+    fireEvent.change(screen.getByLabelText(/New price a minute/), {
       target: { value: "pro" },
     });
     fireEvent.change(screen.getByLabelText(/^Reason/), {

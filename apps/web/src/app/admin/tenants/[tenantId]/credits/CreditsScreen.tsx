@@ -81,7 +81,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
   const uprate = useAdminAccess("admin:tenants", "restate a payment on this client's wallet");
   const reprice = useAdminAccess(
     "admin:tenants",
-    "sell one of this client's lots at another pack's rates",
+    "change the price of one of this client's lots",
   );
   const [act, setAct] = useState<Act | null>(null);
   /** Opens a write. What the last one answered belongs to it, and would sit above an empty form. */
@@ -397,7 +397,7 @@ function FixChooser({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => v
     { act: { kind: "refund" }, line: "Send a captured payment back through the payment provider." },
     { act: { kind: "grant" }, line: "Credit with no payment behind it." },
     ...(wallet.lots.length > 0
-      ? [{ act: { kind: "reprice" } as Act, line: "Make the minutes in one lot cheaper." }]
+      ? [{ act: { kind: "reprice" } as Act, line: "A promotion or a negotiated deal: one lot, another price a minute." }]
       : []),
   ];
   return (
