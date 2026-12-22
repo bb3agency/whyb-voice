@@ -18,8 +18,9 @@
  * Adapted from the ideas in uiarc's `action-button`, `confirm-morph` and `action-swap`
  * (MIT, see ./LICENSE): one control that morphs through the states of its own action.
  * What is NOT carried over, and why:
- * - the width spring: every face sits in one grid cell, so the button is as wide as its
- *   widest face from the first paint and nothing around it moves;
+ * - the width spring: at rest the button is as wide as its own words. The first press gives it
+ *   the width of its widest face, and it keeps that from then on, so nothing moves again when the
+ *   work ends or the tick goes: that is when the person is reaching for it or for its neighbour;
  * - the label swap for the accessible name: the idle label stays in the DOM (transparent
  *   while another face shows) so the button keeps its name while it works, and a polite
  *   status line inside the button says "Saved" / "Could not save" for a screen reader.
@@ -52,6 +53,7 @@ import {
   SECONDARY_BUTTON,
   REFERENCE_KINDS,
   SECONDARY_BUTTON_SM,
+  sameSentence,
 } from "@/components/ui";
 
 import { TEXT_ACTION } from "@/components/console/section";
@@ -83,7 +85,7 @@ export const SUCCESS_HOLD_MS = 2000;
 export function problemToast(error: unknown, fallbackTitle: string) {
   if (error instanceof ApiProblem) {
     return {
-      title: error.title && error.title !== error.message ? error.title : fallbackTitle,
+      title: error.title && !sameSentence(error.title, error.message) ? error.title : fallbackTitle,
       description: error.remediation ? `${error.message} ${error.remediation}` : error.message,
       code: REFERENCE_KINDS.has(error.kind) && error.traceId ? error.traceId : undefined,
     };
@@ -461,7 +463,7 @@ export type ActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "c
   retryable?: boolean;
   variant?: ActionButtonVariant;
   /**
-   * Where a `text` button's label stands. The button is as wide as its longest face
+   * Where a `text` button's label stands. Once pressed the button is as wide as its longest face
    * ("Signing out…"), and a shorter label centred in that space lines up with nothing. `end` sets
    * it to the button's right edge, under the actions of other rows; `row-end` to the left on a
    * phone, where the row's words are stacked, and to the right from `sm`.
@@ -586,6 +588,8 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   const reasonId = useId();
   const [focused, setFocused] = useState(false);
   const status = given ?? "idle";
+  const [used, setUsed] = useState(status !== "idle");
+  if (!used && status !== "idle") setUsed(true);
   const failed = hasFailed(status);
   const retryable = mayRetry && status !== "refused";
   const wrap = isLong(children);
@@ -654,8 +658,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         <Face shown={status === "idle"} keepName wrap={wrap}>
           {children}
         </Face>
-        {/* A button that reports nothing (Cancel) has no other face to leave room for. */}
-        {given !== undefined && (
+        {used && (
           <>
             {/* The spinner stands in for the label's own icon, never beside it. */}
             <Face shown={status === "pending"} wrap={wrap} oneIcon>

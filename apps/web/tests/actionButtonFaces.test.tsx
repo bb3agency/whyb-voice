@@ -54,4 +54,14 @@ describe("a button after a failure", () => {
     render(<ActionButton variant="secondary">Cancel</ActionButton>);
     expect(screen.getByRole("button").textContent).toBe("Cancel");
   });
+
+  it("is as wide as its own words until it is pressed, and never narrower again after", () => {
+    const { rerender } = render(<ActionButton status="idle">Save name</ActionButton>);
+    expect(screen.getByRole("button").textContent).toBe("Save name");
+    rerender(<ActionButton status="pending">Save name</ActionButton>);
+    const working = screen.getByRole("button").textContent;
+    expect(working).toContain("Save name");
+    rerender(<ActionButton status="idle">Save name</ActionButton>);
+    expect(screen.getByRole("button").textContent).toBe(working);
+  });
 });
