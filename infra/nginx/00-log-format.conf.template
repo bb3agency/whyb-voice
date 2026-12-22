@@ -87,6 +87,9 @@ map $request_uri $whyb_logged_uri {
     # authorization `code` and a `state` naming the tenant and user; Meta's subscription
     # check carries the endpoint's `hub.verify_token` on `api.`. Each is a credential.
     "~^(?<whyb_log_oapath>[^?]*)\?(?:.*&)?(?:code|state|hub\.verify_token)="  "$whyb_log_oapath?[credential-redacted]";
+    # The address Plivo sends a recording's words to is proved by its signature alone
+    # (`apps/api/reliability/heard_address`), for a day.
+    "~^(?<whyb_log_sgpath>[^?]*)\?(?:.*&)?signature="  "$whyb_log_sgpath?signature=[redacted]";
 }
 
 # THE SAME SECRET ARRIVES THROUGH THE FIELD BESIDE IT, AND THIS FILE USED TO LOG THAT ONE
