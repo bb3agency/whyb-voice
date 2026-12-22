@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1472 faults: 31 A (broken or unreadable), 382 B (clearly wrong), 1059 C (polish).** 14 of 21 areas are in.
+**1591 faults: 33 A (broken or unreadable), 406 B (clearly wrong), 1152 C (polish).** 15 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -13,6 +13,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [05-agent-page](05-agent-page.md) | Agents list and one agent's page (05-agent-page) | 2 | 32 | 77 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
 | [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
+| [09-campaigns](09-campaigns.md) | 09 Campaigns (client list, new, one campaign, edit; admin Campaigns and Campaign setup) | 2 | 24 | 93 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [12-billing](12-billing.md) | Billing (/c/sri-clinic/billing and the old addresses /credits, /invoice, /spend, /usage) | 2 | 19 | 69 |
 | [14-admin-main](14-admin-main.md) | 14 Admin frame and main admin screens | 2 | 27 | 124 |
@@ -36,6 +37,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-1 | A | /leads table, a person whose name is one long unbroken word (an email) | The name runs over Phone, Stage and Owner; four columns print on top of each other and cannot be read | open |
 | 08-2 | A | /leads table and phone cards, any choice or many-part detail, all widt | A choice prints in its stored form ("site_visit"), several answers run together ("Braces,Cleaning"), a detail in parts prints "[object Object]". | open |
 | 08-3 | A | /settings/lead-details, How calls end, all widths | The bin deletes an outcome at once: | open |
+| 09-1 | A | `/campaigns/{id}?tab=calls`, 375 | Calls cannot be read on a phone. | open |
+| 09-2 | A | `/campaigns/{id}?tab=checks`, 375 (draft with checks left) | The open tab is cut off at the right edge: | open |
 | 11-1 | A | `/integrations`, any width, when one WhatsApp field is missing | The whole page is replaced by the error screen ("Cannot destructure property 'total' of 'e.messages'"): | open |
 | 11-2 | A | `/integrations`, Send results to, 1024 | The words run out of the buttons: | open |
 | 11-3 | A | `/integrations/developers`, Make an API key drawer, 1440 and 375 | The drawer's one main action, "Make the key", is plain black text, not a button: | open |
@@ -208,6 +211,30 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-47 | B | /leads/<id>, permission ended | The green Call now stays the loudest thing on the page while "Their permission ended 16 Dec" sits lowest in the side column (last of three on a phone) | open |
 | 08-48 | B | /leads/<id>, staff, 1440 and 375 | A greyed Call now and a full-width warning panel about 68px high state a rule that never changes for this person | open |
 | 08-128 | B | /leads Desk, 1440 and 1024 | The whole page slides sideways as well as the board: | open |
+| 09-3 | B | `/campaigns/{id}?tab=calls`, 1440 and 1024 | The four columns do not line up from row to row. | open |
+| 09-4 | B | `/campaigns`, 1440 and 1024 | The progress column does not line up. | open |
+| 09-5 | B | `/campaigns`, 1024 | A draft row's three buttons leave about 138px for the name, so "Created 05 Dec, 05:30 / pm" and "Can't launch yet: | open |
+| 09-6 | B | Every campaign screen and the list | Buttons in one row have uneven side space. | open |
+| 09-7 | B | Test call, saved numbers, all widths | In each saved-number pill the x stands in the middle with about 45px of nothing after it (pill 226px wide, x at 173). | open |
+| 09-8 | B | Campaign header, all states, 1440 | Five buttons, four heights and two text sizes in one row: | open |
+| 09-9 | B | Campaign header, 375 | Everything reads from the left edge except the buttons, which hang from the right, and "Duplicate" always falls alone onto a second line at the right. | open |
+| 09-10 | B | Every tab with folds, all widths | Collapse all and Expand all sit 4px above the first fold but 20px under the line above them, so they look stuck to the fold. | open |
+| 09-11 | B | Test call, 1440 and 1024 | The number row is off line: | open |
+| 09-12 | B | Leave people out, 375 | Phone numbers break in two: | open |
+| 09-13 | B | Test call, "Your test calls", 375 | Each call's four actions fall into two uneven lines: | open |
+| 09-14 | B | Settings, `Integrations` rows, 375 | "Connect" sits alone 23px under "Put back to shared" with an empty right half, so three rows take 530px and the button looks like it belongs to nothin | open |
+| 09-15 | B | Settings, `Integrations` fold title | The gold title and icon are hard to read on cream: | open |
+| 09-16 | B | `/campaigns/{id}/edit`, Set hours picked | The line under the switch still says "Your hours from Leads & hours." when the owner has picked Set hours and typed his own. | open |
+| 09-17 | B | Settings, Scheduled and Repeats card when something still blocks the s | "Won't start until the items below are fixed." and "Couldn't start. | open |
+| 09-18 | B | Script, `Files and notes it can use`, Add a file or note, all widths | "Write a note", "Upload a file" and "Add a link" look the same whichever is open, so the owner cannot see which form is showing. | open |
+| 09-19 | B | Call steps in full screen | "Choose a box to change it on the right" but the editor opens below the canvas. | open |
+| 09-20 | B | Draft header and Start dialog | The header says "4 checks left" but the dialog that opens lists 6 things to fix. | open |
+| 09-21 | B | `/admin/tenants/{id}/campaign-setup`, 375 | The chosen answer is cut: | open |
+| 09-22 | B | People tab on a draft, 1024 | The Status column is 80px wide, so its sentences stand one or two words to a line and one word is broken ("Appointmen / t booked"). | open |
+| 09-23 | B | Settings, Integrations, 1440 and 1024, when some actions can be custom | Connect and the switch do not line up: | open |
+| 09-24 | B | Improve, Follow up on WhatsApp, all widths | The switch is named "On", so when it is off it stands off beside the word "On", with "Sends this message after this campaign's calls." under it. | open |
+| 09-25 | B | Improve, last block, all widths | The test call (saved numbers, number, Call me) stands loose in the last place of the card grid with no card and no title, beside eleven cards that hav | open |
+| 09-26 | B | `/campaigns/{id}/edit`, saved with no name, all widths | "Give this campaign a name." shows only by Save at the foot, about 1,250px below the Name box. | open |
 | 11-6 | B | `/integrations`, Accounts your agents use; all widths | "Connect each one once. | open |
 | 11-7 | B | `/integrations`, page top and Used on calls; agent Actions tab; campai | The three steps (set up once here, allow per agent, switch on per campaign and line) are never said together. | open |
 | 11-8 | B | `/integrations`, set-up drawer; agent Actions tab after switching on;  | "For campaigns and lines you have, switch it on there." names no place and links to none; the owner has to find each campaign alone. | open |
@@ -821,6 +848,99 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-125 | C | /admin/tenants/<id>/lead-details | Rows 41, 44, 115 and 119 show here too; the summary is a broken sentence: | open |
 | 08-126 | C | All four pages, names in the lists | Names and headings set to medium weight draw as regular: | open |
 | 08-127 | C | Phone foot menu on /lead-sources and /lead-details | Only Pip is green, so Pip looks like the page you are on | open |
+| 09-27 | C | `/campaigns/{id}?tab=calls`, 375 | The search hint is cut: | open |
+| 09-28 | C | `/campaigns`, 1440, six-figure counts | "98,431 of 1,28,400 reached" breaks onto two lines in the 184px column while 9,850 fits, so the bar drops 21px in that row only. | open |
+| 09-29 | C | `/campaigns`, 1440 | With real counts the eight status chips break to two lines ("Archived" alone on the second) while the search box floats at mid height between the two, | open |
+| 09-30 | C | Settings, `Integrations`, all widths | Every switch stops 12px short of the edge that the row lines, boxes and buttons reach (1120 against 1132; 1914 against 1926 on the phone). | open |
+| 09-31 | C | `/campaigns/{id}/edit`, all widths | Two full lines 25px apart with nothing between them, where "How the calls go out" ends and "Calling rules" starts. | open |
+| 09-32 | C | Script tab, `Files and notes it can use` | Two lines 17px apart open the list: | open |
+| 09-33 | C | Script tab, spaces between folds | The first three folds are 40px apart, the rest 32px (all other tabs 32). | open |
+| 09-34 | C | Script tab, script buttons, all widths | "Copy this script" is 32px tall with 13px grey words beside "Start from another script" and "Paste a script", 30px with 12px dark words. | open |
+| 09-35 | C | Script tab, Pip band, 1024 and 1440 | Language and Tone boxes are 34px, "Let Pip write it" is 36, and the button starts 3px higher; the two labels sit 2px above the words in their boxes. | open |
+| 09-36 | C | Script tab, Call steps bar, all widths | Five buttons and one loose sentence are mixed in one wrapping row: | open |
+| 09-37 | C | Fold headers with a second line, 375 | The (i) and the count pill float half way down between the title and the hint (title at 565, pill at 595), and the hint starts 4px left of the text be | open |
+| 09-38 | C | Checks, `Before it can call`, 375 and 1440 | The green "Next" band runs out past the text on both sides: | open |
+| 09-39 | C | Checks, `Before it can call` | Three checks are ruled rows, then "Where did this list come from?", also one of the 4 counted checks, follows 24px later with no line and no circle, s | open |
+| 09-40 | C | Settings, `Alerts` | 44px of empty space under Save alerts, 20 in the other folds. | open |
+| 09-41 | C | Settings, `When to call`, all widths | Links are larger than the sentence they end: | open |
+| 09-42 | C | Settings, day chips, 375 | The day words sit about 3 to 4px above the middle of their chips once the chips grow to 44px. | open |
+| 09-43 | C | Settings, `If nobody answers` | "At most 1 days, so no one is called every day." | open |
+| 09-44 | C | Settings on a repeating draft, 1440 | "Start later" fills only the left half (372 of 756px) with nothing beside it. | open |
+| 09-45 | C | Before it dials, 1440 | Prices with paise: | open |
+| 09-46 | C | Progress, `Results`, 1440 and 375 | "Show as table" stops 8px inside the right edge (1124 against 1132) and on a phone starts 8px in from the left (1241 against 1233) under text that sta | open |
+| 09-47 | C | People, `Add people`, 1440 and 375 | "Sample CSV" stops 8px short of the edge (1124 against 1132). | open |
+| 09-48 | C | Progress, `How it calls` | The fold is named "How it calls" and its first line is the heading "How it calls", 55px below. | open |
+| 09-49 | C | Progress, `How it calls`, large list | "1204 waiting" has no comma while the rest of the screen writes 1,204. | open |
+| 09-50 | C | Progress, `Results` | "Ask Pip about this campaign" takes a whole line above the figures with 850px of nothing to its left. | open |
+| 09-51 | C | Progress, `Where it stands` | "Calls at once" sits 2px lower than the three labels beside it, and its number 4px lower, because of the (i). | open |
+| 09-52 | C | Improve, 1440 | The questions list stops at 928 while the cards under it run to 1153, so the tab has two right edges. | open |
+| 09-53 | C | Your test calls (End call) and the box editor's remove button, all wid | Both are written to be red but draw as plain buttons. | open |
+| 09-54 | C | People: Add contact and Paste forms; Script: add file, note or link fo | The boxes stop 78 to 102px short of the list's right edge under them (654 against 756px wide). | open |
+| 09-55 | C | Every pair of small buttons: What this campaign is for (Save, Cancel), | The dark button is 28px tall and the outlined one beside it 30. | open |
+| 09-56 | C | People, Add contact, 1440 | Phone and Name boxes are 34px beside a 30px Add. | open |
+| 09-57 | C | Rehearse panel, all widths | The message box is 34px beside a 38px Send; on a phone 44 beside 48. | open |
+| 09-58 | C | Make a spreadsheet drawer, foot and column list | Cancel is 34px beside a 36px "Make the spreadsheet". | open |
+| 09-59 | C | Make a spreadsheet drawer, 375 | "Not connected" drops under its sentence instead of staying at the right. | open |
+| 09-60 | C | "What it is told" drawer, all widths | A drawer with a title and no line under it has the title about 12px higher than the x, with empty space below it. | open |
+| 09-61 | C | Script summary, 375 | Label to value is 33px and value to the next label is also 33px, so the pairs cannot be told apart. | open |
+| 09-62 | C | Script tab, Let Pip write it when it fails, all widths | The error appears about 118px below the button, under the "Start from another script" row. | open |
+| 09-63 | C | Settings, Integrations, Put back to shared when it fails | The error appears once under the whole list, not by the row that was pressed. | open |
+| 09-64 | C | People, Leave them out when it fails, 375 | The error sits between the sentence and the button in one wrapping row, so it pushes the button down the page. | open |
+| 09-65 | C | Script tab, buttons above the call steps, 1440 | Edit script, Rehearse and What it is told are 12px apart; the row above them is 8px. | open |
+| 09-66 | C | Edit your script, Pip band, 375 | Language and Tone start at different x and are 150 and 167px wide; the band's inside space is 13px here and 17px in the band on the tab. | open |
+| 09-67 | C | Script tab, call steps when empty, 375 and 1440 | Two boxes one above the other say nearly the same thing, one dashed and one solid, in two line colours. | open |
+| 09-68 | C | Script tab, Pip note | "8000 characters left" has no comma; other counts have one. | open |
+| 09-69 | C | Box editor in the call steps, 1440 | The headings "What can happen next" and "Caller and agent responses" sit on their box's line with a cream patch behind them, while the other headings  | open |
+| 09-70 | C | Box editor, What can happen next, long names | The tick shrinks to about 13px (16 on other lines) and its words start 3px further left. | open |
+| 09-71 | C | Call steps in full screen | Two Close buttons show at once. | open |
+| 09-72 | C | Script tab, touch | Targets under 44px: | open |
+| 09-73 | C | Campaign header, rename in place, 375 and 1440 | Opening it moves the status to its own line, so the page jumps 26px on a phone; on a wide screen the 34px box makes the title line taller. | open |
+| 09-74 | C | `/campaigns` and campaign menu, Archive dialog | The confirm button is red although nothing is lost and the text says "You can restore it". | open |
+| 09-75 | C | Every date picker: Start later, spreadsheet dates, DLT registration | The calendar's day columns are uneven: | open |
+| 09-76 | C | Calls tab, Listen opened, 1440 | "Listen" (80px) turns into "Fold" (71px), so that row's columns jump 9px. | open |
+| 09-77 | C | Calls tab, live and missed calls | "Listen" is offered on calls with a length of 0:00 where there is nothing to hear. | open |
+| 09-78 | C | People, Paste and Add contact, 375 | The button of the open form looks the same as the other one. | open |
+| 09-79 | C | People tab, 1440 with two or three lines of result chips | The search box floats at mid height beside the chips, as on the list. | open |
+| 09-80 | C | People tab on a draft, 1440 | The Status column is about 175px, so its sentences run to three lines and more while the Name column has room to spare. | open |
+| 09-81 | C | Checks, What callers will ask, answer open, 375 | "Not something we answer" is set 12px in from the boxes above it, and Cancel drops alone onto a second line. | open |
+| 09-82 | C | Settings, When to call on a draft, 1440 | "Sun" stands alone on a second line. | open |
+| 09-83 | C | Settings, Start later, 375 | The date is 256px and the time 160px wide, one above the other, neither as wide as the 311px form. | open |
+| 09-84 | C | Campaign not calling, notice at the top | Two problems run on from each other with gaps of 10 and 8px, and "It restarts by itself once fixed." stands 4px under the button. | open |
+| 09-85 | C | Improve cards, 375 | The (i) stands at a different place on each card because it follows the wrapped title. | open |
+| 09-86 | C | Campaign header, 1440 draft | "4 checks left. | open |
+| 09-87 | C | Campaign header, disabled buttons | Stop campaign when disabled has two looks: | open |
+| 09-88 | C | Before it dials, 1440 | Rows are 30px apart, but 35 after a value that wraps, so the list looks uneven. | open |
+| 09-89 | C | Before it dials, 375 and 1440 | The number breaks ("+91 / 80000 00010") and so does "Do-not- / call list". | open |
+| 09-90 | C | Progress, On a call now, 375 | The number and the timer break apart and leave a dot hanging at the end of the first line. | open |
+| 09-91 | C | `/campaigns` filters against rows | The filter says "Finished", its rows say "Completed". | open |
+| 09-92 | C | Script tab, Paste a script and the box editor | "Paste the text Copy this script gave you" reads as if a word is missing. | open |
+| 09-93 | C | Test call fold, all widths | The first line stands 37px under the fold's line, 17 to 22 in the other folds. | open |
+| 09-94 | C | Improve, Suggested changes, 1440 | "Check now" stops 8px short of the edge the lines reach. | open |
+| 09-95 | C | Improve and Calls, search or filter with no match | In the questions list the no-match line has no space above or below and touches both lines; in the calls list it has 12px and is set 16px in from the  | open |
+| 09-96 | C | Settings, What it notes, 1440 | The move and delete buttons stand 4px apart, other icon pairs 8. | open |
+| 09-97 | C | `/campaigns`, few campaigns or a failed load, all widths | The filter changes its whole look with the number of statuses: | open |
+| 09-98 | C | `/campaigns`, load failed | A tray with a single "All" and a search box stand above "We could not load this", with nothing to filter or search. | open |
+| 09-99 | C | `/campaigns`, search on, 375 against 1440 | "5 of 5 campaigns matching" has 26px above and 37 below on a phone, 17 and 25 on a wide screen, because "Show all" makes the line 44px tall on touch. | open |
+| 09-100 | C | `/campaigns/{id}`, staff or load failed, 375 | A person without a rename right loses the pencil and the status moves left, so the header differs between two people. | open |
+| 09-101 | C | `/campaigns/{id}`, a call still connecting, 1440 | "On a call now" fills half the fold with one word, "Connecting...", beside a list of five steps. | open |
+| 09-102 | C | `/admin/tenants/{id}/campaigns`, 1440 and 1024 | Rows start 8px to the right of the heading, the links and the lines (`sm:px-2`), while on a phone they line up. | open |
+| 09-103 | C | `/admin/tenants/{id}/campaigns`, 1440 | Status and date start at a different x in every row (they follow the name), and Archive takes a line of its own under each name with 600px empty at it | open |
+| 09-104 | C | `/admin/tenants/{id}/campaigns` | Every status dot is the same grey: | open |
+| 09-105 | C | `/admin/tenants/{id}/campaigns` | The Live and Archived switch is two green links; the picked one is only underlined, unlike the tabs above it. | open |
+| 09-106 | C | `/admin/tenants/{id}/campaigns`, 375 | The floating Pip button covers the right end of the last row, and the client's tab row starts with "Money" cut to "M". | open |
+| 09-107 | C | `/admin/tenants/{id}/campaign-setup`, 1440 | Four right edges on one page: | open |
+| 09-108 | C | `/admin/tenants/{id}/campaign-setup` | "needs a current DND scrub, on DND scrub;" says the words twice. | open |
+| 09-109 | C | `/admin/tenants/{id}/campaign-setup` | Values are shown as stored, in lower case: | open |
+| 09-110 | C | `/admin/tenants/{id}/campaign-setup`, 375 and 1440 | The (i) stands 20px from the heading on a phone and 10 on a wide screen. | open |
+| 09-111 | C | `/admin/tenants/{id}/campaign-setup` | "The exact wording registered with the registrar." and the red "Type the wording registered with the registrar." show one under the other and say the  | open |
+| 09-112 | C | `/admin/tenants/{id}/campaign-setup` | "Re-recording is normal, it updates what is on file." stands as far from its button (19px) as from the date above it, so it reads as a hint for the da | open |
+| 09-113 | C | Settings, Integrations, 375 | "Customise" becomes a bare arrow with no word. | open |
+| 09-114 | C | Settings, Integrations, Customise drawer, 375 | In the Account line "Not connected" drops under the word Account while "Add one on Integrations" floats half way between the two. | open |
+| 09-115 | C | Settings, Integrations, Customise drawer, all widths | Cancel and Save stand in the middle of the drawer with "Try it as it is saved now" under them, and Cancel is a green link. | open |
+| 09-116 | C | Script tab, Versions dialog, 1440 and 375 | "Put back" stands at the right for a short reason and drops under the text at the left for a long one, so the buttons do not line up. | open |
+| 09-117 | C | Script tab, call steps with saved versions, 1440 and 375 | At 1440 the buttons take three lines, with "Add a step" and "Open full screen" each alone on one. | open |
+| 09-118 | C | `/campaigns/{id}/edit`, Tries per person | Up to 20 number buttons: | open |
+| 09-119 | C | Script tab, Pip's last try failed or allowance used up, all widths | Two dark "Try again" buttons show at once, one 36px in the band and one 28px in the notice about 250px below, and "See why below" points past three ot | open |
 | 11-57 | C | `/integrations`, account names, 1440 and 375 | A long email splits mid-word anywhere it does not fit. | open |
 | 11-58 | C | `/integrations`, Send results to, 1440 | The three buttons of a row stack three high, making each row about 130 px. | open |
 | 11-59 | C | `/integrations`, Send results to | "Google connection ready" and "LeadSquared keys saved" stand under a heading "Key". | open |
