@@ -274,8 +274,11 @@ class Spent:
     gemini_inr: Decimal = Decimal(0)
     brave_inr: Decimal = Decimal(0)
     cartesia_chars: Decimal = Decimal(0)
+    #: Heard by Sarvam: the minutes of every call, less what another company heard.
     minutes: Decimal = Decimal(0)
     clear_minutes: Decimal = Decimal(0)
+    #: What Sarvam spoke beyond `clear_minutes`, below 0 where another company's voice did.
+    sarvam_kchars: Decimal = Decimal(0)
     sarvam_inr: Decimal = Decimal(0)
 
     def __add__(self, other: Spent) -> Spent:
@@ -284,20 +287,29 @@ class Spent:
 
 #: One pass over an account's rows. `unit_cost_paid` is our cost for one unit of `qty`.
 _USAGE: Final = text(
-    "SELECT unit_type, coalesce(meta->>'model', meta->>'llm_model', '') AS model, "
+    "SELECT unit_type, "
+    "coalesce(meta->>'backup_model', meta->>'model', meta->>'llm_model', '') AS model, "
     "coalesce(meta->>'engine_rate_key', '') AS rate_key, "
     "coalesce(meta->>'engine', '') AS engine, "
+    "coalesce(meta->>'backup_component', '') AS part, "
+    "coalesce(meta->>'backup_provider', '') = 'sarvam' AS by_sarvam, "
     "coalesce(sum(qty), 0) AS qty, coalesce(sum(qty * unit_cost_paid), 0) AS inr, "
     "coalesce(sum(qty * unit_cost_paid) FILTER (WHERE meta->>'kind' = 'web'), 0) AS web_inr "
     "FROM usage_events WHERE occurred_at >= :since AND occurred_at < :until "
-    "AND unit_type IN ('llm_ktok_in', 'llm_ktok_out', 'llm_10ktok_cached_in', "
+    "AND (meta->>'kind' = 'backup_provider' OR unit_type IN ("
+    "'llm_ktok_in', 'llm_ktok_out', 'llm_10ktok_cached_in', "
     "'ai_assist_ktok_in', 'ai_assist_ktok_out', 'ai_assist_10ktok_cached_in', 'ai_stt_min', "
-    "'tts_kchars', 'platform_min', 'public_lookup') GROUP BY 1, 2, 3, 4"
+    "'tts_kchars', 'platform_min', 'public_lookup')) GROUP BY 1, 2, 3, 4, 5, 6"
 )
 _OURS: Final = text(
     "SELECT coalesce(meta->>'model', '') AS model, coalesce(sum(qty * unit_cost_paid), 0) AS inr "
     "FROM platform_ai_usage WHERE occurred_at >= :since AND occurred_at < :until GROUP BY 1"
 )
+
+
+def _is_clear(row: Any) -> bool:
+    tier = client_voice_tier(row.engine, row.rate_key)
+    return tier is not None and tier != PREMIUM_VOICE_TIER
 
 
 def _spent_of(rows: Sequence[Any]) -> Spent:
@@ -306,9 +318,14 @@ def _spent_of(rows: Sequence[Any]) -> Spent:
         inr, qty = Decimal(row.inr), Decimal(row.qty)
         if row.unit_type == "tts_kchars":
             total += Spent(cartesia_chars=qty * 1000)
+        elif row.part == "hearing":
+            total += Spent(minutes=Decimal(0) if row.by_sarvam else -qty)
+        elif row.part == "voice":
+            # A Clear minute already holds Sarvam's voice, and a Studio one never does.
+            if _is_clear(row) != row.by_sarvam:
+                total += Spent(sarvam_kchars=qty if row.by_sarvam else -qty)
         elif row.unit_type == "platform_min":
-            tier = client_voice_tier(row.engine, row.rate_key)
-            clear = tier is not None and tier != PREMIUM_VOICE_TIER
+            clear = _is_clear(row)
             total += Spent(minutes=qty, clear_minutes=qty if clear else Decimal(0))
         elif row.unit_type == "public_lookup":
             total += Spent(brave_inr=Decimal(row.web_inr))
@@ -348,9 +365,11 @@ def _taken(service: Service, used: Spent, chars_per_minute: Decimal) -> Decimal:
         return used.cartesia_chars
     else:
         # Sarvam's published prices: the minute we attest holds the phone line too.
-        voice = max(SARVAM_SPEECH_INR_PER_KCHAR.values()) * chars_per_minute / 1000
+        spoken = used.clear_minutes * chars_per_minute / 1000 + used.sarvam_kchars
         taken = (
-            used.minutes * SARVAM_HEARING_INR_PER_MIN + used.clear_minutes * voice + used.sarvam_inr
+            max(Decimal(0), used.minutes) * SARVAM_HEARING_INR_PER_MIN
+            + max(Decimal(0), spoken) * max(SARVAM_SPEECH_INR_PER_KCHAR.values())
+            + used.sarvam_inr
         )
     return taken * (1 + service.tax_pct / _HUNDRED)
 

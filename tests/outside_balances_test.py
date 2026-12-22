@@ -170,18 +170,11 @@ def test_a_monthly_allowance_is_counted_from_the_day_it_was_last_filled() -> Non
     assert since.date() == date(2026, 11, 30)
 
 
-async def test_our_own_ledgers_say_what_each_service_took() -> None:
-    """An hour nobody else writes rows in, so the sum over every account is this test's."""
+async def _spent_on(rows: list[tuple[str, str, str, dict[str, str]]]) -> Spent:
+    """What these usage rows come to, at an hour nobody else writes rows in: the sum is over every
+    account."""
     tenant_id, _ = await _tenant()
     at = datetime(2031, 1, 1, tzinfo=UTC) + timedelta(minutes=uuid.uuid4().int % 4_000_000)
-    rows = [
-        ("ai_assist_ktok_in", "100", "0.02", {"model": "gemini-3.1-flash-lite"}),
-        ("ai_assist_ktok_out", "10", "0.15", {"model": "gemini-3.1-flash-lite"}),
-        ("ai_assist_ktok_in", "5", "9", {"model": "gpt-4o-mini"}),
-        ("public_lookup", "1", "0.45", {"kind": "web"}),
-        ("public_lookup", "1", "0.01", {"kind": "weather"}),
-        ("ai_stt_min", "2", "0.5", {"model": "saaras"}),
-    ]
     async with tenant_session(tenant_id) as session:
         for unit, qty, cost, meta in rows:
             await session.execute(
@@ -201,13 +194,69 @@ async def test_our_own_ledgers_say_what_each_service_took() -> None:
                     "m": json.dumps(meta),
                 },
             )
-    found = await balance_reading.spent(at - timedelta(minutes=5), at + timedelta(minutes=5))
+    return await balance_reading.spent(at - timedelta(minutes=5), at + timedelta(minutes=5))
+
+
+async def test_our_own_ledgers_say_what_each_service_took() -> None:
+    rows = [
+        ("ai_assist_ktok_in", "100", "0.02", {"model": "gemini-3.1-flash-lite"}),
+        ("ai_assist_ktok_out", "10", "0.15", {"model": "gemini-3.1-flash-lite"}),
+        ("ai_assist_ktok_in", "5", "9", {"model": "gpt-4o-mini"}),
+        ("public_lookup", "1", "0.45", {"kind": "web"}),
+        ("public_lookup", "1", "0.01", {"kind": "weather"}),
+        ("ai_stt_min", "2", "0.5", {"model": "saaras"}),
+    ]
+    found = await _spent_on(rows)
     assert found == Spent(
         gemini_inr=Decimal("3.5"), brave_inr=Decimal("0.45"), sarvam_inr=Decimal(1)
     )
     # What Google takes off the credit holds its tax.
     taken = balance_reading._taken(services()["gemini"], found, Decimal(0))
     assert taken == Decimal("4.13")
+
+
+async def test_what_plivo_heard_and_spoke_is_not_taken_off_sarvams_credit() -> None:
+    clear = {"engine": "pipecat", "engine_rate_key": "studio", "llm_model": "gemini-2.5-flash-lite"}
+    studio = {**clear, "engine_rate_key": "byok_llm_voice"}
+
+    def apart(base: dict[str, str], part: str, provider: str, model: str) -> dict[str, str]:
+        return {
+            **base,
+            "kind": "backup_provider",
+            "backup_component": part,
+            "backup_provider": provider,
+            "backup_model": model,
+        }
+
+    found = await _spent_on(
+        [
+            # A Koyal call Mayna heard for eight of its ten minutes, and Sarvam for two.
+            ("platform_min", "10", "2", clear),
+            ("other", "8", "0.15", apart(clear, "hearing", "plivo", "mayna")),
+            ("other", "2", "0.49", apart(clear, "hearing", "sarvam", "saaras")),
+            ("other", "6", "1", apart(clear, "voice", "plivo", "koyal")),
+            # Its stand-in, whose voice the Clear minute already holds.
+            ("other", "2", "3", apart(clear, "voice", "sarvam", "bulbul:v3")),
+            # A Studio call whose own voice failed: Sarvam spoke, and another Gemini answered.
+            ("platform_min", "5", "2", studio),
+            ("other", "1", "3", apart(studio, "voice", "sarvam", "bulbul:v3")),
+            ("other", "10", "0.05", apart(studio, "model", "google", "gemini-3.1-flash-lite")),
+        ]
+    )
+    assert found == Spent(
+        gemini_inr=Decimal("0.5"),
+        minutes=Decimal(7),
+        clear_minutes=Decimal(10),
+        sarvam_kchars=Decimal(-5),
+    )
+    sarvam = services()["sarvam"]
+    # Seven minutes heard, and the ten thousand characters of ten Clear minutes less five.
+    before_tax = 7 * Decimal("0.49") + 5 * Decimal("3.00")
+    tax = 1 + sarvam.tax_pct / Decimal(100)
+    assert balance_reading._taken(sarvam, found, Decimal(1000)) == before_tax * tax
+    # A week Plivo alone served took nothing.
+    plivos = Spent(minutes=Decimal(-1), clear_minutes=Decimal(1), sarvam_kchars=Decimal(-2))
+    assert balance_reading._taken(sarvam, plivos, Decimal(1000)) == 0
 
 
 async def test_the_domain_is_read_from_its_registry(monkeypatch: pytest.MonkeyPatch) -> None:
