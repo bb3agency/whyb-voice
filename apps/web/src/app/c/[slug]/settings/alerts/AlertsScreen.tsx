@@ -87,7 +87,8 @@ export function AlertsScreen() {
 
   const current = state.data;
   // The read `TeamList` makes, from the cache.
-  const team = useTeamContacts(session).data?.contacts.filter((contact) => contact.verified).length;
+  const contacts = useTeamContacts(session);
+  const team = contacts.data?.contacts.filter((contact) => contact.verified).length;
 
   /*
    * NOTHING IS WRITABLE BY THE ASSISTANT HERE: the owner's WhatsApp is a consent recorded
@@ -141,6 +142,7 @@ export function AlertsScreen() {
   return (
     <PageStack>
       <PageTop
+        summaryPending={contacts.isLoading && "You and 2 from your team hear now."}
         summary={
           <>
             What we tell you, and where.

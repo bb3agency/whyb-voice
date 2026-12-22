@@ -118,7 +118,7 @@ export function PaymentsScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={status.isLoading}
+        summaryPending={status.isLoading && "Razorpay is taking payments in live mode. 1 dispute needs an answer by 24 Dec."}
         summary={
           <>
             {status.data ? (

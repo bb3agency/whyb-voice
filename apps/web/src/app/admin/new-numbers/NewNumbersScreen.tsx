@@ -104,13 +104,15 @@ export function NewNumbersScreen() {
   const asked = useSearchParams().get("client");
   const [open, setOpen] = useState<string | null>(asked);
   const clients = board.data?.clients;
+  const waiting = accounts.isLoading || board.isLoading;
   const opened = clients?.find((client) => client.tenant_id === open);
 
   return (
     <PageStack>
       <PageTop
+        summaryPending={waiting && "3 of 12 clients are on their new number. 4 wait for us."}
         summary={
-          <>
+          waiting ? undefined : <>
             {clients && clients.length > 0 && places.length > 0 ? (
               <Standing clients={clients} total={board.data?.total ?? clients.length} />
             ) : (

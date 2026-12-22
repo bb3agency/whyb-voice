@@ -103,7 +103,7 @@ export default function DataRightsPage() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={desk.isLoading}
+        summaryPending={desk.isLoading && "2 open · 1 due soon · 0 overdue"}
         summary={
           <span className="inline-flex flex-wrap items-center gap-x-1">
             {COPY.description}

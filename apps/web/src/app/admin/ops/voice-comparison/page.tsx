@@ -46,8 +46,10 @@ export default function VoiceComparisonPage() {
   });
 
   // The same queries the screen reads, so the sentence costs no request of its own.
-  const setup = useComparisonSetup(ready).data;
-  const rounds = useComparisonRounds(ready).data?.rounds;
+  const setupRead = useComparisonSetup(ready);
+  const roundsRead = useComparisonRounds(ready);
+  const setup = setupRead.data;
+  const rounds = roundsRead.data?.rounds;
   const finished = rounds?.filter((round) => round.finished_at).length ?? 0;
 
   const [roundId, setRoundId] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export default function VoiceComparisonPage() {
             </button>
           ) : undefined
         }
+        summaryPending={(identityLoading || setupRead.isLoading || roundsRead.isLoading) && "Ready to compare. 4 rounds so far, 3 finished."}
         summary={
           <>
             {setup && rounds ? (

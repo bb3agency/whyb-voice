@@ -23,10 +23,13 @@ const FrameContext = createContext<Frame | null>(null);
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const GRID = "mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3";
-/** A long name wraps beside its mark, never under it. */
-const NAMED = "flex min-w-0 items-center gap-3";
+/** A long name wraps beside its mark, never under it, and a state that does not fit goes under the
+ *  name. Stretched, so one line stands level with the mark and five begin at its top. */
+const NAMED = "flex min-w-0 items-stretch gap-3";
+const NAME_LINE = "flex min-w-0 flex-wrap content-center items-center gap-x-3 gap-y-1.5";
+const STATUS = "flex flex-wrap items-center gap-2";
 const TITLE = "min-w-0 text-title text-ink [overflow-wrap:anywhere] sm:text-page";
-const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [&_b]:font-semibold [&_b]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
+const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [&_b]:whitespace-nowrap [&_b]:font-semibold [&_b]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
 // On a phone the actions go under the sentence at full width, where the thumb is. `flex-auto`, so a
 // button that does not fit beside its neighbour takes the next line rather than breaking its words.
 const ACTIONS = "flex w-full flex-wrap items-center gap-2 sm:w-auto sm:pt-0.5 [&>*]:max-sm:flex-auto";
@@ -81,15 +84,15 @@ export function PageTopFrame({
         <header data-slot="page-top" className={GRID}>
           <div ref={setBack} className={BACK_LINE} />
           <div className="min-w-0 flex-1 basis-72">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <div className={NAMED}>
-                <div ref={setMark} className="flex empty:hidden" />
+            <div className={NAMED}>
+              <div ref={setMark} className="flex items-start empty:hidden" />
+              <div className={NAME_LINE}>
                 <Heading className={TITLE}>
                   <span ref={setName} className="contents" />
                   {own.control ? null : (own.title ?? title)}
                 </Heading>
+                <div ref={setStatus} className={`${STATUS} empty:hidden`} />
               </div>
-              <div ref={setStatus} className="flex flex-wrap items-center gap-2 empty:hidden" />
             </div>
             <div ref={setSummary} className="empty:hidden" />
           </div>
@@ -117,8 +120,13 @@ export type PageTopProps = {
   mark?: ReactNode;
   /** ONE sentence saying what matters now, with the figures in `<b>`. Only what the screen has read. */
   summary?: ReactNode;
-  /** The sentence is on its way: hold its line, so the page does not jump when it lands. */
-  summaryPending?: boolean;
+  /**
+   * The sentence is on its way: hold its place, so the page does not jump when it lands. `true` holds
+   * one line. A sentence that can take two is held by words of its usual length ("3 clients wait for
+   * a number. The oldest has waited 2 days."), never read out: they wrap where it will. With a
+   * `summary` they stand for what is still to follow it.
+   */
+  summaryPending?: boolean | string;
   /** A state or two beside the title: `StatusPill`. */
   status?: ReactNode;
   /** The screen's one main action, and at most a quiet second. */
@@ -144,7 +152,23 @@ export function PageTop(props: PageTopProps) {
   }, [setTitle, title, control]);
 
   const back = props.back ? <Back {...props.back} /> : null;
-  const summary = props.summary ? (
+  const held =
+    typeof props.summaryPending === "string" ? (
+      <>
+        <span className="sr-only">Loading</span>
+        <span
+          aria-hidden
+          className="animate-pulse select-none rounded bg-ink/[0.06] box-decoration-clone text-transparent motion-reduce:animate-none"
+        >
+          {props.summaryPending}
+        </span>
+      </>
+    ) : null;
+  const summary = held ? (
+    <p className={SUMMARY}>
+      {props.summary} {held}
+    </p>
+  ) : props.summary ? (
     <p className={SUMMARY}>{props.summary}</p>
   ) : props.summaryPending ? (
     <p className={SUMMARY}>
@@ -176,14 +200,12 @@ export function PageTop(props: PageTopProps) {
     <div data-slot="page-top" className={GRID}>
       {back ? <div className={BACK_LINE}>{back}</div> : null}
       <div className="min-w-0 flex-1 basis-72">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {props.title ? (
-            <div className={NAMED}>
-              {props.mark}
-              <h1 className={TITLE}>{props.titleControl ?? props.title}</h1>
-            </div>
-          ) : null}
-          {props.status ? <div className="flex flex-wrap items-center gap-2">{props.status}</div> : null}
+        <div className={NAMED}>
+          {props.title && props.mark ? <div className="flex items-start">{props.mark}</div> : null}
+          <div className={NAME_LINE}>
+            {props.title ? <h1 className={TITLE}>{props.titleControl ?? props.title}</h1> : null}
+            {props.status ? <div className={STATUS}>{props.status}</div> : null}
+          </div>
         </div>
         {summary}
       </div>

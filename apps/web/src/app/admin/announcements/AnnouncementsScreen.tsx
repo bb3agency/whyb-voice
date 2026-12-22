@@ -135,9 +135,9 @@ export function AnnouncementsScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={list.isLoading}
+        summaryPending={list.isLoading && "1 current: 1 showing now, 0 scheduled."}
         summary={
-          <>
+          list.isLoading ? undefined : <>
             {list.data && list.data.total > 0 ? (
               <>
                 <b>

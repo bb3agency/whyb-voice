@@ -111,7 +111,7 @@ export function OperatorsScreen({
   return (
     <PageStack>
       <PageTop
-        summaryPending={list.isLoading}
+        summaryPending={list.isLoading && "4 people can sign in, 2 of them super admins. 1 has not used the setup link."}
         summary={
           operators ? (
             <>
