@@ -27,11 +27,13 @@ from apps.api.core.settings import get_settings
 from apps.api.crm import call_hearing
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import mayna_recordings as mayna
+from apps.api.ops.service_hold import note_refusal, note_serving
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.heard_address import HEARD_PROVIDER, heard_address
 from apps.api.reliability.hook_health import note_expected
 from apps.api.reliability.service import mark_inbox_processed
 from apps.api.reliability.service_refusals import doubt
+from apps.api.worker.voice_service import PLIVO_SPEECH
 from apps.workers.storage import presigned_url, read_recording, recording_size
 
 log = get_logger(__name__)
@@ -54,9 +56,15 @@ async def _fail(tenant_id: UUID, hearing_id: UUID, failure: mayna.Failure) -> st
         await call_hearing.fail(session, hearing_id=hearing_id, failure=failure)
     log.warning("recording_not_heard", extra={"hearing_id": str(hearing_id), "why": failure})
     if failure == "no_credit":
-        # One balance pays for calls and speech alike, so it is looked at now.
-        await doubt("plivo")
+        await _out_of_credit()
     return failure
+
+
+async def _out_of_credit() -> None:
+    """Nothing can ask the speech account how it stands, so its own word is taken. It may be its
+    monthly limit or the balance our calls are paid from too, so that one is looked at now."""
+    await doubt("plivo")
+    await note_refusal(PLIVO_SPEECH, "credit")
 
 
 async def _claim(tenant_id: UUID, hearing_id: UUID) -> bool:
@@ -118,9 +126,11 @@ async def _hear(
             log.info("recording_heard_by_address", extra={"hearing_id": str(hearing_id)})
         else:
             async with tenant_session(tenant_id) as session:
-                return await call_hearing.take(
+                outcome = await call_hearing.take(
                     session, tenant_id=tenant_id, hearing_id=hearing_id, answer=answer
                 )
+            await note_serving(PLIVO_SPEECH)
+            return outcome
     return await _by_url(tenant_id, hearing_id, key, languages)
 
 
@@ -176,7 +186,9 @@ async def take_recording_hearing(ctx: dict[str, Any], payload: dict[str, Any]) -
     async with untenanted_session() as session:
         await mark_inbox_processed(session, row_id=UUID(str(payload["inbox_id"])))
     if answer.failure == "no_credit":
-        await doubt("plivo")
+        await _out_of_credit()
+    elif answer.failure is None:
+        await note_serving(PLIVO_SPEECH)
     return outcome
 
 

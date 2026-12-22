@@ -139,7 +139,15 @@ def looked(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     async def doubt(name: str) -> None:
         seen.append(name)
 
+    async def refused_us(name: str, why: str) -> None:
+        seen.append(f"{name} {why}")
+
+    async def serves(name: str) -> None:
+        seen.append(f"{name} serves")
+
     monkeypatch.setattr(jobs, "doubt", doubt)
+    monkeypatch.setattr(jobs, "note_refusal", refused_us)
+    monkeypatch.setattr(jobs, "note_serving", serves)
     return seen
 
 
@@ -350,10 +358,12 @@ async def test_a_refusal_that_will_not_change_ends_it_and_costs_nothing(
     assert await _send(call, hearing) == why
     assert (await _state(call)).failure == why
     assert await _spent(call) == []
-    assert looked == (["plivo"] if why == "no_credit" else [])
+    # The balances page shows the speech account on a line of its own.
+    assert looked == (["plivo", "plivo_speech credit"] if why == "no_credit" else [])
     # A failed one may be asked for again.
     again = await _ask(call)
     assert again != hearing and await _send(call, again) == "heard"
+    assert looked[-1] == "plivo_speech serves"
 
 
 @pytest.mark.parametrize(
@@ -514,7 +524,7 @@ async def test_a_job_plivo_failed_is_closed_and_costs_nothing(
     assert (await _post(callback, failed)).status_code == 200
     assert await jobs.take_recording_hearing({}, queued[0]) == "failed"
     assert (await _state(call)).failure == "no_credit"
-    assert (looked, await _spent(call)) == (["plivo"], [])
+    assert (looked, await _spent(call)) == (["plivo", "plivo_speech credit"], [])
 
 
 async def test_only_an_address_we_made_is_taken(
