@@ -88,7 +88,7 @@ describe("Pip's empty panel", () => {
     const panel = await screen.findByRole("dialog");
 
     expect(await within(panel).findByText("What can I help with?")).toBeTruthy();
-    const chips = within(panel).getByRole("region", { name: "Questions you could ask" });
+    const chips = within(panel).getByRole("list", { name: "Questions you could ask" });
     const asked = within(chips).getAllByRole("button");
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.length).toBeLessThanOrEqual(3);

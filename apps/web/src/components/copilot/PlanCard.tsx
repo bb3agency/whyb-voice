@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ListChecks, ShieldAlert } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -72,6 +72,9 @@ export function PlanCard({
   onChange,
   onDismiss,
   onDecided,
+  plain,
+  beside,
+  besideBusy = false,
 }: {
   session: Session;
   planId: string;
@@ -82,6 +85,13 @@ export function PlanCard({
   onDismiss?: () => void;
   /** Called once Approve or Cancel has an answer, saying which. */
   onDecided?: (outcome: PlanOutcome) => void;
+  /** Under a row that already names the plan and its state (Pip's own page): no frame, no title. */
+  plain?: boolean;
+  /** Another way to answer it, in the same row of buttons (the Approvals inbox's Decline). It is
+   *  told while this card's own answer is on its way, and `besideBusy` says the same of it, so
+   *  two opposite answers are never both sent. */
+  beside?: (busy: boolean) => ReactNode;
+  besideBusy?: boolean;
 }) {
   const plan = usePlan(session, planId);
   const client = useQueryClient();
@@ -117,6 +127,9 @@ export function PlanCard({
       decision={decision}
       onChange={onChange}
       onDismiss={onDismiss}
+      plain={plain}
+      beside={beside}
+      besideBusy={besideBusy}
       onDecided={(outcome) => {
         void client.invalidateQueries({ queryKey: planKeys.plan(session.orgSlug, planId) });
         onDecided?.(outcome);
@@ -132,6 +145,9 @@ function PlanBody({
   onChange,
   onDismiss,
   onDecided,
+  plain = false,
+  beside,
+  besideBusy = false,
 }: {
   session: Session;
   plan: CopilotPlanOut;
@@ -139,6 +155,9 @@ function PlanBody({
   onChange?: () => void;
   onDismiss?: () => void;
   onDecided: (outcome: PlanOutcome) => void;
+  plain?: boolean;
+  beside?: (busy: boolean) => ReactNode;
+  besideBusy?: boolean;
 }) {
   const going = plan.target_count - plan.excluded_count;
   const consequential = REACHES_CALLERS.has(plan.tool);
@@ -162,6 +181,9 @@ function PlanBody({
     onDecided(approve.isSuccess ? approvedOutcome(approve.data) : "cancelled");
   }, [approve.isSuccess, approve.data, cancel.isSuccess, onDecided]);
 
+  // Sent and answered, but not run: a tick on the button would say the opposite of the sentence.
+  const notRun = approve.isSuccess && approvedOutcome(approve.data) !== "approved";
+
   const proposed = plan.status === "proposed";
   const active = isActive(plan.status);
   const settled = plan.done_count + plan.skipped_count + plan.failed_count;
@@ -169,33 +191,35 @@ function PlanBody({
   return (
     <section
       aria-label={`Plan: ${plan.title}`}
-      data-pip={proposed ? "decide" : undefined}
-      className={`border-l-2 ${NOTICE_BAR.neutral} space-y-2 py-1 pl-3`}
+      data-pip={proposed && !plain ? "decide" : undefined}
+      className={plain ? "space-y-2" : `border-l-2 ${NOTICE_BAR.neutral} space-y-2 py-1 pl-3`}
     >
-      <p
-        data-pip={proposed ? "decide-label" : undefined}
-        className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted"
-      >
-        {consequential && proposed ? (
-          <ShieldAlert aria-hidden className="h-3.5 w-3.5" />
-        ) : (
-          <ListChecks aria-hidden className="h-3.5 w-3.5" />
-        )}
-        {proposed ? "Plan — nothing has happened yet" : planStatusWords(plan.status)}
-      </p>
-      <div>
-        <p className="break-words text-xs font-medium text-ink [overflow-wrap:anywhere]">
-          {plan.title}
+      {plain ? null : (
+        <p
+          data-pip={proposed ? "decide-label" : undefined}
+          className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted"
+        >
+          {consequential && proposed ? (
+            <ShieldAlert aria-hidden className="h-3.5 w-3.5" />
+          ) : (
+            <ListChecks aria-hidden className="h-3.5 w-3.5" />
+          )}
+          {proposed ? "Plan. Nothing has happened yet." : planStatusWords(plan.status)}
         </p>
-        <p className="mt-0.5 break-words text-xs text-ink-muted [overflow-wrap:anywhere]">
+      )}
+      <div>
+        {plain ? null : (
+          <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">{plan.title}</p>
+        )}
+        <p className="break-words text-meta text-ink-muted [overflow-wrap:anywhere]">
           {plan.why}
         </p>
       </div>
 
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">
         <dt className="text-ink-faint">Who</dt>
         <dd className="min-w-0 break-words text-ink [overflow-wrap:anywhere]">
-          {countOf(going, plan.target_type)} — {plan.who}
+          {countOf(going, plan.target_type)}: {plan.who}
         </dd>
         <dt className="text-ink-faint">When</dt>
         <dd className="min-w-0 text-ink">
@@ -209,7 +233,7 @@ function PlanBody({
         </dd>
         <dt className="text-ink-faint">Cost</dt>
         <dd className="min-w-0 break-words text-ink-muted [overflow-wrap:anywhere]">
-          <span className="font-medium text-ink">{estimateWords(plan)}</span>
+          <span className="font-semibold text-ink">{estimateWords(plan)}</span>
           {plan.estimate_note && !/^0*(\.0*)?$/.test(plan.estimate_inr ?? "0") ? ` · ${plan.estimate_note}` : ""}
         </dd>
         {plan.excluded_count > 0 && (
@@ -220,7 +244,7 @@ function PlanBody({
               <ul className="mt-0.5 space-y-0.5">
                 {plan.exclusions.map((exclusion) => (
                   <li key={exclusion.reason} className="break-words [overflow-wrap:anywhere]">
-                    {formatCount(exclusion.count)} — {exclusion.reason}
+                    {formatCount(exclusion.count)}: {exclusion.reason}
                   </li>
                 ))}
               </ul>
@@ -239,12 +263,12 @@ function PlanBody({
         />
       )}
       {!proposed && !active && plan.result !== null && (
-        <p role="status" className="break-words text-xs text-ink [overflow-wrap:anywhere]">
+        <p role="status" className="break-words text-meta text-ink [overflow-wrap:anywhere]">
           {plan.result}
         </p>
       )}
       {plan.campaign_id !== null && (
-        <p className="text-xs text-ink-muted">The calls run as a campaign, under Campaigns.</p>
+        <p className="text-meta text-ink-muted">The calls run as a campaign, under Campaigns.</p>
       )}
 
       <TargetList session={session} plan={plan} />
@@ -253,13 +277,13 @@ function PlanBody({
       {cancel.error != null && <ProblemNotice error={cancel.error} />}
 
       {proposed && (
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-1 max-sm:*:flex-1">
           <ActionButton
-            status={approveFeedback.status}
+            status={notRun ? "idle" : approveFeedback.status}
             variant={consequential ? "danger" : "primary"}
-            disabled={!armed || cancel.isPending}
+            disabled={!armed || cancel.isPending || besideBusy}
             onClick={() => approveFeedback.run(plan)}
-            aria-label={`Approve — ${plan.title}`}
+            aria-label={`Approve: ${plan.title}`}
             pendingLabel="Approving…"
             successLabel="Approved"
           >
@@ -278,13 +302,14 @@ function PlanBody({
               status={cancelFeedback.status}
               disabled={approve.isPending}
               onClick={() => cancelFeedback.run(plan.id)}
-              aria-label={`Cancel — ${plan.title}`}
+              aria-label={`Cancel: ${plan.title}`}
               pendingLabel="Cancelling…"
               successLabel="Cancelled"
             >
               Cancel
             </ActionButton>
           )}
+          {beside?.(approve.isPending || approve.isSuccess)}
         </div>
       )}
       {active && (
@@ -293,7 +318,7 @@ function PlanBody({
             variant="secondary-sm"
             status={cancelFeedback.status}
             onClick={() => cancelFeedback.run(plan.id)}
-            aria-label={`Stop — ${plan.title}`}
+            aria-label={`Stop: ${plan.title}`}
             pendingLabel="Stopping…"
             successLabel="Stopped"
           >
@@ -307,7 +332,7 @@ function PlanBody({
         </button>
       )}
       {plan.status === "expired" && (
-        <p className="text-xs text-ink-muted">Ask {ASSISTANT_NAME} again to make a fresh plan.</p>
+        <p className="text-meta text-ink-muted">Ask {ASSISTANT_NAME} again to make a fresh plan.</p>
       )}
     </section>
   );
@@ -361,7 +386,7 @@ function TargetList({ session, plan }: { session: Session; plan: CopilotPlanOut 
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
-        className="press inline-flex items-center gap-1 rounded-sm text-xs font-medium text-ink-muted underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className="press inline-flex items-center gap-1 rounded-sm text-meta font-emphasis text-ink-muted underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-2 touch:min-h-11"
       >
         <ChevronDown
           aria-hidden
@@ -379,10 +404,10 @@ function TargetList({ session, plan }: { session: Session; plan: CopilotPlanOut 
           )}
           {page.data !== undefined && (
             <>
-              <ul className="divide-y divide-line border-y border-line text-xs">
+              <ul className="divide-y divide-line border-y border-line text-meta">
                 {page.data.targets.map((target) => (
                   <li key={target.target_id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1.5">
-                    <span className="min-w-0 break-words font-medium text-ink [overflow-wrap:anywhere]">
+                    <span className="min-w-0 break-words font-emphasis text-ink [overflow-wrap:anywhere]">
                       {target.label ?? "No name"}
                     </span>
                     <span className="text-ink-muted">
@@ -398,7 +423,7 @@ function TargetList({ session, plan }: { session: Session; plan: CopilotPlanOut 
                   </li>
                 ))}
               </ul>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-meta text-ink-muted">
                 <span>
                   {offset + 1}–{Math.min(offset + PLAN_TARGET_PAGE, page.data.total)} of{" "}
                   {formatCount(page.data.total)}
@@ -407,7 +432,7 @@ function TargetList({ session, plan }: { session: Session; plan: CopilotPlanOut 
                   <button
                     type="button"
                     onClick={() => setOffset(Math.max(0, offset - PLAN_TARGET_PAGE))}
-                    className="rounded-sm font-medium underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                    className="rounded-sm font-emphasis underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                   >
                     Previous
                   </button>
@@ -416,7 +441,7 @@ function TargetList({ session, plan }: { session: Session; plan: CopilotPlanOut 
                   <button
                     type="button"
                     onClick={() => setOffset(offset + PLAN_TARGET_PAGE)}
-                    className="rounded-sm font-medium underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                    className="rounded-sm font-emphasis underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                   >
                     Next
                   </button>

@@ -77,29 +77,27 @@ export function ViewAsPanel({
       data-copilot-side={placement === "side" || undefined}
       className={panelFrame(placement)}
     >
-      <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 id={labelledBy} className="text-body font-semibold text-ink">
-          {ASSISTANT_NAME} is unavailable in view-as
+      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
+        <h2 id={labelledBy} className="text-heading text-ink">
+          {ASSISTANT_NAME} is off while you view this account
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label={`Close ${ASSISTANT_NAME}`}
-          className="-mr-1 inline-flex items-center justify-center rounded-md p-1 text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11 dark:hover:bg-white/10"
+          className="-mr-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11 dark:hover:bg-white/10"
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
       </div>
-      <div className="space-y-2 px-4 py-3 text-sm">
+      <div className="space-y-2 px-4 py-3 text-body text-ink-muted">
         {/* NAMES THE MONEY, because that is the whole reason and an operator can act on
             it: the client's allowance is the client's. D-587 made a view-as session able
             to change this account, and this panel is one of the few things it still
             cannot do — so the sentence had to stop saying "read-only", which is no longer
             true and would have read as a fault rather than as a rule. */}
-        <p className="text-xs text-ink-muted">
-          It would spend this client&apos;s AI allowance, so it is off in a view-as session.
-        </p>
-        <p className="text-xs text-ink-muted">
+        <p>It would spend this client&apos;s AI allowance.</p>
+        <p>
           For platform questions, use {ASSISTANT_NAME} in the admin console.
         </p>
       </div>

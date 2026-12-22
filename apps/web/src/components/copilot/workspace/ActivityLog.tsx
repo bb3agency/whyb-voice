@@ -31,7 +31,7 @@ import {
 const STATUS: Record<CopilotActionOut["status"], { words: string; tone: NoticeTone }> = {
   done: { words: "Done", tone: "ok" },
   undone: { words: "Undone", tone: "neutral" },
-  refused: { words: "Not allowed", tone: "warn" },
+  refused: { words: "Not allowed", tone: "neutral" },
   pending_approval: { words: "Waiting for you", tone: "warn" },
   rejected: { words: "Declined", tone: "neutral" },
   expired: { words: "Expired", tone: "neutral" },
@@ -141,14 +141,14 @@ function ActivityRow({
   realm: Realm;
 }) {
   const undo = useUndoAction(session, realm);
-  // The row's pill turns to "Undone" with the server's sentence; a refusal is drawn in
-  // the row.
+  // The row's pill turns to "Undone", with the server's sentence under the row's own; a refusal
+  // is drawn in the row.
   const undoFeedback = useActionFeedback(undo, { errorDisplay: "inline" });
   const client = useQueryClient();
   const status = lookup(STATUS, row.status) ?? STATUS.done;
   const undone = undo.data !== undefined;
   return (
-    <li className={`flex min-w-0 flex-col gap-2 px-4 py-3 [[data-slot=panel]_&]:px-0 sm:flex-row sm:items-start ${enterClass}`}>
+    <li className={`flex min-w-0 flex-col gap-2 px-4 py-3 [[data-slot=panel]_&]:px-0 [[data-slot=panel]_&]:first:pt-0 sm:flex-row sm:items-start ${enterClass}`}>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <StatusPill tone={undone ? STATUS.undone.tone : status.tone}>
@@ -160,11 +160,12 @@ function ActivityRow({
           </span>
         </p>
         <p className="mt-1 break-words text-body text-ink [overflow-wrap:anywhere]">
-          {undo.data?.detail ?? row.summary ?? row.refusal_reason ?? `A change by ${ASSISTANT_NAME}`}
+          {row.summary ?? row.refusal_reason ?? `A change by ${ASSISTANT_NAME}`}
         </p>
         {row.status === "refused" && row.refusal_reason && row.summary && (
-          <p className="mt-0.5 text-xs text-ink-muted">{row.refusal_reason}</p>
+          <p className="mt-0.5 text-meta text-ink-muted">{row.refusal_reason}</p>
         )}
+        {undo.data && <p className="mt-0.5 text-meta text-ink-muted">{undo.data.detail}</p>}
         {undo.error != null && (
           <div className="mt-2">
             <ProblemNotice error={undo.error} />

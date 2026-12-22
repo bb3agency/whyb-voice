@@ -17,8 +17,8 @@
  * characters in a text node. That is a smaller attack surface than a sanitiser, not a
  * bigger one, because there is no path from text to markup at all.
  *
- * WHY NOT MORE MARKDOWN. Links, images, tables and raw HTML are deliberately NOT
- * supported and render as their literal characters. A link would let a model put a
+ * WHY NOT MORE MARKDOWN. A pipe table is drawn, because its raw signs cannot be read.
+ * Links, images and raw HTML are deliberately NOT supported and render as their literal characters. A link would let a model put a
  * clickable destination in front of a client — and the one thing this assistant must not
  * do is hand somebody a URL it invented (`prompt.py`'s "do not fabricate a FACT"). The
  * subset here is what makes a list readable and nothing that navigates.
@@ -31,6 +31,7 @@
 
 import { memo, useEffect, useRef, type ReactNode } from "react";
 
+import { ScrollRegion } from "@/components/ui";
 import { blocks, type Block } from "@/lib/copilot/answerBlocks";
 
 /** Bold, then inline code. Ordered so a `**` inside backticks stays literal. */
@@ -103,6 +104,35 @@ export const AnswerText = memo(function AnswerText({
                 <li key={j}>{inline(item, `${i}-${j}`)}</li>
               ))}
             </ol>
+          );
+        }
+        if (block.kind === "table") {
+          const [head = [], ...body] = block.rows;
+          return (
+            <ScrollRegion key={i} label="Table" className={`mt-2 first:mt-0 ${cls}`} style={delay(cls, i)}>
+              <table className="w-full text-left tabular-nums text-ink">
+                <thead>
+                  <tr>
+                    {head.map((cell, j) => (
+                      <th key={j} scope="col" className="py-1 pr-4 align-bottom font-semibold">
+                        {inline(cell, `${i}-h-${j}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line border-t border-line">
+                  {body.map((row, r) => (
+                    <tr key={r}>
+                      {row.map((cell, j) => (
+                        <td key={j} className="py-1 pr-4 align-top">
+                          {inline(cell, `${i}-${r}-${j}`)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollRegion>
           );
         }
         return (

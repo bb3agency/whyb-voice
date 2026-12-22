@@ -38,15 +38,9 @@ export function PipSwitch({ session }: { session: Session }) {
             {consent.data.accepted_at ? `, since ${formatIST(consent.data.accepted_at)}` : ""}.
           </p>
           {consent.data.can_withdraw ? (
-            <>
-              <p className="text-body text-ink-muted">
-                Turning it off stops {ASSISTANT_NAME} answering anyone on the account. Tasks and
-                routines that have not started yet will not run. Nothing already done is undone.
-              </p>
-              <button type="button" className={SECONDARY_BUTTON} onClick={() => setConfirming(true)}>
-                Turn {ASSISTANT_NAME} off
-              </button>
-            </>
+            <button type="button" className={SECONDARY_BUTTON} onClick={() => setConfirming(true)}>
+              Turn {ASSISTANT_NAME} off
+            </button>
           ) : (
             <p className="text-body text-ink-muted">Only the account owner can turn it off.</p>
           )}
@@ -54,8 +48,8 @@ export function PipSwitch({ session }: { session: Session }) {
       ) : (
         <div>
           {consent.data.status === "withdrawn" && consent.data.withdrawn_at && (
-            <p className="text-body text-ink-muted">
-              Turned off on {formatIST(consent.data.withdrawn_at)}.
+            <p role="status" className="text-body text-ink">
+              {ASSISTANT_NAME} is off for everyone on this account, since {formatIST(consent.data.withdrawn_at)}.
             </p>
           )}
           <PipConsentGate session={session} consent={consent.data} />
@@ -73,8 +67,8 @@ export function PipSwitch({ session }: { session: Session }) {
           onConfirm={() => turnOff.mutate(undefined, { onSuccess: () => setConfirming(false) })}
         >
           <p>
-            No one on this account can ask {ASSISTANT_NAME} anything until you turn it on again, and
-            tasks and routines that have not started will not run. You can turn it on again here.
+            Until you turn it on again, nobody here can ask it anything and no new task or routine
+            runs. What it already did stays.
           </p>
         </ConfirmDialog>
       )}

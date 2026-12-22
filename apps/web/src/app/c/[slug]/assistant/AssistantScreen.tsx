@@ -38,7 +38,7 @@ export function AssistantScreen() {
     return (
       <>
         <PageTop summary={COPY.viewAsDescription} />
-        <EmptyState message={COPY.viewAsOff} hint={COPY.viewAsWhy} />
+        <EmptyState message={COPY.viewAsWhy} />
       </>
     );
   }

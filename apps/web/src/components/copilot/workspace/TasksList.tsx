@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { StatusPill } from "@/components/console/statusPill";
@@ -9,7 +12,13 @@ import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 import { useCancelJob, useCopilotJobs, type CopilotJobOut } from "@/lib/copilot/workspace";
 
-import { useRecentPlans } from "@/lib/copilot/plans";
+import {
+  isActive,
+  planStatusWords,
+  useRecentPlans,
+  type CopilotPlanOut,
+  type PlanStatus,
+} from "@/lib/copilot/plans";
 
 import { JobProgress } from "../JobProgress";
 import { PlanCard } from "../PlanCard";
@@ -44,13 +53,11 @@ export function TasksList({
   const planSection = plans.isError && plans.data === undefined ? (
     <ProblemNotice error={plans.error} onRetry={() => void plans.refetch()} />
   ) : planList.length > 0 ? (
-      <section aria-label="Plans" className="space-y-3">
-        <h3 className="text-body font-semibold text-ink">Plans</h3>
-        <ul className="space-y-4">
+      <section aria-label="Plans">
+        <h3 className="mb-2 text-body font-semibold text-ink">Plans</h3>
+        <ul className="divide-y divide-line border-y border-line">
           {planList.map((plan) => (
-            <li key={plan.id}>
-              <PlanCard session={session} planId={plan.id} />
-            </li>
+            <PlanRow key={plan.id} session={session} plan={plan} />
           ))}
         </ul>
       </section>
@@ -90,6 +97,44 @@ export function TasksList({
   );
 }
 
+const PLAN_TONE: Partial<Record<PlanStatus, NoticeTone>> = {
+  proposed: "warn",
+  done: "ok",
+};
+
+/** One plan as a row: what and where it stands, and the rest on a tap. A plan at work is open. */
+function PlanRow({ session, plan }: { session: Session; plan: CopilotPlanOut }) {
+  const [open, setOpen] = useState(isActive(plan.status));
+  const detailsId = `plan-row-${plan.id}`;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((value) => !value)}
+        className="press flex w-full min-w-0 items-center gap-3 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
+          {plan.title}
+        </span>
+        <StatusPill tone={PLAN_TONE[plan.status] ?? (isActive(plan.status) ? "info" : "neutral")}>
+          {plan.status === "proposed" ? "Waiting for you" : planStatusWords(plan.status)}
+        </StatusPill>
+        <ChevronDown
+          aria-hidden
+          className={`h-4 w-4 shrink-0 text-ink-faint transition-transform duration-(--duration-fast) ease-out ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <div id={detailsId} className="pb-4">
+          <PlanCard plain session={session} planId={plan.id} />
+        </div>
+      )}
+    </li>
+  );
+}
+
 function TaskRow({
   session,
   job,
@@ -113,11 +158,12 @@ function TaskRow({
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">Asked {formatIST(job.created_at)}</p>
         </div>
-        <StatusPill tone={status.tone}>{status.words}</StatusPill>
+        {/* While it runs, the step in progress below says so. */}
+        {running ? null : <StatusPill tone={status.tone}>{status.words}</StatusPill>}
       </div>
       <JobProgress job={job} />
       {job.result != null && !running && (
-        <p className="whitespace-pre-wrap break-words text-sm text-ink [overflow-wrap:anywhere]">
+        <p className="whitespace-pre-wrap break-words text-body text-ink [overflow-wrap:anywhere]">
           {job.result}
         </p>
       )}
@@ -126,7 +172,7 @@ function TaskRow({
         <div className="flex flex-wrap gap-2">
           {waiting && (
             <button type="button" onClick={onOpenApprovals} className={SECONDARY_BUTTON_SM}>
-              Review approvals
+              Open approvals
             </button>
           )}
           {running && (

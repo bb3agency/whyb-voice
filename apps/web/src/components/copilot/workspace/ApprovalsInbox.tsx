@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -29,40 +29,60 @@ import { PlanCard } from "../PlanCard";
  */
 export function ApprovalsInbox({ session }: { session: Session }) {
   const approvals = useCopilotApprovals(session);
-  const rows = approvals.data?.actions ?? [];
-  // What the last decision did, in the server's words. It stays after the row leaves.
-  const [result, setResult] = useState<string | null>(null);
-  const said = result ? (
-    <p role="status" className="mb-3 text-body text-ink">
-      {result}
-    </p>
-  ) : null;
+  // A decided row's place holds what the decision did, in the server's words, where the person's
+  // hand is; the row itself leaves the server's list.
+  const [decided, setDecided] = useState<Decided[]>([]);
+  const items: (CopilotActionOut | Decided)[] = (approvals.data?.actions ?? []).filter(
+    (row) => !decided.some((one) => one.row.id === row.id),
+  );
+  for (const one of decided) items.splice(Math.min(one.at, items.length), 0, one);
 
   if (approvals.error != null && approvals.data === undefined) {
     return <ProblemNotice error={approvals.error} onRetry={() => void approvals.refetch()} />;
   }
   if (approvals.data === undefined) return <Skeleton rows={3} label="Loading approvals…" />;
-  if (rows.length === 0) {
+  if (items.length === 0) {
     return (
-      <>
-      {said}
       <EmptyState
         illustration={<EmptySketch kind="attention" />}
         message="Nothing is waiting for you."
         hint="Calls, spending and changes that can't be undone wait here for you."
       />
-      </>
     );
   }
   return (
-    <>
-    {said}
     <ul className="-my-2 divide-y divide-line border-y border-line" aria-label="Waiting for your approval">
-      {rows.map((row) => (
-        <ApprovalRow key={row.id} session={session} row={row} onResult={setResult} />
-      ))}
+      {items.map((item, at) =>
+        "sentence" in item ? (
+          <DecidedRow key={item.row.id} decided={item} />
+        ) : (
+          <ApprovalRow
+            key={item.id}
+            session={session}
+            row={item}
+            onResult={(sentence) => setDecided((before) => [...before, { row: item, at, sentence }])}
+          />
+        ),
+      )}
     </ul>
-    </>
+  );
+}
+
+type Decided = { row: CopilotActionOut; at: number; sentence: string };
+
+/** The button that was pressed goes with its row, so this takes the keyboard's place there. */
+function DecidedRow({ decided }: { decided: Decided }) {
+  const line = useRef<HTMLLIElement>(null);
+  useEffect(() => line.current?.focus({ preventScroll: true }), []);
+  return (
+    <li ref={line} tabIndex={-1} className="py-3.5 focus-visible:outline-none">
+      <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
+        {decided.row.summary ?? "A change that waited for you"}
+      </p>
+      <p role="status" className="mt-0.5 break-words text-body text-ink-muted [overflow-wrap:anywhere]">
+        {decided.sentence}
+      </p>
+    </li>
   );
 }
 
@@ -80,8 +100,7 @@ function ApprovalRow({
   const plan = row.plan_id ?? null;
   const preview = useApprovalPreview(session, open && plan === null ? row.id : null);
   const approve = useApproveAction(session, row.confirm_action ?? null);
-  // A decided row leaves the inbox; the server's sentence stays above the list (`onResult`)
-  // and a refusal is drawn in the row.
+  // The server's sentence takes a decided row's place (`onResult`); a refusal is drawn in the row.
   const approveFeedback = useActionFeedback(approve, { errorDisplay: "inline" });
   const reject = useRejectAction(session);
   const rejectFeedback = useActionFeedback(reject, { errorDisplay: "inline" });
@@ -95,7 +114,7 @@ function ApprovalRow({
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen((value) => !value)}
-        className="press flex w-full min-w-0 items-start gap-3 px-1 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="press flex w-full min-w-0 items-start gap-3 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="min-w-0 flex-1">
           <span className="block break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
@@ -106,46 +125,51 @@ function ApprovalRow({
             {row.job_id !== null ? " · from a background task" : ""}
           </span>
         </span>
-        <ChevronDown
-          aria-hidden
-          className={`mt-0.5 h-4 w-4 shrink-0 text-ink-faint transition-transform duration-(--duration-fast) ease-out ${
-            open ? "rotate-180" : ""
-          }`}
-        />
+        <span className="flex shrink-0 items-center gap-1 text-body font-emphasis text-brand-strong">
+          {open ? "Close" : "Review"}
+          <ChevronDown
+            aria-hidden
+            className={`h-4 w-4 transition-transform duration-(--duration-fast) ease-out ${open ? "rotate-180" : ""}`}
+          />
+        </span>
       </button>
 
       {open && plan !== null && (
-        <div id={detailsId} className="space-y-3 border-t border-line px-4 py-3">
+        <div id={detailsId} className="space-y-3 pb-4">
           <PlanCard
+            plain
             session={session}
             planId={plan}
+            besideBusy={reject.isPending}
+            beside={(approving) => (
+              <ActionButton
+                variant="secondary"
+                status={rejectFeedback.status}
+                disabled={approving}
+                onClick={() =>
+                  reject.mutate(row.id, { onSuccess: () => onResult("Declined. Nothing was changed.") })
+                }
+                successLabel="Declined"
+              >
+                Decline
+              </ActionButton>
+            )}
             decision={{ kind: "approval", actionId: row.id, confirmAction: row.confirm_action ?? null }}
             onDecided={(outcome) =>
               onResult(
                 outcome === "approved"
-                  ? "Approved. It is running now; its result will show here and on the bell."
+                  ? "Approved. It is running now. See how it goes under Tasks."
                   : outcome === "cancelled"
                     ? "Cancelled. Nothing was changed."
                     : `Nothing to do. ${outcome.notRun}`,
               )
             }
           />
-          <ActionButton
-            variant="secondary"
-            status={rejectFeedback.status}
-            disabled={approve.isPending}
-            onClick={() =>
-              reject.mutate(row.id, { onSuccess: () => onResult("Declined. Nothing was changed.") })
-            }
-            successLabel="Declined"
-          >
-            Decline
-          </ActionButton>
           {reject.error != null && <ProblemNotice error={reject.error} />}
         </div>
       )}
       {open && plan === null && (
-        <div id={detailsId} className="space-y-3 border-t border-line px-4 py-3">
+        <div id={detailsId} className="space-y-3 pb-4">
           {preview.error != null && (
             <ProblemNotice error={preview.error} onRetry={() => void preview.refetch()} />
           )}
@@ -156,7 +180,7 @@ function ApprovalRow({
             <>
               <p className="text-body font-semibold text-ink">{preview.data.title}</p>
               {preview.data.still_applies ? (
-                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-body sm:grid-cols-[8rem_minmax(0,1fr)]">
                   <dt className="text-ink-faint">What changes</dt>
                   <dd className="min-w-0 break-words text-ink [overflow-wrap:anywhere]">
                     {preview.data.summary}
@@ -181,13 +205,13 @@ function ApprovalRow({
                   <dd className="min-w-0 text-ink-muted">{formatIST(preview.data.expires_at)}</dd>
                 </dl>
               ) : (
-                <p className="text-sm text-ink-muted">{preview.data.refusal}</p>
+                <p className="text-body text-ink-muted">{preview.data.refusal}</p>
               )}
             </>
           )}
           {approve.error != null && <ProblemNotice error={approve.error} />}
           {reject.error != null && <ProblemNotice error={reject.error} />}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
             <ActionButton
               status={approveFeedback.status}
               disabled={!ready || reject.isPending}

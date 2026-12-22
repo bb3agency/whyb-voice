@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /**
  * "OPEN THE ASSISTANT WITH THIS REQUEST" — how a button on a screen reaches the panel.
@@ -30,7 +30,44 @@ export function openAssistant(request: AssistantRequest = {}): void {
   for (const listener of listeners) listener(request);
 }
 
-/** The dock's half: be told when a screen asks for the panel. */
+/*
+ * A CONVERSATION LAID INTO THE PAGE answers these requests itself: a side panel over it would be
+ * the same thread twice. The dock asks whether one is on screen rather than keeping a list of
+ * routes, because the first-agent screen draws one only while the person talks it through with Pip.
+ */
+let conversationsInPage = 0;
+const pageWatchers = new Set<() => void>();
+
+function watchPage(onChange: () => void): () => void {
+  pageWatchers.add(onChange);
+  return () => {
+    pageWatchers.delete(onChange);
+  };
+}
+
+/** Called by the panel; `inPage` when it is part of the page rather than over it. */
+export function useConversationInPage(inPage: boolean): void {
+  useEffect(() => {
+    if (!inPage) return undefined;
+    conversationsInPage += 1;
+    pageWatchers.forEach((tell) => tell());
+    return () => {
+      conversationsInPage -= 1;
+      pageWatchers.forEach((tell) => tell());
+    };
+  }, [inPage]);
+}
+
+/** Is a conversation part of the page on screen? */
+export function usePageHasConversation(): boolean {
+  return useSyncExternalStore(
+    watchPage,
+    () => conversationsInPage > 0,
+    () => false,
+  );
+}
+
+/** The panel's half: be told when a screen asks for the panel. */
 export function useAssistantRequests(onRequest: Listener): void {
   const latest = useRef(onRequest);
   useEffect(() => {

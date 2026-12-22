@@ -28,7 +28,7 @@ import type { CopilotNavigation } from "@/lib/copilot/types";
 export function NavigationReceipt({ navigation }: { navigation: CopilotNavigation }) {
   return (
     <div className={`border-l-2 ${NOTICE_BAR.neutral} py-1 pl-3`}>
-      <p className="flex items-center gap-1.5 text-xs font-medium text-ink">
+      <p className="flex items-center gap-1.5 text-xs font-emphasis text-ink">
         <ArrowRight aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
         Opening
       </p>

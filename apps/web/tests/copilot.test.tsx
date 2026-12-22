@@ -821,6 +821,11 @@ function renderPanel() {
   );
 }
 
+/** The card's one button that does it: named by the change, or "Confirm: …" where the title is long. */
+const CONFIRM =
+  /^(Confirm: .+|Pause this campaign|Export leads|Summarise this call again|Change this lead's status|Create a draft agent|Rewrite a Follow-up's draft)$/;
+const CONFIRM_OR_RETRY = new RegExp(`${CONFIRM.source}|^Try again: `);
+
 /**
  * Press Confirm — after waiting for the card's own arming delay.
  *
@@ -831,7 +836,7 @@ function renderPanel() {
  * would change what it is testing everywhere else to save 400ms here.
  */
 async function clickConfirm() {
-  const button = await screen.findByRole("button", { name: /^Confirm — / });
+  const button = await screen.findByRole("button", { name: CONFIRM  });
   await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
   await act(async () => {
     fireEvent.click(button);
@@ -857,7 +862,7 @@ describe("a proposal", () => {
     });
     const first = renderPanel();
     await ask("stop the kondapur campaign");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     first.unmount();
 
     // The dock unmounts the panel on every close; the offer must not go with it.
@@ -893,7 +898,7 @@ describe("a proposal", () => {
     renderPanel();
     await ask("mark last week's missed callers as contacted");
     const card = await screen.findByRole("region", { name: /Plan: Set 140 leads to contacted/ });
-    expect(within(card).getByText(/^140 leads — /)).toBeTruthy();
+    expect(within(card).getByText(/^140 leads: /)).toBeTruthy();
 
     fireEvent.click(within(card).getByRole("button", { name: "Change" }));
     expect(
@@ -943,7 +948,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("mark them contacted");
-    const approve = await screen.findByRole("button", { name: /^Approve — / });
+    const approve = await screen.findByRole("button", { name: /^Approve: / });
     await act(async () => {
       fireEvent.click(approve);
     });
@@ -956,7 +961,7 @@ describe("a proposal", () => {
     const first = renderPanel();
     await ask("stop the campaign");
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: /^Dismiss — / }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Dismiss: / }));
     });
     first.unmount();
     renderPanel();
@@ -970,9 +975,9 @@ describe("a proposal", () => {
 
     // It says, before anything else, that nothing has happened.
     expect(
-      await screen.findByText("Suggestion — nothing has happened yet"),
+      await screen.findByText("Suggestion. Nothing has happened yet."),
     ).toBeTruthy();
-    expect(screen.getAllByText("Pause this campaign").length).toBe(1);
+    expect(screen.getAllByText("Pause this campaign", { selector: "p" }).length).toBe(1);
     // The server's own summary, verbatim — never re-composed in the browser.
     expect(screen.getAllByText(PROPOSAL.summary).length).toBe(1);
     // BOTH halves of the decision: what it is now, and what it would become.
@@ -998,7 +1003,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("stop the kondapur campaign");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     await clickConfirm();
 
     // ONE request, carrying the token UNCHANGED and no parameter of its own: every
@@ -1012,7 +1017,7 @@ describe("a proposal", () => {
     ).toBeTruthy();
     expect(screen.getAllByText("Done").length).toBe(1);
     expect(
-      screen.queryAllByText("Suggestion — nothing has happened yet").length,
+      screen.queryAllByText("Suggestion. Nothing has happened yet.").length,
     ).toBe(0);
   });
 
@@ -1033,7 +1038,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("fix my failed tests");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     await clickConfirm();
 
     expect(await screen.findByText("Started")).toBeTruthy();
@@ -1056,7 +1061,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("stop it");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     await clickConfirm();
 
     // `applied: false` is a real answer (D-65), not a failure and not a success.
@@ -1108,7 +1113,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("summarise this call again");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     await clickConfirm();
     expect(await screen.findByRole("button", { name: "Add more AI help" })).toBeTruthy();
   });
@@ -1117,14 +1122,14 @@ describe("a proposal", () => {
     const { confirms } = stubCopilot({ chunks: proposalChunks() });
     renderPanel();
     await ask("stop the campaign");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^Dismiss — / }));
+      fireEvent.click(screen.getByRole("button", { name: /^Dismiss: / }));
     });
     expect(confirms.length).toBe(0);
     expect(
-      screen.queryAllByText("Suggestion — nothing has happened yet").length,
+      screen.queryAllByText("Suggestion. Nothing has happened yet.").length,
     ).toBe(0);
   });
 
@@ -1140,11 +1145,11 @@ describe("a proposal", () => {
 
     expect(
       await screen.findByText(
-        "This suggestion has expired. Ask Pip again — nothing was changed.",
+        "This suggestion has expired and nothing was changed. Ask Pip again.",
       ),
     ).toBeTruthy();
     expect(
-      screen.queryAllByRole("button", { name: /^Confirm — / }).length,
+      screen.queryAllByRole("button", { name: CONFIRM  }).length,
     ).toBe(0);
   });
 
@@ -1241,20 +1246,20 @@ describe("a proposal", () => {
       });
       renderPanel();
       await ask("stop the campaign");
-      await screen.findByRole("button", { name: /^Confirm — / });
+      await screen.findByRole("button", { name: CONFIRM  });
       await clickConfirm();
 
       // The refusal is on screen, in the SERVER's words, and the card did not vanish.
       expect(await screen.findByText(refusal.reads)).toBeTruthy();
       expect(
-        screen.getAllByText("Suggestion — nothing has happened yet").length,
+        screen.getAllByText("Suggestion. Nothing has happened yet.").length,
       ).toBe(1);
       // …and nothing anywhere claims the change was made.
       expect(screen.queryAllByText("Done").length).toBe(0);
       // The action button, under either of its two words: it reads "Try again" once the
       // refusal is one that left the token spendable.
       expect(
-        screen.queryAllByRole("button", { name: /^(Confirm|Try again) — / })
+        screen.queryAllByRole("button", { name: CONFIRM_OR_RETRY })
           .length,
       ).toBe(refusal.clickable ? 1 : 0);
     });
@@ -1275,7 +1280,7 @@ describe("a proposal", () => {
     stubCopilot({ chunks: proposalChunks(), confirmThrows: true });
     renderPanel();
     await ask("stop the campaign");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     await clickConfirm();
 
     expect(
@@ -1289,7 +1294,7 @@ describe("a proposal", () => {
     // Offered again, and its accessible name follows its visible word rather than being
     // frozen at "Confirm" — WCAG 2.5.3 wants the name to contain what is on the button.
     const again = screen.getAllByRole("button", {
-      name: /^Try again — Pause this campaign$/,
+      name: /^Try again: Pause this campaign$/,
     });
     expect(again.length).toBe(1);
     // The kit button keeps every face in the DOM; the error face ("Try again") is the one shown.
@@ -1303,7 +1308,7 @@ describe("a proposal", () => {
     await ask("stop the campaign");
     // Pausing a campaign stops live dialling — UX-DOCTRINE §4's danger token, never the brand
     // green, so an eye scanning the panel cannot mistake it for an ordinary save.
-    const stop = await screen.findByRole("button", { name: /^Confirm — / });
+    const stop = await screen.findByRole("button", { name: CONFIRM  });
     expect(stop.className).toContain("bg-danger");
     view.unmount();
 
@@ -1322,7 +1327,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("mark it hot");
-    const edit = await screen.findByRole("button", { name: /^Confirm — / });
+    const edit = await screen.findByRole("button", { name: CONFIRM  });
     expect(edit.className).toContain("bg-action");
   });
 
@@ -1331,18 +1336,16 @@ describe("a proposal", () => {
     const view = renderPanel();
     await ask("stop the campaign");
     const confirmButton = await screen.findByRole("button", {
-      name: /^Confirm — /,
+      name: CONFIRM,
     });
 
     // A real `<button>`, so it is in the tab order with no `tabindex` arithmetic; and its
-    // accessible name CONTAINS its visible word (WCAG 2.5.3 Label in Name) while naming
+    // accessible name IS its visible words (WCAG 2.5.3 Label in Name), which say
     // WHICH change, so a keyboard user does not land on a bare verb.
     expect(confirmButton.tagName).toBe("BUTTON");
     expect(confirmButton.getAttribute("data-status")).toBe("idle");
-    expect(confirmButton.textContent).toMatch(/^Confirm/);
-    expect(confirmButton.getAttribute("aria-label")).toBe(
-      "Confirm — Pause this campaign",
-    );
+    expect(confirmButton.textContent).toMatch(/^Pause this campaign/);
+    expect(confirmButton.getAttribute("aria-label")).toBeNull();
 
     // Announced when it arrives, WITHOUT stealing the caret from the ask box.
     const card = confirmButton.closest('[role="group"]')!;
@@ -1371,7 +1374,7 @@ describe("a proposal", () => {
     });
     renderPanel();
     await ask("stop the campaign");
-    await screen.findByRole("button", { name: /^Confirm — / });
+    await screen.findByRole("button", { name: CONFIRM  });
     await clickConfirm();
     await screen.findByText("Dialling has stopped on that campaign.");
 
@@ -1385,7 +1388,7 @@ describe("a proposal", () => {
     renderPanel();
     await ask("stop the campaign");
     expect(
-      await screen.findByText("Suggestion — nothing has happened yet"),
+      await screen.findByText("Suggestion. Nothing has happened yet."),
     ).toBeTruthy();
 
     stubCopilot({
@@ -1394,7 +1397,7 @@ describe("a proposal", () => {
     await ask("what about the other one?");
     await waitFor(() =>
       expect(
-        screen.queryAllByText("Suggestion — nothing has happened yet").length,
+        screen.queryAllByText("Suggestion. Nothing has happened yet.").length,
       ).toBe(0),
     );
   });
@@ -1589,8 +1592,8 @@ describe("the fallback surface", () => {
     await openDock();
     await ask("pause the kondapur campaign");
 
-    expect(await screen.findByText("Pause this campaign")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /^Confirm — / }).length).toBe(1);
+    expect(await screen.findByText("Pause this campaign", { selector: "p" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: CONFIRM  }).length).toBe(1);
     expect(
       screen.queryAllByText(/Confirming isn't available in the admin console yet/).length,
     ).toBe(0);
@@ -1605,8 +1608,8 @@ describe("the fallback surface", () => {
     await openDock();
     await ask("pause the kondapur campaign");
 
-    expect(await screen.findByText("Pause this campaign")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /^Confirm — / }).length).toBe(
+    expect(await screen.findByText("Pause this campaign", { selector: "p" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: CONFIRM  }).length).toBe(
       1,
     );
     expect(
@@ -1659,10 +1662,10 @@ describe("an action the assistant has already taken", () => {
     expect(screen.getAllByText(ACTION.reversal).length).toBe(1);
     // NOTHING TO CONFIRM AND NOTHING SUGGESTED: this already happened.
     expect(
-      screen.queryAllByRole("button", { name: /^Confirm — / }).length,
+      screen.queryAllByRole("button", { name: CONFIRM  }).length,
     ).toBe(0);
     expect(
-      screen.queryAllByText("Suggestion — nothing has happened yet").length,
+      screen.queryAllByText("Suggestion. Nothing has happened yet.").length,
     ).toBe(0);
   });
 });
@@ -2158,7 +2161,7 @@ describe("the assistant inside a view-as session", () => {
     // read-only would read as a fault in the product rather than as the one rule that
     // still holds here.
     expect(screen.getByText(/AI allowance/i)).toBeTruthy();
-    expect(screen.getByText(/view-as session/i)).toBeTruthy();
+    expect(screen.getByText("Pip is off while you view this account")).toBeTruthy();
     expect(screen.queryByText(/read-only/i)).toBeNull();
     // FAILS IF: the ordinary panel is rendered — it loads the stored conversation on
     // mount, which is itself a `copilot:use` route and itself a 403.
@@ -2275,7 +2278,7 @@ describe("the confirmation door", () => {
     renderPanel();
     await ask("stop the kondapur campaign");
 
-    const button = await screen.findByRole("button", { name: /^Confirm — / });
+    const button = await screen.findByRole("button", { name: CONFIRM  });
     // `campaign_pause` is CONSEQUENTIAL — it stops live dialling and removing the row
     // afterwards does not un-make the recall.
     expect(button.hasAttribute("disabled")).toBe(true);
@@ -2299,7 +2302,7 @@ describe("the confirmation door", () => {
     renderPanel();
     await ask("stop the kondapur campaign");
 
-    const dismiss = await screen.findByRole("button", { name: /^Dismiss — / });
+    const dismiss = await screen.findByRole("button", { name: /^Dismiss: / });
     expect(dismiss.hasAttribute("disabled")).toBe(false);
   });
 
@@ -2310,7 +2313,7 @@ describe("the confirmation door", () => {
     renderPanel();
     await ask("start the kondapur campaign");
 
-    const button = await screen.findByRole("button", { name: /^Confirm — / });
+    const button = await screen.findByRole("button", { name: CONFIRM  });
     expect(button.hasAttribute("disabled")).toBe(true);
     await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
   });
@@ -2393,7 +2396,7 @@ describe("a Follow-up draft's card (D-940)", () => {
     await screen.findByText("1. Call with Riya straight away");
     expect(screen.getByText("2. Check how the call went").tagName).toBe("LI");
     expect(screen.getByText("1. Wait 2 hours").tagName).toBe("LI");
-    expect(screen.getByText("Would become")).toBeTruthy();
+    expect(screen.getByText("After")).toBeTruthy();
   });
 });
 

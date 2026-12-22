@@ -156,7 +156,7 @@ describe("a team member who is not the owner", () => {
     const { container } = renderPanel();
 
     await screen.findByText("Pip is off for this account");
-    expect(screen.getByText(/The account owner needs to turn Pip on first/)).toBeTruthy();
+    expect(screen.getByText(/Ask the account owner to turn Pip on/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(askBox()).toBeNull();
     await expectNoA11yViolations(container, "Pip locked for a team member");
@@ -219,7 +219,7 @@ describe("the owner turns Pip off (D-839)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Turn Pip off for everyone?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Turn Pip off" }));
     await waitFor(() => expect(posts).toEqual(["/v1/copilot/consent/withdraw"]));
-    expect(await screen.findByText(/Turned off on/)).toBeTruthy();
+    expect(await screen.findByText(/Pip is off for everyone on this account/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Turn on Pip" })).toBeTruthy();
   });
 

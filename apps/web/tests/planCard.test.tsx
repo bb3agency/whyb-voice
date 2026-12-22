@@ -39,12 +39,12 @@ describe("the plan card says who, why, when and what it costs before anything ha
     });
 
     const card = await screen.findByRole("region", { name: /Plan: Set 140 leads to contacted/ });
-    expect(within(card).getByText("Plan — nothing has happened yet")).toBeTruthy();
+    expect(within(card).getByText("Plan. Nothing has happened yet.")).toBeTruthy();
     expect(within(card).getByText(/You asked to mark last week's missed callers/)).toBeTruthy();
     // 140 matched, 12 left out: the "who" line counts the ones it will act on.
-    expect(within(card).getByText(/^128 leads — Leads that came in/)).toBeTruthy();
-    expect(within(card).getByText("9 — On your do-not-call list")).toBeTruthy();
-    expect(within(card).getByText("3 — Already contacted")).toBeTruthy();
+    expect(within(card).getByText(/^128 leads: Leads that came in/)).toBeTruthy();
+    expect(within(card).getByText("9: On your do-not-call list")).toBeTruthy();
+    expect(within(card).getByText("3: Already contacted")).toBeTruthy();
     expect(within(card).getByText(/About 1 minute a call/)).toBeTruthy();
     expect(within(card).getByText("As soon as you approve")).toBeTruthy();
     await expectNoA11yViolations(container, "PlanCard (proposed)");
@@ -97,7 +97,7 @@ describe("one click, through the door the card was opened from", () => {
       [PLAN_PATH]: planFixture(),
       [`POST ${PLAN_PATH}/approve`]: planFixture({ status: "approved", can_approve: false }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Approve — Set 140 leads/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Approve: Set 140 leads/ }));
     await vi.waitFor(() => expect(posted(calls, `${PLAN_PATH}/approve`)).toBeTruthy());
     expect(JSON.parse(posted(calls, `${PLAN_PATH}/approve`)?.body ?? "{}")).toEqual({
       plan_hash: "a".repeat(64),
@@ -119,7 +119,7 @@ describe("one click, through the door the card was opened from", () => {
         },
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Approve — / }));
+    fireEvent.click(await screen.findByRole("button", { name: /Approve: / }));
     await vi.waitFor(() => expect(posted(calls, "/v1/copilot/confirm")).toBeTruthy());
     expect(JSON.parse(posted(calls, "/v1/copilot/confirm")?.body ?? "{}")).toEqual({
       token: "signed.token",
@@ -140,7 +140,7 @@ describe("one click, through the door the card was opened from", () => {
         },
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Approve — / }));
+    fireEvent.click(await screen.findByRole("button", { name: /Approve: / }));
     await vi.waitFor(() => expect(posted(calls, "/v1/copilot/approvals/act-1/approve")).toBeTruthy());
   });
 
@@ -150,7 +150,7 @@ describe("one click, through the door the card was opened from", () => {
       [PLAN_PATH]: planFixture(),
       [`POST ${PLAN_PATH}/cancel`]: planFixture({ status: "cancelled", can_approve: false, can_cancel: false }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Cancel — / }));
+    fireEvent.click(await screen.findByRole("button", { name: /Cancel: / }));
     await vi.waitFor(() => expect(onDecided).toHaveBeenCalledWith("cancelled"));
   });
 
@@ -162,7 +162,7 @@ describe("one click, through the door the card was opened from", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Change" }));
     expect(onChange).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /Cancel — / }));
+    fireEvent.click(screen.getByRole("button", { name: /Cancel: / }));
     await vi.waitFor(() => expect(posted(calls, `${PLAN_PATH}/cancel`)).toBeTruthy());
     expect(posted(calls, `${PLAN_PATH}/approve`)).toBeUndefined();
   });
@@ -172,7 +172,7 @@ describe("one click, through the door the card was opened from", () => {
     await renderClientPage(<Card />, {
       [PLAN_PATH]: planFixture({ tool: "calls_place_bulk", title: "Call 140 leads" }),
     });
-    const approve = (await screen.findByRole("button", { name: /Approve — Call 140 leads/ })) as HTMLButtonElement;
+    const approve = (await screen.findByRole("button", { name: /Approve: Call 140 leads/ })) as HTMLButtonElement;
     expect(approve.disabled).toBe(true);
     await act(async () => {
       vi.advanceTimersByTime(500);
@@ -195,8 +195,8 @@ describe("while it runs and once it has finished", () => {
     });
     expect(await screen.findByText("Working on it")).toBeTruthy();
     expect(screen.getByText("40 of 140 done")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Stop — / })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Approve — / })).toBeNull();
+    expect(screen.getByRole("button", { name: /Stop: / })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve: / })).toBeNull();
     await expectNoA11yViolations(container, "PlanCard (running)");
   });
 
@@ -214,6 +214,6 @@ describe("while it runs and once it has finished", () => {
     const result = await screen.findByText("138 set to contacted; 2 had already moved on.");
     expect(result.getAttribute("role")).toBe("status");
     expect(screen.getByText("Finished")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Approve — |Stop — / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve: |Stop: / })).toBeNull();
   });
 });

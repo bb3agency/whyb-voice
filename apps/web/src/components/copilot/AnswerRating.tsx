@@ -96,8 +96,9 @@ export function AnswerRating({
   };
 
   return (
-    <div className="mt-1.5 text-xs text-ink-muted">
-      <div className="flex items-center gap-0.5" role="group" aria-label="Rate this answer">
+    <div className="mt-1 text-meta text-ink-muted">
+      {/* The buttons keep a finger's height; the line they stand in does not. */}
+      <div className="-ml-2 flex touch:-my-1.5 items-center gap-0.5" role="group" aria-label="Rate this answer">
         <button
           type="button"
           className={QUIET_ICON_BUTTON}
@@ -108,7 +109,7 @@ export function AnswerRating({
         >
           <ThumbsUp
             aria-hidden
-            className={`h-3.5 w-3.5 ${vote === "up" ? "fill-current text-brand" : ""}`}
+            className={`h-3.5 w-3.5 ${vote === "up" ? "fill-current text-ink-muted" : ""}`}
           />
         </button>
         <button
@@ -121,7 +122,7 @@ export function AnswerRating({
         >
           <ThumbsDown
             aria-hidden
-            className={`h-3.5 w-3.5 ${vote === "down" ? "fill-current text-ink" : ""}`}
+            className={`h-3.5 w-3.5 ${vote === "down" ? "fill-current text-ink-muted" : ""}`}
           />
         </button>
         <span role="status" className="ml-1">

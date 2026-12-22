@@ -106,7 +106,7 @@ export function StepList({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
-        className="press inline-flex items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className="press inline-flex items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-2 touch:min-h-11"
       >
         {/* The summary's glyph carries the outcome's colour so a reader sees "something
             did not finish" without opening the list; the steps inside stay quiet. */}

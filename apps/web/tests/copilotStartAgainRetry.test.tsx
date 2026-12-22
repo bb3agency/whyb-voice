@@ -118,6 +118,9 @@ describe("Try again after Start again was refused", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Forget this conversation and start again" }));
     });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forget it" }));
+    });
     await waitFor(() => expect(screen.getByText("Not now.")).toBeTruthy());
     expect(deletes).toBe(1);
 

@@ -46,7 +46,7 @@ export function DiagnosisCard({
       aria-label={diagnosis.subject}
       className={`border-l-2 ${NOTICE_BAR[tone]} py-1 pl-3`}
     >
-      <p className="text-xs font-medium text-ink">{diagnosis.subject}</p>
+      <p className="text-body font-semibold text-ink">{diagnosis.subject}</p>
       {cause ? (
         <div className="mt-1">
           <p className="flex items-start gap-1.5 text-xs text-ink">
@@ -75,7 +75,7 @@ export function DiagnosisCard({
             aria-expanded={open}
             aria-controls={listId}
             onClick={() => setOpen((value) => !value)}
-            className="press inline-flex items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+            className="press inline-flex items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-2 touch:min-h-11"
           >
             {summary(rest.length, passed)}
             <ChevronDown

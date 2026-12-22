@@ -31,10 +31,8 @@ export function PipConsentGate({ session, consent }: { session: Session; consent
 function PipLocked() {
   return (
     <div className="space-y-2 px-4 py-4" data-testid="pip-locked">
-      <h3 className="text-body font-semibold text-ink">{ASSISTANT_NAME} is off for this account</h3>
-      <p className="text-body text-ink-muted">
-        The account owner needs to turn {ASSISTANT_NAME} on first. It asks them when they open it.
-      </p>
+      <h3 className="text-heading text-ink">{ASSISTANT_NAME} is off for this account</h3>
+      <p className="text-body text-ink-muted">Ask the account owner to turn {ASSISTANT_NAME} on.</p>
     </div>
   );
 }
@@ -59,7 +57,7 @@ function OwnerConsent({ session, consent }: { session: Session; consent: PipCons
       }}
     >
       <div className="space-y-2">
-        <h3 className="text-body font-semibold text-ink">
+        <h3 className="text-heading text-ink">
           {changed ? `${ASSISTANT_NAME} needs turning on again` : `Turn on ${ASSISTANT_NAME} for your account`}
         </h3>
         {changed ? (
@@ -89,7 +87,7 @@ function OwnerConsent({ session, consent }: { session: Session; consent: PipCons
                 href={link.href}
                 target="_blank"
                 rel="noopener"
-                className="font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="font-emphasis text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {link.label}
               </a>
@@ -111,14 +109,17 @@ function OwnerConsent({ session, consent }: { session: Session; consent: PipCons
         </label>
       </div>
 
-      <ActionButton
-        type="submit"
-        status={turnOnFeedback.status}
-        waitingFor={agreed ? null : "Tick the box above first."}
-        successLabel="Turned on"
-      >
-        Turn on {ASSISTANT_NAME}
-      </ActionButton>
+      {/* Reversed, so what the button waits for stands between the box and the button. */}
+      <div className="flex flex-col-reverse items-start gap-2">
+        <ActionButton
+          type="submit"
+          status={turnOnFeedback.status}
+          waitingFor={agreed ? null : "Tick the box above first."}
+          successLabel="Turned on"
+        >
+          Turn on {ASSISTANT_NAME}
+        </ActionButton>
+      </div>
 
       {turnOn.error != null && (
         <div id={errorId}>

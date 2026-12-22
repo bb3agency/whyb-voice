@@ -1,16 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { CheckCircle2, CircleMinus, CircleX, Hourglass, type LucideIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { NOTICE_BAR, ProblemNotice, TONE_INK, type NoticeTone } from "@/components/ui";
+import { NOTICE_BAR, ProblemNotice, SECONDARY_BUTTON_SM, TONE_INK, type NoticeTone } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import type { Session } from "@/lib/api/client";
 import { useCopilotJob } from "@/lib/api/copilot";
 import { useCancelJob } from "@/lib/copilot/workspace";
 import type { CopilotJobFrame } from "@/lib/copilot/types";
 
-import { JobProgress } from "./JobProgress";
+import { JobProgress, waitsOnPerson } from "./JobProgress";
 
 const STATUS_WORDS: Record<CopilotJobFrame["status"], string> = {
   queued: "Starting",
@@ -39,7 +40,15 @@ const STATUS_LOOK: Record<CopilotJobFrame["status"], { tone: NoticeTone; icon: L
  * lists every task with the same progress (`JobProgress`). Stop is offered here as well as
  * there, because this card is where the person watches the job they just started.
  */
-export function JobCard({ session, job }: { session: Session; job: CopilotJobFrame }) {
+export function JobCard({
+  session,
+  job,
+  realm,
+}: {
+  session: Session;
+  job: CopilotJobFrame;
+  realm: "client" | "admin";
+}) {
   const read = useCopilotJob(session, job.job_id);
   const cancel = useCancelJob(session);
   const stop = useActionFeedback(cancel, { errorDisplay: "inline" });
@@ -47,29 +56,45 @@ export function JobCard({ session, job }: { session: Session; job: CopilotJobFra
   const status = (current?.status ?? job.status) as CopilotJobFrame["status"];
   const running = status === "queued" || status === "running";
   const look = lookup(STATUS_LOOK, status) ?? STATUS_LOOK.running;
+  const waiting = current !== undefined && waitsOnPerson(current);
   return (
     <div className={`space-y-2 border-l-2 pl-3 ${NOTICE_BAR[look.tone]}`}>
-      <p className="flex items-center gap-1.5 text-xs font-medium text-ink">
-        <look.icon aria-hidden className={`h-3.5 w-3.5 ${TONE_INK[look.tone]}`} />
-        {lookup(STATUS_WORDS, status) ?? status}
-      </p>
-      <p className="text-xs text-ink-muted">{current?.goal ?? job.goal}</p>
+      <p className="break-words text-xs font-semibold text-ink [overflow-wrap:anywhere]">{current?.goal ?? job.goal}</p>
+      {/* While it runs, the step in progress below says so. */}
+      {running && current !== undefined ? null : (
+        <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <look.icon aria-hidden className={`h-3.5 w-3.5 ${TONE_INK[look.tone]}`} />
+          {lookup(STATUS_WORDS, status) ?? status}
+        </p>
+      )}
       {current !== undefined && <JobProgress job={current} />}
       {current?.result != null && (status === "done" || status === "failed") && (
         <p className="whitespace-pre-wrap text-xs text-ink">{current.result}</p>
       )}
       {read.isError && <ProblemNotice error={read.error} />}
       {cancel.error != null && <ProblemNotice error={cancel.error} />}
-      {running && (
-        <ActionButton
-          variant="secondary-sm"
-          status={stop.status}
-          onClick={() => stop.run(job.job_id)}
-          pendingLabel="Stopping…"
-          successLabel="Stopped"
-        >
-          Stop
-        </ActionButton>
+      {(running || waiting) && (
+        <div className="flex flex-wrap gap-2">
+          {waiting && (
+            <Link
+              href={`${realm === "admin" ? "/admin" : `/c/${session.orgSlug}`}/assistant?tab=approvals`}
+              className={SECONDARY_BUTTON_SM}
+            >
+              Open approvals
+            </Link>
+          )}
+          {running && (
+            <ActionButton
+              variant="secondary-sm"
+              status={stop.status}
+              onClick={() => stop.run(job.job_id)}
+              pendingLabel="Stopping…"
+              successLabel="Stopped"
+            >
+              Stop
+            </ActionButton>
+          )}
+        </div>
       )}
     </div>
   );

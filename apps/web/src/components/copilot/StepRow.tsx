@@ -94,12 +94,12 @@ export function ResultList({ results }: { results: StepResults }) {
             {href ? (
               <Link
                 href={href}
-                className="font-medium text-ink underline decoration-line underline-offset-2 [overflow-wrap:anywhere] hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="font-emphasis text-ink underline decoration-line underline-offset-2 [overflow-wrap:anywhere] hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {item.title}
               </Link>
             ) : (
-              <span className="font-medium text-ink [overflow-wrap:anywhere]">{item.title}</span>
+              <span className="font-emphasis text-ink [overflow-wrap:anywhere]">{item.title}</span>
             )}
             {item.subtitle ? <span className="block [overflow-wrap:anywhere]">{item.subtitle}</span> : null}
           </li>

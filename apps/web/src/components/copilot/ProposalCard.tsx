@@ -204,8 +204,9 @@ function SingleProposalCard({
   }, [armed]);
 
   const retryable = confirm.isError && canRetry(confirm.error);
-  // The button's error face reads "Try again"; its accessible name follows the visible word.
-  const confirmLabel = retryable ? "Try again" : "Confirm";
+  // The button says what it does. A title too long for a button, or one that names a setting
+  // ("Call recording: off") rather than an action, stays above a plain Confirm.
+  const named = proposal.title.length <= NAMED_BUTTON_MAX && !proposal.title.includes(":");
 
   return (
     <div
@@ -225,9 +226,9 @@ function SingleProposalCard({
             {/* Named before the change is described, because a person who reads the
                 description first has already started deciding. "Suggestion" and the
                 summary's own closing sentence say the same thing twice, deliberately. */}
-            Suggestion — nothing has happened yet
+            Suggestion. Nothing has happened yet.
           </p>
-          <p className="mt-1 text-xs font-medium text-ink">{proposal.title}</p>
+          <p className="mt-1 text-body font-semibold text-ink">{proposal.title}</p>
           <p className="mt-0.5 text-xs text-ink-muted">{proposal.summary}</p>
 
           {/* The pair, as two labelled values rather than a sentence: this is the half of
@@ -236,16 +237,15 @@ function SingleProposalCard({
           {isLines(proposal.proposed) ? (
             <Steps current={proposal.current} proposed={proposal.proposed} />
           ) : (
-            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-              {proposal.current !== null && (
+            <p className="mt-2 text-xs text-ink-muted">
+              {proposal.current !== null ? (
                 <>
-                  <span className="text-ink-faint">Now</span>
-                  <span className="font-medium text-ink">{proposal.current}</span>
-                  <ArrowRight aria-hidden className="h-3.5 w-3.5 text-ink-faint" />
+                  Now <span className="font-semibold text-ink">{proposal.current}</span>, then{" "}
                 </>
+              ) : (
+                "Becomes "
               )}
-              <span className="text-ink-faint">Would become</span>
-              <span className="font-medium text-ink">{proposal.proposed}</span>
+              <span className="font-semibold text-ink">{proposal.proposed}</span>
             </p>
           )}
 
@@ -286,7 +286,7 @@ function SingleProposalCard({
               <button
                 type="button"
                 onClick={onDismiss}
-                aria-label={`Dismiss — ${proposal.title}`}
+                aria-label={`Dismiss: ${proposal.title}`}
                 className={SECONDARY_BUTTON}
               >
                 Dismiss
@@ -294,28 +294,25 @@ function SingleProposalCard({
             </div>
           ) : expired ? (
             <p className="mt-2 text-xs text-ink-muted">
-              This suggestion has expired. Ask {ASSISTANT_NAME} again — nothing was changed.
+              This suggestion has expired and nothing was changed. Ask {ASSISTANT_NAME} again.
             </p>
           ) : (
             (!confirm.isError || retryable) && (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2 max-sm:*:flex-1">
                 <ActionButton
                   status={confirmFeedback.status}
                   variant={consequential ? "danger" : "primary"}
                   disabled={!armed}
                   onClick={() => confirmFeedback.run(proposal.token)}
-                  // The accessible name is the VISIBLE WORD plus the server's own title,
-                  // and it is built from the same variable rather than typed out — WCAG
-                  // 2.5.3 Label in Name requires the name to CONTAIN the visible text, so
-                  // a hard-coded "Confirm — …" would quietly break the moment the button
-                  // reads "Try again". What the pairing buys is that somebody arriving
-                  // here by keyboard hears WHICH change they are about to make rather
-                  // than a bare verb.
-                  aria-label={`${confirmLabel} — ${proposal.title}`}
+                  // A name only where the visible words do not already say WHICH change this
+                  // is; it starts with those words (WCAG 2.5.3, Label in Name).
+                  aria-label={
+                    retryable ? `Try again: ${proposal.title}` : named ? undefined : `Confirm: ${proposal.title}`
+                  }
                   pendingLabel="Confirming…"
                   successLabel="Confirmed"
                 >
-                  Confirm
+                  {named ? proposal.title : "Confirm"}
                 </ActionButton>
                 <ActionButton
                   variant="secondary"
@@ -324,7 +321,7 @@ function SingleProposalCard({
                   successLabel="Dismissed"
                   disabled={confirm.isPending}
                   onClick={onDismiss}
-                  aria-label={`Dismiss — ${proposal.title}`}
+                  aria-label={`Dismiss: ${proposal.title}`}
                 >
                   Dismiss
                 </ActionButton>
@@ -482,7 +479,7 @@ function Steps({ current, proposed }: { current: string | null; proposed: string
   return (
     <div className="mt-2 space-y-1.5 text-xs">
       {current !== null && <StepList label="Now" text={current} />}
-      <StepList label="Would become" text={proposed} />
+      <StepList label="After" text={proposed} />
     </div>
   );
 }
@@ -493,7 +490,7 @@ function StepList({ label, text }: { label: string; text: string }) {
       <p className="text-ink-faint">{label}</p>
       <ul className="mt-0.5 space-y-0.5">
         {text.split("\n").map((line, index) => (
-          <li key={index} className="break-words font-medium text-ink [overflow-wrap:anywhere]">
+          <li key={index} className="break-words font-semibold text-ink [overflow-wrap:anywhere]">
             {line}
           </li>
         ))}
@@ -511,6 +508,9 @@ function StepList({ label, text }: { label: string; text: string }) {
  * it — the button is live before they have finished reading the title above it.
  */
 const CONFIRM_ARM_MS = 400;
+
+/** The longest title that fits its button on one line in the side panel. */
+const NAMED_BUTTON_MAX = 32;
 
 /** The longest delay `setTimeout` can hold: 2^31 − 1 ms, about 24.8 days. */
 const MAX_TIMEOUT_MS = 2_147_483_647;

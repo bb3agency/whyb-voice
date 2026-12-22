@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
 import { ApprovalsInbox } from "@/components/copilot/workspace/ApprovalsInbox";
+import { ClientAssistantWorkspace } from "@/components/copilot/workspace/AssistantWorkspace";
 import { ActivityLog } from "@/components/copilot/workspace/ActivityLog";
 import { Routines } from "@/components/copilot/workspace/Routines";
 import { ToastProvider } from "@/components/arc/toast";
@@ -85,11 +86,9 @@ describe("the side panel", () => {
       </>,
       { "/v1/copilot/conversation?limit=50": { turns: [], has_more: false } },
     );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Let Pip do this: Summarise the leads I've ticked.",
-      }),
-    );
+    const opener = screen.getByRole("button", { name: "Let Pip do this: Summarise the leads I've ticked." });
+    opener.focus();
+    fireEvent.click(opener);
     const panel = await screen.findByRole("dialog");
     const box = within(panel).getByRole("textbox");
     await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe("Summarise the leads I've ticked."));
@@ -102,8 +101,49 @@ describe("the side panel", () => {
     // Escape closes it and hands the keyboard back.
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // To the button that asked, not to the bar's.
+    expect(document.activeElement).toBe(opener);
   });
 });
+
+describe("Pip's own page", () => {
+  const page = (
+    <ToastProvider>
+      <PipPage />
+      <LeadsLike />
+    </ToastProvider>
+  );
+
+  it("puts a request from an Ask Pip button in its own ask box, and opens no second panel", async () => {
+    const view = await renderClientPage(
+      <>
+        {page}
+        <ClientCopilotDock />
+      </>,
+      workspaceRoutes(),
+    );
+    const box = await screen.findByLabelText("Your question about this screen");
+    fireEvent.click(screen.getByRole("button", { name: "Let Pip do this: Summarise the leads I've ticked." }));
+    await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe("Summarise the leads I've ticked."));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(view.calls.some((call) => call.path.startsWith("/v1/copilot/ask"))).toBe(false);
+  });
+
+  it("says a figure could not be checked, and reads it again", async () => {
+    const routes: Record<string, unknown> = { ...workspaceRoutes(), "/v1/copilot/approvals": new NoReply() };
+    await renderClientPage(page, routes);
+    const again = await screen.findByRole("button", { name: /Try again/ });
+    expect(screen.getByText("Couldn't check")).toBeTruthy();
+    routes["/v1/copilot/approvals"] = workspaceRoutes()["/v1/copilot/approvals"];
+    fireEvent.click(again);
+    await waitFor(() => expect(screen.queryByText("Couldn't check")).toBeNull());
+  });
+});
+
+function PipPage() {
+  const session = useClientSession();
+  return <ClientAssistantWorkspace session={session} route="/c/acme/assistant" onNavigate={() => undefined} />;
+}
 
 function WithSession({ children }: { children: (session: ReturnType<typeof useClientSession>) => React.ReactNode }) {
   return <ToastProvider>{children(useClientSession())}</ToastProvider>;
@@ -144,6 +184,24 @@ describe("the Approvals inbox", () => {
     );
   });
 
+  it("waits for one answer before it takes the other, on a plan", async () => {
+    const planned = { ...PENDING_APPROVAL, plan_id: PLAN_ID, summary: "Set 140 leads to contacted" };
+    await renderClientPage(
+      <WithSession>{(session) => <ApprovalsInbox session={session} />}</WithSession>,
+      {
+        ...workspaceRoutes(),
+        "/v1/copilot/approvals": { actions: [planned], has_more: false },
+        [`/v1/copilot/plans/${PLAN_ID}`]: planFixture(),
+        [`POST /v1/copilot/approvals/${planned.id}/reject`]: new NeverAnswers(),
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Set 140 leads to contacted/ }));
+    const approve = await screen.findByRole("button", { name: /^Approve: / });
+    await waitFor(() => expect(approve).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(approve).toHaveProperty("disabled", true));
+  });
+
   it("does not offer Approve when the step no longer applies", async () => {
     await renderClientPage(
       <WithSession>{(session) => <ApprovalsInbox session={session} />}</WithSession>,
@@ -167,12 +225,14 @@ describe("the Approvals inbox", () => {
 describe("a background job card in the panel", () => {
   it("offers Stop while the job runs, posts it, and shows the job cancelled", async () => {
     let cancelled = false;
+    const working = { ...RUNNING_JOB, progress: RUNNING_JOB.progress.slice(0, 1) };
     const jobPath = `/v1/copilot/jobs/${RUNNING_JOB.id}`;
     const view = await renderClientPage(
       <WithSession>
         {(session) => (
           <JobCard
             session={session}
+            realm="client"
             job={{ job_id: RUNNING_JOB.id, status: "running", goal: RUNNING_JOB.goal, detail: "" }}
           />
         )}
@@ -180,7 +240,7 @@ describe("a background job card in the panel", () => {
       {
         ...workspaceRoutes(),
         [`GET ${jobPath}`]: () =>
-          cancelled ? { ...RUNNING_JOB, status: "cancelled" } : RUNNING_JOB,
+          cancelled ? { ...working, status: "cancelled" } : working,
         [`POST ${jobPath}/cancel`]: () => {
           cancelled = true;
           return { ...RUNNING_JOB, status: "cancelled" };
@@ -194,6 +254,28 @@ describe("a background job card in the panel", () => {
     expect(posted(view.calls, `${jobPath}/cancel`)).toHaveLength(1);
     expect(await screen.findByText("Cancelled")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Stop" })).toBeNull());
+  });
+});
+
+describe("a background job that waits for the person", () => {
+  it("says so, and leads to the approval instead of counting on", async () => {
+    // Its latest step is one only a person may allow.
+    const job = RUNNING_JOB;
+    await renderClientPage(
+      <WithSession>
+        {(session) => (
+          <JobCard
+            session={session}
+            realm="client"
+            job={{ job_id: job.id, status: "running", goal: job.goal, detail: "" }}
+          />
+        )}
+      </WithSession>,
+      { ...workspaceRoutes(), [`/v1/copilot/jobs/${job.id}`]: job },
+    );
+    const way = await screen.findByRole("link", { name: "Open approvals" });
+    expect(way.getAttribute("href")).toBe("/c/acme/assistant?tab=approvals");
+    expect(screen.queryByText("Working on it")).toBeNull();
   });
 });
 
@@ -220,6 +302,8 @@ describe("the activity log", () => {
       fireEvent.click(undos[0]);
     });
     expect((await screen.findAllByText("The lead is back to New.")).length).toBeGreaterThan(0);
+    // The row still says what was undone.
+    expect(screen.getByText(DONE_ACTION.summary as string)).toBeTruthy();
     expect(posted(view.calls, `/v1/copilot/actions/${DONE_ACTION.id}/undo`)).toHaveLength(1);
   });
 });
@@ -284,6 +368,28 @@ describe("routines", () => {
   });
 });
 
+describe("a routine's row while it works", () => {
+  it("says a run is starting, though the menu it was picked from has closed", async () => {
+    await renderClientPage(
+      <WithSession>{(session) => <Routines session={session} />}</WithSession>,
+      { ...workspaceRoutes(), [`POST /v1/copilot/routines/${ROUTINE_ON.id}/run`]: new NeverAnswers() },
+    );
+    const trigger = await screen.findByRole("button", { name: `More actions for ${ROUTINE_ON.name}` });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Run now" }));
+    expect(await screen.findByText(/starting…/)).toBeTruthy();
+  });
+
+  it("says its switch is saving", async () => {
+    await renderClientPage(
+      <WithSession>{(session) => <Routines session={session} />}</WithSession>,
+      { ...workspaceRoutes(), [`PATCH /v1/copilot/routines/${ROUTINE_ON.id}`]: new NeverAnswers() },
+    );
+    fireEvent.click(await screen.findByRole("switch", { name: `Run ${ROUTINE_ON.name} on its schedule` }));
+    expect(await screen.findByText("Saving")).toBeTruthy();
+  });
+});
+
 describe("plans in the workspace (D-893)", () => {
   const STAGED_PLAN = {
     ...PENDING_APPROVAL,
@@ -318,9 +424,9 @@ describe("plans in the workspace (D-893)", () => {
     expect(screen.getByRole("button", { name: "Decline" })).toBeTruthy();
     // ONE way to say no in the inbox (audit 8 Nov W4-10): the plan card's own Cancel
     // cancelled the plan, left the approval waiting, and the inbox then said "Approved".
-    expect(within(card).queryByRole("button", { name: /Cancel — / })).toBeNull();
+    expect(within(card).queryByRole("button", { name: /Cancel: / })).toBeNull();
     await expectNoA11yViolations(view.container, "the approvals inbox, a staged plan");
-    fireEvent.click(within(card).getByRole("button", { name: /Approve — / }));
+    fireEvent.click(within(card).getByRole("button", { name: /Approve: / }));
     await waitFor(() =>
       expect(posted(view.calls, `/v1/copilot/approvals/${STAGED_PLAN.id}/approve`)).toHaveLength(1),
     );
@@ -346,9 +452,12 @@ describe("plans in the workspace (D-893)", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: /Set 140 leads to contacted/ }));
     const card = await screen.findByRole("region", { name: /Plan: Set 140 leads/ });
-    fireEvent.click(within(card).getByRole("button", { name: /Approve — / }));
+    fireEvent.click(within(card).getByRole("button", { name: /Approve: / }));
     const said = await screen.findByText(/That plan was stopped, so nothing was run\./);
     expect(said.textContent).toMatch(/^Nothing to do\./);
+    // In the decided row's own place, under what was asked.
+    expect(said.closest("li")?.textContent).toMatch(/^Set 140 leads to contacted/);
+    expect(screen.queryByText("Approved")).toBeNull();
     expect(screen.queryByText(/It is running now/)).toBeNull();
   });
 

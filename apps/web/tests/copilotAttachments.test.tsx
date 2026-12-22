@@ -416,7 +416,7 @@ describe("attaching files in Pip's panel", () => {
     renderPanel();
     await attach(text("prices.txt"));
     expect(await screen.findByText("Attached")).toBeTruthy();
-    const chips = screen.getByRole("region", { name: "Questions you could ask" });
+    const chips = screen.getByRole("list", { name: "Questions you could ask" });
     const chip = chips.querySelector("button");
     if (chip === null) throw new Error("no suggested question");
     await act(async () => {
@@ -431,7 +431,7 @@ describe("attaching files in Pip's panel", () => {
     heldUploads = [];
     renderPanel();
     await attach(text("prices.txt"));
-    const chips = screen.getByRole("region", { name: "Questions you could ask" });
+    const chips = screen.getByRole("list", { name: "Questions you could ask" });
     await waitFor(() => expect(chips.querySelector("button")?.hasAttribute("disabled")).toBe(true));
     await act(async () => {
       for (const reply of heldUploads ?? []) reply();

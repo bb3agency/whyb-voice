@@ -7,11 +7,12 @@ import { motion, useReducedMotion } from "motion/react";
 import { AcceptChargeDialog, extraUnavailableSentence } from "@/components/aiExtraDialog";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
 import { NewItemsPill } from "@/components/interior/new-items-pill";
 import { selectionSummary } from "@/lib/copilot/selection";
 import { isImeComposing } from "@/lib/imeEnter";
-import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, ScrollRegion, Skeleton, formatCount } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import { useAiQuota, useBuyAiExtra } from "@/lib/api/aiQuota";
 import type { Session } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -30,6 +31,11 @@ import {
   tooLongLine,
 } from "@/lib/copilot/questionLimit";
 import { pressedInAnotherLayer, tabbablesWithin } from "@/lib/focusTrap";
+import {
+  useAssistantRequests,
+  useConversationInPage,
+  type AssistantRequest,
+} from "@/lib/copilot/launcher";
 import { useCopilotConversation, type CopilotTurn } from "@/lib/copilot/useCopilotConversation";
 
 import { AnswerText } from "./answerText";
@@ -49,6 +55,7 @@ import { RunTimeline } from "./RunTimeline";
 import { useLiveRunView } from "./useLiveRunView";
 import { panelFrame, type PanelPlacement } from "./panelFrame";
 import { useKeyboardFit } from "./useKeyboardFit";
+import { usePageFit } from "./usePageFit";
 import {
   AttachButton,
   AttachmentNotice,
@@ -154,10 +161,12 @@ export function CopilotPanel({
   onNavigate?: (destination: { route: string; screen: string; where: string }) => void;
   labelledBy: string;
 }) {
+  const inPage = placement === "page";
   const [question, setQuestion] = useState("");
   // Whether the wallet dialog is on screen. Separate from `atCeiling`: meeting the
   // ceiling is a fact about the month, opening the dialog is a decision to spend.
   const [buying, setBuying] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
   // A Confirm refused at the ceiling (an action that spends the allowance, D-821) opens the
   // same wallet notice as an ask refused there.
   const [confirmAtCeiling, setConfirmAtCeiling] = useState(false);
@@ -282,8 +291,39 @@ export function CopilotPanel({
     prefill(requestPrompt);
     onRequestTaken?.();
   }, [requestNonce, requestPrompt, prefill, onRequestTaken]);
+
+  // PART OF THE PAGE, the panel takes the "ask Pip" requests itself, since the dock opens nothing
+  // over it. Held until the panel is in view: on Pip's page another tab may be open, and a hidden
+  // box takes no caret.
+  useConversationInPage(inPage);
+  const [asked, setAsked] = useState<AssistantRequest | null>(null);
+  useAssistantRequests((request) => {
+    if (inPage) setAsked(request);
+  });
+  useEffect(() => {
+    if (asked === null || hidden) return undefined;
+    // Once the menu that asked is gone from the page and has given focus back to its button, which
+    // it does when its closing motion ends; sooner, it would take the caret out of the box again.
+    let frame = 0;
+    let after = 2;
+    const take = (): void => {
+      if (document.querySelector('[role="menu"]') !== null) after = 2;
+      else after -= 1;
+      if (after > 0) {
+        frame = requestAnimationFrame(take);
+        return;
+      }
+      setAsked(null);
+      if (asked.prompt) prefill(asked.prompt);
+      // Pip may still be off, with its question in place of the box.
+      else (panel.current?.querySelector("textarea") ?? panel.current?.querySelector("input, button"))?.focus();
+    };
+    frame = requestAnimationFrame(take);
+    return () => cancelAnimationFrame(frame);
+  }, [asked, hidden, prefill]);
   const reduced = useReducedMotion();
   const keyboardFit = useKeyboardFit(placement === "side");
+  const pageFit = usePageFit(panel, inPage && !hidden);
   const liveView = useLiveRunView(conversation, panel);
   // Result links are client screens; the operator console has no account to fill in.
   const resultSlug = realm === "client" ? session.orgSlug : null;
@@ -338,6 +378,7 @@ export function CopilotPanel({
   const surface = holder.read();
   const batch = conversation.batch;
   // The fill belongs to the latest answer; an earlier empty one is not told about it.
+  const startedOnly = conversation.jobs.length > 0;
   const lastAnswer = conversation.turns.findLastIndex((turn) => turn.role === "assistant");
   const latestAnswer =
     conversation.streaming ?? (lastAnswer >= 0 ? conversation.turns[lastAnswer].content : "");
@@ -409,7 +450,7 @@ export function CopilotPanel({
       data-copilot-side={placement === "side" || undefined}
       data-pip="panel"
       className={panelFrame(placement)}
-      style={keyboardFit}
+      style={pageFit === null ? keyboardFit : { height: pageFit }}
     >
       {/* ONE HEADER FOR BOTH REALMS: ink title, muted subtitle, no tinted band. The admin
           header used to wear the admin shell's identity class with white text on top; when
@@ -417,9 +458,17 @@ export function CopilotPanel({
           contrast. The title is Pip in both realms (D-772); the admin realm adds the WORDS
           "admin console" to it, which a screen reader also gets, rather than a colour this
           panel would have to keep in step with another component. */}
-      <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
-        <div className="min-w-0">
-          <h2 id={labelledBy} className="flex items-center gap-1.5 text-body font-semibold text-ink">
+      <div
+        className={
+          // On its own page the title and the tabs over it already say Pip: the row is drawn only
+          // for what it holds beside the name.
+          inPage && selected === null && conversation.turns.length === 0
+            ? "sr-only"
+            : `flex items-center gap-2 border-b border-line px-4 ${inPage ? "py-1" : "justify-between py-2"}`
+        }
+      >
+        <div className={inPage && selected === null ? "sr-only" : "min-w-0"}>
+          <h2 id={labelledBy} className={inPage ? "sr-only" : "flex items-center gap-1.5 text-heading text-ink"}>
             <PipMark size={20} className="shrink-0" />
             {ASSISTANT_NAME}
             {realm === "admin" && (
@@ -435,12 +484,12 @@ export function CopilotPanel({
           {/* WHAT IT WILL ACT ON. Shown only when the screen has rows ticked, so "summarise
               these" has a visible "these". */}
           {selected !== null && (
-            <p className="mt-1 truncate text-meta text-ink-muted" title={`Using: ${selected}`}>
+            <p className="truncate text-meta text-ink-muted" title={`Using: ${selected}`}>
               Using: {selected}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {/* START AGAIN (D-540), and it exists BECAUSE the conversation is now durable.
               While the chat was React state, closing the panel was already a clear and a
               button for it would have been a second way to do the same thing. Now the
@@ -454,11 +503,10 @@ export function CopilotPanel({
           {conversation.turns.length > 0 && (
             <button
               type="button"
-              onClick={conversation.reset}
+              onClick={() => setForgetting(true)}
               disabled={conversation.asking}
               aria-label="Forget this conversation and start again"
-              title="Start again"
-              className="button-words rounded-md px-2 py-1 text-meta font-medium text-ink-muted hover:bg-ink/[0.05] hover:text-ink disabled:opacity-40 touch:min-h-11"
+              className={TEXT_ACTION_SM}
             >
               Start again
             </button>
@@ -468,7 +516,7 @@ export function CopilotPanel({
               type="button"
               onClick={onClose}
               aria-label={`Close ${ASSISTANT_NAME}`}
-              className="-mr-1 inline-flex items-center justify-center rounded-md p-1 text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+              className="-mr-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
             >
               <X aria-hidden className="h-4 w-4" />
             </button>
@@ -520,27 +568,20 @@ export function CopilotPanel({
           <div className="space-y-4 pt-2">
             <p className="text-heading text-ink">{intro ?? EMPTY_PANEL_QUESTION}</p>
             {realm === "client" && quickReplies.length === 0 && (
-              // One row that scrolls sideways on a phone, rather than three tall pills; a
-              // ScrollRegion so the row can be scrolled from a keyboard too.
-              <ScrollRegion
-                label="Questions you could ask"
-                className="max-sm:-mx-4 max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] sm:overflow-visible"
-              >
-              <ul className="flex gap-2 max-sm:w-max sm:flex-wrap">
+              <ul aria-label="Questions you could ask" className="flex flex-wrap gap-2">
                 {suggestedQuestions(surface.route, business).map((question) => (
                   <li key={question}>
                     <button
                       type="button"
                       disabled={conversation.asking || tray.busy}
                       onClick={() => askWith(question)}
-                      className="press whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-left text-meta text-ink hover:bg-ink/[0.04] disabled:cursor-not-allowed disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 sm:whitespace-normal"
+                      className="press rounded-full border border-line px-3 py-1.5 text-left text-meta text-ink hover:bg-ink/[0.04] disabled:cursor-not-allowed disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                     >
                       {question}
                     </button>
                   </li>
                 ))}
               </ul>
-              </ScrollRegion>
             )}
           </div>
         )}
@@ -574,7 +615,7 @@ export function CopilotPanel({
               <button
                 type="button"
                 onClick={conversation.reloadHistory}
-                className="rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className="rounded-sm font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
               >
                 Retry
               </button>
@@ -611,17 +652,21 @@ export function CopilotPanel({
                   <p className="text-body text-ink">
                     {batch !== null && index === lastAnswer
                       ? filledReply(surface, batch.labels)
-                      : "Done."}
+                      : startedOnly && index === lastAnswer
+                        ? "Started. I'll show it here."
+                        : "Done."}
                   </p>
                 )}
-                {turn.id !== undefined && (
-                  <AnswerRating
-                    turnId={turn.id}
-                    session={session}
-                    realm={realm}
-                    vote={turn.vote ?? null}
-                    reason={turn.voteReason ?? null}
-                  />
+                {turn.id !== undefined && (turn.content.trim() !== "" || turn.vote != null) && (
+                  <div className={index === lastAnswer ? undefined : EARLIER_RATING}>
+                    <AnswerRating
+                      turnId={turn.id}
+                      session={session}
+                      realm={realm}
+                      vote={turn.vote ?? null}
+                      reason={turn.voteReason ?? null}
+                    />
+                  </div>
                 )}
               </PipTurn>
             ),
@@ -814,7 +859,7 @@ export function CopilotPanel({
           {/* BACKGROUND JOBS this panel started (D-694). They outlive the answer, so each
               card follows its own job; anything irreversible waits for the person. */}
           {conversation.jobs.map((job) => (
-            <JobCard key={job.job_id} session={session} job={job} />
+            <JobCard key={job.job_id} session={session} job={job} realm={realm} />
           ))}
         </div>
 
@@ -836,7 +881,7 @@ export function CopilotPanel({
             ) : (
               // Folded: the list is a tap away for an answer that did not name the fields.
               <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-ink touch:min-h-11 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-emphasis text-ink touch:-my-2 touch:min-h-11 [&::-webkit-details-marker]:hidden">
                   Filled {batch.labels.length} {batch.labels.length === 1 ? "field" : "fields"}
                   <ChevronDown aria-hidden className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
                 </summary>
@@ -884,7 +929,7 @@ export function CopilotPanel({
             {quota.error == null && quota.data === undefined && <Skeleton rows={2} />}
             {quota.data !== undefined && (
               <div className="border-l-2 border-line pl-3">
-                <p className="text-xs font-medium text-ink">
+                <p className="text-xs font-semibold text-ink">
                   You have used this month&apos;s included AI help.
                 </p>
                 {quota.data.extra_available ? (
@@ -1074,6 +1119,22 @@ export function CopilotPanel({
 
           CANCEL IS THE SAFE ANSWER AND COMES FIRST in that component's DOM order, which is
           the property that matters here: staying loses nothing, leaving loses the work. */}
+      {forgetting && (
+        <ConfirmDialog
+          title="Forget this conversation?"
+          confirmLabel="Forget it"
+          pendingLabel="Forgetting…"
+          cancelLabel="Keep it"
+          error={null}
+          onCancel={() => setForgetting(false)}
+          onConfirm={() => {
+            setForgetting(false);
+            conversation.reset();
+          }}
+        >
+          It goes from all your devices and cannot be brought back. What {ASSISTANT_NAME} already changed stays.
+        </ConfirmDialog>
+      )}
       {leaving !== null && navigation !== null && (
         <ConfirmDialog
           title={`Open ${navigation.screen}?`}
@@ -1134,12 +1195,19 @@ function enterFrom(placement: PanelPlacement, reduced: boolean) {
  *  titled Pip, and a screen reader hears the answer without a name read before every turn. */
 function PipTurn({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2">
+    <div className="group/turn flex items-start gap-2">
       <PipMark size={20} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
+
+/**
+ * The thumbs of an answer that is not the latest: out of the way until the answer is pointed at
+ * or reached by keyboard, taking no room, and in full once one of them is pressed.
+ */
+const EARLIER_RATING =
+  "pointer-events-none h-0 opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/turn:pointer-events-auto group-hover/turn:opacity-100 has-[[aria-pressed=true]]:pointer-events-auto has-[[aria-pressed=true]]:h-auto has-[[aria-pressed=true]]:opacity-100 touch:not-has-[[aria-pressed=true]]:hidden";
 
 /** One of the person's questions: their words as typed (`pre-wrap`, never formatted), and
  *  the files it carried (D-781). A stored turn keeps only the server's "[N files attached]"

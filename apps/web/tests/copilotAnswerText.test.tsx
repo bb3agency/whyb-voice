@@ -282,3 +282,18 @@ describe("dividers and headings Pip writes anyway", () => {
     expect(screen.getByRole("listitem").textContent).toBe("Busy: call back later.");
   });
 });
+
+describe("a table Pip writes", () => {
+  it("is drawn as a table, with its columns named", () => {
+    render(<AnswerText text={"This week:\n| Agent | Calls |\n|---|---|\n| Riya | 12 |\n| Asha | 7 |"} />);
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Agent", "Calls"]);
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(document.body.textContent).not.toContain("|");
+  });
+
+  it("leaves a lone line with bars as the words it is", () => {
+    render(<AnswerText text="Open 9 | 1 | 5 daily" />);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("Open 9 | 1 | 5 daily")).toBeTruthy();
+  });
+});

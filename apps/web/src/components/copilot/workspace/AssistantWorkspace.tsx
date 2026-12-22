@@ -2,6 +2,7 @@
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
+import { RotateCw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { PageTop } from "@/components/console/pageTop";
@@ -14,6 +15,7 @@ import { Tabs } from "@/components/interior/tabs";
 import { MAIN_CONTENT_ID, formatIST } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { fallbackSurface } from "@/lib/copilot/fallback";
+import { useAssistantRequests } from "@/lib/copilot/launcher";
 import { useCopilotSurface, useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import {
@@ -57,6 +59,13 @@ export function ClientAssistantWorkspace({
   const running = jobs.data?.jobs.filter(isRunning).length;
   const routinesOn = routines.data?.routines.filter((routine) => routine.enabled).length;
   const [tab, setTab] = useTabParam(CLIENT_TABS);
+  const counts: Record<string, number | undefined> = {
+    approvals: waiting,
+    tasks: running,
+    routines: routinesOn,
+  };
+  // "Ask Pip" pressed while another tab is open: the conversation is shown, and takes the words.
+  useAssistantRequests(() => setTab("conversation"));
   const holder = useWorkspaceSurface(route, "client", [
     { key: "waiting", label: "Approvals waiting", value: String(waiting ?? "unknown") },
     { key: "running", label: "Background tasks running", value: String(running ?? "unknown") },
@@ -67,54 +76,53 @@ export function ClientAssistantWorkspace({
   return (
     <>
       <PageTop
-        summary={`What ${ASSISTANT_NAME} is doing for you, what's waiting for you, and everything it did.`}
+        summary={`What ${ASSISTANT_NAME} does for you, and what waits for you.`}
       />
       <PageStack>
-        {/* What is waiting comes first on a phone and stands beside the conversation where there is room. */}
+        {/* The figures stand beside the conversation where there is room for two columns. In one
+            column they pushed the ask box off the screen, so there the tabs carry them; the gap
+            between the two rows goes with them. */}
         <PageColumns
-          sideFirst
+          className="[&>div]:gap-y-0"
           side={
-            <>
+            <div className="flex flex-col gap-(--panel-gap) @max-4xl:hidden">
               <Panel className="space-y-3">
-                {/* Three across at every width: three short figures stacked filled a phone's first
-                    screen before the conversation began. */}
-                <div className="-mx-2 -mt-2 grid grid-cols-3 gap-1">
+                <div className="-mx-2 -my-2 grid grid-cols-3 gap-1">
                   <Tile
                     label="Waiting for you"
+                    read={approvals}
                     value={waiting}
                     due={(waiting ?? 0) > 0}
                     onOpen={() => setTab("approvals")}
                   />
-                  <Tile label="Running now" value={running} onOpen={() => setTab("tasks")} />
-                  <Tile label="Routines on" value={routinesOn} onOpen={() => setTab("routines")} />
+                  <Tile label="Running now" read={jobs} value={running} onOpen={() => setTab("tasks")} />
+                  <Tile label="Routines on" read={routines} value={routinesOn} onOpen={() => setTab("routines")} />
                 </div>
                 <RunningTask jobs={jobs.data?.jobs} />
               </Panel>
               {waiting !== undefined && waiting > 0 && tab !== "approvals" ? (
-                <div className="@max-4xl:hidden">
-                  <Section
-                    panel
-                    title="Waiting for you"
-                    action={
-                      <button type="button" className={TEXT_ACTION} onClick={() => setTab("approvals")}>
-                        Review
-                      </button>
-                    }
-                  >
-                    <ul className="divide-y divide-line">
-                      {approvals.data?.actions.slice(0, WAITING_SHOWN).map((row) => (
-                        <li key={row.id} className="py-2.5 first:pt-0 last:pb-0">
-                          <p className="text-body text-ink [overflow-wrap:anywhere]">
-                            {row.summary ?? "A change waiting for you"}
-                          </p>
-                          <p className="text-meta text-ink-muted">Asked {formatIST(row.created_at)}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </Section>
-                </div>
+                <Section
+                  panel
+                  title="Waiting for you"
+                  action={
+                    <button type="button" className={TEXT_ACTION} onClick={() => setTab("approvals")}>
+                      Review
+                    </button>
+                  }
+                >
+                  <ul className="divide-y divide-line">
+                    {approvals.data?.actions.slice(0, WAITING_SHOWN).map((row) => (
+                      <li key={row.id} className="py-2.5 first:pt-0 last:pb-0">
+                        <p className="text-body text-ink [overflow-wrap:anywhere]">
+                          {row.summary ?? "A change waiting for you"}
+                        </p>
+                        <p className="text-meta text-ink-muted">Asked {formatIST(row.created_at)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
               ) : null}
-            </>
+            </div>
           }
         >
           <div className="min-w-0">
@@ -122,10 +130,7 @@ export function ClientAssistantWorkspace({
               label={`${ASSISTANT_NAME}'s desk`}
               items={CLIENT_TABS.map((item) => ({
                 value: item.value,
-                label:
-                  item.value === "approvals" && waiting !== undefined && waiting > 0
-                    ? `${item.label} (${waiting})`
-                    : item.label,
+                label: counts[item.value] ? `${item.label} (${counts[item.value]})` : item.label,
               }))}
               value={tab}
               onValueChange={setTab}
@@ -194,6 +199,7 @@ export function AdminAssistantWorkspace({
   onNavigate: (destination: Destination) => void;
 }) {
   const [tab, setTab] = useTabParam(ADMIN_TABS);
+  useAssistantRequests(() => setTab("conversation"));
   const holder = useWorkspaceSurface("/admin/assistant", "admin", []);
   const titleId = useId();
   return (
@@ -287,33 +293,47 @@ function useWorkspaceSurface(
   return declared ?? fallback;
 }
 
-/** One count, a button to the tab that lists it. The skeleton waits for a real number. */
+/** One count, a button to the tab that lists it. The skeleton waits for a real number; a read
+ *  that failed says so and is tried again from here. */
 function Tile({
   label,
+  read,
   value,
   due = false,
   onOpen,
 }: {
   label: string;
+  read: { isError: boolean; isFetching: boolean; refetch: () => unknown };
   value: number | undefined;
   /** Something waits for the person: the figure is in amber ink. */
   due?: boolean;
   onOpen: () => void;
 }) {
+  const failed = value === undefined && read.isError;
   return (
     <button
       type="button"
-      onClick={onOpen}
-      className="press min-w-0 rounded-md px-2 py-2 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      onClick={failed ? () => void read.refetch() : onOpen}
+      className="press flex min-w-0 flex-col justify-between rounded-md px-2 py-2 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
-      <span className="block text-meta font-medium leading-snug text-ink-muted">{label}</span>
+      <span className="block text-meta leading-snug text-ink-muted">{label}</span>
+      {failed ? (
+        <span className="flex min-h-[34px] flex-wrap items-center gap-x-1.5 text-meta text-ink">
+          Couldn&apos;t check
+          <span className="inline-flex items-center gap-1 font-emphasis text-brand-strong">
+            <RotateCw aria-hidden className={`h-3.5 w-3.5 ${read.isFetching ? "motion-safe:animate-spin" : ""}`} />
+            Try again
+          </span>
+        </span>
+      ) : (
       <SkeletonSwap ready={value !== undefined} lines={1} lineHeight={34} barHeight={14}>
         <span
-          className={`block text-[22px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[26px] ${due ? "text-warn" : "text-ink"}`}
+          className={`block text-figure tabular-nums ${due ? "text-warn" : "text-ink"}`}
         >
           <FlashValue value={value === undefined ? null : String(value)}>{value ?? ""}</FlashValue>
         </span>
       </SkeletonSwap>
+      )}
     </button>
   );
 }
@@ -327,16 +347,18 @@ function RunningTask({ jobs }: { jobs: CopilotJobOut[] | undefined }) {
   const { start, update, succeed, fail, dismiss } = live;
   const tracked = useRef<string | null>(null);
   const current = jobs?.find(isRunning);
-  const latest = current?.progress[current.progress.length - 1]?.text;
+  const step = current?.progress[current.progress.length - 1];
+  const latest = step?.text;
+  const title = step?.kind === "approval" ? "Waiting for you" : "A task is running";
   const finished = tracked.current === null ? undefined : jobs?.find((job) => job.id === tracked.current);
 
   useEffect(() => {
     if (current !== undefined) {
       if (tracked.current !== current.id) {
         tracked.current = current.id;
-        start({ title: "A task is running", detail: latest ?? current.goal });
+        start({ title, detail: latest ?? current.goal });
       } else if (latest !== undefined) {
-        update({ detail: latest });
+        update({ title, detail: latest });
       }
       return;
     }
@@ -345,8 +367,9 @@ function RunningTask({ jobs }: { jobs: CopilotJobOut[] | undefined }) {
     if (finished?.status === "done") succeed({ title: "Task finished" });
     else if (finished?.status === "failed") fail({ title: "Task stopped" });
     else dismiss();
-  }, [current, latest, finished, start, update, succeed, fail, dismiss]);
+  }, [current, latest, title, finished, start, update, succeed, fail, dismiss]);
 
+  if (live.activity === null) return null;
   return <LiveActivity activity={live.activity} onDismiss={dismiss} label="Background task" />;
 }
 

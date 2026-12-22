@@ -1,6 +1,5 @@
 "use client";
 
-import { ProgressBar } from "@/components/interior/progress-bar";
 import { TaskSteps, type TaskStep } from "@/components/interior/task-steps";
 import type { CopilotJobOut } from "@/lib/api/copilot";
 
@@ -12,8 +11,8 @@ const SHOWN = 5;
  * panel's job card and the workspace's task list so the two cannot tell different stories.
  *
  * A task has no percentage: it is a conversation with tools, and nobody knows its length in
- * advance. So the bar is indeterminate while it runs, and the steps are what it has
- * actually done, newest last, with "Working on it" as the step in progress.
+ * advance. So there is no bar: the steps are what it has done, newest last, with "Working on
+ * it" as the step in progress, or the step that waits for the person marked as held.
  */
 export function JobProgress({ job }: { job: CopilotJobOut }) {
   const running = job.status === "queued" || job.status === "running";
@@ -21,26 +20,24 @@ export function JobProgress({ job }: { job: CopilotJobOut }) {
     id: `${entry.at}-${index}`,
     label: entry.text,
   }));
-  const steps: TaskStep[] = running
+  const waiting = waitsOnPerson(job);
+  const steps: TaskStep[] = running && !waiting
     ? [...done, { id: "now", label: job.status === "queued" ? "Starting" : "Working on it" }]
     : done;
+  if (steps.length === 0) return null;
   return (
-    <div className="space-y-2">
-      {running && (
-        <ProgressBar
-          value={null}
-          label={job.status === "queued" ? "Starting" : "Working on it"}
-          pendingLabel="In progress"
-        />
-      )}
-      {steps.length > 0 && (
-        <TaskSteps
-          steps={steps}
-          current={running ? steps.length - 1 : steps.length}
-          failed={job.status === "failed"}
-          label="What this task has done"
-        />
-      )}
-    </div>
+    <TaskSteps
+      steps={steps}
+      current={running || waiting ? steps.length - 1 : steps.length}
+      failed={job.status === "failed"}
+      hold={waiting ? "paused" : undefined}
+      label="What this task has done"
+    />
   );
+}
+
+/** Its latest step reached something only a person may allow, in Approvals. */
+export function waitsOnPerson(job: CopilotJobOut): boolean {
+  if (job.status === "failed" || job.status === "cancelled") return false;
+  return job.progress[job.progress.length - 1]?.kind === "approval";
 }

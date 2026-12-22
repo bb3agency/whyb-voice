@@ -12,7 +12,7 @@ import type { Session } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { fallbackSurface } from "@/lib/copilot/fallback";
-import { useAssistantRequests } from "@/lib/copilot/launcher";
+import { useAssistantRequests, usePageHasConversation } from "@/lib/copilot/launcher";
 import { resolveDestination } from "@/lib/copilot/navigate";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 
@@ -146,6 +146,8 @@ export function CopilotDock({
   // Set while the panel is closing, so focus is returned to the launcher — the modal
   // contract's last step, kept even though the panel deliberately does not trap focus.
   const shouldRestoreFocus = useRef(false);
+  // The page's own button that asked for the panel ("Let Pip do this"): the keyboard goes back there.
+  const opener = useRef<HTMLElement | null>(null);
 
   // A navigation swaps the surface underneath an open panel. The conversation is about
   // the OLD screen's fields, so it must not survive: closing is the honest response, and
@@ -169,30 +171,46 @@ export function CopilotDock({
     answering.current = asking;
   }, []);
 
+  // WHERE THE CONVERSATION IS PART OF THE PAGE (Pip's own page, and the first-agent screen while
+  // it is talked through with Pip, D-854), a side panel would be a second copy of one thread; that
+  // panel answers the requests itself. The address is asked too, so the launcher does not show for
+  // a moment before the page's panel is there. A view-as session has no conversation anywhere, so
+  // the launcher stays and says why.
+  const pageHasConversation = usePageHasConversation();
+  const onWorkspace =
+    pageHasConversation ||
+    (!session.impersonateOrg && /^\/(c\/[^/]+|admin)\/assistant\/?$/.test(pathname ?? ""));
+
   // A button on the screen asked for the panel ("Let the assistant do this"). Opening is
   // the screen's request; SENDING stays the person's (`lib/copilot/launcher.ts`).
   const [request, setRequest] = useState<{ prompt: string; nonce: number } | null>(null);
   const nonce = useRef(0);
   const forgetRequest = useCallback(() => setRequest(null), []);
   useAssistantRequests((asked) => {
+    if (onWorkspace) return;
     nonce.current += 1;
     setRequest(asked.prompt ? { prompt: asked.prompt, nonce: nonce.current } : null);
     shouldRestoreFocus.current = false;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setIsOpen(true);
   });
 
-  // ON THE ASSISTANT'S OWN PAGE, and on the first-agent screen (D-854), the conversation is
-  // laid into the page, so a second copy of it in a side panel would be two transcripts of
-  // one thread on one screen.
-  const onWorkspace = /^\/((c\/[^/]+|admin)\/assistant|c\/[^/]+\/agents\/first)\/?$/.test(pathname ?? "");
+  // The page drew its own conversation while the side panel was open: the side one ends there.
+  useEffect(() => {
+    if (onWorkspace) setIsOpen(false);
+  }, [onWorkspace]);
 
   useEffect(() => {
     if (isOpen || !shouldRestoreFocus.current) return;
     shouldRestoreFocus.current = false;
-    launcher.current?.focus();
+    const from = opener.current;
+    opener.current = null;
+    // A menu item that asked is gone by now, and Safari does not focus a pressed button.
+    if (from?.isConnected && from !== document.body) from.focus();
+    else launcher.current?.focus();
   }, [isOpen]);
 
-  /** Close, and hand the keyboard back to the launcher — the modal contract's last step.
+  /** Close, and hand the keyboard back to what opened it — the modal contract's last step.
    *  One function because BOTH panels close the same way, and a second copy is how the
    *  focus return comes to exist on one of them and not the other. */
   const closePanel = useCallback(() => {
@@ -258,6 +276,7 @@ export function CopilotDock({
         onFocus={preloadPanel}
         onClick={() => {
           shouldRestoreFocus.current = isOpen;
+          opener.current = null;
           if (isOpen) setKept(answering.current);
           setIsOpen((open) => !open);
         }}
@@ -269,7 +288,7 @@ export function CopilotDock({
         // two consoles never look alike on the one control that floats over both.
         className={
           realm === "client" && placement === "header"
-            ? "press relative inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-body font-medium text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 aria-expanded:bg-ink/[0.06] touch:h-11 touch:min-w-11 touch:justify-center"
+            ? "press relative inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-body font-emphasis text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 aria-expanded:bg-ink/[0.06] touch:h-11 touch:min-w-11 touch:justify-center"
             : `${
                 placement === "header"
                   ? "relative flex h-9 w-9 items-center justify-center rounded-md touch:h-11 touch:w-11"

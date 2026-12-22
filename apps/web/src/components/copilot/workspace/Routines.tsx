@@ -8,6 +8,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
+import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { RowMenu } from "@/components/arc/menu";
 import { StepFlow } from "@/components/console/stepFlow";
@@ -20,6 +21,7 @@ import {
   Skeleton,
   ToggleSwitch,
   formatIST,
+  formatISTDay,
 } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
@@ -69,8 +71,8 @@ export function Routines({ session }: { session: Session }) {
   const [history, setHistory] = useState<CopilotRoutineOut | null>(null);
   const [deleting, setDeleting] = useState<CopilotRoutineOut | null>(null);
   const update = useUpdateRoutine(session);
-  // The switch shows its new position; a refusal is drawn above the list.
-  useActionFeedback(update, { errorDisplay: "inline" });
+  // The switch says how its save goes; a refusal is drawn above the list.
+  const switching = useActionFeedback(update, { errorDisplay: "inline" });
   const run = useRunRoutine(session);
   // Run now is picked from a menu that closes, so its outcome is said in a toast.
   useActionFeedback(run, {
@@ -88,10 +90,10 @@ export function Routines({ session }: { session: Session }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-prose text-sm text-ink-muted">
+        <p className="max-w-prose text-body text-ink-muted">
           A routine changes nothing until you approve it.
         </p>
-        <button type="button" onClick={() => setEditing("new")} className={PRIMARY_BUTTON}>
+        <button type="button" onClick={() => setEditing("new")} className={`${PRIMARY_BUTTON} max-sm:w-full`}>
           <Plus aria-hidden className="h-4 w-4" />
           New routine
         </button>
@@ -105,6 +107,7 @@ export function Routines({ session }: { session: Session }) {
       )}
       {routines.data !== undefined && rows.length === 0 && (
         <EmptyState
+          illustration={<EmptySketch kind="chat" />}
           message="No routines yet."
           hint="For example: every weekday at 9:30 am, call back yesterday's missed calls."
         />
@@ -117,27 +120,30 @@ export function Routines({ session }: { session: Session }) {
           {rows.map((routine) => (
             <li
               key={routine.id}
-              className="flex min-w-0 flex-col gap-3 py-3.5 sm:flex-row sm:items-start"
+              className="flex min-w-0 items-start gap-3 py-3.5"
             >
               <div className="min-w-0 flex-1">
                 <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
                   {routine.name}
                 </p>
-                <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-muted [overflow-wrap:anywhere]">
-                  {routine.instruction}
-                </p>
+                <Instruction text={routine.instruction} />
                 <p className="mt-1 text-meta text-ink-muted">
                   {scheduleWords(routine.schedule)}
                   {routine.enabled && routine.next_run_at
-                    ? ` · next ${formatIST(routine.next_run_at)}`
-                    : " · off"}
+                    ? ` · next ${formatISTDay(routine.next_run_at)}`
+                    : ""}
+                  {/* Run now is picked from a menu that closes, so the row says it is on its way. */}
+                  <span role="status">{run.isPending && run.variables === routine.id ? " · starting…" : ""}</span>
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <ToggleSwitch
                   label={<span className="sr-only">Run {routine.name} on its schedule</span>}
                   checked={routine.enabled}
-                  disabled={update.isPending}
+                  disabled={update.isPending && update.variables.id !== routine.id}
+                  status={update.variables?.id === routine.id ? switching.status : "idle"}
+                  // Its "Saving" stands under the switch: beside it, it would push the words over.
+                  className="relative [&_[role=status]]:absolute [&_[role=status]]:right-0 [&_[role=status]]:top-full"
                   onChange={(enabled) => update.mutate({ id: routine.id, patch: { enabled } })}
                 />
                 <RowMenu
@@ -184,8 +190,7 @@ export function Routines({ session }: { session: Session }) {
         open={history !== null}
         onClose={() => setHistory(null)}
         title={history?.name ?? "History"}
-        description="When it ran, and what became of each run."
-        width="lg"
+        width="md"
       >
         {history !== null && <RunHistory session={session} routineId={history.id} />}
       </Drawer>
@@ -204,6 +209,25 @@ export function Routines({ session }: { session: Session }) {
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/** What a routine was told, two lines of it until it is tapped: it can run to 2,000 characters. */
+function Instruction({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={() => setOpen((value) => !value)}
+      className="mt-0.5 block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      <span
+        className={`${open ? "whitespace-pre-wrap" : "line-clamp-2"} break-words text-body text-ink-muted [overflow-wrap:anywhere]`}
+      >
+        {text}
+      </span>
+    </button>
   );
 }
 
@@ -234,7 +258,7 @@ function RoutineEditor({
   useEffect(() => {
     if (saved) onDone();
   }, [saved, onDone]);
-  const ids = { name: useId(), instruction: useId(), time: useId(), days: useId() };
+  const ids = { name: useId(), instruction: useId(), time: useId(), days: useId(), examples: useId() };
   const error = create.error ?? update.error;
   const ordered = WEEKDAYS.map((day) => day.value).filter((day) => days.includes(day));
   const schedule = { days: ordered, time };
@@ -266,22 +290,27 @@ function RoutineEditor({
           content: (
             <div className="space-y-4">
               {routine === null && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Start from an example">
-                  {EXAMPLES.map((example) => (
-                    <button
-                      key={example.name}
-                      type="button"
-                      onClick={() => {
-                        setName(example.name);
-                        setInstruction(example.instruction);
-                        setDays(example.days);
-                        setTime(example.time);
-                      }}
-                      className="press rounded-full border border-line px-3 py-1 text-xs text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-                    >
-                      {example.name}
-                    </button>
-                  ))}
+                <div role="group" aria-labelledby={ids.examples}>
+                  <p id={ids.examples} className={`${FIELD_LABEL} mb-1`}>
+                    Start from an example
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {EXAMPLES.map((example) => (
+                      <button
+                        key={example.name}
+                        type="button"
+                        onClick={() => {
+                          setName(example.name);
+                          setInstruction(example.instruction);
+                          setDays(example.days);
+                          setTime(example.time);
+                        }}
+                        className="press rounded-full border border-line px-3 py-1 text-meta text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                      >
+                        {example.name}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               <div>
@@ -326,7 +355,7 @@ function RoutineEditor({
                 <legend id={ids.days} className={FIELD_LABEL}>
                   Days
                 </legend>
-                <div className="mt-1 flex flex-wrap gap-2">
+                <div className="mt-1 grid grid-cols-7 gap-1.5">
                   {WEEKDAYS.map((day) => {
                     const on = days.includes(day.value);
                     return (
@@ -340,9 +369,9 @@ function RoutineEditor({
                             on ? current.filter((value) => value !== day.value) : [...current, day.value],
                           )
                         }
-                        className={`press h-9 min-w-11 rounded-md border px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
+                        className={`press h-9 min-w-0 rounded-md border text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
                           on
-                            ? "border-brand bg-brand-soft font-medium text-brand-strong"
+                            ? "border-brand bg-brand-soft font-emphasis text-brand-strong"
                             : "border-line text-ink-muted hover:bg-ink/[0.04]"
                         }`}
                       >
@@ -372,7 +401,7 @@ function RoutineEditor({
       review={{
         title: "Check and save",
         content: (
-          <dl className="space-y-3 text-sm">
+          <dl className="space-y-3 text-body">
             <div>
               <dt className="text-ink-faint">Name</dt>
               <dd className="break-words text-ink [overflow-wrap:anywhere]">{name}</dd>
@@ -424,19 +453,19 @@ function RunHistory({ session, routineId }: { session: Session; routineId: strin
       id: "when",
       header: "When",
       sort: { value: (row) => row.created_at, kind: "time", first: "desc" },
-      cell: (row) => <span className="whitespace-nowrap text-ink">{formatIST(row.created_at)}</span>,
-    },
-    {
-      id: "how",
-      header: "How",
-      hideBelow: "sm",
       cell: (row) => (
-        <span className="text-ink-muted">{row.trigger === "manual" ? "Run now" : "On schedule"}</span>
+        <span className="text-ink">
+          {formatIST(row.created_at)}
+          <span className="block text-meta text-ink-muted">
+            {row.trigger === "manual" ? "Run now" : "On schedule"}
+          </span>
+        </span>
       ),
     },
     {
       id: "outcome",
-      header: "Outcome",
+      header: "What happened",
+      card: "block",
       flash: (row) => row.job_status ?? row.status,
       cell: (row) =>
         row.status === "skipped" ? (

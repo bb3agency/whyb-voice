@@ -180,7 +180,7 @@ describe("the timer", () => {
 
   it("says Waiting for you, with no Stop, when the run waits on a decision", () => {
     render(<RunHeader state="waiting" since={T0} now={T0 + 12_000} reduced onStop={() => {}} />);
-    expect(screen.getByRole("heading").textContent).toBe("Waiting for you 12s");
+    expect(screen.getByRole("heading").textContent).toBe("Waiting for you");
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 });
@@ -899,7 +899,7 @@ describe("a script draft a confirmed suggestion started", () => {
     });
     // No draft view before the person allows it.
     expect(calls.some((call) => call.includes("/script-draft/"))).toBe(false);
-    const confirm = await screen.findByRole("button", { name: /^Confirm/ });
+    const confirm = await screen.findByRole("button", { name: "Write a new script draft" });
     await waitFor(() => expect(confirm.hasAttribute("disabled")).toBe(false));
     await act(async () => {
       fireEvent.click(confirm);

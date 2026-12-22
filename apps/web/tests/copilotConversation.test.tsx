@@ -169,6 +169,13 @@ describe("the durable conversation", () => {
       );
     });
 
+    // One press only asks: nothing is forgotten until the person says so.
+    expect(screen.getByText("what did we say about the scan")).toBeTruthy();
+    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forget it" }));
+    });
+
     expect(screen.queryByText("what did we say about the scan")).toBeNull();
     expect(
       calls.some((call) => call === "DELETE /v1/copilot/conversation"),
@@ -243,14 +250,14 @@ describe("while the stored conversation is still arriving (audit 8 Nov W4-01)", 
     });
 
     await waitFor(() => expect(screen.getByText("Loading your conversation…")).toBeTruthy());
-    expect(screen.queryByRole("region", { name: "Questions you could ask" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Questions you could ask" })).toBeNull();
     expect(screen.queryByText("What can I help with?")).toBeNull();
 
     await act(async () => {
       release?.();
     });
     await waitFor(() => expect(screen.getByText("how many leads came in today")).toBeTruthy());
-    expect(screen.queryByRole("region", { name: "Questions you could ask" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Questions you could ask" })).toBeNull();
   });
 });
 

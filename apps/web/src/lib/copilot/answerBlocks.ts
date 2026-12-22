@@ -26,11 +26,18 @@ const HEADING = /^\s*#{1,6}\s+(.+?)\s*#*\s*$/;
 /** A divider (`***`, `---`, `___`): a break between blocks, never literal characters. */
 const DIVIDER = /^\s*([*\-_])(?:\s*\1){2,}\s*$/;
 
+/** A table line, `| Day | Calls |`. The closing bar is optional: a line still arriving has none. */
+const TABLE_ROW = /^\s*\|(.+?)\|?\s*$/;
+
+/** The line of dashes under a table's headings (`|---|:--:|`): drawn as nothing. */
+const TABLE_RULE = /^\s*\|[\s:|-]*-[\s:|-]*$/;
+
 export type Block =
   | { kind: "text"; lines: string[] }
   | { kind: "lead"; text: string }
   | { kind: "bullets"; items: string[] }
-  | { kind: "steps"; items: string[] };
+  | { kind: "steps"; items: string[] }
+  | { kind: "table"; rows: string[][] };
 
 /**
  * Lines into blocks, so a run of bullets becomes ONE list rather than N paragraphs.
@@ -48,6 +55,16 @@ export function blocks(answer: string): Block[] {
     if (DIVIDER.test(line)) {
       flush();
       out.push({ kind: "text", lines: [] });
+      continue;
+    }
+    const row = TABLE_ROW.exec(line);
+    if (row) {
+      if (TABLE_RULE.test(line)) continue;
+      flush();
+      const table = out[out.length - 1];
+      const cells = row[1].split("|").map((cell) => cell.trim());
+      if (table?.kind === "table") table.rows.push(cells);
+      else out.push({ kind: "table", rows: [cells] });
       continue;
     }
     const lead = LEAD_IN.exec(line) ?? HEADING.exec(line);

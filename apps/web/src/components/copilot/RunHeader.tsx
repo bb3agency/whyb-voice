@@ -51,11 +51,15 @@ export const RunHeader = forwardRef<HTMLHeadingElement, {
   return (
     <div className="flex min-h-9 items-center gap-2" data-testid="run-header">
       <PipMark size={20} thinking={state === "working" && !reduced} className="shrink-0" />
-      <h3 ref={ref} tabIndex={-1} className="min-w-0 text-meta font-medium text-ink focus:outline-none">
-        {headline(state)}{" "}
-        <span aria-hidden className="font-normal tabular-nums text-ink-faint">
-          {formatWorkTime(now - since)}
-        </span>
+      <h3 ref={ref} tabIndex={-1} className="min-w-0 text-meta font-emphasis text-ink focus:outline-none">
+        {headline(state)}
+        {/* Not while it waits on the person: a counter there reads as hurrying them. */}
+        {state === "waiting" ? null : (
+          <span aria-hidden className="font-normal tabular-nums text-ink-faint">
+            {" "}
+            {formatWorkTime(now - since)}
+          </span>
+        )}
       </h3>
       <span role="status" className="sr-only">
         {spoken(state)}

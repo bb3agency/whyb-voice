@@ -45,7 +45,7 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
                     <th
                       key={column.key}
                       scope="col"
-                      className={`py-1.5 pr-3 font-medium text-ink-muted ${column.numeric ? "text-right" : ""}`}
+                      className={`py-1.5 pr-3 font-semibold text-ink-muted ${column.numeric ? "text-right" : ""}`}
                     >
                       {column.label}
                     </th>
