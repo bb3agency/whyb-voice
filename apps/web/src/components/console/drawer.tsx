@@ -214,11 +214,11 @@ function DrawerPanel({
         </div>
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 max-sm:pt-1 sm:px-5">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-[16px] font-semibold text-ink">
+            <h2 id={titleId} className="text-heading font-semibold text-ink">
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="mt-0.5 text-[13px] text-ink-muted">
+              <p id={descriptionId} className="mt-0.5 text-meta text-ink-muted">
                 {description}
               </p>
             )}
@@ -227,7 +227,7 @@ function DrawerPanel({
             type="button"
             onClick={requestClose}
             aria-label={closeLabel}
-            className="press -mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+            className="press -mr-2 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-mr-3 touch:-mt-2.5 touch:h-11 touch:w-11"
           >
             <X aria-hidden className="h-4 w-4" />
           </button>
@@ -247,7 +247,7 @@ function DrawerPanel({
             aria-label="Unsaved changes"
             className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3"
           >
-            <p role="alert" className="mr-auto text-[13px] text-ink">
+            <p role="alert" className="mr-auto text-meta text-ink">
               Close without saving? What you typed here will be lost.
             </p>
             <button ref={keepEditing} type="button" onClick={() => setAsking(false)} className={SECONDARY_BUTTON}>
