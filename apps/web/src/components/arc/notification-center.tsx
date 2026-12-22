@@ -132,7 +132,7 @@ export function NotificationCenter({
             count > 0 && (
               <span
                 aria-hidden
-                className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-surface bg-danger px-1 text-[9px] font-bold text-white dark:text-app"
+                className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-danger px-0.5 text-[11px] font-bold leading-none text-white dark:text-app"
               >
                 {count > 99 ? "99+" : count}
               </span>
@@ -144,7 +144,7 @@ export function NotificationCenter({
       {/* The shared panel pads by 0.75rem; this list runs edge to edge. */}
       <div className="-m-3">
         <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
-          <p className="text-meta font-semibold text-ink">{heading}</p>
+          <p className="text-heading text-ink">{heading}</p>
           <PopoverClose
             aria-label={closeLabel}
             className="-mr-1 grid h-8 w-8 place-items-center rounded-md text-ink-faint hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
@@ -217,7 +217,7 @@ function Row({ item, unreadLabel }: { item: NotificationItem; unreadLabel: strin
       <span aria-hidden className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", TONE_DOT[item.tone ?? "default"])} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className={clsx("min-w-0 break-words text-body text-ink", item.unread ? "font-semibold" : "font-medium")}>
+          <span className={clsx("min-w-0 break-words text-body text-ink", item.unread && "font-semibold")}>
             {item.unread ? <><span className="sr-only">{unreadLabel}:</span>{" "}</> : null}
             {item.title}
           </span>
@@ -228,11 +228,11 @@ function Row({ item, unreadLabel }: { item: NotificationItem; unreadLabel: strin
         {item.detail ? (
           <span className="mt-0.5 block break-words text-meta text-ink-muted">{item.detail}</span>
         ) : null}
-        {item.at ? <span className="mt-0.5 block text-[12px] text-ink-faint">{formatIST(item.at)}</span> : null}
+        {item.at ? <span className="mt-0.5 block text-meta text-ink-faint">{formatIST(item.at)}</span> : null}
       </span>
     </>
   );
-  const rowClass = clsx("flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2.5", item.unread && "bg-brand-soft/50");
+  const rowClass = "flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2.5";
   // A row link closes the popover: the bar stays mounted across navigation, so an open
   // panel would otherwise sit over the screen it just opened.
   return item.href ? (
