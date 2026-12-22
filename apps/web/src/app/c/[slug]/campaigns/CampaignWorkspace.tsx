@@ -521,7 +521,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   return (
     <FoldSection id={SCRIPT_SECTION} title="Script" tone="script" hint={SCRIPT_HINT} info={SCRIPT_INFO} reveal={reveal}>
       {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
-      <div className="mb-4 space-y-3">
+      <div className="mb-4 space-y-3 empty:hidden">
         {/* While Pip writes, its progress stands here instead. */}
         {space.proposal?.status !== "drafting" && (
           <GenerateScript
@@ -565,7 +565,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           panel shows, so Rewrite now here looks the same as asking Pip. Without the draft
           stream, the page keeps its own writing line and part-by-part review. */}
       {proposal && liveDraft && (
-        <div className="py-2">
+        <div>
           <ScriptDraftLive
             key={proposal.id}
             session={session}

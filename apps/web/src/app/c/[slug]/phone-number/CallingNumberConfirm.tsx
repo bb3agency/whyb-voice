@@ -15,6 +15,7 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { TICK_BOX } from "@/components/businessProfile/fields";
 import { FIELD_HINT, NoticeBox, ProblemNotice, formatPhone } from "@/components/ui";
 import {
   useCallingNumbers,
@@ -49,7 +50,7 @@ function Statement({
       <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
         <input
           type="checkbox"
-          className="mt-0.5 shrink-0"
+          className={`${TICK_BOX} mt-0.5`}
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}

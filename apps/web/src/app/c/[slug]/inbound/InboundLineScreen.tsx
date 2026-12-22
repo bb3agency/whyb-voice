@@ -288,7 +288,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           <CallsSection line={data} slug={slug} />
           <FoldSection id="line-improve" title="Improve" tone="results" hint="Where its calls lose people, and the fixes.">
             {/* The fold is a card itself, so a hairline stands over each of these instead of a frame. */}
-            <div className="grid grid-cols-1 gap-x-8 gap-y-5 page-lg:grid-cols-2 [&>*]:border-t [&>*]:border-line [&>*]:pt-4 [&>section>*]:rounded-none! [&>section>*]:border-0! [&>section>*]:p-0! [&>section>*]:shadow-none!">
+            <div className="grid grid-cols-1 gap-x-8 gap-y-5 page-lg:grid-cols-2 [&>*]:border-t [&>*]:border-line [&>*]:pt-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0 page-lg:[&>*:nth-child(2)]:border-t-0 page-lg:[&>*:nth-child(2)]:pt-0 [&>section>*]:rounded-none! [&>section>*]:border-0! [&>section>*]:p-0! [&>section>*]:shadow-none!">
               <DiagnoseCards slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
               <GiveCallersTimeCard slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
             </div>
@@ -592,7 +592,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
 
   return (
     <FoldSection id="line-script" title="Script" tone="script" hint="What the agent says on this line." info={SCRIPT_INFO}>
-      <div className="mb-4 space-y-2">
+      <div className="mb-4 space-y-2 empty:hidden">
         {/* While Pip writes, its progress stands here instead, then its script to review. After a
             failed try the notice below says why and holds the one Try again. */}
         {proposal == null && (
@@ -616,7 +616,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       {/* PIP WRITING, LIVE, then its changes with Keep or Discard: the same view as the Pip
           panel. Without the draft stream, the page keeps its own line and review. */}
       {proposal && liveDraft && (
-        <div className="py-2">
+        <div>
           <ScriptDraftLive
             key={proposal.id}
             session={session}

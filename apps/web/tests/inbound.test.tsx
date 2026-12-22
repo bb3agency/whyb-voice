@@ -159,6 +159,16 @@ const bodyOf = (calls: ApiCall[], method: string, path: string) => {
 };
 
 describe("the inbound list", () => {
+  it("does not call a line live while the phone service is down", async () => {
+    await renderClientPage(listPage(), {
+      "/v1/me": ME,
+      "/v1/phone-service": { state: "not_answering", since: "2026-12-14T01:00:00Z" },
+      "/v1/inbound-lines": { lines: [line({ live: true, script: SCRIPT })] },
+    });
+    expect(await screen.findByText("Paused")).toBeTruthy();
+    expect(screen.queryByText("Live")).toBeNull();
+  });
+
   it("shows one row per line with its voice, numbers and state", async () => {
     await renderClientPage(listPage(), {
       "/v1/me": ME,

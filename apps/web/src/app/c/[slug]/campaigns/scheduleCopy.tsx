@@ -29,14 +29,16 @@ export function formatOccurrence(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return parsed.toLocaleString("en-IN", {
+  const said = parsed.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
     weekday: "long",
-    day: "2-digit",
+    day: "numeric",
     month: "short",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
+  // The time never parts from its am or pm in a narrow cell.
+  return said.replace(/\s(?=[ap]m$)/i, "\u00a0");
 }
 
 /** "every Tuesday and Friday at 10:00" — the rule, read back as a sentence. */

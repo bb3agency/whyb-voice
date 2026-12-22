@@ -216,7 +216,8 @@ export function FoldSection({
     lastCommand.current = command;
   }, [command, setOpen]);
   const look = TONE[tone];
-  const titleColour = (useLook() && READABLE_TITLE[tone]) || look.title;
+  const converted = useLook();
+  const titleColour = (converted && READABLE_TITLE[tone]) || look.title;
   const Icon = icon ?? look.icon;
   // A name a person typed can be long: on a phone its status goes under it, not beside it.
   const stacked = aside != null && title.length > 24;
@@ -231,9 +232,12 @@ export function FoldSection({
           inside, it became part of the button's name and any link in it (a job's "Open line")
           was a control nested in a control. The hint lets presses through to the row; its
           links and the (i) sit above the stretched target. */}
-      <div className={`relative flex items-start gap-x-2 pr-4 sm:pr-5 ${stacked ? "max-sm:flex-wrap" : ""}`}>
-        <div className={`${stacked ? (info ? "max-sm:basis-[calc(100%-3.5rem)]" : "max-sm:basis-full") : ""} flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-4 sm:pl-5`}>
-          <h2 className="min-w-0">
+      {/* On a phone the hint takes the full width under the row, whatever stands beside the name. */}
+      <div className="relative flex items-start gap-x-2 pr-4 max-sm:flex-wrap max-sm:pb-3 sm:pr-5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-5 max-sm:contents">
+          <h2
+            className={`min-w-0 max-sm:flex-1 max-sm:pl-4 max-sm:pt-3 ${stacked ? (info ? "max-sm:basis-[calc(100%-3.5rem)]" : "max-sm:basis-full") : ""}`}
+          >
             <button
               type="button"
               aria-expanded={open}
@@ -255,20 +259,20 @@ export function FoldSection({
             </button>
           </h2>
           {hint ? (
-            <span className="pointer-events-none text-meta text-ink-muted max-sm:basis-full max-sm:pl-17 [&_a]:pointer-events-auto [&_a]:relative">
+            <span className="pointer-events-none text-meta text-ink-muted max-sm:order-last max-sm:basis-full max-sm:pl-21 [&_a]:pointer-events-auto [&_a]:relative">
               {hint}
             </span>
           ) : null}
         </div>
         {info ? (
-          <span className="relative mt-3 flex h-7 shrink-0 items-center touch:h-11">
+          <span className={`relative mt-3 flex h-7 shrink-0 items-center touch:h-11 ${converted ? "" : "touch:-mr-2.5"}`}>
             <InfoTip label={title.toLowerCase()} align="end">
               {info}
             </InfoTip>
           </span>
         ) : null}
         {aside ? (
-          <span className={`${stacked ? "max-sm:-mt-2 max-sm:mb-3 max-sm:ml-17 max-sm:h-auto!" : ""} mt-3 flex h-7 shrink-0 items-center touch:h-11`}>
+          <span className={`${stacked ? "max-sm:mt-0 max-sm:ml-21 max-sm:h-auto!" : ""} mt-3 flex h-7 shrink-0 items-center touch:h-11`}>
             <span className="rounded-full bg-surface-muted px-2 py-0.5 text-meta">{aside}</span>
           </span>
         ) : null}
