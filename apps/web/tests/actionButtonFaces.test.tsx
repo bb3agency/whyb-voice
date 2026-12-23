@@ -55,13 +55,30 @@ describe("a button after a failure", () => {
     expect(screen.getByRole("button").textContent).toBe("Cancel");
   });
 
-  it("is as wide as its own words until it is pressed, and never narrower again after", () => {
-    const { rerender } = render(<ActionButton status="idle">Save name</ActionButton>);
-    expect(screen.getByRole("button").textContent).toBe("Save name");
-    rerender(<ActionButton status="pending">Save name</ActionButton>);
-    const working = screen.getByRole("button").textContent;
-    expect(working).toContain("Save name");
-    rerender(<ActionButton status="idle">Save name</ActionButton>);
-    expect(screen.getByRole("button").textContent).toBe(working);
+  it("takes no room for the words of its other states, so nothing beside it moves", () => {
+    render(
+      <ActionButton status="pending" pendingLabel="Switching it off…">
+        Switch it off
+      </ActionButton>,
+    );
+    const label = screen.getByText("Switch it off");
+    for (const words of ["Switching it off…", "Done", "Try again"]) {
+      const face = screen.getByText(words).parentElement;
+      expect(face?.className).toMatch(/\babsolute\b/);
+      expect(face?.className).toMatch(/\boverflow-hidden\b/);
+      expect(face?.parentElement).toBe(label.parentElement);
+    }
+    expect(label.className).toContain("opacity-0");
+    expect(screen.getByRole("status").textContent).toBe("Working");
+  });
+
+  it("stays an icon when its label is one", () => {
+    render(
+      <ActionButton status="error" aria-label="Move up">
+        <svg aria-hidden />
+      </ActionButton>,
+    );
+    expect(screen.getByRole("button", { name: "Move up" }).textContent).toBe("");
+    expect(screen.getByRole("status").textContent).toBe("Did not work");
   });
 });

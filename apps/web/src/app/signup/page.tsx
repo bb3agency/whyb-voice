@@ -307,8 +307,6 @@ function ConfirmYourAddress({
       <div className="border-t border-line pt-3">
         <ActionButton
           variant="text"
-          // Its words start where the lines above do, however wide the button has become.
-          className="[&>span>*]:justify-start"
           status={sending ? "pending" : "idle"}
           pendingLabel="Setting up your business…"
           onClick={onConfirmed}

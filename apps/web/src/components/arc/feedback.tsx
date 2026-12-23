@@ -18,9 +18,10 @@
  * Adapted from the ideas in uiarc's `action-button`, `confirm-morph` and `action-swap`
  * (MIT, see ./LICENSE): one control that morphs through the states of its own action.
  * What is NOT carried over, and why:
- * - the width spring: at rest the button is as wide as its own words. The first press gives it
- *   the width of its widest face, and it keeps that from then on, so nothing moves again when the
- *   work ends or the tick goes: that is when the person is reaching for it or for its neighbour;
+ * - the width spring: the button is as wide as its own label in every state, so nothing beside it
+ *   moves. Room held for the longest face left short labels floating in wide buttons, and growing
+ *   at the press moved the neighbours. A face shows its words where they fit and only its icon
+ *   where they do not;
  * - the label swap for the accessible name: the idle label stays in the DOM (transparent
  *   while another face shows) so the button keeps its name while it works, and a polite
  *   status line inside the button says "Saved" / "Could not save" for a screen reader.
@@ -28,7 +29,9 @@
 
 import {
   Children,
+  Fragment,
   forwardRef,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
@@ -464,50 +467,49 @@ export type ActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "c
    */
   retryable?: boolean;
   variant?: ActionButtonVariant;
-  /**
-   * Where a `text` button's label stands. Once pressed the button is as wide as its longest face
-   * ("Signing out…"), and a shorter label centred in that space lines up with nothing. `end` sets
-   * it to the button's right edge, under the actions of other rows; `row-end` to the left on a
-   * phone, where the row's words are stacked, and to the right from `sm`.
-   */
-  labelAt?: keyof typeof LABEL_AT;
   /** Why it cannot be pressed yet, in one short line; null or omitted when it can. */
   waitingFor?: ReactNode;
 };
 
-const LABEL_AT = {
-  end: "[&>span>*]:justify-end",
-  "row-end": "[&>span>*]:justify-start sm:[&>span>*]:justify-end",
-} as const;
-
-/** Only the idle face is ever in the accessibility tree; the others are pictures of state. */
+/**
+ * A picture of a state, laid over the label without taking room. Words that do not fit beside the
+ * icon wrap onto a second line, which the one-line box hides, so the icon stands alone.
+ */
 function Face({
   shown,
-  children,
-  keepName = false,
-  wrap = false,
-  oneIcon = false,
+  icon,
+  words,
 }: {
   shown: boolean;
-  children: ReactNode;
-  keepName?: boolean;
-  wrap?: boolean;
-  oneIcon?: boolean;
+  icon: ReactNode;
+  /** Null or empty for the icon alone. */
+  words: ReactNode;
 }) {
   return (
     <span
-      aria-hidden={keepName ? undefined : true}
+      aria-hidden
       className={clsx(
-        "inline-flex min-w-0 items-center justify-center gap-2 [grid-area:1/1] motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
-        wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
-        // An unseen face may be wider than the button, and took the presses of what stands beside it.
-        shown ? "opacity-100" : "pointer-events-none opacity-0",
-        oneIcon && "[&>svg~svg]:hidden",
+        // 6px into the padding on each side, so that more words fit.
+        "pointer-events-none absolute -inset-x-1.5 top-1/2 flex h-[1lh] -translate-y-1/2 flex-wrap content-start justify-center overflow-hidden motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
+        shown ? "opacity-100" : "opacity-0",
       )}
     >
-      {children}
+      <span className="inline-flex h-[1lh] items-center">{icon}</span>
+      {words !== null && words !== "" && (
+        // The state's icon stands in for the label's own, never beside it.
+        <span className="inline-flex h-[1lh] items-center gap-2 whitespace-nowrap pl-2 [&>svg]:hidden">
+          {words}
+        </span>
+      )}
     </span>
   );
+}
+
+/** An icon and nothing else: the button stays an icon in every state. */
+function isIconOnly(label: ReactNode): boolean {
+  const parts = Children.toArray(label);
+  const only = parts.length === 1 ? parts[0] : null;
+  return isValidElement<{ children?: ReactNode }>(only) && only.type !== Fragment && only.props.children === undefined;
 }
 
 /** Beyond this many characters a label does not fit a phone on one line, so it may wrap. Usually it
@@ -574,7 +576,6 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
     errorLabel,
     retryable: mayRetry = true,
     variant = "primary",
-    labelAt,
     className,
     type = "button",
     disabled,
@@ -605,8 +606,12 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   const held = Boolean(disabled) && focused;
   const hasReason = waitingFor !== null && waitingFor !== false;
   const waiting = (hasReason || held) && !busy;
-  const spoken =
-    status === "success"
+  const iconOnly = isIconOnly(children);
+  // Under a refusal another press cannot cure the button keeps its own words.
+  const labelShown = status === "idle" || (failed && !retryable);
+  const spoken = busy
+    ? "Working"
+    : status === "success"
       ? typeof successLabel === "string"
         ? successLabel
         : "Done"
@@ -653,38 +658,39 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         waiting && WAITING_LOOK[variant],
         // On a filled button a red edge is lost on the colour, and the refusal beside it says more.
         failed && variant.startsWith("secondary") && "ring-1 ring-danger/50",
-        labelAt && LABEL_AT[labelAt],
         className,
       )}
       {...props}
     >
-      {/* The track's minimum is what a table cell or a flex row reads as the button's own: at 0 they
-          squeezed a short label out of its button. On a phone, and for a label that wraps, the
-          button may be narrower than its longest unseen face, and the label stays centred. */}
-      <span
-        className={clsx(
-          "grid min-w-0 grid-cols-[minmax(0,1fr)] justify-center",
-          !wrap && "sm:grid-cols-[minmax(min-content,1fr)]",
-        )}
-      >
-        <Face shown={status === "idle"} keepName wrap={wrap}>
+      <span className="relative inline-flex min-w-0 max-w-full items-center justify-center">
+        <span
+          className={clsx(
+            "inline-flex min-w-0 items-center justify-center gap-2 motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
+            wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
+            labelShown ? "opacity-100" : "opacity-0",
+          )}
+        >
           {children}
-        </Face>
+        </span>
         {used && (
           <>
-            {/* The spinner stands in for the label's own icon, never beside it. */}
-            <Face shown={status === "pending"} wrap={wrap} oneIcon>
-              <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
-              {codeAsked && !inPrompt && busy ? "Waiting for your code…" : (pendingLabel ?? children)}
-            </Face>
-            <Face shown={status === "success"}>
-              <Check aria-hidden className="h-4 w-4" />
-              {successLabel}
-            </Face>
-            <Face shown={failed} wrap={wrap}>
-              {retryable && <RotateCcw aria-hidden className="h-4 w-4" />}
-              {errorLabel ?? (retryable ? "Try again" : children)}
-            </Face>
+            <Face
+              shown={busy}
+              icon={<LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
+              words={iconOnly ? null : codeAsked && !inPrompt && busy ? "Waiting for your code…" : (pendingLabel ?? children)}
+            />
+            <Face
+              shown={status === "success"}
+              icon={<Check aria-hidden className="h-4 w-4" />}
+              words={iconOnly ? null : successLabel}
+            />
+            {retryable && (
+              <Face
+                shown={failed}
+                icon={<RotateCcw aria-hidden className="h-4 w-4" />}
+                words={iconOnly ? null : (errorLabel ?? "Try again")}
+              />
+            )}
           </>
         )}
       </span>

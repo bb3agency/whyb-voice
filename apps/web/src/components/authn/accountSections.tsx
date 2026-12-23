@@ -195,7 +195,6 @@ export function SessionsSection({
                 pendingLabel="Signing out…"
                 disabled={signOutAllFeedback.status === "pending"}
                 onClick={() => signOutFeedback.run()}
-                labelAt="end"
               >
                 Sign out
               </ActionButton>
@@ -217,7 +216,6 @@ export function SessionsSection({
               variant="text"
               disabled={busy}
               onClick={() => setConfirming(true)}
-              labelAt="end"
               className={`text-danger! dark:text-rose-400! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!`}
             >
               Sign out everywhere
