@@ -41,15 +41,13 @@ export function VoicePanel({
   return (
     <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       <Panel>
-      <div className="flex max-w-prose items-start gap-1 text-body text-ink-muted">
-        <span>
-          Each voice quality has its own price. Callers hear a change from their next call.
-        </span>
-        <InfoTip label="How a voice change lands">
+      <p className="max-w-prose text-body text-ink-muted">
+        Each voice quality has its own price. Callers hear a change from their next call.
+        <InfoTip label="How a voice change lands" afterWords>
           Two voice qualities, Clear and Studio, at two different per-minute rates. A call in
           progress finishes as it started.
         </InfoTip>
-      </div>
+      </p>
       <div className="mt-4 space-y-5">
         {/* The tenant and pending reads gate the picker: the catalogue request goes through
             that tenant's impersonation session, and rendering before the pending read lands

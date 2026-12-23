@@ -74,9 +74,9 @@ export function ExperimentPanel({
   return (
     // The settings layout's own heading names this part.
     <Panel className="space-y-4">
-      <p className="flex items-start gap-1 text-body text-ink-muted">
+      <p className="text-body text-ink-muted">
         Two scripts, tried on similar outgoing calls.
-        <InfoTip label="Script test">
+        <InfoTip label="Script test" afterWords>
           Each call records which script it used, so results stay right if the split changes.
         </InfoTip>
       </p>
@@ -165,28 +165,47 @@ export function ExperimentPanel({
   );
 }
 
+/** A cell's second fact, on its own line under the first. */
+const UNDER = "block text-meta font-normal text-ink-muted";
+
+/** Two facts to a column: six columns ran off the edge of the card beside the page's own menu. */
 const COLUMNS: DataColumn<ExperimentVariant & { ahead: boolean }>[] = [
   {
     id: "version",
     header: "Version",
     cell: (variant) => (
-      <span className="font-semibold text-ink">
+      <div className="font-semibold text-ink">
         {variant.label} · v{variant.prompt_version}
-        {variant.ahead && (
-          // AHEAD, not better. The word is the whole point: on an unearned basis this is
-          // the only comparative statement allowed on screen.
-          <span className="ml-1.5 text-meta font-normal text-ink-muted">ahead so far</span>
-        )}
-      </span>
+        {/* AHEAD, not better: on an unearned basis this is the only comparative statement
+            allowed on screen. */}
+        <span className={UNDER}>
+          {variant.weight_bp / 100}% of calls{variant.ahead && <>, <span>ahead so far</span></>}
+        </span>
+      </div>
     ),
   },
-  { id: "share", header: "Share of calls", cell: (variant) => `${variant.weight_bp / 100}%` },
   // Outgoing, said in the name: a version can also be credited with an incoming call its own
   // line answered (D-60), so Completed can exceed it (the note under the table).
-  { id: "made", header: "Outgoing calls", cell: (variant) => formatCount(variant.outbound_dialled) },
-  { id: "completed", header: "Completed", cell: (variant) => formatCount(variant.completed) },
-  { id: "converted", header: "Reached the goal", cell: (variant) => formatCount(variant.conversions) },
-  { id: "rate", header: "Rate, likely range", cell: (variant) => rateReading(variant) },
+  {
+    id: "calls",
+    header: "Calls",
+    cell: (variant) => (
+      <div>
+        {formatCount(variant.outbound_dialled)} outgoing
+        <span className={UNDER}>{formatCount(variant.completed)} completed</span>
+      </div>
+    ),
+  },
+  {
+    id: "converted",
+    header: "Reached the goal",
+    cell: (variant) => (
+      <div>
+        {formatCount(variant.conversions)}
+        <span className={UNDER}>{rateReading(variant)}</span>
+      </div>
+    ),
+  },
 ];
 
 /**

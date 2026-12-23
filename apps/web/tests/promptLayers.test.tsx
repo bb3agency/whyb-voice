@@ -53,7 +53,7 @@ describe("what the agent is told", () => {
     for (const name of ["Settings", "Tools and actions"]) {
       expect(screen.getByRole("heading", { level: 4, name })).toBeTruthy();
     }
-    expect(screen.getByText("600 s")).toBeTruthy();
+    expect(screen.getByText("10 minutes")).toBeTruthy();
     expect(screen.getByText("Hand over to a person")).toBeTruthy();
     expect(screen.getByText("save_order")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();

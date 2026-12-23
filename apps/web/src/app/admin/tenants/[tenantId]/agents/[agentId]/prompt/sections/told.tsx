@@ -11,6 +11,7 @@ import {
   NoticeBox,
   ProblemNotice,
   Skeleton,
+  formatCallCap,
   formatCount,
   formatIST,
   type NoticeTone,
@@ -112,7 +113,7 @@ const TEXT_BLOCK =
 
 function LayerBody({ layer }: { layer: PromptLayer }) {
   return (
-    <div className="space-y-3 pb-4">
+    <div className="space-y-3">
       <p className="text-body text-ink-muted">{layer.purpose}</p>
       <pre className={TEXT_BLOCK}>{layer.text}</pre>
       <CopyButton value={layer.text} label={`Copy ${layer.title}`} variant="text" />
@@ -124,7 +125,7 @@ type SentNow = NonNullable<PromptHolder["sent_now"]>;
 
 function Rows({ rows }: { rows: { label: string; value: string }[] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 pb-4 sm:grid-cols-[minmax(10rem,auto)_1fr]">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[minmax(10rem,auto)_1fr]">
       {rows.map((row) => (
         <div key={row.label} className="contents">
           <dt className="text-meta text-ink-muted">{row.label}</dt>
@@ -149,6 +150,12 @@ function ToolsBody({ sent }: { sent: SentNow }) {
   );
 }
 
+/** The longest call is sent in seconds ("600 s"); Call handling says the same setting in minutes. */
+function settingValue(label: string, value: string): string {
+  const seconds = label === "Longest call" ? /^(\d+) s$/.exec(value)?.[1] : undefined;
+  return seconds ? formatCallCap(Number(seconds)) : value;
+}
+
 /** What a publish sends beside the instructions, as folds under them. */
 function sentSections(sent: SentNow): AccordionItem[] {
   const toolsOn = sent.built_in_tools.filter((t) => t.on).length;
@@ -158,7 +165,7 @@ function sentSections(sent: SentNow): AccordionItem[] {
       title: "First words",
       subtitle: `${formatCount(sent.greeting_chars)} characters`,
       content: (
-        <div className="space-y-3 pb-4">
+        <div className="space-y-3">
           <pre className={TEXT_BLOCK}>{sent.greeting}</pre>
           <CopyButton value={sent.greeting} label="Copy the first words" variant="text" />
         </div>
@@ -170,9 +177,9 @@ function sentSections(sent: SentNow): AccordionItem[] {
       subtitle: sent.settings.map((s) => s.label).slice(0, 3).join(", "),
       content: (
         <div className="space-y-3">
-          <Rows rows={sent.settings.map((s) => ({ label: s.label, value: s.value }))} />
+          <Rows rows={sent.settings.map((s) => ({ label: s.label, value: settingValue(s.label, s.value) }))} />
           {sent.thinking_lines.length > 0 && (
-            <div className="space-y-1 pb-4">
+            <div className="space-y-1">
               <p className="text-meta text-ink-muted">Thinking filler lines</p>
               <ul className="list-disc space-y-1 pl-5 text-body text-ink">
                 {sent.thinking_lines.map((line) => (

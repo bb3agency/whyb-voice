@@ -140,8 +140,11 @@ export function EngineVoiceList({
   surcharge = null,
   agentLanguage = null,
   audition,
+  staff = false,
 }: {
   catalogue: UseQueryResult<EngineCatalogue>;
+  /** Read by our own staff, to whom the client is not "you". */
+  staff?: boolean;
   /** The agent's main language, which the shelf opens on when a voice speaks it. */
   agentLanguage?: string | null;
   /** Present, a Studio card can say this agent's opening. */
@@ -274,7 +277,7 @@ export function EngineVoiceList({
           name="engine-voice"
           value={DEFAULT}
           label="Our choice"
-          detail="We pick a voice for you."
+          detail={staff ? "We pick the voice." : "We pick a voice for you."}
           checked={selected === DEFAULT}
           current={saved === DEFAULT}
           disabled={locked}
@@ -542,6 +545,7 @@ export function TenantEngineVoices({
   const held = useHeldVoiceRead(viewAsSession(slug), `operator:${slug}`, agent?.id, voiceId, catalogue.data);
   return (
     <EngineVoiceList
+      staff
       catalogue={catalogue}
       held={held.voice}
       unnamed={held.unnamed}

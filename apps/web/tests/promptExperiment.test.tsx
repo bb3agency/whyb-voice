@@ -470,12 +470,12 @@ describe("the A/B script test panel", () => {
     );
     const dialled = arms
       .getAllByRole("columnheader")
-      .findIndex((th) => th.textContent === "Outgoing calls");
+      .findIndex((th) => th.textContent === "Calls");
     const armB = arms.getByText(/^B · v2/).closest("tr");
     expect(armB, "no row for arm B").not.toBeNull();
     expect(
       within(armB as HTMLElement).getAllByRole("cell")[dialled].textContent,
-    ).toBe("30");
+    ).toMatch(/^30 outgoing/);
   });
 
   it("points a new script test to a campaign instead of offering one on the agent (D-1019)", async () => {
