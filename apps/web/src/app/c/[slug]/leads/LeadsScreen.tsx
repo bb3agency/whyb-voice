@@ -525,7 +525,7 @@ export function LeadsScreen() {
 
             {/* STAGE, with the server's count for each beside it — the one filter a client
               uses most, and the stage tally in the same place. */}
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 max-[18rem]:flex-wrap">
               <SegmentedControl
                 label="Filter by stage"
                 value={f.status ?? ""}
@@ -544,7 +544,7 @@ export function LeadsScreen() {
               {/* L3-12: seven stages do not fit 375px, and a strip scrolled sideways hides the
                 stages a client looks for most. A phone gets the native picker instead, with
                 the same counts; `display: none` keeps only one of the two in the page. */}
-              <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted sm:hidden">
+              <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted max-[18rem]:basis-full sm:hidden">
                 Stage
                 <select
                   value={desk ? deskStage : (f.status ?? "")}
