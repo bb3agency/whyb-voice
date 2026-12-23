@@ -115,10 +115,14 @@ describe("the way OUT of the marketing site, which is served on the apex", () =>
 
   it.each(EXITS)("%s sends the user through clientConsoleUrl", (file, what) => {
     const text = readFileSync(join(process.cwd(), file), "utf8");
-    // The sign-in page calls `clientSignedInDestination` (it also honours `?next=`); that
-    // helper is where the origin must then be applied, so follow it there.
+    // The sign-in page calls `signedInDestination`, whose two ways on are the set-up form and
+    // `clientSignedInDestination` (it also honours `?next=`); those are where the origin must
+    // then be applied, so follow it there.
+    const onward = readFileSync(join(process.cwd(), "src/lib/authn/wayOnward.ts"), "utf8");
     const viaHelper =
-      text.includes("clientSignedInDestination()") &&
+      text.includes("signedInDestination()") &&
+      onward.includes("return clientSignedInDestination();") &&
+      onward.includes("clientConsoleUrl(withCarriedPartnerCode(BUSINESS_SETUP_PATH, carried))") &&
       readFileSync(join(process.cwd(), "src/lib/authn/clientAuthn.ts"), "utf8").includes(
         "clientConsoleUrl(nextFromLocation(CLIENT_CONSOLE_PATH) ?? CLIENT_CONSOLE_PATH)",
       );

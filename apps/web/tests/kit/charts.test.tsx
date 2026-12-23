@@ -174,7 +174,7 @@ describe("Gauge", () => {
     render(<Gauge value={64} label="Readiness" fixes={[{ id: "q", label: "Answer 3 questions", points: 12, href: "/x" }]} />);
     const meter = screen.getByRole("meter", { name: "Readiness" });
     expect(meter.getAttribute("aria-valuenow")).toBe("64");
-    expect(meter.getAttribute("aria-valuetext")).toBe("64 out of 100, Nearly ready");
+    expect(meter.getAttribute("aria-valuetext")).toBe("64 out of 100, Nearly there");
     expect(screen.getByRole("link", { name: /Answer 3 questions/ }).getAttribute("href")).toBe("/x");
   });
 

@@ -685,10 +685,10 @@ export function BusinessForm({
             >
               Set up my business
             </ActionButton>
-            <p className="text-balance text-center text-meta text-ink-muted">
-              Free trial starts now, with test calls to your phone. Calling customers opens after
-              credit and verification.
-            </p>
+            <div className="text-balance text-center text-meta text-ink-muted">
+              <p>Free trial starts now, with test calls to your phone.</p>
+              <p>Calling customers opens after credit and verification.</p>
+            </div>
           </div>
         </form>
     </AuthCard>
