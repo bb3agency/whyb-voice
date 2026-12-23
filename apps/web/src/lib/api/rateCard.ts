@@ -237,66 +237,89 @@ export function ratePaisePerMin(rate: string): number {
   return rateToTenThousandths(rate) / 100;
 }
 
+/** How long a page waits for the card. The site is drawn only once it has an answer, so without
+ *  this a price list that hangs is a blank homepage for `REQUEST_TIMEOUT_MS`. */
+export const RATE_CARD_TIMEOUT_MS = 4_000;
+
+/** Something a client is asked to pay: a money string, and more than nothing. */
+const isPrice = (value: unknown): boolean =>
+  typeof value === "string" && MONEY_STRING.test(value) && /[1-9]/.test(value);
+/** A price of ours that may be nothing, or not there: `null`, or a field left out. */
+const isMoneyOrNone = (value: unknown): boolean =>
+  value === null || value === undefined || (typeof value === "string" && MONEY_STRING.test(value));
+const isCount = (value: unknown): boolean =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+const isWords = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+function isWorkedMonth(month: unknown): boolean {
+  if (month === null || month === undefined) return true;
+  return (
+    isRecord(month) &&
+    isCount(month.minutes) &&
+    isCount(month.numbers) &&
+    isMoneyOrNone(month.number_inr_per_month) &&
+    isMoneyOrNone(month.platform_fee_inr_per_month) &&
+    isWords(month.registered_buyer_note) &&
+    Array.isArray(month.voices) &&
+    month.voices.length > 0 &&
+    month.voices.every(
+      (row: unknown) =>
+        isRecord(row) &&
+        VOICE_TIERS.some((voice) => voice === row.voice) &&
+        isPrice(row.inr_per_min) &&
+        isPrice(row.talk_inr) &&
+        isMoneyOrNone(row.total_inr) &&
+        isMoneyOrNone(row.all_in_inr_per_min),
+    )
+  );
+}
+
 /**
  * Is this body the card the schema promises? Checked at the seam because the site
  * renders it with no session and no screen to catch a surprise on: a body that is
- * missing a field or carries a rate that is not a money string is treated exactly like
- * an unreachable API — "could not be loaded" — rather than printed.
+ * missing a field, or carries a price that is not one of ours or is nothing at all, is
+ * treated exactly like an unreachable API ("could not be loaded") rather than printed.
+ *
+ * Every field a page prints is checked, the optional ones too: a page that meets an odd one
+ * while it is drawn does not lose a line, it stops altogether.
  */
 export function isRateCard(body: unknown): body is PublicRateCard {
-  if (typeof body !== "object" || body === null) return false;
-  const card = body as Record<string, unknown>;
+  if (!isRecord(body)) return false;
+  const card = body;
+  // The rates and the two tier names, which are what the pages lead with: a missing one is a
+  // heading with `undefined` in it, and a blank label is a voice with no name beside its price.
   if (
-    typeof card.list_rate_inr_per_min !== "string" ||
-    !MONEY_STRING.test(card.list_rate_inr_per_min)
+    ![
+      card.list_rate_inr_per_min,
+      card.from_inr_per_min,
+      card.from_clear_inr_per_min,
+      card.from_studio_inr_per_min,
+    ].every(isPrice)
   )
     return false;
-  if (
-    typeof card.from_inr_per_min !== "string" ||
-    !MONEY_STRING.test(card.from_inr_per_min)
-  )
-    return false;
-  // The two "from" rates and the two tier names, which are what the pages LEAD with: a
-  // missing one is a heading with `undefined` in it, and a blank label is a voice with no
-  // name beside its price. Checked before the rows because a card that cannot introduce
-  // its columns cannot honestly print them.
-  for (const field of [
-    "from_clear_inr_per_min",
-    "from_studio_inr_per_min",
-  ] as const) {
-    if (
-      typeof card[field] !== "string" ||
-      !MONEY_STRING.test(card[field] as string)
-    )
-      return false;
+  if (!isWords(card.clear_tier_label) || !isWords(card.studio_tier_label)) return false;
+  if (!isMoneyOrNone(card.platform_fee_inr_per_month) || !isMoneyOrNone(card.number_inr_per_month)) return false;
+  for (const count of [card.billing_step_seconds, card.credit_expiry_months]) {
+    if (count !== null && count !== undefined && !isCount(count)) return false;
   }
-  for (const field of ["clear_tier_label", "studio_tier_label"] as const) {
-    const label = card[field];
-    if (typeof label !== "string" || label.trim() === "") return false;
-  }
+  if (!isWorkedMonth(card.worked_month)) return false;
   if (!Array.isArray(card.packs) || card.packs.length === 0) return false;
-  return card.packs.every((pack: unknown) => {
-    if (typeof pack !== "object" || pack === null) return false;
-    const row = pack as Record<string, unknown>;
-    const money = (value: unknown): boolean =>
-      typeof value === "string" && MONEY_STRING.test(value);
-    const wholeMinutes = (value: unknown): boolean =>
-      typeof value === "number" && Number.isInteger(value);
-    return (
-      typeof row.pack_id === "string" &&
-      money(row.amount_inr) &&
-      // BOTH rates and BOTH talk times, because both are rendered. The deprecated
-      // `bonus_pct` / `effective_rate_inr_per_min` / `talk_time_minutes` are NOT checked
-      // any more: nothing on this site reads them, they leave the wire next release
-      // (plan §10), and a guard that refuses a card for a field nobody renders would take
-      // the pricing page down on the release that removes them.
-      money(row.clear_inr_per_min) &&
-      money(row.studio_inr_per_min) &&
-      wholeMinutes(row.clear_minutes) &&
-      wholeMinutes(row.studio_minutes) &&
-      typeof row.best_value === "boolean"
-    );
-  });
+  return card.packs.every(
+    (pack: unknown) =>
+      isRecord(pack) &&
+      typeof pack.pack_id === "string" &&
+      isPrice(pack.amount_inr) &&
+      // Both rates and both talk times, because both are rendered. The deprecated `bonus_pct` /
+      // `effective_rate_inr_per_min` / `talk_time_minutes` are not checked: nothing here reads
+      // them, and refusing a card for them would take the pricing page down on the release
+      // that removes them.
+      isPrice(pack.clear_inr_per_min) &&
+      isPrice(pack.studio_inr_per_min) &&
+      isCount(pack.clear_minutes) &&
+      isCount(pack.studio_minutes) &&
+      typeof pack.best_value === "boolean",
+  );
 }
 
 /**
@@ -310,7 +333,9 @@ export function isRateCard(body: unknown): body is PublicRateCard {
 export async function fetchPublicRateCard(): Promise<PublicRateCard | null> {
   let body: unknown;
   try {
-    body = await apiRequest<unknown>(NOBODY, PUBLIC_RATE_CARD_PATH);
+    body = await apiRequest<unknown>(NOBODY, PUBLIC_RATE_CARD_PATH, {
+      timeoutMs: RATE_CARD_TIMEOUT_MS,
+    });
   } catch (error) {
     const status = (error as { status?: number }).status;
     const name = error instanceof Error ? error.name : typeof error;

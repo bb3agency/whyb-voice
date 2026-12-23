@@ -12,10 +12,10 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 
-import { headlineVoice, minuteRate, packMinutes, tierLabel, VOICE_TIERS, voiceNotOffered } from "@/lib/api/rateCard";
+import { headlineVoice, minuteRate, packMinutes, RATE_CARD_TIMEOUT_MS, tierLabel, VOICE_TIERS, voiceNotOffered } from "@/lib/api/rateCard";
 
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
-import { noReply, stubApi } from "./harness";
+import { noReply, stillLoading, stubApi } from "./harness";
 
 /** The price of a minute, to the paisa as every client screen prints it: `"6.0000"` → `"₹6.00"`. */
 function formatRateForTest(rate: string): string {
@@ -380,6 +380,32 @@ describe("the pricing page", () => {
     expect(text).toMatch(/could not be loaded/i);
     expect(text).not.toContain("₹");
     expect(selfServe?.querySelector("table")).toBeNull();
+  });
+
+  it.each([
+    ["a price of nothing", { from_studio_inr_per_min: "0.0000" }],
+    ["a pack at a price of nothing", { packs: [{ ...RATE_CARD.packs[0], studio_inr_per_min: "0.0000" }] }],
+    ["minutes below zero", { packs: [{ ...RATE_CARD.packs[0], clear_minutes: -4 }] }],
+    ["a fee that is not a price", { platform_fee_inr_per_month: "n/a" }],
+    ["half a worked month", { worked_month: { minutes: 3000 } }],
+  ])("shows no price when the card comes back with %s", async (_what, odd) => {
+    stubApi({ "/v1/public/rate-card": { ...RATE_CARD, ...odd } });
+    const { container } = render(await PricingPage());
+    expect(container.querySelector("#self-serve")?.textContent).toMatch(/could not be loaded/i);
+    expect(bodyText(container)).not.toMatch(/₹\d/);
+  });
+
+  it("draws the page without a price soon after asking a server that never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      stubApi({ "/v1/public/rate-card": stillLoading() });
+      const page = PricingPage();
+      await vi.advanceTimersByTimeAsync(RATE_CARD_TIMEOUT_MS);
+      const { container } = render(await page);
+      expect(container.querySelector("#self-serve")?.textContent).toMatch(/could not be loaded/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows no price when the card arrives without a name for a voice", async () => {

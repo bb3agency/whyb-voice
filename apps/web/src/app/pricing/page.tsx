@@ -237,7 +237,7 @@ export default async function PricingPage() {
                   </CardNote>
                   <CardNote>
                     {rateCard.credit_expiry_months
-                      ? `Credit you buy lasts ${rateCard.credit_expiry_months} months from the day it is added.`
+                      ? `Credit you buy lasts ${rateCard.credit_expiry_months} ${rateCard.credit_expiry_months === 1 ? "month" : "months"} from the day it is added.`
                       : "Credit does not expire."}{" "}
                     It is spent oldest purchase first, at the rates that purchase was made at.
                   </CardNote>

@@ -327,7 +327,7 @@ const SECTIONS = [
 export default async function ResourcesPage() {
   const months = (await fetchPublicRateCard())?.credit_expiry_months;
   const terms = glossary(
-    months ? ` It lasts ${months} months from the day you buy it: any still unused then lapses.` : "",
+    months ? ` It lasts ${months} ${months === 1 ? "month" : "months"} from the day you buy it: any still unused then lapses.` : "",
   );
   return (
     <MarketingPage>
