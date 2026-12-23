@@ -30,16 +30,26 @@ export function useAccountSignIn(session: Session) {
   const [openedFor, setOpenedFor] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    const finish = () => {
-      const back = takeOAuthReturn(session.orgSlug);
-      if (back) complete.mutate(back);
+    let gone = false;
+    const take = () => {
+      const back = gone ? null : takeOAuthReturn(session.orgSlug);
+      if (!back) return undefined;
+      complete.mutate(back);
+      // Held until the other tabs, each with its own copy of the storage, have seen the note go.
+      return new Promise((seen) => window.setTimeout(seen, 1000));
     };
+    // Every open tab hears the sign-in come back, and a code works once: two tabs reading the note at
+    // the same moment would both send it, and one would say it failed. One tab at a time may take it.
+    const finish = () => (navigator.locks ? void navigator.locks.request(OAUTH_RETURN_KEY, take) : void take());
     finish();
     const onStorage = (e: StorageEvent) => {
       if (e.key === OAUTH_RETURN_KEY) finish();
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    return () => {
+      gone = true;
+      window.removeEventListener("storage", onStorage);
+    };
     // `complete` is stable for this component's life; re-running on it would re-read storage.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.orgSlug]);
