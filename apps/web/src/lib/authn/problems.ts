@@ -106,7 +106,11 @@ export function isUnreachable(error: unknown): boolean {
   return error instanceof ApiProblem && error.status === 0;
 }
 
-/** Sent, and no answer of ours came back: the server may have done it all the same. */
+/**
+ * Sent, and no answer that says what was done: the server may have done it all the same. The
+ * sign-in surface's twin of `outcomeUnknown` (`lib/api/afterWrite.ts`), whose codes the other
+ * transport mints.
+ */
 export function mayHaveBeenDone(error: unknown): boolean {
   if (!(error instanceof ApiProblem) || error.code === OFFLINE) return false;
   return error.status === 0 || error.status >= 500;

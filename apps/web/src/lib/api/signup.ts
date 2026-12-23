@@ -29,10 +29,10 @@ import { useRef } from "react";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { listMyAccounts } from "@/lib/authn/myAccounts";
-import { mayHaveBeenDone } from "@/lib/authn/problems";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 
+import { outcomeUnknown } from "./afterWrite";
 import { isAcceptanceStale } from "./agreements";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -158,7 +158,7 @@ export function useSignup() {
           body: payload,
         });
       } catch (refused) {
-        if (mayHaveBeenDone(refused)) unanswered.current = true;
+        if (outcomeUnknown(refused)) unanswered.current = true;
         const made = unanswered.current ? await madeUnheard(payload) : null;
         if (made === null) throw refused;
         return made;

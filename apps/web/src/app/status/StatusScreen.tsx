@@ -108,7 +108,7 @@ export function StatusScreen() {
       )}
 
       {data && (
-        <div className={`grid gap-(--panel-gap,2rem) lg:grid-cols-2 lg:items-start ${failed ? "mt-8" : ""}`}>
+        <div className={`grid grid-cols-1 gap-(--panel-gap,2rem) lg:grid-cols-2 lg:items-start ${failed ? "mt-8" : ""}`}>
           <Section panel title={stale ? "At the last check" : "Right now"}>
             <ul className="divide-y divide-line">
               {data.components.map((component) => {
@@ -120,7 +120,7 @@ export function StatusScreen() {
                     key={component.key}
                     className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"
                   >
-                    <span className="text-body font-semibold text-ink">{component.name}</span>
+                    <span className="min-w-0 break-words text-body font-semibold text-ink">{component.name}</span>
                     <StatusPill tone={state ? STATE_TONE[state] : "warn"}>
                       <Icon aria-hidden className="h-3.5 w-3.5" />
                       {state ? COMPONENT_STATE_WORDS[state] : "Not known"}
@@ -153,7 +153,7 @@ function IncidentRow({ incident }: { incident: StatusIncident }) {
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body font-semibold text-ink">{incident.title}</p>
+        <p className="min-w-0 break-words text-body font-semibold text-ink">{incident.title}</p>
         <StatusPill tone={incident.state === "ongoing" ? "warn" : "neutral"}>
           {incident.state === "ongoing" ? "Ongoing" : "Resolved"}
         </StatusPill>
