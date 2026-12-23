@@ -86,7 +86,7 @@ function MarginCell({ value }: { value: string }) {
 const num = "whitespace-nowrap tabular-nums";
 
 function AgentsTable({ rows }: { rows: AgentSpend[] }) {
-  if (rows.length === 0) return <EmptyState message="No calls to attribute this month" />;
+  if (rows.length === 0) return <EmptyState message="No calls to attribute this month." />;
   const columns: DataColumn<AgentSpend>[] = [
     {
       id: "agent",
@@ -162,7 +162,7 @@ function CallsTable({ rows, tenantId }: { rows: CallSpend[]; tenantId: string })
     rows.map((call) => call.call_id),
   ).data;
   const cached = new Map((shares?.calls ?? []).map((share) => [share.call_id, share]));
-  if (rows.length === 0) return <EmptyState message="No calls this month" />;
+  if (rows.length === 0) return <EmptyState message="No calls this month." />;
   const columns: DataColumn<CallSpend>[] = [
     {
       // Which way it went, how long it ran and how much of it was cached stand under its time:
@@ -249,7 +249,7 @@ function unitName(unit: string): string {
 }
 
 function UnitsTable({ rows }: { rows: UnitSpend[] }) {
-  if (rows.length === 0) return <EmptyState message="No usage this month" />;
+  if (rows.length === 0) return <EmptyState message="No usage this month." />;
   const columns: DataColumn<UnitSpend>[] = [
     {
       id: "unit",

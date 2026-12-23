@@ -189,7 +189,7 @@ export function WhatsAppAdminScreen() {
             {rows.length === 0 ? (
               <EmptyState
                 align="start"
-                message="No client has connected WhatsApp yet"
+                message="No client has connected WhatsApp yet."
                 hint="A client connects its own number on its Integrations page."
               />
             ) : (

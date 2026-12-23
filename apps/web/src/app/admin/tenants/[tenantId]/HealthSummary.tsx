@@ -361,7 +361,7 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
                 </a>
                 <span className="row-start-2 text-meta tabular-nums text-ink-muted @lg:row-start-auto">
                   {call.direction === "inbound" ? "Incoming" : "Outgoing"}
-                  {call.duration_s == null ? null : <> · {formatDuration(call.duration_s)}</>}
+                  {!call.duration_s ? null : <> · {formatDuration(call.duration_s)}</>}
                 </span>
                 <span className="justify-self-end @lg:justify-self-start">
                   <StatusBadge value={call.status} kind="call" />

@@ -919,7 +919,7 @@ describe("what the screen says when it has no answer", () => {
   it("states an empty list only when the server actually sent one", async () => {
     const { container } = renderAdminPage(<OperatorsPage />, routes(listOf()));
 
-    await screen.findByText("No admin accounts are listed");
+    await screen.findByText("No admin accounts are listed.");
     // And it says out loud that the state is impossible, because it is: the reader is
     // signed in, so at least their own account exists.
     expect(container.textContent).toContain("treat it as an incident");

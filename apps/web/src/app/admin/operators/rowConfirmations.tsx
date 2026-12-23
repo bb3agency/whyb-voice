@@ -113,7 +113,7 @@ function ConfirmBlock({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             aria-label={reasonLabel}
-            placeholder={`e.g. '${reasonExample}'`}
+            placeholder={reasonExample}
             className={FIELD}
           />
         </label>
@@ -168,7 +168,7 @@ export function RoleChangePanel({
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are changing ${label}'s role`}
-      reasonExample={promoting ? "runs the platform while I am away" : "no longer looks after the keys"}
+      reasonExample={promoting ? "Runs the platform while I am away" : "No longer looks after the keys"}
       actionLabel={promoting ? "Promote to super admin" : "Demote to admin"}
       pendingLabel="Saving…"
       successLabel="Saved"
@@ -200,7 +200,7 @@ export function RevokePanel({ operator, onClose }: { operator: Operator; onClose
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are removing ${label}'s access`}
-      reasonExample="left the company on Friday"
+      reasonExample="Left the company on Friday"
       actionLabel="Remove access"
       pendingLabel="Removing…"
       successLabel="Removed"
@@ -234,7 +234,7 @@ export function ResendPanel({ operator, onClose }: { operator: Operator; onClose
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are re-sending ${label}'s setup link`}
-      reasonExample="the first link ran out"
+      reasonExample="The first link ran out"
       actionLabel="Send a new setup link"
       pendingLabel="Sending…"
       successLabel="Sent"
@@ -263,7 +263,7 @@ export function EmailRetryPanel({ operator, onClose }: { operator: Operator; onC
       consequence={<p>Do this once their mailbox works. If it still refuses our email, it shows here again.</p>}
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are sending to ${label} again`}
-      reasonExample="their mailbox was full"
+      reasonExample="Their mailbox was full"
       actionLabel="Send again"
       pendingLabel="Sending…"
       successLabel="Sent"
@@ -303,7 +303,7 @@ export function EndStaySignedInPanel({
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
       reasonLabel={`Why you are switching off ${label}'s "Stay signed in"`}
-      reasonExample="uses a shared computer"
+      reasonExample="Uses a shared computer"
       actionLabel={'Switch off "Stay signed in"'}
       pendingLabel="Switching off…"
       successLabel="Switched off"

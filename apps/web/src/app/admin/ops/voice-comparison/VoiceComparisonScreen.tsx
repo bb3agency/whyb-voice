@@ -458,7 +458,7 @@ function RoundsCard({ enabled, onOpen }: { enabled: boolean; onOpen: (id: string
       ) : !rounds.data ? (
         <Skeleton rows={2} label="Loading the rounds" />
       ) : rounds.data.rounds.length === 0 ? (
-        <EmptyState align="start" message="No rounds yet" />
+        <EmptyState align="start" message="No rounds yet." />
       ) : (
         <ul className="-my-2.5 divide-y divide-line">
           {rounds.data.rounds.map((round) => (
@@ -978,7 +978,7 @@ function Reveal({ round }: { round: ComparisonRound }) {
           onClick={() => download.run()}
         >
           <Download aria-hidden className="h-4 w-4" />
-          Download CSV
+          Export CSV
         </ActionButton>
         <Refusal error={download.error} what="The file was not downloaded" />
       </div>

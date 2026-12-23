@@ -249,7 +249,7 @@ describe("approved knowledge going live, in the three states a read can be in", 
   it("stays silent only when the SERVER says nothing approved is waiting", async () => {
     const { container } = await renderHealthy();
 
-    await screen.findByText("Nothing awaiting approval");
+    await screen.findByText("Nothing awaiting approval.");
 
     // The counterpart to both tests above: with a 200 and an empty list in hand there is
     // nothing on its way, and drawing a panel for it would teach an operator to read past
@@ -277,7 +277,7 @@ describe("approved knowledge going live, in the three states a read can be in", 
       ],
     });
 
-    await screen.findByText("Nothing awaiting approval");
+    await screen.findByText("Nothing awaiting approval.");
     expect(container.textContent).not.toContain(PANEL);
   });
 });

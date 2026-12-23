@@ -166,7 +166,7 @@ export function ReplySpeedScreen() {
             ) : !data ? (
               <Skeleton rows={6} label="Loading reply speed by language" />
             ) : rows.length === 0 ? (
-              <EmptyState align="start" message="No calls in these weeks" />
+              <EmptyState align="start" message="No calls in these weeks." />
             ) : (
               <DataTable
                 label="Reply speed by week and language"

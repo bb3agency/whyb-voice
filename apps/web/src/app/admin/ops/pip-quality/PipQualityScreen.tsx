@@ -354,7 +354,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       <Panel>
         <EmptyState
           align="start"
-          message="No questions in this window"
+          message="No questions in this window."
           hint="Scores appear once people ask Pip something."
         />
       </Panel>
@@ -489,7 +489,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           over {formatCount(report.min_attempts)}.
         </p>
         {report.by_area.length === 0 ? (
-          <EmptyState align="start" message="No area had an answer in this window" />
+          <EmptyState align="start" message="No area had an answer in this window." />
         ) : (
           <DataTable
             rows={report.by_area}
@@ -510,7 +510,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
         defaultOpen={false}
       >
         {report.by_tool.length === 0 ? (
-          <EmptyState align="start" message="No answer used a tool in this window" />
+          <EmptyState align="start" message="No answer used a tool in this window." />
         ) : (
           <DataTable
             rows={report.by_tool}

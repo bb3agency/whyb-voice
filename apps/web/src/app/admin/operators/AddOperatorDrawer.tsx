@@ -202,7 +202,7 @@ export function AddOperatorDrawer({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             aria-label="Why you are adding this admin"
-            placeholder="e.g. 'joining as our second onboarding operator'"
+            placeholder="Joining as our second onboarding operator"
             className={FIELD}
           />
           {valid.error("reason")}

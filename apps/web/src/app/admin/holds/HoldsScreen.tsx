@@ -136,7 +136,7 @@ export function HoldsScreen() {
             <p>Someone may still be waiting.</p>
           </NoticeBox>
         ) : rows.length === 0 ? (
-          <EmptyState message="Nobody is waiting on us" />
+          <EmptyState message="Nobody is waiting on us." />
         ) : (
           <HoldList rows={rows} now={now} />
         )}

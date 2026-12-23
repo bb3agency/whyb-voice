@@ -288,7 +288,7 @@ describe("the client detail screen", () => {
     expect(card, "the knowledge card should render").not.toBeNull();
     // A paused read is refused (ProblemNotice carries role="alert"), never reported as an
     // empty queue.
-    expect(within(card!).queryByText("Nothing awaiting approval")).toBeNull();
+    expect(within(card!).queryByText("Nothing awaiting approval.")).toBeNull();
     expect(
       within(card!).getByRole("alert"),
       "a paused queue must refuse, not fall silent or claim emptiness",
@@ -320,7 +320,7 @@ describe("the client detail screen", () => {
   it("says an empty list is empty when the SERVER says so", async () => {
     const { container } = await render();
 
-    await screen.findByText("Nothing awaiting approval");
+    await screen.findByText("Nothing awaiting approval.");
 
     // The counterpart to the four tests above: with 200s in hand the screen must state
     // the emptiness plainly, because an operator reading a refusal where there is simply

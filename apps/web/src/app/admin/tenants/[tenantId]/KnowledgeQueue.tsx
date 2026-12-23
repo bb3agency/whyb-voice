@@ -311,7 +311,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
               ))}
             </ul>
           ) : (
-            <EmptyState message="Nothing awaiting approval" />
+            <EmptyState message="Nothing awaiting approval." />
           )}
         </Section>
 

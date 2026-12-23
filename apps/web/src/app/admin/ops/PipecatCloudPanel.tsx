@@ -584,7 +584,7 @@ function Logs() {
     <div className="space-y-3">
       <SearchField
         label="Find in the log"
-        placeholder="Call id or event, e.g. call_ended"
+        placeholder="Call id or event, like call_ended"
         value={typed}
         onValueChange={setTyped}
         onSearch={(words) => setFind(searchable(words))}

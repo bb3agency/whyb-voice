@@ -357,7 +357,7 @@ function LotsView({ wallet }: { wallet: Credits }) {
       </p>
       {lots.length === 0 ? (
         <div>
-          <EmptyState message="No open lots" />
+          <EmptyState message="No open lots." />
           <p className="text-center text-meta text-ink-muted">
             Nothing credited yet, or all spent. The next payment repays any overdraft first.
           </p>

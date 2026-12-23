@@ -377,7 +377,7 @@ function Empty({
   if (filtered) {
     return (
       <EmptyState
-        message="No calls match these filters"
+        message="No calls match these filters."
         hint={data.waiting_total > 0 ? `${calls(data.waiting_total)} ${data.waiting_total === 1 ? "is" : "are"} waiting across every client.` : undefined}
         action={
           <button type="button" onClick={onClear} className={TEXT_ACTION}>
@@ -389,7 +389,7 @@ function Empty({
   }
   return (
     <EmptyState
-      message="Every picked call has been reviewed"
+      message="Every picked call has been reviewed."
       hint="New calls are picked Monday at 07:20 IST."
     />
   );

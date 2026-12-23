@@ -155,7 +155,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               disabled={!write.allowed}
-              placeholder="e.g. ONB-2026-0042, or a ticket id"
+              placeholder="ONB-2026-0042, or a ticket id"
               className={FIELD}
             />
             <span className={FIELD_HINT}>

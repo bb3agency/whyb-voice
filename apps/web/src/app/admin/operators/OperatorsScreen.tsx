@@ -176,7 +176,7 @@ export function OperatorsScreen({
           </ul>
         ) : (
           <EmptyState
-            message="No admin accounts are listed"
+            message="No admin accounts are listed."
             hint="Reload the page. If still empty, treat it as an incident."
           />
         )}

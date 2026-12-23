@@ -206,7 +206,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
 
           {filtered.length === 0 ? (
             candidates.length === 0 ? (
-              <EmptyState align="start" message="Every voice we can sell is already added" />
+              <EmptyState align="start" message="Every voice we can sell is already added." />
             ) : (
               <EmptyState
                 variant="filtered"

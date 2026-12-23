@@ -105,6 +105,6 @@ describe("Pip quality (D-937)", () => {
         }),
       }),
     );
-    await screen.findByText("No questions in this window");
+    await screen.findByText("No questions in this window.");
   });
 });

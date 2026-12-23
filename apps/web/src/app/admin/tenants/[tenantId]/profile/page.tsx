@@ -143,7 +143,7 @@ export default function TenantProfilePage({
   if (!profile.data)
     return (
       <Panel>
-        <EmptyState message="Client not found" />
+        <EmptyState message="Client not found." />
       </Panel>
     );
 

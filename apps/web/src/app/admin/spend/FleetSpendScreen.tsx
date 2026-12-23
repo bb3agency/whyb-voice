@@ -286,7 +286,7 @@ function ClientTable({ data }: { data: FleetSpend }) {
   if (data.tenants.length === 0) {
     return (
       <Panel>
-        <EmptyState message="No live clients this month" />
+        <EmptyState message="No live clients this month." />
       </Panel>
     );
   }

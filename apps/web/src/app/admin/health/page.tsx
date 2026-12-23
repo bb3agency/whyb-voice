@@ -194,7 +194,7 @@ export default function ClientHealthPage() {
           </NoticeBox>
         ) : rows.length === 0 ? (
           <EmptyState
-            message="Every client looks healthy"
+            message="Every client looks healthy."
             hint={
               <Why inline label="What is checked?">
                 No account is silent, blocked, near its spending limit, failing deliveries, or waiting on

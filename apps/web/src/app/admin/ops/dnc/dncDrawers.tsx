@@ -218,7 +218,7 @@ export function SuppressForm({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               disabled={!access.allowed}
-              placeholder="e.g. 'TRAI escalation TR-4471 named this number'"
+              placeholder="TRAI escalation TR-4471 named this number"
               className={FIELD}
             />
           </label>

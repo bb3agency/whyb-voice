@@ -258,7 +258,7 @@ describe("the client health board", () => {
       [CLIENT_HEALTH_PATH]: { computed_at: "2026-11-05T04:00:00Z", accounts: [] },
     });
 
-    await screen.findByText("Every client looks healthy");
+    await screen.findByText("Every client looks healthy.");
     expect(container.textContent).not.toContain("could not be read");
     // No headline count on an empty board — "0 accounts need attention" beside "every
     // client looks healthy" is the same fact twice.

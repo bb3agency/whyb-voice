@@ -142,7 +142,7 @@ describe("the hold queue", () => {
       [OPEN_CALL_LINE_REQUESTS_PATH]: [],
     });
 
-    await screen.findByText("Nobody is waiting on us");
+    await screen.findByText("Nobody is waiting on us.");
     expect(container.textContent).not.toContain("could not be read");
     // No headline count on an empty queue — "0 accounts waiting" beside "nobody is
     // waiting" is the same fact twice.

@@ -390,7 +390,7 @@ function FlagRow({
                 setReason(event.target.value);
                 resetIfSettled(set);
               }}
-              placeholder="e.g. Beta trial, ticket 4471"
+              placeholder="Beta trial, ticket 4471"
               className={FIELD}
             />
           </div>

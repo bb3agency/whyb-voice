@@ -1292,7 +1292,7 @@ describe("what the balance is made of", () => {
     await render();
 
     await showView("Lots");
-    await screen.findByText("No open lots");
+    await screen.findByText("No open lots.");
     expect(document.body.textContent).not.toContain("₹0.00/min");
   });
 
