@@ -478,10 +478,14 @@ export function CallbacksScreen() {
           ))}
         </ul>
 
-      <Panel className="space-y-3 empty:hidden">
+      <div className="empty:hidden">
         <RestrictionNote reason={write.reason} />
-        {bulkResult && <BulkResult result={bulkResult} onDismiss={() => setBulkResult(null)} />}
-      </Panel>
+      </div>
+      {bulkResult && (
+        <Panel>
+          <BulkResult result={bulkResult} onDismiss={() => setBulkResult(null)} />
+        </Panel>
+      )}
 
       <Panel className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

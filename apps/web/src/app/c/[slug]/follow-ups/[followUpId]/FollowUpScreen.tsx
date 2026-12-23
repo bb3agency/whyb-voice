@@ -160,9 +160,9 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
         }
       />
 
-      <Panel className="empty:hidden">
+      <div className="empty:hidden">
         <RestrictionNote reason={write.reason} />
-      </Panel>
+      </div>
 
       {toPublish && <PublishPanel followUp={data} onOpenStep={openStep} />}
 

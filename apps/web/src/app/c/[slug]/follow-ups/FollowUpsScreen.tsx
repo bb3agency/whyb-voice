@@ -155,9 +155,9 @@ export function FollowUpsScreen() {
         actions={write.allowed && rows?.length !== 0 ? <NewFollowUpButton /> : undefined}
       />
 
-      <Panel className="empty:hidden">
+      <div className="empty:hidden">
         <RestrictionNote reason={write.reason} />
-      </Panel>
+      </div>
 
       {list.error && (
         <Panel>
