@@ -35,6 +35,7 @@ import {
   type TestRun,
 } from "@/lib/api/script";
 import { useAddFact, useEditFact } from "@/lib/api/teach";
+import { FACT_MAX_CHARS } from "@/lib/textLimits";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** The page a line's or campaign's draft is reviewed on. */
@@ -282,6 +283,7 @@ function FactRow({
             <textarea
               className={FIELD}
               rows={2}
+              maxLength={FACT_MAX_CHARS}
               readOnly={saving}
               value={answer}
               placeholder="Type the answer callers should hear"

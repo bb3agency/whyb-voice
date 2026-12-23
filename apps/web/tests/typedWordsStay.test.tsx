@@ -188,6 +188,24 @@ describe("an answer being typed", () => {
   });
 });
 
+describe("a long list of questions", () => {
+  const many = Array.from({ length: 24 }, (_, at) => ({ ...QUESTION, key: `q${at}`, question: `Question ${at}?` }));
+
+  it("shows the most asked first, the one a link names, and the rest on asking", async () => {
+    await renderClientPage(<QuestionsToAnswer focus="q20" />, {
+      "/v1/me": OWNER,
+      "/v1/teach/questions": { items: many, open_count: many.length },
+    });
+    expect(await screen.findByText("Question 9?")).toBeTruthy();
+    expect(screen.queryByText("Question 10?")).toBeNull();
+    expect(screen.getByLabelText("Your answer to: Question 20?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 24" }));
+    expect(screen.getByText("Question 23?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(screen.queryByText("Question 23?")).toBeNull();
+  });
+});
+
 describe("facts waiting to be checked", () => {
   const teaching = (id: string, text: string) => ({
     id,

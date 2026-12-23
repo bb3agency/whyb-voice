@@ -19,6 +19,15 @@ export const NOTE_MAX_CHARS = 4000;
  */
 export const AGENT_NAME_MAX_CHARS = 60;
 
+/** A fact the owner writes (`teach/models.MAX_PINNED_ANSWER_CHARS`). */
+export const FACT_MAX_CHARS = 2000;
+
+/** What callers ask, beside such a fact (`teach/models.MAX_PINNED_QUESTION_CHARS`). */
+export const FACT_QUESTION_MAX_CHARS = 500;
+
+/** One of the facts Pip sorted, while it is checked (`teach/models.MAX_FACT_CHARS`). */
+export const TAUGHT_FACT_MAX_CHARS = 500;
+
 /** `1,234 / 4,000`: a counter under a long field. */
 export function charCount(used: number, max: number): string {
   return `${used.toLocaleString("en-IN")} / ${max.toLocaleString("en-IN")}`;

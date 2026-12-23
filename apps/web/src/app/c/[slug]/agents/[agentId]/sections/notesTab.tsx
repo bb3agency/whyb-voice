@@ -11,9 +11,11 @@
  */
 
 import Link from "next/link";
+import { useId, useState } from "react";
 
 import { PageColumns, PageStack } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
+import { ShowAll } from "@/components/showAll";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
 import type { Agent } from "@/lib/api/agents";
@@ -24,6 +26,8 @@ import { CopilotSurfaceScope } from "@/lib/copilot/registry";
 
 import { leadMoveWords } from "@/components/leadFields/CallOutcomesView";
 import { useStageLabel } from "@/lib/api/leadStages";
+
+import { JOBS_SHOWN, MoreJobs } from "./agentJobsList";
 
 const LEAD_DETAILS = (slug: string) => `/c/${slug}/settings/lead-details`;
 
@@ -74,19 +78,25 @@ export function NotesTab({ agent, slug }: { agent: Agent; slug: string }) {
 function JobsNotes({ agent, slug }: { agent: Agent; slug: string }) {
   const { session } = useClientRealm();
   const jobs = useAgentJobs(session, agent.id);
+  const [all, setAll] = useState(false);
+  const listId = useId();
   if (jobs.isPending) return <Skeleton rows={3} label="Finding its campaigns and Inbound lines" />;
   if (jobs.isError) return <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />;
   if (jobs.data.jobs.length === 0) {
     return <p className="text-body text-ink-muted">No job yet. A call notes only its basics.</p>;
   }
   return (
-    <ul aria-label="What each job writes down" className="divide-y divide-line">
-      {jobs.data.jobs.map((job) => (
-        <li key={`${job.kind}:${job.id}`} className="py-3.5 first:pt-0 last:pb-0">
-          <JobNotesRow job={job} slug={slug} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul id={listId} aria-label="What each job writes down" className="divide-y divide-line">
+        {(all ? jobs.data.jobs : jobs.data.jobs.slice(0, JOBS_SHOWN)).map((job) => (
+          <li key={`${job.kind}:${job.id}`} className="py-3.5 first:pt-0 last:pb-0">
+            <JobNotesRow job={job} slug={slug} />
+          </li>
+        ))}
+      </ul>
+      <ShowAll count={jobs.data.jobs.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
+      <MoreJobs total={jobs.data.total} listed={jobs.data.jobs.length} slug={slug} />
+    </>
   );
 }
 

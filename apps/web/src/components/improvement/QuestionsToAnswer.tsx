@@ -33,8 +33,13 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useHeldRows } from "@/lib/useHeldRows";
 import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { ShowAll } from "@/components/showAll";
+
 import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions";
 import { useVoiceWords } from "./useVoiceWords";
+
+/** Rows before "Show all": on an agent's page Try it and its tests stand under this list. */
+const FIRST_SHOWN = 10;
 
 /**
  * QUESTIONS TO ANSWER (D-893, PIP-AGENT-PLAN §5): one checklist of what the agents need,
@@ -68,9 +73,13 @@ export function QuestionsToAnswer({
   const title = "Questions to answer";
   const removed = useRemovedQuestions();
   const enter = useEnterClass(questions.data ? questions.data.items.map((q) => q.key) : null);
-  // Answered by somebody else meanwhile, a question leaves the list; not while an answer to it is
-  // being typed here.
-  const answering = useHeldRows(questions.data?.items, (q) => q.key);
+  const [all, setAll] = useState(false);
+  const listId = useId();
+  // The most asked come first; the one a link named is shown wherever it stands.
+  const firstOnes = questions.data?.items.filter((q, at) => all || at < FIRST_SHOWN || q.key === focus);
+  // Answered by somebody else meanwhile, or no longer among the first, a question leaves the list;
+  // not while an answer to it is being typed here.
+  const answering = useHeldRows(firstOnes, (q) => q.key);
 
   if (questions.isLoading) {
     return (
@@ -125,7 +134,7 @@ export function QuestionsToAnswer({
         </p>
       ) : null}
       {rows.length > 0 ? (
-        <ul className="divide-y divide-line" aria-label={title}>
+        <ul id={listId} className="divide-y divide-line" aria-label={title}>
           {rows.map(({ question, removed: gone }, at) =>
             gone ? (
               <RemovedRow key={question.key} removed={gone} canWrite={write.allowed} onReturned={removed.onReturned} />
@@ -144,6 +153,11 @@ export function QuestionsToAnswer({
             ),
           )}
         </ul>
+      ) : null}
+      {items.length > FIRST_SHOWN ? (
+        <div className="-mb-2 pt-1.5 touch:-mb-3">
+          <ShowAll count={items.length} shown={FIRST_SHOWN} all={all} onChange={setAll} listId={listId} />
+        </div>
       ) : null}
       {items.length === 0 ? (
         <p className={`flex items-center gap-2 text-body text-ink-muted ${rows.length > 0 ? "pt-3.5" : ""}`}>

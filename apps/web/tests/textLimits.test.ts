@@ -7,8 +7,11 @@ import { describe, expect, it } from "vitest";
 import {
   AGENT_NAME_MAX_CHARS,
   BRIEF_MAX_CHARS,
+  FACT_MAX_CHARS,
+  FACT_QUESTION_MAX_CHARS,
   MAIN_TASK_MAX_CHARS,
   NOTE_MAX_CHARS,
+  TAUGHT_FACT_MAX_CHARS,
   charCount,
 } from "@/lib/textLimits";
 
@@ -39,6 +42,11 @@ describe("server text limits", () => {
     expect(maxLength("BriefIn", "brief")).toBe(BRIEF_MAX_CHARS);
     expect(maxLength("CampaignNoteIn", "note")).toBe(NOTE_MAX_CHARS);
     expect(maxLength("CampaignAnswerIn", "answer")).toBe(NOTE_MAX_CHARS);
+    for (const schema of ["FactIn", "FactPatch"]) {
+      expect(maxLength(schema, "text"), schema).toBe(FACT_MAX_CHARS);
+      expect(maxLength(schema, "question"), schema).toBe(FACT_QUESTION_MAX_CHARS);
+    }
+    expect(maxLength("TeachItemIO", "text")).toBe(TAUGHT_FACT_MAX_CHARS);
     expect(maxLength("AgentIn", "name")).toBe(AGENT_NAME_MAX_CHARS);
     expect(maxLength("NameIn", "name")).toBe(AGENT_NAME_MAX_CHARS);
     // The other agent routes take longer names; every screen holds the one shorter bound.

@@ -20,6 +20,7 @@ import { type BusinessCapabilities, capabilitiesOf, quotesPrices } from "@/lib/b
 import { useClientSession } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
+import { TAUGHT_FACT_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useVoiceWords } from "@/components/improvement/useVoiceWords";
 import {
@@ -406,6 +407,7 @@ function ReviewRow({
             <textarea
               aria-label="Edit"
               rows={2}
+              maxLength={TAUGHT_FACT_MAX_CHARS}
               value={item.text}
               onChange={(event) => onChange({ text: event.target.value })}
               onBlur={() => setEditing(false)}

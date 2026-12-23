@@ -29,6 +29,7 @@ import { useKbUploads, type KbUpload, type useKbNotes } from "@/lib/api/kb";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { PRICES_QUESTION } from "@/lib/api/teachQuestions";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { FACT_MAX_CHARS, FACT_QUESTION_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import {
   useAddFact,
@@ -579,6 +580,7 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
         </label>
         <input
           id="pinned-question"
+          maxLength={FACT_QUESTION_MAX_CHARS}
           readOnly={add.isPending}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
@@ -594,6 +596,7 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
           {...valid.field("fact", "Write the fact.")}
           required
           id="pinned-answer"
+          maxLength={FACT_MAX_CHARS}
           rows={2}
           readOnly={add.isPending}
           value={answer}
@@ -759,6 +762,7 @@ function FactRow({
               </label>
               <input
                 id={`fact-question-${fact.id}`}
+                maxLength={FACT_QUESTION_MAX_CHARS}
                 readOnly={edit.isPending}
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
@@ -776,6 +780,7 @@ function FactRow({
               {...valid.field("text", "Write the fact.")}
               required
               id={`fact-text-${fact.id}`}
+              maxLength={FACT_MAX_CHARS}
               rows={2}
               // Words typed while it saves would go with the form when it closes.
               readOnly={edit.isPending}

@@ -13,11 +13,15 @@
  */
 
 import Link from "next/link";
+import { useId, useState } from "react";
 
 import { RadioGroup, type RadioOption } from "@/components/arc/radio-group";
+import { ShowAll } from "@/components/showAll";
 import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { jobTestPath, useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
+
+import { JOBS_SHOWN } from "./agentJobsList";
 
 /** The choice that tries the agent on the business alone. */
 export const BUSINESS = "business";
@@ -39,16 +43,22 @@ export function TryItOn({
   const { href } = useClientRealm();
   const jobs = useAgentJobs(session, agentId);
   const list = jobs.data?.jobs ?? [];
+  const [all, setAll] = useState(false);
+  const listId = useId();
+  const offered = list.filter((job, at) => all || at < JOBS_SHOWN || job.id === value);
   const options: RadioOption[] = [
     { value: BUSINESS, label: "Just the business", hint: "Answers from what your business knows, without a script." },
-    ...list.map((job) => ({ value: job.id, label: job.name, hint: KIND_WORD[job.kind] })),
+    ...offered.map((job) => ({ value: job.id, label: job.name, hint: KIND_WORD[job.kind] })),
   ];
   const chosen = list.find((job) => job.id === value) ?? null;
   const started = chosen?.kind === "campaign" && chosen.status !== "draft";
 
   return (
     <div className="space-y-3">
-      <RadioGroup label="What to try" options={options} value={value} onChange={onChange} />
+      <div id={listId}>
+        <RadioGroup label="What to try" options={options} value={value} onChange={onChange} />
+      </div>
+      <ShowAll count={list.length} shown={offered.length} all={all} onChange={setAll} listId={listId} />
       {jobs.isPending ? <Skeleton rows={4} label="Finding its Inbound lines and campaigns" /> : null}
       {jobs.isError ? <ProblemNotice what="Its inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
       {jobs.data && list.length === 0 ? (

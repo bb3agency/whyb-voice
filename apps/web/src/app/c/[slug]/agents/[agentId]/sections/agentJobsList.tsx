@@ -18,12 +18,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ChevronRight, Phone, PhoneIncoming } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { Section, TEXT_ACTION_SM } from "@/components/console/section";
+import { ShowAll } from "@/components/showAll";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import { useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
 import type { Agent } from "@/lib/api/agents";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
@@ -34,6 +35,9 @@ import { useClientRealm } from "@/lib/api/session";
 import { CampaignStatusPill } from "../../../campaigns/campaignStatus";
 import { AGENT_PARAM } from "../../../campaigns/NewCampaignScreen";
 import { LineStatusPill } from "../../../inbound/lineStatus";
+
+/** Jobs before "Show all": each campaign's row reads that campaign for its first words. */
+export const JOBS_SHOWN = 6;
 
 /** Where a job's words are changed. */
 export function jobScriptPath(slug: string, job: Pick<AgentJob, "id" | "kind">): string {
@@ -46,6 +50,8 @@ export function AgentJobsList({ agent, slug }: { agent: Agent; slug: string }) {
   const { session } = useClientRealm();
   const jobs = useAgentJobs(session, agent.id);
   const hasLine = jobs.isSuccess && jobs.data.jobs.some((job) => job.kind === "inbound_line");
+  const [all, setAll] = useState(false);
+  const listId = useId();
   // One read for every line row; not asked for when the agent answers no line.
   const lines = useInboundLines(session, hasLine);
 
@@ -60,22 +66,43 @@ export function AgentJobsList({ agent, slug }: { agent: Agent; slug: string }) {
           {jobs.data.jobs.length === 0 ? (
             <p className="mb-4 text-body text-ink-muted">No job yet. It says nothing until it has one.</p>
           ) : (
-            <ul aria-label="Its jobs" className="-mt-2 divide-y divide-line">
-              {jobs.data.jobs.map((job) => (
-                <li key={`${job.kind}:${job.id}`}>
-                  {job.kind === "inbound_line" ? (
-                    <LineRow job={job} slug={slug} lines={lines} />
-                  ) : (
-                    <CampaignRow job={job} slug={slug} />
-                  )}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul id={listId} aria-label="Its jobs" className="-mt-2 divide-y divide-line">
+                {(all ? jobs.data.jobs : jobs.data.jobs.slice(0, JOBS_SHOWN)).map((job) => (
+                  <li key={`${job.kind}:${job.id}`}>
+                    {job.kind === "inbound_line" ? (
+                      <LineRow job={job} slug={slug} lines={lines} />
+                    ) : (
+                      <CampaignRow job={job} slug={slug} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <ShowAll count={jobs.data.jobs.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
+              <MoreJobs total={jobs.data.total} listed={jobs.data.jobs.length} slug={slug} />
+            </>
           )}
           <NewJob agent={agent} slug={slug} another={jobs.data.jobs.length > 0} />
         </div>
       )}
     </Section>
+  );
+}
+
+/** Its jobs past the most the server lists are said, with the two places that hold them all. */
+export function MoreJobs({ total, listed, slug }: { total: number; listed: number; slug: string }) {
+  const { href } = useClientRealm();
+  if (total <= listed) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 pb-3.5 text-meta text-ink-muted">
+      <span>{formatCount(total - listed)} more not shown here.</span>
+      <Link href={href(`/c/${slug}/inbound`)} className={`${TEXT_ACTION_SM} -mx-2`}>
+        Inbound
+      </Link>
+      <Link href={href(`/c/${slug}/campaigns`)} className={`${TEXT_ACTION_SM} -mx-2`}>
+        Campaigns
+      </Link>
+    </p>
   );
 }
 

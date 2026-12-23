@@ -27,6 +27,8 @@ import {
 } from "@/lib/api/callMistakes";
 import { useClientRealm } from "@/lib/api/session";
 
+import { ShowAll } from "@/components/showAll";
+
 import { MistakeAction } from "./MistakeAction";
 
 const STATE_TONES: Record<MistakeState, NoticeTone> = {
@@ -119,17 +121,7 @@ export function CallMistakes({
             ))}
           </ul>
           {more ? (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                className={`${TEXT_ACTION_SM} -mx-2`}
-                aria-expanded={all}
-                aria-controls={listId}
-                onClick={() => setAll((current) => !current)}
-              >
-                {all ? "Show fewer" : `Show all ${items.length}`}
-              </button>
-            </div>
+            <ShowAll count={items.length} shown={visible.length} all={all} onChange={setAll} listId={listId} />
           ) : null}
         </div>
       )}
