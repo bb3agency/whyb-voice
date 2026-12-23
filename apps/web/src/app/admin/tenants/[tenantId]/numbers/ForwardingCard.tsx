@@ -25,7 +25,7 @@ function statusOf(status: ForwardedLine["status"]) {
 }
 
 /** Label over a short value, two to a row on a phone and four beside the page's side column. */
-const FACT_GRID = "grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0";
+const FACT_GRID = "grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0";
 
 export function ForwardingCard({ tenantId }: { tenantId: string }) {
   const forwarding = useAdminForwarding(tenantId);
@@ -71,7 +71,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
               return (
                 <dl key={line.id} className={FACT_GRID}>
                   <Fact label="Published number">
-                    <span className="font-mono tabular-nums">{formatPhone(line.e164)}</span>
+                    <span className="whitespace-nowrap tabular-nums">{formatPhone(line.e164)}</span>
                   </Fact>
                   <Fact label="Line">
                     {line.line_kind === "mobile"
@@ -80,7 +80,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
                   </Fact>
                   <Fact label="Forwards to">
                     {line.whyb_number_e164 ? (
-                      <span className="font-mono tabular-nums">{formatPhone(line.whyb_number_e164)}</span>
+                      <span className="whitespace-nowrap tabular-nums">{formatPhone(line.whyb_number_e164)}</span>
                     ) : (
                       "Not set yet"
                     )}
