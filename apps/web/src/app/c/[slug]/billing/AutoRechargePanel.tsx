@@ -250,7 +250,7 @@ export function AutoRechargePanel({
           ? `Adds ${formatPayableINR(data.amount_inr)} when credit falls below ${formatINR(data.threshold_inr)}`
           : "Refill credit automatically when it runs low"
       }
-      showLabel={confirmed ? "Change" : "Set up"}
+      showLabel={confirmed || data.enabled ? "Change" : "Set up"}
       hideLabel="Close"
     >
       <div className="settings-enter space-y-6">

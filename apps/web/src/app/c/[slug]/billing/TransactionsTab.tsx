@@ -30,17 +30,17 @@ export function TransactionsTab({
     <WalletLedgerPanel
       session={session}
       labels={labels}
-      action={<WalletExport session={session} />}
+      action={(shown) => <WalletExport session={session} entries={shown} />}
     />
   );
 }
 
 /**
- * The CSV of what the history shows. Nothing while the history loads or fails: the panel
- * below already shows its own skeleton or refusal, and "there is nothing to download"
- * over a read that FAILED would be a claim about the account rather than the request.
+ * The CSV of the rows on screen, so a history narrowed to top-ups downloads the top-ups.
+ * Nothing while the history loads, fails or has no row to put in a file: the panel below
+ * already says which of those it is.
  */
-function WalletExport({ session }: { session: Session }) {
+function WalletExport({ session, entries }: { session: Session; entries: WalletEntry[] }) {
   const ledger = useWalletLedger(session);
   const download = useAsyncAction(
     (entries: WalletEntry[]) => {
@@ -58,11 +58,7 @@ function WalletExport({ session }: { session: Session }) {
     },
     { errorTitle: "Could not make the CSV" },
   );
-  if (ledger.isPending || ledger.isError) return null;
-  const entries = ledger.data.entries;
-  if (entries.length === 0) {
-    return <span className="text-meta text-ink-muted">Nothing to download yet</span>;
-  }
+  if (ledger.isPending || ledger.isError || entries.length === 0) return null;
   return (
     <ActionButton
       variant="secondary-sm"

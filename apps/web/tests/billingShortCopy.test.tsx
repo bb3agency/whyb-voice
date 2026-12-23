@@ -291,7 +291,8 @@ describe("billing copy: one short line per item", () => {
     await screen.findByRole("button", { name: /Pay ₹999/ });
     // Each problem carries a button that does something about it.
     expect(screen.getByRole("link", { name: "Raise my limit" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    // Except beside a payment that may still land, where paying again is the wrong thing to do.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(longLines(container)).toEqual([]);
   });
 

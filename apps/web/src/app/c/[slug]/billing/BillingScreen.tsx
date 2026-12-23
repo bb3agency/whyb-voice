@@ -37,7 +37,7 @@ import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { asText } from "@/lib/copilot/types";
 import { unanswered, useHold } from "@/lib/useHold";
 
-import { AddCreditDrawer } from "./AddCredit";
+import { AddCreditDrawer, OWNER_ADDS_CREDIT } from "./AddCredit";
 import { AutoRechargePanel } from "./AutoRechargePanel";
 import { LowBalanceAlertPanel } from "./LowBalanceAlertPanel";
 import { PartnerLinkPanel } from "./PartnerLinkPanel";
@@ -473,7 +473,8 @@ export function BillingScreen({ slug }: { slug: string }) {
         // No figure here: the balance stands at the same height beside it, and first on a phone.
         summary={money ? "What you have left, where it went, and your statements." : undefined}
         actions={
-          prepaid ? (
+          // Paying is the owner's: staff are told so below, not after a press.
+          prepaid && !billingRefused ? (
             <button type="button" onClick={() => setAddingCredit(true)} className={PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
               Add credit
@@ -481,6 +482,7 @@ export function BillingScreen({ slug }: { slug: string }) {
           ) : undefined
         }
       />
+      {prepaid && billingRefused ? <RestrictionNote reason={OWNER_ADDS_CREDIT} /> : null}
       {/* What stops calls leads the page. */}
       {money ? <WalletNotice wallet={money} funded={funded} /> : null}
       <PageColumns
@@ -529,11 +531,15 @@ export function BillingScreen({ slug }: { slug: string }) {
             <UnfinishedPayments
               session={session}
               held={arriving}
-              onAddCredit={() => {
-                // A new payment, whatever the drawer was left on: this row has had its answer.
-                payment.clear();
-                setAddingCredit(true);
-              }}
+              onAddCredit={
+                billingRefused
+                  ? undefined
+                  : () => {
+                      // A new payment, whatever the drawer was left on: this row has had its answer.
+                      payment.clear();
+                      setAddingCredit(true);
+                    }
+              }
             />
           </InOrder>
         ) : null}

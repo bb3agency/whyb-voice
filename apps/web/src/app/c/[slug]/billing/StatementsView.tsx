@@ -126,7 +126,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
     <Section panel title="Your statements">
       <div className="space-y-3">
       {statements.error ? (
-        <ProblemNotice error={statements.error} onRetry={() => void statements.refetch()} />
+        <ProblemNotice what="Your statements did not load." error={statements.error} onRetry={() => void statements.refetch()} />
       ) : !statements.data ? (
         <Skeleton rows={4} label="Loading your statements" />
       ) : rows.length === 0 ? (
@@ -209,7 +209,7 @@ function StatementDrawer({
     >
       {/* §52: loading is a skeleton and failure is a refusal; neither is a ₹0.00 sheet. */}
       {invoice.error ? (
-        <ProblemNotice error={invoice.error} onRetry={() => void invoice.refetch()} />
+        <ProblemNotice what="This statement did not load." error={invoice.error} onRetry={() => void invoice.refetch()} />
       ) : !invoice.data ? (
         <Skeleton rows={8} label="Loading your statement" />
       ) : (

@@ -79,7 +79,11 @@ export function UnfinishedPayments({
   // Captured attempts belong on the ledger, not here. Nothing outstanding means no card.
   const open = attempts.data.filter((row) => row.outcome !== "captured");
   if (open.length === 0) return null;
-  const retryable = onAddCredit !== undefined && open.some((row) => RETRYABLE.has(row.outcome));
+  // Never under a payment that may still land: "Don't pay again" and a button to pay are opposites.
+  const retryable =
+    onAddCredit !== undefined &&
+    RETRYABLE.has(open[0]!.outcome) &&
+    !open.some((row) => MAY_STILL_LAND.has(row.outcome));
 
   return (
     <Section panel title="Unfinished payments">
@@ -122,8 +126,10 @@ export function UnfinishedPayments({
   );
 }
 
-/** The outcomes a new payment answers. A settling one may still land, so it gets no retry. */
+/** The outcomes a new payment answers. */
 const RETRYABLE = new Set(["unfinished", "failed"]);
+/** The outcomes whose own line says not to pay again. */
+const MAY_STILL_LAND = new Set(["settling", "authorized"]);
 
 const OUTCOMES: Record<string, { tone: NoticeTone; title: string; line: string; body: string }> = {
   settling: {

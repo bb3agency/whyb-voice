@@ -80,7 +80,7 @@ export function SpendPanel({
   const spend = useSpend(session, month);
 
   if (spend.error) {
-    return <ProblemNotice error={spend.error} onRetry={() => void spend.refetch()} />;
+    return <ProblemNotice what="This breakdown did not load." error={spend.error} onRetry={() => void spend.refetch()} />;
   }
   /* §52: loading is a skeleton and failure is a refusal, and neither is ₹0.00. "You
      spent nothing this month" is a claim about a month's business, and a 503 is not

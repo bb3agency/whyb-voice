@@ -254,6 +254,9 @@ export function useCreditLanding(session: Session, awaited: AwaitedCredit | null
     // caps, and the go-live guide a first payment opens.
     void client.invalidateQueries({ queryKey: walletKey(session.orgSlug) });
     void client.invalidateQueries({ queryKey: ["usage", session.orgSlug] });
+    // "Credit added in December", and the month's statement.
+    void client.invalidateQueries({ queryKey: ["billing", session.orgSlug] });
+    void client.invalidateQueries({ queryKey: ["billing-statements", session.orgSlug] });
     void client.invalidateQueries({ queryKey: agreementsKey(session.orgSlug) });
     void client.invalidateQueries({ queryKey: capsKey(session.orgSlug) });
     void client.invalidateQueries({ queryKey: goLiveKey(session.orgSlug) });

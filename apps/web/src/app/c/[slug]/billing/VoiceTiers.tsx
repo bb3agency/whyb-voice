@@ -82,7 +82,7 @@ export function VoiceTiers({ session, agentsHref }: { session: Session; agentsHr
     return (
       <Section title={TITLE}>
         {comparison.error ? (
-          <ProblemNotice error={comparison.error} onRetry={() => void comparison.refetch()} />
+          <ProblemNotice what="The voice prices did not load." error={comparison.error} onRetry={() => void comparison.refetch()} />
         ) : (
           <Skeleton rows={4} label="Loading the voice comparison" />
         )}

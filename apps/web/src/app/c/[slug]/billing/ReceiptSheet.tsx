@@ -58,7 +58,7 @@ export function ReceiptSheet({
     >
       {receipt.isLoading && <Skeleton rows={4} label="Loading your receipt" />}
       {receipt.error && (
-        <ProblemNotice error={receipt.error} onRetry={() => void receipt.refetch()} />
+        <ProblemNotice what="This receipt did not load." error={receipt.error} onRetry={() => void receipt.refetch()} />
       )}
       {receipt.data && (
         <div ref={sheet}>

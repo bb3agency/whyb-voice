@@ -302,7 +302,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
             ) : null}
             {fee.outbound_paused ? (
               <p>
-                This month&apos;s platform fee is unpaid, so your agents are not placing
+                A platform fee is unpaid, so your agents are not placing
                 outgoing calls. Pay the fee and calling resumes at once.
               </p>
             ) : null}

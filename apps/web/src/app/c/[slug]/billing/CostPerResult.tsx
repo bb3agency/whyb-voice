@@ -64,7 +64,7 @@ export function CostPerResult({
       }
     >
       {cost.error ? (
-        <ProblemNotice error={cost.error} onRetry={() => void cost.refetch()} />
+        <ProblemNotice what="What each result cost did not load." error={cost.error} onRetry={() => void cost.refetch()} />
       ) : !window ? (
         <Skeleton rows={2} label="Working out what each result cost" />
       ) : (

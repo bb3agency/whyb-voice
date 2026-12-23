@@ -115,7 +115,7 @@ export function UsageTab({
   return (
     <div className="flex flex-col gap-(--panel-gap)">
       <Section panel title={data ? `${formatBillingMonth(data.month)} so far (IST)` : "This month's usage"}>
-        {usage.error && <ProblemNotice error={usage.error} onRetry={() => void usage.refetch()} />}
+        {usage.error && <ProblemNotice what="This month's usage did not load." error={usage.error} onRetry={() => void usage.refetch()} />}
 
         {/* A skeleton is not a number and a failure is not a zero: when the request has
             not landed, the tab shows neither figures nor a reassuring blank. */}
@@ -216,7 +216,12 @@ export function UsageTab({
                 fact, the click buys the detail). */}
             <Disclosure
               title="This month's charges"
-              subtitle={`Total so far ${formatINR(data.month_charges_inr)}`}
+              // A prepaid month's total is the "Spent this month" figure just above it.
+              subtitle={
+                isPrepaid(data.plan_tier)
+                  ? "What the month's spending is made of"
+                  : `Total so far ${formatINR(data.month_charges_inr)}`
+              }
             >
               <dl className="-mt-3 divide-y divide-line text-body">
                 {/* A plan fee and extra usage exist only on an invoiced plan; a prepaid wallet

@@ -262,9 +262,9 @@ export function TopUp({
                 </strong>
                 , no GST added
               </>
-            ) : choice === CUSTOM && amount !== "" ? (
-              /* An amount IS chosen, outside what the server takes: say the range while the
-                 field still has focus, before its own range message shows on blur. */
+            ) : choice === CUSTOM ? (
+              /* Nothing typed yet, or a sum the server would refuse: the range, while the field
+                 still has focus and before its own message shows on blur. */
               `Enter ${formatINR(band.min)} to ${formatINR(band.max)}`
             ) : (
               "Choose an amount"

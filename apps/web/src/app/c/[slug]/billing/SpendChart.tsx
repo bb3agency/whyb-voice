@@ -96,7 +96,7 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
       }
     >
       {series.error ? (
-        <ProblemNotice error={series.error} onRetry={() => void series.refetch()} />
+        <ProblemNotice what="Your spending did not load." error={series.error} onRetry={() => void series.refetch()} />
       ) : !data ? (
         <Skeleton rows={4} label="Loading your spending" />
       ) : !hasNonZeroDigit(data.spent_inr) ? (

@@ -81,8 +81,8 @@ export function WalletLedgerPanel({
   session: Session;
   /** What a client calls each voice quality, from the pack card the hub already read. */
   labels: TierLabels | undefined;
-  /** A quiet control for the panel's header — the CSV download. */
-  action?: ReactNode;
+  /** A quiet control for the panel's header, given the rows on screen: the CSV download. */
+  action?: (shown: WalletEntry[]) => ReactNode;
 }) {
   const ledger = useWalletLedger(session);
   // Which payment's receipt is open, by its reference. `null` is closed — never a
@@ -94,10 +94,10 @@ export function WalletLedgerPanel({
   const shown = ledger.data ? ledger.data.entries.filter((entry) => LEDGER_KINDS[kind].reasons.includes(entry.reason) || kind === "all") : [];
 
   return (
-    <Section panel title="Credit history" action={action}>
+    <Section panel title="Credit history" action={action?.(shown)}>
       {ledger.isLoading && <Skeleton rows={5} label="Loading your credit history" />}
       {ledger.error && (
-        <ProblemNotice error={ledger.error} onRetry={() => void ledger.refetch()} />
+        <ProblemNotice what="Your credit history did not load." error={ledger.error} onRetry={() => void ledger.refetch()} />
       )}
       {ledger.data &&
         (ledger.data.entries.length === 0 ? (

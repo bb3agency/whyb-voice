@@ -7,6 +7,9 @@ import type { Session } from "@/lib/api/client";
 import { TopUp } from "./TopUp";
 import type { TopUpPayment } from "./useTopUpPayment";
 
+/** Said to staff, who may see the balance and not spend the account's money. */
+export const OWNER_ADDS_CREDIT = "Only an account owner can add credit.";
+
 /**
  * Adding credit, in a drawer over the summary card: the pack picker and the payment outcome
  * (`TopUp`). A drawer rather than a view because it is a short job done from the balance,
@@ -39,7 +42,7 @@ export function AddCreditDrawer({
       width="lg"
     >
       {billingRefused ? (
-        <RestrictionNote reason="Only an account owner can add credit." />
+        <RestrictionNote reason={OWNER_ADDS_CREDIT} />
       ) : (
         <TopUp session={session} payment={payment} onClose={close} />
       )}

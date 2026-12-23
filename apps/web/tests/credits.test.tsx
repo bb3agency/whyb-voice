@@ -685,8 +685,10 @@ describe("the credit itself: what is left, and at which rates", () => {
       }),
     );
 
-    await screen.findByText(/run ₹1,000 past the credit on the account/);
-    await screen.findByText("₹1,000 owed. Your next top-up clears it first.");
+    // Once, beside the balance: the purchases have nothing to list.
+    await screen.findByText("You owe ₹1,000");
+    await screen.findByText("Your next top-up clears this first.");
+    expect(screen.queryByText("Your credit, by purchase")).toBeNull();
     expect(
       screen.queryByRole("table", { name: /in the order it will be spent/i }),
     ).toBeNull();
@@ -938,7 +940,7 @@ describe("where the money went", () => {
     await within(await card()).findByText(/Nothing has moved on your credit this month/);
     fireEvent.click(await screen.findByRole("radio", { name: "Transactions" }));
     await screen.findByText("Payments and calls will show here.");
-    await screen.findByText("Nothing to download yet");
+    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
   });
 
   it("is the owner's: a session without billing access is not sent the read", async () => {
@@ -948,6 +950,9 @@ describe("where the money went", () => {
     await screen.findByText("₹3,400");
     expect(calls.some((call) => call.path === CREDIT_USAGE_PATH)).toBe(false);
     expect(screen.queryByRole("heading", { name: "Where your credit went" })).toBeNull();
+    // Paying is the owner's too: said on the page, not by a button that opens a refusal.
+    expect(screen.getByText("Only an account owner can add credit.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add credit" })).toBeNull();
   });
 });
 
@@ -1331,6 +1336,29 @@ describe("payments that did not finish", () => {
     await screen.findByText(/You can leave this page/);
     await screen.findByText("Don't pay again yet.");
     // A payment that may still land offers no retry.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offers no retry beside a payment that may still land, whatever became of an older one", async () => {
+    const attempt = (receipt: string, outcome: string, day: string) => ({
+      id: `66666666-6666-4666-8666-${receipt.padStart(12, "0")}`,
+      receipt,
+      amount_inr: "2500.00",
+      pack_id: null,
+      outcome,
+      started_at: `2026-08-${day}T10:00:00Z`,
+    });
+    const both = [attempt("2", "settling", "30"), attempt("1", "failed", "28")];
+    const first = await renderBillingHub(routes({ [ATTEMPTS]: both }));
+    await screen.findByText("Don't pay again yet.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    first.unmount();
+
+    // The other way round: the older one is the one still on its way.
+    await renderBillingHub(
+      routes({ [ATTEMPTS]: [attempt("2", "failed", "30"), attempt("1", "authorized", "28")] }),
+    );
+    await screen.findByText("Did not go through");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 

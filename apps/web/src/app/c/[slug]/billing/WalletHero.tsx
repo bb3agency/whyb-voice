@@ -92,7 +92,8 @@ export function WalletHero({
               <Why>
                 <p>
                   A call in progress is finished rather than cut off, so the balance can dip a
-                  little below zero.
+                  little below zero. What is left of your next top-up opens as new credit at
+                  that purchase&rsquo;s rates.
                 </p>
               </Why>
             </div>

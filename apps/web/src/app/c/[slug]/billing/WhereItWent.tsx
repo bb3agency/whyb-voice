@@ -50,7 +50,7 @@ export function WhereItWent({ session }: { session: Session }) {
       action={<PeriodToggle value={period} onChange={setPeriod} />}
     >
       {usage.error ? (
-        <ProblemNotice error={usage.error} onRetry={() => void usage.refetch()} />
+        <ProblemNotice what="Where your credit went did not load." error={usage.error} onRetry={() => void usage.refetch()} />
       ) : !figures ? (
         <Skeleton rows={4} label="Loading where your credit went" />
       ) : !hasNonZeroDigit(figures.spent_inr) &&

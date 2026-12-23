@@ -36,7 +36,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
       hideLabel="Close"
     >
       <div className="settings-enter space-y-3">
-        {link.error ? <ProblemNotice error={link.error} onRetry={() => void link.refetch()} /> : null}
+        {link.error ? <ProblemNotice what="Your partner link did not load." error={link.error} onRetry={() => void link.refetch()} /> : null}
         <p className="text-body text-ink-muted">
           {reward
             ? `When a business that signed up through your link first pays, ${formatINR(reward)} of calling credit is added here.`
