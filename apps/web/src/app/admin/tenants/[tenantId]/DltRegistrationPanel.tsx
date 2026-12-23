@@ -8,7 +8,6 @@ import { todayIST } from "@/components/arc/ist-dates";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
-  FIELD_HINT,
   FIELD_LABEL,
   MonoValue,
   NoticeBox,
@@ -23,20 +22,19 @@ import {
 } from "@/lib/api/admin";
 import { Term } from "@/lib/glossary";
 
-
 const PE_STATUSES: { value: PeStatus; label: string }[] = [
-  { value: "not_started", label: "Not started — no application filed" },
-  { value: "submitted", label: "Submitted — filed, awaiting the registrar" },
-  { value: "active", label: "Active — granted and in force" },
-  { value: "suspended", label: "Suspended — paused by the registrar" },
-  { value: "rejected", label: "Rejected — refused by the registrar" },
+  { value: "not_started", label: "Not started, nothing filed yet" },
+  { value: "submitted", label: "Submitted, awaiting the registrar" },
+  { value: "active", label: "Active, granted and in force" },
+  { value: "suspended", label: "Suspended by the registrar" },
+  { value: "rejected", label: "Rejected by the registrar" },
 ];
 
 const TM_LINK_STATUSES: { value: TmLinkStatus; label: string }[] = [
-  { value: "not_linked", label: "Not linked — the client has not authorised us" },
-  { value: "pending", label: "Pending — authorisation requested" },
-  { value: "active", label: "Active — we may call on their behalf" },
-  { value: "revoked", label: "Revoked — authorisation withdrawn" },
+  { value: "not_linked", label: "Not linked yet" },
+  { value: "pending", label: "Pending, authorisation requested" },
+  { value: "active", label: "Active, we may call for them" },
+  { value: "revoked", label: "Revoked, authorisation withdrawn" },
 ];
 
 /**
@@ -70,6 +68,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
 
   return (
     <Section
+      panel
       title="Entity registration"
       description={
         <>
@@ -80,31 +79,8 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
       }
       info="The registrar issues three separate registrations and none implies another: this one is the client's own entity, the number header is its own, the voice template is a third. None of them is needed to launch a campaign; this is a record for clients who registered."
     >
-
-      {record.error && <ProblemNotice error={record.error} />}
-      {record.data && (
-        /* The API has no GET for this, so the panel can only show what THIS screen just
-           wrote — never the stored state on load. Echoing what was recorded is the honest
-           version; claiming to display a current state we did not read would be worse. */
-        <NoticeBox tone="ok">
-          <p>
-            Recorded: entity registration{" "}
-            <span className="font-emphasis">{record.data.status.replace(/_/g, " ")}</span>,{" "}
-            <Term id="tm" term="TM" audience="operator" />{" "}
-            link <span className="font-emphasis">{record.data.tm_link_status.replace(/_/g, " ")}</span>
-            {record.data.pe_id && (
-              <>
-                , <Term id="pe" term="PE" audience="operator" /> id{" "}
-                <MonoValue className="[overflow-wrap:anywhere]">{record.data.pe_id}</MonoValue>
-              </>
-            )}
-            .
-          </p>
-        </NoticeBox>
-      )}
-
       <form
-        className="mt-4 max-w-sm space-y-4"
+        className="max-w-xl space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -121,7 +97,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
           });
         }}
       >
-        <div className="space-y-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <div>
             <label htmlFor="dlt-pe-status" className={FIELD_LABEL}>
               Entity registration status
@@ -193,10 +169,11 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
             onChange={(day) => setRegisteredAt(day ?? "")}
           />
         </div>
-        <span className={FIELD_HINT}>Re-recording is normal — it updates what is on file.</span>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          <span className="text-meta text-ink-muted">Re-recording is normal: it updates what is on file.</span>
           <ActionButton
             type="submit"
+            variant="secondary"
             status={recordFeedback.status}
             pendingLabel="Recording…"
             successLabel="Recorded"
@@ -205,6 +182,27 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
             Record registration
           </ActionButton>
         </div>
+        {record.error && <ProblemNotice error={record.error} />}
+        {record.data && (
+          /* The API has no GET for this, so the panel can only show what THIS screen just
+             wrote — never the stored state on load. Echoing what was recorded is the honest
+             version; claiming to display a current state we did not read would be worse. */
+          <NoticeBox tone="ok">
+            <p>
+              Recorded: entity registration{" "}
+              <span className="font-emphasis">{record.data.status.replace(/_/g, " ")}</span>,{" "}
+              <Term id="tm" term="TM" audience="operator" />{" "}
+              link <span className="font-emphasis">{record.data.tm_link_status.replace(/_/g, " ")}</span>
+              {record.data.pe_id && (
+                <>
+                  , <Term id="pe" term="PE" audience="operator" /> id{" "}
+                  <MonoValue className="[overflow-wrap:anywhere]">{record.data.pe_id}</MonoValue>
+                </>
+              )}
+              .
+            </p>
+          </NoticeBox>
+        )}
       </form>
     </Section>
   );

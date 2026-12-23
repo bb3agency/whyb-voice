@@ -107,6 +107,31 @@ describe("campaign setup", () => {
     }
   });
 
+  it("says what is wrong with the wording in place of its hint", async () => {
+    await render();
+    const submit = await screen.findByRole("button", { name: "Register template" });
+    await vi.waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText("The exact wording registered with the registrar.")).toBeTruthy();
+    fireEvent.click(submit);
+    await screen.findByText("Type the wording registered with the registrar.");
+    expect(screen.queryByText("The exact wording registered with the registrar.")).toBeNull();
+  });
+
+  it("shows stored values with a capital, and says what was recorded under the button", async () => {
+    await render({
+      [NUMBERS_PATH]: [{ id: "n-1", e164: "+918041234567", series: "standard", dlt_status: "pending" }],
+      [TEMPLATES_PATH]: [{ id: "t-1", classification: "promotional", status: "submitted", body: "Namaste…" }],
+      [`POST ${TENANT_PATH}/dlt-registration`]: { status: "active", tm_link_status: "not_linked" },
+    });
+    expect(await screen.findByText("Standard")).toBeTruthy();
+    expect(await screen.findByText("Promotional", { selector: ":not(option)" })).toBeTruthy();
+    const submit = screen.getByRole("button", { name: "Record registration" });
+    await vi.waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(submit);
+    const recorded = await screen.findByText(/Recorded: entity registration/);
+    expect(submit.compareDocumentPosition(recorded) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("files the DLT registration date as IST, whatever zone the operator is in", async () => {
     const dltPath = `${TENANT_PATH}/dlt-registration`;
     const originalTz = process.env.TZ;

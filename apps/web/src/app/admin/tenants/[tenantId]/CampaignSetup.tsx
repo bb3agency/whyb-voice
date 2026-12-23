@@ -15,7 +15,8 @@ import {
   Skeleton,
   formatPhone,
 } from "@/components/ui";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
 import { useFormValidation } from "@/components/formValidation";
 import { useAdminAccess } from "@/app/admin/access";
 import {
@@ -28,10 +29,13 @@ import {
 import { Term } from "@/lib/glossary";
 
 import { DltRegistrationPanel } from "./DltRegistrationPanel";
-import { HAIRLINE_LIST, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { StatusPill, sentenceCase } from "@/components/admin/kit";
 
 const LINK =
-  "rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+  "rounded-sm font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
+/** Hairlines between rows only: the panel's own edges close the list. */
+const ROWS = "divide-y divide-line *:first:pt-0 *:last:pb-0";
 
 /** A registration state as words: "pending_registration" → "Pending registration". */
 const state = (value: string) => sentenceCase(value);
@@ -71,33 +75,34 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
   const bodyField = templateValid.field("body", "Type the wording registered with the registrar.");
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title="Campaign setup"
-        description="DLT records, for clients who registered. Not needed to call out."
-      />
-
+    <PageStack>
       {/* THE FOURTH PREREQUISITE, NOT RECORDED HERE: a promotional campaign is also held by
           `national_dnd_blocker`, per CAMPAIGN rather than per client, so it cannot be a
           field on this page — and three green prerequisites here would otherwise read as
           an open launch gate. */}
-      <p className="max-w-prose text-body text-ink-muted">
-        A <span className="font-medium text-ink">promotional</span> campaign also needs a
-        current DND scrub, on{" "}
-        <Link href={`/admin/tenants/${tenantId}/dnd-scrub`} className={LINK}>
-          DND scrub
-        </Link>
-        ; without one it stays held.
-      </p>
+      <PageTop
+        title="Campaign setup"
+        summary={
+          <>
+            DLT records, for clients who registered. Not needed to call out. A <b>promotional</b> campaign
+            also needs a{" "}
+            <Link href={`/admin/tenants/${tenantId}/dnd-scrub`} className={LINK}>
+              current DND scrub
+            </Link>
+            ; without one it stays held.
+          </>
+        }
+      />
 
       <RestrictionNote reason={write.reason} />
 
       <Section
+        panel
         title="Numbers"
         description="Record what the registrar decided for each number."
         action={
           <Link href={`/admin/tenants/${tenantId}/numbers`} className={TEXT_ACTION}>
-            Record a number, or choose which agent answers it
+            Open numbers
           </Link>
         }
       >
@@ -111,19 +116,20 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
         ) : numbers.data.length === 0 ? (
           <EmptyState message="No numbers on file." />
         ) : (
-          <ul className={HAIRLINE_LIST}>
+          <ul className={ROWS}>
             {numbers.data.map((number) => (
-              <li key={number.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-body sm:px-2">
+              <li key={number.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-body">
                 {/* The client's OWN published business number — not a called party's,
                     which is the number hard rule 6 is about. */}
                 <span className="font-mono text-ink">{formatPhone(number.e164)}</span>
-                <StatusPill tone="neutral">{number.series}</StatusPill>
+                <StatusPill tone="neutral">{sentenceCase(number.series)}</StatusPill>
                 <span className="text-meta text-ink-muted">{state(number.dlt_status)}</span>
                 {number.dlt_status !== "registered" && (
                   <ActionButton
                     variant="secondary-sm"
                     className="ml-auto"
                     status={setDlt.variables?.numberId === number.id ? setDltFeedback.status : "idle"}
+                    pendingLabel="Saving…"
                     successLabel="Marked"
                     disabled={!write.allowed}
                     waitingFor={
@@ -143,6 +149,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
       </Section>
 
       <Section
+        panel
         title="Voice templates"
         description={
           <>
@@ -151,7 +158,6 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
           </>
         }
       >
-        {register.error && <ProblemNotice error={register.error} />}
         {setStatus.error && <ProblemNotice error={setStatus.error} />}
         {templates.error ? (
           <ProblemNotice what="The voice templates did not load." error={templates.error} onRetry={() => templates.refetch()} />
@@ -160,11 +166,11 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
         ) : templates.data.length === 0 ? (
           <EmptyState message="No templates registered." />
         ) : (
-          <ul className={HAIRLINE_LIST}>
+          <ul className={ROWS}>
             {templates.data.map((template) => (
-              <li key={template.id} className="py-3 text-body sm:px-2">
+              <li key={template.id} className="py-3 text-body">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <StatusPill tone="neutral">{template.classification}</StatusPill>
+                  <StatusPill tone="neutral">{sentenceCase(template.classification)}</StatusPill>
                   <span className="text-meta text-ink-muted">{state(template.status)}</span>
                   {template.status !== "approved" && (
                     <ActionButton
@@ -173,6 +179,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
                       status={
                         setStatus.variables?.templateId === template.id ? setStatusFeedback.status : "idle"
                       }
+                      pendingLabel="Saving…"
                       successLabel="Recorded"
                       disabled={!write.allowed}
                       waitingFor={
@@ -192,84 +199,89 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
           </ul>
         )}
 
-        <form
-          className="mt-8 max-w-xl space-y-4"
-          noValidate
-          onSubmit={templateValid.onSubmit(() => {
-            register.mutate(
-              { classification, body, dlt_ref: dltRef || null },
-              {
-                onSuccess: () => {
-                  setBody("");
-                  setDltRef("");
+        <div className="mt-5 border-t border-line pt-5">
+          <form
+            className="max-w-xl space-y-4"
+            noValidate
+            onSubmit={templateValid.onSubmit(() => {
+              register.mutate(
+                { classification, body, dlt_ref: dltRef || null },
+                {
+                  onSuccess: () => {
+                    setBody("");
+                    setDltRef("");
+                  },
                 },
-              },
-            );
-          })}
-        >
-          <h3 className="text-body font-semibold text-ink">Register a template</h3>
-          <div className="space-y-4">
+              );
+            })}
+          >
+            <h3 className="text-body font-semibold text-ink">Register a template</h3>
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="template-classification" className={FIELD_LABEL}>
+                  Template classification
+                </label>
+                <select
+                  id="template-classification"
+                  value={classification}
+                  disabled={!write.allowed}
+                  onChange={(ev) => setClassification(ev.target.value as typeof classification)}
+                  className={FIELD}
+                >
+                  <option value="promotional">Promotional</option>
+                  <option value="service">Service</option>
+                  <option value="transactional">Transactional</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="template-dlt-ref" className={FIELD_LABEL}>
+                  Registrar template id (optional)
+                </label>
+                <input
+                  id="template-dlt-ref"
+                  value={dltRef}
+                  disabled={!write.allowed}
+                  onChange={(ev) => setDltRef(ev.target.value)}
+                  className={`${FIELD} font-mono`}
+                />
+              </div>
+            </div>
             <div>
-              <label htmlFor="template-classification" className={FIELD_LABEL}>
-                Template classification
+              <label htmlFor={bodyField.id} className={FIELD_LABEL}>
+                Template wording
               </label>
-              <select
-                id="template-classification"
-                value={classification}
+              <textarea
+                {...bodyField}
+                required
+                minLength={10}
+                rows={3}
+                value={body}
                 disabled={!write.allowed}
-                onChange={(ev) => setClassification(ev.target.value as typeof classification)}
+                onChange={(ev) => setBody(ev.target.value)}
                 className={FIELD}
-              >
-                <option value="promotional">promotional</option>
-                <option value="service">service</option>
-                <option value="transactional">transactional</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="template-dlt-ref" className={FIELD_LABEL}>
-                Registrar template id (optional)
-              </label>
-              <input
-                id="template-dlt-ref"
-                value={dltRef}
-                disabled={!write.allowed}
-                onChange={(ev) => setDltRef(ev.target.value)}
-                className={`${FIELD} font-mono`}
               />
+              {/* The error says the same as the hint, so it stands in its place. */}
+              {templateValid.error("body") ?? (
+                <span className={FIELD_HINT}>The exact wording registered with the registrar.</span>
+              )}
             </div>
-          </div>
-          <div>
-            <label htmlFor={bodyField.id} className={FIELD_LABEL}>
-              Template wording
-            </label>
-            <textarea
-              {...bodyField}
-
-              required
-              minLength={10}
-              rows={3}
-              value={body}
-              disabled={!write.allowed}
-              onChange={(ev) => setBody(ev.target.value)}
-              className={FIELD}
-            />
-            <span className={FIELD_HINT}>The exact wording registered with the registrar.</span>
-            {templateValid.error("body")}
-          </div>
-          <div className="flex justify-end">
-            <ActionButton
-              type="submit"
-              status={registerFeedback.status}
-              successLabel="Registered"
-              disabled={!write.allowed}
-            >
-              Register template
-            </ActionButton>
-          </div>
-        </form>
+            <div className="flex justify-end">
+              <ActionButton
+                type="submit"
+                status={registerFeedback.status}
+                pendingLabel="Registering…"
+                successLabel="Registered"
+                disabled={!write.allowed}
+              >
+                Register template
+              </ActionButton>
+            </div>
+            {register.error && <ProblemNotice error={register.error} />}
+          </form>
+        </div>
       </Section>
 
       <DltRegistrationPanel tenantId={tenantId} write={write} />
-    </div>
+    </PageStack>
   );
 }
