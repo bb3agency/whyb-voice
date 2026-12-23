@@ -11,7 +11,7 @@ import {
 } from "./billingHub";
 import { COST_PER_RESULT, COST_PER_RESULT_ROUTE } from "./fixtures/proof";
 import { PLATFORM_FEE_OFF, prepaidWallet, walletLots } from "./fixtures/sharedReads";
-import { stillLoading } from "./harness";
+import { problem, stillLoading } from "./harness";
 
 /**
  * The round-2 billing hub's new pieces: the wallet header's "You owe", the spend-over-time
@@ -179,6 +179,34 @@ describe("the statement list", () => {
       screen.getByRole("button", { name: "Open the statement for September 2026" }),
     );
     expect(await screen.findByRole("dialog", { name: "Statement for September 2026" })).toBeTruthy();
+  });
+
+  it("keeps the months already shown when the earlier ones do not load", async () => {
+    await renderBillingHub(
+      routes({
+        [HUB_STATEMENTS_ROUTE]: {
+          statements: [
+            {
+              month: "2026-09",
+              closed: true,
+              document_type: "invoice",
+              invoice_number: "WHV-202609-0001",
+              total_inr: "4999.00",
+              credit_added_inr: "5000.00",
+              wallet_spent_inr: "1200.00",
+              calls: 12,
+              minutes_used: "40.00",
+            },
+          ],
+          next_before: "2026-09",
+        },
+        [`${HUB_STATEMENTS_ROUTE}&before=2026-09`]: problem(503, { title: "Down", retryable: false }),
+      }),
+      "Statements",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Show earlier months" }));
+    expect(await screen.findByText("The earlier months did not load.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open the statement for September 2026" })).toBeTruthy();
   });
 });
 
