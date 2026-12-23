@@ -5,7 +5,7 @@ import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 import type { Delivery, Endpoint } from "@/lib/api/integrations";
 import { familiesFor } from "@/lib/live/topics";
 
-import { renderClientPage } from "./harness";
+import { renderClientPage, type ApiCall } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 
 /**
@@ -114,6 +114,55 @@ describe("a delivery waiting for its next attempt", () => {
       ]),
     );
     expect(await screen.findByText(/next try/)).toBeTruthy();
+  });
+});
+
+describe("a filtered log", () => {
+  it("says the filters match nothing, not that nothing was sent, and clears them in one press", async () => {
+    await renderClientPage(
+      page,
+      routes(OWNER, [delivery()], { "/v1/integrations/deliveries?status=delivered": [] }),
+    );
+    await screen.findByText("Did not arrive", { ignore: "option" });
+    fireEvent.change(screen.getByLabelText("Result"), { target: { value: "delivered" } });
+    expect(await screen.findByText("No delivery matches these filters.")).toBeTruthy();
+    expect(screen.queryByText("Nothing sent yet.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Did not arrive", { ignore: "option" })).toBeTruthy();
+  });
+});
+
+describe("a new key", () => {
+  it("says it is saved on its own box, with Test focused as the next thing to press", async () => {
+    const key = {
+      id: "k1",
+      kind: "aisensy",
+      label: "Front desk",
+      last_four: "3456",
+      fingerprint: "f00d",
+      non_secret: null,
+      version: 1,
+      created_at: "2026-10-26T10:00:00Z",
+    };
+    let saved = false;
+    await renderClientPage(
+      page,
+      routes(OWNER, [], {
+        "/v1/integrations/credentials": (call: ApiCall) => {
+          if (call.method === "POST") {
+            saved = true;
+            return key;
+          }
+          return saved ? [key] : [];
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add a key" }));
+    fireEvent.change(screen.getByLabelText("Name it"), { target: { value: "Front desk" } });
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "abc123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved. Press Test to check that it works.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Test Front desk" })));
   });
 });
 

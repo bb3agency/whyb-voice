@@ -156,6 +156,16 @@ export function ConnectedAccounts({
   useEffect(() => {
     if (replaced) document.getElementById(replaceId(replaced))?.focus();
   }, [replaced]);
+  // The key just added: its form is gone, so its box says so and what to do next.
+  const [added, setAdded] = useState<string | null>(null);
+  // Its box comes with the next read of the list; the focus goes there once, not with every later read.
+  const focusDue = useRef(false);
+  useEffect(() => {
+    const button = focusDue.current && added ? document.getElementById(testId(added)) : null;
+    if (!button) return;
+    focusDue.current = false;
+    button.focus();
+  }, [added, creds.data]);
   const [addKind, setAddKind] = useState<KeyKind>("aisensy");
   const keysRef = useRef<HTMLDivElement>(null);
 
@@ -191,6 +201,7 @@ export function ConnectedAccounts({
       ) : (
         <ActionButton
           variant="secondary-sm"
+          id={testId(c.id)}
           status={probe.variables === c.id ? probeFeedback.status : "idle"}
           disabled={!canWrite || (probe.isPending && probe.variables !== c.id)}
           onClick={() => probe.mutate(c.id, { onSuccess: (result) => setTested({ id: c.id, result }) })}
@@ -282,7 +293,16 @@ export function ConnectedAccounts({
         {adding ? (
           <Panel className={keys.length > 0 ? "mb-4" : ""}>
             <div className="max-w-xl">
-              <AddKey key={addKind} session={session} initialKind={addKind} onDone={() => setAdding(false)} />
+              <AddKey
+                key={addKind}
+                session={session}
+                initialKind={addKind}
+                onDone={(id) => {
+                  setAdding(false);
+                  setAdded(id ?? null);
+                  focusDue.current = id !== undefined;
+                }}
+              />
             </div>
           </Panel>
         ) : null}
@@ -324,6 +344,11 @@ export function ConnectedAccounts({
                           if (done) setReplaced(c.id);
                         }}
                       />
+                    ) : null}
+                    {added === c.id && tested?.id !== c.id && replacing !== c.id ? (
+                      <p role="status" className="text-meta text-ink-muted">
+                        Saved. Press Test to check that it works.
+                      </p>
                     ) : null}
                     {replaced === c.id && replacing !== c.id ? (
                       <p role="status" className="text-meta text-ink-muted">
@@ -548,6 +573,8 @@ export function ConnectedAccounts({
   );
 }
 
+const testId = (credentialId: string) => `test-account-${credentialId}`;
+
 const replaceId = (credentialId: string) => `replace-key-${credentialId}`;
 
 /** A new key in the old one's place, so nothing that uses it has to be set up again. */
@@ -676,7 +703,8 @@ function AddKey({
 }: {
   session: Session;
   initialKind?: KeyKind;
-  onDone: () => void;
+  /** With the new key's id once it is in; without one on Cancel. */
+  onDone: (id?: string) => void;
 }) {
   const create = useCreateCredential(session);
   const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
@@ -699,7 +727,7 @@ function AddKey({
             secret,
             non_secret: kind === "razorpay" ? { key_id: keyId.trim() } : null,
           },
-          { onSuccess: onDone },
+          { onSuccess: (made) => onDone(made.id) },
         );
       })}
     >
@@ -743,7 +771,7 @@ function AddKey({
         <ActionButton type="submit" variant="primary-sm" status={createFeedback.status} successLabel="Saved">
           Save
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onDone()}>
           Cancel
         </button>
       </div>

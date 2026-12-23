@@ -166,6 +166,17 @@ describe("connecting LeadSquared", () => {
     expect(sent.fields).toEqual({ mx_Crop: "fields.crop" });
   });
 
+  it("sends nothing while an extra field has only one side filled in, and says so", async () => {
+    const { calls } = await render({ [LSQ_PATH]: CREATED });
+    const dialog = await openLeadSquared();
+    fill(dialog, "mx_Call_Outcome");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send another detail from each call" }));
+    fireEvent.change(within(dialog).getByLabelText("Extra field 1"), { target: { value: "mx_Budget" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Connect LeadSquared" }));
+    expect(within(dialog).getByText("Fill in both sides of each extra field, or remove it.")).toBeTruthy();
+    expect(calls.some((c) => c.path === LSQ_PATH)).toBe(false);
+  });
+
   it("keeps the form and shows the server's words when the host is refused", async () => {
     await render({
       [LSQ_PATH]: problem(422, {

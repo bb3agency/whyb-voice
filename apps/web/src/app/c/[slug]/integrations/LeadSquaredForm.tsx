@@ -92,6 +92,8 @@ export function LeadSquaredForm({
   );
   const mapped = field ? { [field]: "outcome", ...chosen } : chosen;
   const sendsCalls = Object.keys(mapped).length > 0;
+  // One side filled in would be left out of what is sent, with nothing said.
+  const half = extras.some((extra) => Boolean(extra.attribute.trim()) !== Boolean(extra.detail));
   const setExtra = (index: number, change: Partial<ExtraField>) =>
     setExtras((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   return (
@@ -139,8 +141,11 @@ export function LeadSquaredForm({
         <span className={FIELD_HINT}>It starts with “api” and ends in “leadsquared.com”.</span>
       </div>
       <div>
-        <span className={FIELD_LABEL}>Access key</span>
+        <label htmlFor={`${formId}-accessKey`} className={FIELD_LABEL}>
+          Access key
+        </label>
         <PasswordInput
+          id={`${formId}-accessKey`}
           inputRef={accessTrack.ref}
           onInput={accessTrack.onInput}
           required
@@ -153,8 +158,11 @@ export function LeadSquaredForm({
         {valid.error("accessKey")}
       </div>
       <div>
-        <span className={FIELD_LABEL}>Secret key</span>
+        <label htmlFor={`${formId}-secretKey`} className={FIELD_LABEL}>
+          Secret key
+        </label>
         <PasswordInput
+          id={`${formId}-secretKey`}
           inputRef={secretTrack.ref}
           onInput={secretTrack.onInput}
           required
@@ -249,6 +257,7 @@ export function LeadSquaredForm({
           form={formId}
           status={feedback.status}
           disabled={!write.allowed}
+          waitingFor={half ? "Fill in both sides of each extra field, or remove it." : null}
           pendingLabel="Checking your keys…"
           successLabel="Connected"
         >

@@ -32,6 +32,7 @@ import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
+import { CopyButton } from "@/components/interior/copy-button";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   DISCLOSURE_LIST,
@@ -189,8 +190,11 @@ export function WhatsAppSection({
           >
             <span className="block">
               Your number&rsquo;s two-step PIN is{" "}
-              <strong className="font-mono text-ink tabular-nums tracking-[0.2em]">{pin}</strong>. Keep it
-              safe. We can&rsquo;t show it again.
+              <strong className="font-mono text-ink tabular-nums tracking-[0.2em]">{pin}</strong>{" "}
+              <CopyButton value={pin} label="Copy the PIN" />
+            </span>
+            <span className="block">
+              Keep it safe. We can&rsquo;t show it again.
             </span>
           </NoticeBox>
           </div>
@@ -806,7 +810,7 @@ function ConnectedAccount({
           </span>
         </div>
         {reachable && (quality || limit) && (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
             {quality && <StatusPill tone={quality.tone}>{quality.text}</StatusPill>}
             {limit && <span className="text-meta text-ink-muted">{limit}</span>}
             <Why inline>
@@ -887,7 +891,10 @@ function ConnectedAccount({
           successLabel="Disconnected"
           status={disconnectFeedback.status}
           error={disconnect.error}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => {
+            disconnect.reset();
+            setConfirming(false);
+          }}
           onConfirm={() => disconnect.mutate(account.id, { onSuccess: () => setConfirming(false) })}
         >
           <p>{reachable ? "Nothing more is sent from this number." : "Nothing is being sent from this number now."}</p>

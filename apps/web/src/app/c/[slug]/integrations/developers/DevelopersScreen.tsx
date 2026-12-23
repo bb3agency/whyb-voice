@@ -238,6 +238,7 @@ export function DevelopersScreen() {
                         pendingLabel="Renewing…"
                         disabled={!write.allowed}
                         onClick={() => renew.mutate(key.id)}
+                        aria-label={`Renew ${key.name}`}
                       >
                         Renew
                       </ActionButton>
@@ -246,6 +247,7 @@ export function DevelopersScreen() {
                         className={SECONDARY_BUTTON_SM}
                         disabled={!write.allowed}
                         onClick={() => setStopping(key)}
+                        aria-label={`Revoke ${key.name}`}
                       >
                         Revoke
                       </button>
@@ -287,7 +289,9 @@ export function DevelopersScreen() {
               onRetry={() => void activity.refetch()}
             />
           ) : activity.data.requests.length === 0 ? (
-            <p className="text-body text-ink-muted">Nothing yet.</p>
+            <p className="text-body text-ink-muted">
+              {failedOnly ? "No refused requests." : keyFilter ? "Nothing with this key yet." : "Nothing yet."}
+            </p>
           ) : (
           <ul className="divide-y divide-line">
             {activity.data.requests.map((row) => (

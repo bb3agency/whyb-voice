@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
@@ -456,6 +456,22 @@ export function DeliveryLog({
             </button>
           ) : null}
         </>
+      ) : controls.filtered ? (
+        // Said of the filters, or a client reads that nothing was ever sent.
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="text-body text-ink-muted">No delivery matches these filters.</p>
+          <button
+            type="button"
+            className={TEXT_ACTION}
+            onClick={() => {
+              controls.setEndpointId(ANY);
+              controls.setStatus(ANY);
+              controls.setEvent(ANY);
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
       ) : (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
