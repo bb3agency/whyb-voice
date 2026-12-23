@@ -41,7 +41,7 @@ function Connection({ endpoint }: { endpoint: Endpoint }) {
     endpoint.kind === LEADSQUARED_KIND
       ? "Its keys are saved"
       : endpoint.kind !== SHEET_KIND
-        ? "Signed, so your system knows it is us"
+        ? "Signed, so you know it is us"
         : endpoint.secret_fingerprint
           ? "Google is connected"
           : "Nothing is sent. Add it again, then stop this one.";
@@ -187,7 +187,7 @@ export function EndpointList({
           // These open a dialog; while a stop or a new secret is being sent, the dialog's own
           // button spins and these hold (native `disabled`, the held-secondary case).
           <div
-            className={`flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end ${unlinked(endpoint) ? "" : "xl:flex-nowrap"}`}
+            className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:justify-end sm:gap-x-4 ${unlinked(endpoint) ? "" : "xl:flex-nowrap"}`}
           >
             {onAddSheet && unlinked(endpoint) && (
               <ActionButton variant="secondary-sm" disabled={busy} onClick={onAddSheet} aria-label={`Add ${endpoint.name ?? "the sheet"} again`}>

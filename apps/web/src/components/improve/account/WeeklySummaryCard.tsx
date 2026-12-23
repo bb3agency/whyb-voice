@@ -33,7 +33,10 @@ export function WeeklySummaryCard() {
       info="Written from your call counts only, never from what anyone said on a call."
     >
       {latest.isLoading ? (
-        <Skeleton rows={2} label="Reading your weekly summary" />
+        // About as tall as a summary, so the cards under it stay where they are.
+        <div className="min-h-32 max-sm:min-h-52">
+          <Skeleton rows={3} label="Reading your weekly summary" />
+        </div>
       ) : !latest.data ? (
         <ProblemNotice what="Your weekly summary did not load." error={latest.error} onRetry={() => void latest.refetch()} />
       ) : latest.data.length === 0 ? (

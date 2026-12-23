@@ -641,9 +641,14 @@ function PaymentMessage({
   const values = splitList(draft.msg_body_values ?? "");
 
   if (listed && templates.isPending) return <Skeleton rows={2} label="Loading your messages…" />;
+  if (listed && !templates.data) {
+    return (
+      <ProblemNotice what="Your messages did not load." error={templates.error} onRetry={() => void templates.refetch()} />
+    );
+  }
   if (!listed || !templates.data) {
     const aisensy = draft.msg_provider === "aisensy";
-    const byKey = draft.msg_provider === "meta_cloud" && !connected;
+    const byKey = draft.msg_provider === "meta_cloud";
     return (
       <>
         <div className={BOXES}>

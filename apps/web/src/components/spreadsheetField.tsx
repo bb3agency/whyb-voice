@@ -16,7 +16,7 @@ import { AccountRow } from "@/app/c/[slug]/agents/actions/AccountRow";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { SettingRows } from "@/components/console/settingRow";
-import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import type { FormValidation } from "@/components/formValidation";
 import { SheetChooser } from "@/components/sheetChooser";
 import { FIELD, FIELD_HINT, FIELD_LABEL, Skeleton } from "@/components/ui";
@@ -215,19 +215,21 @@ function TabField({
 
 /** The file by name, opening in Google Sheets. */
 export function SheetLink({ id, name }: { id: string; name: string }) {
+  const words = name || "Google Sheet";
+  // The last word and the sign wrap together; one too long for a phone's line may break.
+  const cut = words.lastIndexOf(" ") + 1;
   return (
     <a
-      // Words in a line of text and not a button's label: a name wraps as text does, and its sign
-      // follows the last word.
+      // Words in a line of text and not a button's label, so a name wraps as text does.
       className="rounded-sm font-emphasis text-brand-strong outline-none [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright touch:-my-2.5 touch:inline-block touch:py-2.5"
       href={sheetUrl(id)}
       target="_blank"
       rel="noreferrer"
     >
-      {name || "Google Sheet"}
-      <span aria-hidden className="whitespace-nowrap">
-        {"\u2060\u00a0"}
-        <ExternalLink className="inline h-3.5 w-3.5 align-[-0.125em]" />
+      {words.slice(0, cut)}
+      <span className={words.length - cut <= 18 ? "whitespace-nowrap" : ""}>
+        {words.slice(cut)}
+        <ExternalLink aria-hidden className="ml-1 inline h-3.5 w-3.5 align-[-0.125em]" />
       </span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>

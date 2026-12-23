@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { ROW_LINK, useCallAgain } from "@/components/calls/callAgain";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
-import { ProblemNotice, formatCount, formatCountOf, formatIST, formatPhone } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCount, formatCountOf, formatIST, formatPhone } from "@/components/ui";
 import { useCutShort, type CutShortPerson } from "@/lib/api/cutShort";
 import { useClientRealm } from "@/lib/api/session";
+import { unanswered, useHold } from "@/lib/useHold";
 
 import { FoldSection } from "./FoldSection";
 
@@ -46,6 +48,32 @@ export function CutShortPeople({ slug, campaignId }: { slug: string; campaignId:
         </p>
       )}
     </FoldSection>
+  );
+}
+
+/**
+ * Those people, then the rest of the page. The rest waits for them: drawn first, it was pushed most
+ * of a screen down when they arrived. Hidden rather than held back, so its own reads start at once.
+ */
+export function AfterCutShort({
+  slug,
+  campaignId,
+  children,
+}: {
+  slug: string;
+  campaignId: string;
+  children: ReactNode;
+}) {
+  const { session } = useClientRealm();
+  const held = useHold(unanswered(useCutShort(session, campaignId)));
+  return (
+    <>
+      {held ? <Skeleton rows={4} label="Loading how it stands" /> : null}
+      <CutShortPeople slug={slug} campaignId={campaignId} />
+      <div hidden={held} className="space-y-8">
+        {children}
+      </div>
+    </>
   );
 }
 

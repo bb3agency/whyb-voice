@@ -135,7 +135,7 @@ export function Templates({
             : "WHYB Voice's standard messages are on their way to Meta."}
         </p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line border-t border-line">
           {grouped(templates.data.filter((t) => t.account_id === account.id)).map((group) => (
             <MessageRow
               key={group.key}
@@ -180,7 +180,7 @@ function MessageRow({
   // Opened on the language that needs the owner, when one does.
   const startWith = group.templates.find((t) => NEEDS_OWNER.has(t.status)) ?? first;
   return (
-    <li className="py-3">
+    <li className="py-3 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <div className="min-w-0 grow basis-60">
           <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{titleOf(first)}</p>

@@ -171,7 +171,7 @@ describe("who may change the team", () => {
   });
 
   it("never offers a control on your own row, and explains that too", async () => {
-    const { container } = await renderTeam();
+    await renderTeam();
 
     await screen.findByText("Anita");
     expect(screen.queryByRole("button", { name: /Remove Anita/ })).toBeNull();

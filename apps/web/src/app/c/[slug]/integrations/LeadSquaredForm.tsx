@@ -136,7 +136,7 @@ export function LeadSquaredForm({
           />
         </label>
         {valid.error("host")}
-        <span className={FIELD_HINT}>LeadSquared calls it the API host.</span>
+        <span className={FIELD_HINT}>It starts with “api” and ends in “leadsquared.com”.</span>
       </div>
       <div>
         <span className={FIELD_LABEL}>Access key</span>

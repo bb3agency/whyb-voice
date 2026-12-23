@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
@@ -35,6 +35,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { asText } from "@/lib/copilot/types";
+import { unanswered, useHold } from "@/lib/useHold";
 
 import { AddCreditDrawer } from "./AddCredit";
 import { AutoRechargePanel } from "./AutoRechargePanel";
@@ -98,12 +99,6 @@ import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } fro
  *
  * NO `<h1>`: the app shell renders the page title from the nav list it also renders.
  */
-/** How long the views wait for what stands above them, at most. */
-const VIEWS_WAIT_MS = 4_000;
-
-/** No answer yet, and one may still come: a read the browser holds back while offline is not one. */
-const unanswered = (read: { isPending: boolean; fetchStatus: string }) => read.isPending && read.fetchStatus !== "paused";
-
 export function BillingScreen({ slug }: { slug: string }) {
   const { session } = useClientRealm();
   const me = useMe(session);
@@ -174,18 +169,10 @@ export function BillingScreen({ slug }: { slug: string }) {
   const billingRefused = me.data !== undefined && !me.data.permissions.includes("billing:read");
   /* What stands above the views is known before the views are drawn, or a payment that did not
      finish pushes them down under the reader's finger. */
-  const waiting =
+  const arriving = useHold(
     unanswered(wallet) ||
-    (prepaid && (unanswered(attempts) || unanswered(refunds) || (!billingRefused && unanswered(fee))));
-  // Once only: asking again for a read that failed must not take the views away. And a read that
-  // never answers holds them no longer than this.
-  const [arrived, setArrived] = useState(false);
-  if (!waiting && !arrived) setArrived(true);
-  useEffect(() => {
-    const enough = window.setTimeout(() => setArrived(true), VIEWS_WAIT_MS);
-    return () => window.clearTimeout(enough);
-  }, []);
-  const arriving = !arrived;
+      (prepaid && (unanswered(attempts) || unanswered(refunds) || (!billingRefused && unanswered(fee)))),
+  );
   const [addingCredit, setAddingCredit] = useState(initial.addCredit);
   const [followedTab, setFollowedTab] = useState(tabParam);
   if (tabParam !== followedTab) {
@@ -527,7 +514,10 @@ export function BillingScreen({ slug }: { slug: string }) {
             {/* Its own read, so a failed month's figures never hide the control that caps them. */}
             {billingRefused ? null : (
               <InOrder place={8}>
-                <SpendLimit session={session} />
+                {/* Alone under the balance it was pushed away by all that arrives between them. */}
+                <div hidden={arriving}>
+                  <SpendLimit session={session} />
+                </div>
               </InOrder>
             )}
           </>

@@ -117,7 +117,7 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
               <Metric label="Corrections" value={formatINR(data.adjustments_inr)} />
             )}
           </MetricRow>
-          <DailyBars days={data.days} />
+          {data.days.length > 0 ? <DailyBars days={data.days} /> : null}
           {data.by_agent.length > 0 && (
             <DataTable
               label={`Calls charged by agent, last ${days} days`}

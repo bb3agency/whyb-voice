@@ -53,7 +53,7 @@ import {
   peopleSectionId,
   type CampaignTab,
 } from "./campaignSections";
-import { CutShortPeople } from "./CutShortPeople";
+import { AfterCutShort } from "./CutShortPeople";
 import { FoldGroup, FoldSection } from "./FoldSection";
 import { JobAlerts } from "./JobAlerts";
 import { JobIntegrations } from "./JobIntegrations";
@@ -452,7 +452,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     ),
     progress: () => (
       <FoldGroup className="space-y-8">
-        <CutShortPeople slug={slug} campaignId={campaignId} />
+        <AfterCutShort slug={slug} campaignId={campaignId}>
         <FoldSection title="Where it stands" tone="progress">
           <CampaignRun progress={data} campaignId={campaignId} />
         </FoldSection>
@@ -478,6 +478,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
         <FoldSection title="How it calls" tone="details">
           <CampaignSettings slug={slug} campaignId={campaignId} progress={data} />
         </FoldSection>
+        </AfterCutShort>
       </FoldGroup>
     ),
     // The calls and their recordings; who was called, person by person, is on People.
