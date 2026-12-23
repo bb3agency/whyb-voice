@@ -265,4 +265,20 @@ describe("a call-back row", () => {
       `/c/acme/calls/${linked.last_call_id}`,
     );
   });
+
+  it("offers to ring them now where the call-back is late or never got through, and not once they were called", async () => {
+    const lead_id = "0192f0aa-4444-7000-8000-000000000001";
+    const missed: ScheduledCallback = { ...waiting(1), status: "missed", lead_id, settled_at: "2026-09-29T10:31:00Z" };
+    const called: ScheduledCallback = { ...waiting(2), status: "completed", lead_id, settled_at: "2026-09-29T10:31:00Z" };
+    await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: [missed, called] });
+    const [first, second] = await screen.findAllByRole("button", { name: /More actions for the call-back to/ });
+    fireEvent.click(first);
+    expect((await screen.findByRole("menuitem", { name: "Call now" })).getAttribute("href")).toContain(
+      `/c/acme/make-a-call?lead=${lead_id}`,
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.click(second);
+    await screen.findByRole("menuitem", { name: "Open lead" });
+    expect(screen.queryByRole("menuitem", { name: "Call now" })).toBeNull();
+  });
 });

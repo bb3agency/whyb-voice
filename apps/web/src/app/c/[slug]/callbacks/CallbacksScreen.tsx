@@ -40,6 +40,7 @@ import {
   type ScheduledCallback,
 } from "@/lib/api/callbacks";
 import { useAgents } from "@/lib/api/agents";
+import { makeCallHref } from "@/lib/api/oneCall";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -289,8 +290,16 @@ export function CallbacksScreen() {
     return agent ? <AgentName id={agent.id} name={agent.name} className="sm:min-w-24" /> : null;
   };
 
-  /** Who it is for, and the call it placed (its latest attempt), when there are. */
+  /** Rung by hand: one still waiting, or one that never got through. The rest were called, called off
+      or may not be called. */
+  const callable = (row: ScheduledCallback) =>
+    write.allowed && row.lead_id !== null && ["scheduled", "missed", "failed"].includes(row.status);
+
+  /** Ringing them now, who it is for, and the call it placed (its latest attempt), when there are. */
   const linksOf = (row: ScheduledCallback) => [
+    ...(callable(row)
+      ? [{ id: "call-now", label: "Call now", href: href(makeCallHref(session.orgSlug, { lead: row.lead_id ?? undefined, agent: row.agent_id })) }]
+      : []),
     ...(row.lead_id ? [{ id: "lead", label: "Open lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }] : []),
     ...(row.last_call_id
       ? [{ id: "call", label: "Open call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
@@ -459,7 +468,7 @@ export function CallbacksScreen() {
                 <b className="whitespace-nowrap">
                   {plural(waiting.length, "call-back", "call-backs").replace(" ", `${atLeast} `)}
                 </b>{" "}
-                still to come{overdue > 0 ? <>, {formatCount(overdue)} overdue</> : null}.
+                waiting{overdue > 0 ? <>, {overdue === waiting.length && overdue > 1 ? "all" : formatCount(overdue)} overdue</> : null}.
               </>
             ) : null}
           </>
@@ -496,7 +505,7 @@ export function CallbacksScreen() {
                 {formatCount(openOnly ? waiting.length : rows.length)}
                 {atLeast}
               </span>{" "}
-              {openOnly ? "still to come" : rows.length === 1 ? "call-back" : "call-backs"}
+              {openOnly ? "waiting" : rows.length === 1 ? "call-back" : "call-backs"}
             </p>
           )}
         </div>
@@ -507,7 +516,7 @@ export function CallbacksScreen() {
           <Skeleton rows={5} label="Loading your call-backs" />
         ) : !rows ? null : rows.length ? (
           <DataTable
-            label={openOnly ? "Call-backs still to come" : "Every call-back"}
+            label={openOnly ? "Call-backs waiting" : "Every call-back"}
             rows={rows}
             columns={columns}
             getRowId={(row) => row.id}

@@ -391,12 +391,12 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
 describe("the call filters (D-893) are server filters on the one lens", () => {
   it("sends last call, follow-up and call-back to the server and clears them with the rest", async () => {
     const { calls } = await renderClientPage(<LeadsPage />, routes());
-    const lastCall = await screen.findByLabelText("Last call");
+    const lastCall = await screen.findByLabelText("Last call ended");
     await act(async () => {
       fireEvent.change(lastCall, { target: { value: "missed" } });
     });
     await act(async () => {
-      fireEvent.change(screen.getByLabelText("Handled"), { target: { value: "not_done" } });
+      fireEvent.change(screen.getByLabelText("Marked done"), { target: { value: "not_done" } });
     });
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Call-back"), { target: { value: "false" } });

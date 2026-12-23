@@ -270,7 +270,10 @@ export function useFollowUpActions(
     setDialog((open) => (open?.kind === "mark" && open.target.key === target.key ? null : open));
 
   const mayWrite = useWriteAccess(session, "leads:write", "mark calls and leads");
-  const mayDispatch = useWriteAccess(session, "leads:dispatch", "call a lead or book a call back");
+  // One permission, three acts: each says its own when it is held.
+  const mayDispatch = useWriteAccess(session, "leads:dispatch", "call people");
+  const mayBook = useWriteAccess(session, "leads:dispatch", "book a call-back");
+  const maySend = useWriteAccess(session, "leads:dispatch", "send messages");
 
   // --- call now, call back later: both open Make a call, the one form (founder, 5 Nov 2026) ---
   // By the LEAD, with this screen's agent, as these buttons always dialled; following up a
@@ -413,14 +416,17 @@ export function useFollowUpActions(
         : markLead.variables?.leadId === target.leadId ? leadMark.status : undefined,
       onSelect: () => setDialog({ kind: "mark", target }),
     };
-    const dispatchHint = !target.leadId ? leadless : !mayDispatch.allowed ? (mayDispatch.reason ?? undefined) : undefined;
+    const heldBy = (access: typeof mayDispatch) =>
+      !target.leadId ? leadless : !access.allowed ? (access.reason ?? undefined) : undefined;
+    const laterHint = heldBy(mayBook);
+    const sendHint = heldBy(maySend);
     const laterAction: SwipeAction = {
       id: "later",
       // Two short words: the swipe's button is 76px wide. The menu and header say it in full.
       label: "Call later",
       icon: <Clock className="h-4 w-4" />,
-      disabled: dispatchHint !== undefined,
-      hint: dispatchHint,
+      disabled: laterHint !== undefined,
+      hint: laterHint,
       onSelect: () => {
         if (target.leadId) router.push(callHref(target, true));
       },
@@ -429,8 +435,8 @@ export function useFollowUpActions(
       id: "whatsapp",
       label: "Send WhatsApp",
       icon: <MessageCircle className="h-4 w-4" />,
-      disabled: dispatchHint !== undefined,
-      hint: dispatchHint,
+      disabled: sendHint !== undefined,
+      hint: sendHint,
       onSelect: () => {
         sendMutation.reset();
         setDialog({ kind: "whatsapp", target });

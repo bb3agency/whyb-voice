@@ -203,7 +203,7 @@ describe("the call log", () => {
         "/v1/calls?follow_up=not_done&callback_open=false&limit=100": [],
       }),
     );
-    fireEvent.change(await screen.findByRole("combobox", { name: "Handled" }), {
+    fireEvent.change(await screen.findByRole("combobox", { name: "Marked done" }), {
       target: { value: "not_done" },
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Call-back" }), {
@@ -214,10 +214,10 @@ describe("the call log", () => {
       calls.some((c) => c.path === "/v1/calls?follow_up=not_done&callback_open=false&limit=100"),
     ).toBe(true);
     // The boxes above say it, so no chip repeats it; one press clears them all.
-    expect(screen.queryByRole("button", { name: "Remove the filter: Not handled yet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove the filter: Not marked done" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     await screen.findByText("+91 98765 43210");
-    expect((screen.getByRole("combobox", { name: "Handled" }) as HTMLSelectElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: "Marked done" }) as HTMLSelectElement).value).toBe("");
   });
 
   it("renders a status it has never seen rather than dropping the row", async () => {
@@ -367,6 +367,18 @@ describe("a call row", () => {
     await screen.findAllByText("Marked done");
     expect(screen.queryAllByText("Needs you").filter((el) => el.tagName === "SPAN")).toHaveLength(0);
   });
+
+  it("counts a call somebody marked as needing them among those that need you", async () => {
+    await renderClientPage(
+      page,
+      routes([
+        call({ id: "c1", outcome_tag: "answered", follow_up_state: "needs_you" }),
+        call({ id: "c2", outcome_tag: "needs_you" }),
+        call({ id: "c3", outcome_tag: "needs_you", follow_up_state: "resolved" }),
+      ]),
+    );
+    expect(await screen.findByText(/2 need you/)).toBeTruthy();
+  });
 });
 
 /**
@@ -456,7 +468,7 @@ describe("saved views of the call log (D-893)", () => {
     );
     fireEvent.change(await screen.findByLabelText("Saved view"), { target: { value: "cv1" } });
 
-    expect(await screen.findByText(/Shows needs you, incoming, not handled yet, no test calls\./)).toBeTruthy();
+    expect(await screen.findByText(/Shows needs you, incoming, not marked done, no test calls\./)).toBeTruthy();
     await waitFor(() =>
       expect(calls.some((c) => c.path.startsWith("/v1/calls?") && c.path.includes("follow_up=not_done"))).toBe(
         true,
@@ -665,7 +677,7 @@ describe("calling the unanswered again from one campaign's calls", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Handled" }), { target: { value: "not_done" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Marked done" }), { target: { value: "not_done" } });
     fireEvent.click(await screen.findByRole("button", { name: "Call again" }));
     const dialog = await screen.findByRole("dialog", { name: "Call again" });
     fireEvent.change(within(dialog).getByLabelText(/How did these people agree/), {

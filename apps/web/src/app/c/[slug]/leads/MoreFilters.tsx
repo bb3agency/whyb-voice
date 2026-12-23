@@ -135,7 +135,7 @@ function staleNotice(view: SavedView): string | null {
   return `Skipping removed fields: ${lost.join(", ")}. Update “${view.name}” to drop them.`;
 }
 
-/** "came in the last 7 days, last call missed, not handled yet" — the call half of a view. */
+/** "came in the last 7 days, last call missed, not marked done" — the call half of a view. */
 export function describeLeadView(filters: SavedViewFilters): string | null {
   const parts: string[] = [];
   const created = describeViewDays(filters.created);
@@ -143,7 +143,7 @@ export function describeLeadView(filters: SavedViewFilters): string | null {
   const lastCall = describeViewDays(filters.last_call);
   if (lastCall) parts.push(`last called ${lastCall}`);
   const outcome = OUTCOMES.find((o) => o.value === filters.last_outcome);
-  if (outcome) parts.push(`last call: ${outcome.label.toLowerCase()}`);
+  if (outcome) parts.push(`last call ended: ${outcome.label.toLowerCase()}`);
   const direction = DIRECTIONS.find((d) => d.value === filters.direction);
   if (direction) parts.push(`${direction.label.toLowerCase()} calls`);
   const followUp = FOLLOW_UP.find((f) => f.value === filters.follow_up);
@@ -231,19 +231,19 @@ function CallFilters({
           className="min-w-0"
         />
         <Choice
-          label="Last call"
+          label="Last call ended"
           value={lastOutcome}
           options={OUTCOMES}
           onChange={(next) => onLastOutcome(next)}
         />
         <Choice
-          label="Direction"
+          label="Which way"
           value={direction}
           options={DIRECTIONS}
           onChange={(next) => onDirection(DIRECTIONS.find((d) => d.value === next)?.value)}
         />
         <Choice
-          label="Handled"
+          label="Marked done"
           value={followUp}
           options={FOLLOW_UP}
           onChange={(next) => onFollowUp(FOLLOW_UP.find((f) => f.value === next)?.value)}

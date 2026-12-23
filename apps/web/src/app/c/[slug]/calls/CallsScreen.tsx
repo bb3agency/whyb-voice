@@ -110,7 +110,7 @@ function rangeDays(value: string, today: string): DateRange | null {
   return null;
 }
 
-/** "calls from the last 7 days, missed, incoming, not handled yet" — a view's line. */
+/** "calls from the last 7 days, missed, incoming, not marked done" — a view's line. */
 function describeCallView(
   filters: CallViewFilters,
   names: { agent?: string; campaign?: string; line?: string },
@@ -248,7 +248,7 @@ export function CallsScreen({ slug }: { slug: string }) {
   const [testCalls, setTestCalls] = useState(() =>
     params.get("test_calls") === "false" ? false : (kept.testCalls ?? true),
   );
-  /** Marked handled or not yet (D-893), and whether a call-back is waiting. */
+  /** Marked done or not yet (D-893), and whether a call-back is waiting. */
   const [followUpFilter, setFollowUpFilter] = useState<"done" | "not_done" | undefined>(
     kept.followUp as "done" | "not_done" | undefined,
   );
@@ -454,7 +454,7 @@ export function CallsScreen({ slug }: { slug: string }) {
       },
       {
         id: "calls-follow-up",
-        label: "Handled",
+        label: "Marked done",
         type: "select",
         value: followUpFilter ?? "",
         options: [{ value: "", label: "Any" }, ...FOLLOW_UP.map((f) => ({ value: f.value, label: f.label }))],
@@ -581,7 +581,8 @@ export function CallsScreen({ slug }: { slug: string }) {
   const nothingYet = calls.data !== undefined && rows.length === 0 && !filtered;
   const tests = rows.filter((call) => call.test_call).length;
 
-  const needYou = rows.filter((call) => call.outcome_tag === "needs_you" && !call.follow_up_state).length;
+  // As Needs attention counts them: the server's word until somebody marks the call, then theirs.
+  const needYou = rows.filter((call) => (call.follow_up_state ?? call.outcome_tag) === "needs_you").length;
   const toCallBack = rows.filter((call) => call.callback?.status === "scheduled").length;
 
   // On a phone they are one more way to narrow the list, inside its Filters: on rows of their
@@ -616,7 +617,7 @@ export function CallsScreen({ slug }: { slug: string }) {
   );
 
   const testsBox = (
-    <label className="inline-flex cursor-pointer items-center gap-2 px-1 text-meta text-ink-muted touch:min-h-11">
+    <label className="inline-flex cursor-pointer items-center gap-2 text-meta text-ink-muted touch:min-h-11">
       <input
         type="checkbox"
         checked={testCalls}
@@ -779,13 +780,13 @@ export function CallsScreen({ slug }: { slug: string }) {
                 <p className="text-meta text-ink-muted max-sm:col-span-2">We could not list your lines and campaigns.</p>
               ) : null}
               <label className="block">
-                <span className="sr-only">Handled</span>
+                <span className="sr-only">Marked done</span>
                 <select
                   value={followUpFilter ?? ""}
                   onChange={(e) => setFollowUpFilter(FOLLOW_UP.find((f) => f.value === e.target.value)?.value)}
                   className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                 >
-                  <option value="">Handled?</option>
+                  <option value="">Done or not</option>
                   {FOLLOW_UP.map((f) => (
                     <option key={f.value} value={f.value}>
                       {f.label}
