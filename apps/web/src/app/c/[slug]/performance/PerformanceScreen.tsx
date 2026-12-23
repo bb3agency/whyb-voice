@@ -263,9 +263,10 @@ export function PerformanceScreen() {
       />
       <PageStack>
         <Panel>
-          {/* Two to a line until all of them fit on one, so none stands alone. */}
+          {/* Two to a line until all of them fit on one, so none stands alone; one on the narrowest
+              phone, where half a line cut "Every agent". */}
           <div className="@container">
-            <div className="grid grid-cols-2 items-center gap-3 @5xl:flex @5xl:flex-wrap">
+            <div className="grid grid-cols-1 items-center gap-3 @2xs:grid-cols-2 @5xl:flex @5xl:flex-wrap">
               <DateRangePicker
                 label={COPY.dates}
                 hideLabel
@@ -273,11 +274,11 @@ export function PerformanceScreen() {
                 onChange={(next) => setChosen(next ? clampRange(next) : null)}
                 max={today}
                 min={addDays(today, -(MAX_DAYS * 2))}
-                className="col-span-2 w-full @lg:col-span-1 @5xl:w-72"
+                className="w-full @2xs:col-span-2 @lg:col-span-1 @5xl:w-72"
               />
               <PerformanceFilters session={session} value={narrow} onChange={setNarrow} />
               {/* A finger's 44px of switch hangs over the room around it. */}
-              <div className="@max-lg:order-2 @max-lg:col-span-2 @max-5xl:touch:-my-2.5">
+              <div className="@max-lg:order-2 @2xs:@max-lg:col-span-2 @max-5xl:touch:-my-2.5">
                 <ToggleSwitch label={COPY.testCalls} checked={testCalls} onChange={setTestCalls} />
               </div>
             </div>

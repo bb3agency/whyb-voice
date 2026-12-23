@@ -95,7 +95,7 @@ export function PerformanceFilters({
         </select>
       </label>
       {/* A row of its own on a phone, under the two short ones: beside them its first choice was cut. */}
-      <label className="block min-w-0 max-w-full @max-lg:order-1 @max-lg:col-span-2">
+      <label className="block min-w-0 max-w-full @max-lg:order-1 @2xs:@max-lg:col-span-2">
         <span className="sr-only">{FILTER_COPY.source}</span>
         <select
           value={sourceValue(value)}
