@@ -113,6 +113,27 @@ it("rests focus beside a row that left, and on the page when a page opens", asyn
   await waitFor(() => expect(document.activeElement?.tagName).toBe("UL"));
 });
 
+it("brings a box of several lines into view whole when Tab reaches it, and never under a press", () => {
+  const scroll = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  render(
+    <main id="main-content" tabIndex={-1}>
+      <textarea aria-label="Wording" />
+      <button type="button">Save</button>
+      <MainFocus />
+    </main>,
+  );
+  const box = screen.getByLabelText("Wording");
+  fireEvent.pointerDown(box);
+  act(() => box.focus());
+  expect(scroll).not.toHaveBeenCalled();
+  act(() => screen.getByRole("button", { name: "Save" }).focus());
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+  act(() => box.focus());
+  expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+  delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+});
+
 function Trap() {
   const panel = useRef<HTMLDivElement>(null);
   useFocusTrap(panel, true, () => {}, "container");

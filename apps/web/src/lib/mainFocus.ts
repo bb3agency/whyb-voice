@@ -41,6 +41,8 @@ export function rest(on: HTMLElement): void {
  * - When what had focus leaves (a row that was removed, a button swapped for its answer) or is
  *   greyed, focus rests on the nearest thing around it that is still there, so the next Tab goes
  *   on from the same place. A control that was only greyed gets focus back when it returns.
+ * - A box of several lines reached with Tab is brought into view whole: the browser scrolls only as
+ *   far as its caret, so most of the box stayed under the window's edge.
  */
 export function MainFocus(): null {
   const path = usePathname();
@@ -58,8 +60,17 @@ export function MainFocus(): null {
     let around: HTMLElement[] = [];
     let greyed: { control: HTMLElement; restingOn: HTMLElement } | null = null;
     let frame = 0;
+    let tabbed = false;
 
+    const pressed = (event: Event) => {
+      // Only the keyboard: a box that moves under the mouse puts the caret where nobody pressed.
+      tabbed = event instanceof KeyboardEvent && event.key === "Tab";
+    };
     const remember = (event: FocusEvent) => {
+      if (tabbed && event.target instanceof HTMLTextAreaElement) {
+        event.target.style.scrollMarginBlock ||= "1rem";
+        event.target.scrollIntoView?.({ block: "nearest" });
+      }
       around = chainOf(event.target as Element | null);
       if (greyed && event.target !== greyed.restingOn) greyed = null;
     };
@@ -84,10 +95,14 @@ export function MainFocus(): null {
       frame = requestAnimationFrame(check);
     });
     document.addEventListener("focusin", remember);
+    document.addEventListener("keydown", pressed, true);
+    document.addEventListener("pointerdown", pressed, true);
     watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("focusin", remember);
+      document.removeEventListener("keydown", pressed, true);
+      document.removeEventListener("pointerdown", pressed, true);
       watch.disconnect();
     };
   }, []);
