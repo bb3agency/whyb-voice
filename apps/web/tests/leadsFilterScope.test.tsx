@@ -346,6 +346,18 @@ describe("while the next answer is on its way", () => {
     window.sessionStorage.clear();
   });
 
+  it("keeps the search for Back from a person, and out of the browser's storage", async () => {
+    const first = await renderClientPage(<LeadsPage />, routes());
+    fireEvent.change(await screen.findByLabelText("Search leads"), { target: { value: "+919876543210" } });
+    await waitFor(() => expect(lastSearchLens(first.calls).search).toBe("+919876543210"));
+    expect(JSON.stringify({ ...window.sessionStorage, ...window.localStorage })).not.toContain("9876543210");
+    first.unmount();
+
+    const second = await renderClientPage(<LeadsPage />, routes());
+    expect(((await screen.findByLabelText("Search leads")) as HTMLInputElement).value).toBe("+919876543210");
+    await waitFor(() => expect(lastSearchLens(second.calls).search).toBe("+919876543210"));
+  });
+
   it("keeps the count with the filters it was counted under", async () => {
     let slow = false;
     const { container } = await renderClientPage(

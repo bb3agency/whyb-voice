@@ -200,6 +200,26 @@ describe("the campaign list", () => {
     );
   });
 
+  it("opens as it was left after one of its campaigns was opened", async () => {
+    const table = {
+      "/v1/me": ME,
+      [LIST_PATH]: pageFixture([CAMPAIGN, RUNNING]),
+      "/v1/campaigns/page?limit=25&offset=0&status=draft": pageFixture([CAMPAIGN]),
+      "/v1/campaigns/page?limit=25&offset=0&status=draft&q=diw": pageFixture([CAMPAIGN]),
+    };
+    const first = await renderClientPage(listPage(), table);
+    const search = await screen.findByRole("searchbox", { name: "Search campaigns by name" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Drafts/ }));
+    fireEvent.change(search, { target: { value: "diw" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await vi.waitFor(() => expect(first.calls.some((c) => c.path.endsWith("q=diw"))).toBe(true));
+    first.unmount();
+
+    await renderClientPage(listPage(), table);
+    expect(((await screen.findByRole("searchbox", { name: "Search campaigns by name" })) as HTMLInputElement).value).toBe("diw");
+    expect((await screen.findByRole("radio", { name: /Drafts/ })).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("says nothing matches, not that there are none, when a search hides every campaign", async () => {
     const rendered = await renderClientPage(listPage(), {
       "/v1/me": ME,

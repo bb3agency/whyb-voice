@@ -43,6 +43,7 @@ import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
@@ -202,7 +203,7 @@ const canChange = (row: ScheduledCallback) => row.status === "scheduled";
 export function CallbacksScreen() {
   // `href` keeps the D-22 operator session on the link to the agents screen.
   const { session, href } = useClientRealm();
-  const [view, setView] = useState("all");
+  const [view, setView] = useKeptState<string>(`callbacks:${session.orgSlug}`, "all");
   const openOnly = view === "open";
   const callbacks = useCallbacks(session, openOnly);
   // The list the menu already holds: a row carries only its agent's id.

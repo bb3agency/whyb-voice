@@ -12,6 +12,7 @@ import {
   type SavedViewFilters,
 } from "@/lib/api/leads";
 import { DEFAULT_LEAD_COLUMNS } from "@/lib/leadLabels";
+import { pageMemory } from "@/lib/pageMemory";
 import { readScreenMemory, useRememberScreen } from "@/lib/screenMemory";
 import { fromViewDays, toViewDays } from "@/lib/viewDays";
 
@@ -24,8 +25,8 @@ type Outcome = NonNullable<SavedViewFilters["last_outcome"]>;
 
 /**
  * The lens as `lib/screenMemory` keeps it between visits in one tab. NOT the search box or
- * the question: a search can be a phone number, and those are not kept anywhere they
- * outlive the screen.
+ * the question: a search can be a phone number, which does not go into the browser's storage.
+ * The search is kept in memory instead (`lib/pageMemory`), so Back from a person finds it.
  */
 interface LensMemory {
   status?: string;
@@ -116,8 +117,13 @@ export function useLeadsLens(
   const [kept] = useState(() => rememberedLens(initial));
   // `?status=` comes from a link that opens this table on one stage (a Pip chart, D-934).
   const [status, setStatus] = useState<string | undefined>(initial.status ?? kept.status);
-  const [search, setSearch] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const linked = Boolean(initial.campaignId || initial.status);
+  const searchKey = initial.memoryKey ? `${initial.memoryKey}:search` : null;
+  const [search, setSearch] = useState(() => (searchKey && !linked ? (pageMemory.getItem(searchKey) ?? "") : ""));
+  const [searchTerm, setSearchTerm] = useState(search);
+  useEffect(() => {
+    if (searchKey) pageMemory.setItem(searchKey, searchTerm);
+  }, [searchKey, searchTerm]);
   /**
    * THE QUESTION (D-504). Submitted, never debounced: each submission buys an embedding
    * against the account's AI ceiling, so it fires when the person says so. `ask` is the
