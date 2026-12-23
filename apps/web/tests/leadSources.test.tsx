@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
@@ -112,7 +112,7 @@ const RETRIES_COLUMN = 2;
  *  table, never page-wide, to keep the anchor unambiguous. */
 function retriesCell(sourceLabelText: string): string {
   // Two tables since the round-2 redesign (sources and deliveries): name the log.
-  const row = within(screen.getByRole("table", { name: "Ingest activity" }))
+  const row = within(screen.getByRole("table", { name: "Every delivery we received" }))
     .getByText(sourceLabelText)
     .closest("tr");
   expect(row, `no row for ${sourceLabelText}`).not.toBeNull();
@@ -308,7 +308,7 @@ describe("the delivery log", () => {
       });
 
       await screen.findByText(NO_PHONE_SENTENCE);
-      const log = screen.getByRole("table", { name: "Ingest activity" });
+      const log = screen.getByRole("table", { name: "Every delivery we received" });
       expect(log.querySelectorAll("tbody tr").length).toBe(2);
       expect(container.textContent).toContain("15");
       expect(
@@ -1099,14 +1099,14 @@ describe("provisioning a lead source", () => {
   });
 
   it("says a Meta source with no consent question calls nobody, and opens its fields", async () => {
-    const caller = {
+    const caller: LeadSource["caller"] = {
       agent_id: "a1",
       agent_name: "Asha",
       chosen_by: null,
       called: true,
       follow_up_id: "f1",
       follow_up_name: "Call new leads",
-    } as LeadSource["caller"];
+    };
     await renderPage({ [SOURCES_PATH]: sourceList(leadSource({ caller })) });
     expect(screen.getAllByText("Saved, not called: no consent question").length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole("button", { name: /^Name the consent question/ })[0]!);
@@ -1454,5 +1454,33 @@ describe("a calling plan that did not load", () => {
     expect(words[0]).toBe("9am");
     expect(words.at(-1)).toBe("9pm");
     expect(words).toContain("9:15am");
+  });
+
+  it("opens the hours from the page's top", async () => {
+    await renderPage();
+    const start = await screen.findByLabelText("Start calling at");
+    expect(start.closest("details")?.open).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Calling hours" }));
+    expect(start.closest("details")?.open).toBe(true);
+    expect(document.activeElement).toBe(start);
+  });
+
+  it("opens on the hours when a link asks for them", async () => {
+    window.history.replaceState(null, "", "#calling-hours");
+    await renderPage();
+    const start = await screen.findByLabelText("Start calling at");
+    await waitFor(() => expect(document.activeElement).toBe(start));
+    expect(start.closest("details")?.open).toBe(true);
+  });
+
+  it("takes a holiday with one press on its day, and saves it", async () => {
+    const { calls } = await renderPage({ "PUT /v1/lead-calling": LEAD_CALLING_ROUTES["/v1/lead-calling"] });
+    fireEvent.click(await screen.findByRole("button", { name: /^Holidays \(no calls\)/ }));
+    const days = within(await screen.findByRole("dialog")).getAllByRole("gridcell").filter((day) => day.getAttribute("aria-disabled") !== "true" && !day.hasAttribute("disabled"));
+    fireEvent.click(days.at(-1)!.querySelector("button") ?? days.at(-1)!);
+    expect(await screen.findByRole("list", { name: "Holidays" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/v1/lead-calling")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}").holidays).toHaveLength(1);
   });
 });
