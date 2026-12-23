@@ -1,12 +1,21 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { RegulatedCallerPanel } from "@/app/admin/tenants/[tenantId]/kyc/RegulatedCallerPanel";
 import { BLOCKER_COPY } from "@/app/c/[slug]/campaigns/blockerCopy";
 import { CallingOutNotice, NEEDS_1600_COPY } from "@/app/c/[slug]/CallingOutNotice";
+import MakeCallPage from "@/app/c/[slug]/make-a-call/page";
 import type { Me } from "@/lib/api/client";
 import type { RegulatedCaller } from "@/lib/api/regulatedCaller";
 
+import {
+  FIXTURE_CAMPAIGN_ID as CAMPAIGN_ID,
+  campaignPage,
+  detailRoutes,
+  newCampaignPage,
+  openTab,
+  progressFixture,
+} from "./campaignFixtures";
 import { problem, renderAdminPage, renderClientPage } from "./harness";
 
 /**
@@ -56,6 +65,65 @@ describe("the client's campaign screens", () => {
 
   it("name it in the launch list as ours to answer", () => {
     expect(BLOCKER_COPY.regulated_number_required?.owner).toBe("whyb");
+  });
+});
+
+describe("where such a business would start a call", () => {
+  const BOUND: Me = {
+    ...ME,
+    permissions: ["leads:read", "leads:dispatch", "calls:read"],
+    needs_1600_number: true,
+  };
+  const AGENT = { id: "agent-1", name: "Asha", published: true, status: "live", direction: "outbound" };
+  const REFUSED = {
+    ready: false,
+    dialable: 0,
+    blockers: [
+      { rule: "regulated_number_required", reason: "Only from a number starting 1600." },
+      { rule: "kyc_missing", reason: "Verify the business." },
+    ],
+  };
+
+  it("makes no draft that could never start, and keeps the notice", async () => {
+    const page = await renderClientPage(newCampaignPage(), {
+      "/v1/me": BOUND,
+      "/v1/agents": [AGENT],
+      "/v1/call-lines": { call_lines: 3, in_progress: 0, max_lines: 10, on_trial: false, being_applied: false },
+    });
+    expect(await screen.findByText(NEEDS_1600_COPY.title)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
+    await waitFor(() => expect(page.calls.some((call) => call.path === "/v1/call-lines")).toBe(true));
+    expect(page.calls.filter((call) => call.method === "POST")).toEqual([]);
+  });
+
+  it("says on the campaign why it cannot start, and never asks the owner to fix it", async () => {
+    await renderClientPage(campaignPage(), {
+      ...detailRoutes(),
+      "/v1/me": BOUND,
+      [`/v1/campaigns/${CAMPAIGN_ID}`]: progressFixture({ total: 3 }),
+      [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: REFUSED,
+    });
+    expect(await screen.findByText(NEEDS_1600_COPY.title)).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Start campaign" }))[0]!);
+    const box = await screen.findByRole("dialog");
+    expect(box.textContent).toContain("Your business can only answer calls for now.");
+    expect(box.textContent).toContain("contact us and we will check");
+    // Verifying the business would not let it call out either, so it is not asked for here.
+    expect(box.textContent).not.toMatch(/fix these|outlined in red|verify/i);
+    expect((within(box).getByRole("button", { name: "Start campaign" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole("button", { name: "Close" }));
+    await openTab("Checks");
+    expect(document.body.textContent).not.toContain("It cannot start until each one is answered.");
+  });
+
+  it("says it over Make a call too", async () => {
+    await renderClientPage(<MakeCallPage />, {
+      "/v1/me": BOUND,
+      "/v1/agents": [AGENT],
+      "/v1/calls?placed_by_person=true&limit=10&test_calls=false": [],
+      "/v1/callbacks?limit=200&open_only=true&booked_by_person=true": [],
+    });
+    expect(await screen.findByText(NEEDS_1600_COPY.title)).toBeTruthy();
   });
 });
 

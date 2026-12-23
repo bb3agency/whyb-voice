@@ -11,6 +11,8 @@
  * A refusal from the server (its compliance gate runs again on every start, hard rule 5)
  * shows in the same box.
  *
+ * What only we can clear (`isOurs`) is said on its own, never under "Fix these first".
+ *
  * The button stays pressable while something is in the way, rather than disabled: the box it
  * opens is what lists every blocker and takes the owner to each. The line beside it says
  * what is left before anyone presses.
@@ -25,8 +27,10 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { PRIMARY_BUTTON, formatCount } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import type { useCampaignProgress, useLaunchCheck } from "@/lib/api/campaigns";
+import { lookup } from "@/lib/lookup";
 
-import { blockerNote } from "./blockerCopy";
+import { useAnswersOnly } from "../CallingOutNotice";
+import { ANSWERS_ONLY_RULE, BLOCKER_COPY, blockerNote, isOurs } from "./blockerCopy";
 import { useChecksLeft } from "./LaunchGate";
 import {
   SCRIPT_SECTION,
@@ -47,6 +51,16 @@ export function sectionFor(rule: string, campaignId: string): string {
 
 type Problem = { rule: string; text: string };
 
+/** The gate's own state (still loading, failed, or not ready without a named rule). */
+const GATE = "launch_check";
+
+/** Split into what the owner can fix on this page and what they can only be told. */
+const fixable = (problems: readonly Problem[]) => problems.filter((p) => !isOurs(p.rule) && p.rule !== GATE);
+const told = (problems: readonly Problem[]) => problems.filter((p) => isOurs(p.rule) || p.rule === GATE);
+
+/** On a narrow desktop the line stands over the buttons: beside them it pushed the last one down alone. */
+const BESIDE_START = "sm:max-xl:basis-full sm:max-xl:text-right";
+
 /**
  * The one line beside Start: the checks left (the same count as the Checks tab and the
  * card), else the first other thing in the way, each opening the section that fixes it.
@@ -62,6 +76,9 @@ function LeftLine({
 }) {
   const openSection = useOpenCampaignSection();
   const checksLeft = useChecksLeft(check);
+  // No check answered here would let this business call out, so none is asked for.
+  const never = problems.find((p) => p.rule === ANSWERS_ONLY_RULE);
+  if (never) return <p className={`${BESIDE_START} text-meta text-ink-muted`}>{never.text}</p>;
   // The box Start opens lists every problem, so the line counts the ones that are not checks too.
   const others = Math.max(0, problems.length - (checksLeft ?? 0));
   const left =
@@ -79,7 +96,7 @@ function LeftLine({
   return (
     <button
       type="button"
-      className={`${TEXT_ACTION} text-meta`}
+      className={`${TEXT_ACTION} ${BESIDE_START} text-meta`}
       onClick={() => openSection(left.section)}
     >
       {left.text}
@@ -111,6 +128,7 @@ export function StartCampaign({
   showLeft?: boolean;
 }) {
   const openSection = useOpenCampaignSection();
+  const answersOnly = useAnswersOnly();
   const [asking, setAsking] = useState(false);
   const data = progress.data;
   const resuming = status === "paused";
@@ -124,7 +142,8 @@ export function StartCampaign({
       ? action.error.fields.map((f) => ({ rule: f.rule, text: blockerNote(f.rule, { promotionalOpen: null })?.text ?? f.message }))
       : [];
   useEffect(() => {
-    if (refused.length > 0) openSection(refused.map((p) => sectionFor(p.rule, campaignId)), "problem");
+    const mine = fixable(refused);
+    if (mine.length > 0 && !refused.some((p) => p.rule === ANSWERS_ONLY_RULE)) openSection(mine.map((p) => sectionFor(p.rule, campaignId)), "problem");
     // Once per refusal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action.error]);
@@ -169,13 +188,20 @@ export function StartCampaign({
     if ((data?.total ?? 0) === 0 && !problems.some((p) => p.rule === "no_contacts"))
       problems.push({ rule: "no_contacts", text: "Add the people to call." });
   }
-  const shown = refused.length > 0 ? refused : problems;
+  // A paused campaign has no launch check to name it, and the server refuses its start too.
+  if (answersOnly && !problems.some((p) => p.rule === ANSWERS_ONLY_RULE))
+    problems.push({ rule: ANSWERS_ONLY_RULE, text: BLOCKER_COPY[ANSWERS_ONLY_RULE]?.text ?? "" });
+  const inTheWay = refused.length > 0 ? refused : problems;
+  // Where no outgoing call is allowed at all, nothing else on the list is worth doing first.
+  const never = inTheWay.filter((p) => p.rule === ANSWERS_ONLY_RULE);
+  const shown = never.length > 0 ? never : inTheWay;
+  const toFix = fixable(shown);
   const waiting = data?.contacts.pending ?? 0;
 
   const open = () => {
     action.reset();
     setAsking(true);
-    if (problems.length > 0) openSection(problems.map((p) => sectionFor(p.rule, campaignId)), "problem");
+    if (toFix.length > 0) openSection(toFix.map((p) => sectionFor(p.rule, campaignId)), "problem");
   };
 
   // What is left, in words beside the button, so no tab has to be opened to learn why it
@@ -207,14 +233,27 @@ export function StartCampaign({
         >
           {shown.length > 0 ? (
             <>
-              <span className="block">Fix these first. The sections are outlined in red on the page.</span>
-              <span className="mt-2 block">
-                {shown.map((p) => (
-                  <span key={p.rule + p.text} className="block text-danger">
-                    • {p.text}
+              {toFix.length > 0 && (
+                <>
+                  <span className="block">Fix these first. The sections are outlined in red on the page.</span>
+                  <span className="mt-2 block">
+                    {toFix.map((p) => (
+                      <span key={p.rule + p.text} className="block text-danger">
+                        • {p.text}
+                      </span>
+                    ))}
                   </span>
-                ))}
-              </span>
+                </>
+              )}
+              {told(shown).map((p) => {
+                const why = lookup(BLOCKER_COPY, p.rule)?.why;
+                return (
+                  <span key={p.rule + p.text} className="mt-2 block first:mt-0">
+                    <span className="block text-ink">{p.text}</span>
+                    {why && <span className="block text-ink-muted">{why}</span>}
+                  </span>
+                );
+              })}
             </>
           ) : (
             <>

@@ -25,7 +25,7 @@ import { useCampaignLimits, useCreateCampaign } from "@/lib/api/campaigns";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
-import { CallingOutNotice } from "../CallingOutNotice";
+import { CallingOutNotice, useAnswersOnly } from "../CallingOutNotice";
 import { NoAgentYet } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap, nameFromGoal } from "./campaignForm";
 
@@ -51,7 +51,10 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
   const wanted = useSearchParams().get(AGENT_PARAM);
   const assignable = (agents.data ?? []).filter(isAssignable);
   const agent = assignable.find((one) => one.id === wanted) ?? assignable[0];
-  const canStart = Boolean(agent) && write.allowed && !callLines.isLoading;
+  // A business that can only answer calls gets no draft: it could never start (D-1181). Nor is
+  // one made before the server has said whether it is such a business.
+  const answersOnly = useAnswersOnly();
+  const canStart = Boolean(agent) && write.allowed && !callLines.isLoading && answersOnly === false;
 
   const start = () => {
     if (!agent || started.current) return;
@@ -90,7 +93,7 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
       <PageHeader back={{ href: href(`/c/${slug}/campaigns`), label: "All campaigns" }} title="New campaign" />
       <CallingOutNotice />
       <RestrictionNote reason={write.reason} />
-      {agents.error ? (
+      {answersOnly ? null : agents.error ? (
         <ProblemNotice error={agents.error} onRetry={() => agents.refetch()} />
       ) : agents.data && !agent ? (
         <NoAgentYet />

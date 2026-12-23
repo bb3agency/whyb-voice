@@ -16,7 +16,6 @@ import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
 import {
   FIELD,
   FIELD_LABEL,
-  MonoValue,
   NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON,
@@ -42,6 +41,7 @@ import {
 } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 
+import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { fixDestination } from "../campaigns/blockerCopy";
 import { AskedRows, CallStatusCard, personWords, useArrival, type Asked, type Person } from "./CallStatusCard";
 import { RecentOneCalls, useBookedPanel } from "./RecentOneCalls";
@@ -215,6 +215,7 @@ export function MakeCallScreen({
   return (
     <PageStack>
       <PageTop summary="Have an agent call one person, now or at a time you pick." />
+      <AnswersOnlyNotice />
       {/* On a phone: the form, what is booked, the history. */}
       <PageColumns
         mixed
@@ -477,7 +478,7 @@ function Who({
         <p className="text-meta text-ink-muted">{fromCall ? (later ? "Call-back to" : "Calling back") : later ? "Call to" : "Calling"}</p>
         <p className="break-words text-body font-semibold text-ink">{who.name?.trim() || formatPhone(who.phone)}</p>
         {who.name?.trim() && who.phone ? (
-          <MonoValue className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</MonoValue>
+          <p className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</p>
         ) : null}
       </div>
       <button type="button" onClick={onChange} className={`${SECONDARY_BUTTON_SM} shrink-0`}>

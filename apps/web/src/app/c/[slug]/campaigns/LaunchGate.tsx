@@ -25,7 +25,9 @@ import { complianceCardId } from "./campaignSections";
 import { LaunchConfirm } from "./LaunchConfirm";
 import { CONSENT_SOURCES } from "./choices";
 import { Why } from "@/components/why";
+import { ContactUs } from "../CallingOutNotice";
 import {
+  ANSWERS_ONLY_RULE,
   blockerNote,
   OWNER_BADGE,
   PROVENANCE_RULES,
@@ -149,6 +151,8 @@ export function LaunchGate({
           label={`Ask ${ASSISTANT_NAME} to rewrite it`}
           prompt={rewritePrompt(progress.data?.agent_name ?? "this campaign's agent")}
         />
+      ) : blocker.rule === ANSWERS_ONLY_RULE ? (
+        <ContactUs />
       ) : undefined;
     const link = blockerDestination(blocker.rule, at, campaignId, progress.data?.agent_id);
     const detail =
@@ -188,7 +192,10 @@ export function LaunchGate({
         <div>
         <div className="min-w-0">
         <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
-        <p className="text-meta text-ink-muted">It cannot start until each one is answered.</p>
+        {/* No answer below lets a business call out that may only answer calls. */}
+        {!blockers.some((b) => b.rule === ANSWERS_ONLY_RULE) && (
+          <p className="text-meta text-ink-muted">It cannot start until each one is answered.</p>
+        )}
         <DeclarationDue declaration={declaration.data} href={`${at("/verify-business")}#calling-numbers`} />
         <div className="mt-3">
           {check.isLoading ? (

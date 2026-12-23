@@ -30,6 +30,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 
+import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { DraftPeople } from "./DraftPeople";
 import { ArmingForms } from "./ArmingForms";
 import { AgentSection, ImproveTab, TestCallSection } from "./CampaignBoosters";
@@ -566,6 +567,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             }
           />
           <RestrictionNote reason={write.reason} />
+          {data.archived_at == null && <AnswersOnlyNotice />}
 
           {data.archived_at != null && (
             // F-10: why this campaign calls nobody, and who put it away.

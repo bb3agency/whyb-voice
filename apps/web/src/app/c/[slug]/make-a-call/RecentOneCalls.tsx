@@ -9,7 +9,7 @@ import { LIVE_STATUS, LiveDot } from "@/components/console/liveCalls";
 import { Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { MonoValue, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
 import { callTitle } from "@/lib/callReview";
 import { useBookedOneCalls, useRecentOneCalls } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
@@ -36,7 +36,7 @@ export function useBookedPanel(): ReactNode {
             .map((row) => (
             <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0">
-                <MonoValue className="block text-body tabular-nums text-ink">{formatPhone(row.phone_e164)}</MonoValue>
+                <p className="text-body tabular-nums text-ink">{formatPhone(row.phone_e164)}</p>
                 {row.note ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{row.note}</p> : null}
               </div>
               <p className="shrink-0 text-right text-meta tabular-nums text-ink-muted">

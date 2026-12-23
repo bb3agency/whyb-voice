@@ -60,6 +60,14 @@ export function blockerNote(
   return lookup(BLOCKER_COPY, rule);
 }
 
+/** The rule that keeps a finance business from calling out at all (D-1181). */
+export const ANSWERS_ONLY_RULE = "regulated_number_required";
+
+/** A rule the owner cannot clear, so nothing may ask them to fix it. */
+export function isOurs(rule: string): boolean {
+  return lookup(BLOCKER_COPY, rule)?.owner === "whyb";
+}
+
 export const BLOCKER_COPY: Record<string, BlockerNote> = {
   status: { text: "This campaign has already started." },
   agent_not_live: { text: "Put your agent live first.", owner: "client" },
@@ -350,7 +358,7 @@ export const OUTAGE_WAIT = {
  * automatic pause names itself; a person's pause is the plain word.
  */
 export const PAUSE_COPY: Record<PauseReason, { title: string; text: string }> = {
-  person: { title: "Paused", text: "Resume to carry on where it stopped." },
+  person: { title: "Paused", text: "Start to carry on where it stopped." },
   maintenance: {
     title: "Paused for maintenance",
     text: "Planned work. It resumes by itself.",
