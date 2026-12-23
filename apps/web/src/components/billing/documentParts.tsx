@@ -115,14 +115,14 @@ export function TotalsBlock({
   return (
     <dl className="w-full space-y-1 text-body break-inside-avoid sm:w-auto sm:min-w-80 sm:shrink-0">
       {rows.map(([label, value]) => (
-        <div key={label} className="flex items-center justify-between gap-4">
+        <div key={label} className="flex items-center justify-between gap-4 max-[18rem]:flex-wrap max-[18rem]:gap-y-0">
           <dt className="text-neutral-600">{label}</dt>
           <dd className="font-mono tabular-nums">{value}</dd>
         </div>
       ))}
       <div
         className={clsx(
-          "flex items-baseline justify-between gap-4",
+          "flex items-baseline justify-between gap-4 max-[18rem]:flex-wrap",
           rows.length > 0 && "mt-2 border-t border-neutral-200 pt-2",
         )}
       >

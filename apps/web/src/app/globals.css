@@ -1266,11 +1266,11 @@ body {
   :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *):has(> .min-w-0) {
     flex-wrap: wrap;
   }
-  :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *) > .min-w-0:not(select, input, textarea, [class*="overflow-x"], :has(select, svg[width], table, [class*="overflow-x"])) {
+  :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *) > .min-w-0:not(select, input, textarea, [class*="overflow-x"], pre, .truncate, :has(select, svg[width], table, .truncate, [class*="overflow-x"])) {
     min-width: min-content;
     max-width: 100%;
   }
-  :is(main, [role="dialog"], [role="alertdialog"]) :is(.break-words, .\[overflow-wrap\:anywhere\]) {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(.break-words, .\[overflow-wrap\:anywhere\]):not(pre, code, pre *) {
     overflow-wrap: break-word;
   }
   /* A name and its value one under the other, and a button no wider than its row. */

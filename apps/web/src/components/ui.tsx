@@ -703,7 +703,7 @@ export function Avatar({
     <span
       aria-hidden
       className={clsx(
-        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[0.75rem] font-bold text-brand-strong",
+        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[0.75rem] max-[18rem]:text-[0.625rem]! font-bold text-brand-strong",
         className ?? "h-9 w-9",
       )}
     >
