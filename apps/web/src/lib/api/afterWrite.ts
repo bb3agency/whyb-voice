@@ -1,6 +1,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { ApiProblem } from "./client";
+import { ApiProblem, TransportProblem } from "./client";
+
+/**
+ * Nobody knows whether the write was done: no reply, a reply cut short, a deadline of ours, or a
+ * gateway's page in place of the API's answer. The API's own 5xx is not one: it says what it did.
+ */
+export function outcomeUnknown(error: unknown): boolean {
+  if (error instanceof TransportProblem) return error.mayHaveHappened;
+  if (!(error instanceof ApiProblem)) return false;
+  return error.code === "request_timeout" || error.code === "gateway_lost";
+}
 
 /**
  * Whether a failed write leaves the screen possibly wrong about the record it wrote to: nobody

@@ -295,6 +295,8 @@ function knownOffline(): boolean {
  */
 export class TransportProblem extends ApiProblem {
   readonly reason: TransportFailure;
+  /** A write left, and nobody knows whether it was done. */
+  readonly mayHaveHappened: boolean;
   /** The method and path that failed, for an operator — never rendered. */
   readonly request: { method: string; path: string };
   /** What the browser threw. Attached for a debugger; never logged, never rendered. */
@@ -345,6 +347,7 @@ export class TransportProblem extends ApiProblem {
       trace_id: correlationId,
     });
     this.name = "TransportProblem";
+    this.mayHaveHappened = !isRead && !neverSent;
     this.reason = reason;
     this.request = { method, path };
     this.cause = cause;
@@ -1269,7 +1272,8 @@ function transportProblem(status: number, wrote: boolean): Record<string, unknow
       remediation: "Send a smaller one, or split it in two.",
       retryable: false,
     };
-  if (status >= 500 && wrote) return { kind: "unavailable", ...COULD_NOT_CONFIRM, retryable: true };
+  if (status >= 500 && wrote)
+    return { kind: "unavailable", type: "urn:whyb:browser/gateway_lost", ...COULD_NOT_CONFIRM, retryable: true };
   if (status >= 500)
     return {
       kind: "unavailable",

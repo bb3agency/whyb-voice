@@ -7,7 +7,8 @@ import { Providers } from "@/app/providers";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem, AuthProblem, TimeoutProblem, TransportProblem, apiRequest, type Session } from "@/lib/api/client";
-import { leavesDoubt } from "@/lib/api/afterWrite";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { leavesDoubt, outcomeUnknown } from "@/lib/api/afterWrite";
 
 import { browserOffline } from "./harness";
 
@@ -125,6 +126,34 @@ describe("a write whose answer never came", () => {
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(cancelled).toHaveBeenCalled();
+  });
+});
+
+describe("a button whose write may have been done", () => {
+  function Pay({ answer }: { answer: () => Promise<never> }) {
+    const pay = useMutation({ mutationFn: answer });
+    const feedback = useActionFeedback(pay, { errorDisplay: "inline" });
+    return <ActionButton status={feedback.status} onClick={() => feedback.run()}>Record payment</ActionButton>;
+  }
+  const lost = new TransportProblem(new TypeError(), { method: "POST", path: "/v1/x", correlationId: "c" });
+
+  it("keeps its own words, and offers Try again only where nothing was done", async () => {
+    const { unmount } = render(<Providers><Pay answer={() => Promise.reject(lost)} /></Providers>);
+    fireEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(screen.getByRole("button").getAttribute("data-status")).toBe("refused"));
+    expect(screen.queryByText("Try again")).toBeNull();
+    unmount();
+    render(<Providers><Pay answer={() => Promise.reject(new ApiProblem(503, { retryable: true }))} /></Providers>);
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findByText("Try again")).toBeTruthy();
+  });
+
+  it("is not in doubt about a question, or about what never left", () => {
+    expect(outcomeUnknown(lost)).toBe(true);
+    expect(outcomeUnknown(new TimeoutProblem(70_000))).toBe(true);
+    expect(outcomeUnknown(new TransportProblem(new TypeError(), { method: "GET", path: "/v1/x", correlationId: "c" }))).toBe(false);
+    expect(outcomeUnknown(new TransportProblem(new TypeError(), { method: "POST", path: "/v1/x", correlationId: "c" }, "offline"))).toBe(false);
+    expect(outcomeUnknown(new ApiProblem(500, {}))).toBe(false);
   });
 });
 

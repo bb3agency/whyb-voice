@@ -47,6 +47,7 @@ import { Check, LoaderCircle, RotateCcw } from "lucide-react";
 import clsx from "clsx";
 
 import { usePaperwork } from "@/components/paperwork/context";
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import { readStepUpPrompt, subscribeToStepUpPrompt } from "@/lib/authn/stepUpPrompt";
 import { SAVED_GOES_LIVE_LATER_DETAIL, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
@@ -160,8 +161,10 @@ export function retryCanCure(error: unknown): boolean {
   return !(error instanceof ApiProblem) || error.retryable;
 }
 
+/** "Try again" is offered only where doing it twice is no danger: when nobody knows whether the first
+ *  went through, the notice says to look first, and the button keeps its own words. */
 function failedStatus(error: unknown): FeedbackStatus {
-  return retryCanCure(error) ? "error" : "refused";
+  return retryCanCure(error) && !outcomeUnknown(error) ? "error" : "refused";
 }
 
 function shouldToast(
@@ -201,7 +204,7 @@ function raiseFailure(
     toasts.toast({ id, kind: "success", title: "Saved", description: SAVED_GOES_LIVE_LATER_DETAIL });
     return;
   }
-  const retryable = retryCanCure(error);
+  const retryable = retryCanCure(error) && !outcomeUnknown(error);
   toasts.toast({
     id,
     kind: "error",
