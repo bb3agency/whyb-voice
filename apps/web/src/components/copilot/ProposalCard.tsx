@@ -8,6 +8,7 @@ import { ArrowRight, Check, Download, ShieldAlert } from "lucide-react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NOTICE_BAR, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { handoffFor } from "@/lib/copilot/handoff";
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem, TransportProblem, type Session } from "@/lib/api/client";
 import { useConfirmProposal, type CopilotConfirmOut } from "@/lib/api/copilot";
 import { useDownloadPreparedExport } from "@/lib/api/exports";
@@ -226,7 +227,7 @@ function SingleProposalCard({
             {/* Named before the change is described, because a person who reads the
                 description first has already started deciding. "Suggestion" and the
                 summary's own closing sentence say the same thing twice, deliberately. */}
-            Suggestion. Nothing has happened yet.
+            {outcomeUnknown(confirm.error) ? "Suggestion. It may have gone through." : "Suggestion. Nothing has happened yet."}
           </p>
           <p className="mt-1 text-body font-semibold text-ink">{proposal.title}</p>
           <p className="mt-0.5 text-meta text-ink-muted">{proposal.summary}</p>
@@ -300,7 +301,9 @@ function SingleProposalCard({
             (!confirm.isError || retryable) && (
               <div className="mt-2 flex flex-wrap gap-2 max-sm:*:flex-auto">
                 <ActionButton
-                  status={confirmFeedback.status}
+                  // The kit keeps "Try again" off a press that may have landed, since it could be done
+                  // twice. This one cannot: the server takes a proposal once (see the header).
+                  status={retryable ? "error" : confirmFeedback.status}
                   variant={consequential ? "danger" : "primary"}
                   disabled={!armed}
                   onClick={() => confirmFeedback.run(proposal.token)}

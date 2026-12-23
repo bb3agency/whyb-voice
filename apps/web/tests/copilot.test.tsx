@@ -1291,6 +1291,8 @@ describe("a proposal", () => {
     // STILL NO CLAIM ABOUT THE OUTCOME. The token may have been spent; the card may not
     // say it was not.
     expect(screen.queryByText(/nothing was submitted/i)).toBeNull();
+    expect(screen.queryByText(/Nothing has happened yet/)).toBeNull();
+    expect(screen.getByText("Suggestion. It may have gone through.")).toBeTruthy();
     // Offered again, and its accessible name follows its visible word rather than being
     // frozen at "Confirm" — WCAG 2.5.3 wants the name to contain what is on the button.
     const again = screen.getAllByRole("button", {
