@@ -148,14 +148,14 @@ export function Row({
 }) {
   return (
     <div className={`flex flex-wrap justify-between gap-x-4${muted ? " pl-3" : ""}`}>
-      <dt className={muted ? "text-ink-faint" : "text-ink-muted"}>{label}</dt>
+      <dt className={`min-w-0 flex-1 basis-24 ${muted ? "text-ink-faint" : "text-ink-muted"}`}>{label}</dt>
       <dd
         className={
           emphasis
-            ? "shrink-0 font-semibold tabular-nums text-ink"
+            ? "ml-auto shrink-0 font-semibold tabular-nums text-ink"
             : muted
-              ? "shrink-0 tabular-nums text-ink-faint"
-              : "shrink-0 tabular-nums text-ink-muted"
+              ? "ml-auto shrink-0 tabular-nums text-ink-faint"
+              : "ml-auto shrink-0 tabular-nums text-ink-muted"
         }
       >
         {value}

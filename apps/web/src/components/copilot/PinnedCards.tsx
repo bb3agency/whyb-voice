@@ -131,13 +131,13 @@ function PinnedCard({
               maxLength={80}
               textClassName="text-body font-semibold"
               wrap
-              className="group-has-[form]/name:flex-1"
+              className="min-w-0 flex-1 basis-32"
               status={renameFeedback.status}
               errorMessage={problemToast(rename.error, "That name did not save").description}
               onSave={(title) => renameFeedback.run({ id: pin.id, title })}
             />
           ) : (
-            <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{pin.title}</h3>
+            <h3 className="min-w-0 flex-1 basis-32 text-body font-semibold text-ink [overflow-wrap:anywhere]">{pin.title}</h3>
           )}
           {canEdit ? (
             <div
