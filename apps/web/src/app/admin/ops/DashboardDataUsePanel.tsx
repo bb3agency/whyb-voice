@@ -34,7 +34,7 @@ export function DashboardDataUsePanel({
   if (isForbidden(query.error)) {
     return (
       <WithheldPanel
-        title="Dashboard AI data-use"
+        title="Dashboard AI data use"
         reason={forbiddenReason(query.error) ?? "Your admin role cannot manage platform configuration."}
         subject="Every provider Pip, the in-app AI assistant, could run on, whether it may today, and the latest record for each."
       />
@@ -43,7 +43,7 @@ export function DashboardDataUsePanel({
 
   return (
     <Section
-      title="Dashboard AI data-use"
+      title="Dashboard AI data use"
       description="Record whether each company may train on our dashboard data."
       info={
         <p>

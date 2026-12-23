@@ -177,8 +177,8 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
                 <WeaklyAttestedNote count={verify.data.entries_under_retired_key} />
                 <p className="mt-2 text-meta">
                   {verify.data.complete
-                    ? `Whole log checked. ${formatCount(verify.data.entries_checked)} entries. Checked at ${asOf}.`
-                    : `Covers ${formatCount(verify.data.entries_checked)} entries only, so there may be more beyond them. Checked at ${asOf}.`}
+                    ? `Whole log checked. ${formatCount(verify.data.entries_checked)} entries. Checked ${asOf}.`
+                    : `Covers ${formatCount(verify.data.entries_checked)} entries only, so there may be more beyond them. Checked ${asOf}.`}
                 </p>
               </NoticeBox>
             )}
@@ -199,7 +199,7 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
                     : `This covers ${formatCount(verify.data.entries_checked)} entries only, so it says nothing about the rest of the log.`}
                 </p>
                 <WeaklyAttestedNote count={verify.data.entries_under_retired_key} />
-                <p className="mt-2 text-meta">Checked at {asOf}.</p>
+                <p className="mt-2 text-meta">Checked {asOf}.</p>
               </NoticeBox>
             )}
           </Answer>

@@ -1,5 +1,16 @@
 import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
-import { ProblemNotice, RestrictionNote } from "@/components/ui";
+import { NoticeBox, ProblemNotice } from "@/components/ui";
+
+const CANNOT_SEE = "Your admin account cannot see this.";
+
+/**
+ * Why there is nothing to see here, in place of the page or the list it stands for. Put it alone in
+ * a `Panel`: unlike `RestrictionNote`, whose plain line goes over controls that are still drawn, it
+ * is all the page has to say, so the panel stays round it.
+ */
+export function Refused({ reason }: { reason: string | null }) {
+  return <NoticeBox tone="neutral" title={reason ?? CANNOT_SEE} />;
+}
 
 /**
  * A list or a page of figures that did not come back. A refusal for want of a permission is said
@@ -7,7 +18,7 @@ import { ProblemNotice, RestrictionNote } from "@/components/ui";
  */
 export function ReadFailure({ error, what, onRetry }: { error: unknown; what: string; onRetry: () => void }) {
   return isForbidden(error) ? (
-    <RestrictionNote reason={forbiddenReason(error) ?? "Your admin account cannot see this."} />
+    <Refused reason={forbiddenReason(error)} />
   ) : (
     <ProblemNotice error={error} what={what} onRetry={onRetry} />
   );

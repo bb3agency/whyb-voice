@@ -8,10 +8,11 @@ import {
   useAdminAccess,
   useAdminMe,
 } from "@/app/admin/access";
+import { Refused } from "@/app/admin/ops/ReadFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useComparisonRounds, useComparisonSetup } from "@/lib/api/opsVoiceComparison";
-import { PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
 import { VoiceComparisonScreen } from "./VoiceComparisonScreen";
@@ -93,7 +94,7 @@ export default function VoiceComparisonPage() {
       />
       {access.refused ? (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : (
         <VoiceComparisonScreen

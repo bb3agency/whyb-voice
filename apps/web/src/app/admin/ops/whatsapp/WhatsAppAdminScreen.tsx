@@ -24,7 +24,6 @@ import { CopyButton } from "@/components/interior/copy-button";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  RestrictionNote,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -40,7 +39,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { API_BASE } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 
 /** A webhook silence longer than this, with clients connected, is worth a look. */
 const QUIET_HOURS = 24;
@@ -165,7 +164,7 @@ export function WhatsAppAdminScreen() {
       />
       {access.refused ? (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : report.isPending ? (
         <>

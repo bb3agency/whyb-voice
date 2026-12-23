@@ -6,7 +6,6 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { CopyButton } from "@/components/interior/copy-button";
 import {
   FIELD,
   FIELD_LABEL,
@@ -26,6 +25,7 @@ import {
 } from "@/lib/api/vendorWebhooks";
 
 import { Answer } from "./Answer";
+import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
 
@@ -143,12 +143,11 @@ function Webhook({ row }: { row: VendorWebhook }) {
       {row.set_by === "press" && <ConnectResend again={row.missing.length === 0} />}
       <div>
         <p className={FIELD_LABEL}>Address</p>
-        <div className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 font-mono text-meta [overflow-wrap:anywhere]">{address}</span>
-          {row.set_by !== "automatic" && row.key !== "lead_sources" && row.key !== "plivo_ucc" && (
-            <CopyButton value={address} label={`Copy the address for ${row.name}`} />
-          )}
-        </div>
+        {row.set_by !== "automatic" && row.key !== "lead_sources" && row.key !== "plivo_ucc" ? (
+          <CopyId id={address} label={`Copy the address for ${row.name}`} />
+        ) : (
+          <p className="font-mono text-meta [overflow-wrap:anywhere]">{address}</p>
+        )}
         <p className="mt-1 text-meta text-ink-muted">{row.where}</p>
         {row.key === "plivo_ucc" && (
           <Link href="/admin/call-complaints" className={TEXT_ACTION}>

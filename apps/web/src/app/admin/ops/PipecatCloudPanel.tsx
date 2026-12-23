@@ -454,7 +454,7 @@ function SecretSet({ data }: { data: PipecatCloudOverview }) {
         variant="secondary-sm"
         status={feedback.status}
         pendingLabel="Queuing…"
-        successLabel="Secret queued"
+        successLabel="Queued"
         onClick={() => feedback.run()}
       >
         Sync secret

@@ -6,7 +6,6 @@ import { modelName } from "@/app/admin/ops/modelNames";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
 import { SearchField } from "@/components/arc/search-field";
 import { Panel } from "@/components/console/panel";
-import { TEXT_ACTION } from "@/components/console/section";
 import { FilterChip, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { ConfigList } from "@/lib/api/opsConfig";
 import { useInrLlmPrices, useModelPrices } from "@/lib/api/opsModelPricing";
@@ -53,7 +52,7 @@ export function ConfigSearchBar({
         className="w-full min-w-0 sm:w-auto sm:flex-1"
         value={filter.query}
         onValueChange={(query) => onChange({ ...filter, query })}
-        placeholder="Search settings, e.g. trial, carrier, GST"
+        placeholder="Search settings"
         autoCorrect="off"
         autoCapitalize="off"
         slashToFocus
@@ -161,17 +160,17 @@ export function ConfigSearchResults({
           <p className="text-meta text-ink-muted">Not searched: {unsearched.join("; ")}.</p>
         )}
         {suggestion && (
-          <p className="text-body text-ink-muted">
-            Try{" "}
+          <div className="space-y-2">
+            <p className="text-body text-ink-muted">Clear the search to see every section, or open the closest one.</p>
             <button
               type="button"
-              className={`${TEXT_ACTION} mx-0!`}
+              className={SECONDARY_BUTTON_SM}
               onClick={() => onJump(suggestion.id, sectionAnchor(suggestion.id))}
             >
-              {suggestion.label}
-            </button>{" "}
-            or clear the search to see every section.
-          </p>
+              Open {suggestion.label}
+              <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          </div>
         )}
       </Panel>
       {targets.length > 0 && (

@@ -1370,6 +1370,20 @@ describe("the outbox dead-letter replay", () => {
  *    action other than the one being performed.
  */
 describe("the dead-letter depth, before the click", () => {
+  it("counts one message as one message", async () => {
+    const one = { depth: 1, deferred: 1, stalled_pending: 1, held_for_release: 1, held_for_bulk_worker: 1 };
+    const { container } = renderAdminPage(
+      <OpsPage />,
+      routes(platform({ outbox_dead_letters: deadLetters(one) }), SUPERADMIN),
+    );
+    await screen.findByText("1 message is stuck");
+    expect(container.textContent).toContain("1 message has not been sent");
+    expect(container.textContent).toContain("1 message waits for a newer release");
+    expect(container.textContent).toContain("1 message waits for the bulk worker");
+    expect(container.textContent).toContain("1 message is waiting to retry on its own");
+    expect(container.textContent).not.toContain("1 messages");
+  });
+
   it("shows the size, the mix and the age above the confirmation", async () => {
     const { container } = renderAdminPage(
       <OpsPage />,
@@ -2836,7 +2850,8 @@ describe("the platform configuration panel", () => {
     });
     fireEvent.change(search, { target: { value: "zzzz" } });
     expect(screen.getByRole("status").textContent).toContain('Nothing on this screen matches "zzzz"');
-    expect(screen.getByText(/clear the search to see every section/)).toBeTruthy();
+    expect(screen.getByText(/Clear the search to see every section/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Open / })).toBeTruthy();
   });
 });
 

@@ -17,7 +17,7 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { CopyButton } from "@/components/interior/copy-button";
-import { ANY_LENGTH_LABEL, RestrictionNote, formatCount, formatCountOf } from "@/components/ui";
+import { ANY_LENGTH_LABEL, formatCount, formatCountOf } from "@/components/ui";
 import {
   LOW_LABELS,
   PIP_DEFAULT_WINDOW_DAYS,
@@ -39,7 +39,7 @@ import { formatWait } from "@/lib/api/replyTimes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 import { useClientNames } from "../useClientNames";
 
 const REALM_OPTIONS: { value: PipRealm; label: string }[] = [
@@ -173,7 +173,7 @@ export function PipQualityScreen() {
 
       {access.refused ? (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : report.error != null ? (
         <Panel>
@@ -451,12 +451,13 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
                 <h3 className="text-body font-semibold text-ink">{group.name}</h3>
                 <ul className="mt-1 divide-y divide-line">
                   {group.figures.examples.map((example) => (
-                    <li key={example.turn_id} className="space-y-0.5 py-2">
+                    <li key={example.turn_id} className="space-y-0.5 py-2 last:pb-0">
                       <p className="text-body text-ink">
                         {WHY_LABELS[example.why]}
                         {example.note ? <>: &ldquo;{example.note}&rdquo;</> : null}
                       </p>
-                      <div className="flex flex-wrap items-baseline gap-x-3 text-meta text-ink-muted">
+                      {/* The controls' own height lies over the row's room, or the last one leaves 23px under it. */}
+                      <div className="-mb-2 flex flex-wrap items-baseline gap-x-3 text-meta text-ink-muted touch:-mb-3.5">
                         {example.tenant_id ? (
                           <Link href={`/admin/tenants/${example.tenant_id}`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                             {nameOf(example.tenant_id) ?? "Open the client"}

@@ -113,7 +113,7 @@ export function OutboxReplayPanel({
           // beside the button would be the all-clear the box above refuses to give.
           sized.deferred > 0
           ? `Nothing failed, so there is nothing to resend. ${formatCount(sized.deferred)} ` +
-            "are retrying on their own."
+            (sized.deferred === 1 ? "is retrying on its own." : "are retrying on their own.")
           : stalled
             ? "Nothing failed, so there is nothing to resend. Waiting ones are above."
             : "Nothing is stuck, so there is nothing to resend."
@@ -187,7 +187,7 @@ export function OutboxReplayPanel({
         {sized !== null && stalled && (
           <NoticeBox
             tone="warn"
-            title={`${formatCount(sized.stalled_pending)} messages have not been sent for over ${formatCount(sized.stalled_after_minutes)} minutes`}
+            title={`${formatCountOf(sized.stalled_pending, "message")} ${sized.stalled_pending === 1 ? "has" : "have"} not been sent for over ${formatCountOf(sized.stalled_after_minutes, "minute")}`}
           >
             <p>
               Oldest waiting since{" "}
@@ -202,7 +202,7 @@ export function OutboxReplayPanel({
         {sized !== null && (sized.held_for_release ?? 0) > 0 && (
           <NoticeBox
             tone="info"
-            title={`${formatCount(sized.held_for_release)} messages wait for a newer release`}
+            title={`${formatCountOf(sized.held_for_release, "message")} ${sized.held_for_release === 1 ? "waits" : "wait"} for a newer release`}
           >
             <p>
               Finish the deploy that queued them. Resending does nothing here.
@@ -212,7 +212,7 @@ export function OutboxReplayPanel({
         {sized !== null && (sized.held_for_bulk_worker ?? 0) > 0 && (
           <NoticeBox
             tone="warn"
-            title={`${formatCount(sized.held_for_bulk_worker)} messages wait for the bulk worker`}
+            title={`${formatCountOf(sized.held_for_bulk_worker, "message")} ${sized.held_for_bulk_worker === 1 ? "waits" : "wait"} for the bulk worker`}
           >
             <p>
               Start or update the bulk worker. Resending does nothing here.
@@ -226,7 +226,9 @@ export function OutboxReplayPanel({
         {sized !== null && sized.deferred > 0 && (
           <NoticeBox
             tone="warn"
-            title={`${formatCount(sized.deferred)} messages are waiting to retry on their own`}
+            title={sized.deferred === 1
+                ? "1 message is waiting to retry on its own"
+                : `${formatCount(sized.deferred)} messages are waiting to retry on their own`}
           >
             <p>
               Not stuck: they retry by themselves shortly. Resending does nothing for these.{" "}
@@ -249,7 +251,7 @@ export function OutboxReplayPanel({
         {sized !== null && sized.depth > 0 && (
           <NoticeBox
             tone="warn"
-            title={`${formatCount(sized.depth)} messages are stuck`}
+            title={`${formatCountOf(sized.depth, "message")} ${sized.depth === 1 ? "is" : "are"} stuck`}
           >
             <p>
               Oldest: <span className="font-semibold">{formatIST(sized.oldest_at)}</span>. An old

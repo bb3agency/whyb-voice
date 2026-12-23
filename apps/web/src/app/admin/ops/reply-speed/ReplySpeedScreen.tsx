@@ -9,7 +9,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { NoticeBox, RestrictionNote, Skeleton, formatCount, formatCountOf } from "@/components/ui";
+import { NoticeBox, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import {
   ALL_LANGUAGES,
   percentText,
@@ -21,7 +21,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 
 const WEEK_CHOICES = [4, 8, 12] as const;
 
@@ -133,6 +133,7 @@ export function ReplySpeedScreen() {
         actions={
           access.refused ? undefined : (
             <SegmentedControl
+              fill
               label="Weeks"
               value={String(weeks)}
               onValueChange={(value) => setWeeks(Number(value))}
@@ -143,7 +144,7 @@ export function ReplySpeedScreen() {
       />
       {access.refused ? (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : (
         <>

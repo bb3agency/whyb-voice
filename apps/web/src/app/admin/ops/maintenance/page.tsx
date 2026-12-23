@@ -4,11 +4,12 @@ import { useState, type Ref } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
+import { Refused } from "@/app/admin/ops/ReadFailure";
 import { EmptyState } from "@/components/console/emptyState";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
 import { useMaintenanceBoard, type MaintenanceBoard } from "@/lib/api/maintenance";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
@@ -49,7 +50,7 @@ export default function MaintenancePage() {
 
       {access.reason !== null && (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       )}
 

@@ -130,8 +130,8 @@ describe("the first agent's voice is picked from the voices enabled for clients"
     });
 
     const meera = await screen.findByRole("radio", { name: /Meera/ });
-    expect(screen.getByText("Studio · woman · Telugu")).toBeTruthy();
-    expect(screen.getByText("Clear · man · Telugu")).toBeTruthy();
+    expect(screen.getByText("Studio · Woman · Telugu")).toBeTruthy();
+    expect(screen.getByText("Clear · Man · Telugu")).toBeTruthy();
     expect(screen.queryByRole("radio", { name: /Off voice/ })).toBeNull();
     // Unset stays a choice: the best voice for each account.
     expect((screen.getByRole("radio", { name: /Best voice for each account/ }) as HTMLInputElement).checked).toBe(true);

@@ -47,7 +47,8 @@ export function FormFoot({
   return (
     <div className={drawer ? PINNED : "scroll-mb-4"}>
       {failed && (
-        <div ref={said} className="mb-3 max-h-[40dvh] scroll-m-16 overflow-y-auto">
+        // A notice's coloured bar hangs left of its words, where a box that scrolls would cut it off.
+        <div ref={said} className="-ml-3 mb-3 max-h-[40dvh] scroll-m-16 overflow-y-auto pl-3">
           {problem}
         </div>
       )}

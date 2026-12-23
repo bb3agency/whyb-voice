@@ -147,65 +147,67 @@ export function EngineMinutePricePanel({
           />
         ) : null}
 
-
-        {groups.map((group) => (
-          <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
-            {engine === undefined && (
-              <h3 className="text-body font-semibold text-ink">
-                {providerLabel(group.engine)}
-                {group.engine === inUse ? " (in use)" : ""}
-              </h3>
-            )}
-            <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
-            <ul className="divide-y divide-line">
-              {group.rows.map((row) => (
-                <li key={rowId(row)} className="py-3 text-body">
-                  <RecordRow
-                    name={`${providerLabel(row.engine)}, ${rateLabel(row)}`}
-                    recorded={Boolean(row.inr_per_min)}
-                    access={access}
-                    form={(inline) => <RateForm row={row} inline={inline} />}
-                  >
-                    <p className="font-emphasis text-ink">{rateLabel(row)}</p>
-                    <p className="text-meta text-ink-muted">{saleNote(row)}</p>
-                    {row.inr_per_min ? (
-                      <p className="break-words text-meta text-ink-muted">
-                        <span className="text-ink">
-                          {formatRupeeRateExact(withoutPadding(row.inr_per_min))} a minute
-                        </span>
-                        {row.source_note ? `, from ${row.source_note}` : ""}
-                        {row.attested_at && (
-                          <>
-                            , recorded <span className="whitespace-nowrap">{formatIST(row.attested_at)}</span>
-                          </>
-                        )}
-                      </p>
-                    ) : (
-                      <p className="text-meta font-semibold text-warn">
-                        {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
-                      </p>
-                    )}
-                    {row.includes_hosting ? (
-                      <p className="text-meta font-semibold text-warn">
-                        Still holds Pipecat Cloud&apos;s minute. Record it again without.
-                      </p>
-                    ) : (
-                      row.hosting_apart && (
-                        <p className="text-meta text-ink-muted">
-                          Without hosting: Pipecat Cloud&apos;s minute is added to calls that run there.
+        {groups.map((group) => {
+          const step = stepSentence(group.rows);
+          return (
+            <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
+              {engine === undefined && (
+                <h3 className="text-body font-semibold text-ink">
+                  {providerLabel(group.engine)}
+                  {group.engine === inUse ? " (in use)" : ""}
+                </h3>
+              )}
+              {step !== null && <p className="text-meta text-ink-muted">{step}</p>}
+              <ul className="divide-y divide-line">
+                {group.rows.map((row) => (
+                  <li key={rowId(row)} className="py-3 text-body first:pt-0 last:pb-0">
+                    <RecordRow
+                      name={`${providerLabel(row.engine)}, ${rateLabel(row)}`}
+                      recorded={Boolean(row.inr_per_min)}
+                      access={access}
+                      form={(inline) => <RateForm row={row} inline={inline} />}
+                    >
+                      <p className="font-emphasis text-ink">{rateLabel(row)}</p>
+                      <p className="text-meta text-ink-muted">{saleNote(row)}</p>
+                      {row.inr_per_min ? (
+                        <p className="break-words text-meta text-ink-muted">
+                          <span className="text-ink">
+                            {formatRupeeRateExact(withoutPadding(row.inr_per_min))} a minute
+                          </span>
+                          {row.source_note ? `, from ${row.source_note}` : ""}
+                          {row.attested_at && (
+                            <>
+                              , recorded <span className="whitespace-nowrap">{formatIST(row.attested_at)}</span>
+                            </>
+                          )}
                         </p>
-                      )
-                    )}
-                    <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
-                    {row.rate_key === "carrier" && row.engine === "pipecat" && (
-                      <ListPrice reading={prices.data?.carrier_list_price ?? null} kind="minute" />
-                    )}
-                  </RecordRow>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+                      ) : (
+                        <p className="text-meta font-semibold text-warn">
+                          {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
+                        </p>
+                      )}
+                      {row.includes_hosting ? (
+                        <p className="text-meta font-semibold text-warn">
+                          Still holds Pipecat Cloud&apos;s minute. Record it again without.
+                        </p>
+                      ) : (
+                        row.hosting_apart && (
+                          <p className="text-meta text-ink-muted">
+                            Without hosting: Pipecat Cloud&apos;s minute is added to calls that run there.
+                          </p>
+                        )
+                      )}
+                      <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
+                      {row.rate_key === "carrier" && row.engine === "pipecat" && (
+                        <ListPrice reading={prices.data?.carrier_list_price ?? null} kind="minute" />
+                      )}
+                    </RecordRow>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
 
         {!access.allowed && <LockedReason reason={access.reason} />}
 
@@ -384,11 +386,11 @@ function CostInputs({
   listPrice: CarrierListPrice | null;
 }) {
   return (
-    <div className="space-y-1 border-t border-line pt-4">
+    <div className="space-y-2 border-t border-line pt-4">
       <h3 className="text-body font-semibold text-ink">Fees and number rent</h3>
       <ul className="divide-y divide-line">
         {costs.map((cost) => (
-          <li key={cost.subject} className="py-3 text-body">
+          <li key={cost.subject} className="py-3 text-body first:pt-0 last:pb-0">
             <RecordRow
               name={cost.label}
               recorded={Boolean(cost.value)}

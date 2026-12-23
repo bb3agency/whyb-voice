@@ -9,6 +9,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useFormValidation } from "@/components/formValidation";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, Skeleton, formatIST } from "@/components/ui";
+import { Why } from "@/components/why";
 import { providerLabel } from "@/lib/api/llmModels";
 import type { AttestDataUseInput, DashboardDataUse } from "@/lib/api/opsDashboardDataUse";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -68,16 +69,17 @@ export function DataUseRow({
         <StatusPill tone={verdict.tone}>{verdict.label}</StatusPill>
         {reason && <p className="max-w-prose text-meta break-words text-ink-muted">{reason}</p>}
         {recorded && (
-          <Facts
-            className="pt-1"
-            rows={[
-              ["Project or account", <MonoValue key="ref">{record.vendor_account_ref}</MonoValue>],
-              ["On its paid plan", yesNo(record.paid_tier_confirmed)],
-              ["Our content kept out", yesNo(record.no_training_opt_in_confirmed)],
-              ["Confirmed", [formatIST(record.attested_at), record.attested_by].filter(Boolean).join(", ")],
-              ["Read from", record.source_note],
-            ]}
-          />
+          <Why label="Details">
+            <Facts
+              rows={[
+                ["Project or account", <MonoValue key="ref">{record.vendor_account_ref}</MonoValue>],
+                ["On its paid plan", yesNo(record.paid_tier_confirmed)],
+                ["Our content kept out", yesNo(record.no_training_opt_in_confirmed)],
+                ["Confirmed", [formatIST(record.attested_at), record.attested_by].filter(Boolean).join(", ")],
+                ["Read from", record.source_note],
+              ]}
+            />
+          </Why>
         )}
       </div>
     </RecordRow>

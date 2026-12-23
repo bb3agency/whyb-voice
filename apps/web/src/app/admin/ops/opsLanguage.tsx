@@ -40,7 +40,7 @@
 import { StatusPill } from "@/components/admin/kit";
 import { Panel } from "@/components/console/panel";
 import clsx from "clsx";
-import { Eye, EyeOff, Lock, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { lookup } from "@/lib/lookup";
@@ -366,8 +366,8 @@ export type DncSource = "regulator" | "platform_block";
 
 const DNC_SOURCE: Record<DncSource, ProvenanceCopy> = {
   regulator: {
-    label: "A regulator, telecom operator or registrar told us to",
-    help: "Put the ticket or escalation reference in the reason.",
+    label: "A regulator or telecom operator",
+    help: "Or a registrar. Put the ticket or escalation reference in the reason.",
   },
   platform_block: {
     label: "Our own decision never to call it",
@@ -566,13 +566,9 @@ export function DangerZone({
 /** What a platform-wide act does, said above its button: the reach first, then what it leaves alone. */
 export function Consequence({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-      <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-      <div className="min-w-0 space-y-1">
-        <p className="font-semibold text-ink">{title}</p>
-        {children}
-      </div>
-    </div>
+    <NoticeBox tone="stop" title={title}>
+      <div className="space-y-1">{children}</div>
+    </NoticeBox>
   );
 }
 

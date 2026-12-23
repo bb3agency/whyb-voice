@@ -60,7 +60,9 @@ export function IstDateTimeField({
           clearLabel={`Clear ${label.toLowerCase()}`}
           disabled={disabled}
           onChange={(next) => onChange(next ? `${next}T${time || defaultTime}` : "")}
-          className="min-w-0 max-w-48 flex-1 basis-32"
+          // With a clear button inside it the box needs more room for the year, and takes its own line
+          // where the time beside it leaves too little.
+          className={`min-w-0 max-w-48 flex-1 ${clearable && day ? "basis-44" : "basis-32"}`}
         />
         <div className="w-36 shrink-0">
           <label htmlFor={timeId} className={FIELD_LABEL}>

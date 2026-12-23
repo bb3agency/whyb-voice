@@ -9,7 +9,6 @@ import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { RestrictionNote } from "@/components/ui";
 import {
   DEFAULT_WINDOW_DAYS,
   ANSWER_NOTE,
@@ -23,7 +22,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 
 import { OverTargetSummary, ReplyTimesReport } from "./ReplyTimesReport";
 
@@ -193,7 +192,7 @@ export function ReplyTimesScreen() {
 
       {access.refused ? (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : report.error != null ? (
         <Panel>

@@ -19,7 +19,6 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   MonoValue,
   NoticeBox,
-  RestrictionNote,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -47,7 +46,7 @@ import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { StatusPill } from "@/components/console/statusPill";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 import { useClientRows } from "../useClientNames";
 
 /**
@@ -213,7 +212,7 @@ export function AlertsScreen() {
         // Instead of the board, never beside it: a window picker over a red box would
         // describe an outage where a permission is working as designed.
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : (
         <>

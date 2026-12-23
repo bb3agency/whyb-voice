@@ -128,7 +128,7 @@ export function ConfigRow({
           aria-controls={detailsId}
           aria-label={`Details: ${field.label}`}
           onClick={() => setDetailed((was) => !was)}
-          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start @lg:col-start-3 touch:-my-3 touch:-mr-3.5 ${field.editable && tag !== null ? "@lg:my-0 @lg:touch:-my-1.5" : ""}`}
+          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start @lg:col-start-3 touch:-my-3 touch:-mr-3.5`}
         >
           <ChevronDown
             aria-hidden
@@ -232,13 +232,14 @@ function RowAction({
   // agent; the server refuses it here.
   if (field.key === "engine") {
     return (
-      <Link href="/admin/ops/engine" className={TEXT_ACTION}>
+      <Link href="/admin/ops/engine" className={`${TEXT_ACTION} -my-[5px] shrink-0 touch:-my-[11px]`}>
         Switch engine
       </Link>
     );
   }
   return (
-    <div className="flex shrink-0 items-baseline gap-4">
+    // As tall as the value beside them: the hit areas overlap the lines around instead of taking room.
+    <div className="-my-[5px] flex shrink-0 items-baseline gap-4 touch:-my-[11px]">
       {canReset(field) && (
         <button
           type="button"
@@ -248,7 +249,9 @@ function RowAction({
           aria-label={`${resetLabel(field)}: ${field.label}`}
           className={`${TEXT_ACTION} text-ink-muted! hover:text-ink!`}
         >
-          {resetLabel(field)}
+          {/* "Reset" alone in a narrow row, where the whole words push the value onto two lines. */}
+          <span className="@lg:hidden">{resetLabel(field).split(" ")[0]}</span>
+          <span className="hidden @lg:inline">{resetLabel(field)}</span>
         </button>
       )}
       <button

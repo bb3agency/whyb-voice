@@ -244,9 +244,11 @@ export function ConfigForm({
             onKeepMine={keepMine}
           />
         ) : (
-          <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
-            Now: <span className="font-semibold text-ink tabular-nums">{shown(field.value)}</span>{" "}
-            <span className="text-meta">({settingState(field).label})</span>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">
+              Now: <span className="font-semibold text-ink tabular-nums">{shown(field.value)}</span>{" "}
+              <span className="text-meta">({settingState(field).label})</span>
+            </p>
             {(canRevert || reverting) && (
               <button
                 type="button"
@@ -255,12 +257,12 @@ export function ConfigForm({
                   setConfirm("");
                   setStep((count) => count + 1);
                 }}
-                className={`${TEXT_ACTION} ml-3 touch:-my-3`}
+                className={`${TEXT_ACTION} mx-0! -my-1.5 px-0! touch:-my-3`}
               >
                 {reverting ? "Choose a value instead" : resetLabel(field)}
               </button>
             )}
-          </p>
+          </div>
         )}
 
         {/* 1 · the value: what it becomes. */}

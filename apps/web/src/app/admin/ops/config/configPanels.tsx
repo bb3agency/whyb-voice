@@ -102,7 +102,7 @@ export function WithheldSettings({ reason }: { reason: string | null }) {
         ["Platform configuration", "Every setting you can change here, with its current value."],
         ["Model prices", "Each model, its company and its price per million tokens."],
         ["In-call data use", "Whether call speech may use our own model key, and its data-use record."],
-        ["Dashboard AI data-use", "The models Pip may run on, and each one's data-use record."],
+        ["Dashboard AI data use", "The models Pip may run on, and each one's data-use record."],
         ["Exchange rate", "The dollar-to-rupee rate for vendor costs, and its age."],
       ]}
     />

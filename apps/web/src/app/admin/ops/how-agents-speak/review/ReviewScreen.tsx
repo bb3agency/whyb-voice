@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { Refused } from "@/app/admin/ops/ReadFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useReview, type Review } from "@/lib/api/speaking";
 import { useSpokenStyle, type LanguageStyle } from "@/lib/api/spokenStyle";
 
@@ -37,7 +38,9 @@ export function ReviewScreen({
         summary="Nothing changes for callers until you publish."
       />
       {access.refused ? (
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <Refused reason={access.reason} />
+        </Panel>
       ) : review.data && view.data ? (
         <Steps
           key={language}
@@ -51,7 +54,7 @@ export function ReviewScreen({
           {error != null ? (
             <ProblemNotice
               error={error}
-              what="This review could not be read."
+              what="This review could not be read"
               onRetry={() => {
                 void review.refetch();
                 void view.refetch();

@@ -18,7 +18,6 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ModalDialog } from "@/components/modalDialog";
 import {
   FIELD,
-  RestrictionNote,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -43,7 +42,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 
 import { AgentCell } from "./AgentCell";
 import { REACHING, boardSummary, factLine, workLine } from "./boardWords";
@@ -171,14 +170,16 @@ export function CallMistakesScreen() {
         }
       />
       {refused !== null ? (
-        <RestrictionNote reason={refused} />
+        <Panel>
+          <Refused reason={refused} />
+        </Panel>
       ) : (
         <>
           {board.error ? (
             <Panel>
               <ReadFailure
                 error={board.error}
-                what="The call mistakes could not be read."
+                what="The call mistakes could not be read"
                 onRetry={() => void board.refetch()}
               />
             </Panel>
@@ -192,7 +193,7 @@ export function CallMistakesScreen() {
                 <Panel>
                   <ReadFailure
                     error={repairs.error}
-                    what="The repairs could not be read."
+                    what="The repairs could not be read"
                     onRetry={() => void repairs.refetch()}
                   />
                 </Panel>
@@ -438,7 +439,7 @@ function ScriptFixes() {
       }
     >
       {fixes.error ? (
-        <ReadFailure error={fixes.error} what="The script fixes could not be read." onRetry={() => void fixes.refetch()} />
+        <ReadFailure error={fixes.error} what="The script fixes could not be read" onRetry={() => void fixes.refetch()} />
       ) : !fixes.data ? (
         <Skeleton rows={3} label="Loading the script fixes" />
       ) : fixes.data.items.length === 0 ? (

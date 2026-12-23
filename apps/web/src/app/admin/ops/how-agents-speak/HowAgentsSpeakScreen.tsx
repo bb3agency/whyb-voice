@@ -5,6 +5,7 @@ import { useIsFetching } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { Refused } from "@/app/admin/ops/ReadFailure";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -15,7 +16,6 @@ import {
   FIELD_LABEL,
   PRIMARY_BUTTON,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON,
   Skeleton,
 } from "@/components/ui";
@@ -141,7 +141,7 @@ export function HowAgentsSpeakScreen() {
     view.data ? (
       <StyleEntries key={view.data.language} view={view.data} kinds={kinds} />
     ) : view.error != null ? (
-      <ProblemNotice error={view.error} what="The words could not be read." onRetry={() => void view.refetch()} />
+      <ProblemNotice error={view.error} what="The words could not be read" onRetry={() => void view.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the words" />
     );
@@ -154,10 +154,12 @@ export function HowAgentsSpeakScreen() {
     <PageStack rows>
       <PageTop summary="The words and lines agents say, in each language. Check them once, then publish." />
       {access.refused ? (
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <Refused reason={access.reason} />
+        </Panel>
       ) : list.error != null && !list.data ? (
         <Panel>
-          <ProblemNotice error={list.error} what="The languages could not be read." onRetry={() => void list.refetch()} />
+          <ProblemNotice error={list.error} what="The languages could not be read" onRetry={() => void list.refetch()} />
         </Panel>
       ) : !list.data ? (
         <Panel>

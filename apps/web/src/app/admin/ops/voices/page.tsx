@@ -4,11 +4,11 @@ import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/a
 import { WaitingTable } from "@/components/arc/waiting";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, RestrictionNote } from "@/components/ui";
+import { NoticeBox } from "@/components/ui";
 import { useHostedVoices, type HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 import { HostedVoicesScreen } from "./hosted/HostedVoicesScreen";
 
 type Fact = { key: string; label: string; value: string };
@@ -51,7 +51,7 @@ export default function VoicesPage() {
       {access.refused ? (
         // The refusal INSTEAD of the screen: a permission working as designed, not an outage.
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : hosted.error != null ? (
         <Panel>
