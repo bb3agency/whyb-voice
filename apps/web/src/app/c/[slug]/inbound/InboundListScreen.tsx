@@ -154,7 +154,7 @@ function LineRow({
   const counts = todayOf(today, line.id);
   // Three columns where the day's counts fit on one line; under that they stand below the name.
   return (
-    <li className="relative isolate grid grid-cols-1 gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] page-lg:grid-cols-[minmax(0,1fr)_auto] page-lg:items-center xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_13rem]">
+    <li className="relative isolate grid grid-cols-1 gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] page-lg:max-xl:grid-cols-[minmax(0,1fr)_auto] page-lg:items-center xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_13rem]">
       <div className="flex min-w-0 items-center gap-3">
         <AgentMark id={line.agent_id} name={line.agent_name} size="lg" className="self-start page-lg:self-center" />
         <div className="min-w-0 flex-1">
@@ -184,7 +184,7 @@ function LineRow({
         </p>
         <TodayCounts slug={slug} lineId={line.id} day={today?.day} today={counts} failed={todayFailed} />
       </div>
-      <div className="flex flex-wrap items-center gap-3 pl-12 empty:hidden page-lg:col-start-2 page-lg:row-span-2 page-lg:row-start-1 page-lg:flex-nowrap page-lg:justify-end page-lg:pl-0 xl:col-start-3 xl:row-span-1">
+      <div className="flex flex-wrap items-center gap-3 pl-12 empty:hidden page-lg:max-xl:col-start-2 page-lg:max-xl:row-span-2 page-lg:max-xl:row-start-1 page-lg:flex-nowrap page-lg:justify-end page-lg:pl-0">
         <CallBackButton slug={slug} lineId={line.id} waiting={counts?.waiting ?? 0} />
         <ChevronRight aria-hidden className="hidden h-5 w-5 shrink-0 text-ink-muted page-lg:block" />
       </div>

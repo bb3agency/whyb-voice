@@ -84,6 +84,19 @@ describe("the campaign list", () => {
     );
   });
 
+  it("closes the question once a draft is deleted, whatever the list still shows", async () => {
+    await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {
+      "/v1/me": ME,
+      [LIST_PATH]: pageFixture([CAMPAIGN]),
+      [`DELETE /v1/campaigns/${CAMPAIGN_ID}`]: { deleted: true },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: `Delete ${CAMPAIGN.name}` }));
+    const question = await screen.findByRole("dialog", { name: "Delete this draft?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Draft deleted")).toBeTruthy();
+    await vi.waitFor(() => expect(screen.queryByText("Delete this draft?")).toBeNull());
+  });
+
   it("offers Resume beside the fix after a credit pause, and shows the server's refusal", async () => {
     const paused: CampaignSummary = { ...RUNNING, status: "paused", pause_reason: "out_of_credit" };
     const rendered = await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {

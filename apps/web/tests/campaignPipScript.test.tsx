@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CampaignWorkspace, scriptAsk } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
@@ -72,6 +72,26 @@ describe("Pip writing a campaign's script", () => {
   it("builds the request from the owner's choices, and nothing when they made none", () => {
     expect(scriptAsk({ tone: "", note: "  " })).toBeUndefined();
     expect(scriptAsk({ tone: "warm", note: " Keep it short. " })).toEqual({ tone: "warm", instruction: "Keep it short." });
+  });
+
+  it("puts the keyboard on Edit once the purpose is saved", async () => {
+    await render({
+      [`${base}/workspace`]: workspaceFixture({ main_task: "" }),
+      [`PUT ${base}/main-task`]: workspaceFixture({ main_task: "Remind people of their visit." }),
+    });
+    const box = await screen.findByRole("textbox", { name: "What this campaign is for" });
+    fireEvent.change(box, { target: { value: "Remind people of their visit." } });
+    fireEvent.click(within(box.closest("section")!).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Edit"));
+  });
+
+  it("stands a failed try straight under the button that asked, with one Try again", async () => {
+    await render({
+      [`${base}/workspace`]: workspaceFixture({ source_ids: [SOURCE_ID], proposal: ready({ status: "failed", script: null, reason: "crashed" }) }),
+    });
+    const notice = await screen.findByRole("alert");
+    expect(notice.previousElementSibling?.textContent).toContain("Let Pip write it");
+    expect(within(notice).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("sends the tone and the note with Generate", async () => {
