@@ -35,7 +35,7 @@ import { lookup } from "@/lib/lookup";
 export type FigureView = "waits" | "inside" | "problems";
 export const FIGURE_VIEWS: readonly { value: FigureView; label: string }[] = [
   { value: "waits", label: "Waits" },
-  { value: "inside", label: "Model and voice" },
+  { value: "inside", label: "Model, voice" },
   { value: "problems", label: "Problems" },
 ];
 
@@ -368,7 +368,7 @@ export function splitColumns<T extends TurnSplit>(view: SplitView): FigureColumn
     ...steps,
     {
       id: "turns",
-      header: "Turns timed",
+      header: "Turns",
       gloss: "Turns timed step by step, and on how many calls.",
       className: NUMBER,
       sort: { value: (row) => row.turns_timed, kind: "number", first: "desc" },

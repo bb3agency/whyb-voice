@@ -52,6 +52,9 @@ import {
 
 const CONFIG_HREF = "/admin/ops/config?section=voice-engine";
 
+/** A breakdown with calls behind it but no answer time on any of them. */
+const NONE_TIMED = "No timed calls in this window.";
+
 /** Over the target, when there is a figure to judge. */
 function overTarget(value: number | null | undefined, target: number): boolean {
   return value !== null && value !== undefined && value > target;
@@ -126,7 +129,7 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                     label="Usual wait"
                     value={formatWait(overall.answer_typical_ms)}
                     tone={overTarget(overall.answer_typical_ms, report.typical_target_ms) ? "warn" : "default"}
-                    hint={`Target ${formatWait(report.typical_target_ms)} · ${formatCountOf(overall.calls_answer_measured, "call")} of ${formatCount(overall.calls)}`}
+                    hint={`Target ${formatWait(report.typical_target_ms)} · ${formatCount(overall.calls_answer_measured)} of ${formatCountOf(overall.calls, "call")} timed`}
                   />
                   <Metric
                     label="Slow wait"
@@ -168,7 +171,8 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
           <FoldPanels
             header={
               <>
-                <label className="block sm:hidden" htmlFor="reply-jump">
+                {/* Below 1100px the seven buttons take two lines and push Collapse all onto a third. */}
+                <label className="block min-[68.75rem]:hidden sm:w-64" htmlFor="reply-jump">
                   <span className={FIELD_LABEL}>Jump to</span>
                   <select
                     id="reply-jump"
@@ -191,7 +195,7 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                     ))}
                   </select>
                 </label>
-                <nav aria-label="Parts of the report" className="flex flex-wrap gap-2 max-sm:hidden">
+                <nav aria-label="Parts of the report" className="flex flex-wrap gap-2 max-[68.75rem]:hidden">
                   {PARTS.map((part) => (
                     <a key={part.id} href={`#${part.id}`} className={SECONDARY_BUTTON_SM} onClick={() => jump(part.id)}>
                       {part.label}
@@ -211,13 +215,17 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               <Glossary columns={figureColumns(view)} />
             </div>
             <Part id="reply-client" opened={opened["reply-client"]} hint="Most calls over target first.">
-              <DataTable
-                rows={report.by_client}
-                columns={clientColumns(view)}
-                getRowId={(row) => row.tenant_id}
-                label="Reply times by client"
-                className="-mb-2"
-              />
+              {report.by_client.length === 0 ? (
+                <EmptyState align="start" message={NONE_TIMED} />
+              ) : (
+                <DataTable
+                  rows={report.by_client}
+                  columns={clientColumns(view)}
+                  getRowId={(row) => row.tenant_id}
+                  label="Reply times by client"
+                  className="-mb-2"
+                />
+              )}
             </Part>
 
             <Part
@@ -247,13 +255,17 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                   : "Most calls over target first."
               }
             >
-              <DataTable
-                rows={report.by_agent}
-                columns={agentColumns(view)}
-                getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}`}
-                label="Reply times by agent"
-                className="-mb-2"
-              />
+              {report.by_agent.length === 0 ? (
+                <EmptyState align="start" message={NONE_TIMED} />
+              ) : (
+                <DataTable
+                  rows={report.by_agent}
+                  columns={agentColumns(view)}
+                  getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}`}
+                  label="Reply times by agent"
+                  className="-mb-2"
+                />
+              )}
             </Part>
 
             <Part
@@ -302,24 +314,32 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
             </Part>
 
             <Part id="reply-day" opened={opened["reply-day"]} hint="Calls by the IST day they started.">
-              <DataTable
-                rows={report.by_day}
-                columns={dayColumns(view)}
-                getRowId={(row) => row.day}
-                label="Reply times by day"
-                className="-mb-2"
-                defaultSort={{ id: "day", direction: "desc" }}
-              />
+              {report.by_day.length === 0 ? (
+                <EmptyState align="start" message={NONE_TIMED} />
+              ) : (
+                <DataTable
+                  rows={report.by_day}
+                  columns={dayColumns(view)}
+                  getRowId={(row) => row.day}
+                  label="Reply times by day"
+                  className="-mb-2"
+                  defaultSort={{ id: "day", direction: "desc" }}
+                />
+              )}
             </Part>
 
             <Part id="reply-voice" opened={opened["reply-voice"]} hint="By the voice each call was billed on.">
-              <DataTable
-                rows={report.by_tier}
-                columns={tierColumns(view)}
-                getRowId={(row) => row.tier}
-                label="Reply times by voice"
-                className="-mb-2"
-              />
+              {report.by_tier.length === 0 ? (
+                <EmptyState align="start" message={NONE_TIMED} />
+              ) : (
+                <DataTable
+                  rows={report.by_tier}
+                  columns={tierColumns(view)}
+                  getRowId={(row) => row.tier}
+                  label="Reply times by voice"
+                  className="-mb-2"
+                />
+              )}
             </Part>
 
             <Part
@@ -475,16 +495,21 @@ function FirstWord({ times }: { times: FirstWordTimes }) {
           label="The voice's part of it"
           value={formatMs(times.voice_ms)}
           hint={
-            <>
-              Our own server {formatMs(times.session_ms)}, getting ready {formatMs(times.ready_ms)}.{" "}
-              {formatCountOf(times.openings_made_ahead, "opening")} made before the call.
-            </>
+            [
+              times.session_ms == null ? null : `Our own server ${formatMs(times.session_ms)}`,
+              times.ready_ms == null ? null : `Getting ready ${formatMs(times.ready_ms)}`,
+              times.openings_made_ahead > 0
+                ? `${formatCountOf(times.openings_made_ahead, "opening")} made before the call`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
           }
         />
         <Metric
           label="Time to connect"
           value={formatSeconds(times.connect_typical_s)}
-          hint={`Longest ${formatSeconds(times.connect_worst_s)} · ${formatCountOf(times.calls_connect_timed, "call")}`}
+          hint={`${times.connect_worst_s == null ? "" : `Longest ${formatSeconds(times.connect_worst_s)} · `}${formatCountOf(times.calls_connect_timed, "call")}`}
         />
         <Metric
           label="Slow starts"

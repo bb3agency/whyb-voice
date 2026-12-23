@@ -54,8 +54,26 @@ describe("the voice response time report", () => {
     await screen.findByRole("heading", { name: "First word" });
     expect(container.textContent).toContain("1.2 s");
     expect(container.textContent).toContain("Slow 2.0 s · 12 calls");
-    expect(container.textContent).toContain("Our own server 310 ms, getting ready 45 ms.");
+    expect(container.textContent).toContain("Our own server 310 ms · Getting ready 45 ms");
     expect(container.textContent).toContain("No agent was ready · longest 14 s");
+  });
+
+  it("leaves out of the first word what was not timed", async () => {
+    const { container } = renderAdminPage(
+      <ReplyTimesPage />,
+      routes({
+        [WINDOW_PATH(7)]: replyTimeReport({
+          by_client: [],
+          first_word: { ...firstWord(), session_ms: null, ready_ms: null, connect_worst_s: null, openings_made_ahead: 0 },
+        }),
+      }),
+    );
+    await screen.findByRole("heading", { name: "First word" });
+    expect(container.textContent).not.toContain("Our own server");
+    expect(container.textContent).not.toContain("0 openings");
+    // A breakdown nothing was timed in says so, rather than standing as a table's head alone.
+    expect(screen.queryByRole("table", { name: "Reply times by client" })).toBeNull();
+    expect(screen.getByText("No timed calls in this window.")).toBeTruthy();
   });
 
   it("shows the first word of calls nobody answered a turn of", async () => {
@@ -189,7 +207,7 @@ describe("the voice response time report", () => {
     const table = await screen.findByRole("table", { name: "Reply times by client" });
     const heads = () => within(table).getAllByRole("columnheader").map((head) => head.textContent);
     expect(heads()).toEqual(["Client", "Over target", "Calls", "Usual wait", "Slow wait"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Model and voice" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Model, voice" }));
     expect(heads()).toEqual(["Client", "First sound", "Model's first word", "Model alone", "Voice alone"]);
     fireEvent.click(screen.getByRole("radio", { name: "Problems" }));
     expect(heads()).toEqual(["Client", "Replies over 5 s", "Model errors", "Knowledge lookups", "Calls"]);
