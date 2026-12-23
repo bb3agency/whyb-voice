@@ -25,7 +25,7 @@ import { formatINR } from "@/lib/numberDisplay";
 import { useOpsConfig, type ConfigField } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
 
-import { STEP_ROWS } from "./rows";
+import { STEP_FOLD, STEP_ROWS } from "./rows";
 import { SetupVoices } from "./SetupVoices";
 import { RUNS_ON, WhereCallsRun } from "./WhereCallsRun";
 
@@ -60,7 +60,7 @@ export function SetupStep({
           Calls work without this. Agents then search by words alone.
         </p>
         <EmbeddingPrices access={settings} missingOnly />
-        <p className="flex flex-wrap gap-x-5 gap-y-2">
+        <p className="-mb-[5px] flex flex-wrap gap-x-5 gap-y-2 touch:-mb-[11px]">
           <Link href={configHref("language-models", { panel: "model_pricing" })} className={TEXT_ACTION}>
             Every price
           </Link>
@@ -119,6 +119,7 @@ export function SetupStep({
       {alarms.length > 0 && (
         <Disclosure
           variant="inline"
+          className={STEP_FOLD}
           headingLevel={3}
           title="When to warn us"
           subtitle="Balance and price alarms. They work with their defaults."
@@ -182,7 +183,7 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
   const rows = keys.flatMap((key) => saved.filter((secret) => secret.key === key));
   if (rows.length === 0) return null;
   return (
-    <ul className="divide-y divide-line first:[&>li:first-child>div]:pt-0 last:[&>li:last-child>div]:pb-0">
+    <ul className="divide-y divide-line first:[&>li:first-child>div]:pt-0 last:[&>li:last-child>div]:pb-0 max-sm:touch:last:[&>li:last-child]:-mb-3">
       {rows.map((secret) => (
           <li key={secret.key}>
             <SecretRow secret={secret} access={access} />

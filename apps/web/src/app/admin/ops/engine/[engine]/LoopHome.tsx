@@ -35,6 +35,8 @@ import {
   type VoiceServer,
 } from "@/lib/api/loopPlace";
 
+import { STEP_FOLD } from "./rows";
+
 const NAME: Record<LoopPlace, string> = {
   own_server: "Our own server",
   pipecat_cloud: "Pipecat Cloud",
@@ -230,6 +232,7 @@ function ServerHealth({ server, limits }: { server: VoiceServer; limits: ServerL
   return (
     <Disclosure
       variant="inline"
+      className={STEP_FOLD}
       headingLevel={3}
       title="Our server's health"
       status={
@@ -386,6 +389,7 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
   return (
     <Disclosure
       variant="inline"
+      className={STEP_FOLD}
       headingLevel={3}
       title="What hosting a minute costs"
       status={
@@ -437,7 +441,7 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
           </tbody>
         </table>
         <p className="max-w-prose text-meta text-ink-muted">{cheaper(hosting.breakeven_minutes)}</p>
-        <Link href={RATES} className={TEXT_ACTION}>
+        <Link href={RATES} className={`${TEXT_ACTION} -mb-[5px] touch:-mb-[11px]`}>
           Per-minute rates
         </Link>
       </div>

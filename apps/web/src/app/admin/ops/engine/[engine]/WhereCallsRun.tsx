@@ -10,7 +10,7 @@ import { Disclosure } from "@/components/ui";
 import type { ConfigField, ConfigValue } from "@/lib/api/opsConfig";
 
 import { LoopHome, type ServerLimits } from "./LoopHome";
-import { STEP_ROWS } from "./rows";
+import { STEP_FOLD, STEP_ROWS } from "./rows";
 
 /** The setting that says where the loop runs. A step that holds it is drawn by `WhereCallsRun`. */
 export const RUNS_ON = "voice_worker_runs_on";
@@ -116,7 +116,7 @@ export function WhereCallsRun({
         />
       )}
 
-      <div className="[&>*+*]:border-t [&>*+*]:border-line">
+      <div className="empty:hidden [&>*+*]:border-t [&>*+*]:border-line">
         {row(address, cloud ? gateway : undefined)}
         {cloud && row(of(CLOUD_NAME))}
         {cloud && cloudKeys.length > 0 && keyRows(cloudKeys)}
@@ -127,6 +127,7 @@ export function WhereCallsRun({
         <>
           <Disclosure
             variant="inline"
+            className={STEP_FOLD}
             headingLevel={3}
             title="Advanced"
             subtitle="Leave the secret set at its default unless the deploy file names another."
@@ -139,6 +140,7 @@ export function WhereCallsRun({
         serverRows.length > 0 && (
           <Disclosure
             variant="inline"
+            className={STEP_FOLD}
             headingLevel={3}
             title="If our server is in trouble"
             subtitle="Pipecat Cloud in its place, and when to warn us."
@@ -151,6 +153,7 @@ export function WhereCallsRun({
       {limits.length > 0 && (
         <Disclosure
           variant="inline"
+          className={STEP_FOLD}
           headingLevel={3}
           title="Limits on calls"
           subtitle="How many at once, and how long a caller put through may talk."

@@ -6,7 +6,7 @@ import { useAdminAccess } from "@/app/admin/access";
 import { KeepRoom } from "@/components/arc/waiting";
 import { FoldPanels } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { usePlatformState } from "@/lib/api/admin";
@@ -286,83 +286,67 @@ export function OpsSurface() {
       )}
       <OpsStatusStrip platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} onJump={jump} />
 
-      {/* The switches are never folded: in an incident they must be one glance away. On a phone
-          they come before what the platform says of itself. */}
-      <PageColumns
-        mixed
-        side={
-          <>
-            <InOrder place={3}>
-              <div id="engine-health" className="scroll-mt-4">
-                <KeepRoom name="ops.health">
-                  <EngineHealthPanel />
-                </KeepRoom>
-              </div>
-            </InOrder>
-            {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
-                the agent's own screen (D-121/D-123). */}
-            <InOrder place={4}>
-              <div id="drift" className="scroll-mt-4">
-                <KeepRoom name="ops.drift">
-                  <Section
-                    panel
-                    title="What the voice platform is running"
-                    info={
-                      <p>
-                        Every half hour we read each agent back from the voice platform (one for each live
-                        line, running campaign, test copy and script test) and compare it with what we
-                        published. The check only reads; it changes nothing.
-                      </p>
-                    }
-                  >
-                    <EngineDriftPanel drift={engineDrift} />
-                  </Section>
-                </KeepRoom>
-              </div>
-            </InOrder>
-          </>
-        }
-      >
-        {state.isLoading ? (
-          <>
-            <InOrder place={1}>
+      {/* The switches are never folded: in an incident they must be one glance away. They come first,
+          side by side where there is room, then what the platform says of itself. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-(--panel-gap,1.25rem) *:scroll-mt-4 @4xl:grid-cols-2 @4xl:*:grid">
+          {state.isLoading ? (
+            <>
               <KeepRoom name="ops.outbound">
                 <Panel>
                   <Skeleton rows={3} />
                 </Panel>
               </KeepRoom>
-            </InOrder>
-            <InOrder place={2}>
               <KeepRoom name="ops.slowdown">
                 <Panel>
                   <Skeleton rows={3} />
                 </Panel>
               </KeepRoom>
-            </InOrder>
-          </>
-        ) : platform ? (
-          <>
-            <InOrder place={1}>
-              <div id="outbound" className="scroll-mt-4">
+            </>
+          ) : platform ? (
+            <>
+              <div id="outbound">
                 <KeepRoom name="ops.outbound">
                   <OutboundHaltPanel state={platform} access={access} />
                 </KeepRoom>
               </div>
-            </InOrder>
-            <InOrder place={2}>
-              <div id="slowdown" className="scroll-mt-4">
+              <div id="slowdown">
                 <KeepRoom name="ops.slowdown">
                   <LoadShedPanel state={platform} access={access} />
                 </KeepRoom>
               </div>
-            </InOrder>
-          </>
-        ) : (
-          <InOrder place={1}>
-            <UnknownStatePanel reason={access.reason} />
-          </InOrder>
-        )}
-      </PageColumns>
+            </>
+          ) : (
+            <div className="@4xl:col-span-2">
+              <UnknownStatePanel reason={access.reason} />
+            </div>
+          )}
+          <div id="engine-health">
+            <KeepRoom name="ops.health">
+              <EngineHealthPanel />
+            </KeepRoom>
+          </div>
+          {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
+              the agent's own screen (D-121/D-123). */}
+          <div id="drift">
+            <KeepRoom name="ops.drift">
+              <Section
+                panel
+                title="What the voice platform is running"
+                info={
+                  <p>
+                    Every half hour we read each agent back from the voice platform (one for each live
+                    line, running campaign, test copy and script test) and compare it with what we
+                    published. The check only reads; it changes nothing.
+                  </p>
+                }
+              >
+                <EngineDriftPanel drift={engineDrift} />
+              </Section>
+            </KeepRoom>
+          </div>
+        </div>
+      </div>
 
       {/* Gated on the permission and NOT on `access`: none of these but the registration acts on
           the platform row, so an unreadable row is no reason to withhold them. */}
