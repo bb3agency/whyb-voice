@@ -57,7 +57,7 @@ import { AfterCutShort } from "./CutShortPeople";
 import { FoldGroup, FoldSection } from "./FoldSection";
 import { JobAlerts } from "./JobAlerts";
 import { JobIntegrations } from "./JobIntegrations";
-import { jobBack } from "./jobBack";
+import { FROM_LIST, jobBack } from "./jobBack";
 import { jobFacts } from "./jobFacts";
 import { OtherCallSettings } from "./OtherCallSettings";
 import { AnswersBeforeStart } from "./AnswersBeforeStart";
@@ -179,6 +179,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched);
   const list = { href: href(`/c/${slug}/campaigns`), label: "All campaigns" };
+  const fromList = params.get("from") === "list" ? `?${FROM_LIST}` : "";
   const back = jobBack({
     from: params.get("from"),
     agentId: data?.agent_id,
@@ -302,7 +303,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     canWrite: write.allowed,
     refusal,
     onGone: () => router.push(list.href),
-    onCopied: (id: string) => router.push(href(`/c/${slug}/campaigns/${id}`)),
+    onCopied: (id: string) => router.push(href(`/c/${slug}/campaigns/${id}${fromList}`)),
+    fromList,
   };
   const launchGate = (
     <LaunchGate
@@ -598,7 +600,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             </p>
           )}
 
-          {launch.data && (
+          {launch.data && status !== "paused" && !stopped && (
             <p role="status" className="text-body text-ink-muted">
               Calling {formatCount(launch.data.dialable)} {launch.data.dialable === 1 ? "person" : "people"}.
               {launch.data.dnc_scrubbed > 0 &&

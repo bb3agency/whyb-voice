@@ -14,6 +14,7 @@ import {
   rowsToEntries,
   type ContactEntry,
 } from "@/app/c/[slug]/campaigns/contactList";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { renderClientPage } from "./harness";
 
@@ -217,6 +218,8 @@ describe("the contact editor", () => {
     expect(screen.getByText(/1 can't be called/)).toBeTruthy();
     expect(screen.getByText(/1 duplicate/)).toBeTruthy();
     expect(screen.getByText("We can't read this number")).toBeTruthy();
+    // The list is only in this page until it is added, so leaving asks.
+    expect(hasOpenDrafts()).toBe(true);
   });
 
   it("reads an Excel sheet on the server and checks its rows as a CSV's", async () => {

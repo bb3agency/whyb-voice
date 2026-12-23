@@ -330,10 +330,7 @@ function Sources({ campaignId, space, canWrite, refusal }: Props) {
       aside={count > 0 ? `${count} chosen` : undefined}
     >
       <div className="space-y-4">
-        {/* Keyed on what is saved, so an item added below shows ticked rather than being
-            dropped by ticks still waiting to be saved. */}
         <SourcePicker
-          key={space.source_ids.join()}
           saved={space.source_ids}
           legend="Files and notes for this campaign"
           canWrite={canWrite}
@@ -382,6 +379,9 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const [flowKey, setFlowKey] = useState(0);
   // The call flow offers its own Reload beside its Save, which full screen keeps in view.
   const [savedFromFlow, setSavedFromFlow] = useState(false);
+  // Unsaved words in the call flow or in Edit script: neither is taken away while it holds some.
+  const [flowDirty, setFlowDirty] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
   const [asking, setAsking] = useState<Asking>({ tone: "", note: "" });
   //: The draft the owner chose to review part by part instead of in the live view.
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -462,19 +462,19 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   // A failed try leaves the script open to editing, so putting its notice away closes nothing.
   const lastDraft = useRef(proposal?.status);
   useEffect(() => {
-    if (lastDraft.current && !proposal && !(lastDraft.current === "failed" && editing)) closeEditor();
+    if (lastDraft.current && !proposal && !(editing && (editorDirty || lastDraft.current === "failed"))) closeEditor();
     lastDraft.current = proposal?.status;
   });
 
   // The draft is settled by the save itself, so a save whose put-live is refused does not leave
   // it standing over the script it kept. A part saved in the editor closes by itself and leaves
   // the list of parts open.
-  const keep = (next: CallScript, editedFrom: CallScript) => {
+  const keep = (next: CallScript, editedFrom: CallScript, proposalId?: string) => {
     setSavedFromFlow(false);
     // A reviewed draft is kept over the script shown beside it, so it sends that one's digest.
     save.mutate(
-      proposal?.status === "ready"
-        ? { script: next, editedFrom, proposalId: proposal.id, expectedDigest: space.script_digest }
+      proposalId
+        ? { script: next, editedFrom, proposalId, expectedDigest: space.script_digest }
         : { script: next, editedFrom, expectedDigest: openedDigest },
     );
   };
@@ -513,7 +513,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           languages={reviewLanguages}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
-          onApply={(next) => keep(next, script ?? EMPTY_SCRIPT)}
+          onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
           onDiscard={() => stopFeedback.run(proposal.id)}
         >
           {proposal.fixes && (
@@ -609,7 +609,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
 
       {proposal && !liveDraft && readyReview}
 
-      {!undecided && editing && (
+      {editing && (editorDirty || !undecided) && (
         <div className="rounded-card border border-line bg-surface p-4">
           <ScriptPartsEditor
             script={script ?? EMPTY_SCRIPT}
@@ -617,13 +617,14 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             steps={false}
             generatePart={generatePart}
             languages={reviewLanguages}
-            saving={save.isPending}
-            refusal={saveRefusal}
+            saving={save.isPending && !savedFromFlow}
+            refusal={savedFromFlow ? undefined : saveRefusal}
             onOpenPart={() => {
               setOpenedDigest(space.script_digest);
               save.reset();
             }}
-            onSave={keep}
+            onSave={(next, from) => keep(next, from)}
+            onDirty={setEditorDirty}
             onClose={closeEditor}
             warnings={warnings}
             show={showing}
@@ -657,44 +658,49 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                   onFix={(instruction) => askFeedback.run({ instruction })}
                 />
               </div>
-              <CampaignFlow
-                key={flowKey}
-                campaignId={campaignId}
-                agentId={space.agent_id}
-                languages={flowLanguages}
-                script={script}
-                canWrite={canWrite}
-                refusal={refusal}
-                saving={save.isPending}
-                saveError={save.error}
-                stamp={space.script_digest}
-                onSave={async (next, opened) => {
-                  setSavedFromFlow(true);
-                  await save.mutateAsync({ script: next, ...opened });
-                }}
-                onReload={reloadScript}
-                mapping={ask.isPending && ask.variables?.part === FLOW_PART}
-                asking={ask.isPending}
-                versions={versions.data}
-                outcomesPending={space.step_outcomes_pending}
-                restore={restoreFeedback}
-                onRestore={(input) => restore.mutateAsync(input)}
-                outcomesByOwner={space.step_outcomes_by_owner}
-                rewriteOutcomes={rewriteFeedback}
-                onRewriteOutcomes={() => rewrite.mutateAsync()}
-                onMapScenarios={
-                  main ? () => askFeedback.run({ part: FLOW_PART, language: main }) : undefined
-                }
-                onWriteExamples={(part, language, instruction) =>
-                  askFeedback.run({ part, language, instruction, ...(asking.tone ? { tone: asking.tone } : {}) })
-                }
-              />
             </>
           ) : hasTask ? (
             // Before it has a purpose, the band above already says what comes first.
             <p className="text-body text-ink-muted">{`No script yet. Press ${GENERATE_LABEL} above.`}</p>
           ) : null}
         </div>
+      )}
+
+      {/* Steps changed and not saved stay here while Edit script is open or a draft waits above. */}
+      {script && (flowDirty || (!undecided && !editing)) && (
+        <CampaignFlow
+          key={flowKey}
+          onDirty={setFlowDirty}
+          campaignId={campaignId}
+          agentId={space.agent_id}
+          languages={flowLanguages}
+          script={script}
+          canWrite={canWrite}
+          refusal={refusal}
+          saving={save.isPending && savedFromFlow}
+          saveError={editing && !savedFromFlow ? null : save.error}
+          stamp={space.script_digest}
+          onSave={async (next, opened) => {
+            setSavedFromFlow(true);
+            await save.mutateAsync({ script: next, ...opened });
+          }}
+          onReload={reloadScript}
+          mapping={ask.isPending && ask.variables?.part === FLOW_PART}
+          asking={ask.isPending}
+          versions={versions.data}
+          outcomesPending={space.step_outcomes_pending}
+          restore={restoreFeedback}
+          onRestore={(input) => restore.mutateAsync(input)}
+          outcomesByOwner={space.step_outcomes_by_owner}
+          rewriteOutcomes={rewriteFeedback}
+          onRewriteOutcomes={() => rewrite.mutateAsync()}
+          onMapScenarios={
+            main ? () => askFeedback.run({ part: FLOW_PART, language: main }) : undefined
+          }
+          onWriteExamples={(part, language, instruction) =>
+            askFeedback.run({ part, language, instruction, ...(asking.tone ? { tone: asking.tone } : {}) })
+          }
+        />
       )}
     </FoldSection>
   );

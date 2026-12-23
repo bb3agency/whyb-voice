@@ -107,6 +107,25 @@ describe("a campaign's sources", () => {
     );
   });
 
+  it("keeps ticks still to be saved when a note is added beside them", async () => {
+    const rendered = await render({
+      [`POST ${base}/sources/note`]: workspaceFixture({ source_ids: [NEW_ID] }),
+      [`PUT ${base}/sources`]: workspaceFixture({ source_ids: [FILE_ID, NEW_ID] }),
+      "/v1/kb/notes": { notes: [note(NOTE_ID, "Diwali offer"), note(NEW_ID, "Plan prices")] },
+    });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Price list\.pdf/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a file or note" }));
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Service plans start at 999." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const added = (await screen.findByRole("checkbox", { name: /Plan prices/ })) as HTMLInputElement;
+    await waitFor(() => expect(added.checked).toBe(true));
+    expect((screen.getByRole("checkbox", { name: /Price list\.pdf/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Save files and notes" }));
+    await waitFor(() =>
+      expect(bodyOf(rendered.calls, "PUT", `${base}/sources`)).toEqual({ source_ids: [FILE_ID, NEW_ID] }),
+    );
+  });
+
   it("refuses an empty note before sending anything", async () => {
     const rendered = await render();
     await screen.findByRole("group", { name: "Files and notes for this campaign" });

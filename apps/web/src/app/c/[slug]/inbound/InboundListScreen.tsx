@@ -228,7 +228,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
         onePress((release) =>
           create.mutate(
             { agent_id: chosen },
-            { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)), onError: release },
+            { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}?${FROM_LIST}`)), onError: release },
           ),
         );
       }}

@@ -33,6 +33,7 @@ export function CampaignHeaderActions({
   refusal,
   onGone,
   onCopied,
+  fromList = "",
   show = "controls",
 }: {
   slug: string;
@@ -44,6 +45,8 @@ export function CampaignHeaderActions({
   refusal: string | undefined;
   onGone: () => void;
   onCopied: (id: string) => void;
+  /** The page's own `?from=list`, so Edit comes back to a page that still leads to the list. */
+  fromList?: string;
   /** Which buttons this copy carries (founder, 16 Nov 2026): the controls beside Collapse
    * all, Duplicate beside the campaign's name, Call the unreached again in Where it stands.
    * Archive is the campaigns list's own button. */
@@ -104,7 +107,7 @@ export function CampaignHeaderActions({
       id: "edit",
       label: "Edit",
       icon: <Pencil className="h-3.5 w-3.5" />,
-      href: href(`/c/${slug}/campaigns/${campaignId}/edit`),
+      href: href(`/c/${slug}/campaigns/${campaignId}/edit${fromList}`),
     });
   }
   // Stop campaign is shown in every state beside Start (founder, 16 Nov 2026), switched off

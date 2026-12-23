@@ -9,6 +9,7 @@ import type { CallOutcomes } from "@/lib/api/callOutcomes";
 import type { LaunchCheck } from "@/lib/api/campaigns";
 import type { Me } from "@/lib/api/client";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import {
   FIXTURE_AGENT_ID as AGENT_ID,
@@ -188,6 +189,19 @@ describe("the consent declaration on a draft", () => {
 });
 
 describe("the kind of call on Edit", () => {
+  it("asks before leaving only once something is changed", async () => {
+    await renderClientPage(
+      <EditCampaignPage params={Promise.resolve({ slug: "acme", campaignId: CAMPAIGN_ID })} />,
+      newRoutes({ [`/v1/campaigns/${CAMPAIGN_ID}`]: progressFixture() }),
+    );
+    const name = await screen.findByLabelText("Name");
+    expect(hasOpenDrafts()).toBe(false);
+    fireEvent.change(name, { target: { value: "Pongal offer" } });
+    expect(hasOpenDrafts()).toBe(true);
+    fireEvent.change(name, { target: { value: "Diwali offer" } });
+    expect(hasOpenDrafts()).toBe(false);
+  });
+
   it("offers Service only while WHYB Voice's telemarketer registration is not live, and never Transactional", async () => {
     await renderClientPage(
       <EditCampaignPage params={Promise.resolve({ slug: "acme", campaignId: CAMPAIGN_ID })} />,
@@ -398,6 +412,18 @@ describe("calls at once on the create page", () => {
   });
 });
 
+describe("the call settings", () => {
+  it("say a change is not saved, and ask before leaving with it", async () => {
+    await renderClientPage(campaignPage(), detail(progressFixture()));
+    await openTab("Settings");
+    const from = await screen.findByLabelText("From");
+    expect(screen.queryByText("You have unsaved changes.")).toBeNull();
+    fireEvent.change(from, { target: { value: "11:00" } });
+    expect(screen.getByText("You have unsaved changes.")).toBeTruthy();
+    expect(hasOpenDrafts()).toBe(true);
+  });
+});
+
 describe("adding people to a draft", () => {
   it("offers no lead picker: people come from a file, a paste or one at a time", async () => {
     await renderClientPage(campaignPage(), detail(progressFixture({ id: CAMPAIGN_ID, status: "draft" })));
@@ -419,6 +445,19 @@ describe("one campaign's page", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete draft…" }));
     expect(screen.getByText("Delete this draft?")).toBeTruthy();
     expect(rendered.calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
+  it("keeps the way back to the list through Edit", async () => {
+    window.history.replaceState(null, "", "/?from=list");
+    try {
+      await renderClientPage(campaignPage(), detail(progressFixture()));
+      expect((await screen.findByRole("link", { name: "Edit" })).getAttribute("href")).toBe(
+        `/c/acme/campaigns/${CAMPAIGN_ID}/edit?from=list`,
+      );
+      expect(screen.getByRole("link", { name: "All campaigns" })).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("says an operator-archived campaign calls nobody, why, and offers only Restore and a copy (F-10)", async () => {

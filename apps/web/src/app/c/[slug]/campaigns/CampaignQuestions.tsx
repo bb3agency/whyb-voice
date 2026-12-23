@@ -20,6 +20,7 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { matchesWords } from "./matchWords";
 import { NOTE_MAX_CHARS } from "@/lib/textLimits";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 const KIND: Record<CampaignQuestion["kind"], string> = {
   didnt_know: "Did not know",
@@ -105,6 +106,7 @@ function Question({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
+  useUnsavedGuard(!done && text.trim() !== "");
   const submit = () =>
     answer.mutate(
       { topic: question.topic, answer: text.trim() },

@@ -13,6 +13,7 @@ import { FileDrop } from "@/components/fileDrop";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { NewCampaignSource } from "@/lib/api/campaignWorkspace";
 import { NOTE_MAX_CHARS } from "@/lib/textLimits";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 type Kind = NewCampaignSource["kind"];
 
@@ -47,6 +48,8 @@ export function AddSourceForm({
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
+
+  useUnsavedGuard(open && (file !== null || [name, url, note].some((typed) => typed.trim() !== "")));
 
   const reset = () => {
     setOpen(false);

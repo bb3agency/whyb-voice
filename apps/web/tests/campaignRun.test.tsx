@@ -85,7 +85,7 @@ describe("where a campaign is in its run", () => {
   it("ends stopped for good, or with every step done", () => {
     const stopped = campaignRun(progressFixture({ ...LAUNCHED, status: "cancelled", contacts: { pending: 4, connected: 1 }, total: 5 }));
     expect(stopped.hold).toBe("stopped");
-    expect(stopped.steps[stopped.current].label).toBe("Stopped for good");
+    expect(stopped.steps[stopped.current].label).toBe("Stopped");
     const done = campaignRun(progressFixture({ ...LAUNCHED, status: "completed", contacts: { connected: 5 }, total: 5 }));
     expect(done.current).toBe(done.steps.length);
   });

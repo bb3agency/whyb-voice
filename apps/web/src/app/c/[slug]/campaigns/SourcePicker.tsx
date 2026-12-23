@@ -16,6 +16,7 @@ import { ActionButton } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useKbNotes, useKbUploads } from "@/lib/api/kb";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { matchesWords } from "./matchWords";
 
@@ -89,8 +90,18 @@ export function SourcePicker<TData, TError, TContext>({
   const sources = useSourceChoices();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [query, setQuery] = useState("");
+  // A file added below is saved at once while ticks here still wait: it joins them.
+  const [before, setBefore] = useState(saved);
+  if (before.join() !== saved.join()) {
+    setBefore(saved);
+    if (picked) {
+      const kept = picked.filter((id) => saved.includes(id) || !before.includes(id));
+      setPicked([...kept, ...saved.filter((id) => !before.includes(id) && !kept.includes(id))]);
+    }
+  }
   const chosen = picked ?? saved;
   const dirty = picked !== null && [...picked].sort().join() !== [...saved].sort().join();
+  useUnsavedGuard(dirty);
   const shown = sources.choices.filter((choice) => matchesWords(query, [choice.name, choice.kind]));
   // Picked ids no longer in the list have no box to untick, so they are cleared as a group.
   const known = new Set(sources.choices.map((choice) => choice.id));

@@ -26,7 +26,8 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON, formatCount } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
-import type { useCampaignProgress, useLaunchCheck } from "@/lib/api/campaigns";
+import { useCostEstimate, type useCampaignProgress, type useLaunchCheck } from "@/lib/api/campaigns";
+import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { useAnswersOnly } from "../CallingOutNotice";
@@ -39,6 +40,8 @@ import {
   peopleSectionId,
   useOpenCampaignSection,
 } from "./campaignSections";
+import { estimateWords } from "./campaignSummary";
+import { whenWords } from "./callingWindow";
 import { reviewHoldsResume } from "./resumeHold";
 
 /** The section a launch rule is fixed in. */
@@ -133,11 +136,14 @@ export function StartCampaign({
   const openSection = useOpenCampaignSection();
   const answersOnly = useAnswersOnly();
   const [asking, setAsking] = useState(false);
+  const { session } = useClientRealm();
   const data = progress.data;
   const resuming = status === "paused";
   // A paused campaign, or one stopped before Stop became a pause, picks up where it stopped.
   const carryOn = resuming || status === "cancelled" || status === "completed";
   const action = resuming ? resume : launch;
+  // Said again where it is pressed: on a phone the box that shows it is folded.
+  const cost = estimateWords(useCostEstimate(session, campaignId, asking && !carryOn).data);
 
   // The server's own refusal, rule by rule, when the start was refused after all.
   const refused: Problem[] =
@@ -263,13 +269,17 @@ export function StartCampaign({
               <span className="block">
                 {carryOn
                   ? "It carries on from where it stopped."
-                  : `It calls the ${formatCount(data?.total ?? 0)} people on the list.`}
+                  : data?.total === 1
+                    ? "It calls the 1 person on the list."
+                    : `It calls the ${formatCount(data?.total ?? 0)} people on the list.`}
               </span>
               {carryOn && (
                 <span className="block">
                   {waiting === 1 ? "1 person is" : `${formatCount(waiting)} people are`} still to be called.
                 </span>
               )}
+              {data && <span className="block">Calls go out between {whenWords(data, " and ")}.</span>}
+              {cost && !carryOn && <span className="block text-ink">{cost.replace(/\.?$/, ".")}</span>}
               <span className="block">You can stop it at any time.</span>
             </>
           )}

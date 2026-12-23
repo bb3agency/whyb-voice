@@ -50,6 +50,7 @@ import {
 } from "@/lib/api/scriptVersions";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useClientRealm } from "@/lib/api/session";
 
 import {
@@ -98,7 +99,10 @@ export function CampaignFlow({
   rewriteOutcomes,
   onRewriteOutcomes,
   onWriteExamples,
+  onDirty,
 }: {
+  /** Whether steps are changed and not saved, so the page keeps them on screen. */
+  onDirty?: (dirty: boolean) => void;
   /** Pip rewrites one part (its name as the part, a language, what to change): a scenario's
    *  examples, or the opening line. The draft comes back for review like any part Pip
    *  rewrites. Absent while it cannot. */
@@ -269,6 +273,8 @@ export function CampaignFlow({
   const sections = sectionsOf(draft);
   const issues = useMemo(() => validate(draft, limits), [draft, limits]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(script);
+  useUnsavedGuard(dirty);
+  useDirtyReport(dirty, onDirty);
   const readOnly = !canWrite;
   // Pip writes from the saved script, so a scenario changed here is saved first.
   const writeExamples = onWriteExamples
@@ -482,8 +488,10 @@ export function CampaignFlow({
           </h3>
           {!folded && (
             <p className="mt-0.5 text-meta text-ink-muted">
-              Each column is a step of the call; each box is something the caller
-              might say. Choose a box to change it, then pick where it goes next.
+              {desktop
+                ? "Each column is a step of the call; each box is something the caller might say."
+                : "Each box is something the caller might say, step by step."}{" "}
+              Choose a box to change it, then pick where it goes next.
             </p>
           )}
         </div>

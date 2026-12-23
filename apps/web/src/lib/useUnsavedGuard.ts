@@ -74,6 +74,17 @@ export function useUnsavedGuard(dirty: boolean): void {
   }, [dirty]);
 }
 
+/** Tells the page that holds a form whether it has unsaved edits; false once the form is gone. */
+export function useDirtyReport(dirty: boolean, report: ((dirty: boolean) => void) | undefined): void {
+  useEffect(() => {
+    if (!dirty) return;
+    report?.(true);
+    return () => report?.(false);
+    // Only the form's own state: a page passes a new function on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty]);
+}
+
 /**
  * Where `useUnsavedGuard` reports a draft to a container that can move the reader without
  * unloading the page. `report(id, dirty)` is called whenever a guarded form's dirtiness

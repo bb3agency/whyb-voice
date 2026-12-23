@@ -26,7 +26,7 @@ import { ActionButton } from "@/components/arc/feedback";
 import type { CallScript } from "@/lib/api/script";
 import { scrollToFirstFinding } from "@/lib/api/scriptChecks";
 import { keepInView } from "@/lib/keepInView";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { placed } from "../../../campaigns/scenarioModel";
 import { PART_OF_FIELD, PartEditor, SectionFields, partShows, sectionShows, unshownIssues } from "./ProposalEditors";
@@ -101,6 +101,7 @@ export function ScriptPartsEditor({
   show = null,
   refusal,
   onOpenPart,
+  onDirty,
 }: {
   /** The saved script: every Save starts from it and changes one part. */
   script: CallScript;
@@ -111,6 +112,8 @@ export function ScriptPartsEditor({
   /** A part opened on the script as it is now: the caller notes which version that is, and
    *  drops the refusal of the part before it. */
   onOpenPart?: () => void;
+  /** Whether the open part holds unsaved words, so the page does not take the editor away. */
+  onDirty?: (dirty: boolean) => void;
   onClose: () => void;
   saving?: boolean;
   /** Parts another surface edits, not listed here. */
@@ -148,6 +151,7 @@ export function ScriptPartsEditor({
   const [nudged, setNudged] = useState(false);
   const dirty = openId !== null && JSON.stringify(draft) !== JSON.stringify(script);
   useUnsavedGuard(dirty);
+  useDirtyReport(dirty, onDirty);
 
   const open = rows.find((r) => r.id === openId) ?? null;
   const issues = useMemo(() => (open ? issuesOn(open, validate(draft, limits)) : []), [open, draft, limits]);

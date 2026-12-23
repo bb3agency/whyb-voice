@@ -400,7 +400,7 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
       ) : (
         <ul className="divide-y divide-line border-t border-line">
           {page.results.map((one) => (
-            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} holdOpen={page.actions.some((a) => a.allowed)} />
+            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} holdOpen={page.actions.some((a) => a.allowed && hasForm(a.kind))} />
           ))}
         </ul>
       )}

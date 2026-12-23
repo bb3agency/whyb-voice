@@ -528,6 +528,34 @@ describe("launching", () => {
     expect(launched[0].method).toBe("POST");
   });
 
+  it("stops saying it is calling once the campaign is stopped", async () => {
+    let launched = false;
+    await openLaunchPanel(check(), ME, {
+      [`/v1/campaigns/${CAMPAIGN_ID}`]: () => (launched ? { ...READY_PROGRESS, status: "paused" } : READY_PROGRESS),
+      [LAUNCH_ROUTE]: () => {
+        launched = true;
+        return LAUNCHED;
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Call 120 people" }));
+    await screen.findByText("Paused");
+    expect(screen.queryByText(/Calling 120 people/)).toBeNull();
+  });
+
+  it("asks before Start with the hours it calls in and what it may cost", async () => {
+    await openLaunchPanel(check(), ME, {
+      [`/v1/campaigns/${CAMPAIGN_ID}`]: { ...PROGRESS, total: 1, calling_hours: { start: "10:00", end: "18:00" } },
+      [`/v1/campaigns/${CAMPAIGN_ID}/cost-estimate`]: {
+        low_inr: "2915.00", high_inr: "4180.00", people: 1, tries: 3, inr_per_min: "4.50", voice: "clear",
+        lookback_days: 30, answered_sampled: 40, dials_sampled: 90, unknown: null,
+      },
+    });
+    const box = await openStart();
+    expect(within(box).getByText("It calls the 1 person on the list.")).toBeTruthy();
+    expect(within(box).getByText("Calls go out between 10am and 6pm IST.")).toBeTruthy();
+    expect(await within(box).findByText("About ₹2,915 to ₹4,180 for this list.")).toBeTruthy();
+  });
+
   it("says why a launch from the checks card was refused, beside the button", async () => {
     await openLaunchPanel(check(), ME, {
       [`/v1/campaigns/${CAMPAIGN_ID}`]: READY_PROGRESS,

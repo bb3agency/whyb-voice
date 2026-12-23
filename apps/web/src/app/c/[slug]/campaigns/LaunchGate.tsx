@@ -193,7 +193,7 @@ export function LaunchGate({
         <div className="min-w-0">
         <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
         {/* No answer below lets a business call out that may only answer calls. */}
-        {!blockers.some((b) => b.rule === ANSWERS_ONLY_RULE) && (
+        {check.data?.ready !== true && !blockers.some((b) => b.rule === ANSWERS_ONLY_RULE) && (
           <p className="text-meta text-ink-muted">It cannot start until each one is answered.</p>
         )}
         <DeclarationDue declaration={declaration.data} href={`${at("/verify-business")}#calling-numbers`} />

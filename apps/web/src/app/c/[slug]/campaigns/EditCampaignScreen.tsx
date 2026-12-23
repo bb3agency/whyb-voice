@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/console/pageHeader";
@@ -21,11 +21,13 @@ import {
 import { useMyCallLines } from "@/lib/api/callLines";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { briefProblem, briefValue } from "./BriefFields";
 import { windowRefusal } from "./callingWindow";
+import { FROM_LIST } from "./jobBack";
 import { BasicsStep, PaceFields, campaignNumbers } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap, useCampaignForm } from "./campaignForm";
 
@@ -60,7 +62,8 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [nameError, setNameError] = useState<string | null>(null);
-  const detail = href(`/c/${slug}/campaigns/${campaignId}`);
+  const fromList = useSearchParams().get("from") === "list" ? `?${FROM_LIST}` : "";
+  const detail = href(`/c/${slug}/campaigns/${campaignId}${fromList}`);
   const data = progress.data;
 
   useEffect(() => {
@@ -85,7 +88,17 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
     setLoaded(true);
   }, [data, loaded, form]);
 
-  // Which campaign this is. The form is not filled by Pip, so leaving always asks first.
+  // What the form holds against what it opened with, so only a real change asks before leaving.
+  const held = JSON.stringify([
+    form.name, form.purpose, form.goal, form.agentId, form.classification, form.numberId, form.concurrency,
+    form.restrictHours, form.windowStart, form.windowEnd, form.retry,
+  ]);
+  const [opened, setOpened] = useState<string | null>(null);
+  if (loaded && opened === null) setOpened(held);
+  const dirty = opened !== null && opened !== held && !update.isSuccess;
+  useUnsavedGuard(dirty);
+
+  // Which campaign this is. The form is not filled by Pip.
   useCopilotSurface(
     data
       ? {
@@ -100,7 +113,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
             { key: "status", label: "Status", value: data.status },
           ],
           apply: noFill,
-          unsaved: true,
+          unsaved: dirty,
         }
       : null,
   );
@@ -143,7 +156,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
               onePress((release) =>
                 duplicate.mutate(
                   { with_unreached: false },
-                  { onSuccess: (made) => router.push(href(`/c/${slug}/campaigns/${made.id}/edit`)), onError: release },
+                  { onSuccess: (made) => router.push(href(`/c/${slug}/campaigns/${made.id}/edit${fromList}`)), onError: release },
                 ),
               )
             }

@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/improve";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useAddFact, useKnows } from "@/lib/api/teach";
 
 import { ImproveCard, WithDiagnosis, type ImproveCardProps } from "./ImproveCard";
@@ -69,6 +70,7 @@ function ReasonRow({ slug, reason, calls }: { slug: string; reason: RefusalReaso
   // to teach an answer that may already be there.
   const taught = knows.isSuccess && knows.data.facts.some((f) => f.question === question);
   const words = REFUSAL_REASON_WORDS[reason];
+  useUnsavedGuard(open && !taught && !add.isSuccess && answer.trim() !== "");
   const fieldId = `teach-${reason}`;
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">

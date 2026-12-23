@@ -22,6 +22,7 @@ import {
   type CampaignInsights,
 } from "@/lib/api/campaignWorkspace";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { ImproveCard, MoveError, percent } from "./ImproveCard";
 
@@ -59,6 +60,7 @@ export function OpeningTestCard({
   useEffect(() => setText(data.opening_b ?? ""), [data.opening_b]);
   const running = data.opening_b != null;
   const typed = text.trim();
+  useUnsavedGuard(typed !== "" && typed !== (data.opening_b ?? ""));
   const small = data.list_size.large_enough === false;
   const decision = data.decision;
   return (

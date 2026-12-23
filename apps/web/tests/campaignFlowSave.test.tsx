@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CampaignWorkspace } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
 import { ToastProvider } from "@/components/arc/toast";
 import { ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 import { EMPTY_SCRIPT, type CallScript, type ConversationStage } from "@/lib/api/script";
 
 import {
@@ -140,6 +141,26 @@ describe("Save flow", () => {
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save flow" })).toBeNull());
     expect(screen.queryByText("Someone else changed this script after you opened it.")).toBeNull();
+  });
+});
+
+describe("steps changed and not saved", () => {
+  it("stay on the page while Edit script is open", async () => {
+    await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
+    await editOutcome();
+    fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
+    expect(await screen.findByText("Edit your script")).toBeTruthy();
+    expect((screen.getByLabelText("Done when…, step 1") as HTMLTextAreaElement).value).toBe("The person is logged in.");
+    expect(screen.getByRole("button", { name: "Save flow" })).toBeTruthy();
+    expect(hasOpenDrafts()).toBe(true);
+  });
+
+  it("give way to Edit script when nothing in them is changed", async () => {
+    await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
+    await screen.findByLabelText("Done when…, step 1");
+    fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
+    expect(await screen.findByText("Edit your script")).toBeTruthy();
+    expect(screen.queryByLabelText("Done when…, step 1")).toBeNull();
   });
 });
 

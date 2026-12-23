@@ -11,6 +11,7 @@ import { ApiProblem } from "@/lib/api/client";
 import { contactsFromExcel } from "@/lib/api/campaignWorkspace";
 import { savedColumnsOf, useImportColumns, useSaveImportColumns } from "@/lib/api/importColumns";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { Pagination } from "@/components/interior/pagination";
 import {
@@ -106,6 +107,8 @@ export function ContactEditor({
   }
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<PendingFile | null>(null);
+  // The list is only in this page until it is added to the campaign.
+  useUnsavedGuard(entries.length > 0 || pending !== null || [pasteText, phone, name].some((typed) => typed.trim() !== ""));
   const savedColumns = savedColumnsOf(useImportColumns(session).data);
   const saveColumns = useSaveImportColumns(session);
   const saveColumnsFeedback = useActionFeedback(saveColumns, {

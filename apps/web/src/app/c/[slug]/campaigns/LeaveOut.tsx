@@ -17,6 +17,7 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { FoldSection } from "./FoldSection";
 import { asciiDigits } from "@/lib/phoneNumber";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Digits a number reaches before the next space can start another (an Indian mobile's ten). */
 const NUMBER_DIGITS = 10;
@@ -67,6 +68,7 @@ export function LeaveOut({
   const leave = useLeaveOut(session, campaignId);
   const putBack = usePutBack(session, campaignId);
   const [text, setText] = useState("");
+  useUnsavedGuard(text.trim() !== "");
   const leaveFeedback = useActionFeedback(leave, {
     errorDisplay: "inline",
     successToast: (out) => (out.left_out === 1 ? "1 person left out" : `${formatCount(out.left_out)} people left out`),
@@ -86,6 +88,7 @@ export function LeaveOut({
       hint="Only this campaign. Your Do-not-call list still applies to every call."
     >
       <Landlines campaignId={campaignId} disabled={disabled} refusal={refusal} />
+      {stopped && <p className="mb-3 text-meta text-ink-muted">It is stopped. Start it again to change who is left out.</p>}
       <div className="space-y-3">
         <label className="block text-meta font-emphasis text-ink">
           Numbers to leave out
@@ -142,14 +145,10 @@ export function LeaveOut({
             <ul className="mt-2 divide-y divide-line">
               {list.data.people.map((person) => (
                 <li key={person.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0 break-words text-body text-ink">
-                    {person.name ? `${person.name} ` : ""}
-                    {/* The dot goes with the number, so none hangs at the end of a line. */}
-                    <span className="whitespace-nowrap tabular-nums">
-                      {person.name ? "· " : ""}
-                      {formatPhone(person.phone_e164)}
-                    </span>
-                    {!person.on_list && <span className="text-meta text-ink-muted"> · not on the list</span>}
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-body text-ink">
+                    {person.name ? <span className="min-w-0 break-words">{person.name}</span> : null}
+                    <span className="whitespace-nowrap tabular-nums">{formatPhone(person.phone_e164)}</span>
+                    {!person.on_list && <span className="text-meta text-ink-muted">Not on the list</span>}
                   </span>
                   <ActionButton
                     variant="secondary-sm"

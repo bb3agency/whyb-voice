@@ -34,7 +34,9 @@ import {
 } from "@/lib/api/campaigns";
 import { useCampaignPurpose } from "@/lib/api/compliancePack";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { CALLING_HOURS_ANCHOR } from "../lead-sources/callingHours";
 import { AtOnceHint } from "./CampaignSettings";
 import { campaignNumbers, describeRetry } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap } from "./campaignForm";
@@ -139,6 +141,14 @@ export function OtherCallSettings({
   const hoursProblem = windowRefusal(start, end);
   const followsHours = start === business.start && end === business.end;
   const followsDays = sameDays(callDays, business.days);
+  const dirty =
+    start !== own.start ||
+    end !== own.end ||
+    !sameDays(callDays, own.days) ||
+    (pickedDays !== null && pickedDays !== (asSet ? AS_SET : storedDays)) ||
+    atOnce !== progress.concurrency ||
+    numberId !== (progress.number_id ?? "");
+  useUnsavedGuard(dirty);
   const useBusiness = () => {
     setStart(business.start);
     setEnd(business.end);
@@ -258,7 +268,7 @@ export function OtherCallSettings({
             </select>
           </label>
           {asSet && pickedDays === null && <p className="mt-1 text-meta text-ink-muted">{retriesNow}.</p>}
-          <p className="mt-1 text-meta text-ink-faint">At most {maxDays} {maxDays === 1 ? "day" : "days"}, so no one is called every day.</p>
+          <p className="mt-1 text-meta text-ink-faint">At most {maxDays} {maxDays === 1 ? "day" : "days"}, so no one is called without end.</p>
         </div>
       </div>
 
@@ -345,6 +355,9 @@ export function OtherCallSettings({
         >
           Save
         </ActionButton>
+        {dirty && feedback.status !== "pending" && feedback.status !== "success" && (
+          <span className="text-meta text-ink-muted">You have unsaved changes.</span>
+        )}
       </div>
 
       {startLater && <div className="mt-6 border-t border-line pt-5">{startLater}</div>}
@@ -370,7 +383,7 @@ function BusinessHoursLine({
     return (
       <p className="mt-2 text-meta text-ink-muted">
         Your business hours.{" "}
-        <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SENTENCE_ACTION}>
+        <Link href={href(`/c/${session.orgSlug}/lead-sources#${CALLING_HOURS_ANCHOR}`)} className={SENTENCE_ACTION}>
           Change them
         </Link>
       </p>
@@ -396,7 +409,7 @@ function HolidaysLine({ holidays }: { holidays: readonly string[] }) {
   return (
     <p className="mt-1 text-meta text-ink-muted">
       {words ?? "No holidays set."}{" "}
-      <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SENTENCE_ACTION}>
+      <Link href={href(`/c/${session.orgSlug}/lead-sources#${CALLING_HOURS_ANCHOR}`)} className={SENTENCE_ACTION}>
         {words ? "Change" : "Add holidays"}
       </Link>
     </p>

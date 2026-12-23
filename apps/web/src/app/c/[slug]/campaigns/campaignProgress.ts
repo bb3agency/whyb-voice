@@ -83,7 +83,7 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
       : []),
     {
       id: "done",
-      label: stopped ? "Stopped for good" : finished ? "All calls made" : "Wrapping up",
+      label: stopped ? "Stopped" : finished ? "All calls made" : "Wrapping up",
     },
   ];
 

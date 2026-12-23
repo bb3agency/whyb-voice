@@ -26,6 +26,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { CallingOutNotice, useAnswersOnly } from "../CallingOutNotice";
+import { FROM_LIST } from "./jobBack";
 import { NoAgentYet } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap, nameFromGoal } from "./campaignForm";
 
@@ -73,7 +74,8 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
       {
         onSuccess: (made) => {
           void queryClient.invalidateQueries({ queryKey: ["campaigns", session.orgSlug] });
-          router.replace(href(`/c/${slug}/campaigns/${made.id}`));
+          // Begun from an agent, it leads back to that agent; from the list, to the list.
+          router.replace(href(`/c/${slug}/campaigns/${made.id}${wanted ? "" : `?${FROM_LIST}`}`));
         },
         onError: () => {
           started.current = false;

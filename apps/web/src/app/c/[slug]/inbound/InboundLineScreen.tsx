@@ -507,6 +507,8 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     setShowing({ stageId: null, part });
   };
   const [versionsOpen, setVersionsOpen] = useState(false);
+  // Unsaved words in Edit script: it is not taken away while it holds some.
+  const [editorDirty, setEditorDirty] = useState(false);
   useEffect(() => {
     const show = (event: Event) => {
       if (!script) return;
@@ -532,7 +534,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   // A failed try leaves the script open to editing, so putting its notice away closes nothing.
   const lastDraft = useRef(proposal?.status);
   useEffect(() => {
-    if (lastDraft.current && !proposal && !(lastDraft.current === "failed" && editing)) closeEditor();
+    if (lastDraft.current && !proposal && !(editing && (editorDirty || lastDraft.current === "failed"))) closeEditor();
     lastDraft.current = proposal?.status;
   });
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
@@ -660,7 +662,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
 
       {proposal && !liveDraft && readyReview}
 
-      {!undecided && editing && (
+      {editing && (editorDirty || !undecided) && (
         <div>
           {checks.isError && <ChecksUnread onRetry={() => void checks.refetch()} />}
           <ScriptPartsEditor
@@ -675,6 +677,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
               save.reset();
             }}
             onSave={(next, from) => keep(next, from)}
+            onDirty={setEditorDirty}
             onClose={closeEditor}
           />
         </div>

@@ -698,7 +698,7 @@ function DuplicateButton({
         onePress((release) =>
           duplicate.mutate(
             { with_unreached: false },
-            { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/campaigns/${made.id}`)), onError: release },
+            { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/campaigns/${made.id}?${FROM_LIST}`)), onError: release },
           ),
         )
       }
