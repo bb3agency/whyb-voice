@@ -349,7 +349,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 09-12 | B | Leave people out, 375 | Phone numbers break in two: | fixed 123b618b5 |
 | 09-13 | B | Test call, "Your test calls", 375 | Each call's four actions fall into two uneven lines: | fixed 123b618b5 |
 | 09-14 | B | Settings, `Integrations` rows, 375 | "Connect" sits alone 23px under "Put back to shared" with an empty right half, so three rows take 530px and the button looks like it belongs to nothin | fixed e51a56d |
-| 09-15 | B | Settings, `Integrations` fold title | The gold title and icon are hard to read on cream: | left: campaigns keep their look |
+| 09-15 | B | Settings, `Integrations` fold title | The gold title and icon are hard to read on cream: | fixed 801a8d275, founder 23 Dec |
 | 09-16 | B | `/campaigns/{id}/edit`, Set hours picked | The line under the switch still says "Your hours from Leads & hours." when the owner has picked Set hours and typed his own. | fixed 28d338176 |
 | 09-17 | B | Settings, Scheduled and Repeats card when something still blocks the s | "Won't start until the items below are fixed." and "Couldn't start. | fixed 28d338176 |
 | 09-18 | B | Script, `Files and notes it can use`, Add a file or note, all widths | "Write a note", "Upload a file" and "Add a link" look the same whichever is open, so the owner cannot see which form is showing. | fixed 28d338176 |
@@ -1085,7 +1085,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-30 | C | InlineEdit, phone | Editing box about 34 high between 44 px tick and x | fixed f241d7f |
 | 02-31 | C | Chart captions | "Show as table" floats between the title and the line under it when there are two lines; legend marks are a dash (lines), a dot (ring) and a square (b | fixed a48172d9b |
 | 02-32 | C | Pieces from the older set | Corners 7, 9, 10, 11, 13, 14 px and brown-tinted shadows and bevels, against 8/12 and no resting shadow | fixed f241d7f |
-| 02-33 | C | Campaign-step number badge | White on blue 4.4 to 1, needs 4.5 (12 px) | founder: may the campaign screens' step number badge go one shade darker? White on their blue is 4.4 to 1 and small text needs 4.5; every colour there was kept as you asked |
+| 02-33 | C | Campaign-step number badge | White on blue 4.4 to 1, needs 4.5 (12 px) | fixed 4287b4ef1, founder 23 Dec |
 | 02-34 | C | The kit page itself | Its drawer note says "Unsaved typing asks before it closes"; it does not. | fixed d9f2586 |
 | 03-21 | C | Page heads | The filled button is 37 high with 16px sides, the bordered ones beside it 35 with 12px. | fixed abbb158 |
 | 03-22 | C | /c, Latest calls and others | Cards end with more white than they begin with: | fixed f6d1ec8 |
@@ -1142,7 +1142,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 04-28 | C | /agents/first team step, agent card | The voice row reads "Chosen … Change" with no word "voice". | fixed 9afac67c8 |
 | 04-29 | C | /agents/first call stage | The agent is a round pale disc here and a solid square mark everywhere else. | fixed 9afac67c8 |
 | 04-30 | C | /agents/first call stage, opening player, agreement details | Grey bordered boxes inside a white box (box in a box). | fixed 9afac67c8 |
-| 04-31 | C | /agents/first team step, Go live card | A band of typed symbols (64-104px) opens the card and its characters run to the card's edges; it says nothing. | founder: the band of drawn symbols at the top of the Go live card on the first agent's last step: keep it (it now stays inside the card), or drop it? |
+| 04-31 | C | /agents/first team step, Go live card | A band of typed symbols (64-104px) opens the card and its characters run to the card's edges; it says nothing. | fixed bca74b906, founder 23 Dec |
 | 04-32 | C | /agents/first team step, 1440 | The only filled button on the screen, "Add credit", is the 28px small one and repeats its own row's label. | fixed 9afac67c8 |
 | 04-34 | C | /agents/first team step | "Ready for its first real callers." with a "Ready" chip contradicts "Until then, Asha only makes test calls to you." The hint is also hidden on a phon | fixed 9afac67c8 |
 | 04-35 | C | /agents/first team step | The agent and Go live cards are hand-made copies of the kit's panel; three trial chips float on the canvas under them. | fixed 9afac67c8 |
@@ -1774,7 +1774,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 10-154 | C | /phone-number/existing-number step 1, 375 | The Mobile / Landline / Office system control stops 12px short of the boxes above and below (347 against 359). | fixed 1d30ed8 |
 | 10-155 | C | /phone-number/existing-number, 1440 | Guide panel is 768px and hard left; the staff note above it is 1120px; the phone number box is 718px wide for ten digits. | fixed 1d30ed8 |
 | 10-156 | C | /phone-number/existing-number, no WHYB number yet | The whole page is one side-barred line "Get your WHYB Voice number first" with no reason shown (it is behind ⓘ). | fixed 1d30ed8 |
-| 10-157 | C | /phone-number/existing-number and /phone-number?section=existing | Three names for one thing: | founder: consent wording of the tick (test the forward or call forwarding) |
+| 10-157 | C | /phone-number/existing-number and /phone-number?section=existing | Three names for one thing: | fixed c598bc2dd, founder 23 Dec |
 | 10-158 | C | /settings/line-protection, no problems | "No problems in the last 30 days." is centred under a left-aligned title. | fixed 558dc03 |
 | 10-159 | C | /settings/line-protection, a problem open, 375 | Fold "What happened" opens on a first line that is again "What happened". | fixed 558dc03 |
 | 10-160 | C | /settings/line-protection, problems | "Ongoing"/"Fixed" stands at the right for short titles and drops to its own line for longer ones at 375. | fixed 558dc03 |
@@ -2270,7 +2270,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 15-99 | C | T/commercials, terms drawer | Day and time are stacked at 1440 and side by side at 375, the wrong way round. | fixed 9b186aa |
 | 15-100 | C | T/commercials, terms drawer | Three grey paragraphs around the form. | fixed 9b186aa |
 | 15-101 | C | T/commercials, platform fee | Errors are put inside a row of buttons, so a long refusal is squeezed into a narrow column. | fixed 9b186aa |
-| 15-102 | C | T/spend, Recompute | Asks for a typed word though it only checks the cap again. | founder: may the typed word on Recompute the cap go, as it only checks the cap again |
+| 15-102 | C | T/spend, Recompute | Asks for a typed word though it only checks the cap again. | fixed dea173e0e, founder 23 Dec |
 | 15-103 | C | /admin/balances, service drawer | Two saves near each other with different looks and words ("Save", then "Save levels"), and a "Close" button beside the ×. | fixed 8089971 |
 | 15-104 | C | /admin/balances, service drawer | 32px of empty space under Save before the next rule, 20 elsewhere. | fixed 8089971 |
 | 15-105 | C | /admin/balances, service drawer, set-up | The address sits at the top of a box made taller by the copy button: | fixed 8089971 |
@@ -2966,7 +2966,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-57 | C | /settings/lead-details, Replace works | The filled "Replace on 3" stays lit with the same three ticked, as if nothing had been done, under a plain grey line saying it was | fixed 3715999 |
 | 33-58 | C | /settings/lead-details, Add an outcome | The new box is added empty and the page at once says "Not saved yet: | fixed 3715999 |
 | 33-59 | C | Any one-line toast, 375 ("Turned off", "Saved") | The words sit about 9px above the middle of the 44px close button, with an empty strip under them | fixed f337252 |
-| 33-60 | C | Toast on desktop, lists that reach the foot of the screen | The toast lies over the Action column of the last rows for 5 seconds: | founder: may desktop toasts move from the bottom right (your choice of 24 Oct 2026) to the middle of the foot, so they do not lie over a list's action column? |
+| 33-60 | C | Toast on desktop, lists that reach the foot of the screen | The toast lies over the Action column of the last rows for 5 seconds: | fixed a941aef7c, founder 23 Dec |
 | 33-61 | C | Saved views, name already taken, then Cancel (Call logs; same bar on L | "That name is taken. | fixed a853c7552 |
 | 33-62 | C | /calls/<id>, Show full transcript refused | The button turns to "Hide full transcript" though nothing was opened; the red box says only an owner can open it | fixed 81a6310 |
 | 33-63 | C | /calls/<id>, Make this call a test, Discard | Only a tick on a button inside the form that then closes (from code), while Save test beside it gives a toast. | fixed ba1dfe4 |
@@ -2977,7 +2977,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-68 | C | /lead-sources, Meta setup, 375 | Both copy buttons drop to a line of their own under the thing they copy, 18px in from the edge; at 1440 they sit beside it | fixed 33e39df |
 | 33-69 | C | /lead-sources, one source being switched | Every source's switch fades at once, and the one pressed goes on saying "On" with no sign of its own | fixed 33e39df |
 | 34-22 | C | Every screen here, both | After an action whose button goes, fades or is replaced, the keyboard falls to the page: | fixed c3b5632 |
-| 34-23 | C | Every toast at 375 | The toast (351x66 at 12,12) covers the whole top bar, menu, search, live calls and bell, for 5 s. | fixed f337252 |
+| 34-23 | C | Every toast at 375 | The toast (351x66 at 12,12) covers the whole top bar, menu, search, live calls and bell, for 5 s. | fixed f337252 (phone) and a941aef7c (computer), founder 23 Dec |
 | 34-24 | C | Buttons while they work: Pause, Restore, What it notes Save | The spinner stands beside the button's own icon, so two pictures at once (spinner and disk). | fixed 2c40b33a6 |
 | 34-25 | C | Rename a campaign or line, all widths | The old name shows with a green "Saved" for about 650 ms before the new one. | fixed 123b618b5 |
 | 34-26 | C | Save alerts, campaign and line | The toast says only "Saved". | fixed 123b618b5 |
@@ -3233,7 +3233,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 39-55 | C | Most client pages, loading | Two grey shapes one after the other: | fixed 8327cad |
 | 39-56 | C | new-numbers, whatsapp, voices, reply-times, pip-quality, balances, qa- | Grey shape unlike the page: | fixed 1edc02af0 |
 | 39-57 | C | /settings/alerts, /lead-sources, /improve, /knowledge, /inbound/<id>,  | Panels arrive one by one and push the rest down: | fixed 64ae2c535 |
-| 39-58 | C | /performance, /settings/alerts, /knowledge, loading | General words show first and are replaced: | performance fixed d88f8d2; /settings/alerts and /knowledge are their own fixers' |
+| 39-58 | C | /performance, /settings/alerts, /knowledge, loading | General words show first and are replaced: | performance fixed d88f8d2; /knowledge fixed 8540bbaeb; /settings/alerts fixed 4fac315d5 |
 | 39-59 | C | Client sidebar and bar, loading | The footer shows '?' and two dashes; the credit and live-call chips, 'New agent' and 'Add credit' arrive later and push the bar's other buttons left. | fixed a48172d9b |
 | 39-60 | C | /auth/accept-invitation and /auth/admin/bootstrap without a code, load | The whole form shows for a moment (Accept with Google, password boxes), then is swapped for 'This invitation link is missing its code'; the card jumps | fixed 29b697286 |
 | 39-61 | C | /auth/account, loading | After 'Checking your session' it goes on to /c/<business>/account by way of three different frames. | fixed 29b697286 |
