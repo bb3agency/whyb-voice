@@ -96,7 +96,8 @@ export function WhereCallsRun({
   const serverLimits: ServerLimits = { disk: limitOf(DISK_ALARM), steal: limitOf(STEAL_ALARM) };
 
   return (
-    <div className="space-y-6">
+    // `gap`, not `space-y`: a block that draws nothing leaves no room behind.
+    <div className="flex flex-col gap-6">
       <LoopHome access={settings} limits={serverLimits} />
       {runsOn && (
         <ChoiceCards

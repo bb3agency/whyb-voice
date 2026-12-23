@@ -1,5 +1,6 @@
 "use client";
 
+import { Refused } from "@/app/admin/ops/ReadFailure";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListPlus } from "lucide-react";
@@ -20,7 +21,6 @@ import { CopyButton } from "@/components/interior/copy-button";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
-  RestrictionNote,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -268,7 +268,7 @@ export function DncScreen() {
 
       {!write.allowed && write.reason ? (
         <Panel>
-          <RestrictionNote reason={write.reason} />
+          <Refused reason={write.reason} />
         </Panel>
       ) : null}
 

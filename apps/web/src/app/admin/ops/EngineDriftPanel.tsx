@@ -1,7 +1,6 @@
 "use client";
 
 import { NoticeBox, Skeleton, formatCount, formatIST } from "@/components/ui";
-import { Why } from "@/components/why";
 
 import type { EngineDriftState } from "./opsSurfaceState";
 
@@ -100,47 +99,45 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
         )}
 
         {read !== null && (
-          <Why label="Details">
-            <table className="w-full text-left text-meta">
-              <caption className="sr-only">Engine agents by configuration check</caption>
-              <tbody>
-                <tr>
-                  <td className="py-0.5 text-ink-muted">Engine agents (lines, campaigns, test copies)</td>
-                  <td className="py-0.5 text-right tabular-nums">
-                    {formatCount(read.live_agents)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-0.5 text-ink-muted">Running what we published</td>
-                  <td className="py-0.5 text-right tabular-nums">{formatCount(read.in_sync)}</td>
-                </tr>
-                <tr>
-                  <td className="py-0.5 text-ink-muted">Running something else</td>
-                  <td className="py-0.5 text-right tabular-nums">
-                    {formatCount(read.out_of_sync)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-0.5 text-ink-muted">Could not be read back</td>
-                  <td className="py-0.5 text-right tabular-nums">
-                    {formatCount(read.undetermined)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-0.5 text-ink-muted">Not yet checked</td>
-                  <td className="py-0.5 text-right tabular-nums">
-                    {formatCount(read.never_checked)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-0.5 text-ink-muted">Oldest check</td>
-                  <td className="whitespace-nowrap py-0.5 text-right">
-                    {swept ? formatIST(read.oldest_checked_at) : "never"}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </Why>
+          <table className="w-full text-left text-meta">
+            <caption className="sr-only">Engine agents by configuration check</caption>
+            <tbody>
+              <tr>
+                <td className="py-0.5 text-ink-muted">Engine agents (lines, campaigns, test copies)</td>
+                <td className="py-0.5 text-right tabular-nums">
+                  {formatCount(read.live_agents)}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-ink-muted">Running what we published</td>
+                <td className="py-0.5 text-right tabular-nums">{formatCount(read.in_sync)}</td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-ink-muted">Running something else</td>
+                <td className="py-0.5 text-right tabular-nums">
+                  {formatCount(read.out_of_sync)}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-ink-muted">Could not be read back</td>
+                <td className="py-0.5 text-right tabular-nums">
+                  {formatCount(read.undetermined)}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-ink-muted">Not yet checked</td>
+                <td className="py-0.5 text-right tabular-nums">
+                  {formatCount(read.never_checked)}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-ink-muted">Oldest check</td>
+                <td className="whitespace-nowrap py-0.5 text-right">
+                  {swept ? formatIST(read.oldest_checked_at) : "never"}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         )}
     </div>
   );
