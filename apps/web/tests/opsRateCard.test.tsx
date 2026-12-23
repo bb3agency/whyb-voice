@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -659,10 +659,11 @@ describe("the rate card an operator is about to date", () => {
     fireEvent.change(screen.getByLabelText(/New value/), {
       target: { value: "5.50" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Q3 price change/), {
+    fireEvent.click(screen.getByRole("button", { name: "Other" }));
+    fireEvent.change(screen.getByLabelText("Why are you changing it?"), {
       target: { value: "re-dating the card" },
     });
-    fireEvent.change(screen.getByPlaceholderText("5.50"), { target: { value: "5.50" } });
+    fireEvent.change(screen.getByLabelText(/Type 5\.50 to confirm/), { target: { value: "5.50" } });
     expect(
       (screen.getByRole("button", { name: /^Save change$/ }) as HTMLButtonElement)
         .disabled,
@@ -690,10 +691,11 @@ describe("the rate card an operator is about to date", () => {
     fireEvent.change(screen.getByLabelText(/New value/), {
       target: { value: "4.00" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Q3 price change/), {
+    fireEvent.click(screen.getByRole("button", { name: "Other" }));
+    fireEvent.change(screen.getByLabelText("Why are you changing it?"), {
       target: { value: "cutting the rate" },
     });
-    fireEvent.change(screen.getByPlaceholderText("4.00"), { target: { value: "4.00" } });
+    fireEvent.change(screen.getByLabelText(/Type 4\.00 to confirm/), { target: { value: "4.00" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save change$/ }));
 
     await screen.findByText(/The rate card was refused. Nothing was saved/);
@@ -745,17 +747,15 @@ describe("the voice price that decides whether a tier can be sold", () => {
     const { container } = renderOps(routes());
 
     await screen.findByText(/Voice prices/);
-    expect(container.textContent).toContain("Cartesia · Studio");
+    expect(container.textContent).toContain("Studio (Cartesia)");
     expect(container.textContent).toContain("sonic-3.5");
     expect(container.textContent).toContain(
       "This voice cannot be sold until its price is confirmed",
     );
     // The CONSEQUENCE, in the words that make it actionable: a blank price is not "no data",
     // it is a leg that would meter every minute as free.
-    expect(container.textContent).toContain("meter as free");
-    expect(container.textContent).toContain(
-      "Blocked — needs a confirmed price",
-    );
+    expect(container.textContent).toContain("would count as free");
+    expect(container.textContent).toContain("Not on sale: needs a confirmed price");
   });
 
   it("does not demand an attestation for the leg the engine already bills us for", async () => {
@@ -773,31 +773,23 @@ describe("the voice price that decides whether a tier can be sold", () => {
     );
 
     await screen.findByText(/Voice prices/);
-    // SCOPED TO THE CARTESIA ROW, not "the last Confirm price button on the screen": this
-    // panel now carries three sections that each end in one (D-608 added the encoders
-    // below the voices), so a positional pick silently opened the wrong form.
-    const cartesiaRow = screen
-      .getByText("sonic-3.5")
-      .closest("li") as HTMLElement;
     fireEvent.click(
-      within(cartesiaRow).getByRole("button", { name: /Confirm price/ }),
+      screen.getByRole("button", { name: "Record: Studio (Cartesia) voice price" }),
     );
     fireEvent.change(
-      screen.getByLabelText(/Price \(₹ per 1,000 characters\)/),
+      screen.getByLabelText(/^Rupees for 1,000 characters/),
       {
         target: { value: "3.4496" },
       },
     );
-    fireEvent.change(screen.getByPlaceholderText(/Cartesia Startup plan/), {
+    fireEvent.change(screen.getByLabelText(/^Read from/), {
       target: { value: "Cartesia Startup plan, Sep 2026 invoice" },
     });
     fireEvent.change(screen.getByLabelText(/Type CONFIRM/), {
       target: { value: "CONFIRM" },
     });
-    // The SUBMIT inside the open form, not the button that opens another row's form: three
-    // controls on this screen carry the words "Confirm price".
     const form = screen
-      .getByLabelText(/Price \(₹ per 1,000 characters\)/)
+      .getByLabelText(/^Rupees for 1,000 characters/)
       .closest("form");
     fireEvent.submit(form as HTMLFormElement);
 
@@ -809,8 +801,11 @@ describe("the voice price that decides whether a tier can be sold", () => {
     // never a JSON number (hard rule 7).
     expect(write.body).toContain('"inr_per_1k_chars":"3.4496"');
     expect(write.headers["X-Confirm-Action"]).toBe("attest_tts_price:cartesia");
-    // The form closes on success, so the toast is what says the price was recorded.
-    expect(await screen.findByRole("group", { name: /Price confirmed$/ })).toBeTruthy();
+    // The form closes on the row, which says it was saved and has focus back on its button.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Record: Studio (Cartesia) voice price" })),
+    );
+    expect(screen.getByText("Saved")).toBeTruthy();
   });
 
   it("shows nothing rather than a table when the API published no voice prices", async () => {
@@ -820,7 +815,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
       routes({ [OPS_MODEL_PRICES_PATH]: MODEL_PRICES_BASE }),
     );
 
-    await screen.findByText("This deployment did not send any voice prices");
+    await screen.findByText("The server did not send any voice prices");
     expect(container.textContent).toContain(
       "Treat it as unknown, not free",
     );
@@ -859,25 +854,20 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 
     await screen.findByText(/Knowledge indexing prices/);
     expect(container.textContent).toContain("text-embedding-3-small");
-    expect(container.textContent).toContain("Azure OpenAI · 1536-number vectors");
-    expect(container.textContent).toContain(
-      "Uploads are being indexed by word-matching only",
-    );
-    expect(container.textContent).toContain("Off — needs a confirmed price");
+    expect(container.textContent).toContain("1536 numbers");
+    expect(container.textContent).toContain("Uploads are found only by matching words");
+    expect(container.textContent).toContain("Off: needs a confirmed price");
     // The unverified pre-fill is labelled as such, never printed as the value.
-    expect(container.textContent).toContain("0.02");
-    expect(container.textContent).toContain("(recorded)");
+    expect(container.textContent).toContain("US$0.02 for a million tokens, not confirmed");
   });
 
   it("never offers a box for an output price, because the vendor charges none", async () => {
     renderOps(routes());
 
     await screen.findByText(/Knowledge indexing prices/);
-    fireEvent.click(
-      screen.getAllByRole("button", { name: /Confirm price/ }).slice(-1)[0],
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Record: OpenAI embedding 3 small price" }));
     // The form that just opened is the ENCODER's — found by the hint no other form has.
-    const hint = await screen.findByText(/No output price: this model returns numbers/);
+    const hint = await screen.findByText(/There is no output price: this model returns numbers/);
     const form = hint.closest("form") as HTMLFormElement;
     expect(form).toBeTruthy();
     expect(
@@ -902,17 +892,15 @@ describe("the encoder price that decides whether an upload is indexed at all", (
     );
 
     await screen.findByText(/Knowledge indexing prices/);
-    fireEvent.click(
-      screen.getAllByRole("button", { name: /Confirm price/ }).slice(-1)[0],
-    );
-    const hint = await screen.findByText(/No output price: this model returns numbers/);
+    fireEvent.click(screen.getByRole("button", { name: "Record: Test Embedding price" }));
+    const hint = await screen.findByText(/There is no output price: this model returns numbers/);
     const form = hint.closest("form") as HTMLFormElement;
     const price = form.querySelector(
       "input[inputmode='decimal']",
     ) as HTMLInputElement;
     fireEvent.change(price, { target: { value: "0.02" } });
     fireEvent.change(
-      screen.getByPlaceholderText(/Azure billing export/),
+      screen.getByLabelText(/^Read from/),
       { target: { value: "Azure billing export 2026-09" } },
     );
     fireEvent.change(screen.getByLabelText(/Type CONFIRM/), {
@@ -953,9 +941,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 
     await screen.findByText(/Knowledge indexing prices/);
     expect(container.textContent).toContain("Indexing uploads");
-    expect(container.textContent).not.toContain(
-      "Uploads are being indexed by word-matching only",
-    );
+    expect(container.textContent).not.toContain("Uploads are found only by matching words");
   });
 
   it("names a provider the way every other model screen does", async () => {
@@ -973,7 +959,8 @@ describe("the encoder price that decides whether an upload is indexed at all", (
     );
 
     await screen.findByText(/Knowledge indexing prices/);
-    expect(container.textContent).toContain("Google Gemini · 768-number vectors");
+    expect(container.textContent).toContain("Google Gemini");
+    expect(container.textContent).toContain("768 numbers");
   });
 
   it("shows a stated absence rather than a table when the API sent no encoders", async () => {
@@ -991,7 +978,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 
     await screen.findByText(/Knowledge indexing prices/);
     expect(container.textContent).toContain(
-      "This deployment did not send any indexing prices",
+      "The server did not send any indexing prices",
     );
     expect(container.textContent).toContain("unknown, not free");
   });
@@ -1007,14 +994,15 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
     expect(row.textContent).toContain("29.28");
     expect(row.textContent).toContain("10.98");
-    expect(row.textContent).toContain("73.20");
-    expect(row.textContent).toContain("https://www.sarvam.ai/api-pricing, read 2026-10-10");
+    expect(row.textContent).toContain("₹73.20 out");
+    expect(row.textContent).toContain("not confirmed");
+    expect(row.textContent).toContain("https://www.sarvam.ai/api-pricing, read 10 Oct 2026");
     expect(row.textContent).toContain("Recorded at no cost until confirmed");
-    expect(within(row).getByRole("button", { name: "Confirm price" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Record: Sarvam 105B price" })).toBeTruthy();
     expect(container.textContent).toContain("Billed in rupees");
   });
 
-  it("offers Update price and prints the confirmed figures once attested", async () => {
+  it("offers Change and prints the confirmed figures once attested", async () => {
     renderOps(
       routes({
         [OPS_INR_LLM_PRICES_PATH]: inrLlmPrices([
@@ -1031,11 +1019,11 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 
     await screen.findByText("Sarvam 105B");
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
-    expect(row.textContent).toContain("29.280000");
+    expect(row.textContent).toContain("₹29.28 in and ₹73.20 out");
     expect(row.textContent).toContain("Price confirmed");
     expect(row.textContent).toContain("Sarvam invoice Oct 2026");
-    expect(row.textContent).not.toContain("(reference)");
-    expect(within(row).getByRole("button", { name: "Update price" })).toBeTruthy();
+    expect(row.textContent).not.toContain("not confirmed");
+    expect(within(row).getByRole("button", { name: "Change: Sarvam 105B price" })).toBeTruthy();
   });
 
   it("posts the prefilled rupee strings with the step-up bound to the model", async () => {
@@ -1044,14 +1032,14 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 
     await screen.findByText("Sarvam 105B");
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Confirm price" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Record: Sarvam 105B price" }));
 
-    const input = within(row).getByLabelText(/^Input \(₹ per million tokens\)/) as HTMLInputElement;
+    const input = within(row).getByLabelText(/^Input price/) as HTMLInputElement;
     expect(input.value).toBe("29.28");
-    fireEvent.change(within(row).getByLabelText(/^Output \(₹ per million tokens\)/), {
+    fireEvent.change(within(row).getByLabelText(/^Output price/), {
       target: { value: "73.2000" },
     });
-    fireEvent.change(within(row).getByPlaceholderText(/Sarvam invoice Oct 2026/), {
+    fireEvent.change(within(row).getByLabelText(/^Read from/), {
       target: { value: "Sarvam invoice Oct 2026" },
     });
     fireEvent.change(within(row).getByLabelText(/Type CONFIRM/), {
@@ -1067,7 +1055,11 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
       source_note: "Sarvam invoice Oct 2026",
     });
     expect(write.headers["X-Confirm-Action"]).toBe("attest_inr_llm_price:sarvam-105b");
-    expect(await screen.findByRole("group", { name: /Price confirmed$/ })).toBeTruthy();
+    // The form closes on the row, which says it was saved and has focus back on its button.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Record: Sarvam 105B price" })),
+    );
+    expect(screen.getByText("Saved")).toBeTruthy();
   });
 
   it("sends a chosen start date as midnight India time, and omits an empty cached rung", async () => {
@@ -1076,12 +1068,12 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 
     await screen.findByText("Sarvam 105B");
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Confirm price" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Record: Sarvam 105B price" }));
     fireEvent.change(within(row).getByLabelText(/^Cached input/), { target: { value: "" } });
     const firstOfNext = await pickFirstOfNextMonth(
       within(row).getByRole("button", { name: /Starts on/ }),
     );
-    fireEvent.change(within(row).getByPlaceholderText(/Sarvam invoice Oct 2026/), {
+    fireEvent.change(within(row).getByLabelText(/^Read from/), {
       target: { value: "Sarvam price notice" },
     });
     fireEvent.change(within(row).getByLabelText(/Type CONFIRM/), {
@@ -1118,11 +1110,11 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 describe("reading an encoder row off the wire", () => {
   it("names the missing half, and never says a client may choose one", () => {
     expect(embeddingVerdict(embeddingRow()).label).toBe(
-      "Off — needs a confirmed price",
+      "Off: needs a confirmed price",
     );
     expect(
       embeddingVerdict(embeddingRow({ credential_installed: false })).label,
-    ).toBe("Off — needs a vendor key and a confirmed price");
+    ).toBe("Off: needs a vendor key and a confirmed price");
     expect(embeddingVerdict(embeddingRow({ usable: true })).label).toBe(
       "Indexing uploads",
     );
@@ -1314,7 +1306,7 @@ describe("a whole count — call-minutes, characters — printed", () => {
 describe("reading a voice price off the wire", () => {
   it("names both gaps when both are missing, so the operator does one trip", () => {
     expect(ttsVerdict(ttsRow({ credential_installed: false })).label).toBe(
-      "Blocked — needs a vendor key and a confirmed price",
+      "Not on sale: needs a vendor key and a confirmed price",
     );
     expect(ttsVerdict(ttsRow({ offerable: true })).label).toBe(
       "On sale to customers",
@@ -1646,18 +1638,22 @@ describe("a dashboard data-use attestation", () => {
       }),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /Record attestation/ }));
-    fireEvent.change(screen.getByLabelText(/Vendor project or account/), {
+    fireEvent.click(await screen.findByRole("button", { name: "Record: Google Gemini data use" }));
+    fireEvent.change(screen.getByLabelText(/^Project or account/), {
       target: { value: "whyb-prod" },
     });
-    fireEvent.change(screen.getByLabelText(/^Source/), {
+    fireEvent.change(screen.getByLabelText(/^Read from/), {
       target: { value: "AI Studio Projects page" },
     });
     fireEvent.change(screen.getByLabelText(/Type CONFIRM/), { target: { value: "CONFIRM" } });
-    fireEvent.submit(screen.getByLabelText(/Vendor project or account/).closest("form") as HTMLFormElement);
+    fireEvent.submit(screen.getByLabelText(/^Project or account/).closest("form") as HTMLFormElement);
 
     await waitForCall(calls, path);
-    expect(await screen.findByRole("group", { name: /Attestation recorded$/ })).toBeTruthy();
+    // The form closes on the row, which says it was saved and has focus back on its button.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Record: Google Gemini data use" })),
+    );
+    expect(screen.getByText("Saved")).toBeTruthy();
   });
 });
 
