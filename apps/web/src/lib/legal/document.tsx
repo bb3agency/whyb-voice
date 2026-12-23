@@ -519,7 +519,7 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
             {/* The text on one white sheet. Printed, the sheet goes and the text stands on
                 the paper; it never keeps a section whole (`break-inside-avoid`), or a long
                 section would leave a page blank before it. */}
-            <div className="rounded-xl border border-line bg-surface p-5 sm:p-8 lg:p-10 print:rounded-none print:border-0 print:bg-transparent print:p-0">
+            <div className="rounded-xl border border-line bg-surface p-5 sm:p-8 lg:p-10 print:break-inside-auto! print:rounded-none print:border-0 print:bg-transparent print:p-0">
               {doc.sections.map((section) => (
                 <Section key={section.id} section={section} />
               ))}

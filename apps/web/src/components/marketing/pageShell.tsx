@@ -312,7 +312,7 @@ export function MarketingFooter() {
 
 /** On paper a heading stays whole and with its text, and a card moves to the next sheet instead of being cut. */
 const PRINTED =
-  "print:block print:[&_:is(h1,h2,h3,dt)]:break-inside-avoid print:[&_:is(h1,h2,h3,dt)]:break-after-avoid print:[&_.rounded-xl]:break-inside-avoid";
+  "print:block print:[&_:is(h1,h2,h3)]:break-inside-avoid print:[&_:is(h1,h2,h3)]:break-after-avoid print:[&_:is(.rounded-xl,.rounded-2xl)]:break-inside-avoid";
 
 /**
  * A whole marketing page: smooth scroll, the marketing visual layer, the header, a `<main>`
