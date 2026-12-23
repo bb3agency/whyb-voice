@@ -347,6 +347,7 @@ describe("the business profile screen", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     // The answers are words, not a form nobody here can fill in.
     expect(screen.getByText("9am to 6pm")).toBeTruthy();
+    expect(screen.getByText("₹8,000")).toBeTruthy();
     expect(screen.getByText("12 MG Road, Hyderabad")).toBeTruthy();
     expect(container.querySelectorAll("form input, form textarea")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: /Copy Monday/ })).toBeNull();

@@ -5,6 +5,7 @@ import type { LanguageChoice } from "@/lib/api/agentLanguages";
 import { DAY_LABELS, showsPrice, type DayDraft, type ProfileDraft, type ProfileWording, type SectionId } from "@/lib/api/businessProfile";
 import { clockRange } from "@/lib/clock";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
+import { formatPayableINR } from "@/lib/numberDisplay";
 
 /**
  * One topic's answers as plain words, for a reader who cannot change them: a page of greyed boxes
@@ -37,7 +38,7 @@ export function ReadAnswers({
           empty="Nothing listed yet."
           rows={draft.services.map((row) => ({
             title: row.name,
-            lines: [priced && row.price_inr ? `₹${row.price_inr}` : "", row.notes],
+            lines: [priced && row.price_inr ? formatPayableINR(row.price_inr) : "", row.notes],
           }))}
         />
       );
