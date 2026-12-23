@@ -111,7 +111,7 @@ export function useAddDncNumbers(session: Session) {
 export function useCheckDncNumber(session: Session) {
   return useMutation({
     mutationFn: (phone: string) =>
-      apiRequest<DncCheckResult>(session, "/v1/dnc/check", { method: "POST", body: { phone } }),
+      apiRequest<DncCheckResult>(session, "/v1/dnc/check", { method: "POST", body: { phone }, reads: true }),
   });
 }
 

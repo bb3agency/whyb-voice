@@ -228,6 +228,7 @@ export function useLookupMessagingConsent(session: Session) {
       apiRequest<MessagingConsent>(session, "/v1/compliance/messaging-consent/lookup", {
         method: "POST",
         body: { phone },
+        reads: true,
       }),
   });
 }

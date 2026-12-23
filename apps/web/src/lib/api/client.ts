@@ -258,7 +258,7 @@ const COULD_NOT_CONFIRM = {
 } as const;
 
 /** `navigator.onLine` is trusted only when it says no: a "yes" means a network, not a connection. */
-function knownOffline(): boolean {
+export function knownOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
@@ -304,14 +304,14 @@ export class TransportProblem extends ApiProblem {
 
   constructor(
     cause: unknown,
-    { method, path, correlationId }: { method: string; path: string; correlationId: string },
+    { method, path, correlationId, reads = false }: { method: string; path: string; correlationId: string; reads?: boolean },
     reason: TransportFailure = classify(cause),
   ) {
     // A read changes nothing, so "whether that went through" is a question it cannot raise:
     // on a card that failed to load it reads as though the person had asked for an action.
     // A write is the opposite: the server may have done it and had its answer withheld, so
     // its words send the person to look before repeating it, never "nothing happened".
-    const isRead = method === "GET" || method === "HEAD";
+    const isRead = reads || method === "GET" || method === "HEAD";
     const interrupted = reason === "cancelled";
     const neverSent = !isRead && reason === "offline";
     super(0, {
@@ -632,6 +632,11 @@ type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 interface RequestOptions {
   method?: Method;
   body?: unknown;
+  /**
+   * A POST that only asks: its words may not stand in an address (a phone number, a question about
+   * a caller). A failure is then told as a read's, never as "check whether it went through".
+   */
+  reads?: boolean;
   /** Required by the API on any endpoint that can place a call or spend money. */
   idempotencyKey?: string;
   /**
@@ -1114,6 +1119,7 @@ async function sendRequest<T>(
     signal,
     timeoutMs,
     responseType = "json",
+    reads = false,
   }: RequestOptions = {},
 ): Promise<T> {
   // Awaited only while a rotation is in flight, for the same one-tick reason as above.
@@ -1170,12 +1176,12 @@ async function sendRequest<T>(
       if (deadlineSignal.aborted) throw cause;
       throw new TransportProblem(
         cause,
-        { method, path, correlationId },
+        { method, path, correlationId, reads },
         sentOffline && knownOffline() ? "offline" : undefined,
       );
     }
 
-    if (!response.ok) throw await refusalFrom(session, response, method);
+    if (!response.ok) throw await refusalFrom(session, response, reads ? "GET" : method);
     try {
       if (responseType === "blob") return (await response.blob()) as T;
       return (await readBody(response)) as T;
@@ -1183,7 +1189,7 @@ async function sendRequest<T>(
       // The server said yes and its words are lost: a bare "Something went wrong" here sent
       // people to repeat a write that had been done.
       if (deadlineSignal.aborted) throw cause;
-      throw new TransportProblem(cause, { method, path, correlationId }, "cut_short");
+      throw new TransportProblem(cause, { method, path, correlationId, reads }, "cut_short");
     }
   }, { timeoutMs, signal });
   return session.realm ? session.realm.carry(exchange) : exchange;

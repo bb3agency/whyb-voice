@@ -116,6 +116,16 @@ describe("a fetch that rejects", () => {
     expect(unknown.reason).toBe("unknown");
   });
 
+  it("tells a POST that only asks as a read, so a list that did not load never says to check whether it went through", async () => {
+    rejectingFetch(networkError());
+    const asked = await failureOf(apiRequest(SESSION, "/v1/leads/search", { method: "POST", body: {}, reads: true }));
+    expect(asked.message).toBe("This did not load.");
+    expect(asked.request.method).toBe("POST");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Bad Gateway</html>", { status: 502 })));
+    const gateway = await failureOf(apiRequest(SESSION, "/v1/leads/search", { method: "POST", body: {}, reads: true }));
+    expect(gateway.message).toBe("WHYB Voice is not answering right now.");
+  });
+
   it("carries the method and path an operator needs, and keeps the cause off the screen", async () => {
     const cause = networkError();
     rejectingFetch(cause);

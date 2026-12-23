@@ -87,7 +87,7 @@ export function useFind(session: Session, term: string): UseQueryResult<FindResu
   return useQuery({
     // The term is in the key, which stays in memory; it is never put in a URL.
     queryKey: ["find", session.orgSlug, term],
-    queryFn: () => apiRequest<FindResult>(session, "/v1/find", { method: "POST", body: { q: term } }),
+    queryFn: () => apiRequest<FindResult>(session, "/v1/find", { method: "POST", body: { q: term }, reads: true }),
     enabled: term.length > 0,
     staleTime: 30_000,
     placeholderData: keepPreviousData,

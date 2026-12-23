@@ -482,7 +482,7 @@ export function useLeadsUnderLens(
     // because that GET has a side effect).
     queryKey: ["leads", session.orgSlug, lensKey(lens, paging)],
     queryFn: () =>
-      apiRequest<LeadListWithColumns>(session, "/v1/leads/search", { method: "POST", body }),
+      apiRequest<LeadListWithColumns>(session, "/v1/leads/search", { method: "POST", body, reads: true }),
     refetchInterval: livePoll(SLOW_INTERVAL_MS),
     placeholderData: keepPreviousData,
   });
@@ -493,8 +493,9 @@ export function useLeadsUnderLens(
  *
  * A SEPARATE query from the list, matching the server's split: the counts change when
  * the filters change and not when the page does, so folding them into the list would
- * recompute up to eight aggregates on every scroll. No `placeholderData`: a stale count
- * beside a fresh table is a number nobody sent.
+ * recompute up to eight aggregates on every scroll. The rail before stands while the next
+ * is read, dimmed as the table is: replaced by a waiting box at every press, the chip just
+ * pressed was taken away from under the keyboard and the page jumped.
  */
 export function useLeadFacets(session: Session, lens: LeadLens): UseQueryResult<LeadFacets> {
   // Columns do not change the counts, so they are stripped — otherwise opening the column
@@ -516,7 +517,8 @@ export function useLeadFacets(session: Session, lens: LeadLens): UseQueryResult<
     queryKey: ["lead-facets", session.orgSlug, lensKey(stripped)],
     // A POST that writes nothing, so still a `useQuery` — see `useLeadsUnderLens`.
     queryFn: () =>
-      apiRequest<LeadFacets>(session, "/v1/leads/facets", { method: "POST", body }),
+      apiRequest<LeadFacets>(session, "/v1/leads/facets", { method: "POST", body, reads: true }),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -678,6 +680,7 @@ export function useExportLeads(session: Session) {
         apiRequest<string>(session, "/v1/leads/export.csv", {
           method: "POST",
           body: lensBody(lens),
+          reads: true,
           confirmAction,
         }),
       );
