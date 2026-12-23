@@ -163,7 +163,7 @@ describe("the exchange rate panel", () => {
     });
     await waitFor(() =>
       expect(
-        screen.queryAllByText(/could not load the exchange rate/i).length,
+        screen.queryAllByText(/exchange rate did not load/i).length,
       ).toBeGreaterThan(0),
     );
     // The two must not be confusable: a failed read must NOT claim the pull never ran.

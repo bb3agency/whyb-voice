@@ -182,7 +182,7 @@ describe("an answer being typed", () => {
       shared,
     );
     expect(await screen.findByText("1,234 callers asked")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Answer: Do you deliver?" }));
     fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "Yes, all of Guntur." } });
     open = false;
     await act(async () => shared.invalidateQueries({ queryKey: ["teach-questions"] }));

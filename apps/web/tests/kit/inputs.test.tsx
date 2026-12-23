@@ -444,7 +444,7 @@ describe("inline edit follows the feedback standard", () => {
     const box = screen.getByRole("textbox", { name: "Agent name" }) as HTMLInputElement;
     fireEvent.change(box, { target: { value: "Front desk" } });
     fireEvent.submit(box.closest("form") as HTMLFormElement);
-    expect((await screen.findByRole("alert")).textContent).toContain("did not save");
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not save");
     expect(box.value).toBe("Front desk");
   });
 

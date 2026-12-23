@@ -179,7 +179,7 @@ describe("an agent's alerts", () => {
     expect(screen.getByRole("link", { name: "Inbound line Front desk" }).getAttribute("href")).toBe(
       "/c/acme/inbound/line-1#line-alerts",
     );
-    expect(screen.getByText(/If Varsha can.t help, your team gets the caller.s details/)).toBeTruthy();
+    expect(screen.getByText(/If Varsha cannot help, your team gets the caller.s details/)).toBeTruthy();
     // It saves at once, like every other switch on the page.
     await waitFor(() => expect(inCall.disabled).toBe(false));
     fireEvent.click(inCall);

@@ -211,7 +211,7 @@ describe("a number already on the login", () => {
     });
 
     expect(
-      await screen.findByText("Saved. Turn WhatsApp alerts on again for the new number."),
+      await screen.findByText("Saved. Switch WhatsApp alerts on again for the new number."),
     ).toBeTruthy();
   });
 });
