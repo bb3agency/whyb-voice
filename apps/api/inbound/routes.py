@@ -78,6 +78,7 @@ from apps.api.engine.answering import saved_goes_live_later
 from apps.api.follow_ups import starters
 from apps.api.inbound import lines, today
 from apps.api.inbound.publish import put_line_live, route_numbers
+from apps.api.reliability.once import make_once
 from apps.api.reliability.service import require_idempotency_key
 from apps.workers.engine_outage import engine_unavailable
 
@@ -261,6 +262,12 @@ class NewInboundLineIn(BaseModel):
     main_task: str | None = Field(default=None, max_length=MAIN_TASK_MAX)
 
 
+class _LineMade(BaseModel):
+    """What a repeat of the same press is answered from: the line, read as it is now."""
+
+    id: UUID
+
+
 @router.post(
     "",
     response_model=InboundLineOut,
@@ -273,25 +280,38 @@ async def create_line(
 ) -> InboundLineOut:
     tenant_id = _tenant(principal)
     async with tenant_session(tenant_id) as session:
-        line_id = await lines.create_line(
+
+        async def create() -> _LineMade:
+            line_id = await lines.create_line(
+                session,
+                tenant_id=tenant_id,
+                agent_id=payload.agent_id,
+                name=payload.name,
+                main_task=payload.main_task,
+                created_by=principal.user_id,
+            )
+            await write_audit(
+                session,
+                action="inbound_line.created",
+                actor=principal,
+                tenant_id=tenant_id,
+                object_type="inbound_line",
+                object_id=str(line_id),
+                ip=client_request_ip(request),
+                summary={"agent_id": str(payload.agent_id)},
+            )
+            return _LineMade(id=line_id)
+
+        line = await make_once(
             session,
-            tenant_id=tenant_id,
-            agent_id=payload.agent_id,
-            name=payload.name,
-            main_task=payload.main_task,
-            created_by=principal.user_id,
+            request=request,
+            principal=principal,
+            route="/v1/inbound-lines",
+            asked=payload.model_dump(mode="json"),
+            made=_LineMade,
+            work=create,
         )
-        await write_audit(
-            session,
-            action="inbound_line.created",
-            actor=principal,
-            tenant_id=tenant_id,
-            object_type="inbound_line",
-            object_id=str(line_id),
-            ip=client_request_ip(request),
-            summary={"agent_id": str(payload.agent_id)},
-        )
-    return await _read(tenant_id, line_id)
+    return await _read(tenant_id, line.id)
 
 
 @router.get(

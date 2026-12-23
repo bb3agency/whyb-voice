@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance import deletion, rights_desk
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.export import subject_ref
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS, RIGHTS_RESPONSE_DAYS
 from apps.api.compliance.subject_phone import SubjectPhone
 from apps.api.core.auth import client_request_ip, requires
@@ -26,6 +27,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant, Strict
+from apps.api.reliability.once import make_once
 
 router = APIRouter(prefix="/v1/compliance/rights-requests", tags=["compliance"])
 
@@ -144,6 +146,7 @@ async def log_rights_request(
     payload: RightsRequestIn, session: Session, request: Request, principal: DeskWriter
 ) -> RightsRequestOut:
     assert principal.tenant_id is not None
+    tenant_id = principal.tenant_id
     if payload.kind == "erasure":
         await deletion.refuse_own_business_number(
             session,
@@ -152,26 +155,43 @@ async def log_rights_request(
             ip=client_request_ip(request),
             via="rights_desk",
         )
-    logged = await rights_desk.log_request(
+
+    async def log() -> RightsRequestOut:
+        logged = await rights_desk.log_request(
+            session,
+            tenant_id=tenant_id,
+            kind=payload.kind,
+            channel=payload.channel,
+            phone_e164=payload.phone,
+            received_at=payload.received_at,
+            created_by=principal.client_user_id,
+        )
+        await write_audit(
+            session,
+            action="dpdp.rights_request_logged",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="data_subject",
+            object_id=logged.subject_ref,
+            ip=client_request_ip(request),
+            summary={"request_id": str(logged.id), "kind": logged.kind, "channel": logged.channel},
+        )
+        return _out(logged, datetime.now(UTC))
+
+    # The reference stands for the number: what is hashed for the key is kept, and a phone
+    # number under a plain hash can be guessed back.
+    return await make_once(
         session,
-        tenant_id=principal.tenant_id,
-        kind=payload.kind,
-        channel=payload.channel,
-        phone_e164=payload.phone,
-        received_at=payload.received_at,
-        created_by=principal.client_user_id,
+        request=request,
+        principal=principal,
+        route="/v1/compliance/rights-requests",
+        asked={
+            **payload.model_dump(mode="json", exclude={"phone"}),
+            "subject_ref": subject_ref(payload.phone),
+        },
+        made=RightsRequestOut,
+        work=log,
     )
-    await write_audit(
-        session,
-        action="dpdp.rights_request_logged",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="data_subject",
-        object_id=logged.subject_ref,
-        ip=client_request_ip(request),
-        summary={"request_id": str(logged.id), "kind": logged.kind, "channel": logged.channel},
-    )
-    return _out(logged, datetime.now(UTC))
 
 
 @router.post(

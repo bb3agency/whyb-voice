@@ -66,9 +66,9 @@ OTP_LIFETIME: Final = timedelta(minutes=10)
 OTP_RESEND_COOLDOWN: Final = timedelta(seconds=60)
 
 #: What one guess against a challenge came to. `expired` is reported apart from `wrong`
-#: because the person's next step differs (ask for a new code, not retype this one), and
-#: every caller already holds a session for the subject, so it reveals nothing about who
-#: has an account.
+#: because the person's next step differs (ask for a new code, not retype this one). It
+#: reveals nothing about who has an account: every caller already holds a session for the
+#: subject, except sign-up, which leaves a code for a taken address too (`registration`).
 CodeOutcome = Literal["accepted", "wrong", "expired"]
 
 
