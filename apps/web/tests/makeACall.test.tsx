@@ -255,6 +255,22 @@ describe("a refusal is the gate's answer", () => {
     expect(container.textContent).not.toContain("no_credits");
   });
 
+  it("finds what was typed for a refused call again after its cause was cleared on another page", async () => {
+    const table = routes({
+      "POST /v1/one-calls": { status: "blocked", blocked_reason: "There is no credit left.", blocked_rule: "no_credits" },
+    });
+    const first = await renderClientPage(page, table);
+    await fillNumberForm();
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
+    const fix = await screen.findByRole("link", { name: "Add credit" });
+    expect(fix.getAttribute("href")).toContain("/c/acme/billing?tab=credits");
+    first.unmount();
+
+    await renderClientPage(page, table);
+    expect(((await screen.findByLabelText("Phone number")) as HTMLInputElement).value).toBe("9876543210");
+    expect((screen.getByLabelText("Why are you calling?") as HTMLInputElement).value).toBe("Confirm Saturday's visit");
+  });
+
   it.each([
     ["kyc_not_verified", "Verify your business", "/c/acme/verify-business"],
     ["platform_fee_overdue", "Pay the fee", "/c/acme/billing"],

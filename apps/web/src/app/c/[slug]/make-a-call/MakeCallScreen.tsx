@@ -42,6 +42,7 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useFromHere } from "@/lib/useWayBack";
+import { pageMemory } from "@/lib/pageMemory";
 import { normalizePhone } from "@/lib/phoneNumber";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -103,10 +104,14 @@ export function MakeCallScreen({
   const agent = dialers.find((a) => a.id === chosenAgent) ?? dialers[0];
   const [mode, setMode] = useState<When>(later ? "later" : "now");
   const [byNumber, setByNumber] = useState(!leadId && !callId);
-  const [phone, setPhone] = useState("");
-  const [name, setName] = useState("");
-  const [reason, setReason] = useState("");
-  const [details, setDetails] = useState("");
+  // What was typed for a call that was refused, so clearing the refusal on another page (adding
+  // credit, verifying the business) and coming back finds it.
+  const typedKey = `make-a-call:${session.orgSlug}:${callId ?? leadId ?? ""}`;
+  const [typed] = useState(() => JSON.parse(pageMemory.getItem(typedKey) ?? "{}") as Partial<Record<"phone" | "name" | "reason" | "details", string>>);
+  const [phone, setPhone] = useState(typed.phone ?? "");
+  const [name, setName] = useState(typed.name ?? "");
+  const [reason, setReason] = useState(typed.reason ?? "");
+  const [details, setDetails] = useState(typed.details ?? "");
   const [tried, setTried] = useState(false);
   const [result, setResult] = useState<OneCallResult | null>(null);
   // Who and what was sent: the form can be typed in while the answer is on its way, and the result
@@ -231,8 +236,13 @@ export function MakeCallScreen({
         { term: "Also told", value: details.trim() },
       ].filter((row) => row.value);
   const placed = result?.status === "queued" && result.call_id ? result.call_id : null;
+  const refused = result?.status === "blocked";
+  useEffect(() => {
+    if (refused) pageMemory.setItem(typedKey, JSON.stringify({ phone, name, reason, details }));
+    else pageMemory.removeItem(typedKey);
+  }, [refused, typedKey, phone, name, reason, details]);
   useUnsavedGuard(
-    !placed && result?.status !== "scheduled" && [byNumber ? phone + name : "", reason, details].some((typed) => typed.trim() !== ""),
+    !placed && !refused && result?.status !== "scheduled" && [byNumber ? phone + name : "", reason, details].some((typed) => typed.trim() !== ""),
   );
 
   return (

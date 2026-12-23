@@ -129,6 +129,18 @@ describe("the guide", () => {
     expect(nav.pushed).toEqual([]);
   });
 
+  it("does not tell staff of a live account that only an owner can go live", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["org:read"] },
+        "/v1/go-live": guide({ current: "done", verify: "done", number: "done", switch_on: "done" }),
+      }),
+    );
+    expect((await screen.findByRole("link", { name: "Go to Dashboard" })).getAttribute("href")).toBe("/c/acme");
+    expect(screen.queryByText(/Only an account owner/)).toBeNull();
+  });
+
   it("offers staff neither a skip nor steps they cannot take", async () => {
     await renderClientPage(page, routes({ "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["org:read"] } }));
     expect(await screen.findByText(/Only an account owner/)).toBeTruthy();

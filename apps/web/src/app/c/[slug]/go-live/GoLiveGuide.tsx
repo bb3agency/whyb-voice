@@ -10,7 +10,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
 import { LifecycleError } from "../agents/AgentLifecycle";
@@ -93,7 +93,15 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   // A later read that fails must not take the step away.
   if (guide.isError && !guide.data) body = <Panel><ProblemNotice what="Your steps did not load." error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
   else if (guide.data === undefined || stage === null || write.unknown) body = <Panel><Skeleton rows={5} label="Checking where you are…" /></Panel>;
-  else if (!write.allowed) body = <Panel><RestrictionNote reason={write.reason} /></Panel>;
+  else if (!write.allowed)
+    body = (
+      <Panel className="space-y-4">
+        {live ? null : <RestrictionNote reason={write.reason} />}
+        <Link href={to("")} className={SECONDARY_BUTTON}>
+          {GO_LIVE.dashboard}
+        </Link>
+      </Panel>
+    );
   else {
     const data = guide.data;
     switch (stage) {
