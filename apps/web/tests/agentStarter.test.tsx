@@ -1,13 +1,15 @@
+import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import NewAgentPage from "@/app/c/[slug]/agents/new/page";
+import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
 import { ENGINE_CATALOGUE_PATH } from "@/lib/api/engineCatalogue";
 import type { PendingState } from "@/lib/api/publishing";
 
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
-import { problem, renderClientPage, type Routes } from "./harness";
+import { noReply, problem, renderClientPage, type Routes } from "./harness";
 
 /**
  * NEW AGENT: NAME, VOICE, DONE (founder, 16 Nov 2026). An agent is staff with no script of its
@@ -122,6 +124,31 @@ describe("new agent: step 1, its name", () => {
     expect(body).toEqual({ name: "Reception", direction: "both", language_primary: "te-IN" });
   });
 
+  it("goes on to its voice when the agent was made and only the reply was lost", async () => {
+    let made = false;
+    const client: QueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+      mutationCache: new MutationCache({ onError: (error) => void readAgainAfterDoubt(client, error) }),
+    });
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/agents": () => (made ? [agentRow({ id: "agent-1", name: "Other" }), created] : [agentRow({ id: "agent-1", name: "Other" })]),
+        "POST /v1/agents": () => {
+          made = true;
+          return noReply();
+        },
+      }),
+      "acme",
+      client,
+    );
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Reception" } });
+    await waitFor(() => expect(calls.some((call) => call.path === "/v1/agents")).toBe(true));
+    await createAgent();
+    // Pressed again, it would have been refused for its own name.
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  });
+
   it("gives a colleague who cannot create one nothing to fill in", async () => {
     await renderClientPage(page, routes({ "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["agents:read"] } }));
     const name = (await screen.findByLabelText(/^Name/)) as HTMLInputElement;
@@ -233,6 +260,6 @@ describe("new agent: the finish gives it a job", () => {
     const finish = await toFinish();
     fireEvent.click(finish.getByRole("button", { name: /New Inbound line/ }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/c/acme/inbound/line-1"));
-    expect(JSON.parse(calls.find((c) => c.path === "/v1/inbound-lines")?.body ?? "{}")).toEqual({ agent_id: AGENT });
+    expect(JSON.parse(calls.find((c) => c.method === "POST" && c.path === "/v1/inbound-lines")?.body ?? "{}")).toEqual({ agent_id: AGENT });
   });
 });

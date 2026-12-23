@@ -10,7 +10,7 @@ import { ProblemNotice, RestrictionNote, formatCallCap } from "@/components/ui";
 import { agentNameProblem } from "@/lib/agentNameProblem";
 import { DIRECTION_COPY, LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
-import { useCreateAgent, type AgentDirection, type AgentLanguage } from "@/lib/api/agents";
+import { useAgents, useCreateAgent, type AgentDirection, type AgentLanguage } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes } from "@/lib/api/publishing";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -19,6 +19,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { languageLabel } from "@/lib/languageNames";
 import { hasKey, lookup } from "@/lib/lookup";
+import { useLanded } from "@/lib/useLanded";
 
 import { DIRECTIONS, DirectionPicker } from "../DirectionChoice";
 import { CallCapField, ComplianceFloor, callCapProblem } from "./BuildAgentForm";
@@ -161,6 +162,12 @@ function BlankAgentFlow({
   const [capMinutes, setCapMinutes] = useState("");
   const [tried, setTried] = useState(false);
   const capProblem = callCapProblem(lanes, capMinutes);
+  const sending = useLanded(
+    create.error,
+    useAgents(session).data,
+    (agent) => agent.name === create.variables?.name,
+    ({ id, name: made }) => onCreated({ id, name: made }),
+  );
   const refusedName = create.variables?.name === name.trim() ? agentNameProblem(create.error) : null;
   // A refusal about the name is answered where it is read: the name comes to the last step, marked,
   // and stays there while it is changed.
@@ -276,6 +283,7 @@ function BlankAgentFlow({
             return;
           }
           if (!write.allowed || language === null || create.isSuccess) return;
+          sending();
           create.mutate(
             {
               name: trimmed,

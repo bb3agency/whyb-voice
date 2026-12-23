@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
@@ -30,11 +30,11 @@ import {
   type RightsRequestCloseIn,
   type RightsRequestIn,
 } from "@/lib/api/compliancePack";
-import { leavesDoubt } from "@/lib/api/afterWrite";
 import { type Session } from "@/lib/api/client";
 import { useDeletionRequests } from "@/lib/api/dataRights";
 import { Term } from "@/lib/glossary";
 import { lookup } from "@/lib/lookup";
+import { useLanded } from "@/lib/useLanded";
 
 import { DATA_RIGHTS_COPY } from "./copy";
 import { DESK_COPY as COPY, daysLeftLine } from "./deskCopy";
@@ -309,20 +309,16 @@ export function LogForm({
   const valid = useFormValidation();
   const phoneField = valid.field("phone", COPY.phoneMissing, "rights-phone-hint");
 
-  // The server gives a second press a second row, with a 90-day clock of its own. So a request
-  // whose reply was lost is looked for in the desk, which is read again after such a failure.
-  const known = useRef<ReadonlySet<string> | null>(null);
-  const sent = log.variables;
-  const landed =
-    known.current !== null &&
-    leavesDoubt(log.error) &&
-    rows?.some((row) => !known.current?.has(row.id) && row.kind === sent?.kind && row.channel === sent.channel) === true;
-  useEffect(() => {
-    if (landed) onLanded();
-  }, [landed, onLanded]);
+  // The server gives a second press a second row, with a 90-day clock of its own.
+  const sending = useLanded(
+    log.error,
+    rows,
+    (row) => row.kind === log.variables?.kind && row.channel === log.variables.channel,
+    onLanded,
+  );
 
   const submit = () => {
-    known.current = rows ? new Set(rows.map((row) => row.id)) : null;
+    sending();
     const body: RightsRequestIn = {
       kind,
       channel,

@@ -9,13 +9,14 @@ import { ANY_LENGTH_LABEL, ProblemNotice, RestrictionNote } from "@/components/u
 import { agentNameProblem } from "@/lib/agentNameProblem";
 import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
-import { useCreateAgent, type AgentLanguage } from "@/lib/api/agents";
+import { useAgents, useCreateAgent, type AgentLanguage } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { useBusinessLanguage } from "@/lib/businessCapabilities";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { hasKey } from "@/lib/lookup";
+import { useLanded } from "@/lib/useLanded";
 
 import { ComplianceFloor } from "./BuildAgentForm";
 import { LanguageField, NAME_FIELD_ID, NAME_HELP, NameField, nameProblem, type TypedAgent } from "./details";
@@ -64,6 +65,12 @@ export function NameStep({
   const [tried, setTried] = useState(false);
   const create = useCreateAgent(session);
   const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
+  const sending = useLanded(
+    create.error,
+    useAgents(session).data,
+    (agent) => agent.name === create.variables?.name,
+    ({ id, name: made }) => onCreated({ id, name: made }),
+  );
   // A refusal about the name stands at the name, until it is changed.
   const refusedName = create.variables?.name === trimmed ? agentNameProblem(create.error) : null;
   const shownNameProblem = (tried ? nameProblem(name) : null) ?? refusedName;
@@ -123,6 +130,7 @@ export function NameStep({
       return;
     }
     if (!write.allowed || language === null || create.isPending || create.isSuccess) return;
+    sending();
     create.mutate(
       { name: trimmed, direction: "both", language_primary: language },
       { onSuccess: (agent) => onCreated({ id: agent.id, name: agent.name }) },

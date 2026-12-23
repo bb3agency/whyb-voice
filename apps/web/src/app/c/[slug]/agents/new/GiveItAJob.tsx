@@ -7,8 +7,9 @@ import { PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { useCreateInboundLine } from "@/lib/api/inboundLines";
+import { useCreateInboundLine, useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
+import { useLanded } from "@/lib/useLanded";
 
 import { AGENT_PARAM } from "../../campaigns/NewCampaignScreen";
 
@@ -38,6 +39,8 @@ export function GiveItAJob({
   const lineFeedback = useActionFeedback(createLine, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "give this agent a job");
   const onePress = useOnePress();
+  const open = (line: { id: string }) => router.push(href(`/c/${slug}/inbound/${line.id}`));
+  const sending = useLanded(createLine.error, useInboundLines(session).data, (line) => line.agent_id === agentId, open);
 
   return (
     <div className="space-y-3">
@@ -50,12 +53,10 @@ export function GiveItAJob({
           disabled={!write.allowed}
           title={write.reason ?? undefined}
           onClick={() =>
-            onePress((release) =>
-              createLine.mutate(
-                { agent_id: agentId },
-                { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)), onError: release },
-              ),
-            )
+            onePress((release) => {
+              sending();
+              createLine.mutate({ agent_id: agentId }, { onSuccess: open, onError: release });
+            })
           }
         >
           <PhoneIncoming aria-hidden className="h-4 w-4" />
