@@ -32,3 +32,15 @@
 | 26 | B | /knowledge, How to say names, two tabs | A save sends the whole list, so a name added in the other tab is deleted and one removed there comes back | s/knowledge/SaidNames.tsx | fixed d24631801 |
 | 27 | B | /knowledge, About the business, two tabs | The words saved in the other tab are replaced without a word (the server has no version for them) | s/knowledge/HowTheySpeak.tsx | fixed d24631801: said over Save; an untouched box follows the other tab |
 | 28 | C | /knowledge, a note in a state this page does not know | "brand_new_word" in its chip | s/knowledge/NotesList.tsx | fixed d24631801 |
+| 29 | B | "Say it" in Teach your agents and on a question, the recording no longer readable (404) | "Listening…" stays for good over a box that takes no typing; reloading loses what was typed in it | c/improvement/useVoiceWords.ts waits for an answer that was refused | fixed d4314d340 |
+| 30 | C | The same, the words arrived and the note's tidying up fails | "We did not get that recording." stands under the words of it | c/improvement/useVoiceWords.ts | fixed d4314d340 |
+| 31 | B | New agent, made, then reloaded on the voice step or at the end | An empty "Your new agent" with the same name in it: pressing Create makes a second one | the address stayed /agents/new; s/agents/new/BuildAgent.tsx | fixed 0cdec06bb: a reload opens the agent at its voice |
+| 32 | C | A fact, file or test removed in two tabs, or removed again after a lost answer | "Not found" as a failure | l/api/teach.ts, kb.ts | fixed da66231e4 |
+| 33 | C | One agent, removed while its page is open | "The newest settings of this agent did not load. Try again", which cannot help | s/agents/[agentId]/AgentWorkspace.tsx | fixed 2ef42cbdd |
+| 34 | C | One agent, Voice, 320 | Beside "Your opening" a Studio voice's name has 53px: five letters a line | c/engineCatalogueList.tsx | fixed 27b4c154a: the button goes under it |
+| 35 | C | One agent, the browser's text at 200% | The count on a tab stays 12px | c/console/settingsLayout.tsx | fixed 27b4c154a |
+| 36 | B | Every client page, the browser's text at 200%, 1440 | "Live: 1 call" is drawn over the Find box, "Ctrl K" breaks in two, the menu's names are cut to "Das…" | s/ClientTopHeader.tsx, ClientSidebar.tsx | not ours: a-home-results-pip, written to KIT-REQUESTS |
+
+Tried, and nothing wrong: every list, tab and form with nothing, one, 12,34,567 and thousands, nulls in every field that may be null, words the page does not know, Telugu names, a 61-letter word, 320, 375, 768,
+1366x650, 1920 and 200% zoom; each read of each page failing alone; 27 writes pressed twice within 50 ms or with Enter held (one request each; two switches send the same "off" twice, which changes nothing);
+back, forward and reload in the tabs; stale and wrong addresses; a test call pressed twice or repeated after a lost answer (one key for one call).
