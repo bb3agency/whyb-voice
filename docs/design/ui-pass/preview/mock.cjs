@@ -26,7 +26,7 @@ function handle(method, url, asked, sent) {
   if (method === "POST" && url.pathname === "/v1/campaigns" && scenario !== "broken") return { status: 201, body: JSON.stringify({ ...gen({ $ref: "#/components/schemas/CreateCampaignOut" }, { scenario, path: url.pathname }), id: ids.draftCampaignId, campaign_id: ids.draftCampaignId }) };
   if (method === "POST" && READS.test(url.pathname)) {
     const ctx = { scenario, path: url.pathname }, schema = op.ops.post.responses["200"].content["application/json"].schema;
-    for (const k of ["limit", "offset", "status"]) if (sent && sent[k] != null) url.searchParams.set(k, String(sent[k]));
+    for (const k of ["limit", "offset", "status", "columns"]) if (sent && sent[k] != null) url.searchParams.set(k, String(sent[k]));
     let body = gen(schema, ctx); if (url.pathname === "/v1/leads/search") body = answer(new URL("/v1/leads" + url.search, url), body, ctx);
     return { status: 200, body: JSON.stringify(scenario === "empty" ? emptied(body) : body) };
   }

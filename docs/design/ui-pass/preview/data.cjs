@@ -68,7 +68,10 @@ const lead = (i) => ({
   created_at: ago(20 + i * 31), updated_at: ago(2 + i * 9), last_call_at: ago(2 + i * 9), first_call_id: uuid("call", i + 12), last_call_id: uuid("call", i), last_call_outcome: pick(OUTCOMES, i), last_call_headline: pick(SUMMARIES, i), last_call_business_outcome_label: pick(RESULTS, i)[1],
   next_callback_at: i % 3 === 0 ? ahead(6 + i) : null, next_step: pick(["Call back after 5 pm", "Send the price list", null, "Ask the doctor to call"], i), assigned_to: i % 3 === 1 ? uuid("user", 1) : null, assigned_to_name: i % 3 === 1 ? STAFF[1] : null, schema_version: 1,
 });
-const COLUMNS = [["name", "Name", "text"], ["phone_e164", "Phone", "text"], ["status", "Stage", "enum"], ["source", "Source", "enum"], ["last_call_at", "Last call", "date"], ["created_at", "Added", "date"]].map(([key, label, type]) => ({ key, label, type, kind: "fixed" })).concat(FIELDS.map((f) => ({ key: f.key, label: f.label, type: f.type, kind: "extraction" })));
+// The server's own columns in its own order (`apps/api/crm/columns.py`); a request names the ones it wants.
+const fixed = (list) => list.map(([key, label, type]) => ({ key, label, type, kind: "fixed" }));
+const COLUMNS = [...fixed([["name", "Name", "text"], ["phone", "Phone", "text"], ["status", "Status", "enum"], ["owner", "Owner", "text"], ["source", "Source", "enum"], ["next_step", "Next step", "text"], ["last_call", "Last call", "text"]]), ...FIELDS.map((f) => ({ key: f.key, label: f.label, type: f.type, kind: "extraction" })), ...fixed([["calls", "Calls", "number"], ["created_at", "Created", "date"], ["updated_at", "Updated", "date"]])];
+const leadColumns = (asked) => { const known = (asked || "").split(",").map((key) => COLUMNS.find((c) => c.key === key)).filter(Boolean); return known.length ? known : COLUMNS; };
 HAND.LeadColumnOut = (o, i) => COLUMNS[i % COLUMNS.length];
 HAND.LeadOut = (o, i) => ({ ...o, ...lead(i) });
 HAND.LeadFacetsOut = () => ({ facets: [{ key: "reason", label: "Reason for the visit", values: FIELDS[0].enum_values.map((v, j) => ({ value: v, count: 5 - j })) }], omitted_field_count: 0 });
@@ -76,7 +79,7 @@ HAND.LeadStagesOut = () => ({ stages: STAGES.map((key, i) => ({ key, default_lab
 HAND.LeadNoteOut = (o, i) => ({ ...o, body: pick(["Prefers Saturday mornings.", "Asked for the female doctor.", "Daughter will come along."], i), author_name: pick(STAFF, i), edited_at: null, created_at: ago(5 + i * 20) });
 HAND.LeadTimelineEventOut = (o, i) => ({ ...o, type: pick(["call", "status_changed", "note"], i), title: pick(["Call answered by Asha", "Moved to Interested", "Note added"], i), detail: pick(["Booked a dental check-up.", "From New", "Prefers Saturday mornings."], i), actor_kind: i ? "member" : "system", actor_name: i ? STAFF[0] : null, occurred_at: ago(3 + i * 26), moments: [], note: null, call_id: i ? null : uuid("call", 8) });
 HAND.ExtractionField = (o, i) => ({ ...FIELDS[i % 4] });
-HAND.LeadFieldsOut = (o) => ({ ...o, business_type: "clinic", business_type_label: "Clinic" });
+HAND.LeadFieldsOut = (o) => ({ ...o, business_type: "clinic", business_type_label: "Clinic", need_key: "reason" });
 HAND.ScheduledCallbackOut = (o, i) => ({ ...o, id: uuid("callback", i), agent_id: agentId(i % 2), phone_e164: phone(i), lead_id: uuid("lead", i), last_call_id: uuid("call", i), status: pick(["scheduled", "scheduled", "missed", "completed", "scheduled", "cancelled"], i), held: false, attempts: i % 3, requested_at: [0, 1, 4].includes(i % 6) ? ahead(4 + i * 5) : ago(i * 7), settled_at: pick([null, null, ago(12), ago(30), null, ago(40)], i), note: pick(["Wants the fee for a root canal", "After 5 pm only", null], i), explanation: pick(["Asha will call at this time.", "Ravi will call at this time.", "They did not pick up.", "They answered.", "Asha will call at this time.", "Cancelled by Kiran Kumar."], i), follow_up: null });
 
 // ---- campaigns
@@ -268,7 +271,7 @@ function answer(url, body, ctx) {
   if (/^\/v1\/campaigns\/[^/]+$/.test(p) && body?.retry_policy) { const i = Math.max(many(5, (k) => uuid("campaign", k)).indexOf(id), 0); return i ? { ...body, id, name: CAMPAIGNS[i][0], status: CAMPAIGNS[i][1], launched_at: i < 3 ? body.launched_at : null, ...(i > 2 ? { contacts: {} } : { contacts: { connected: 92, no_answer: 26, failed: 2 } }) } : body; }
   if (p === "/v1/leads") {
     const rows = chosen(q, "status", many(LEADS, lead));
-    return { ...body, available_columns: COLUMNS, columns: COLUMNS, dropped_column_keys: [], items: paged(url, rows), total: rows.length, limit: Number(q.get("limit") || 25), offset: Number(q.get("offset") || 0), semantic_truncated: false, status_counts_matching_search: Object.fromEntries(STAGES.map((s) => [s, 2])) };
+    return { ...body, available_columns: COLUMNS, columns: leadColumns(q.get("columns")), dropped_column_keys: [], items: paged(url, rows), total: rows.length, limit: Number(q.get("limit") || 25), offset: Number(q.get("offset") || 0), semantic_truncated: false, status_counts_matching_search: Object.fromEntries(STAGES.map((s) => [s, 2])) };
   }
   if (/^\/v1\/leads\/[^/]+$/.test(p) && body?.phone_e164) return { ...body, ...lead(Math.max(many(LEADS, (k) => uuid("lead", k)).indexOf(id), 0)) };
   if (/^\/v1\/agents\/[^/]+$/.test(p) && body?.first_words) return { ...body, ...agent(Math.max(many(3, agentId).indexOf(id), 0)) };
