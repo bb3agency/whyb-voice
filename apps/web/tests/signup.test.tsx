@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
 
-import { noContent, problem, stillLoading, stubApi, type ApiCall } from "./harness";
+import { noContent, noReply, problem, stillLoading, stubApi, type ApiCall } from "./harness";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 
 /**
@@ -257,6 +257,33 @@ describe("a refused signup", () => {
       expect(calls.filter((c) => c.path === SIGNUP).length).toBe(before + 1),
     );
     expect(screen.queryByLabelText("Business name")).toBeNull();
+  });
+});
+
+describe("a signup whose answer never arrived", () => {
+  const MINE = "GET /v1/auth/client/accounts";
+
+  it("shows the business it made, rather than offering to make another", async () => {
+    let made = false;
+    await submit({
+      [SIGNUP]: () => {
+        made = true;
+        return noReply();
+      },
+      [MINE]: () => ({
+        accounts: made ? [{ name: "Sri Sai Dental Care", role: "owner", slug: "sri-sai-dental" }] : [],
+      }),
+    });
+    expect(await screen.findByText("Sri Sai Dental Care is set up")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Meet your agent/ }).getAttribute("href")).toBe(
+      "/c/sri-sai-dental/agents/first",
+    );
+  });
+
+  it("says it could not confirm, and keeps the answers, when there is no such business", async () => {
+    await submit({ [SIGNUP]: noReply(), [MINE]: { accounts: [] } });
+    await vi.waitFor(() => expect(pageText()).toContain("We could not confirm that went through"));
+    expect((screen.getByLabelText("Business name") as HTMLInputElement).value).toBe("Sri Sai Dental Care");
   });
 });
 

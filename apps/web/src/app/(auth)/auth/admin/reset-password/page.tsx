@@ -53,6 +53,12 @@ function AdminResetBody() {
         codes: [AUTHN_CODES.invalidResetToken],
         href: ADMIN_FORGOT_PATH,
         label: "Ask for a new reset link",
+        afterNoAnswer: {
+          title: "Your password may be changed already",
+          lead: "Try to sign in with the new one first.",
+          href: ADMIN_SIGN_IN_PATH,
+          label: "Go to sign-in",
+        },
       }}
       foot={
         <Link href={ADMIN_SIGN_IN_PATH} className={`inline-flex items-center touch:min-h-11 ${INLINE_LINK}`}>

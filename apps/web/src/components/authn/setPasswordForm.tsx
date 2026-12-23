@@ -72,7 +72,13 @@ import {
   MIN_PASSWORD_CHARS_BY_REALM,
   type AuthnRealm,
 } from "@/lib/authn/password";
-import { AUTHN_CODES, codeOf, passwordFieldMessage, signInMessage } from "@/lib/authn/problems";
+import {
+  AUTHN_CODES,
+  codeOf,
+  mayHaveBeenDone,
+  passwordFieldMessage,
+  signInMessage,
+} from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useLinkToken } from "@/lib/authn/useLinkToken";
 
@@ -115,7 +121,16 @@ export interface SetPasswordFormProps<T> {
    * The way on when the server refuses this link as used or expired. The form is replaced by
    * the refusal and this way out, because re-submitting a dead link can only fail again.
    */
-  deadLink: { codes: readonly string[]; href: string; label: string };
+  deadLink: {
+    codes: readonly string[];
+    href: string;
+    label: string;
+    /**
+     * Said instead when an earlier try here got no answer: that try may have done it and spent
+     * the link, and "it has expired" would send the person round for another.
+     */
+    afterNoAnswer?: { title: string; lead: string; href: string; label: string };
+  };
   onSubmit: (submission: SetPasswordSubmission) => Promise<T>;
 }
 
@@ -159,6 +174,8 @@ export function SetPasswordForm<T>({
   const [known, setKnown] = useState(false);
   /** The server, not the person, said there is an account: its sentence says why the form changed. */
   const [moved, setMoved] = useState(false);
+  /** A try whose outcome never reached this page. */
+  const [unanswered, setUnanswered] = useState(false);
   const passwordField = useRef<HTMLInputElement>(null);
   const confirmationField = useRef<HTMLInputElement>(null);
 
@@ -176,6 +193,7 @@ export function SetPasswordForm<T>({
       setConfirmation("");
     },
     onError: (error) => {
+      if (mayHaveBeenDone(error)) setUnanswered(true);
       if (passwordFieldMessage(error) !== null) passwordField.current?.focus();
       if (!existing || codeOf(error) !== AUTHN_CODES.invitationExistingAccountPassword) return;
       setMoved(!known);
@@ -212,6 +230,22 @@ export function SetPasswordForm<T>({
   // link is broken before anything has looked at it.
   if (ready && token === "") return <>{renderMissingToken}</>;
   if (submit.isError && deadLink.codes.includes(codeOf(submit.error))) {
+    const done = unanswered ? deadLink.afterNoAnswer : undefined;
+    if (done) {
+      return (
+        <>
+          <AuthHeading arrived title={done.title} lead={done.lead} />
+          <Link href={done.href} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+            {done.label}
+          </Link>
+          <p className="text-center text-body">
+            <Link href={deadLink.href} className={`inline-flex items-center touch:min-h-11 ${INLINE_LINK}`}>
+              {deadLink.label}
+            </Link>
+          </p>
+        </>
+      );
+    }
     return (
       <>
         <AuthHeading

@@ -82,6 +82,9 @@ export const AUTHN_CODES = {
 export const MOBILE_NUMBER_INVALID =
   "Enter a 10-digit mobile number, or the full number starting with +.";
 
+/** This browser's own code, not the server's: offline before the request and after it. */
+const OFFLINE = "authn_offline";
+
 export type AuthnCode = (typeof AUTHN_CODES)[keyof typeof AUTHN_CODES];
 
 /** The code on a refusal, or `""` for anything that is not an `ApiProblem`. */
@@ -101,6 +104,12 @@ export function codeOf(error: unknown): string {
  */
 export function isUnreachable(error: unknown): boolean {
   return error instanceof ApiProblem && error.status === 0;
+}
+
+/** Sent, and no answer of ours came back: the server may have done it all the same. */
+export function mayHaveBeenDone(error: unknown): boolean {
+  if (!(error instanceof ApiProblem) || error.code === OFFLINE) return false;
+  return error.status === 0 || error.status >= 500;
 }
 
 /**
@@ -241,16 +250,13 @@ const SIGN_IN_COPY: Record<string, string> = {
  * mistake pointed at a form rather than at a gate.
  */
 export function signInMessage(error: unknown): string | null {
-  // A TIMEOUT IS `isUnreachable` TOO, AND MUST NOT BORROW ITS SENTENCE. The copy below
-  // ends "nothing was submitted", which is true of a connection that never opened and
-  // FALSE of a request we stopped waiting for: the server may have received it, created
-  // the session and answered into a socket nobody was reading. Falling through to
-  // `ProblemNotice` renders `TimeoutProblem`'s own two sentences, which claim only what
-  // this browser can actually vouch for (`lib/api/client.ts`).
+  // A timeout is `isUnreachable` too, and keeps its own two sentences: they say how long we
+  // waited, and `ProblemNotice` renders them.
   if (error instanceof TimeoutProblem) return null;
-  if (isUnreachable(error)) {
-    return "Could not connect, so nothing was submitted. Check your connection and try again.";
-  }
+  // "Nothing was sent" is said only where the browser knew it was offline all along. Any other
+  // lost request may have been done by a server whose answer never arrived.
+  if (codeOf(error) === OFFLINE) return "You are offline, so nothing was sent. Try again once you are connected.";
+  if (isUnreachable(error)) return "We got no answer. Check your connection and try again.";
   // `lookup`, not `SIGN_IN_COPY[code]`: the key is a WIRE STRING the server chose, and a
   // bare index walks the prototype chain — a refusal carrying `code: "constructor"` would
   // resolve to the `Object` function and be rendered into the page. `src/lib/lookup.ts` is

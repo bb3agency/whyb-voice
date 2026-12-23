@@ -24,8 +24,12 @@
  * is one, the deployment's own build-time answer stands in; see `SIGNUP_OPEN` in `lib/signupConfig.ts`.
  */
 
+import { useRef } from "react";
+
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 
+import { listMyAccounts } from "@/lib/authn/myAccounts";
+import { mayHaveBeenDone } from "@/lib/authn/problems";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 
@@ -131,14 +135,35 @@ export function useSlugAvailability(slug: string, enabled: boolean): UseQueryRes
   });
 }
 
+/**
+ * The business a signup made without its answer arriving: this person owns the address they
+ * asked for. Pressing again would find it taken, be offered another and make a second business.
+ */
+async function madeUnheard(payload: SignupIn): Promise<SignupOut | null> {
+  const slug = payload.slug ?? previewSlug(payload.business_name);
+  const mine = await listMyAccounts().catch(() => null);
+  const made = mine?.accounts.find((account) => account.slug === slug);
+  if (!made) return null;
+  return { ...made, tenant_id: "", plan_tier: payload.plan_tier ?? "", status: "", next_steps: [] };
+}
+
 export function useSignup() {
+  const unanswered = useRef(false);
   return useMutation({
     ...SEND_NOW,
-    mutationFn: (payload: SignupIn) =>
-      apiRequest<SignupOut>(signupSession(), "/v1/auth/signup", {
-        method: "POST",
-        body: payload,
-      }),
+    mutationFn: async (payload: SignupIn) => {
+      try {
+        return await apiRequest<SignupOut>(signupSession(), "/v1/auth/signup", {
+          method: "POST",
+          body: payload,
+        });
+      } catch (refused) {
+        if (mayHaveBeenDone(refused)) unanswered.current = true;
+        const made = unanswered.current ? await madeUnheard(payload) : null;
+        if (made === null) throw refused;
+        return made;
+      }
+    },
   });
 }
 

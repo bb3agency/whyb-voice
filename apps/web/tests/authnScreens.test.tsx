@@ -29,7 +29,7 @@ import {
 } from "@/lib/authn/problems";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
-import { noContent, problem, stubApi, type Routes } from "./harness";
+import { noContent, noReply, problem, stubApi, type Routes } from "./harness";
 
 /**
  * The first-party auth screens, end to end through the real transport (D-174).
@@ -904,6 +904,70 @@ describe("what a sign-in form refuses by itself", () => {
 });
 
 /** An operator setup link that was used, or is too old, cannot be used by pressing again. */
+describe("an answer that never arrived", () => {
+  const ask = async (routes: Routes) => {
+    await renderPage(<ClientForgotPasswordPage />, routes);
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "ravi@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a reset link" }));
+    return (await screen.findByRole("alert")).textContent;
+  };
+
+  it("is not called unsent: the server may have done it", async () => {
+    expect(await ask({ "POST /v1/auth/client/password/reset/request": noReply() })).toBe(
+      "We got no answer. Check your connection and try again.",
+    );
+  });
+
+  it("may have changed the password, so a spent link sends the person to sign in first", async () => {
+    window.history.replaceState(null, "", "/auth/reset-password?token=" + "t".repeat(40));
+    let first = true;
+    await renderPage(<ClientResetPasswordPage />, {
+      "POST /v1/auth/client/password/reset/confirm": () => {
+        if (first) {
+          first = false;
+          return problem(502, { title: "Bad gateway", detail: "", kind: "transient" });
+        }
+        return problem(401, { type: "urn:whyb:auth/invalid_reset_token", title: "No", detail: "No.", kind: "auth" });
+      },
+    });
+    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "three words apart" } });
+    fireEvent.change(screen.getByLabelText("Type it again"), { target: { value: "three words apart" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set my new password" }));
+    await screen.findByRole("alert");
+    fireEvent.click(await screen.findByRole("button", { name: /Try again|Set my new password/ }));
+    expect(await screen.findByRole("heading", { name: "Your password may be changed already" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to sign-in" }).getAttribute("href")).toBe("/auth/sign-in");
+    expect(screen.getByRole("link", { name: "Ask for a new reset link" })).toBeTruthy();
+  });
+
+  it("is called unsent only when the browser was offline all along", async () => {
+    vi.stubGlobal("navigator", { ...navigator, onLine: false });
+    expect(await ask({ "POST /v1/auth/client/password/reset/request": noReply() })).toBe(
+      "You are offline, so nothing was sent. Try again once you are connected.",
+    );
+  });
+});
+
+describe("a form pressed before the page's script has loaded", () => {
+  it("never puts the address in the page's own address", async () => {
+    const { container } = await renderPage(<ClientForgotPasswordPage />, {});
+    expect(container.querySelector("form")?.method).toBe("post");
+  });
+});
+
+describe("how long a password is", () => {
+  it("counts an emoji once, as the server does", async () => {
+    window.history.replaceState(null, "", "/auth/reset-password?token=" + "t".repeat(40));
+    const view = await renderPage(<ClientResetPasswordPage />, {});
+    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "😀😀😀😀😀" } });
+    expect(view.container.textContent).toContain("At least 8 characters · 5 so far");
+    fireEvent.change(screen.getByLabelText("Type it again"), { target: { value: "😀😀😀😀😀" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set my new password" }));
+    expect(await screen.findByText("Use at least 8 characters.")).toBeTruthy();
+    expect(view.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+});
+
 describe("an operator setup link that is used or expired", () => {
   it("drops the form and offers the operator sign-in", async () => {
     window.history.replaceState(null, "", `/auth/admin/bootstrap?token=${"t".repeat(40)}`);

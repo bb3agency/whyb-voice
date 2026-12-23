@@ -372,15 +372,30 @@ export function createRealmAuthn(realm: AuthnRealm): RealmAuthn {
     }
   }
 
+  /**
+   * One request of this surface, telling the console when the answer is that the session is
+   * gone, as `/v1/**` requests do: signed out in another tab, the account page otherwise says
+   * so under a form that can no longer save. `/session` is the question itself.
+   */
+  function dispatch<T>(path: string, options: AuthnRequestOptions): Promise<T> {
+    const sent = authnRequest<T>(`${base}${path}`, options);
+    if (path !== "/session") {
+      sent.catch((error: unknown) => {
+        if (isSessionGone(error)) transport.sessionGone();
+      });
+    }
+    return sent;
+  }
+
   async function request<T>(path: string, options: AuthnRequestOptions = {}): Promise<T> {
     await barrier();
-    return authnRequest<T>(`${base}${path}`, options);
+    return dispatch<T>(path, options);
   }
 
   function rotatingRequest<T>(path: string, options: AuthnRequestOptions = {}): Promise<T> {
     // NOT `request` — see the interface. `request` would put this call on the WAITING side
     // of the barrier it is itself supposed to be holding.
-    return underRotation(() => authnRequest<T>(`${base}${path}`, options));
+    return underRotation(() => dispatch<T>(path, options));
   }
 
   const post = <T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T> =>

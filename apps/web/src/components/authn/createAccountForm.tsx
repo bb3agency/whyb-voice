@@ -12,6 +12,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -21,6 +22,7 @@ import {
   AUTH_BUTTON,
   AuthField,
   AuthProblemNotice,
+  INLINE_LINK,
   NewPasswordHint,
 } from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
@@ -31,16 +33,23 @@ import { WrapAddress } from "@/components/wrapAddress";
 import { withPartnerCode } from "@/lib/api/partners";
 import {
   CLIENT_CONSOLE_PATH,
+  CLIENT_SIGN_IN_PATH,
   completeEmailSignup,
   startEmailSignup,
 } from "@/lib/authn/clientAuthn";
 import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS_BY_REALM } from "@/lib/authn/password";
-import { codeWasRefused, passwordFieldMessage } from "@/lib/authn/problems";
+import { codeWasRefused, mayHaveBeenDone, passwordFieldMessage } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
 type Step = "email" | "code";
+
+/**
+ * One sentence for a wrong code and an expired one. An address that has an account was sent no
+ * code, so nothing of it can expire: "expired" would tell a stranger that the address is new.
+ */
+const CODE_REFUSED = "That code did not work. Check it, or send a new one.";
 
 export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
   const [step, setStep] = useState<Step>("email");
@@ -50,6 +59,8 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
   const [password, setPassword] = useState("");
   const [resendReadyAt, setResendReadyAt] = useState<number | null>(null);
   const [resent, setResent] = useState(false);
+  /** A try whose outcome never reached this page: it may have made the account and spent the code. */
+  const [unanswered, setUnanswered] = useState(false);
   const cooldown = useCountdown(resendReadyAt);
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
@@ -86,6 +97,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
     // A refused password is fixed at the password, with the code still good; any other
     // refusal is about the code, which the server will not take twice.
     onError: (refused) => {
+      if (mayHaveBeenDone(refused)) setUnanswered(true);
       if (passwordFieldMessage(refused) !== null) passwordField.current?.focus();
       else if (codeWasRefused(refused)) entry.refuse();
     },
@@ -176,7 +188,15 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
       </p>
       <div className="space-y-3">
         <CodeField entry={entry} checking={finish.isPending} />
-        {aboutCode && <AuthProblemNotice error={refusal} />}
+        {aboutCode && <AuthProblemNotice error={refusal} says={CODE_REFUSED} />}
+        {aboutCode && unanswered && (
+          <p className="text-body text-ink">
+            Your account may be made already.{" "}
+            <Link href={CLIENT_SIGN_IN_PATH} className={INLINE_LINK}>
+              Try to sign in
+            </Link>
+          </p>
+        )}
       </div>
       <AuthField
         label="Your name (optional)"
@@ -235,6 +255,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
             setPassword("");
             setResent(false);
             setResendReadyAt(null);
+            setUnanswered(false);
             // A refusal of the last address's code must not greet the next address.
             finish.reset();
             resend.reset();

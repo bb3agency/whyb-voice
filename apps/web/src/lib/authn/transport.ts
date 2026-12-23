@@ -34,7 +34,14 @@
  * refusals carry their own sentences to the screen; that is the whole reporting channel.
  */
 
-import { API_BASE, ApiProblem, problemFrom, readBody, withDeadline } from "@/lib/api/client";
+import {
+  API_BASE,
+  ApiProblem,
+  knownOffline,
+  problemFrom,
+  readBody,
+  withDeadline,
+} from "@/lib/api/client";
 
 import { isRateLimited } from "./problems";
 
@@ -122,6 +129,7 @@ export async function authnRequest<T>(
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
 
+  const sentOffline = knownOffline();
   let response: Response;
   try {
     // THE SAME DEADLINE THE OTHER TRANSPORT KEEPS, from the same constant — see
@@ -163,6 +171,20 @@ export async function authnRequest<T>(
     // spells "no HTTP response happened", and `isUnreachable` is what reads it — which is
     // how §5.7 defect 9's conflation of a network failure with a signed-out session stays
     // impossible here. `cause` is attached rather than logged (hard rule 6).
+    //
+    // Offline before and after, the request never left. Any other rejection may be an answer
+    // lost on its way back from a server that did the work, and must not be called unsent.
+    if (sentOffline && knownOffline()) {
+      throw new ApiProblem(0, {
+        kind: "auth",
+        type: "urn:whyb:browser/authn_offline",
+        title: "You are offline",
+        detail: "You are offline, so nothing was sent.",
+        remediation: "Try again once you are connected.",
+        retryable: true,
+        cause,
+      });
+    }
     throw new ApiProblem(0, {
       kind: "auth",
       type: "urn:whyb:browser/authn_unreachable",
@@ -184,7 +206,20 @@ export async function authnRequest<T>(
     return authnRequest<T>(path, { ...options, retriedAfterRateLimit: true });
   }
 
-  return (await readBody(response)) as T;
+  try {
+    return (await readBody(response)) as T;
+  } catch (cause) {
+    // The server said yes and its words are lost: the same doubt as an answer that never came.
+    throw new ApiProblem(0, {
+      kind: "auth",
+      type: "urn:whyb:browser/authn_unreachable",
+      title: "WHYB Voice could not be reached",
+      detail: "We could not reach WHYB Voice.",
+      remediation: "Check your connection and try again.",
+      retryable: true,
+      cause,
+    });
+  }
 }
 
 /**

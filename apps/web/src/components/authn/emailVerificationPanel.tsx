@@ -24,7 +24,7 @@ import { ApiProblem } from "@/lib/api/client";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import type { RealmAuthn } from "@/lib/authn/realm";
 import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
-import { codeWasJustSent, codeWasRefused } from "@/lib/authn/problems";
+import { codeWasJustSent, codeWasRefused, mayHaveBeenDone } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
@@ -70,9 +70,23 @@ export function EmailVerificationPanel({
     },
   });
 
+  /** A try whose outcome never reached this page: it may have verified the address. */
+  const unanswered = useRef(false);
   const verify = useMutation({
     ...SEND_NOW,
-    mutationFn: (value: string) => authn.verifyEmailCode(value),
+    mutationFn: async (value: string) => {
+      try {
+        await authn.verifyEmailCode(value);
+      } catch (refused) {
+        if (mayHaveBeenDone(refused)) unanswered.current = true;
+        // The code was spent by a try we never heard back from: the session says which.
+        const verified =
+          unanswered.current &&
+          codeWasRefused(refused) &&
+          (await authn.readSession().then((session) => session.email_verified, () => false));
+        if (!verified) throw refused;
+      }
+    },
     onSuccess: () => {
       entry.type("");
       setResendReadyAt(null);

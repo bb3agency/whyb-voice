@@ -36,6 +36,33 @@ describe("the sign-in page's lead", () => {
   });
 });
 
+describe("creating an account with a refused code", () => {
+  it("says the same for a wrong code and an expired one, so a stranger learns nothing", async () => {
+    const said: string[] = [];
+    for (const code of ["invalid_code", "code_expired"]) {
+      stubApi({
+        "GET /v1/auth/client/sign-in-options": { google: false, self_serve_signup: true },
+        "POST /v1/auth/client/signup/start": null,
+        "POST /v1/auth/client/signup/complete": problem(401, { type: `urn:whyb:auth/${code}` }),
+      });
+      const { unmount } = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <CreateAccountForm onCreated={() => undefined} />
+        </QueryClientProvider>,
+      );
+      fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "a@example.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+      fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
+      fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "correct horse battery" } });
+      fireEvent.click(screen.getByRole("button", { name: "Create my account" }));
+      said.push((await screen.findByRole("alert")).textContent ?? "");
+      unmount();
+    }
+    expect(said[0]).toBe("That code did not work. Check it, or send a new one.");
+    expect(said[1]).toBe(said[0]);
+  });
+});
+
 describe("creating an account, going back to change the address", () => {
   it("does not greet the next address with the last one's refusal", async () => {
     stubApi({

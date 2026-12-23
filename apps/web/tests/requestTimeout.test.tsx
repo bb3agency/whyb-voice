@@ -135,17 +135,15 @@ describe("the request deadline", () => {
       "nothing was submitted",
     );
 
-    // AND THE SAME RULE ON THE SIGN-IN SURFACES, which have their own copy ladder. A
-    // timeout is `isUnreachable` (both are `status: 0`), so without an explicit arm it
-    // inherits the connection-failure sentence — which ends "nothing was submitted" and
-    // would be a flat claim about a password POST the server may well have processed.
-    // `null` sends it to `ProblemNotice` instead, i.e. to the box asserted just above.
+    // And the same rule on the sign-in surfaces, which have their own copy ladder. A timeout
+    // is `isUnreachable` (both are `status: 0`); `null` sends it to `ProblemNotice`, i.e. to
+    // the box asserted just above.
     expect(signInMessage(error)).toBeNull();
-    // The neighbouring case still gets its sentence, so this is an exception and not a
-    // hole: a connection that never opened really did submit nothing.
+    // An answer that was lost keeps its own sentence, and that one claims nothing either: the
+    // server may have done the work.
     expect(
       signInMessage(new AuthProblem("authn_unreachable", "d", "r")),
-    ).toContain("nothing was submitted");
+    ).toBe("We got no answer. Check your connection and try again.");
   });
 
   it("reports a caller's own cancellation as theirs, never as a timeout", async () => {

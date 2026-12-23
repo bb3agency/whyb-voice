@@ -35,6 +35,7 @@ import { lookup } from "@/lib/lookup";
 import { ROLE_COPY } from "@/lib/api/members";
 import { AUTHN_CODES } from "@/lib/authn/problems";
 import {
+  CLIENT_CONSOLE_PATH,
   CLIENT_FORGOT_PATH,
   CLIENT_SIGN_IN_PATH,
   acceptInvitation,
@@ -91,7 +92,7 @@ function Joined({ result }: { result: AcceptedInvitation }) {
         title={`You joined ${result.business_name ?? "the team"}`}
         lead={lookup(ROLE_COPY, result.role)?.can}
       />
-      <Link href={`/c/${result.slug}`} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+      <Link href={result.slug ? `/c/${result.slug}` : CLIENT_CONSOLE_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
         Open the dashboard
       </Link>
       <p className="text-meta text-ink-muted">

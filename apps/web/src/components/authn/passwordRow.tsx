@@ -37,7 +37,13 @@ import {
   MIN_PASSWORD_CHARS_BY_REALM,
   type AuthnRealm,
 } from "@/lib/authn/password";
-import { AUTHN_CODES, codeOf, passwordFieldMessage, signInMessage } from "@/lib/authn/problems";
+import {
+  AUTHN_CODES,
+  codeOf,
+  mayHaveBeenDone,
+  passwordFieldMessage,
+  signInMessage,
+} from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 
 /** "signed you out of N other devices", said correctly at 0 and at 1. */
@@ -90,14 +96,18 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
     valid.reset();
   };
 
+  /** A try whose outcome never reached this page: it may have changed the password. */
+  const [unanswered, setUnanswered] = useState(false);
   const submit = useMutation({
     ...SEND_NOW,
     mutationFn: () => changePassword({ currentPassword: current, newPassword: next }),
     onSuccess: () => {
       clear();
+      setUnanswered(false);
       setOpen(false);
     },
     onError: (refused) => {
+      if (mayHaveBeenDone(refused)) setUnanswered(true);
       if (codeOf(refused) === AUTHN_CODES.invalidCurrentPassword) firstField.current?.focus();
       else if (isAboutNewPassword(refused)) newField.current?.focus();
     },
@@ -110,7 +120,11 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
 
   const refusalCode = codeOf(submit.error);
   const currentProblem =
-    refusalCode === AUTHN_CODES.invalidCurrentPassword ? signInMessage(submit.error) : null;
+    refusalCode === AUTHN_CODES.invalidCurrentPassword
+      ? unanswered
+        ? "That did not match. Your password may be changed already."
+        : signInMessage(submit.error)
+      : null;
   const unchangedProblem =
     refusalCode === AUTHN_CODES.passwordUnchanged ? signInMessage(submit.error) : null;
   const newProblem = unchangedProblem ?? passwordFieldMessage(submit.error);
