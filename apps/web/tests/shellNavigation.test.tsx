@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -452,7 +452,7 @@ describe("the two consoles do not look like each other", () => {
       "the admin identity block is dressed like a client's",
     ).toBeTruthy();
     // The operator's own tier, which no client account has.
-    expect(identity?.textContent).toContain("Super admin");
+    await waitFor(() => expect(identity?.textContent).toContain("Super admin"));
     expect(
       identity?.className,
       "the marker carries no treatment, so the two shells look alike",
