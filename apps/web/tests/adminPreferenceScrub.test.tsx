@@ -309,6 +309,25 @@ describe("recording a national DND scrub", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === SCRUB_PATH)).toBe(false);
   });
 
+  it("asks before another campaign throws away a half filled form", async () => {
+    const OTHER = "0192f0aa-7777-7000-8000-0000000000e9";
+    await render({ "/v1/campaigns": [campaign(), campaign({ id: OTHER, name: "Pongal offer" })] });
+    await fillForm();
+    const picker = screen.getByLabelText(/Promotional campaign/) as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: OTHER } });
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    expect(picker.value).toBe(CAMPAIGN);
+    expect((screen.getByLabelText(/Access provider/) as HTMLInputElement).value).toBe("Vodafone Idea");
+  });
+
+  it("puts focus on the result, named by what it says", async () => {
+    await render({ [`POST ${SCRUB_PATH}`]: result() });
+    await fillForm();
+    fireEvent.click(submitButton());
+    const receipt = await screen.findByRole("group", { name: "Recorded. This campaign may launch" });
+    expect(document.activeElement).toBe(receipt);
+  });
+
   it("invalidates the confirmation when the reference is corrected", async () => {
     const { calls } = await render({ [`POST ${SCRUB_PATH}`]: result() });
 

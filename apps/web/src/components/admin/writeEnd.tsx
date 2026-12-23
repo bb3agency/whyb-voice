@@ -48,8 +48,11 @@ export function WriteReceipt({
   againLabel,
   onAgain,
   onClose,
+  label = "Result",
 }: {
   children: ReactNode;
+  /** What it is called as focus lands on it: the receipt's own first line where it has one. */
+  label?: string;
   /** The next act of the same kind ("Record another payment"); left out when there is none. */
   againLabel?: string;
   onAgain?: () => void;
@@ -61,7 +64,7 @@ export function WriteReceipt({
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   return (
-    <div ref={box} tabIndex={-1} role="group" aria-label="Result" className="scroll-my-4 space-y-4 outline-none">
+    <div ref={box} tabIndex={-1} role="group" aria-label={label} className="scroll-my-4 space-y-4 outline-none">
       {children}
       <div className="flex flex-wrap gap-2">
         {onClose && (

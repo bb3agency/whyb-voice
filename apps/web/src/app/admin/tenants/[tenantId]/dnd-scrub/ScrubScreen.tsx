@@ -14,6 +14,8 @@ import {
 } from "@/components/ui";
 import { sentenceCase } from "@/components/admin/kit";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
@@ -33,7 +35,7 @@ import type { CampaignSummary } from "@/lib/api/campaigns";
 import { WriteReceipt } from "@/components/admin/writeEnd";
 
 import { ScrubForm } from "./ScrubForm";
-import { ScrubResult } from "./ScrubResult";
+import { ScrubResult, scrubResultTitle } from "./ScrubResult";
 
 /**
  * THE NATIONAL DND SCRUB — the only thing that unblocks promotional dialling.
@@ -55,6 +57,8 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
   // `null` until the operator chooses; with exactly one campaign to scrub there is nothing
   // to choose between, so that one is preselected.
   const [chosenId, setChosenId] = useState<string | null>(null);
+  // Another campaign was picked while its form was half filled: asked before it is thrown away.
+  const [asking, setAsking] = useState<string | null>(null);
 
   // The tenant layout resolves this before mounting the page.
   if (!tenant) return null;
@@ -131,7 +135,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             <select
               id="scrub-campaign"
               value={campaignId}
-              onChange={(e) => setChosenId(e.target.value)}
+              onChange={(e) => (hasOpenDrafts() ? setAsking(e.target.value) : setChosenId(e.target.value))}
               aria-describedby="scrub-campaign-hint"
               className={FIELD}
             >
@@ -157,6 +161,22 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
               or a previous result into another campaign's record. */}
           {selected && (
             <ScrubForCampaign key={selected.id} tenantId={tenantId} slug={slug} campaign={selected} />
+          )}
+          {asking !== null && (
+            <ConfirmDialog
+              title="Change campaign without saving?"
+              confirmLabel="Discard changes"
+              cancelLabel="Keep editing"
+              pendingLabel="Discarding…"
+              error={null}
+              onCancel={() => setAsking(null)}
+              onConfirm={() => {
+                setChosenId(asking);
+                setAsking(null);
+              }}
+            >
+              What you typed for this campaign is lost.
+            </ConfirmDialog>
           )}
         </>
       )}
@@ -229,7 +249,10 @@ function ScrubForCampaign({
           would only file it again. */}
       {record.data ? (
         <Panel>
-          <WriteReceipt againLabel="Record another scrub" onAgain={() => record.reset()}>
+          <WriteReceipt
+            label={scrubResultTitle(record.data)}
+            againLabel="Record another scrub"
+            onAgain={() => record.reset()}>
             <ScrubResult result={record.data} />
           </WriteReceipt>
         </Panel>

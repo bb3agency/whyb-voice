@@ -5,16 +5,18 @@ import { NoticeBox, formatIST, formatWholeCount } from "@/components/ui";
 import { Metric } from "@/components/console/metric";
 import type { PreferenceScrubOut } from "@/lib/api/preferenceScrub";
 
+/** The result in one line: the notice's title, and the name focus reads out as it lands. */
+export function scrubResultTitle(result: PreferenceScrubOut): string {
+  return result.is_current ? "Recorded. This campaign may launch" : "Recorded, but it does NOT open the gate";
+}
+
 /** What the recording did — whether the gate is now satisfied, and the counts. */
 export function ScrubResult({ result }: { result: PreferenceScrubOut }) {
   return (
     <NoticeBox
       tone={result.is_current ? "ok" : "warn"}
-      title={
-        result.is_current
-          ? "Recorded. This campaign may launch"
-          : "Recorded, but it does NOT open the gate"
-      }
+      role="status"
+      title={scrubResultTitle(result)}
     >
       <p className="mt-1 text-meta opacity-90">
         {/* A REPLAY is neither a failure nor a second run: `recorded: false` means this
