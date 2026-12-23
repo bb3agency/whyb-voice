@@ -40,7 +40,7 @@ Lens: break it. `C` = `apps/web/src/app/c/[slug]`. "Lost answer" = the server di
 | 34 | B | /campaigns/[id] and /inbound/[id], one read refused | Ten parts say only "We could not load this", not which part | the notices had no `what` | c4e79c4ff |
 | 35 | C | /inbound/[id] and /campaigns/[id], Improve and Results, one read refused | "What these calls show did not load" four times, "This campaign's results did not load" twice, each with its own Try again | `components/improve/DiagnoseCards.tsx`, `C/campaigns/CampaignResults.tsx` | c4e79c4ff, d68b4543d |
 | 36 | C | /campaigns/[id], Leave people out, 21 people and 3 sent | "21 people left out" over three names, and no word of the other 18 | `C/campaigns/LeaveOut.tsx` | c4e79c4ff |
-| 37 | C | /campaigns/[id] and /inbound/[id], 375, letters at 200% | 77px sideways: the box for a test number; 14px: "Use the shared settings" | `CampaignBoosters.tsx`, `JobIntegrations.tsx` | b9cf45843, the last commit of this list |
+| 37 | C | /campaigns/[id] and /inbound/[id], 375, letters at 200% | 77px sideways: the box for a test number; 14px: "Use the shared settings" | `CampaignBoosters.tsx`, `JobIntegrations.tsx` | b9cf45843, 455a271bd |
 | 38 | C | Every campaign page, 320 | The phone bar breaks its title inside the word: "Campaign / s" | `C/ClientTopHeader.tsx` | not ours: asked of its fixer in KIT-REQUESTS |
 | 39 | C | /campaigns/new, New line, Duplicate: lost answer, then Try again | A second draft or line can be made. The notice says to look first and the lists are read again, but only a request key kept by the server can rule it out | `apps/api/campaigns/routes.py`, `apps/api/inbound/routes.py` take none | left: the server |
 
