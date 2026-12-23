@@ -573,6 +573,9 @@ function isLong(label: ReactNode): boolean {
   );
 }
 
+/** Longer than a started action takes to show on its button, shorter than anybody's second thought. */
+const DRAWN_WITHIN_MS = 100;
+
 /** The greyed look of a button that is waiting (`waitingFor`), per variant. The button classes
  *  grey only `:disabled`, and a waiting button is not `disabled`, so it is drawn here; `!`
  *  beats their `[&:not(:disabled)]:hover` fill. */
@@ -643,6 +646,15 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   // The prompt's own button is drawn with the prompt already open, and really is working.
   const codeAsked = useSyncExternalStore(subscribeToStepUpPrompt, readStepUpPrompt, () => null) !== null;
   const [inPrompt] = useState(() => readStepUpPrompt() !== null);
+  // A press that started something stands until the button has drawn it. The mutation's `pending`
+  // arrives a moment after the press, and a double-click in that moment sent the same thing twice.
+  const mutations = useContext(QueryClientContext);
+  const pressed = useRef<number | null>(null);
+  const release = useCallback(() => {
+    if (pressed.current !== null) window.clearTimeout(pressed.current);
+    pressed.current = null;
+  }, []);
+  useEffect(release, [given, release]);
   const [used, setUsed] = useState(status !== "idle");
   if (!used && status !== "idle") setUsed(true);
   const failed = hasFailed(status);
@@ -683,10 +695,16 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
       data-status={status}
       data-waiting={waiting || undefined}
       onClick={(event) => {
-        if (busy || waiting || held) {
+        if (busy || waiting || held || pressed.current !== null) {
           event.preventDefault();
           return;
         }
+        const before = mutations?.isMutating() ?? 0;
+        // Asked once the whole press is over: a submit button's form is handled after this.
+        pressed.current = window.setTimeout(() => {
+          if ((mutations?.isMutating() ?? 0) > before) pressed.current = window.setTimeout(release, DRAWN_WITHIN_MS);
+          else release();
+        }, 0);
         onClick?.(event);
       }}
       onFocus={(event) => {
