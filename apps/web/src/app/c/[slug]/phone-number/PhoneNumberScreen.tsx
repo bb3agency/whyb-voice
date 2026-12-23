@@ -7,6 +7,7 @@ import { SegmentedControl, type SegmentedOption } from "@/components/interior/se
 import { AgentMark } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
@@ -130,7 +131,7 @@ function WhybNumbers() {
     <Panel>
       <Skeleton rows={3} label="Loading how to get a number" />
     </Panel>
-  ) : own.error || !own.data ? (
+  ) : !own.data ? (
     <Panel>
       <ProblemNotice
         what="Your number options did not load."
@@ -140,6 +141,7 @@ function WhybNumbers() {
     </Panel>
   ) : ownNumbers ? (
     <OwnNumbersJourney status={own.data}>
+      <ReadAgainFailed what="Your number options did not load again." read={own} />
       {buying && newNumber.data && <NewNumberWords task={newNumber.data} />}
     </OwnNumbersJourney>
   ) : own.data.trial !== null ? (
@@ -152,7 +154,7 @@ function WhybNumbers() {
 
   // One outage is one notice: every read of this screen failing together is our service
   // out of reach, and a list of what each would have shown says nothing more.
-  if (numbers.error && own.error && newNumber.error && callLines.error) {
+  if (!numbers.data && !own.data && numbers.error && own.error && newNumber.error && callLines.error) {
     return (
       <Panel>
         <ProblemNotice

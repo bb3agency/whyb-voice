@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { Panel } from "@/components/console/panel";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
@@ -71,8 +72,13 @@ export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }
       <Panel className="empty:hidden">
         <RestrictionNote reason={write.reason} />
       </Panel>
-      {data && !forwarding.error && data.lines.length > 0 ? (
+      {data && data.lines.length > 0 ? (
         <>
+          {forwarding.error && (
+            <Panel>
+              <ReadAgainFailed what="Your numbers did not load again." read={forwarding} />
+            </Panel>
+          )}
           {data.lines.map((line) => (
             <LineSettings
               key={line.id}
@@ -97,7 +103,7 @@ export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }
         <Section panel title="Your existing number" description="Keep the number callers know. Its calls reach your agent.">
           {forwarding.isLoading ? (
             <Skeleton rows={4} label="Loading your numbers" />
-          ) : forwarding.error || !data ? (
+          ) : !data ? (
             <ProblemNotice what="Your numbers did not load." error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
           ) : (
             <EmptyState
@@ -130,7 +136,7 @@ export function CallsAtOnce({ session }: { session: Session }) {
     <Section panel title="Calls at once">
       {lines.isLoading ? (
         <Skeleton rows={1} label="Loading calls at once" />
-      ) : lines.error || !lines.data ? (
+      ) : !lines.data ? (
         <ProblemNotice
           what="Your call lines did not load."
           error={lines.error ?? new Error("This did not load.")}

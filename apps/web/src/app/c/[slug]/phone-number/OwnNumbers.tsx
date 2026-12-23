@@ -37,7 +37,9 @@ import {
   formatPhone,
 } from "@/components/ui";
 import { formatINR, formatPayableINR } from "@/lib/numberDisplay";
+import { leavesDoubt } from "@/lib/api/afterWrite";
 import { useAgents } from "@/lib/api/agents";
+import { useCampaignNumbers } from "@/lib/api/campaigns";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLine } from "@/lib/api/inboundLines";
@@ -435,6 +437,29 @@ function BuyOwnNumber({
     return key;
   };
 
+  // The answer was lost and the number is among this business's own: it was bought.
+  const owned = useCampaignNumbers(session).data;
+  const landed = chosen && leavesDoubt(purchase.error) ? owned?.find((number) => number.e164 === chosen.e164) : undefined;
+  useEffect(() => {
+    if (!landed || !chosen) return;
+    setBought({
+      number_id: landed.id,
+      e164: landed.e164,
+      inr_per_month: chosen.inr_per_month,
+      attachment: "unchanged",
+      replayed: true,
+      first_period: "replayed",
+      inbound_line_id: landed.inbound_line_id ?? null,
+      // Not known here; the number's own row asks for it where it is still owed.
+      calling_number_confirmed: false,
+    });
+    setBoughtTakesCalls(landed.direction !== "outbound");
+    setBoughtDeclaring(false);
+    setChosen(null);
+    onBought();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the number shows
+  }, [landed]);
+
   const creditsHref = href(`/c/${session.orgSlug}/billing?tab=credits`);
 
   function open(offer: OwnAvailableNumber) {
@@ -445,7 +470,7 @@ function BuyOwnNumber({
   }
 
   if (cities.isLoading) return <Skeleton rows={2} label="Loading cities" />;
-  if (cities.error || !cities.data) {
+  if (!cities.data) {
     return <ProblemNotice what="The cities did not load." error={cities.error ?? new Error("The list of cities did not load.")} onRetry={() => void cities.refetch()} />;
   }
 

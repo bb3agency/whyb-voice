@@ -86,7 +86,7 @@ export function NumberAssignment({
     );
   }
   if (agents.isLoading) return <Skeleton rows={1} label="Loading your agents" />;
-  if (agents.error || !agents.data) {
+  if (!agents.data) {
     return <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />;
   }
 

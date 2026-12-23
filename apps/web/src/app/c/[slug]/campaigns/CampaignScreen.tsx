@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { problemToast, useActionFeedback } from "@/components/arc/feedback";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { InlineEdit } from "@/components/arc/inline-edit";
 import { PageHeader } from "@/components/console/pageHeader";
 import { Section } from "@/components/console/section";
@@ -564,7 +565,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                 {data.number_e164 ? formatPhone(data.number_e164) : "the agent's own number"}
               </>
             }
-            meta={data.goal ? <span className="text-ink-muted">Goal: {data.goal}</span> : undefined}
+            meta={data.goal ? <span className="min-w-0 text-ink-muted [overflow-wrap:anywhere]">Goal: {data.goal}</span> : undefined}
             // Start (the one filled button) and Stop are in reach on every tab.
             actions={
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
@@ -585,6 +586,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                 : "Restore it to use it again."}
             </NoticeBox>
           )}
+
+          <ReadAgainFailed what="This campaign did not load again." read={progress} />
 
           <CampaignStateNotice
             slug={slug}

@@ -327,8 +327,8 @@ export function MakeCallScreen({
 
                     {fromCall ? null : agents.isLoading ? (
                       <Skeleton rows={1} label="Loading your agents" />
-                    ) : agents.error != null ? (
-                      <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />
+                    ) : agents.data === undefined ? (
+                      <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => void agents.refetch()} />
                     ) : noDialer ? (
                       <NoticeBox tone="warn">
                         No agent can place calls yet.{" "}
@@ -490,7 +490,7 @@ function Who({
   if (!fromCall && !fromLead) return <>{numberFields}</>;
   const read = fromCall ? call : lead;
   if (read.isLoading) return <Skeleton rows={1} label="Loading who to call" />;
-  if (read.error != null || !read.data) {
+  if (!read.data) {
     return (
       <div className="space-y-2">
         <ProblemNotice what="This person did not load." error={read.error ?? new Error("We could not find this person.")} onRetry={() => void read.refetch()} />

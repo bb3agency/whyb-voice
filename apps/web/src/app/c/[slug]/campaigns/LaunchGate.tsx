@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ActionFeedback } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ScriptFixActions } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import {
@@ -198,9 +199,10 @@ export function LaunchGate({
         )}
         <DeclarationDue declaration={declaration.data} href={`${at("/verify-business")}#calling-numbers`} />
         <div className="mt-3">
+          {check.data && <ReadAgainFailed className="mb-4" what="The checks did not load again." read={check} />}
           {check.isLoading ? (
             <Skeleton rows={3} />
-          ) : check.error || !check.data ? (
+          ) : !check.data ? (
             <ProblemNotice
               error={check.error ?? new Error("The launch check did not load.")}
               onRetry={() => check.refetch()}

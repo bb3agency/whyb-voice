@@ -81,6 +81,7 @@ import { RecordLoading } from "../ClientPageTop";
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import {
@@ -256,6 +257,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
       />
       <Panel className="space-y-3 empty:hidden">
         <RestrictionNote reason={write.reason} />
+        <ReadAgainFailed what="This line did not load again." read={line} />
         {isScriptNeedsFix(publish.error) && (
           <ScriptNeedsFix holder={{ kind: "line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
         )}
@@ -955,9 +957,9 @@ function NumbersSection({
           <Skeleton rows={1} label="Loading your numbers" />
         ) : !numbers.data ? (
           <ProblemNotice what="Your numbers did not load." error={numbers.error ?? new Error("Your numbers did not load.")} onRetry={() => numbers.refetch()} />
-        ) : lines.isError ? (
+        ) : !lines.data ? (
           // Without the lines we cannot say which line a number moves from.
-          <ProblemNotice what="Your lines did not load." error={lines.error} onRetry={() => lines.refetch()} />
+          <ProblemNotice what="Your lines did not load." error={lines.error ?? new Error("Your lines did not load.")} onRetry={() => lines.refetch()} />
         ) : offered.length === 0 ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-body text-ink-muted">No other number to add.</p>
