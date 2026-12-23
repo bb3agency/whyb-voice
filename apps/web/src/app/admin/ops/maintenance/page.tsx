@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
@@ -10,6 +10,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useMaintenanceBoard, type MaintenanceBoard } from "@/lib/api/maintenance";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { CurrentWindow } from "./CurrentWindow";
 import { ScheduleWindowDrawer } from "./windowForms";
@@ -25,6 +26,8 @@ export default function MaintenancePage() {
   const access = useAdminAccess("ops:manage", "plan or change maintenance");
   const ready = useMayRead(access);
   const board = useMaintenanceBoard(ready);
+  // Planning, calling off and ending a window each put another card in this one's place.
+  const heading = useArrivalFocus();
   const loading = !ready || board.isLoading;
   // A refetch that fails keeps the last `data`; the board is withheld then too, because a
   // stale "no window" invites a second booking over one the operator cannot see.
@@ -72,9 +75,20 @@ export default function MaintenancePage() {
           </NoticeBox>
         </Panel>
       ) : read.current !== null ? (
-        <CurrentWindow window={read.current} mayAct={access.allowed} />
+        <CurrentWindow
+          window={read.current}
+          leadHours={read.notice_lead_hours}
+          mayAct={access.allowed}
+          headingRef={heading.ref}
+          onStopped={heading.arrive}
+        />
       ) : (
-        <NoWindow leadHours={read.notice_lead_hours} mayAct={access.allowed} />
+        <NoWindow
+          leadHours={read.notice_lead_hours}
+          mayAct={access.allowed}
+          headingRef={heading.ref}
+          onScheduled={heading.arrive}
+        />
       )}
 
       {read !== undefined && <WindowHistory history={read.history} />}
@@ -94,11 +108,21 @@ export default function MaintenancePage() {
   );
 }
 
-function NoWindow({ leadHours, mayAct }: { leadHours: number; mayAct: boolean }) {
+function NoWindow({
+  leadHours,
+  mayAct,
+  headingRef,
+  onScheduled,
+}: {
+  leadHours: number;
+  mayAct: boolean;
+  headingRef: Ref<HTMLHeadingElement>;
+  onScheduled: () => void;
+}) {
   const [scheduling, setScheduling] = useState(false);
   return (
     <Panel as="section" className="space-y-2">
-      <CurrentWindowHeading />
+      <CurrentWindowHeading headingRef={headingRef} />
       <EmptyState
         align="start"
         message="No window is planned or open."
@@ -110,7 +134,11 @@ function NoWindow({ leadHours, mayAct }: { leadHours: number; mayAct: boolean })
         }
       />
       {scheduling && (
-        <ScheduleWindowDrawer leadHours={leadHours} onClose={() => setScheduling(false)} />
+        <ScheduleWindowDrawer
+          leadHours={leadHours}
+          onScheduled={onScheduled}
+          onClose={() => setScheduling(false)}
+        />
       )}
     </Panel>
   );

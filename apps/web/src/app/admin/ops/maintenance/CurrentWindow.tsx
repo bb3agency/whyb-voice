@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -96,11 +96,36 @@ function WhenFact({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * The open window. Nothing here reads the browser's clock: `state` is the worker's word,
+ * When clients are emailed about a planned window. The worker sends it once the lead begins, on a
+ * tick of a few seconds, so an instant already past means it is on its way. The browser's clock
+ * decides only that wording, never whether the email went: `announced` does.
+ */
+function emailWords(current: MaintenanceWindow, leadHours: number): string {
+  if (current.announced) return "Sent";
+  const due = Date.parse(current.starts_at) - leadHours * 3_600_000;
+  return due <= Date.now() ? "Going out now" : `Goes ${formatIST(new Date(due).toISOString())}`;
+}
+
+/**
+ * The open window. Its state never reads the browser's clock: `state` is the worker's word,
  * `measured_at` the server's instant and the deadline a column, so a laptop four minutes
  * fast cannot render "active" over a platform that is still draining.
  */
-export function CurrentWindow({ window: current, mayAct }: { window: MaintenanceWindow; mayAct: boolean }) {
+export function CurrentWindow({
+  window: current,
+  leadHours,
+  mayAct,
+  headingRef,
+  onStopped,
+}: {
+  window: MaintenanceWindow;
+  /** How long before the start clients are emailed, as the server is set. */
+  leadHours: number;
+  mayAct: boolean;
+  headingRef: Ref<HTMLHeadingElement>;
+  /** The window was called off or ended: this card, with the pressed button, is about to go. */
+  onStopped: () => void;
+}) {
   const copy = STATE_COPY[current.state];
   const cancel = useCancelMaintenance();
   const end = useEndMaintenance();
@@ -118,8 +143,10 @@ export function CurrentWindow({ window: current, mayAct }: { window: Maintenance
   const [editing, setEditing] = useState(false);
   const [stopping, setStopping] = useState(false);
   useEffect(() => {
-    if (cancelFeedback.status === "success" || endFeedback.status === "success") setStopping(false);
-  }, [cancelFeedback.status, endFeedback.status]);
+    if (cancelFeedback.status !== "success" && endFeedback.status !== "success") return;
+    setStopping(false);
+    onStopped();
+  }, [cancelFeedback.status, endFeedback.status, onStopped]);
   // Two verbs because the server treats them as two: a window that has not begun is
   // called off (nothing happened); one draining or active is ENDED, which is what puts the
   // campaigns and agents back. Each is offered only where the server accepts it.
@@ -143,6 +170,7 @@ export function CurrentWindow({ window: current, mayAct }: { window: Maintenance
               : `Until ${formatIST(current.drain_deadline_at)}`
           }
         />
+        {scheduled && <WhenFact label="Email to clients" value={emailWords(current, leadHours)} />}
       </dl>
       <div className="border-t border-line pt-4">
         <p className="text-meta text-ink-muted">What clients are being told</p>
@@ -152,7 +180,7 @@ export function CurrentWindow({ window: current, mayAct }: { window: Maintenance
   );
   const panel = (
     <Panel as="section" className="space-y-5">
-      <CurrentWindowHeading>
+      <CurrentWindowHeading headingRef={headingRef}>
         <StatePill tone={copy.tone}>{copy.label}</StatePill>
         {current.forced && (
           <StatePill tone="stop">Closed at the deadline, with work still running</StatePill>

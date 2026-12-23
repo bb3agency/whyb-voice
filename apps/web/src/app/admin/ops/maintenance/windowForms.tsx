@@ -173,9 +173,11 @@ const DEFAULT_DRAIN = "15";
 
 export function ScheduleWindowDrawer({
   leadHours,
+  onScheduled,
   onClose,
 }: {
   leadHours: number;
+  onScheduled: () => void;
   onClose: () => void;
 }) {
   const schedule = useScheduleMaintenance();
@@ -184,8 +186,10 @@ export function ScheduleWindowDrawer({
     successToast: "Window scheduled",
   });
   useEffect(() => {
-    if (scheduleFeedback.status === "success") onClose();
-  }, [scheduleFeedback.status, onClose]);
+    if (scheduleFeedback.status !== "success") return;
+    onScheduled();
+    onClose();
+  }, [scheduleFeedback.status, onScheduled, onClose]);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [reason, setReason] = useState("");

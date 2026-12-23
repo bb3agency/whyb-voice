@@ -249,6 +249,45 @@ describe("the operator's screen", () => {
     });
   });
 
+  it("says when clients will be emailed about a planned window, and when they have been", async () => {
+    const scheduled = {
+      ...DRAINING,
+      state: "scheduled" as const,
+      in_flight: null,
+      drain_deadline_at: null,
+      starts_at: "2099-09-06T20:30:00Z",
+      ends_at: "2099-09-06T21:30:00Z",
+    };
+    const board = (announced: boolean) => ({
+      [ADMIN_ME_PATH]: OPERATOR,
+      "/v1/ops/maintenance": { current: { ...scheduled, announced }, history: [], notice_lead_hours: 24 },
+    });
+    const waiting = renderAdminPage(<MaintenancePage />, board(false));
+    const label = await waiting.findByText("Email to clients");
+    expect(label.nextElementSibling?.textContent).toMatch(/^Goes 6 Sept?,\s2:00\sam$/);
+    expect(waiting.container.textContent).toContain("Not open yet.");
+    waiting.unmount();
+    const sent = renderAdminPage(<MaintenancePage />, board(true));
+    expect((await sent.findByText("Email to clients")).nextElementSibling?.textContent).toBe("Sent");
+  });
+
+  it("leaves the reader at the card's heading once a window is called off", async () => {
+    const scheduled = { ...DRAINING, state: "scheduled" as const, in_flight: null, drain_deadline_at: null };
+    let current: typeof scheduled | null = scheduled;
+    renderAdminPage(<MaintenancePage />, {
+      [ADMIN_ME_PATH]: OPERATOR,
+      "/v1/ops/maintenance": () => ({ current, history: [], notice_lead_hours: 24 }),
+      [`POST /v1/ops/maintenance/${DRAINING.id}/cancel`]: () => {
+        current = null;
+        return { ...scheduled, state: "cancelled" };
+      },
+    });
+    fireEvent.click(await mayPress("Call it off"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Call it off" }));
+    expect(await screen.findByText("No window is planned or open.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Current window"));
+  });
+
   it("does not invite a second window when the board could not be read", async () => {
     // A FAILED READ IS NOT "NO WINDOW". The platform has one maintenance slot; inviting a
     // schedule off a dead read is how an operator books over a window they cannot see.

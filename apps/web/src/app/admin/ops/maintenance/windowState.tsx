@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { StatusPill } from "@/components/admin/kit";
 import { InfoTip } from "@/components/console/infoTip";
@@ -6,11 +6,23 @@ import type { NoticeTone } from "@/components/ui";
 import type { MaintenanceWindow } from "@/lib/api/maintenance";
 
 /** The "Current window" heading both board states share, with how a window works behind ⓘ. */
-export function CurrentWindowHeading({ children }: { children?: ReactNode }) {
+export function CurrentWindowHeading({
+  headingRef,
+  children,
+}: {
+  /** Where the reader stands after a change that replaced the button they pressed. */
+  headingRef?: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-1">
-        <h2 id="maintenance-current" className="text-heading text-ink">
+        <h2
+          id="maintenance-current"
+          ref={headingRef}
+          tabIndex={-1}
+          className="scroll-mt-24 text-heading text-ink outline-none"
+        >
           Current window
         </h2>
         <InfoTip label="How a window works">
@@ -53,7 +65,7 @@ export const STATE_COPY: Record<
   scheduled: {
     label: "Scheduled",
     tone: "neutral",
-    what: "Nothing has changed yet. Clients see a banner; calls and campaigns run normally.",
+    what: "Not open yet. Clients see a banner; calls and campaigns run normally.",
   },
   draining: {
     label: "Waiting to close",
