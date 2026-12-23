@@ -173,11 +173,8 @@ export function AdminGuestOnly({ children }: { children: ReactNode }) {
     window.location.assign(adminSignedInDestination());
   }, [alreadyIn]);
 
-  // A wait while the restore runs, so the sign-in form does not paint and then vanish
-  // under a redirect — and `Skeleton` rather than null, per BUILD-LOG §52, because a blank
-  // screen is not a loading state.
-  if (status === "restoring" || alreadyIn)
-    return <Skeleton rows={4} label="Checking…" />;
+  // The form is drawn while we ask, as at the client's door (`ClientGuestOnly` says why).
+  if (alreadyIn) return <Skeleton rows={4} label="Opening the operator console…" />;
   return <>{children}</>;
 }
 

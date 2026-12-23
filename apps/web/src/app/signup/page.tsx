@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 
 import { Providers } from "@/app/providers";
@@ -22,6 +22,7 @@ import { EmailVerificationPanel } from "@/components/authn/emailVerificationPane
 import { EmailLink } from "@/components/emailLink";
 import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { useSignInOptions } from "@/components/authn/googleSignIn";
+import { Bar } from "@/components/authn/skeletons";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { ApiProblem } from "@/lib/api/client";
@@ -31,6 +32,7 @@ import { listMyAccounts, MY_ACCOUNTS_KEY } from "@/lib/authn/myAccounts";
 import { withNext } from "@/lib/authn/nextPath";
 import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
+import { hadSession } from "@/lib/authn/signedOutNotice";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { lookup } from "@/lib/lookup";
 import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
@@ -98,6 +100,9 @@ const FIELD_IDS = {
 type ProblemField = NonNullable<ApiProblem["fields"]>[number];
 const NO_FIELDS: ProblemField[] = [];
 
+const BUSINESS_TITLE = "Tell us about your business";
+const BUSINESS_LEAD = "You will be its owner.";
+
 /** The web address went to somebody else between the check and the press (409). */
 const SLUG_TAKEN = "slug_taken";
 
@@ -137,7 +142,12 @@ export default function SignupPage() {
 /** Open or closed, as the server says right now; a skeleton until it has said. */
 function SignupGate() {
   const options = useSignInOptions();
-  if (options.isPending) return <Skeleton rows={4} label="Loading…" />;
+  if (options.isPending)
+    return (
+      <AuthCard>
+        <Skeleton rows={4} label="Loading…" />
+      </AuthCard>
+    );
   // A failed read is not a "closed" answer: telling a visitor signup is shut because the
   // API blinked turns them away from a door that is open.
   if (options.data === undefined) {
@@ -158,20 +168,53 @@ function SignupGate() {
  * session`), so a stale cookie renders account creation rather than a form that 401s.
  */
 function SignupOrAccount() {
-  const { status, session } = useClientSession();
-  // While the restore is in flight `session` is null for a signed-in owner too; deciding
-  // then drew the create-account form for them and swapped it for the workspace form a
-  // moment later, under whatever they had started typing.
-  if (status === "restoring") return <Skeleton rows={4} label="Loading…" />;
-  return session !== null ? (
-    <SignedInSignup />
-  ) : (
+  const { status, session, retry } = useClientSession();
+  // A tab that already held a session is somebody naming their business, not a stranger: they wait
+  // on that form's shape. Read after the first paint, which has to match the server's.
+  const [had, setHad] = useState(false);
+  useLayoutEffect(() => setHad(hadSession(clientAuthn.realm)), []);
+  // Their account was made on this page a moment ago, and the new session is being read.
+  const [made, setMade] = useState<"no" | "asked" | "reading">("no");
+  useEffect(() => {
+    if (made === "asked" && status === "restoring") setMade("reading");
+    // The account exists but the session could not be read: a fresh page asks again.
+    if (made === "reading" && (status === "unreachable" || status === "signed-out")) window.location.reload();
+  }, [made, status]);
+
+  if (session !== null) return <SignedInSignup />;
+  if (made !== "no" || (status === "restoring" && had)) return <BusinessFormWait />;
+  return (
     <>
       <AuthCard>
-        <CreateAccountForm onCreated={() => window.location.reload()} />
+        <CreateAccountForm
+          onCreated={() => {
+            setMade("asked");
+            retry();
+          }}
+        />
       </AuthCard>
       <SignInInstead />
     </>
+  );
+}
+
+/** The business form's own shape, with its heading already in place, so nothing jumps when it comes. */
+function BusinessFormWait() {
+  return (
+    <AuthCard>
+      <AuthHeading title={BUSINESS_TITLE} lead={BUSINESS_LEAD} />
+      <div role="status">
+        <span className="sr-only">Opening the form…</span>
+        <div aria-hidden className="flex flex-col gap-5">
+          {["w-28", "w-32", "w-40", "w-44"].map((label) => (
+            <div key={label} className="space-y-2">
+              <Bar className={`h-3.5 ${label}`} />
+              <Bar className="h-10 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </AuthCard>
   );
 }
 
@@ -203,11 +246,11 @@ function SignedInSignup() {
   const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
   const [made, setMade] = useState(false);
   const onCreated = useCallback(() => setMade(true), []);
-  if (accounts.isPending) return <Skeleton rows={4} label="Loading…" />;
+  if (accounts.isPending) return <BusinessFormWait />;
   return (
     <>
       <SignupForm
-        already={accounts.data?.accounts.map((account) => account.name) ?? []}
+        already={accounts.isSuccess ? accounts.data.accounts.map((account) => account.name) : []}
         onCreated={onCreated}
       />
       {made ? null : <NotThisLogin />}
@@ -635,7 +678,7 @@ function SignupForm({
 
   return (
     <AuthCard>
-      <AuthHeading title="Tell us about your business" lead="You will be its owner." />
+      <AuthHeading title={BUSINESS_TITLE} lead={BUSINESS_LEAD} />
       <AlreadyHere names={already} />
         <form
           className="flex flex-col gap-5"

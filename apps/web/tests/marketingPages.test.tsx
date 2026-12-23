@@ -451,7 +451,9 @@ describe("the pricing page", () => {
     stubApi(RATE_CARD_ROUTES);
     const { container } = render(await PricingPage());
     const text = bodyText(container);
-    expect(text).toMatch(/published price, the same for every client/i);
+    expect(text).toMatch(/our published price, and there is no minimum/i);
+    // One client may have agreed a lower price (D-1183), so no page says everyone pays this one.
+    expect(text).not.toMatch(/nothing is negotiated|costs the same for every client/i);
     expect(text).toMatch(/no setup fee/i);
     expect(text).not.toMatch(/agreed with you|managed plan|retainer|included minutes/i);
     expect(text).not.toMatch(/the price is a conversation/i);

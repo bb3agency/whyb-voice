@@ -584,6 +584,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:7ff6f377c665c7a48d60b547063bc141fb22646f1dbb8590674cc974761cbd88",
       },
+      // D-1182, D-1183: clause 6.1 says the rate is the same whatever amount is bought, unless a
+      // lower one was agreed, in place of "larger packs carry bonus credit". NOT MATERIAL: no
+      // pack has carried a bonus since D-547 (7 September 2026), and an agreed rate is only lower.
+      {
+        revision: "23",
+        material: false,
+        contentHash: "sha256:6b34a718c08c42b97d7a4f72c1225ae08b54c959adf447ede79972661b15ce85",
+      },
     ],
     effectiveDate: "2026-12-19",
   },

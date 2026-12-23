@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
+import { rememberSession } from "@/lib/authn/signedOutNotice";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
 
 import { noContent, noReply, problem, stillLoading, stubApi, type ApiCall } from "./harness";
@@ -117,7 +118,7 @@ function pageText(): string {
 }
 
 describe("while the session is still being restored", () => {
-  it("draws neither form, so a signed-in owner never sees the create-account form first", async () => {
+  async function open() {
     const calls = stubApi({ "GET /v1/auth/client/session": stillLoading() });
     await act(async () => {
       render(<SignupPage />);
@@ -130,8 +131,21 @@ describe("while the session is still being restored", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(screen.queryByText("Signing up online is closed")).toBeNull();
-    expect(screen.queryByLabelText("Work email")).toBeNull();
     expect(screen.queryByRole("button", { name: "Set up my business" })).toBeNull();
+  }
+
+  it("shows a tab that held a session the business form's own shape, never the create-account form", async () => {
+    rememberSession("client");
+    await open();
+    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Tell us about your business" })).toBeTruthy();
+    expect(screen.getByText("Opening the form…")).toBeTruthy();
+  });
+
+  it("shows anybody else the create-account form at once", async () => {
+    window.sessionStorage.clear();
+    await open();
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
   });
 });
 

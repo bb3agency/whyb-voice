@@ -1159,6 +1159,19 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     **{
         route: BoundedByConstruction(
             by=(
+                "`voices` is one row per voice tier (`rates.VOICE_TIERS`); `history` is "
+                "`client_price.HISTORY_LIMIT` (20) passed as the SQL LIMIT."
+            )
+        )
+        for route in (
+            "GET /v1/admin/tenants/{tenant_id}/client-price",
+            "POST /v1/admin/tenants/{tenant_id}/client-price",
+            "POST /v1/admin/tenants/{tenant_id}/client-price/end",
+        )
+    },
+    **{
+        route: BoundedByConstruction(
+            by=(
                 "`entries` is one row per key of `whyb_shared/call_words.json`, a file "
                 "shipped with the code; one entry holds at most "
                 "`call_words_routes.MAX_LIST_ITEMS` (500) words, refused beyond it on save; "

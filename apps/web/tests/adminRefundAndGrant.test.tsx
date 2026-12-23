@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
+import { clientPricePath } from "@/lib/api/clientPrice";
 import type { TenantSummary } from "@/lib/api/admin";
 import {
   LEDGER_LIMIT,
@@ -21,6 +22,7 @@ import { trialPath } from "@/lib/api/trials";
 
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
+import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { problem, type Routes } from "./harness";
 
 /**
@@ -128,7 +130,6 @@ function credits(over: Partial<Credits> = {}): Credits {
     entries: [entry()],
     payments: [payment()],
     lots: [],
-    override_packs: [],
     ...over,
   };
 }
@@ -167,6 +168,7 @@ function render(routes: Partial<Routes> = {}) {
   return renderAdminRoute(<TenantCreditsPage params={routeParams({ tenantId: TENANT })} />, {
     [TENANT_PATH]: tenant(),
     [ADMIN_ME_PATH]: ME,
+    [clientPricePath(TENANT)]: STANDARD_PRICE,
     [CREDITS_READ]: credits(),
     [trialPath(TENANT)]: null,
     [paidPath(TENANT)]: {
@@ -355,7 +357,7 @@ describe("refunding a payment", () => {
     await waitFor(() => {
       expect(document.body.textContent).toContain("refunded to Sri Traders");
     });
-    expect(document.body.textContent).toContain("See the history below for the balance");
+    expect(document.body.textContent).toContain("Their credit history shows the new balance");
     expect(document.body.textContent).not.toContain("Balance is now ₹0.00");
   });
 

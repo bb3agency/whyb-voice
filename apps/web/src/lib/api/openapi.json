@@ -19937,6 +19937,54 @@
         "title": "ClientMaintenanceOut",
         "type": "object"
       },
+      "ClientPriceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "held_above_price_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held Above Price Inr",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/PriceChangeOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "not_available": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Available"
+          },
+          "special": {
+            "title": "Special",
+            "type": "boolean"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/VoicePriceOut"
+            },
+            "title": "Voices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "voices",
+          "special",
+          "history",
+          "held_above_price_inr",
+          "not_available"
+        ],
+        "title": "ClientPriceOut",
+        "type": "object"
+      },
       "ClientReplyTimes": {
         "properties": {
           "answer_slow_ms": {
@@ -26947,13 +26995,6 @@
             "title": "Low Balance Threshold Inr",
             "type": "string"
           },
-          "override_packs": {
-            "items": {
-              "$ref": "#/components/schemas/OverridePackOut"
-            },
-            "title": "Override Packs",
-            "type": "array"
-          },
           "paid_inr": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Paid Inr",
@@ -26981,7 +27022,6 @@
           "granted_inr",
           "entries",
           "lots",
-          "override_packs",
           "payments"
         ],
         "title": "CreditsOut",
@@ -29836,6 +29876,22 @@
           "enabled"
         ],
         "title": "EnableIn",
+        "type": "object"
+      },
+      "EndClientPriceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "EndClientPriceIn",
         "type": "object"
       },
       "EndStep": {
@@ -47844,78 +47900,6 @@
         "title": "LoopPlacesOut",
         "type": "object"
       },
-      "LotRepriceIn": {
-        "additionalProperties": false,
-        "description": "Sell credit a client ALREADY HOLDS at another pack's rates (plan \u00a70 Q6).\n\n**IT IS NOT `TopUpIn.rates_of_pack_id`, AND THE TWO ARE NOT ONE CAPABILITY.** That\nfield prices credit AS IT ARRIVES: an operator recording a bank transfer says \"open\nthis at the \u20b925,000 pack's rates\", and the decision is made once, at the instant the\nmoney is booked \u2014 which is also the only instant it CAN be made there, because a lot's\nrates are frozen the moment it exists. This one CORRECTS a decision already made, on\ncredit the client is holding: the promotion nobody applied at the till, the rate\nnegotiated after the transfer landed, the founding-client deal agreed in week three.\nTwo acts, two audiences, two audit actions, two step-up strings; neither is reachable\nfrom the other's surface and collapsing them would mean either re-opening a settled\npurchase or refusing to honour a promise already made.",
-        "properties": {
-          "pack_id": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Pack Id",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 500,
-            "minLength": 3,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "pack_id",
-          "reason"
-        ],
-        "title": "LotRepriceIn",
-        "type": "object"
-      },
-      "LotRepriceOut": {
-        "additionalProperties": false,
-        "description": "What a re-price did. TWO lots, because it is a close-and-replace and not an edit.",
-        "properties": {
-          "closed_lot_id": {
-            "format": "uuid",
-            "title": "Closed Lot Id",
-            "type": "string"
-          },
-          "credits_inr": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Credits Inr",
-            "type": "string"
-          },
-          "entry_id": {
-            "format": "uuid",
-            "title": "Entry Id",
-            "type": "string"
-          },
-          "lot": {
-            "$ref": "#/components/schemas/CreditLotOut"
-          },
-          "recorded": {
-            "title": "Recorded",
-            "type": "boolean"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "closed_lot_id",
-          "lot",
-          "entry_id",
-          "ref",
-          "credits_inr",
-          "recorded"
-        ],
-        "title": "LotRepriceOut",
-        "type": "object"
-      },
       "LowBalanceAlertIn": {
         "additionalProperties": false,
         "description": "`null` returns to WHYB Voice's line; `\"0\"` switches the low warning off. Money is a\ndecimal string, never a JSON float (hard rule 7).",
@@ -52814,39 +52798,6 @@
         "title": "OutsideServiceOut",
         "type": "object"
       },
-      "OverridePackOut": {
-        "additionalProperties": false,
-        "description": "One pack an operator may sell a purchase at the rates of (Q6).\n\nPublished by the wallet read rather than kept in the console, for the reason every\nother list here is: a pack ladder spelled twice is a ladder that drifts, and the rates\nshown beside each option have to be the ones the write will actually freeze.",
-        "properties": {
-          "amount_inr": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount Inr",
-            "type": "string"
-          },
-          "clear_inr_per_min": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Clear Inr Per Min",
-            "type": "string"
-          },
-          "pack_id": {
-            "title": "Pack Id",
-            "type": "string"
-          },
-          "studio_inr_per_min": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Studio Inr Per Min",
-            "type": "string"
-          }
-        },
-        "required": [
-          "pack_id",
-          "amount_inr",
-          "clear_inr_per_min",
-          "studio_inr_per_min"
-        ],
-        "title": "OverridePackOut",
-        "type": "object"
-      },
       "OverviewIn": {
         "additionalProperties": false,
         "properties": {
@@ -57008,6 +56959,64 @@
           "text"
         ],
         "title": "PreviewLineIn",
+        "type": "object"
+      },
+      "PriceChangeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_inr_per_min": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clear Inr Per Min"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By Name"
+          },
+          "studio_inr_per_min": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio Inr Per Min"
+          }
+        },
+        "required": [
+          "clear_inr_per_min",
+          "studio_inr_per_min",
+          "reason",
+          "set_at",
+          "set_by_name"
+        ],
+        "title": "PriceChangeOut",
         "type": "object"
       },
       "ProblemBody": {
@@ -69072,6 +69081,58 @@
         "title": "SetCallCapIn",
         "type": "object"
       },
+      "SetClientPriceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_below_cost": {
+            "default": false,
+            "title": "Accept Below Cost",
+            "type": "boolean"
+          },
+          "clear_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Clear Inr Per Min"
+          },
+          "include_held_credit": {
+            "title": "Include Held Credit",
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "studio_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Studio Inr Per Min"
+          }
+        },
+        "required": [
+          "clear_inr_per_min",
+          "studio_inr_per_min",
+          "reason",
+          "include_held_credit"
+        ],
+        "title": "SetClientPriceIn",
+        "type": "object"
+      },
       "SetDisplayLabelIn": {
         "additionalProperties": false,
         "properties": {
@@ -79183,36 +79244,11 @@
             ],
             "title": "Note"
           },
-          "override_reason": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "minLength": 3,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Override Reason"
-          },
           "payment_ref": {
             "maxLength": 120,
             "minLength": 3,
             "title": "Payment Ref",
             "type": "string"
-          },
-          "rates_of_pack_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rates Of Pack Id"
           }
         },
         "required": [
@@ -83894,6 +83930,60 @@
           "limit"
         ],
         "title": "VoiceNotesOut",
+        "type": "object"
+      },
+      "VoicePriceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost Inr Per Min",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pays_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pays Inr Per Min",
+            "type": "string"
+          },
+          "special_inr_per_min": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Special Inr Per Min"
+          },
+          "standard_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Standard Inr Per Min",
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "clear",
+              "studio"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "label",
+          "standard_inr_per_min",
+          "special_inr_per_min",
+          "pays_inr_per_min",
+          "cost_inr_per_min"
+        ],
+        "title": "VoicePriceOut",
         "type": "object"
       },
       "VoiceServerOut": {
@@ -97491,6 +97581,178 @@
         "x-whyb-permission": "admin:tenants"
       }
     },
+    "/v1/admin/tenants/{tenant_id}/client-price": {
+      "get": {
+        "operationId": "read_client_price_v1_admin_tenants__tenant_id__client_price_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What this client pays for a minute, beside the standard price",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "billing:read"
+      },
+      "post": {
+        "description": "Every rupee of credit the client buys or is given from now on is priced at these two figures, however it arrives. Prices are exact decimal strings, at or below the standard price. With `include_held_credit`, credit they already hold is lowered to them too. A price under our estimated cost needs `accept_below_cost`. Requires `X-Confirm-Action: set_client_price:<tenant_id>:<clear>:<studio>`.",
+        "operationId": "set_client_price_v1_admin_tenants__tenant_id__client_price_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetClientPriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Give this client a special price per minute (step-up confirmed, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/client-price/end": {
+      "post": {
+        "description": "New credit is priced at the standard price again. Credit already bought keeps the price it has. Requires `X-Confirm-Action: end_client_price:<tenant_id>`.",
+        "operationId": "end_client_price_v1_admin_tenants__tenant_id__client_price_end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndClientPriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put this client back on the standard price (step-up confirmed, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
     "/v1/admin/tenants/{tenant_id}/closure": {
       "delete": {
         "description": "Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN \u2014 that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.",
@@ -97742,83 +98004,6 @@
         "x-whyb-permission": "admin:tenants"
       }
     },
-    "/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override": {
-      "post": {
-        "description": "Sell credit a client ALREADY HOLDS at another pack's per-minute rates \u2014 the promotion nobody applied at the till, the deal negotiated after the money landed. It is NOT an edit: a lot's terms are frozen for the life of its credit (`credit_lots_terms_frozen`), so the original lot is CLOSED at its own rates and a replacement opens carrying the same credit at the new ones, inheriting the original's place in the spend queue. No money moves in either direction; the ledger records a zero-delta `adjustment` marker so the new lot has an entry to name. Requires `X-Confirm-Action: override_lot_rates:<lot_id>`. Re-posting the same lot and pack returns the existing result and re-prices nothing. To price credit as it ARRIVES, use `rates_of_pack_id` on the top-up instead.",
-        "operationId": "reprice_credit_lot_v1_admin_tenants__tenant_id__credit_lots__lot_id__override_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "lot_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Lot Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LotRepriceIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LotRepriceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Re-price ONE lot at another pack's rates (close and replace)",
-        "tags": [
-          "admin"
-        ],
-        "x-whyb-permission": "admin:tenants"
-      }
-    },
     "/v1/admin/tenants/{tenant_id}/credits": {
       "get": {
         "operationId": "read_credits_v1_admin_tenants__tenant_id__credits_get",
@@ -97871,7 +98056,7 @@
         "x-whyb-permission": "billing:read"
       },
       "post": {
-        "description": "Posting the same payment reference again returns the existing entry and credits nothing. The same reference with a DIFFERENT amount is a conflict, not a second payment.\n\nSend `rates_of_pack_id` (with `override_reason`) to open this purchase's credit at ANOTHER pack's per-minute rates \u2014 the founding-client promotion and any negotiated deal. It requires `X-Confirm-Action: override_lot_rates:<pack_id>`, records which pack's terms were borrowed on the lot itself, and is audited under its own action. Rates are frozen when the credit is booked, so this is the only moment they can be set; re-posting the same reference cannot change them.",
+        "description": "Posting the same payment reference again returns the existing entry and credits nothing. The same reference with a DIFFERENT amount is a conflict, not a second payment. The credit is priced at the client's own price when one is set, and at the standard price otherwise.",
         "operationId": "record_topup_v1_admin_tenants__tenant_id__credits_post",
         "parameters": [
           {

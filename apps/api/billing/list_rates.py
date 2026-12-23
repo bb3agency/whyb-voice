@@ -64,7 +64,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Final
 from uuid import UUID
 
@@ -73,7 +73,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.credit_packs import PACK_CATALOGUE, CreditPack
 from apps.api.billing.rates import (
+    MONEY_Q,
     PREMIUM_VOICE_TIER,
+    ROUNDING,
     VALUE_VOICE_TIER,
     VOICE_TIERS,
     VoiceTier,
@@ -491,6 +493,27 @@ def card_with_rates(cells: Mapping[str, Mapping[VoiceTier, Decimal]]) -> tuple[C
     )
 
 
+def exact_rate(value: object) -> Decimal:
+    """A per-minute price as typed: an exact decimal string, positive, at the stored precision."""
+    if not isinstance(value, str):
+        raise ValueError(
+            'a rate is sent as an exact decimal string ("4.85"), never as a JSON '
+            "number — a JSON number is a binary float and cannot hold a rupee amount"
+        )
+    try:
+        amount = Decimal(value)
+    except InvalidOperation:
+        raise ValueError(f"{value!r} is not a decimal amount") from None
+    if not amount.is_finite() or amount <= 0:
+        raise ValueError("a per-minute rate is a positive amount")
+    if amount != amount.quantize(MONEY_Q, rounding=ROUNDING):
+        raise ValueError(
+            f"a rate is stored to {MONEY_Q} and {value!r} is finer than that; the "
+            "database would round it silently, so it is refused here instead"
+        )
+    return amount
+
+
 def card_list_rate(card: Sequence[CreditPack]) -> Decimal:
     """What `SELF_SERVE_PER_MIN` holds for this card: the entry rung's Sarvam rate.
 
@@ -609,6 +632,7 @@ __all__ = [
     "card_is_scheduled",
     "card_list_rate",
     "card_with_rates",
+    "exact_rate",
     "notice_refusal",
     "pack_rate_key",
     "pending_cards",

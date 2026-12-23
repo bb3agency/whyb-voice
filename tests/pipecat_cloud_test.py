@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import tomllib
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -114,6 +114,13 @@ class Cloud:
 
     def said(self, method: str, path: str) -> list[httpx.Request]:
         return [r for r in self.asked if (r.method, r.url.path) == (method, path)]
+
+
+@pytest.fixture(autouse=True)
+async def _no_reading_left() -> AsyncIterator[None]:
+    """A "full" reading left in Redis makes the next suite's callers go unanswered."""
+    yield
+    await get_redis().delete(loop_reading.KEY)
 
 
 @pytest.fixture

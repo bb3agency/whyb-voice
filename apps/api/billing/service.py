@@ -52,6 +52,7 @@ from apps.api.billing.caps import (
     EFFECTIVE_CAP_SPEND_SQL,
     read_spend_counters,
 )
+from apps.api.billing.client_price import cells_for_client, client_price_at
 from apps.api.billing.credit_packs import PACK_CATALOGUE, CreditPack, pack_paid_for
 from apps.api.billing.list_rates import card_at
 from apps.api.billing.models import (
@@ -1251,8 +1252,12 @@ class RateCard:
         return self.of_pack(pack)
 
 
-async def rate_card_at(session: AsyncSession, *, at: datetime) -> RateCard:
-    """The card in force at `at`. ONE query; see `RateCard`.
+async def rate_card_at(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> RateCard:
+    """The card THIS CLIENT buys at, in force at `at`: the standard card, lowered to the
+    client's own price where an operator set one (D-1183). See `RateCard`.
+
+    `tenant_id` has no default, so no caller can price a client at the standard card by
+    forgetting to say who is buying.
 
     `at` is the CALLER's fact and has no default, for `list_rates.self_serve_rate_at`'s
     reason: money arriving now freezes the card in force now, and a figure being re-derived
@@ -1260,7 +1265,12 @@ async def rate_card_at(session: AsyncSession, *, at: datetime) -> RateCard:
     how a closed month silently acquires today's terms, which is the whole defect D-492
     exists for.
     """
-    return RateCard(cells=await card_at(session, at=at))
+    return RateCard(
+        cells=cells_for_client(
+            await card_at(session, at=at),
+            await client_price_at(session, tenant_id=tenant_id, at=at),
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1286,7 +1296,6 @@ async def apply_credit_to_lots(
     pack_id: str | None,
     ledger_entry_id: UUID,
     restate_lot_id: UUID | None = None,
-    override_of_pack_id: str | None = None,
 ) -> CreditedLot:
     """Put a credit-adding ledger row onto the lots — AFTER it has repaid any overdraft.
 
@@ -1375,7 +1384,6 @@ async def apply_credit_to_lots(
         source=source,
         pack_id=pack_id,
         ledger_entry_id=ledger_entry_id,
-        override_of_pack_id=override_of_pack_id,
         expires_at=None if months is None else expires_at_for(datetime.now(UTC), months=months),
     )
     return CreditedLot(lot_id=lot_id, credits_inr=remainder, repaid_overdraft_inr=repaid)
@@ -1757,15 +1765,18 @@ LOT_REPRICE_META_KIND: Final = "lot_rate_override"
 #: The marker's ledger reference, and therefore THE idempotency key for a re-price —
 #: enforced by `ux_credit_ledger_tenant_reason_ref` rather than by a reader's `if`, which
 #: is `adjustment_ref`'s argument applied to the writer with no external reference of its
-#: own. Content-addressed over (lot, pack) so a double-clicked Save converges: the second
+#: own. Content-addressed over (lot, prices) so a double-clicked Save converges: the second
 #: click derives the same ref, finds the row and re-prices nothing. It cannot collapse two
 #: genuinely distinct acts, because the first one CLOSES the lot it names — a second
 #: re-price is a re-price of the REPLACEMENT, under the replacement's id.
 LOT_REPRICE_REF_PREFIX: Final = "lot_rates"
 
 
-def lot_reprice_ref(*, lot_id: UUID, pack_id: str) -> str:
-    return f"{LOT_REPRICE_REF_PREFIX}:{lot_id}:{pack_id}"
+def lot_reprice_ref(*, lot_id: UUID, rates: LotRates) -> str:
+    return (
+        f"{LOT_REPRICE_REF_PREFIX}:{lot_id}:"
+        f"{rate_to_display(rates.clear_inr_per_min)}:{rate_to_display(rates.studio_inr_per_min)}"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1775,7 +1786,7 @@ class RepricedLot:
     #: The lot that was closed. Its rates, source and pack are untouched — it stays on the
     #: table as the truthful record of what was originally sold.
     closed_lot_id: UUID
-    #: The lot now carrying that credit, at the chosen pack's rates. It INHERITS the
+    #: The lot now carrying that credit, at the new rates. It INHERITS the
     #: closed lot's `opened_at`, so the client's spend order does not move.
     replacement_lot_id: UUID
     #: What moved across: the closed lot's `credits_remaining`.
@@ -1792,18 +1803,15 @@ async def reprice_lot(
     *,
     tenant_id: UUID,
     lot_id: UUID,
-    pack: CreditPack,
+    rates: LotRates,
     reason: str,
     operator_id: UUID | None,
 ) -> RepricedLot | None:
-    """Sell credit a client ALREADY HOLDS at another pack's rates — close and replace.
+    """Sell credit a client ALREADY HOLDS at lower rates — close and replace.
 
-    THE QUESTION THIS ANSWERS IS NOT `apply_credit_to_lots`' `override_of_pack_id`. That
-    one prices credit AS IT ARRIVES: an operator recording a payment says "open this at the
-    ₹25,000 pack's rates", and the decision is made once, at the instant money is booked.
-    This one CORRECTS a decision already made, on credit the client is holding — the
-    promotion nobody applied at the till, the negotiated rate agreed after the transfer
-    landed. Two acts, two audiences, two audit actions; neither substitutes for the other.
+    Asked when an operator gives a client their own price and says it covers the credit they
+    hold too (`client_price_routes`). Credit bought later is priced as it arrives, by
+    `rate_card_at`.
 
     **IT IS NOT AN UPDATE, AND MUST NEVER BECOME ONE.** `credit_lots_terms_frozen`
     (migration `c9f3a71e58d2`) refuses any UPDATE touching a lot's rates, its source or its
@@ -1834,7 +1842,7 @@ async def reprice_lot(
     # `lot_is_spent` refusal below and be told its own success was a failure. `record_topup`
     # takes the same order for the same reason: idempotency before business rules, because
     # a replay is not a new decision to judge.
-    ref = lot_reprice_ref(lot_id=lot_id, pack_id=pack.pack_id)
+    ref = lot_reprice_ref(lot_id=lot_id, rates=rates)
     if await find_entry_by_ref(session, tenant_id=tenant_id, reason="adjustment", ref=ref):
         return None
     lot = await credit_lots.read_lot(session, lot_id=lot_id)
@@ -1851,10 +1859,6 @@ async def reprice_lot(
                 "grant credit instead — it opens a lot of its own."
             ),
         )
-    # THE CARD IN FORCE NOW, not the static catalogue: an operator saying "sell this at
-    # the pro pack's rates" means the pro pack as it is published today, and a card
-    # recorded in the ops console is what publishes it (`RateCard`).
-    rates = (await rate_card_at(session, at=datetime.now(UTC))).of_pack(pack)
     previous = LotRates(
         clear_inr_per_min=lot.clear_inr_per_min,
         studio_inr_per_min=lot.studio_inr_per_min,
@@ -1869,7 +1873,7 @@ async def reprice_lot(
                 f"That credit is already priced at ₹{rate_to_display(rates.clear_inr_per_min)} "
                 f"and ₹{rate_to_display(rates.studio_inr_per_min)} a minute."
             ),
-            remediation="Choose a different pack, or a different lot.",
+            remediation="Nothing was changed.",
         )
 
     # A RE-PRICE MAY ONLY EVER MAKE A MINUTE CHEAPER (D-561). Until this guard the only
@@ -1900,14 +1904,14 @@ async def reprice_lot(
         raise ProblemError.business_rule(
             "lot_reprice_raises_rate",
             (
-                "That pack would make this credit DEARER than the client bought it at: "
+                "Those prices would make this credit DEARER than the client bought it at: "
                 + ", and ".join(raised)
                 + " a minute."
             ),
             remediation=(
                 "Nothing was changed. Re-pricing can only lower what a client's remaining "
                 "credit costs per minute — our Terms promise that the rates shown when they "
-                "paid apply to that purchase until it is spent. Choose a pack at or below "
+                "paid apply to that purchase until it is spent. Type prices at or below "
                 "those rates. If this client genuinely owes more, charge it as usage or "
                 "record a correction against the purchase; do not re-price the lot."
             ),
@@ -1923,13 +1927,11 @@ async def reprice_lot(
             "kind": LOT_REPRICE_META_KIND,
             "lot_id": str(lot_id),
             "reason": reason,
-            # BOTH pack ids and BOTH rate pairs, as strings (hard rule 7 — a rate a reader
+            # BOTH rate pairs, as strings (hard rule 7 — a rate a reader
             # parsed into a float is a rate nobody can reconcile). Written out rather than
             # left to be looked up from today's card: the card moves and this decision does
             # not, and an audit trail that has to be re-joined to a catalogue is one nobody
             # reads.
-            "previous_pack_id": lot.override_of_pack_id or lot.pack_id,
-            "rates_of_pack_id": pack.pack_id,
             "previous_clear_inr_per_min": str(previous.clear_inr_per_min),
             "previous_studio_inr_per_min": str(previous.studio_inr_per_min),
             "clear_inr_per_min": str(rates.clear_inr_per_min),
@@ -1964,13 +1966,9 @@ async def reprice_lot(
         clear_inr_per_min=rates.clear_inr_per_min,
         studio_inr_per_min=rates.studio_inr_per_min,
         source="override",
-        # NULL for the same reason the purchase-time override leaves it NULL: the client
-        # did not buy this pack, they were given its terms, and stamping `pack_id` would
-        # report a purchase that never happened. `override_of_pack_id` is where the
-        # borrowing is recorded.
+        # NULL: a pack is what was bought, and nobody bought one at these rates.
         pack_id=None,
         ledger_entry_id=marker.entry_id,
-        override_of_pack_id=pack.pack_id,
         opened_at=lot.opened_at,
         # The credit keeps the expiry it was bought with (D-840).
         expires_at=lot.expires_at,
@@ -3134,7 +3132,7 @@ async def _price_period(
     # The plan's terms were already resolved at `priced_at` for exactly this reason
     # (`billing/plans.py`), and the list price is the prepaid motion's equivalent of a plan
     # rate — the same fact about the same month, so it is asked at the same instant.
-    list_rates = (await rate_card_at(session, at=priced_at)).list_rates()
+    list_rates = (await rate_card_at(session, tenant_id=tenant_id, at=priced_at)).list_rates()
     # THE MINUTES AND THE RUNGS COME FROM ONE READ, and it is `_tier_totals`.
     #
     # This function used to sum `telephony_s` itself, in its own query, and then read the

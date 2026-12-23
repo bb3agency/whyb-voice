@@ -335,6 +335,12 @@ ERASURE_EXEMPT: dict[str, str] = {
         "Its `note` is the editor's reason for a change to a word list; it names no caller "
         "and belongs to no tenant."
     ),
+    "client_prices": (
+        "Append-only record of the price per minute agreed with one CLIENT, with the reason an "
+        "operator typed for it. It is about the business's commercial terms and never about a "
+        "caller. It prices months already paid for, so removing a row would change what a past "
+        "statement says; hard rule 4 forbids the DELETE in any case."
+    ),
     "credit_ledger": (
         "Append-only money (hard rules 4 and 7). Its `reason` is an authored code or an "
         "operator's note about a top-up or an adjustment — the client's commercial record, "

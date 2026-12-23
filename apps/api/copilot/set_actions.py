@@ -134,11 +134,16 @@ async def person_exclusions(
 
 
 async def dial_estimate(
-    session: AsyncSession, *, agent_id: UUID, calls: int, at: datetime | None = None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    calls: int,
+    at: datetime | None = None,
 ) -> plans.Estimate:
     """What `calls` answered calls by this agent would cost at most: the account's average
-    answered-call length over 30 days, at the published list rate for the agent's voice
-    (the dearest per-minute rate a lot can hold). "Not known" without both."""
+    answered-call length over 30 days, at what this account pays for a minute on the agent's
+    voice. "Not known" without both."""
     from apps.api.agents.voices import voice_tier
     from apps.api.billing.service import rate_card_at
 
@@ -160,7 +165,7 @@ async def dial_estimate(
     ).scalar_one_or_none()
     try:
         rate = (
-            (await rate_card_at(session, at=at or datetime.now(UTC)))
+            (await rate_card_at(session, tenant_id=tenant_id, at=at or datetime.now(UTC)))
             .list_rates()
             .rate_for(voice_tier(voice))
         )
@@ -549,11 +554,10 @@ async def _agent_for_estimate(session: AsyncSession, agent_id: str | None) -> UU
 async def _estimate_callbacks(
     session: AsyncSession, actor: ToolActor, change: Mapping[str, Any], n: int
 ) -> plans.Estimate:
-    del actor
     agent = await _agent_for_estimate(session, change.get("agent_id"))
     if agent is None:
         return plans.Estimate(inr=None, note="No live agent places calls on this account.")
-    return await dial_estimate(session, agent_id=agent, calls=n)
+    return await dial_estimate(session, tenant_id=actor.tenant_id, agent_id=agent, calls=n)
 
 
 async def _run_callback(
@@ -684,8 +688,9 @@ async def _exclude_dial(
 async def _estimate_dial(
     session: AsyncSession, actor: ToolActor, change: Mapping[str, Any], n: int
 ) -> plans.Estimate:
-    del actor
-    return await dial_estimate(session, agent_id=UUID(str(change["agent_id"])), calls=n)
+    return await dial_estimate(
+        session, tenant_id=actor.tenant_id, agent_id=UUID(str(change["agent_id"])), calls=n
+    )
 
 
 async def _dial(

@@ -5905,10 +5905,7 @@ const ADMIN_SCREENS: Screen[] = [
             first_at: "2026-08-12T05:30:00Z",
           },
         ],
-        // ONE OPEN LOT AND A PACK LADDER (D-547), because that is the state that renders
-        // the most markup on this screen: the lot list, and the whole re-pricing form with
-        // its two selects, its reason field and its type-to-confirm box. An empty wallet
-        // renders an empty state and none of it.
+        // ONE OPEN LOT (D-547): an empty wallet renders an empty state and no lot list.
         lots: [
           {
             lot_id: "0192f0aa-5555-7000-8000-0000000000e1",
@@ -5925,19 +5922,24 @@ const ADMIN_SCREENS: Screen[] = [
             closed_at: null,
           },
         ],
-        override_packs: [
-          {
-            pack_id: "pro",
-            amount_inr: "25000.00",
-            clear_inr_per_min: "4.6000",
-            studio_inr_per_min: "6.2500",
-          },
-        ],
       },
       // A RUNNING TRIAL (D-577), because that is the arm of the trial control that
       // renders the most markup: the facts panel with the cost-to-us line AND the end
       // form with its select, its reason box and its consequence panel. A `null` read
       // renders one sentence and the start form.
+      "/v1/admin/tenants/t1/client-price": {
+        voices: [
+          { voice: "clear", label: "Clear", standard_inr_per_min: "4.5000", special_inr_per_min: "4.2500", pays_inr_per_min: "4.2500", cost_inr_per_min: "3.3100" },
+          { voice: "studio", label: "Studio", standard_inr_per_min: "6.0000", special_inr_per_min: "5.9000", pays_inr_per_min: "5.9000", cost_inr_per_min: "5.4000" },
+        ],
+        special: true,
+        history: [
+          { clear_inr_per_min: "4.2500", studio_inr_per_min: "5.9000", reason: "first client", set_at: "2026-12-23T05:30:00Z", set_by_name: "Ops" },
+          { clear_inr_per_min: null, studio_inr_per_min: null, reason: "the offer ended", set_at: "2026-12-20T05:30:00Z", set_by_name: "Ops" },
+        ],
+        held_above_price_inr: "0",
+        not_available: null,
+      },
       "/v1/admin/tenants/t1/paid": {
         tenant_id: "t1",
         paid: false,

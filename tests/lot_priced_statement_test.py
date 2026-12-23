@@ -311,8 +311,9 @@ async def test_a_managed_tenant_still_prices_from_the_plan_and_not_from_a_wallet
 
 async def test_the_list_card_prices_both_voices_and_not_just_the_cheaper_one() -> None:
     """`RateCard.list_rates()` is the smallest pack — its Clear rate AND its Studio one."""
-    async with tenant_session(await make_tenant()) as session:
-        card = await rate_card_at(session, at=datetime.now(UTC))
+    tenant_id = await make_tenant()
+    async with tenant_session(tenant_id) as session:
+        card = await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
     assert card.list_rates() == LotRates(LIST_SARVAM, LIST_CARTESIA)
     assert card.list_rates().rate_for("clear") == LIST_SARVAM
     assert card.list_rates().rate_for("studio") == LIST_CARTESIA
@@ -329,7 +330,7 @@ async def test_a_studio_minute_on_a_wallet_with_no_lot_is_charged_at_the_studio_
     tenant_id = await make_tenant()
     await _prepaid(tenant_id)
     async with tenant_session(tenant_id) as session:
-        card = await rate_card_at(session, at=datetime.now(UTC))
+        card = await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
         call_id = await _metered_call(session, tenant_id=tenant_id, minutes=Decimal("10"))
         charged = await charge_for_call(
             session,
@@ -399,8 +400,9 @@ async def test_a_recorded_card_prices_the_lot_a_purchase_opens() -> None:
             ],
         )
     try:
-        async with tenant_session(await make_tenant()) as session:
-            card = await rate_card_at(session, at=datetime.now(UTC))
+        tenant_id = await make_tenant()
+        async with tenant_session(tenant_id) as session:
+            card = await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
         assert card.list_rates() == LotRates(Decimal("5.5000"), Decimal("8.7500")), (
             "the card in force, not the catalogue constant"
         )

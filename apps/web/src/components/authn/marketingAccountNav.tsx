@@ -31,7 +31,7 @@
  */
 
 import { AppHostLink } from "@/components/marketing/appHostLink";
-import { ArrowRight, LayoutDashboard } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -51,9 +51,11 @@ const ACCOUNT_HREF = clientConsoleUrl(CLIENT_ACCOUNT_PATH);
 // TIGHTER BELOW `sm`, because this nav shares one row with the logo and the menu button at
 // 320px. The secondary link is not in that row at all below `sm` (see `LINK_FROM_SM`).
 const LINK_FROM_SM =
-  "hidden sm:inline-flex items-center touch:min-h-11 rounded-md px-3 py-1.5 text-sm font-emphasis whitespace-nowrap text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
+  "hidden sm:inline-flex h-10 items-center touch:min-h-11 rounded-lg px-3 text-sm font-emphasis whitespace-nowrap text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
+// The page's own primary button (`pageShell.CTA_PRIMARY`: its corner, weight and press) at the
+// header's size.
 const PRIMARY =
-  "inline-flex items-center gap-1.5 touch:min-h-11 rounded-md bg-action px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-3 sm:text-sm";
+  "press inline-flex h-9 items-center gap-1.5 touch:min-h-11 rounded-lg border border-transparent bg-action px-3 text-xs font-semibold whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:h-10 sm:px-4 sm:text-sm";
 
 export interface MarketingAccountNavProps {
   /**
@@ -117,8 +119,8 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
 
   // BOTH STATES ARE ALWAYS RENDERED, stacked in one grid cell, so the slot is as wide as
   // the wider of the two from the first paint and the answer landing moves nothing else in
-  // the header. The answer then cross-fades the two layers (opacity and visibility, the
-  // base duration); reduced motion swaps them instantly. Rendering only the current state
+  // the header. The answer then swaps the layers, the new one fading in; reduced motion swaps
+  // them instantly. Rendering only the current state
   // reflowed the row when a signed-in visitor's answer arrived, a second change on a page
   // that had already loaded. The server and a no-script visitor get the signed-out layer.
   return (
@@ -144,24 +146,23 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
             `/v1/me` read here purely to build an href.
             ABSOLUTE, because this nav renders on the APEX, which serves `/c` and refuses
             `/c/<slug>` — so the bare path reached the junction and died at its destination. */}
-        {/* "Your console" below `sm`: the slot is as wide as the wider state, so this
-            state must be no wider than the signed-out one there, or the shared 320px row
-            loses the logo for every visitor. */}
-        <Link
-          href={clientConsoleUrl(CLIENT_CONSOLE_PATH)}
-          className={PRIMARY}
-          aria-label="Go to your console"
-        >
-          <LayoutDashboard aria-hidden className="hidden h-3.5 w-3.5 sm:block" />
-          <span className="sm:hidden">Your console</span>
-          <span className="hidden sm:inline">Go to your console</span>
-        </Link>
-        {/* The account screen, reachable but secondary, and a menu row below `sm`. NOT a
-            sign-out: this is a marketing page, and putting the one destructive session
-            control next to a call to action is how somebody ends a session they meant to
-            open. `/auth/account` owns that. */}
+        {/* THE SAME PLACES AS THE SIGNED-OUT ROW: a quiet link, then the one button at the edge.
+            Words only: a grid icon says nothing the word does not. The short word below `sm`
+            keeps this state no wider than the signed-out one, or the shared 320px row loses the
+            logo for every visitor.
+            The account screen is NOT a sign-out: this is a marketing page, and putting the one
+            destructive session control next to a call to action is how somebody ends a session
+            they meant to open. `/auth/account` owns that. */}
         <Link href={ACCOUNT_HREF} className={LINK_FROM_SM}>
           Your account
+        </Link>
+        <Link href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={PRIMARY} aria-label="Open dashboard">
+          <span aria-hidden className="sm:hidden">
+            Dashboard
+          </span>
+          <span aria-hidden className="hidden sm:inline">
+            Open dashboard
+          </span>
         </Link>
       </AccountLayer>
     </nav>
@@ -176,8 +177,12 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
 function AccountLayer({ shown, children }: { shown: boolean; children: ReactNode }) {
   return (
     <div
-      className={`col-start-1 row-start-1 flex items-center gap-2 justify-self-end ease-out motion-safe:transition-[opacity,visibility] motion-safe:duration-(--duration-base) ${
-        shown ? "visible opacity-100" : "invisible opacity-0"
+      // Only the state arriving fades: two solid buttons fading through each other read as one
+      // broken one.
+      className={`col-start-1 row-start-1 flex items-center gap-2 justify-self-end ${
+        shown
+          ? "visible opacity-100 ease-out motion-safe:transition-opacity motion-safe:duration-(--duration-base)"
+          : "invisible opacity-0"
       }`}
       {...(shown ? {} : { inert: true, "aria-hidden": true })}
     >

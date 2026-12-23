@@ -1,12 +1,11 @@
-"""Selling credit a client ALREADY HOLDS at another pack's rates (plan §0 Q6).
+"""Lowering the price of credit a client ALREADY HOLDS (`service.reprice_lot`, D-1183).
 
 A lot's terms are frozen for the life of its credit — `credit_lots_terms_frozen` refuses
 any UPDATE that touches the two rates, the source or the pack — and that refusal IS the
 promise the client was sold ("the rates shown when you paid apply to that purchase's credit
-until it is spent"). So the promotion nobody applied at the till, and the rate negotiated
-after the transfer landed, cannot be an edit. They are a CLOSE AND REPLACE: the original
-lot closes at its own terms and a replacement opens carrying its remaining credit at the
-new ones.
+until it is spent"). So a lower price agreed afterwards cannot be an edit. It is a CLOSE AND
+REPLACE: the original lot closes at its own terms and a replacement opens carrying its
+remaining credit at the new ones. `client_price_routes` is what asks for it.
 
 THREE PROPERTIES CARRY THE WHOLE FEATURE, and each has a test below that fails without it:
 
@@ -22,11 +21,6 @@ THREE PROPERTIES CARRY THE WHOLE FEATURE, and each has a test below that fails w
 3. **Both rows survive.** The closed one says what was sold; the open one says what is now
    promised. Neither is deleted and neither is edited.
 
-**IT IS NOT THE TOP-UP'S `rates_of_pack_id`.** That field prices credit AS IT ARRIVES and
-is the only instant it CAN be set there; this corrects a decision already made on credit
-the client is holding. Two acts, two step-up strings, two audit actions — and the test
-below that posts the same pack to both surfaces is what pins them apart.
-
 Run: uv run pytest -q tests/credit_lot_reprice_test.py
 """
 
@@ -37,17 +31,16 @@ from decimal import Decimal
 
 import pytest
 from apps.api.billing import lots as credit_lots
-from apps.api.billing.credit_packs import CreditPack, pack_by_id
+from apps.api.billing.credit_packs import CreditPack
 from apps.api.billing.credit_routes import (
     credit_adjustment_confirmation,
-    lot_reprice_confirmation,
     topup_restatement_confirmation,
 )
-from apps.api.billing.credit_routes import lots_router as credit_lots_router
 from apps.api.billing.credit_routes import router as credit_router
 from apps.api.billing.lots import CallDemand, read_open_lots
 from apps.api.billing.service import (
     LotRates,
+    RepricedLot,
     absorbed_calling_inr,
     charge_for_call,
     get_balance,
@@ -72,14 +65,10 @@ from tests.credit_lots_helpers import (
 pytestmark = pytest.mark.usefixtures("graduated_card")
 
 
-#: BOTH routers on one app, deliberately: the wallet writes and the lot write are separate
-#: surfaces on separate nouns, and a test that mounted only one could not assert that the
-#: two step-up strings do not open each other's door.
 def _app() -> FastAPI:
     application = FastAPI()
     install_error_handlers(application)
     application.include_router(credit_router)
-    application.include_router(credit_lots_router)
     return application
 
 
@@ -146,6 +135,29 @@ async def _wallet_with_one_lot(http: AsyncClient, token: str, tenant_id: uuid.UU
     return uuid.UUID(lot_id)
 
 
+def _rates(pack_id: str) -> LotRates:
+    pack = _pack(pack_id)
+    return LotRates(pack.clear_inr_per_min, pack.studio_inr_per_min)
+
+
+async def _reprice(
+    tenant_id: uuid.UUID,
+    lot_id: uuid.UUID,
+    rates: LotRates,
+    *,
+    reason: str = "founding client, agreed in week three",
+) -> RepricedLot | None:
+    async with tenant_session(tenant_id) as session:
+        return await reprice_lot(
+            session,
+            tenant_id=tenant_id,
+            lot_id=lot_id,
+            rates=rates,
+            reason=reason,
+            operator_id=uuid.uuid4(),
+        )
+
+
 async def _balance(tenant_id: uuid.UUID) -> Decimal:
     async with tenant_session(tenant_id) as session:
         return (await get_balance(session, tenant_id=tenant_id)).amount_inr
@@ -158,22 +170,15 @@ async def test_a_reprice_closes_the_lot_and_opens_its_replacement_at_the_new_rat
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
         before = await _balance(tenant_id)
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "founding client, agreed in week three"},
-        )
-    assert answer.status_code == 200, answer.text
-    body = answer.json()
-    assert body["recorded"] is True
-    assert body["closed_lot_id"] == str(lot_id)
-    assert body["credits_inr"] == "6000.00"
-    assert body["ref"] == lot_reprice_ref(lot_id=lot_id, pack_id="max")
+        answer = await _reprice(tenant_id, lot_id, _rates("max"))
+    assert answer is not None
+    assert answer.closed_lot_id == lot_id
+    assert answer.credits_inr == Decimal("6000")
 
     rows = {row["id"]: row for row in await lot_rows(tenant_id)}
     assert len(rows) == 2, "close-and-replace, never an edit"
     closed = rows[lot_id]
-    replacement = rows[uuid.UUID(body["lot"]["lot_id"])]
+    replacement = rows[answer.replacement_lot_id]
 
     # The closed row is the truthful record of what was ORIGINALLY sold. Its rates did not
     # move — the freeze trigger is what makes that a fact rather than an intention.
@@ -184,14 +189,10 @@ async def test_a_reprice_closes_the_lot_and_opens_its_replacement_at_the_new_rat
         growth.clear_inr_per_min,
         growth.studio_inr_per_min,
     )
-    # The replacement carries the credit at the ₹50,000 pack's rates, under `override`,
-    # naming the pack whose terms were borrowed — the field that answers "why is this
-    # client's minute cheaper than the card" from the row itself.
     assert replacement["closed_at"] is None
     assert replacement["credits_remaining"] == Decimal("6000.0000")
     assert replacement["source"] == "override"
-    assert replacement["pack_id"] is None, "the client did not buy that pack"
-    assert replacement["override_of_pack_id"] == "max"
+    assert replacement["pack_id"] is None, "nobody bought a pack at these rates"
     deepest = _pack("max")
     assert (replacement["clear_inr_per_min"], replacement["studio_inr_per_min"]) == (
         deepest.clear_inr_per_min,
@@ -212,13 +213,9 @@ async def test_the_replacement_keeps_the_originals_place_in_the_spend_queue() ->
         # A SECOND, LATER purchase. Without the inheritance the replacement lands behind
         # this one and this test is the only thing that would ever have noticed.
         await _wallet_with_one_lot(http, token, tenant_id)
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{first}/override",
-            headers=_headers(token, lot_reprice_confirmation(first)),
-            json={"pack_id": "pro", "reason": "promotion nobody applied at the till"},
-        )
-    assert answer.status_code == 200, answer.text
-    replacement = uuid.UUID(answer.json()["lot"]["lot_id"])
+        answer = await _reprice(tenant_id, first, _rates("pro"))
+    assert answer is not None
+    replacement = answer.replacement_lot_id
     async with tenant_session(tenant_id) as session:
         queue = await read_open_lots(session, tenant_id=tenant_id)
     assert next(lot.lot_id for lot in queue) == replacement, (
@@ -245,11 +242,7 @@ async def test_the_next_call_is_charged_at_the_replacements_rate() -> None:
     )
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "negotiated after the transfer landed"},
-        )
+        await _reprice(tenant_id, lot_id, _rates("max"))
     async with tenant_session(tenant_id) as session:
         charged = await charge_for_call(
             session,
@@ -266,76 +259,27 @@ async def test_the_next_call_is_charged_at_the_replacements_rate() -> None:
     )
 
 
-async def test_re_posting_the_same_reprice_changes_nothing() -> None:
+async def test_asking_for_the_same_reprice_again_changes_nothing() -> None:
     """Idempotent by the marker's own `ref`, enforced by
-    `ux_credit_ledger_tenant_reason_ref` rather than by a reader's `if`. A double-clicked
-    Save must not close the replacement it just opened."""
+    `ux_credit_ledger_tenant_reason_ref` rather than by a reader's `if`."""
     token, tenant_id = await _admin(), await _tenant()
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        first = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "founding client"},
-        )
-        again = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "founding client"},
-        )
-    assert first.status_code == again.status_code == 200, again.text
-    assert again.json()["recorded"] is False
-    assert again.json()["lot"]["lot_id"] == first.json()["lot"]["lot_id"], (
-        "the replay names the object the first click created, not a second one"
-    )
+    assert await _reprice(tenant_id, lot_id, _rates("max")) is not None
+    assert await _reprice(tenant_id, lot_id, _rates("max")) is None
     assert len(await lot_rows(tenant_id)) == 2, "no third lot"
-
-
-async def test_a_reprice_needs_the_confirmation_bound_to_that_lot() -> None:
-    """The step-up is bound to the LOT, so a header captured while looking at a ₹2,000 lot
-    cannot be replayed against the ₹50,000 one beside it."""
-    token, tenant_id = await _admin(), await _tenant()
-    async with _client() as http:
-        lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        other = await _wallet_with_one_lot(http, token, tenant_id)
-        bare = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token),
-            json={"pack_id": "max", "reason": "no confirmation at all"},
-        )
-        wrong_lot = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(other)),
-            json={"pack_id": "max", "reason": "the other lot's header"},
-        )
-        # A PACK-bound header from the top-up surface is not this route's key either: the
-        # two acts share a prefix and cannot open each other's door.
-        wrong_shape = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, "override_lot_rates:max"),
-            json={"pack_id": "max", "reason": "the purchase-time header"},
-        )
-    assert bare.status_code == 403, bare.text
-    assert wrong_lot.status_code == 403, wrong_lot.text
-    assert wrong_shape.status_code == 403, wrong_shape.text
-    assert len(await lot_rows(tenant_id)) == 2, "nothing was re-priced"
 
 
 async def test_a_lot_already_at_those_rates_is_refused_rather_than_re_opened() -> None:
     """It would be a valid close-and-replace producing an identical lot, a marker row and
-    an audit entry recording a decision nobody made — and it is what an operator sees when
-    they have picked the wrong lot."""
+    an audit entry recording a decision nobody made."""
     token, tenant_id = await _admin(), await _tenant()
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        # ₹6,000 was already sold at the ₹5,000 (`growth`) rung's rates.
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "growth", "reason": "no change at all"},
-        )
-    assert answer.status_code == 422, answer.text
-    assert answer.json()["type"].endswith("/lot_already_at_those_rates"), answer.text
+    # ₹6,000 was already sold at the ₹5,000 (`growth`) rung's rates.
+    with pytest.raises(ProblemError) as raised:
+        await _reprice(tenant_id, lot_id, _rates("growth"))
+    assert raised.value.code == "lot_already_at_those_rates"
     assert len(await lot_rows(tenant_id)) == 1
 
 
@@ -360,29 +304,9 @@ async def test_a_lot_whose_credit_is_all_spent_is_refused_with_a_sentence() -> N
                     fallback_rates=LotRates(Decimal("5.00"), Decimal("8.00")),
                 ),
             )
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "too late"},
-        )
-    assert answer.status_code == 422, answer.text
-    assert answer.json()["type"].endswith("/lot_is_spent"), answer.text
-
-
-async def test_an_unknown_pack_is_refused_before_the_confirmation_is_read() -> None:
-    """`record_topup`'s order and its reason: an operator who named a pack that does not
-    exist should be told that, not told their header is wrong — which sends them to fix
-    the header and meet the same refusal again."""
-    token, tenant_id = await _admin(), await _tenant()
-    async with _client() as http:
-        lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token),
-            json={"pack_id": "platinum", "reason": "a pack that does not exist"},
-        )
-    assert answer.status_code == 422, answer.text
-    assert answer.json()["type"].endswith("/unknown_credit_pack"), answer.text
+    with pytest.raises(ProblemError) as raised:
+        await _reprice(tenant_id, lot_id, _rates("max"))
+    assert raised.value.code == "lot_is_spent"
 
 
 async def test_another_tenants_lot_is_not_visible_to_re_price() -> None:
@@ -391,12 +315,9 @@ async def test_another_tenants_lot_is_not_visible_to_re_price() -> None:
     mine, theirs = await _tenant(), await _tenant()
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, theirs)
-        answer = await http.post(
-            f"/v1/admin/tenants/{mine}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "reaching across the wall"},
-        )
-    assert answer.status_code == 404, answer.text
+    with pytest.raises(ProblemError) as raised:
+        await _reprice(mine, lot_id, _rates("max"))
+    assert raised.value.kind == "not_found"
     (untouched,) = await lot_rows(theirs)
     assert untouched["closed_at"] is None
 
@@ -407,12 +328,8 @@ async def test_the_marker_moves_no_money_and_says_where_the_lot_came_from() -> N
     token, tenant_id = await _admin(), await _tenant()
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "founding client, agreed in week three"},
-        )
-    assert answer.status_code == 200, answer.text
+        answer = await _reprice(tenant_id, lot_id, _rates("max"))
+    assert answer is not None
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
@@ -420,7 +337,7 @@ async def test_the_marker_moves_no_money_and_says_where_the_lot_came_from() -> N
                     "SELECT delta, balance_after, reason, meta FROM credit_ledger "
                     "WHERE tenant_id = :t AND ref = :r"
                 ),
-                {"t": tenant_id, "r": answer.json()["ref"]},
+                {"t": tenant_id, "r": lot_reprice_ref(lot_id=lot_id, rates=_rates("max"))},
             )
         ).one()
     delta, balance_after, reason, meta = row
@@ -433,34 +350,6 @@ async def test_the_marker_moves_no_money_and_says_where_the_lot_came_from() -> N
     # left to be looked up from today's card: the card moves and this decision does not.
     assert meta["previous_clear_inr_per_min"] == f"{_pack('growth').clear_inr_per_min:.4f}"
     assert meta["clear_inr_per_min"] == str(_pack("max").clear_inr_per_min)
-    assert meta["rates_of_pack_id"] == "max"
-
-
-async def test_the_reprice_is_audited_under_its_own_action() -> None:
-    """ "Show me every below-card sale" must be one query. A re-price is a DIFFERENT act
-    from a purchase-time override on a different object, so it has its own action name."""
-    token, tenant_id = await _admin(), await _tenant()
-    async with _client() as http:
-        lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-        await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "founding client"},
-        )
-    async with untenanted_session() as session:
-        found = (
-            await session.execute(
-                text(
-                    "SELECT actor_type, object_type, object_id FROM audit_log "
-                    "WHERE action = 'credit.lot_rate_override' AND tenant_id = :t"
-                ),
-                {"t": tenant_id},
-            )
-        ).one()
-    # The SUMMARY is not a column — `compliance.audit.write_audit` sends it to the log
-    # stream, because hashing a field the row does not carry would make the chain
-    # unverifiable. What the row itself must say is WHO acted on WHICH object.
-    assert found == ("admin", "credit_lots", str(lot_id))
 
 
 async def test_a_lot_that_moved_under_the_reprice_is_a_conflict_not_a_silent_mint() -> None:
@@ -472,8 +361,6 @@ async def test_a_lot_that_moved_under_the_reprice_is_a_conflict_not_a_silent_min
     token, tenant_id = await _admin(), await _tenant()
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-    pack = pack_by_id("max")
-    assert pack is not None
     with pytest.MonkeyPatch.context() as patch:
 
         async def _lost_race(*_args: object, **_kwargs: object) -> bool:
@@ -486,7 +373,7 @@ async def test_a_lot_that_moved_under_the_reprice_is_a_conflict_not_a_silent_min
                     session,
                     tenant_id=tenant_id,
                     lot_id=lot_id,
-                    pack=pack,
+                    rates=_rates("max"),
                     reason="a call landed mid-flight",
                     operator_id=None,
                 )
@@ -507,14 +394,12 @@ async def test_a_reprice_with_no_operator_records_no_actor_on_the_marker() -> No
     token, tenant_id = await _admin(), await _tenant()
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
-    pack = pack_by_id("max")
-    assert pack is not None
     async with tenant_session(tenant_id) as session:
         answer = await reprice_lot(
             session,
             tenant_id=tenant_id,
             lot_id=lot_id,
-            pack=pack,
+            rates=_rates("max"),
             reason="no human in this path",
             operator_id=None,
         )
@@ -576,23 +461,17 @@ async def test_a_reprice_that_would_make_a_minute_dearer_is_refused_naming_both_
     async with _client() as http:
         lot_id = await _wallet_with_one_lot(http, token, tenant_id)
         before = await _balance(tenant_id)
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "starter", "reason": "meant to pick the pro pack"},
-        )
-    assert answer.status_code == 422, answer.text
-    body = answer.json()
-    assert body["type"].endswith("/lot_reprice_raises_rate"), answer.text
+    with pytest.raises(ProblemError) as raised:
+        await _reprice(tenant_id, lot_id, _rates("starter"))
+    assert raised.value.code == "lot_reprice_raises_rate"
+    detail = raised.value.detail or ""
     # BOTH figures, in the operator's own vocabulary, so the refusal can be acted on
     # without opening the rate card in another tab.
     was, now = _pack("growth").studio_inr_per_min, _pack("starter").studio_inr_per_min
     assert now > was, "this test needs a pack that raises the Studio rate"
-    assert (
-        f"Studio ₹{rate_to_display(was)} to ₹{rate_to_display(now)} a minute." in (body["detail"])
-    ), body["detail"]
-    assert "Clear" not in body["detail"], "the tier that did not move must not be named"
-    assert "lower" in body["remediation"]
+    assert f"Studio ₹{rate_to_display(was)} to ₹{rate_to_display(now)} a minute." in detail, detail
+    assert "Clear" not in detail, "the tier that did not move must not be named"
+    assert "lower" in (raised.value.remediation or "")
 
     # NOTHING MOVED: no replacement lot, no marker row, no money.
     rows = await lot_rows(tenant_id)
@@ -603,7 +482,7 @@ async def test_a_reprice_that_would_make_a_minute_dearer_is_refused_naming_both_
         marker = (
             await session.execute(
                 text("SELECT count(*) FROM credit_ledger WHERE tenant_id = :t AND ref = :r"),
-                {"t": tenant_id, "r": lot_reprice_ref(lot_id=lot_id, pack_id="starter")},
+                {"t": tenant_id, "r": lot_reprice_ref(lot_id=lot_id, rates=_rates("starter"))},
             )
         ).scalar_one()
     assert marker == 0, "a refused re-price leaves no marker to replay against"
@@ -623,7 +502,7 @@ async def test_a_reprice_that_raises_both_tiers_names_both_of_them() -> None:
     rates are frozen at purchase and outlive any card; that is the feature, not a fixture
     contrivance.
     """
-    token, tenant_id = await _admin(), await _tenant()
+    tenant_id = await _tenant()
     cheapest_clear = min(clear for clear, _studio in GRADUATED_CARD.values())
     cheapest_studio = min(studio for _clear, studio in GRADUATED_CARD.values())
     bespoke = (cheapest_clear - Decimal("0.10"), cheapest_studio - Decimal("0.10"))
@@ -637,15 +516,10 @@ async def test_a_reprice_that_raises_both_tiers_names_both_of_them() -> None:
     )
     target = _pack("growth")
     assert target.clear_inr_per_min > bespoke[0] and target.studio_inr_per_min > bespoke[1]
-    async with _client() as http:
-        answer = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "growth", "reason": "the promotion is over"},
-        )
-    assert answer.status_code == 422, answer.text
-    assert answer.json()["type"].endswith("/lot_reprice_raises_rate"), answer.text
-    detail = answer.json()["detail"]
+    with pytest.raises(ProblemError) as raised:
+        await _reprice(tenant_id, lot_id, _rates("growth"))
+    assert raised.value.code == "lot_reprice_raises_rate"
+    detail = raised.value.detail or ""
     clear = f"Clear ₹{rate_to_display(bespoke[0])} to ₹{rate_to_display(target.clear_inr_per_min)}"
     studio = (
         f"Studio ₹{rate_to_display(bespoke[1])} to "
@@ -674,13 +548,9 @@ async def test_a_correction_of_a_repriced_purchase_lands_on_the_replacement() ->
         assert posted.status_code == 200, posted.text
         entry_id = uuid.UUID(posted.json()["entry_id"])
         lot_id = uuid.UUID(posted.json()["lot"]["lot_id"])
-        repriced = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override",
-            headers=_headers(token, lot_reprice_confirmation(lot_id)),
-            json={"pack_id": "max", "reason": "founding client"},
-        )
-        assert repriced.status_code == 200, repriced.text
-        replacement_id = uuid.UUID(repriced.json()["lot"]["lot_id"])
+        repriced = await _reprice(tenant_id, lot_id, _rates("max"))
+        assert repriced is not None
+        replacement_id = repriced.replacement_lot_id
         restated = await http.post(
             f"/v1/admin/tenants/{tenant_id}/credits/restatements",
             headers=_headers(token, topup_restatement_confirmation(ref, Decimal("8000.00"))),

@@ -85,7 +85,9 @@ async def test_a_studio_trial_minute_is_worth_the_studio_rate_not_the_clear_one(
 
     async with tenant_session(tenant_id) as session:
         usage = await usage_summary(session, tenant_id=tenant_id, month=current_billing_month())
-        rates = (await rate_card_at(session, at=datetime.now(UTC))).list_rates()
+        rates = (
+            await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
+        ).list_rates()
 
     assert usage["trial"]["active"] is True
     assert usage["minutes_used"] == Decimal("3.00")

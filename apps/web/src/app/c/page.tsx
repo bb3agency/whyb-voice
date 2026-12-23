@@ -17,8 +17,8 @@
  * need the same answer, and none of them can compute it. Three copies of a `/v1/me` read
  * plus a redirect would be three places to get the failure states wrong.
  *
- * IT REDIRECTS RATHER THAN RENDERING. `replace`, not `assign`: this page is a junction and
- * has no content of its own, so leaving it in the history means Back from the dashboard
+ * IT REDIRECTS RATHER THAN RENDERING, and while it finds out where, it draws the console itself
+ * opening (`ConsoleOpening`), not a page of its own. `replace`, never `push`: leaving it in the history means Back from the dashboard
  * lands here and immediately bounces forward again — a Back button that does nothing.
  *
  * WHAT IT DOES NOT DO IS INVENT AN ACCOUNT. A person who belongs to more than one gets
@@ -27,7 +27,8 @@
  * whichever account happened to sort first.
  */
 
-import { useEffect } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { Providers } from "@/app/providers";
@@ -36,7 +37,7 @@ import { AuthProblemNotice } from "@/components/authn/fields";
 import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { LookMarker } from "@/components/lookMarker";
-import { Avatar, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { Avatar, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import { ApiProblem, apiRequest } from "@/lib/api/client";
 import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
@@ -44,22 +45,54 @@ import { withPartnerCode } from "@/lib/api/partners";
 import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { MY_ACCOUNTS_KEY, listMyAccounts } from "@/lib/authn/myAccounts";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
 import { wordsFor } from "@/lib/plainWords";
+
+import { ConsoleOpening } from "./ConsoleOpening";
 
 export default function ClientConsoleJunction() {
   return (
     <Providers>
       <LookMarker />
       <ClientSessionProvider>
-        <AuthPageFrame realmLabel="Client console">
-          <ClientSessionGate>
+        {/* Its own document while it says anything (`landmark`), so the gate's rare answers are
+            readable; the ordinary wait is the console itself, opening. */}
+        <div className="flex min-h-dvh flex-col bg-app">
+          <ClientSessionGate landmark pending={<ConsoleOpening />}>
             <Resolve />
           </ClientSessionGate>
-        </AuthPageFrame>
+        </div>
       </ClientSessionProvider>
     </Providers>
+  );
+}
+
+/** The frame round the two answers this page stops at: which account, and why it could not open. */
+function Stopped({ children }: { children: ReactNode }) {
+  return (
+    <AuthPageFrame realmLabel="Client console">
+      <Panel>
+        <div className="space-y-3">{children}</div>
+      </Panel>
+    </AuthPageFrame>
+  );
+}
+
+/**
+ * On to a console page. Inside this origin the router changes the page and the frame stays drawn;
+ * the marketing host cannot serve a console page, so from there it is a new document.
+ */
+function useOnward(): (path: string) => void {
+  const router = useRouter();
+  return useCallback(
+    (path) => {
+      const url = new URL(clientConsoleUrl(path), window.location.href);
+      if (url.origin === window.location.origin) router.replace(path);
+      else window.location.replace(url.href);
+    },
+    [router],
   );
 }
 
@@ -99,13 +132,11 @@ function Resolve() {
   const decided = firstRunDecided && (!owner || due || goLive.isSuccess || goLive.isError);
   const goLiveDue = goLive.data?.due === true;
 
+  const onward = useOnward();
+  // `replace`, never `push`: see the module docstring — this junction must not sit in the history.
   useEffect(() => {
-    if (!slug || !decided || typeof window === "undefined") return;
-    // `replace`: see the module docstring — this junction must not sit in the history.
-    window.location.replace(
-      due ? `/c/${slug}/agents/first` : goLiveDue ? `/c/${slug}/go-live` : `/c/${slug}`,
-    );
-  }, [slug, decided, due, goLiveDue]);
+    if (slug && decided) onward(due ? `/c/${slug}/agents/first` : goLiveDue ? `/c/${slug}/go-live` : `/c/${slug}`);
+  }, [slug, decided, due, goLiveDue, onward]);
 
   // A signed-in person with no workspace yet (a new self-serve account, D-703) goes to
   // create one rather than reading a refusal, with the partner's code they arrived with.
@@ -120,27 +151,18 @@ function Resolve() {
 
   if (me.error != null && !noWorkspace) {
     return (
-      <Panel>
-        <div className="space-y-3">
-          <h1 className="text-title text-ink">
-            We could not open your console
-          </h1>
-          <AuthProblemNotice error={me.error} />
-          <a href={CLIENT_SIGN_IN_PATH} className={SECONDARY_BUTTON}>
-            Sign in again
-          </a>
-        </div>
-      </Panel>
+      <Stopped>
+        <h1 className="text-title text-ink">We could not open your console</h1>
+        <AuthProblemNotice error={me.error} />
+        <a href={CLIENT_SIGN_IN_PATH} className={SECONDARY_BUTTON}>
+          Sign in again
+        </a>
+      </Stopped>
     );
   }
 
-  // Both the in-flight read AND the moment after it lands, while `replace` is in flight —
-  // BUILD-LOG §52: loading is a skeleton, and a blank screen is not a loading state.
-  return (
-    <Panel>
-      <Skeleton rows={3} label="Opening your console…" />
-    </Panel>
-  );
+  // The read, and the moment after it while the console's own page arrives.
+  return <ConsoleOpening />;
 }
 
 const ROLE_WORDS: Record<string, string> = { owner: "Owner", staff: "Team member" };
@@ -148,48 +170,38 @@ const ROLE_WORDS: Record<string, string> = { owner: "Owner", staff: "Team member
 /** More than one account: the person picks. Oldest membership first, as `/v1/me` would. */
 function ChooseAccount() {
   const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
-  if (accounts.isPending) {
-    return (
-      <Panel>
-        <Skeleton rows={3} label="Finding your accounts…" />
-      </Panel>
-    );
-  }
+  if (accounts.isPending) return <ConsoleOpening />;
   if (accounts.isError) {
     return (
-      <Panel>
-        <div className="space-y-3">
-          <h1 className="text-title text-ink">Choose an account</h1>
-          <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
-        </div>
-      </Panel>
+      <Stopped>
+        <h1 className="text-title text-ink">Choose an account</h1>
+        <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+      </Stopped>
     );
   }
   return (
-    <Panel>
-      <div className="space-y-3">
-        <h1 className="text-title text-ink">Choose an account</h1>
-        <p className="text-body text-ink-muted">Your login opens more than one.</p>
-        <ul className={`divide-y divide-line ${accounts.data.more ? "" : "-mb-3"}`}>
-          {accounts.data.accounts.map((account) => (
-            <li key={account.slug}>
-              <a
-                href={`/c/${account.slug}`}
-                className="-mx-3 flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Avatar name={account.name} />
-                  <span className="min-w-0 text-body font-semibold [overflow-wrap:anywhere]">{account.name}</span>
-                </span>
-                <StatusPill>{wordsFor(ROLE_WORDS, account.role)}</StatusPill>
-              </a>
-            </li>
-          ))}
-        </ul>
-        {accounts.data.more ? (
-          <p className="text-meta text-ink-muted">Only the first 50 are shown.</p>
-        ) : null}
-      </div>
-    </Panel>
+    <Stopped>
+      <h1 className="text-title text-ink">Choose an account</h1>
+      <p className="text-body text-ink-muted">Your login opens more than one.</p>
+      <ul className={`divide-y divide-line ${accounts.data.more ? "" : "-mb-3"}`}>
+        {accounts.data.accounts.map((account) => (
+          <li key={account.slug}>
+            <a
+              href={`/c/${account.slug}`}
+              className="-mx-3 flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar name={account.name} />
+                <span className="min-w-0 text-body font-semibold [overflow-wrap:anywhere]">{account.name}</span>
+              </span>
+              <StatusPill>{wordsFor(ROLE_WORDS, account.role)}</StatusPill>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {accounts.data.more ? (
+        <p className="text-meta text-ink-muted">Only the first 50 are shown.</p>
+      ) : null}
+    </Stopped>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { InfoTip } from "@/components/console/infoTip";
 import { CopyButton } from "@/components/interior/copy-button";
-import { formatINRExact, formatIST, formatRupeeRateExact } from "@/components/ui";
+import { formatINRExact, formatIST } from "@/components/ui";
+import { Why } from "@/components/why";
 import type { RestatementResult } from "@/lib/api/credits";
 import type { CreditLot } from "@/lib/api/creditLots";
 import { lookup } from "@/lib/lookup";
@@ -20,10 +20,10 @@ export function LotRates({ lot }: { lot: CreditLot }) {
   return (
     <>
       <span className="block whitespace-nowrap">
-        {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min
+        {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}/min
       </span>
       <span className="block whitespace-nowrap">
-        {lot.studio_label} {formatRupeeRateExact(lot.studio_inr_per_min)}/min
+        {lot.studio_label} {formatINRExact(lot.studio_inr_per_min)}/min
       </span>
     </>
   );
@@ -47,8 +47,8 @@ export function LotReceipt({ lot, lead }: { lot: CreditLot | null; lead: string 
   return (
     <p>
       {lead} of {formatINRExact(lot.credits_total)} at{" "}
-      {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min and {lot.studio_label}{" "}
-      {formatRupeeRateExact(lot.studio_inr_per_min)}/min. Those rates are frozen on it: a later change to the rate
+      {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}/min and {lot.studio_label}{" "}
+      {formatINRExact(lot.studio_inr_per_min)}/min. Those rates are frozen on it: a later change to the rate
       card does not move them.
     </p>
   );
@@ -69,8 +69,8 @@ export function LotRestatementReceipt({ result }: { result: RestatementResult })
     <>
       <p className="mt-1">
         Its lot now holds {formatINRExact(lot.credits_remaining)} of {formatINRExact(lot.credits_total)}. Its rates are
-        unchanged at {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min and{" "}
-        {lot.studio_label} {formatRupeeRateExact(lot.studio_inr_per_min)}/min:{" "}
+        unchanged at {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}/min and{" "}
+        {lot.studio_label} {formatINRExact(lot.studio_inr_per_min)}/min:{" "}
         <span className="font-semibold">a restatement moves totals, never rates.</span>
       </p>
       {shortfall_inr && (
@@ -91,40 +91,20 @@ const LOT_SOURCE: Readonly<Record<string, string>> = {
   grant: "from a grant",
   bonus_legacy: "from an old bonus",
   migration: "moved from the old balance",
-  override: "set by us",
+  override: "at a price we lowered",
 };
 
-/** The lot's provenance: when it opened and from what, its ids behind an ⓘ. */
+/** When the credit was bought and how; the id support may ask for is behind "Details". */
 export function LotOrigin({ lot }: { lot: CreditLot }) {
   return (
     <>
       {formatIST(lot.opened_at, { year: true })}, {lookup(LOT_SOURCE, lot.source) ?? lot.source}
-      {lot.override_of_pack_id ? (
-        <>
-          , sold at <span className="break-all font-mono">{lot.override_of_pack_id}</span>&apos;s rates by an operator
-        </>
-      ) : null}{" "}
-      <InfoTip label="this lot's ids">
-        <dl className="space-y-1">
-          <LotId label="Lot" value={lot.lot_id} />
-          {lot.pack_id ? <LotId label="Pack" value={lot.pack_id} /> : null}
-          {lot.override_of_pack_id ? (
-            <LotId label="Sold at the rates of pack" value={lot.override_of_pack_id} />
-          ) : null}
-        </dl>
-      </InfoTip>
+      <Why label="Details">
+        <span className="flex items-center gap-1">
+          Id for support
+          <CopyButton value={lot.lot_id} label="Copy this credit's id" />
+        </span>
+      </Why>
     </>
-  );
-}
-
-function LotId({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd className="flex items-center gap-1">
-        <span className="min-w-0 break-all font-mono">{value}</span>
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()} id`} />
-      </dd>
-    </div>
   );
 }

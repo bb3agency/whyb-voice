@@ -35,8 +35,8 @@ import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 import { ACT_TITLE, type Act } from "./acts";
 import { CorrectionForm } from "./CorrectionForm";
 import { GrantPanel } from "./GrantPanel";
-import { OverrideForm } from "./OverrideForm";
 import { PaidStatusPanel } from "./PaidStatusPanel";
+import { PricePanel } from "./PricePanel";
 import { RecordForm } from "./RecordForm";
 import { RefundPanel } from "./RefundPanel";
 import { RestatementForm } from "./RestatementForm";
@@ -79,10 +79,6 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
   const write = useAdminAccess("admin:tenants", "record a payment on this client's wallet");
   const amend = useAdminAccess("admin:tenants", "correct an entry on this client's wallet");
   const uprate = useAdminAccess("admin:tenants", "restate a payment on this client's wallet");
-  const reprice = useAdminAccess(
-    "admin:tenants",
-    "sell one of this client's lots at another pack's rates",
-  );
   const [act, setAct] = useState<Act | null>(null);
   /** Opens a write. What the last one answered belongs to it, and would sit above an empty form. */
   const open = (next: Act) => {
@@ -187,7 +183,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
           <PageColumns
             mixed
             side={
-              <InOrder place={3}>
+              <InOrder place={4}>
                 <TrialPanel tenantId={tenantId} clientName={clientName} />
               </InOrder>
             }
@@ -196,9 +192,16 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
               <WalletSummary wallet={state.wallet} tenant={tenant} />
             </InOrder>
             <InOrder place={2}>
+              <PricePanel
+                tenantId={tenantId}
+                clientName={clientName}
+                heldInr={state.wallet.lots.length > 0 ? state.wallet.balance_inr : null}
+              />
+            </InOrder>
+            <InOrder place={3}>
               <PaidStatusPanel tenantId={tenantId} clientName={clientName} />
             </InOrder>
-            <InOrder place={4}>
+            <InOrder place={5}>
               <TrialCallPanel tenantId={tenantId} clientName={clientName} />
             </InOrder>
           </PageColumns>
@@ -229,7 +232,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
                   correct: correctFeedback.status,
                   restate: restateFeedback.status,
                 }}
-                access={{ write, amend, uprate, reprice }}
+                access={{ write, amend, uprate }}
               />
             )}
           </Drawer>
@@ -309,11 +312,11 @@ function ActBody({
     restate: ReturnType<typeof useRecordRestatement>;
   };
   statuses: { save: FeedbackStatus; correct: FeedbackStatus; restate: FeedbackStatus };
-  access: { write: Access; amend: Access; uprate: Access; reprice: Access };
+  access: { write: Access; amend: Access; uprate: Access };
 }) {
   switch (act.kind) {
     case "choose":
-      return <FixChooser wallet={wallet} onAct={onAct} />;
+      return <FixChooser onAct={onAct} />;
     case "record":
       return (
         <RecordForm
@@ -370,18 +373,6 @@ function ActBody({
           onClose={onClose}
         />
       );
-    case "reprice":
-      return (
-        <OverrideForm
-          lots={wallet.lots}
-          packs={wallet.override_packs}
-          tenantId={tenantId}
-          write={access.reprice}
-          clientName={clientName}
-          initialLotId={act.lotId}
-          onClose={onClose}
-        />
-      );
   }
 }
 
@@ -390,15 +381,12 @@ function ActBody({
  * form a row's menu opens, without a row chosen. An act with nothing to act on still opens:
  * its form says why in its own words rather than leaving a dead button to guess at.
  */
-function FixChooser({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => void }) {
+function FixChooser({ onAct }: { onAct: (act: Act) => void }) {
   const choices: { act: Act; line: string }[] = [
     { act: { kind: "correct" }, line: "Too much was credited: the wrong client, or more than arrived." },
     { act: { kind: "restate" }, line: "Too little was credited against a bank transfer." },
     { act: { kind: "refund" }, line: "Send a captured payment back through the payment provider." },
     { act: { kind: "grant" }, line: "Credit with no payment behind it." },
-    ...(wallet.lots.length > 0
-      ? [{ act: { kind: "reprice" } as Act, line: "Make the minutes in one lot cheaper." }]
-      : []),
   ];
   return (
     <Chooser label="What needs fixing">

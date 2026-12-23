@@ -72,6 +72,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin.service import tenant_exists
 from apps.api.agents.hosted_voices import rungs_awaiting_setup
 from apps.api.agents.studio_voices import studio_open_to
+from apps.api.billing.client_price import ClientPrice, cells_for_client, client_price_at
 from apps.api.billing.credit_expiry import (
     credit_expiry_months,
     credit_expiry_months_for,
@@ -750,12 +751,16 @@ async def read_credit_packs(session: RateCardSession, principal: TopUpRead) -> C
     catalogue survives as the per-cell fallback inside `card_at`, which is why a deployment
     that has never recorded a card sees no change at all.
 
-    The rates are the same for everyone, from the builder the public route uses. The one
-    thing read about the account is whether credit it buys now would lapse: not until its
-    owner has accepted the Terms that say so (D-900, `credit_expiry_months_for`).
+    From the builder the public route uses, at THIS ACCOUNT'S price when an operator gave it
+    one (D-1183). The other thing read about the account is whether credit it buys now would
+    lapse: not until its owner has accepted the Terms that say so (D-900,
+    `credit_expiry_months_for`).
     """
     assert principal.tenant_id is not None  # client realm; `requires()` resolves it
-    return await stated_for_account(await rate_card_out(session), tenant_id=principal.tenant_id)
+    tenant_id = principal.tenant_id
+    async with tenant_session(tenant_id) as scoped:
+        own = await client_price_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))
+    return await stated_for_account(await rate_card_out(session, own=own), tenant_id=tenant_id)
 
 
 async def stated_for_account(card: CreditPacksOut, *, tenant_id: UUID) -> CreditPacksOut:
@@ -821,9 +826,11 @@ def _published_platform_fee() -> Decimal | None:
     return to_paise(switch.amount_inr) if switch.charging and switch.amount_inr else None
 
 
-async def rate_card_out(session: AsyncSession) -> CreditPacksOut:
-    """THE ONE PLACE THE RATE CARD IS PRICED FOR A READER. Both the authenticated `/packs`
-    read and the public `/v1/public/rate-card` read call this, so the two surfaces cannot
+async def rate_card_out(session: AsyncSession, *, own: ClientPrice | None = None) -> CreditPacksOut:
+    """THE ONE PLACE THE RATE CARD IS PRICED FOR A READER. `own` is the account's special price
+    when the reader is a signed-in client that has one (D-1183); the public read never passes
+    it. The authenticated `/packs` read, the voice comparison and the public
+    `/v1/public/rate-card` read all call this, so they cannot
     disagree about a rate, and `tests/public_rate_card_test.py` pins every row against
     `PACK_CATALOGUE` directly — the tuple the margin guard scores.
 
@@ -843,8 +850,14 @@ async def rate_card_out(session: AsyncSession) -> CreditPacksOut:
     the ops console being two opinions about what a minute will cost.
     """
     now = datetime.now(UTC)
-    in_force = card_with_rates(await card_at(session, at=now))
-    scheduled = await pending_cards(session, at=now)
+    in_force = card_with_rates(cells_for_client(await card_at(session, at=now), own))
+    # A change that leaves this reader's own price where it is, is not a change to announce.
+    scheduled = [
+        (card.effective_from, changed)
+        for card in await pending_cards(session, at=now)
+        if (changed := card_with_rates(cells_for_client(card.cells, own))) != in_force
+        or own is None
+    ]
     packs = [_pack_out(pack) for pack in in_force]
     from_sarvam = min(pack.clear_inr_per_min for pack in packs)
     engine = get_settings().engine
@@ -890,8 +903,8 @@ async def rate_card_out(session: AsyncSession) -> CreditPacksOut:
             None
             if not scheduled
             else RateCardChangeOut(
-                effective_from=scheduled[0].effective_from.isoformat(),
-                packs=[_pack_out(pack) for pack in card_with_rates(scheduled[0].cells)],
+                effective_from=scheduled[0][0].isoformat(),
+                packs=[_pack_out(pack) for pack in scheduled[0][1]],
             )
         ),
     )

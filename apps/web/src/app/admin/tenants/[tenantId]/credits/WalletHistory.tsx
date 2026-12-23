@@ -25,7 +25,6 @@ import type { CreditLot } from "@/lib/api/creditLots";
 import { FoldedPanel } from "../FoldedPanel";
 import type { Act } from "./acts";
 import { LotOrigin, LotRates } from "./lots";
-import { NoPackLadder } from "./OverrideForm";
 
 /**
  * THE WALLET, THREE WAYS — the ledger's rows, the bank transfers behind them, and the
@@ -80,14 +79,13 @@ export function WalletHistory({
           <LedgerView wallet={wallet} onAct={onAct} reason={filter === "all" ? null : filter} />
         )}
       </Section>
-      {/* Opened to re-price one lot; the balance it adds up to is at the top of the page. */}
       <FoldedPanel
         title="Credit lots"
         subtitle={`What the balance is made of. ${
           wallet.lots.length === 0 ? "None open." : `${wallet.lots.length} open, the oldest spent first.`
         }`}
       >
-        <LotsView wallet={wallet} onAct={onAct} />
+        <LotsView wallet={wallet} />
       </FoldedPanel>
     </div>
   );
@@ -226,10 +224,7 @@ function LedgerView({
         label="Credit ledger, newest first"
       />
       <p className="pt-2 text-meta text-ink-muted">
-        The newest {LEDGER_LIMIT}. Nothing here can be edited or removed.
-      </p>
-      <p className="text-meta text-ink-muted">
-        A reference missing from this list is not proof the payment is new.{" "}
+        The newest {LEDGER_LIMIT}. Entries cannot be edited or removed. An older payment may not be listed.{" "}
         <InfoTip label="a missing reference">
           The server checks a repeated reference against the whole ledger, not only what is shown here.
         </InfoTip>
@@ -320,9 +315,8 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
   );
 }
 
-function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => void) | null }) {
+function LotsView({ wallet }: { wallet: Credits }) {
   const lots = wallet.lots;
-  const canReprice = wallet.override_packs.length > 0;
   const columns: DataColumn<CreditLot>[] = [
     {
       id: "left",
@@ -339,7 +333,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
     },
     {
       id: "rates",
-      header: "Frozen rates",
+      header: "Price a minute",
       cell: (lot) => (
         <span className="block text-meta text-ink-muted">
           <LotRates lot={lot} />
@@ -356,35 +350,11 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
         </span>
       ),
     },
-    {
-      id: "menu",
-      header: "Actions",
-      card: "corner",
-      align: "right",
-      cell: (lot) =>
-        canReprice && onAct ? (
-          <RowMenu
-            label={`lot ${lot.lot_id}`}
-            items={[
-              {
-                id: "reprice",
-                label: "Sell at another pack's rates",
-                onSelect: () => onAct({ kind: "reprice", lotId: lot.lot_id }),
-              },
-            ]}
-          />
-        ) : null,
-    },
   ];
   return (
     <>
       <p className="pb-3 text-meta text-ink-muted">
-        Calls are charged to the oldest lot first, at that lot&apos;s rate for the voice the
-        agent speaks with.
-        <span className="block">
-          Restating a payment moves a lot&apos;s totals, <span className="font-semibold">never its rates</span>.
-          Only re-pricing a lot can change them.
-        </span>
+        Calls use the oldest credit first, at the price it was bought at.
       </p>
       {lots.length === 0 ? (
         <div>
@@ -394,19 +364,12 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
           </p>
         </div>
       ) : (
-        <>
-          <DataTable
-            rows={[...lots]}
-            columns={readable(columns, canReprice && onAct !== null)}
-            getRowId={(lot) => lot.lot_id}
-            label="Credit lots, oldest spent first"
-          />
-          {!canReprice && (
-            <div className="pt-2">
-              <NoPackLadder />
-            </div>
-          )}
-        </>
+        <DataTable
+          rows={[...lots]}
+          columns={columns}
+          getRowId={(lot) => lot.lot_id}
+          label="Credit lots, oldest spent first"
+        />
       )}
     </>
   );

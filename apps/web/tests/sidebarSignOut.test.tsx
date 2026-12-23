@@ -29,7 +29,7 @@ function strip(signOut: () => Promise<number>, isCollapsed = false) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ToastProvider>
-        <SidebarSignOut authn={{ signOut }} signInPath="/auth/sign-in" isCollapsed={isCollapsed}>
+        <SidebarSignOut authn={{ realm: "client", signOut }} signInPath="/auth/sign-in" isCollapsed={isCollapsed}>
           Lakshmi
         </SidebarSignOut>
       </ToastProvider>

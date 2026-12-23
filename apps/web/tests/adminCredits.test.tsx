@@ -19,12 +19,14 @@ import {
   type TopUpResult,
 } from "@/lib/api/credits";
 
-import type { CreditLot, OverridePack } from "@/lib/api/creditLots";
+import { clientPricePath } from "@/lib/api/clientPrice";
+import type { CreditLot } from "@/lib/api/creditLots";
 import { paidPath } from "@/lib/api/paidStatus";
 import { trialPath } from "@/lib/api/trials";
 
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
+import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { problem, type Routes } from "./harness";
 
 /**
@@ -169,7 +171,6 @@ function credits(over: Partial<Credits> = {}): Credits {
     // REQUIRED on `CreditsOut` since D-547, so the default wallet is one with no OPEN lot —
     // a real state (nothing credited yet, or everything spent), not "the API said nothing".
     lots: [],
-    override_packs: OVERRIDE_PACKS,
     ...over,
   };
 }
@@ -200,6 +201,7 @@ function render(routes: Partial<Routes> = {}) {
       // about; answering it here rather than in each test keeps those tests' premise about
       // the WALLET. A test about the trial itself is `adminTrial.test.tsx`.
       [trialPath(TENANT)]: null,
+      [clientPricePath(TENANT)]: STANDARD_PRICE,
       [paidPath(TENANT)]: {
         tenant_id: TENANT,
         paid: true,
@@ -1250,21 +1252,11 @@ function lot(over: Partial<CreditLot> = {}): CreditLot {
   };
 }
 
-const OVERRIDE_PACKS: OverridePack[] = [
-  {
-    pack_id: "pro",
-    amount_inr: "25000.00",
-    clear_inr_per_min: "4.6000",
-    studio_inr_per_min: "6.2500",
-  },
-];
-
-/** The wallet read, with a lot on it. `credits()` already carries the two REQUIRED lists. */
+/** The wallet read, with a lot on it.  */
 function walletWithLots(over: Partial<Credits> = {}): Credits {
   return {
     ...credits(),
     lots: [lot()],
-    override_packs: OVERRIDE_PACKS,
     ...over,
   };
 }
@@ -1278,10 +1270,8 @@ describe("what the balance is made of", () => {
     expect(document.body.textContent).toContain("₹1,200.00of ₹2,000.00");
     // Named by RUNG, not vendor (D-687): which company speaks a rung depends on the engine.
     // The rate is the RUNG's and is frozen on the lot whoever speaks it.
-    expect(document.body.textContent).toContain("Clear ₹5.0000/min");
-    expect(document.body.textContent).toContain("Studio ₹8.0000/min");
-    // The promise, stated where the lots are listed.
-    expect(document.body.textContent).toContain("never its rates");
+    expect(document.body.textContent).toContain("Clear ₹5.00/min");
+    expect(document.body.textContent).toContain("Studio ₹8.00/min");
   });
 
   it("says a wallet with no open lot has none, and invents no rates for it", async () => {
@@ -1293,7 +1283,7 @@ describe("what the balance is made of", () => {
 
     await showView("Lots");
     await screen.findByText("No open lots");
-    expect(document.body.textContent).not.toContain("₹0.0000/min");
+    expect(document.body.textContent).not.toContain("₹0.00/min");
   });
 
   it("names the lot a payment opened, with the rates frozen onto it", async () => {
@@ -1387,7 +1377,7 @@ describe("what the balance is made of", () => {
     expect(document.body.textContent).toContain(
       "a restatement moves totals, never rates",
     );
-    expect(document.body.textContent).toContain("Clear ₹5.0000/min");
+    expect(document.body.textContent).toContain("Clear ₹5.00/min");
   });
 
   it("states the overdraft a downward restatement could not absorb", async () => {
@@ -1409,103 +1399,6 @@ describe("what the balance is made of", () => {
     );
     expect(document.body.textContent).toContain(
       "repays that before it opens a new lot",
-    );
-  });
-});
-
-describe("selling a lot at another pack's rates", () => {
-  it("sends the pack, the reason and a step-up bound to the lot", async () => {
-    const { calls } = await render({
-      [CREDITS_READ]: walletWithLots(),
-      [`POST /v1/admin/tenants/${TENANT}/credit-lots/${LOT}/override`]: {
-        ok: true,
-      },
-    });
-
-    await openAct("Sell a lot at another pack's rates");
-    await screen.findByText("Sell a lot at another pack's rates");
-    fireEvent.change(screen.getByLabelText(/Which lot/), {
-      target: { value: LOT },
-    });
-    fireEvent.change(screen.getByLabelText(/Sell it at/), {
-      target: { value: "pro" },
-    });
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
-      target: { value: "founding-client promotion" },
-    });
-    fireEvent.change(screen.getByLabelText(/Type the lot id to confirm/), {
-      target: { value: LOT },
-    });
-    fireEvent.click(
-      screen.getByRole("button", { name: /^Re-price this lot$/ }),
-    );
-
-    await waitFor(() => {
-      const write = calls.find(
-        (call) => call.method === "POST" && call.path.includes("/override"),
-      );
-      expect(write).toBeDefined();
-      expect(write?.body).toContain('"pack_id":"pro"');
-      expect(write?.headers["X-Confirm-Action"]).toBe(
-        `override_lot_rates:${LOT}`,
-      );
-    });
-  });
-
-  it("holds the write until the lot's own id is typed, and clears it when the lot changes", async () => {
-    await render({
-      [CREDITS_READ]: walletWithLots({
-        lots: [lot(), lot({ lot_id: `${LOT}9` })],
-      }),
-    });
-
-    await openAct("Sell a lot at another pack's rates");
-    await screen.findByText("Sell a lot at another pack's rates");
-    const button = () =>
-      screen.getByRole("button", {
-        name: /^Re-price this lot$/,
-      }) as HTMLButtonElement;
-    fireEvent.change(screen.getByLabelText(/Which lot/), {
-      target: { value: LOT },
-    });
-    fireEvent.change(screen.getByLabelText(/Sell it at/), {
-      target: { value: "pro" },
-    });
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
-      target: { value: "promo" },
-    });
-    expect(button().disabled).toBe(true);
-
-    fireEvent.change(screen.getByLabelText(/Type the lot id to confirm/), {
-      target: { value: LOT },
-    });
-    expect(button().disabled).toBe(false);
-
-    // Changing the lot must CLEAR the confirmation, not merely fail to match it: a box
-    // still holding another purchase's id, beside a dead button, reads as a bug in the
-    // button rather than as a confirmation that no longer applies.
-    fireEvent.change(screen.getByLabelText(/Which lot/), {
-      target: { value: `${LOT}9` },
-    });
-    expect(
-      (screen.getByLabelText(/Type the lot id to confirm/) as HTMLInputElement)
-        .value,
-    ).toBe("");
-    expect(button().disabled).toBe(true);
-  });
-
-  it("offers no re-pricing at all when the pack ladder is empty", async () => {
-    await render({
-      [CREDITS_READ]: walletWithLots({ override_packs: [] }),
-    });
-
-    await showView("Lots");
-    await screen.findByText("Credit lots");
-    expect(
-      screen.queryByRole("button", { name: /^Re-price this lot$/ }),
-    ).toBeNull();
-    expect(document.body.textContent).toContain(
-      "re-pricing a client's minutes blind",
     );
   });
 });

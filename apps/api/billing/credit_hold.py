@@ -188,9 +188,9 @@ async def release_credit_hold(
                 studio_inr_per_min=purchase.studio_inr_per_min,
             )
             if purchase is not None
-            else (await rate_card_at(session, at=datetime.now(UTC))).for_purchase(
-                pack_id=None, amount_inr=amount
-            )
+            else (
+                await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
+            ).for_purchase(pack_id=None, amount_inr=amount)
         ),
         source="topup",
         pack_id=None,

@@ -47,7 +47,11 @@ async def _seen(tenant_id: UUID, agent_id: UUID) -> dict[str, Any]:
         live = await context.read_live_state(session, tenant_id=tenant_id)
         return {
             "today": live.counts.calls_today,
-            "estimate": (await set_actions.dial_estimate(session, agent_id=agent_id, calls=1)).note,
+            "estimate": (
+                await set_actions.dial_estimate(
+                    session, tenant_id=tenant_id, agent_id=agent_id, calls=1
+                )
+            ).note,
             "struggles": len(await struggles.list_struggles(session, agent_id=agent_id)),
             "real": await test_conversations.count_real_calls(session, agent_id),
         }
