@@ -16,7 +16,8 @@ export const AGENT_STATUS_TONE: Record<string, NoticeTone> = {
 export const TENANT_STATUS_TONE: Record<string, NoticeTone> = {
   active: "ok",
   suspended: "warn",
-  churned: "stop",
+  // Settled, not broken: closing is what somebody asked for, and nothing waits on it.
+  churned: "neutral",
 };
 
 /** The state in words. `churned` is said as "Closed", the word every screen about closing uses. */

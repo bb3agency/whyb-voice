@@ -237,7 +237,8 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
 
 /** The state in a few words, off the server's clock. */
 function ClosureStatus({ record }: { record: Closure }) {
-  if (record.erased_at != null) return <StatusPill tone="stop">Erased</StatusPill>;
+  // The header's own tone for a closed client: settled, so grey, until there is a day to act by.
+  if (record.erased_at != null) return <StatusPill tone="neutral">Erased</StatusPill>;
   if (record.closed_at == null) return null;
   const left =
     record.days_remaining == null
@@ -245,7 +246,7 @@ function ClosureStatus({ record }: { record: Closure }) {
       : record.days_remaining === 0
         ? "erasure due today"
         : `${record.days_remaining} day${record.days_remaining === 1 ? "" : "s"} to undo`;
-  return <StatusPill tone="stop">{left ? `Closed · ${left}` : "Closed"}</StatusPill>;
+  return <StatusPill tone={left ? "warn" : "neutral"}>{left ? `Closed · ${left}` : "Closed"}</StatusPill>;
 }
 
 /** Past the point of any undo. Said once, plainly, with nothing to press. */

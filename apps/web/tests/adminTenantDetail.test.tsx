@@ -12,6 +12,7 @@ import { Suspense } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
+import { TENANT_STATUS_TONE } from "@/app/admin/tenants/[tenantId]/statePill";
 import TenantDetailPage from "@/app/admin/tenants/[tenantId]/page";
 import TenantAgentsPage from "@/app/admin/tenants/[tenantId]/agents/page";
 import type { KbSource, Margin, TenantSummary } from "@/lib/api/admin";
@@ -579,6 +580,11 @@ describe("the client detail screen", () => {
     // clock and belongs beside the button that acts on it; a deadline printed on two
     // screens is a deadline that will disagree with itself.
     expect(container.textContent).not.toContain("days left");
+  });
+
+  it("marks a closed client grey: it is settled, not broken", () => {
+    expect(TENANT_STATUS_TONE.churned).toBe("neutral");
+    expect(TENANT_STATUS_TONE.suspended).toBe("warn");
   });
 
   it("shows no state banner at all for a live account", async () => {
