@@ -118,7 +118,8 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
               className={BARE_SWITCH}
               label={<span className="sr-only">Warn me by email</span>}
               checked={data.email_on}
-              disabled={!write.allowed || (saving && pressed !== "email")}
+              disabled={!write.allowed}
+              held={saving}
               status={pressed === "email" ? set.status : "idle"}
               onChange={(next) => {
                 setPressed("email");
@@ -155,7 +156,8 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
                     className={BARE_SWITCH}
                     label={<span className="sr-only">Warn me by WhatsApp</span>}
                     checked={data.whatsapp_on}
-                    disabled={!write.allowed || (saving && pressed !== "whatsapp")}
+                    disabled={!write.allowed}
+                    held={saving}
                     status={pressed === "whatsapp" ? set.status : "idle"}
                     onChange={(next) => {
                       setPressed("whatsapp");

@@ -131,7 +131,8 @@ export function CallNoticesScreen() {
                 <NoticeToggle
                   label="Say it is an AI assistant"
                   checked={notices.data.ai_disclosure_enabled}
-                  locked={!write.allowed || (save.isPending && pressed !== "ai")}
+                  locked={!write.allowed}
+                  held={save.isPending}
                   status={statusOf("ai")}
                   refusal={pressed === "ai" ? refusal : null}
                   onLine="Every call says so when it starts."
@@ -141,7 +142,8 @@ export function CallNoticesScreen() {
                 <NoticeToggle
                   label="Say the call is being recorded"
                   checked={notices.data.recording_notice_enabled}
-                  locked={!write.allowed || (save.isPending && pressed !== "recording")}
+                  locked={!write.allowed}
+                  held={save.isPending}
                   status={statusOf("recording")}
                   refusal={pressed === "recording" ? refusal : null}
                   onLine={
@@ -214,6 +216,7 @@ function NoticeToggle({
   label,
   checked,
   locked,
+  held,
   status,
   refusal,
   onLine,
@@ -224,6 +227,7 @@ function NoticeToggle({
   label: string;
   checked: boolean;
   locked: boolean;
+  held: boolean;
   status: FeedbackStatus;
   refusal: ReactNode;
   onLine: string;
@@ -239,6 +243,7 @@ function NoticeToggle({
       label={label}
       checked={checked}
       disabled={locked}
+      held={held}
       status={status === "success" ? "idle" : status}
       onChange={onChange}
       describedBy={lineId}

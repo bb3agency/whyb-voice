@@ -20,9 +20,9 @@
  * - a form error that belongs beside its field (`ProblemNotice` / `FieldError`);
  * - anything the person must act on before continuing (that is a `ConfirmDialog`).
  *
- * Errors stay until dismissed (or replaced by the same action's next result), because a
- * failure that disappears on a timer can be missed entirely; successes and notes leave
- * after five seconds.
+ * Successes and notes leave after five seconds. An error has fifteen, counted only from the first
+ * sign that somebody is at the screen, because a failure that leaves on a plain timer can be missed
+ * entirely; the same action's next result replaces it.
  */
 
 import {
@@ -64,7 +64,8 @@ export type ToastOptions = {
   /** The machine code of a failure (`ApiProblem.code`), shown small so support can find it. */
   code?: string;
   action?: ToastAction;
-  /** Milliseconds before it leaves. Default 5000; errors and `loading` stay until replaced or closed. */
+  /** Milliseconds before it leaves. Default 5000; an error has 15 seconds from the moment somebody is
+   *  at the screen, and `loading` stays until replaced or closed. */
   duration?: number;
 };
 
@@ -89,13 +90,15 @@ type Store = ToastApi & {
 };
 
 const DEFAULT_DURATION = 5000;
+const ERROR_DURATION = 15_000;
 const MAX_VISIBLE = 3;
 const QUEUE_LIMIT = 12;
 const EMPTY: ToastRecord[] = [];
 
 function durationFor(kind: ToastKind, requested: number | undefined): number {
   if (requested !== undefined) return requested;
-  return kind === "error" || kind === "loading" ? Infinity : DEFAULT_DURATION;
+  if (kind === "loading") return Infinity;
+  return kind === "error" ? ERROR_DURATION : DEFAULT_DURATION;
 }
 
 function createStore(): Store {
@@ -276,6 +279,37 @@ function ToastViewport({
     return () => watch.disconnect();
   }, [newestId]);
 
+  // A menu or a bubble open in that corner is what the person is using, so the stack stands at the
+  // left until it closes. Asked of the corner itself and not of where the stack is now, or it would
+  // go back and forth.
+  const up = newestId !== undefined;
+  const [aside, setAside] = useState(false);
+  useEffect(() => {
+    if (!up || typeof MutationObserver === "undefined") {
+      setAside(false);
+      return undefined;
+    }
+    const look = () =>
+      requestAnimationFrame(() => {
+        const stack = region.current?.getBoundingClientRect();
+        if (!stack) return;
+        const top = window.innerHeight - stack.height - 24;
+        const left = window.innerWidth - stack.width - 24;
+        setAside(
+          Array.from(document.querySelectorAll('[role="menu"], [data-radix-popper-content-wrapper] > [role="dialog"]')).some(
+            (panel) => {
+              const at = panel.getBoundingClientRect();
+              return at.bottom > top && at.right > left;
+            },
+          ),
+        );
+      });
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(document.body, { childList: true });
+    return () => watch.disconnect();
+  }, [up]);
+
   // Two live regions, filled with the newest toast's words: errors interrupt (assertive),
   // everything else waits its turn (polite). The cards themselves are not live regions,
   // because a region that re-renders on every timer tick re-announces.
@@ -289,6 +323,7 @@ function ToastViewport({
     <section
       ref={region}
       aria-label={label}
+      data-aside={aside || undefined}
       onPointerOver={() => setHovered(true)}
       onPointerOut={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(false);
@@ -301,7 +336,7 @@ function ToastViewport({
       // bottom-right corner, newest nearest the edge. `pointer-events-none` lets clicks fall
       // through the gaps; each card takes its own pointer events back. An open drawer has its actions
       // in that corner and Pip its ask box, so beside those the stack stands clear of them.
-      className="pointer-events-none fixed inset-x-3 top-[calc(var(--bar-end,env(safe-area-inset-top,0px))+0.75rem)] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse sm:in-[:root:has([data-drawer])]:right-auto! sm:in-[:root:has([data-drawer])]:left-4 lg:in-[:root:has([data-copilot-side])]:right-[27rem]"
+      className="pointer-events-none fixed inset-x-3 top-[calc(var(--bar-end,env(safe-area-inset-top,0px))+0.75rem)] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse sm:in-[:root:has([data-drawer])]:right-auto! sm:in-[:root:has([data-drawer])]:left-4 sm:data-aside:right-auto! sm:data-aside:left-4 lg:in-[:root:has([data-copilot-side])]:right-[27rem]"
     >
       <span role="status" aria-live="polite" className="sr-only">
         {polite}
@@ -330,6 +365,8 @@ function saysMore({ title, description }: ToastRecord): string | undefined {
   return description && !sameSentence(title, description) ? description : undefined;
 }
 
+const PRESENCE = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+
 function ToastCard({
   toast,
   paused,
@@ -346,6 +383,16 @@ function ToastCard({
   const reduced = useReducedMotion() === true;
   const remaining = useRef(toast.duration);
   const startedAt = useRef(0);
+  // A failure waits for somebody to be there: its time runs from the first move of the pointer, key
+  // or finger after it came, so one that happened to an empty chair is still up on the way back.
+  const [attended, setAttended] = useState(false);
+  useEffect(() => {
+    if (toast.kind !== "error" || attended) return undefined;
+    const here = () => setAttended(true);
+    PRESENCE.forEach((name) => window.addEventListener(name, here, { passive: true }));
+    return () => PRESENCE.forEach((name) => window.removeEventListener(name, here));
+  }, [toast.kind, attended]);
+  const waiting = paused || (toast.kind === "error" && !attended);
 
   // A new version restarts the countdown: the toast now says something new.
   useEffect(() => {
@@ -355,14 +402,14 @@ function ToastCard({
   // Count down only while nothing pauses the stack; bank what ran so a resumed toast
   // finishes its own budget instead of starting over.
   useEffect(() => {
-    if (paused || !Number.isFinite(remaining.current)) return undefined;
+    if (waiting || !Number.isFinite(remaining.current)) return undefined;
     startedAt.current = Date.now();
     const handle = window.setTimeout(onDismiss, Math.max(0, remaining.current));
     return () => {
       window.clearTimeout(handle);
       remaining.current -= Date.now() - startedAt.current;
     };
-  }, [paused, toast.version, onDismiss]);
+  }, [waiting, toast.version, onDismiss]);
 
   const onDragEnd = useCallback(
     (_: unknown, info: PanInfo) => {

@@ -32,10 +32,7 @@ export function GiveCallersTimeCard({ holder, canWrite, refusal }: ImproveCardPr
   const { session } = useClientRealm();
   const read = useHolderGiveTime(session, holder);
   const save = useSetHolderGiveTime(session, holder);
-  useActionFeedback(save, {
-    errorDisplay: "inline",
-    successToast: (_, on) => (on ? "Quiet callers get time" : "Quiet callers are not given extra time"),
-  });
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const data = read.data;
   return (
     <ImproveCard
@@ -62,7 +59,8 @@ export function GiveCallersTimeCard({ holder, canWrite, refusal }: ImproveCardPr
             label="Give quiet callers time"
             hint={stateWords(data)}
             checked={data.on}
-            disabled={!canWrite || save.isPending}
+            disabled={!canWrite}
+            status={feedback.status}
             onChange={(on) => save.mutate(on)}
           />
           {!canWrite && refusal && <p className="mt-2 text-meta text-ink-muted">{refusal}</p>}

@@ -209,12 +209,12 @@ export function SourcesList({
       flash: (row) => String(row.active),
       cell: (row) => (
         <ToggleSwitch
-          label={
+          label={(on) => (
             <span className="whitespace-nowrap text-meta text-ink-muted">
-              {row.active ? "On" : "Off"}
+              {on ? "On" : "Off"}
               <span className="sr-only"> — {rowName(row)}</span>
             </span>
-          }
+          )}
           checked={row.active}
           disabled={!canWrite}
           status={switching === row.id ? "pending" : "idle"}

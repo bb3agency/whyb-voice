@@ -229,7 +229,7 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
       {/* The platform band is the same on every Clear row, so it is in the detail, not here. */}
       <p className="hidden text-body text-ink md:block">{tier}</p>
       <p className="hidden text-body tabular-nums text-ink-muted md:block">{usedBy(voice.used_by)}</p>
-      <div className="relative flex justify-end">
+      <div className="flex justify-end">
         <ToggleSwitch
           label={
             <span className="sr-only">
@@ -238,12 +238,10 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
             </span>
           }
           checked={voice.state === "enabled"}
-          disabled={setStateFeedback.status === "pending" || blocked !== null}
+          disabled={blocked !== null}
+          status={setStateFeedback.status}
           onChange={(on) => setStateFeedback.run({ voice_id: voice.voice_id, state: on ? "enabled" : "disabled" })}
         />
-        <span role="status" className="absolute right-0 top-full whitespace-nowrap text-meta text-ink-muted empty:hidden touch:-mt-2.5">
-          {setStateFeedback.status === "pending" ? "Saving" : setStateFeedback.status === "success" ? "Saved" : null}
-        </span>
       </div>
       {refused && (
         <div ref={said} className="col-span-full scroll-mb-4 pt-1">

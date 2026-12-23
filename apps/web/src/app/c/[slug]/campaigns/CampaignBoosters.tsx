@@ -517,7 +517,6 @@ function MadeFollowUp({
   const on = made.status === "live";
   const approved = made.message_status === "approved";
   const reviewing = made.message_status === "pending";
-  const pending = flipFeedback.status === "pending";
   const messageId = `wa-message-${campaignId}`;
   const outcomes = made.outcomes.map((o) => o.label).join(", ");
 
@@ -561,19 +560,16 @@ function MadeFollowUp({
 
       <ToggleSwitch
         label="Send after calls"
-        hint={
-          pending
-            ? on
-              ? "Turning off…"
-              : "Turning on…"
-            : approved
-              ? on
-                ? "This message goes out after this campaign's calls."
-                : "Off: nothing is sent."
-              : "Can be turned on once WhatsApp approves the message."
+        hint={(shown) =>
+          approved
+            ? shown
+              ? "This message goes out after this campaign's calls."
+              : "Off: nothing is sent."
+            : "Can be turned on once WhatsApp approves the message."
         }
         checked={on}
-        disabled={!canWrite || pending || (!on && !approved)}
+        disabled={!canWrite || (!on && !approved)}
+        status={flipFeedback.status}
         describedBy={made.message ? messageId : undefined}
         onChange={(next) => {
           flip.reset();

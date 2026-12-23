@@ -108,6 +108,7 @@ export function NotificationCenter({
     <Popover
       label={heading}
       onOpenChange={onOpenChange}
+      toRead
       align="end"
       className="w-[min(24rem,calc(100vw-1rem))]"
       trigger={

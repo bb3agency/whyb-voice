@@ -354,7 +354,7 @@ describe("toast stack", () => {
     return null;
   }
 
-  it("updates a toast in place, and errors stay until dismissed", async () => {
+  it("updates a toast in place, and an error waits for somebody to be there", async () => {
     // Fake timers throughout, exits included. Switching to real timers part-way strands
     // motion's frame loop on a frame scheduled under the fake clock, and its exit settles
     // through promises between frames, so only the async advance lets a card leave.
@@ -378,6 +378,12 @@ describe("toast stack", () => {
       await act(() => vi.advanceTimersByTimeAsync(1_000));
       expect(screen.queryByRole("group", { name: "Done: Saved" })).toBeNull();
       expect(screen.getByRole("group", { name: "Error: The call did not connect" })).toBeTruthy();
+      fireEvent.pointerMove(window);
+      act(() => vi.advanceTimersByTime(14_000));
+      expect(screen.getByRole("group", { name: "Error: The call did not connect" })).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(2_500));
+      expect(screen.queryByRole("group", { name: /Error/ })).toBeNull();
+      act(() => api.toast({ kind: "error", title: "It failed again" }));
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
       await act(() => vi.advanceTimersByTimeAsync(1_000));
       expect(screen.queryByRole("group", { name: /Error/ })).toBeNull();

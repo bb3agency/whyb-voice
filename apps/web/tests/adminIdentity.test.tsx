@@ -343,7 +343,6 @@ describe("the admin nav, once the console knows who it is", () => {
 
     // The console's own word for the tier, as on Admin accounts, never the code's.
     expect(await screen.findByText("Super admin")).toBeTruthy();
-    expect(screen.getByText("asha@example.com")).toBeTruthy();
     expect(container.querySelector("[data-realm-marker='admin']")?.textContent).toBe("Super adminasha@example.com");
   });
 

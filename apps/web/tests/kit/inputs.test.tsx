@@ -155,6 +155,8 @@ describe("dates are India calendar days", () => {
     render(<DatePicker label="Campaign starts" value="2026-11-20" onChange={() => {}} />);
     const trigger = screen.getByRole("button", { name: "Campaign starts" });
     expect(trigger.textContent).toContain("20 Nov 2026");
+    // Its name is the label alone, so the day is read as its description.
+    expect(document.getElementById(trigger.getAttribute("aria-describedby")!)?.textContent).toBe("20 Nov 2026");
   });
 });
 
@@ -354,7 +356,7 @@ describe("chips, tags, radios and the period", () => {
       />,
     );
     const trigger = screen.getByRole("button", { name: "Outcomes" });
-    expect(trigger.textContent).toContain("Any outcome");
+    expect(document.getElementById(trigger.getAttribute("aria-describedby")!)?.textContent).toBe("Any outcome");
     fireEvent.click(trigger);
     fireEvent.click(await screen.findByRole("button", { name: "Choose all" }));
     expect(onChange).toHaveBeenCalledWith(["a", "b"]);

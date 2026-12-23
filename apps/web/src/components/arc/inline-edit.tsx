@@ -164,6 +164,8 @@ export function InlineEdit({
         className="inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-ink-faint opacity-60 group-hover:opacity-100"
       />
     );
+    const shown = value || placeholder || "";
+    const last = shown.split(" ").at(-1) ?? "";
     return (
       // The hover pad's optical offset sits on the wrapper, not as `-mx-1` on the button:
       // a negative margin on a shrinkable child inside a content-sized flex box shaves
@@ -183,10 +185,19 @@ export function InlineEdit({
           )}
         >
           <span className={wrap ? "min-w-0 [overflow-wrap:anywhere]" : "min-w-0 truncate"}>
-            {value || placeholder}
             {/* In the text's own line, held to its last word: a wrapped name fills its box, so a
-                pencil beside the box stands far from the words. */}
-            {wrap && !disabled ? <>&nbsp;{mark}</> : null}
+                pencil beside the box stands far from the words. A last word too long for a line may
+                still break, and then the mark may too. */}
+            {wrap && !disabled ? (
+              <>
+                {shown.slice(0, shown.length - last.length)}
+                <span className={last.length <= 18 ? "whitespace-nowrap" : undefined}>
+                  {last}&nbsp;{mark}
+                </span>
+              </>
+            ) : (
+              shown
+            )}
           </span>
           {wrap || disabled ? null : mark}
         </button>
@@ -202,7 +213,7 @@ export function InlineEdit({
       <form
         noValidate
         // The box's own edge and padding hang over the line, so opening it does not move the page.
-        className="-my-[3px] flex items-center gap-1 touch:my-0"
+        className="-my-[3px] flex items-center gap-1 max-sm:flex-wrap touch:my-0"
         onSubmit={(event) => {
           event.preventDefault();
           commit();
@@ -236,7 +247,7 @@ export function InlineEdit({
             if (!busy) commit();
           }}
           className={clsx(
-            "touch:min-h-11 min-w-0 flex-1 rounded-md border bg-surface px-1.5 py-0.5 text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25",
+            "touch:min-h-11 min-w-0 flex-1 max-sm:basis-full rounded-md border bg-surface px-1.5 py-0.5 text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25",
             problem ? "border-danger" : "border-line",
             textClassName,
           )}

@@ -74,3 +74,13 @@ export const FIELD_FLUSH = FIELD.replace(/^\S*mt-1 /, "");
  *  darkens under the mouse as an outline button's does, on a paler ground: 5% grey is the look of a
  *  box that is switched off. */
 export const FIELD_PRESS = `${FIELD_FLUSH} flex items-center gap-2 text-left [&:not(:disabled)]:hover:border-(--button-line-hover) [&:not(:disabled)]:hover:bg-ink/[0.03]`;
+
+/** What a pressed box shows, for a screen reader: its name is its label alone, so the date or the
+ *  choice in it is read as its description, before the hint. Give the shown words the `valueId`. */
+export function pressedBox(control: FieldControlProps): { box: FieldControlProps; valueId: string } {
+  const valueId = `${control.id}-value`;
+  return {
+    valueId,
+    box: { ...control, "aria-describedby": [valueId, control["aria-describedby"]].filter(Boolean).join(" ") },
+  };
+}

@@ -13,7 +13,7 @@
  * every chip of an active filter can be removed on its own.
  */
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import clsx from "clsx";
 
@@ -208,14 +208,23 @@ export function SelectionBar({
 }: SelectionBarProps) {
   const bar = useRef<HTMLDivElement>(null);
   const shown = count > 0;
-  // A row reached with Tab scrolls to clear of the bar, not to underneath it.
-  useLayoutEffect(() => {
+  // A row reached with Tab is brought clear of the bar. By hand and not with `scroll-padding` on the
+  // page: a table scrolls sideways in an area of its own, and a browser that finds the focus in view
+  // there does not ask how much of the page behind it the bar covers.
+  useEffect(() => {
     const page = shown ? bar.current?.closest("main") : null;
-    if (!page || !bar.current) return undefined;
-    page.style.scrollPaddingBottom = `${bar.current.offsetHeight + 8}px`;
-    return () => {
-      page.style.scrollPaddingBottom = "";
-    };
+    if (!page) return undefined;
+    const clear = ({ target }: FocusEvent) =>
+      requestAnimationFrame(() => {
+        if (!bar.current || !(target instanceof HTMLElement) || bar.current.contains(target)) return;
+        // A press lands where the pointer is; moving the page under it would miss.
+        if (!target.matches(":focus-visible")) return;
+        const at = (target.closest("tr, li") ?? target).getBoundingClientRect();
+        const over = bar.current.getBoundingClientRect();
+        if (at.top < over.bottom && at.bottom > over.top) page.scrollTop += at.bottom - over.top + 8;
+      });
+    page.addEventListener("focusin", clear);
+    return () => page.removeEventListener("focusin", clear);
   }, [shown]);
   if (!shown) return null;
   const words = `${formatCount(count)} ${count === 1 ? noun : (nounPlural ?? `${noun}s`)} selected`;

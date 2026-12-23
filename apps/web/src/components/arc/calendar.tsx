@@ -24,7 +24,7 @@ import clsx from "clsx";
 
 import { ScrollRegion } from "@/components/ui";
 
-import { Field, FIELD_PRESS } from "./field";
+import { Field, FIELD_PRESS, pressedBox } from "./field";
 import { Popover } from "./popover";
 import {
   addDays,
@@ -281,9 +281,9 @@ export function DatePicker({
             anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(20rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...control} disabled={disabled} className={clsx(FIELD_PRESS, clearable && value && "pr-9 touch:pr-12")}>
+              <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, clearable && value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
-                <span className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
+                <span id={pressedBox(control).valueId} className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
                   {value ? formatDateShort(value) : placeholder}
                 </span>
               </button>
@@ -406,9 +406,9 @@ export function DateRangePicker({
             anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...control} disabled={disabled} className={clsx(FIELD_PRESS, value && "pr-9 touch:pr-12")}>
+              <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
-                <span className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
+                <span id={pressedBox(control).valueId} className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
                   {value ? formatDateRange(value.start, value.end) : placeholder}
                 </span>
               </button>

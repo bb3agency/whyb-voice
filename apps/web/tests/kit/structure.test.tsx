@@ -369,17 +369,32 @@ describe("FilterToolbar and SelectionBar", () => {
   });
 
   it("keeps a row reached with Tab clear of the bar while rows are chosen", () => {
+    const at = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
     const bar = (count: number) => (
       <main>
+        <ul>
+          <li>
+            <button type="button">Anjali</button>
+          </li>
+        </ul>
         <SelectionBar count={count} noun="lead" onClear={() => undefined}>
           <button type="button">Move</button>
         </SelectionBar>
       </main>
     );
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => (run(0), 0));
     const { rerender } = render(bar(2));
-    expect(screen.getByRole("main").style.scrollPaddingBottom).not.toBe("");
+    const name = screen.getByRole("button", { name: "Anjali" });
+    vi.spyOn(screen.getByRole("listitem"), "getBoundingClientRect").mockReturnValue(at(600, 640));
+    vi.spyOn(screen.getByRole("region"), "getBoundingClientRect").mockReturnValue(at(610, 660));
+    vi.spyOn(name, "matches").mockReturnValue(true);
+    act(() => name.focus());
+    expect(screen.getByRole("main").scrollTop).toBe(38);
+    act(() => name.blur());
     rerender(bar(0));
-    expect(screen.getByRole("main").style.scrollPaddingBottom).toBe("");
+    act(() => name.focus());
+    expect(screen.getByRole("main").scrollTop).toBe(38);
+    frame.mockRestore();
   });
 
   it("counts the rows, removes one filter, and offers clear-all only for two or more", () => {

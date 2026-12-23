@@ -41,10 +41,7 @@ export function BestHoursCard({
     successToast: (_, vars) => (vars === "apply" ? "Calling hours narrowed" : "Calling hours put back"),
   });
   const auto = useBestHoursAuto(session, campaignId);
-  useActionFeedback(auto, {
-    errorDisplay: "inline",
-    successToast: (_, on) => (on ? "Pip narrows the hours once it is clear" : "Pip leaves your hours alone"),
-  });
+  const autoFeedback = useActionFeedback(auto, { errorDisplay: "inline" });
   const best = data.best;
   const applied = data.applied;
   const busy = move.isPending || auto.isPending;
@@ -111,7 +108,9 @@ export function BestHoursCard({
         label="Let Pip do this once it is clear"
         hint="Off until you turn it on. You can undo what Pip changes."
         checked={data.auto}
-        disabled={!canWrite || busy}
+        disabled={!canWrite}
+        held={move.isPending}
+        status={autoFeedback.status}
         onChange={(on) => auto.mutate(on)}
       />
       <MoveError error={auto.error} fallback="That did not save" />

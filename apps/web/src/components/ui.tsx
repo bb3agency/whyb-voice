@@ -13,7 +13,7 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { stageLabel } from "@/lib/goalStage";
@@ -194,13 +194,21 @@ export function ToggleSwitch({
   className,
   describedBy,
   status = "idle",
+  held = false,
 }: {
-  label: ReactNode;
-  hint?: ReactNode;
+  /** A function where the words name the position: it is given the one the switch stands in. */
+  label: ReactNode | ((on: boolean) => ReactNode);
+  hint?: ReactNode | ((on: boolean) => ReactNode);
   checked: boolean;
   disabled?: boolean;
-  /** How its save is going (`useActionFeedback(...).status`): it says so beside the label. */
+  /**
+   * How its save is going (`useActionFeedback(...).status`). The switch moves as it is pressed and
+   * back if the save is refused; its knob turns, then shows a tick, and the word stands beside the
+   * label where there is room for it.
+   */
   status?: "idle" | "pending" | "success" | "error" | "refused";
+  /** Takes no press for a moment, while something beside it saves. Not greyed: it is not switched off. */
+  held?: boolean;
   onChange: (next: boolean) => void;
   /** Anything shown under the control — a quoted sentence, a warning about OFF. */
   children?: ReactNode;
@@ -209,12 +217,36 @@ export function ToggleSwitch({
   describedBy?: string;
 }) {
   const [focused, setFocused] = useState(false);
-  const off = disabled || status === "pending";
+  const off = disabled || held || status === "pending";
+  // The position asked for, drawn until the save is answered. Kept after a refusal, so that a second
+  // try moves the switch again, and forgotten once the save is over.
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const saving = status === "pending" || status === "success";
+  const on = asked !== null && saving ? asked : checked;
+  const was = useRef(status);
+  useEffect(() => {
+    if (status === "idle" && was.current !== "idle") setAsked(null);
+    was.current = status;
+  }, [status]);
+  // The word takes no room of its own, so nothing moves for it; where it would run past the switch's
+  // own row the knob says it alone, and the word is left to a screen reader.
+  const row = useRef<HTMLLabelElement>(null);
+  const word = useRef<HTMLSpanElement>(null);
+  const [cramped, setCramped] = useState(false);
+  useLayoutEffect(() => {
+    if (!saving) {
+      setCramped(false);
+      return;
+    }
+    if (!row.current || !word.current) return;
+    setCramped(word.current.getBoundingClientRect().right > row.current.getBoundingClientRect().right + 1);
+  }, [saving]);
   return (
     <div className={className}>
       <label
+        ref={row}
         className={clsx(
-          "flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child]:gap-0",
+          "relative flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:gap-0",
           // What explains the switch stands at its name, over the foot of the touch target.
           children && "touch:-mb-2.5",
         )}
@@ -224,7 +256,8 @@ export function ToggleSwitch({
           role="switch"
           className="peer sr-only"
           aria-describedby={describedBy}
-          checked={checked}
+          checked={on}
+          aria-busy={status === "pending" || undefined}
           // Turning `disabled` while it holds focus would drop a keyboard user at the top of
           // the page, so it is greyed for assistive technology only until focus moves on.
           disabled={off && !focused}
@@ -236,28 +269,38 @@ export function ToggleSwitch({
           // writes is a refusal on screen and a request on the wire.
           onChange={(event) => {
             if (off) return;
+            setAsked(event.target.checked);
             onChange(event.target.checked);
           }}
         />
-        <span aria-hidden data-switch className={SWITCH_TRACK} />
+        <span aria-hidden data-switch className={clsx(SWITCH_TRACK, disabled && "opacity-50")}>
+          {saving ? (
+            <span
+              className={clsx(
+                "absolute left-0.5 top-0.5 z-raised grid h-3.5 w-3.5 place-items-center text-surface transition-transform [:root:has([data-look=whyb])_&]:text-ink",
+                on && "translate-x-4 text-ink",
+              )}
+            >
+              {status === "pending" ? (
+                <LoaderCircle className="h-3 w-3 motion-safe:animate-spin" />
+              ) : (
+                <Check strokeWidth={3} className="h-2.5 w-2.5" />
+              )}
+            </span>
+          ) : null}
+        </span>
         <span data-words className="min-w-0">
           <span className="block text-sm font-emphasis text-ink">
-            {label}
-            <span role="status" className="ml-2 inline-flex items-center gap-1 align-middle text-meta font-normal text-ink-muted empty:hidden">
-              {status === "pending" ? (
-                <>
-                  <LoaderCircle aria-hidden className="h-3.5 w-3.5 motion-safe:animate-spin" />
-                  Saving
-                </>
-              ) : status === "success" ? (
-                <>
-                  <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
-                  Saved
-                </>
-              ) : null}
+            {typeof label === "function" ? label(on) : label}
+            <span
+              ref={word}
+              role="status"
+              className={cramped ? "sr-only" : "absolute ml-2 whitespace-nowrap text-meta leading-[inherit]! font-normal text-ink-muted"}
+            >
+              {status === "pending" ? "Saving" : status === "success" ? "Saved" : null}
             </span>
           </span>
-          {hint && <span className="block text-xs text-ink-muted">{hint}</span>}
+          {hint && <span className="block text-meta text-ink-muted">{typeof hint === "function" ? hint(on) : hint}</span>}
         </span>
       </label>
       {children}
@@ -271,7 +314,7 @@ export function ToggleSwitch({
  * bare switch (no label block) still gets the same pixels rather than a fourth copy.
  */
 const SWITCH_TRACK =
-  "relative h-5 w-9 shrink-0 rounded-full border border-line bg-surface transition-colors peer-checked:border-brand peer-checked:bg-brand peer-disabled:opacity-50 peer-aria-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-ink-faint after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-white";
+  "relative h-5 w-9 shrink-0 rounded-full border border-line bg-surface transition-colors peer-checked:border-brand peer-checked:bg-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-ink-faint after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-white";
 
 /**
  * `defaultOpen` as an opener, never a closer. Handed to `<details open>` directly it was

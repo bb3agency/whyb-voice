@@ -736,12 +736,12 @@ export function OpeningWaitsRow({
           canChange ? (
             <span title={typeof waitingFor === "string" ? waitingFor : undefined}>
               <ToggleSwitch
-                label={
+                label={(shown) => (
                   <>
-                    <span aria-hidden>{on ? "On" : "Off"}</span>
+                    <span aria-hidden>{shown ? "On" : "Off"}</span>
                     <span className="sr-only">Wait for them to say hello</span>
                   </>
-                }
+                )}
                 checked={on}
                 status={status}
                 disabled={waitingFor != null}

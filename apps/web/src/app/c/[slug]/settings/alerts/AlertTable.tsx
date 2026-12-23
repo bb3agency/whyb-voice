@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
 import { SaveBar } from "@/components/console/saveBar";
 import { Section } from "@/components/console/section";
@@ -42,6 +42,9 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 export function AlertTable() {
   const session = useClientSession();
   const prefs = useAlertPreferences(session);
+  // Held here, over the form: a save starts the form afresh, and its bar is where "Saved" is said.
+  const save = useSaveAlertPreferences(session);
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   return (
     <Section
       panel
@@ -61,16 +64,23 @@ export function AlertTable() {
           <Skeleton rows={14} label="Loading your alerts" />
         </div>
       ) : (
-        <AlertForm key={JSON.stringify(prefs.data)} prefs={prefs.data} />
+        <AlertForm key={JSON.stringify(prefs.data)} prefs={prefs.data} save={save} feedback={feedback} />
       )}
     </Section>
   );
 }
 
-function AlertForm({ prefs }: { prefs: AlertPreferences }) {
-  const session = useClientSession();
-  const save = useSaveAlertPreferences(session);
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Alerts saved" });
+type SaveAlerts = ReturnType<typeof useSaveAlertPreferences>;
+
+function AlertForm({
+  prefs,
+  save,
+  feedback,
+}: {
+  prefs: AlertPreferences;
+  save: SaveAlerts;
+  feedback: { status: FeedbackStatus; run: SaveAlerts["mutate"] };
+}) {
   const words = leadWords(useAccountCapabilities());
   const [off, setOff] = useState<Set<string>>(() => new Set(offCells(prefs)));
   const [quiet, setQuiet] = useState(prefs.quiet_enabled);
@@ -200,7 +210,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
         </label>
       </div>
 
-      {changed ? <SaveBar label="Save alerts" status={feedback.status} error={save.error} onCancel={undo} /> : null}
+      {changed || feedback.status === "success" ? <SaveBar label="Save alerts" status={feedback.status} error={save.error} onCancel={undo} /> : null}
     </form>
   );
 }

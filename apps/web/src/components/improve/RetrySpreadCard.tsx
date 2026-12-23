@@ -34,10 +34,7 @@ export function RetrySpreadCard({
 }) {
   const { session } = useClientRealm();
   const spread = useRetrySpread(session, campaignId);
-  useActionFeedback(spread, {
-    errorDisplay: "inline",
-    successToast: (_, on) => (on ? "Retries now ring at other times of day" : "Retries ring after the gap"),
-  });
+  const feedback = useActionFeedback(spread, { errorDisplay: "inline" });
   const retries = data.max_attempts - 1;
   return (
     <ImproveCard
@@ -56,13 +53,14 @@ export function RetrySpreadCard({
       )}
       <ToggleSwitch
         label="Ring each retry at another time of day"
-        hint={
-          data.spread
+        hint={(on) =>
+          on
             ? "On. Someone busy at 10am is tried after noon, or the next morning."
             : "Off. Each retry rings once the gap has passed."
         }
         checked={data.spread}
-        disabled={!canWrite || spread.isPending || retries < 1}
+        disabled={!canWrite || retries < 1}
+        status={feedback.status}
         onChange={(on) => spread.mutate(on)}
       />
       <MoveError error={spread.error} fallback="That did not save" />

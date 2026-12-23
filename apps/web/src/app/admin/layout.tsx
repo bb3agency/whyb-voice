@@ -375,6 +375,7 @@ function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onTog
   const me = useAdminMe().data;
   const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Admin console";
   const reach = me?.email ?? "All clients";
+  const at = reach.lastIndexOf("@");
 
   return (
     <div className={SIDEBAR_FOOTER_CLASS}>
@@ -399,12 +400,10 @@ function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onTog
             a `<p>` inside one is invalid markup the parser silently unnests. */}
         <SidebarLabel isCollapsed={isCollapsed}>
           <span className="block truncate text-body font-semibold">{tier}</span>
-          {/* Whole in the drawer, where no pointer can ask for the rest. */}
-          <span
-            data-user-text
-            className="block text-meta text-ink-muted max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] lg:truncate"
-          >
-            {reach}
+          {/* An address too long for the line goes on after its @, never inside a word. */}
+          <span data-user-text className="flex flex-wrap text-meta text-ink-muted">
+            <span className="min-w-0 truncate">{at > 0 ? reach.slice(0, at) : reach}</span>
+            {at > 0 ? <span className="min-w-0 truncate">{reach.slice(at)}</span> : null}
           </span>
         </SidebarLabel>
       </div>

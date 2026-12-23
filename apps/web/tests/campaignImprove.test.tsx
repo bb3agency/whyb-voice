@@ -158,12 +158,12 @@ describe("the best time to call card", () => {
     });
   });
 
-  it("says what the switch saved, as the switches beside it do (34-36)", async () => {
+  it("says beside the switch that it saved (34-36)", async () => {
     await renderClientPage(<ToastProvider>{card(bestHours(MEASURED))}</ToastProvider>, {
       [`PUT ${BASE}/best-hours/auto`]: insights(),
     });
     fireEvent.click(screen.getByRole("switch", { name: /Let Pip do this/ }));
-    expect(await screen.findByText("Pip narrows the hours once it is clear")).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
   });
 });
 

@@ -117,10 +117,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
   const read = useLineCallBack(session, lineId);
   const save = useSetLineCallBack(session, lineId);
   const write = useWriteAccess(session, "leads:dispatch", "change call-backs");
-  useActionFeedback(save, {
-    errorDisplay: "inline",
-    successToast: (data) => (data.state === "on" ? "Missed callers get a call back" : "Missed callers are not rung back"),
-  });
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   if (read.isLoading) return <Skeleton rows={1} label="Reading whether missed callers are called back" />;
   if (!read.data) return <ProblemNotice what="The call-back setting did not load." error={read.error} onRetry={() => read.refetch()} />;
   const data = read.data;
@@ -131,7 +128,8 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
         label="Call back missed callers"
         hint={switchWords(data)}
         checked={data.state === "on" || data.state === "covered"}
-        disabled={!write.allowed || fixed || save.isPending}
+        disabled={!write.allowed || fixed}
+        status={feedback.status}
         onChange={(on) => save.mutate(on)}
       />
       <p className="text-meta text-ink-muted">It never calls a number on your Do not call list.</p>

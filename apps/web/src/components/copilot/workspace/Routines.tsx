@@ -150,7 +150,7 @@ export function Routines({ session }: { session: Session }) {
                 <ToggleSwitch
                   label={<span className="sr-only">Run {routine.name} on its schedule</span>}
                   checked={routine.enabled}
-                  disabled={update.isPending && update.variables.id !== routine.id}
+                  held={update.isPending}
                   status={update.variables?.id === routine.id ? switching.status : "idle"}
                   // Its "Saving" stands under the switch: beside it, it would push the words over.
                   className="relative [&_[role=status]]:absolute [&_[role=status]]:right-0 [&_[role=status]]:top-full"

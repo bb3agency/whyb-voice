@@ -97,7 +97,7 @@ export function Menu({
           loop
           className={clsx(
             FLOATING_PANEL,
-            "max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-48 max-w-[calc(100vw-1rem)] overflow-y-auto p-1",
+            "max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-(--radix-dropdown-menu-trigger-width) *:min-w-46 max-w-[calc(100vw-1rem)] overflow-y-auto p-1",
           )}
         >
           {items.map((item) => (

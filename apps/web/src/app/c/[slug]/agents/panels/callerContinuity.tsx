@@ -147,7 +147,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
           label="Remember callers and book their call-backs"
           checked={agent.caller_memory_enabled}
           // The two confirm buttons below carry their own press.
-          disabled={setCallerMemory.isPending && (confirming || reaccepting)}
+          held={setCallerMemory.isPending}
           status={confirming || reaccepting ? "idle" : memoryFeedback.status}
           onChange={(next) => {
             setConfirming(false);
