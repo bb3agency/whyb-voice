@@ -14,6 +14,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useBackToGoLive } from "@/lib/useBackToGoLive";
 
+import { GO_LIVE } from "../_ui/copy";
 import { AcceptPanel } from "./AcceptPanel";
 import { AGREEMENTS_COPY as COPY } from "./copy";
 import { DocumentRows } from "./documents";
@@ -115,7 +116,11 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
         summary={readiness.verdict}
         // A jump on this page stays quiet: the filled button it leads to is the act.
         actions={
-          primary && (readiness.can_accept || !primary.internal) ? (
+          !outstanding && backToGoLive ? (
+            <Link href={backToGoLive.href} className={PRIMARY_BUTTON}>
+              {GO_LIVE.onward}
+            </Link>
+          ) : primary && (readiness.can_accept || !primary.internal) ? (
             <ActionLink
               action={primary}
               // Beside each other the agreements are already in view, so the jump goes.

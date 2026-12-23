@@ -243,6 +243,16 @@ describe("the refusals stated on the page", () => {
     expect(consequences).toBeGreaterThan(steps);
   });
 
+  it("asks for nothing while the check is with us, and leads an owner who is going live onward", async () => {
+    window.history.replaceState(null, "", "/c/acme/verify-business?from=go-live");
+    const { container } = await render(record());
+    const onward = await screen.findByRole("link", { name: "Continue going live" });
+    expect(onward.getAttribute("href")).toBe("/c/acme/go-live");
+    expect(container.textContent).toContain("We are checking your details.");
+    expect(container.textContent).not.toContain("Finish these steps");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("names the one next thing and jumps to it", async () => {
     await unverified();
     expect(screen.getByText("Next: add your business details.")).toBeTruthy();

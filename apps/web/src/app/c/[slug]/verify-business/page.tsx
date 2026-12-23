@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
+
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { useActAccess, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
@@ -22,6 +24,7 @@ import { useVerifyBusinessCopilot } from "./copilot";
 import { DltDetails } from "./DltRegistration";
 import { PhoneNumbersNext } from "./PhoneNumbersNext";
 import { DigiLockerReturn, VerificationSteps, inReview, stepStatuses, type Access, type StepStatus } from "./Steps";
+import { GO_LIVE } from "../_ui/copy";
 import { TRIAL_LOCK_COPY, TrialLockNotice } from "../TrialLockNotice";
 
 /**
@@ -102,6 +105,7 @@ export default function VerifyBusinessPage() {
 
   const statuses = record ? stepStatuses(record, pledge.data) : [];
   const next = statuses.find((step) => step.state === "todo");
+  const checking = next === undefined && statuses.some((step) => step.state === "waiting");
   // Calls are stopped until the numbers are confirmed: that is the first thing to do, so it
   // leads the main column instead of standing beside it.
   const numbersStopCalls =
@@ -125,7 +129,9 @@ export default function VerifyBusinessPage() {
           <>
             {statuses.length > 0 && statuses.every((step) => step.state === "done")
               ? "Your business is verified."
-              : "Finish these steps to make outgoing calls."}
+              : checking
+                ? "We are checking your details."
+                : "Finish these steps to make outgoing calls."}
           </>
         }
         // A jump on this page stays quiet: the filled button is the step's own.
@@ -134,6 +140,10 @@ export default function VerifyBusinessPage() {
             <a href={`#step-${next.id}`} className={SECONDARY_BUTTON}>
               Go to step {next.number}
             </a>
+          ) : backToGoLive ? (
+            <Link href={backToGoLive.href} className={numbersStopCalls ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
+              {GO_LIVE.onward}
+            </Link>
           ) : undefined
         }
       />

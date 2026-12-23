@@ -54,6 +54,7 @@ import {
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Who may change what, as the server will rule it. Uploads and the pledge are the
  *  business's own acts: a view-as operator is refused those even holding `org:manage`. */
@@ -407,6 +408,13 @@ function DetailsForm({
   // Marked once Save is pressed, then kept true to what is typed.
   const [pressed, setPressed] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  useUnsavedGuard(
+    name.trim() !== (record.legal_business_name ?? "") ||
+      entityType !== (record.entity_type ?? "") ||
+      gst !== (record.gst_registered ?? null) ||
+      (gst === true && gstin.trim().toUpperCase() !== (record.gstin ?? "")) ||
+      owner.trim() !== (record.signatory_name ?? ""),
+  );
   const gstinBad = gst === true && !GSTIN_PATTERN.test(gstin.trim().toUpperCase());
   const missing: DetailsProblems = {
     ...(name.trim().length < 2 ? { name: "Enter the legal name." } : {}),

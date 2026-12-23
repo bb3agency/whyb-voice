@@ -23,6 +23,7 @@ import {
   useDeclareCallingNumbers,
   type CallingNumberDeclaration,
 } from "@/lib/api/autodialerNotice";
+import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -163,12 +164,16 @@ function DeclarationBody({
  * cannot succeed. Incoming calls are never gated. */
 function NoNumberYet({ session }: { session: Session }) {
   const { href } = useClientRealm();
+  // The card under this one leads to the same page (`PhoneNumbersNext`), and says what comes first.
+  const led = useOwnNumbersStatus(session).data?.available === true;
   return (
     <div className="space-y-3">
       <p className="text-body text-ink">No calling number yet. Confirm it here once you have one.</p>
-      <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
-        Get a number
-      </Link>
+      {led ? null : (
+        <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
+          Get a number
+        </Link>
+      )}
     </div>
   );
 }
