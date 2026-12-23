@@ -39,7 +39,8 @@ import {
   type Fact,
   type PinnedNotYetOn,
 } from "@/lib/api/teach";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useHeldRows } from "@/lib/useHeldRows";
+import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AgentScripts } from "./AgentScripts";
 import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
@@ -86,6 +87,8 @@ export function WhatItKnows({
   const profile = useBusinessProfile(session);
   const [query, setQuery] = useState("");
   const clearQuery = () => setQuery("");
+  // The form to pin a fact, held here: a search that empties the group must not close it.
+  const [pinningNew, setPinningNew] = useState(false);
 
   const pinned = useMemo(() => knows.data?.facts.filter((f) => f.pinned) ?? [], [knows.data]);
   const other = useMemo(() => knows.data?.facts.filter((f) => !f.pinned) ?? [], [knows.data]);
@@ -100,6 +103,10 @@ export function WhatItKnows({
   // others are knowledge and count toward what the agents were given.
   const allNotes = notesRead.data?.notes ?? [];
   const notes = allNotes.filter((n) => n.state !== "removed");
+  const factId = (f: Fact) => f.id;
+  // Search or a later read may leave out a fact somebody is rewriting; its row stays.
+  const pinnedRows = useHeldRows(pinned.filter((f) => matches(query, f.text, f.question)), factId);
+  const otherRows = useHeldRows(other.filter((f) => matches(query, f.text, f.question)), factId);
 
   if (knows.isLoading) {
     return (
@@ -116,35 +123,24 @@ export function WhatItKnows({
       </div>
     );
   }
-  if (!knows.data) {
-    return (
-      <Panel>
-        <ProblemNotice
-          what="What your agents know did not load."
-          error={knows.error ?? new Error("No answer yet.")}
-          onRetry={() => void knows.refetch()}
-        />
-      </Panel>
-    );
-  }
-
   const filtered = query.trim() !== "";
-  const shownPinned = pinned.filter((f) => matches(query, f.text, f.question));
-  const shownOther = other.filter((f) => matches(query, f.text, f.question));
+  const shownPinned = pinnedRows.rows;
+  const shownOther = otherRows.rows;
   const uploadMatches = (u: KbUpload) => matches(query, u.name, u.filename, u.source_url);
   const shownFiles = files.filter(uploadMatches);
   const shownLinks = links.filter(uploadMatches);
   const shownAnyNote = allNotes.some((n) => matches(query, n.name));
   const tally = knowledgeTally({
     pinned: pinned.length,
-    facts: knows.data.facts_state === "live" ? other.length : 0,
+    facts: knows.data?.facts_state === "live" ? other.length : 0,
     profile: profile.data,
     files,
     links,
     notes: notes.filter((n) => n.state === "in_use").length,
   });
   // A count is said only once every read it adds up has answered.
-  const counted = Boolean(uploads.data) && Boolean(notesRead.data) && Boolean(profile.data);
+  const counted =
+    Boolean(knows.data) && Boolean(uploads.data) && Boolean(notesRead.data) && Boolean(profile.data);
   const anything =
     pinned.length + other.length + files.length + links.length + notes.length + tally.business > 0;
   // "Nothing yet" is said only when every read answered; a read still out is not empty.
@@ -196,13 +192,14 @@ export function WhatItKnows({
 
   return (
     <div className={STACK}>
-      {/* A re-read that failed after the page arrived: what is below was true when read. */}
+      {/* One read that failed takes only its own rows with it. After the page arrived, what is
+          below was true when read. */}
       {knows.error || (uploads.error && uploads.data) ? (
         <Panel className="space-y-3">
           {knows.error ? (
             <ProblemNotice
-              what="What your agents know did not load again."
-              note="The list below is from a moment ago."
+              what={knows.data ? "What your agents know did not load again." : "Pinned facts and facts did not load."}
+              note={knows.data ? "The list below is from a moment ago." : undefined}
               error={knows.error}
               onRetry={() => void knows.refetch()}
             />
@@ -251,7 +248,7 @@ export function WhatItKnows({
         <NoMatch message="Nothing matches your search." onClear={clearQuery} />
       ) : null}
 
-      {filtered && shownPinned.length === 0 ? null : (
+      {!knows.data || (filtered && shownPinned.length === 0 && !pinningNew) ? null : (
         <div id={ANCHORS.pinned} className="scroll-mt-24 empty:hidden">
           <PinnedFacts
             facts={shownPinned}
@@ -259,6 +256,9 @@ export function WhatItKnows({
             canWrite={canWrite}
             filtered={filtered}
             notYetOn={knows.data.pinned_not_yet_on}
+            onHold={pinnedRows.hold}
+            adding={pinningNew}
+            onAdding={setPinningNew}
           />
         </div>
       )}
@@ -273,16 +273,16 @@ export function WhatItKnows({
         <Group
           title="Facts and answers"
           count={other.length}
-          hidden={filtered && shownOther.length === 0}
+          hidden={!knows.data || (filtered && shownOther.length === 0)}
           info={<p>Your agents answer from these. What does not fit in memory, they look up.</p>}
-          status={<FactsStatus state={knows.data.facts_state} any={other.length > 0} />}
+          status={<FactsStatus state={knows.data?.facts_state ?? ""} any={other.length > 0} />}
         >
-          {other.length === 0 ? (
+          {shownOther.length === 0 ? (
             <p className="text-meta text-ink-muted">Facts you write show here.</p>
           ) : (
             <ul className="divide-y divide-line border-y border-line">
               {shownOther.map((fact) => (
-                <FactRow key={fact.id} fact={fact} canWrite={canWrite} />
+                <FactRow key={fact.id} fact={fact} canWrite={canWrite} onHold={otherRows.hold} />
               ))}
             </ul>
           )}
@@ -417,17 +417,23 @@ function PinnedFacts({
   canWrite,
   filtered,
   notYetOn,
+  onHold,
+  adding,
+  onAdding: setAdding,
 }: {
-  facts: Fact[];
+  facts: readonly Fact[];
   all: Fact[];
   canWrite: boolean;
   filtered: boolean;
   /** Agents whose live instructions do not carry these facts yet, with the server's reason. */
   notYetOn: PinnedNotYetOn[];
+  onHold: Hold;
+  /** The form to pin a new one is open. */
+  adding: boolean;
+  onAdding: (open: boolean) => void;
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
-  const [adding, setAdding] = useState(false);
   const reorder = useReorderPinned(session);
   const topics = factTopics(useBusinessCapabilities()).join(", ");
   // The refusal is drawn above the list; the new order is the success.
@@ -519,8 +525,9 @@ function PinnedFacts({
                   key={fact.id}
                   fact={fact}
                   canWrite={canWrite}
+                  onHold={onHold}
                   ordering={
-                    canWrite && !filtered && all.length > 1
+                    canWrite && !filtered && index >= 0 && all.length > 1
                       ? {
                           status: (by) => arrowStatus(fact.id, by),
                           up: index === 0 ? null : () => move(index, -1),
@@ -572,6 +579,7 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
         </label>
         <input
           id="pinned-question"
+          readOnly={add.isPending}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder={eg.factQuestion}
@@ -587,6 +595,7 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
           required
           id="pinned-answer"
           rows={2}
+          readOnly={add.isPending}
           value={answer}
           onChange={(event) => setAnswer(event.target.value)}
           placeholder={eg.factAnswer}
@@ -643,7 +652,20 @@ function Arrow({ id, by, ordering }: { id: string; by: -1 | 1; ordering: Orderin
   );
 }
 
-function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; ordering?: Ordering }) {
+/** Told while a row holds typed words, so its list keeps it (`useHeldRows`). */
+type Hold = (id: string, on: boolean) => void;
+
+function FactRow({
+  fact,
+  canWrite,
+  ordering,
+  onHold,
+}: {
+  fact: Fact;
+  canWrite: boolean;
+  ordering?: Ordering;
+  onHold: Hold;
+}) {
   const session = useClientSession();
   const edit = useEditFact(session);
   const remove = useRemoveFact(session);
@@ -666,7 +688,9 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
   const [text, setText] = useState(fact.text);
   const [question, setQuestion] = useState(fact.question ?? "");
   const valid = useFormValidation();
-  useUnsavedGuard(editing && (text !== fact.text || question !== (fact.question ?? "")));
+  const typed = editing && (text !== fact.text || question !== (fact.question ?? ""));
+  useUnsavedGuard(typed);
+  useDirtyReport(typed, (on) => onHold(fact.id, on));
   const row = useRowFocus(editing);
   const pinning = edit.isPending && !editing;
   // Each Edit starts from the fact as stored now, so text left by a Cancel, or a fact that
@@ -735,6 +759,7 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
               </label>
               <input
                 id={`fact-question-${fact.id}`}
+                readOnly={edit.isPending}
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
                 className={FIELD}
@@ -752,6 +777,8 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
               required
               id={`fact-text-${fact.id}`}
               rows={2}
+              // Words typed while it saves would go with the form when it closes.
+              readOnly={edit.isPending}
               value={text}
               onChange={(event) => setText(event.target.value)}
               className={FIELD}

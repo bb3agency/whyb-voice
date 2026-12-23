@@ -16,6 +16,7 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
 } from "@/components/ui";
 import { VoiceButton } from "@/components/voiceButton";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -29,7 +30,8 @@ import {
   type TeachQuestion,
 } from "@/lib/api/teachQuestions";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useHeldRows } from "@/lib/useHeldRows";
+import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions";
 import { useVoiceWords } from "./useVoiceWords";
@@ -66,6 +68,9 @@ export function QuestionsToAnswer({
   const title = "Questions to answer";
   const removed = useRemovedQuestions();
   const enter = useEnterClass(questions.data ? questions.data.items.map((q) => q.key) : null);
+  // Answered by somebody else meanwhile, a question leaves the list; not while an answer to it is
+  // being typed here.
+  const answering = useHeldRows(questions.data?.items, (q) => q.key);
 
   if (questions.isLoading) {
     return (
@@ -88,7 +93,7 @@ export function QuestionsToAnswer({
   }
 
   const { items, open_count } = questions.data;
-  const rows = removed.rowsOf(items);
+  const rows = removed.rowsOf(answering.rows, items);
   const focusMissing = focus !== null && !rows.some((row) => row.question.key === focus);
   return (
     <Section
@@ -99,7 +104,7 @@ export function QuestionsToAnswer({
       action={
         counted && open_count > 0 ? (
           <StatusPill tone="warn" className="tabular-nums">
-            {open_count} to answer
+            {formatCount(open_count)} to answer
           </StatusPill>
         ) : undefined
       }
@@ -134,6 +139,7 @@ export function QuestionsToAnswer({
                 rowHeading={headingLevel === 3 ? "h4" : "h3"}
                 returned={removed.returned === question.key}
                 onRemoved={(settled) => removed.onRemoved(question, at, settled)}
+                onTyped={(on) => answering.hold(question.key, on)}
               />
             ),
           )}
@@ -154,7 +160,7 @@ export function QuestionsToAnswer({
 
 function whyLine(question: TeachQuestion): string {
   if (question.why === "callers") {
-    return question.callers === 1 ? "1 caller asked" : `${question.callers} callers asked`;
+    return question.callers === 1 ? "1 caller asked" : `${formatCount(question.callers)} callers asked`;
   }
   if (question.why === "likely") return "Callers are likely to ask this";
   return question.why === "practice" ? "Practice callers ask this" : "Your setup leaves this open";
@@ -215,6 +221,7 @@ export function QuestionRow({
   rowHeading: RowHeading,
   returned = false,
   onRemoved,
+  onTyped,
 }: {
   question: TeachQuestion;
   canWrite: boolean;
@@ -225,6 +232,8 @@ export function QuestionRow({
   returned?: boolean;
   /** It was removed from the list, and this is what takes that back. */
   onRemoved: (settled: QuestionSettled) => void;
+  /** Told while its form holds words not sent, so the list keeps the row (`useHeldRows`). */
+  onTyped?: (on: boolean) => void;
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
@@ -303,6 +312,7 @@ export function QuestionRow({
             canWrite={canWrite}
             focusOnOpen
             onRemoved={onRemoved}
+            onTyped={onTyped}
             onClose={() => {
               setOpen(false);
               setCancelled(true);
@@ -319,12 +329,14 @@ function AnswerForm({
   canWrite,
   focusOnOpen,
   onRemoved,
+  onTyped,
   onClose,
 }: {
   question: TeachQuestion;
   canWrite: boolean;
   focusOnOpen: boolean;
   onRemoved: (settled: QuestionSettled) => void;
+  onTyped?: (on: boolean) => void;
   onClose: () => void;
 }) {
   const session = useClientSession();
@@ -367,7 +379,9 @@ function AnswerForm({
       boxRef.current?.focus();
     }, []),
   );
-  useUnsavedGuard(!answer.isSuccess && !dismiss.isSuccess && (text !== (question.draft ?? "") || reason.trim() !== ""));
+  const typed = !answer.isSuccess && !dismiss.isSuccess && (text !== (question.draft ?? "") || reason.trim() !== "");
+  useUnsavedGuard(typed);
+  useDirtyReport(typed, onTyped);
   const onKeep = () => {
     setDismissing(false);
     // After the answer is drawn again; a hidden box takes no focus.

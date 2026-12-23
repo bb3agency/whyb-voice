@@ -94,10 +94,12 @@ export function VoiceButton({
     };
   }, []);
 
+  const stopButton = useRef<HTMLButtonElement>(null);
   // The 30-second limit, outside the state updater: an updater must stay pure, and React
-  // may run one twice.
+  // may run one twice. It ends too when the box is folded away: a microphone is not left on
+  // with nothing on the screen to say so or to stop it.
   useEffect(() => {
-    if (recording && seconds >= MAX_RECORDING_S) stop();
+    if (recording && (seconds >= MAX_RECORDING_S || stopButton.current?.checkVisibility?.() === false)) stop();
   }, [recording, seconds]);
 
   const start = async () => {
@@ -165,7 +167,7 @@ export function VoiceButton({
   return (
     <>
       {recording ? (
-        <button type="button" className={look} onClick={stop}>
+        <button ref={stopButton} type="button" className={look} onClick={stop}>
           <Square aria-hidden className="h-3.5 w-3.5 fill-current text-danger" />
           Stop · <span className="tabular-nums">0:{String(seconds).padStart(2, "0")}</span>
         </button>

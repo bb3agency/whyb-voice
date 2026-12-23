@@ -40,7 +40,10 @@ export function useRemovedQuestions() {
       const waiting = new Set(open.map((q) => q.key));
       const still = removed.filter((r) => !waiting.has(r.question.key));
       if (still.length !== removed.length) setRemoved(still);
-      const rows: QuestionRowOf[] = shown.map((question) => ({ removed: null, question }));
+      // A row kept for its half-typed answer gives way to the line that says it was removed.
+      const rows: QuestionRowOf[] = shown
+        .filter((question) => !still.some((r) => r.question.key === question.key))
+        .map((question) => ({ removed: null, question }));
       for (const row of [...still].sort((a, b) => a.at - b.at)) {
         rows.splice(row.at, 0, { removed: row, question: row.question });
       }

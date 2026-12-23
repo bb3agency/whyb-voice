@@ -14,7 +14,7 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, FIELD_LABEL, ProblemNotice, QUIET_ICON_BUTTON } from "@/components/ui";
+import { FIELD, FIELD_LABEL, ProblemNotice, QUIET_ICON_BUTTON, formatCount } from "@/components/ui";
 import { useSaveSaidNames, type CompanyTraining, type SaidName } from "@/lib/api/companyTraining";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -26,21 +26,46 @@ export const NAMES_TWICE = "This name is there twice.";
 const filled = (row: SaidName) => row.word.trim() !== "" && row.say_as.trim() !== "";
 const empty = (row: SaidName) => row.word.trim() === "" && row.say_as.trim() === "";
 
+const nameKey = (row: SaidName) => row.word.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+
 /** What is wrong with each row, by its place; nothing for one that can be saved. */
 export function nameProblems(rows: readonly SaidName[]): (string | undefined)[] {
-  const key = (row: SaidName) => row.word.trim().replace(/\s+/g, " ").toLocaleLowerCase();
   return rows.map((row, at) => {
     if (empty(row)) return undefined;
     if (!filled(row)) return NAMES_HALF;
-    return rows.slice(0, at).some((other) => filled(other) && key(other) === key(row)) ? NAMES_TWICE : undefined;
+    return rows.slice(0, at).some((other) => filled(other) && nameKey(other) === nameKey(row)) ? NAMES_TWICE : undefined;
   });
+}
+
+/**
+ * The list to save when it changed elsewhere since this edit began: a save replaces the whole list,
+ * so a name added in another tab is put behind the ones here, and one removed there and not touched
+ * here goes.
+ */
+export function withOtherChanges(
+  mine: readonly SaidName[],
+  began: readonly SaidName[],
+  now: readonly SaidName[],
+): SaidName[] {
+  const has = (rows: readonly SaidName[], row: SaidName) => rows.some((one) => nameKey(one) === nameKey(row));
+  const untouched = (row: SaidName) => began.some((one) => one.word === row.word && one.say_as === row.say_as);
+  return [
+    ...mine.filter((row) => has(now, row) || !untouched(row)),
+    ...now.filter((row) => !has(began, row) && !has(mine, row)),
+  ];
 }
 
 export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; canWrite: boolean; refusal?: string }) {
   const { session } = useClientRealm();
   const save = useSaveSaidNames(session);
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Every agent says it this way now." });
-  const [draft, setDraft] = useState<SaidName[] | null>(null);
+  const [draft, setDraftOnly] = useState<SaidName[] | null>(null);
+  // The list as it stood when this edit began.
+  const [began, setBegan] = useState(data.said_names);
+  const setDraft = (next: SaidName[] | null) => {
+    if (draft === null) setBegan(data.said_names);
+    setDraftOnly(next);
+  };
   // A half-filled row is only called wrong once Save is pressed, not while it is being typed.
   const [checked, setChecked] = useState(false);
   const rows = draft ?? data.said_names;
@@ -61,7 +86,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
     setChecked(true);
     if (problems.some(Boolean)) return;
     save.mutate(
-      kept.map((row) => ({ word: row.word.trim(), say_as: row.say_as.trim() })),
+      withOtherChanges(kept, began, data.said_names).map((row) => ({ word: row.word.trim(), say_as: row.say_as.trim() })),
       {
         // Not `cancel`: its `reset` would clear the save before it is announced.
         onSuccess: () => {
@@ -78,7 +103,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
       title="How to say names"
       hint={NAMES_HINT}
       info="Write it the way it sounds, in any letters. A name taught in an agent's own script wins for that agent."
-      aside={data.said_names.length > 0 ? String(data.said_names.length) : undefined}
+      aside={data.said_names.length > 0 ? formatCount(data.said_names.length) : undefined}
     >
       <form
         noValidate
@@ -94,6 +119,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
             const control = {
               className: FIELD,
               disabled: !canWrite,
+              readOnly: save.isPending,
               title: refusal,
               "aria-invalid": problem ? true : undefined,
               "aria-describedby": problem ? field("err") : undefined,
@@ -125,7 +151,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
                   <button
                   type="button"
                   className={`${QUIET_ICON_BUTTON} touch:mb-0 mb-1 max-sm:col-start-2 max-sm:row-start-1`}
-                  disabled={!canWrite}
+                  disabled={!canWrite || save.isPending}
                   title={refusal}
                   aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
                   onClick={() => setDraft(rows.filter((_, i) => i !== at))}
@@ -146,7 +172,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
           <button
             type="button"
             className={`${TEXT_ACTION} inline-flex items-center gap-1 ${rows.length > 0 ? "mt-3" : ""}`}
-            disabled={!canWrite}
+            disabled={!canWrite || save.isPending}
             title={refusal}
             onClick={() => setDraft([...rows, { word: "", say_as: "" }])}
           >

@@ -66,7 +66,7 @@ describe("How to say names", () => {
     expect(save).toHaveProperty("disabled", true);
     fireEvent.change(screen.getAllByLabelText("Name")[1], { target: { value: " Asha " } });
     fireEvent.click(save);
-    expect(screen.getByText(NAMES_HALF)).toBeTruthy();
+    expect(await screen.findByText(NAMES_HALF)).toBeTruthy();
     fireEvent.change(screen.getAllByLabelText("Say it as")[1], { target: { value: "Aasha" } });
     fireEvent.click(save);
     await waitFor(() =>

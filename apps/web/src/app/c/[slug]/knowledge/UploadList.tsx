@@ -75,15 +75,17 @@ export function UploadRow({
     successToast: `Threw away what we read from ${shown.name}`,
   });
   const replace = useUploadDocument(session);
+  const [reading, setReading] = useState(false);
   useActionFeedback(replace, {
-    errorDisplay: "inline",
+    // Refused beside the file box in the reader; once the reader is closed, only a toast is left.
+    errorDisplay: reading ? "inline" : "toast",
+    errorTitle: `${shown.name} was not replaced`,
     successToast: `Reading the new ${shown.name}. It replaces the old one.`,
   });
   // Its pending face is the menu item's "Opening…"; the refusal is drawn under the row.
   useActionFeedback(original, { errorDisplay: "inline" });
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [reading, setReading] = useState(false);
   /** What is open under the row: what it learned, or its call instructions. */
   const [panel, setPanel] = useState<"learned" | "instructions" | null>(null);
   const learned = shown.facts_count;

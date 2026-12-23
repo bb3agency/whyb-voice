@@ -19,6 +19,7 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import {
   showsPrice,
   stepCopy,
+  typedPrice,
   useBusinessProfile,
   useChangeProfileList,
   type BusinessProfile,
@@ -29,7 +30,8 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useHeldRows } from "@/lib/useHeldRows";
+import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { Group, useRowFocus } from "./KnowledgeGroup";
 
@@ -94,6 +96,19 @@ export function profileMatchCount(profile: BusinessProfile | undefined, query: s
   );
 }
 
+/** A row's name in its list: what it holds, and which of them it is where two are the same. */
+function named<T>(items: readonly T[]): { key: string; item: T }[] {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const words = JSON.stringify(item);
+    const nth = seen.get(words) ?? 0;
+    seen.set(words, nth + 1);
+    return { key: nth === 0 ? words : `${words} ${nth}`, item };
+  });
+}
+
+const rowKey = (row: { key: string }) => row.key;
+
 /** The two groups: what the business offers, and its common questions. */
 export function ProfileKnowledge({ query }: { query: string }) {
   const session = useClientSession();
@@ -101,6 +116,15 @@ export function ProfileKnowledge({ query }: { query: string }) {
   const profile = useBusinessProfile(session);
   const write = useProfileWrite();
   const filtered = query.trim() !== "";
+  const offers = useHeldRows(
+    profile.data &&
+      named(profile.data.services).filter(({ item }) => matches(query, item.name, item.notes, item.price_inr)),
+    rowKey,
+  );
+  const questions = useHeldRows(
+    profile.data && named(profile.data.faqs).filter(({ item }) => matches(query, item.question, item.answer)),
+    rowKey,
+  );
 
   if (profile.isLoading) {
     return (
@@ -123,8 +147,6 @@ export function ProfileKnowledge({ query }: { query: string }) {
   }
 
   const { services, faqs, wording } = profile.data;
-  const shownServices = services.filter((s) => matches(query, s.name, s.notes, s.price_inr));
-  const shownFaqs = faqs.filter((f) => matches(query, f.question, f.answer));
   const detailsLink = (
     <Link
       href={href(`/c/${session.orgSlug}/settings/business`)}
@@ -151,18 +173,19 @@ export function ProfileKnowledge({ query }: { query: string }) {
       <Group
         title={stepCopy("services").short}
         count={services.length}
-        hidden={filtered && shownServices.length === 0}
+        hidden={filtered && offers.rows.length === 0}
         info={info}
         status={detailsLink}
       >
-        {services.length === 0 ? (
+        {offers.rows.length === 0 ? (
           <p className="text-meta text-ink-muted">Nothing listed yet.</p>
         ) : (
           <ul className="divide-y divide-line border-y border-line" aria-label={stepCopy("services").short}>
-            {shownServices.map((item) => (
+            {offers.rows.map(({ key, item }) => (
               <ServiceRow
-                key={JSON.stringify(item)}
+                key={key}
                 item={item}
+                onTyped={(on) => offers.hold(key, on)}
                 wording={wording}
                 priced={showsPrice(wording, [{ price_inr: item.price_inr ?? "" }])}
                 canWrite={write.allowed}
@@ -174,16 +197,16 @@ export function ProfileKnowledge({ query }: { query: string }) {
       <Group
         title={stepCopy("faqs").short}
         count={faqs.length}
-        hidden={filtered && shownFaqs.length === 0}
+        hidden={filtered && questions.rows.length === 0}
         info={info}
         status={detailsLink}
       >
-        {faqs.length === 0 ? (
+        {questions.rows.length === 0 ? (
           <p className="text-meta text-ink-muted">No questions yet.</p>
         ) : (
           <ul className="divide-y divide-line border-y border-line" aria-label={stepCopy("faqs").short}>
-            {shownFaqs.map((item) => (
-              <FaqRow key={JSON.stringify(item)} item={item} canWrite={write.allowed} />
+            {questions.rows.map(({ key, item }) => (
+              <FaqRow key={key} item={item} canWrite={write.allowed} onTyped={(on) => questions.hold(key, on)} />
             ))}
           </ul>
         )}
@@ -272,11 +295,13 @@ function ServiceRow({
   wording,
   priced,
   canWrite,
+  onTyped,
 }: {
   item: ServiceItem;
   wording: ProfileWording;
   priced: boolean;
   canWrite: boolean;
+  onTyped: (on: boolean) => void;
 }) {
   const session = useClientSession();
   const change = useChangeProfileList(session);
@@ -330,13 +355,22 @@ function ServiceRow({
             )
           }
           onCancel={() => setEditing(false)}
+          onTyped={onTyped}
         />
       }
     />
   );
 }
 
-function FaqRow({ item, canWrite }: { item: FaqItem; canWrite: boolean }) {
+function FaqRow({
+  item,
+  canWrite,
+  onTyped,
+}: {
+  item: FaqItem;
+  canWrite: boolean;
+  onTyped: (on: boolean) => void;
+}) {
   const session = useClientSession();
   const change = useChangeProfileList(session);
   const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: () => `Saved: ${item.question}` });
@@ -382,6 +416,7 @@ function FaqRow({ item, canWrite }: { item: FaqItem; canWrite: boolean }) {
             )
           }
           onCancel={() => setEditing(false)}
+          onTyped={onTyped}
         />
       }
     />
@@ -412,6 +447,8 @@ function TextField({
   /** The refusal, drawn after the box. */
   message?: ReactNode;
   required?: boolean;
+  /** While it saves: words typed then would go with the form when it closes. */
+  readOnly?: boolean;
   maxLength: number;
   placeholder?: string;
   inputMode?: "decimal";
@@ -487,6 +524,7 @@ export function OfferForm({
   submitLabel,
   onSubmit,
   onCancel,
+  onTyped,
   disabled = false,
 }: {
   wording: ProfileWording;
@@ -498,17 +536,21 @@ export function OfferForm({
   /** `clear` empties the form, for an Add form that stays open for the next one. */
   onSubmit: (item: ServiceItem, clear: () => void) => void;
   onCancel?: () => void;
+  /** Told while it holds words that are not saved. */
+  onTyped?: (on: boolean) => void;
   disabled?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [price, setPrice] = useState(initial?.price_inr ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const badPrice = price.trim() !== "" && !PRICE.test(price.trim());
+  const amount = typedPrice(price);
+  const badPrice = amount !== null && !PRICE.test(amount);
   const valid = useFormValidation();
   const { form, next } = useAddAnother(valid);
-  useUnsavedGuard(
-    name !== (initial?.name ?? "") || price !== (initial?.price_inr ?? "") || notes !== (initial?.notes ?? ""),
-  );
+  const typed =
+    name !== (initial?.name ?? "") || price !== (initial?.price_inr ?? "") || notes !== (initial?.notes ?? "");
+  useUnsavedGuard(typed);
+  useDirtyReport(typed, onTyped);
   const priceId = useId();
   const submit = () => {
     if (disabled || mutation.isPending) return;
@@ -517,7 +559,7 @@ export function OfferForm({
       return;
     }
     onSubmit(
-      { name: name.trim(), price_inr: priced ? clean(price) : (initial?.price_inr ?? null), notes: clean(notes) },
+      { name: name.trim(), price_inr: priced ? amount : (initial?.price_inr ?? null), notes: clean(notes) },
       () => {
         setName("");
         setPrice("");
@@ -536,6 +578,7 @@ export function OfferForm({
           field={valid.field("name", `Write the ${inSentence(wording.offer_label)}.`)}
           message={valid.error("name")}
           required
+          readOnly={mutation.isPending}
           maxLength={120}
           placeholder={wording.examples.offer_name ?? undefined}
         />
@@ -544,7 +587,8 @@ export function OfferForm({
             label={`${wording.price_label ?? "Price"} (₹)`}
             value={price}
             onChange={setPrice}
-            maxLength={20}
+            readOnly={mutation.isPending}
+          maxLength={20}
             inputMode="decimal"
             className="font-mono"
             field={
@@ -565,6 +609,7 @@ export function OfferForm({
           label="Note (optional)"
           value={notes}
           onChange={setNotes}
+          readOnly={mutation.isPending}
           maxLength={200}
           placeholder={wording.examples.offer_note ?? undefined}
         />
@@ -587,6 +632,7 @@ export function QuestionForm({
   submitLabel,
   onSubmit,
   onCancel,
+  onTyped,
   disabled = false,
   placeholder,
 }: {
@@ -597,6 +643,8 @@ export function QuestionForm({
   /** `clear` empties the form, for an Add form that stays open for the next one. */
   onSubmit: (item: FaqItem, clear: () => void) => void;
   onCancel?: () => void;
+  /** Told while it holds words that are not saved. */
+  onTyped?: (on: boolean) => void;
   disabled?: boolean;
   placeholder?: string;
 }) {
@@ -604,7 +652,9 @@ export function QuestionForm({
   const [answer, setAnswer] = useState(initial?.answer ?? "");
   const valid = useFormValidation();
   const { form, next } = useAddAnother(valid);
-  useUnsavedGuard(question !== (initial?.question ?? "") || answer !== (initial?.answer ?? ""));
+  const typed = question !== (initial?.question ?? "") || answer !== (initial?.answer ?? "");
+  useUnsavedGuard(typed);
+  useDirtyReport(typed, onTyped);
   const submit = () => {
     if (disabled || mutation.isPending) return;
     onSubmit({ question: question.trim(), answer: answer.trim() }, () => {
@@ -623,6 +673,7 @@ export function QuestionForm({
           field={valid.field("question", "Write the question.")}
           message={valid.error("question")}
           required
+          readOnly={mutation.isPending}
           maxLength={300}
           placeholder={placeholder}
         />
@@ -633,6 +684,7 @@ export function QuestionForm({
           field={valid.field("answer", "Write the answer.")}
           message={valid.error("answer")}
           required
+          readOnly={mutation.isPending}
           maxLength={1000}
           multiline
         />

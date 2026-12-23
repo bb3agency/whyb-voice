@@ -45,6 +45,7 @@ import {
 } from "@/lib/api/companyTraining";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { lookup } from "@/lib/lookup";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -101,11 +102,20 @@ function Overview({ data, canWrite, refusal }: Props) {
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Every agent gets it now." });
   // This business's own one-line description once its copy is written, a neutral one before.
   const placeholder = `For example: ${useVerticalExamples().businessLine}`;
-  const dirty = text.trim() !== data.overview.trim();
+  // What the edit began from: words saved elsewhere since then would be replaced by this save.
+  const [began, setBegan] = useState(data.overview);
+  const changedElsewhere = editing && data.overview !== began;
+  const dirty = text.trim() !== data.overview.trim() && !(changedElsewhere && text.trim() === began.trim());
   useUnsavedGuard(editing && dirty);
+  // Nothing typed yet, so the box follows what was saved.
+  if (changedElsewhere && !dirty) {
+    setText(data.overview);
+    setBegan(data.overview);
+  }
 
   const cancel = () => {
     setText(data.overview);
+    setBegan(data.overview);
     save.reset();
     setEditing(data.overview.trim() === "");
   };
@@ -123,6 +133,7 @@ function Overview({ data, canWrite, refusal }: Props) {
             id="training-overview-text"
             className={`${FIELD} min-h-36 w-full resize-y`}
             value={text}
+            readOnly={save.isPending}
             maxLength={data.overview_max}
             disabled={!canWrite}
             title={refusal}
@@ -149,6 +160,11 @@ function Overview({ data, canWrite, refusal }: Props) {
               {text.length.toLocaleString("en-IN")} / {data.overview_max.toLocaleString("en-IN")}
             </span>
           </div>
+          {changedElsewhere ? (
+            <NoticeBox tone="warn" role="status" title="This changed elsewhere while you were writing" className="mt-3">
+              Saving replaces it. Cancel shows it.
+            </NoticeBox>
+          ) : null}
           {save.error != null && (
             <div className="mt-2">
               <ProblemNotice what="That was not saved." error={save.error} />
@@ -173,6 +189,7 @@ function Overview({ data, canWrite, refusal }: Props) {
             title={refusal}
             onClick={() => {
               setText(data.overview);
+              setBegan(data.overview);
               save.reset();
               setEditing(true);
             }}
@@ -195,7 +212,8 @@ const REASON_WORDS: Record<WriteReason, string> = {
 };
 
 export function reasonWords(reasons: readonly WriteReason[]): string {
-  const words = [...new Set(reasons.map((r) => REASON_WORDS[r]))].join(", ");
+  // A reason this build does not know is left out rather than drawn as an empty word.
+  const words = [...new Set(reasons.map((r) => lookup(REASON_WORDS, r)))].filter(Boolean).join(", ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -387,7 +405,8 @@ const MISSING_WORDS: Record<MissingPart, string> = {
  * out rather than writing it from a source about one piece of work (founder, 24 Nov 2026).
  */
 function MissingParts({ missing }: { missing: readonly MissingPart[] }) {
-  const said = missing.map((part) => MISSING_WORDS[part]);
+  const said = missing.map((part) => lookup(MISSING_WORDS, part)).filter(Boolean);
+  if (said.length === 0) return null;
   const list = said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}` : said[0];
   return (
     <NoticeBox tone="warn" title="Pip needs more about your business" className="mt-2">
@@ -428,6 +447,8 @@ function TrainingEditor({
         id="training-editor"
         className={`${FIELD} min-h-72 w-full resize-y`}
         value={value}
+        // Words typed while it saves would go with the editor when it closes.
+        readOnly={saving}
         maxLength={max}
         disabled={!canWrite}
         title={refusal}

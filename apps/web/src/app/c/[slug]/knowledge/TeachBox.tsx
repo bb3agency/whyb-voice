@@ -148,10 +148,13 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
     <div className="space-y-3">
       {current && current.status === "ready" ? (
         <Review
+          // Another teaching (sorted in a second tab) starts from its own facts, not the last one's.
+          key={current.id}
           teaching={current}
           onSaved={(saveNote) => {
             setSaved({ note: saveNote, at: Date.now() });
-            setWords("");
+            // Only the words Pip sorted: others, typed while it read a file, are still to be taught.
+            setWords((now) => (now.trim() === given ? "" : now));
           }}
         />
       ) : current && isTeachingBusy(current.status) ? (

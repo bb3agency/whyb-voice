@@ -25,6 +25,7 @@ import {
 } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 /** `apps/api/kb/store.MAX_NAME_CHARS`. */
 const MAX_NAME = 120;
@@ -126,7 +127,7 @@ function NoteRow({
     successDescription: "Your agents stop using it within a minute.",
     undo: (_data, noteId) => restoreFeedback.run(noteId),
   });
-  const state = lookup(STATE_COPY, note.state) ?? { label: note.state, tone: "neutral" as const, next: undefined };
+  const state = lookup(STATE_COPY, note.state) ?? { label: plainWords(note.state), tone: "neutral" as const, next: undefined };
 
   return (
     <li className="py-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -49,9 +49,12 @@ import {
 export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList: () => void }) {
   const session = useClientSession();
   const upload = useUploadDocument(session);
-  // The refusal is drawn under the control (ProblemNotice), so no toast repeats it.
+  const panel = useRef<HTMLDivElement>(null);
+  // The refusal is drawn under the control (ProblemNotice), so no toast repeats it, unless the
+  // person has gone on to another way to add, or folded the card, and cannot see it there.
   useActionFeedback(upload, {
-    errorDisplay: "inline",
+    errorDisplay: () => (panel.current?.checkVisibility?.() === false ? "toast" : "inline"),
+    errorTitle: "Your file was not added",
     successToast: (sent) => `${sent.name} received`,
     successDescription: (sent) =>
       sent.source_kind === "pdf"
@@ -91,7 +94,7 @@ export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList:
     progress && progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
 
   return (
-    <div className="space-y-4">
+    <div ref={panel} className="space-y-4">
       {/* One line by default; the full rule is one tap away (ux-writing, progressive
           disclosure). */}
       <p className="flex items-center gap-1 text-body text-ink-muted">

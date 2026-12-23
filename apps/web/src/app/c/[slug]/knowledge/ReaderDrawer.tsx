@@ -71,7 +71,8 @@ export function ReaderDrawer({
   }, [readState, seenState, refetch]);
   const write = useWriteAccess(session, "kb:write", "change your knowledge");
   const [renaming, setRenaming] = useState(false);
-  const [replacing, setReplacing] = useState(false);
+  // Closed and opened again while a new file is on its way, it shows that file still going.
+  const [replacing, setReplacing] = useState(replace.isPending);
   const rename = useRenameUpload(session);
   // Said beside the name, which is the thing that changed: a toast would lie over it on a phone.
   const renameFeedback = useActionFeedback(rename, { errorDisplay: "inline" });
@@ -247,6 +248,7 @@ function RenameForm({
       <input
         ref={box}
         id={`rename-${upload.id}`}
+        readOnly={rename.isPending}
         value={name}
         maxLength={120}
         onChange={(event) => setName(event.target.value)}
@@ -286,7 +288,7 @@ function ReplaceFile({
   onDone: () => void;
 }) {
   const [percent, setPercent] = useState<number | null>(null);
-  const [sending, setSending] = useState<File | null>(null);
+  const sending = send.isPending ? send.variables.file : null;
   const [refused, setRefused] = useState("");
   return (
     <div className="space-y-2">
@@ -302,7 +304,6 @@ function ReplaceFile({
         sending={sending ? { file: sending, percent } : null}
         onFiles={([file]) => {
           if (!file) return;
-          setSending(file);
           send.mutate(
             {
               file,
@@ -312,7 +313,7 @@ function ReplaceFile({
                   progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null,
                 ),
             },
-            { onSuccess: onDone, onError: () => setRefused(file.name), onSettled: () => setSending(null) },
+            { onSuccess: onDone, onError: () => setRefused(file.name) },
           );
         }}
       />
