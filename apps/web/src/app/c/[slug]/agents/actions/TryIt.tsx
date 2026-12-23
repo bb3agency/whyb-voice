@@ -35,7 +35,7 @@ import {
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
-import { wordsFor } from "@/lib/plainWords";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 import { addMinutesLocal, readBooking } from "./jobs";
 import { LEAD_FIELD_PREFIX } from "./params";
@@ -124,10 +124,10 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
           const isTime = timeParams.includes(nm);
           const put = (value: string) => setValues((v) => ({ ...v, [nm]: value }));
           return isTime ? (
-            <IstDateTimeField key={nm} label={nm} value={values[nm] ?? ""} onChange={put} />
+            <IstDateTimeField key={nm} label={plainWords(nm)} value={values[nm] ?? ""} onChange={put} />
           ) : (
             <label key={nm} className="block">
-              <span className={FIELD_LABEL}>{nm}</span>
+              <span className={FIELD_LABEL}>{plainWords(nm)}</span>
               <input className={FIELD} type="text" value={values[nm] ?? ""} onChange={(e) => put(e.target.value)} />
             </label>
           );

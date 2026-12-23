@@ -6,8 +6,10 @@
 import { useCallback, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
+import { useDraftHold } from "@/components/draftHold";
 import { ScrollRegion } from "@/components/ui";
 import { useOpenInView } from "@/lib/useOpenInView";
+import { UnsavedRegistry } from "@/lib/useUnsavedGuard";
 
 export type TabItem = {
   value: string;
@@ -24,6 +26,8 @@ export type UseTabsOptions = {
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   activation?: TabsActivation;
+  /** Asked before the open tab changes; it runs what it is given, now or never. */
+  hold?: (go: () => void) => void;
 };
 
 export function useTabs({
@@ -32,6 +36,7 @@ export function useTabs({
   defaultValue,
   onValueChange,
   activation = "automatic",
+  hold = (go) => go(),
 }: UseTabsOptions) {
   const base = useId();
   const nodes = useRef(new Map<string, HTMLButtonElement>());
@@ -45,15 +50,19 @@ export function useTabs({
 
   const emit = useRef(onValueChange);
   emit.current = onValueChange;
+  const held = useRef(hold);
+  held.current = hold;
 
   const select = useCallback(
     (next: string) => {
       if (next === value) return;
-      const from = items.findIndex((i) => i.value === value);
-      const to = items.findIndex((i) => i.value === next);
-      direction.current = to < from ? -1 : 1;
-      if (controlled === undefined) setInternal(next);
-      emit.current?.(next);
+      held.current(() => {
+        const from = items.findIndex((i) => i.value === value);
+        const to = items.findIndex((i) => i.value === next);
+        direction.current = to < from ? -1 : 1;
+        if (controlled === undefined) setInternal(next);
+        emit.current?.(next);
+      });
     },
     [controlled, items, value],
   );
@@ -209,7 +218,8 @@ export function Tabs({
   className = "",
   variant = "underline",
 }: TabsProps) {
-  const tabs = useTabs({ items, value, defaultValue, onValueChange, activation });
+  const { registry, hold, question } = useDraftHold();
+  const tabs = useTabs({ items, value, defaultValue, onValueChange, activation, hold });
   const listRef = useRef<HTMLDivElement>(null);
   useOpenInView(listRef, tabs.value);
 
@@ -279,11 +289,17 @@ export function Tabs({
                   hidden={!selected}
                   className={`text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand ${panelClassName}`}
                 >
-                  {renderPanel(item.value, selected)}
+                  {/* A panel that stays mounted keeps what is typed in it, so it is not asked about. */}
+                  {keepMounted.includes(item.value) ? (
+                    renderPanel(item.value, selected)
+                  ) : (
+                    <UnsavedRegistry.Provider value={registry}>{renderPanel(item.value, selected)}</UnsavedRegistry.Provider>
+                  )}
                 </div>
               );
             })
         : null}
+      {question}
     </div>
   );
 }

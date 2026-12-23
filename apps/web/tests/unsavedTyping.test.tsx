@@ -6,6 +6,7 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 import { Drawer } from "@/components/console/drawer";
+import { Tabs } from "@/components/interior/tabs";
 import { LeaveGuard } from "@/components/leaveGuard";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
@@ -65,6 +66,49 @@ describe("a drawer nobody told about its form", () => {
     type("Name", "Asha Rao");
     escape();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a tab pressed over unsaved typing", () => {
+  function Form() {
+    const [words, setWords] = useState("");
+    useUnsavedGuard(words !== "");
+    return <input aria-label="Name" value={words} onChange={(e) => setWords(e.target.value)} />;
+  }
+  const page = (kept: string[] = []) =>
+    render(
+      <Tabs
+        items={[
+          { value: "one", label: "One" },
+          { value: "two", label: "Two" },
+        ]}
+        keepMounted={kept}
+        renderPanel={(value) => (value === "one" ? <Form /> : <p>The other one</p>)}
+      />,
+    );
+  const press = () => fireEvent.click(screen.getByRole("tab", { name: "Two" }));
+
+  it("asks first, keeps the words on Keep editing, and goes on Discard changes", () => {
+    page();
+    type("Name", "Asha Rao");
+    press();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Asha Rao");
+    press();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByText("The other one")).toBeTruthy();
+  });
+
+  it("moves at once when nothing is lost", () => {
+    const { unmount } = page();
+    press();
+    expect(screen.getByText("The other one")).toBeTruthy();
+    unmount();
+    page(["one"]);
+    type("Name", "Asha Rao");
+    press();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("The other one")).toBeTruthy();
   });
 });
 

@@ -49,6 +49,8 @@ export function AgentIntegrationDrawer({
     <Drawer
       open
       onClose={onClose}
+      // A number or a time typed to try it is nothing to save.
+      dirty={false}
       title={integrationTitle(row.parts, eg)}
       description={integrationLine(row.parts, eg)}
       width="md"
