@@ -987,7 +987,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 39-9 | B | /settings/business opening hours, /setup, 320 | '09:00 AM' is cut to '09:00 A' under the clock icon in both boxes. | fixed 335f121 |
 | 39-10 | B | /account 'Every device', and other settings rows with a wide button, 3 | The explanation is squeezed to about 60px: | fixed 7b8503e |
 | 39-11 | B | /leads table, 768 | 'Added' is cut and the row menu is off the screen; the 'Not coming' chip stands alone on a second line. | fixed 02da7fa |
-| 39-12 | B | /leads table, 1280 | The table is 1,618px in a 943px frame: | not a fault: the live app opens on five columns, only the sample data returns them all |
+| 39-12 | B | /leads table, 1280 | The table is 1,618px in a 943px frame: | fixed 10c44fd2c d27718ae3, founder 23 Dec |
 | 39-13 | B | Lists and settings, 1920 (measured on every console page) | The control stands over 1,000px of empty row from the words it belongs to on 50 addresses. | fixed 85a31af45 |
 | 39-14 | B | Every client page while an announcement or maintenance notice is live, | The notice arrives last and pushes the whole console down 41px (top bar 0 to 41, title 88 to 129) after the page can be read and pressed. | fixed f928ee1 |
 | 39-15 | B | Every operator page, loading | The red 'Calls have stopped' strip arrives last and pushes the whole console down 38px (56 to 94), on about 35 pages. | fixed aa11be5 |
