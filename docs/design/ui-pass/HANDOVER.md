@@ -113,5 +113,7 @@ bought at, the operator's override for one client, and the 30-day notice of a pr
 `apps/api/ops/config_routes.py` and `apps/workers/rate_card_notice.py`: in a merge, `main`'s version of these wins. `feat/regulated-callers` (D-1181)
 changes `CampaignsListScreen`, `NewCampaignScreen`, `blockerCopy` and the admin `KycScreen`: keep its changes.
 
+The open questions are in `QUESTIONS.md`; the second checks, with what became of each row, in `audit/check/`.
+
 Before each push: types are clean and the production build works (a build that fails would only stop the deploy), and `main` is merged in.
 Still never touched without the founder: the server, legal wording, the two notices, Telugu and Hindi wording, prices, GST.
