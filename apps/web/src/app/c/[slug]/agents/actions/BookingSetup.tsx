@@ -7,7 +7,7 @@
  *   Your agent can check your Google Calendar and book callers in.
  *    Calendar   Google · sri@…   Change
  *    Length     1 hour
- *    Hours      9 am – 6 pm
+ *    Hours      9am – 6pm
  *                          [ Save ]
  *
  * A new job starts from the business profile's opening hours when it has them

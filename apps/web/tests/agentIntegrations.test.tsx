@@ -112,7 +112,7 @@ describe("what an agent may use", () => {
     expect(screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label") ?? s.closest("label")?.textContent)).toHaveLength(2);
     expect(isOn("Take bookings")).toBe(true);
     expect(isOn("Check stock")).toBe(false);
-    expect(screen.getByText("Google · shop@example.in · 30 minutes · 9 am – 6 pm · Mon – Sat")).toBeTruthy();
+    expect(screen.getByText("Google · shop@example.in · 30 minutes · 9am – 6pm · Mon – Sat")).toBeTruthy();
     expect(screen.getByText("On in Diwali offer and Front desk")).toBeTruthy();
     // Adding and changing are the business's, on Integrations.
     expect(screen.getByRole("link", { name: "Add or change" }).getAttribute("href")).toContain("/integrations#used-on-calls");

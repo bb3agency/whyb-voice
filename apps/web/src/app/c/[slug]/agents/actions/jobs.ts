@@ -14,6 +14,7 @@
 import { formatINR } from "@/components/ui";
 import type { ActionSetup, ActionTool, ActionToolInput, OAuthKind } from "@/lib/api/actions";
 import { PURPOSE_LABELS, templateLanguageLabel } from "@/lib/api/whatsapp";
+import { clockWords, hourWords } from "@/lib/clock";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import type { VerticalExamples } from "@/lib/verticalExamples";
@@ -464,24 +465,29 @@ export const WEEKDAYS: readonly { day: number; short: string; long: string; key:
 ];
 type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
-/** `9` → "9 am", `12` → "12 pm", `18` → "6 pm", `0` and `24` → "12 am". */
+/** `9` → "9am", `18` → "6pm", `0` and `24` → "12am": a set hour, worded as on every screen. */
 export function hourLabel(hour: number): string {
+  return hourWords(hour % 24);
+}
+
+/** `9` → "9 am", `12` → "12 pm": the hour in the instructions we store, which `HOURS_PATTERN` reads back. */
+function storedHour(hour: number): string {
   const h24 = hour % 24;
   const suffix = h24 < 12 ? "am" : "pm";
   const h = h24 % 12 === 0 ? 12 : h24 % 12;
   return `${h} ${suffix}`;
 }
 
-/** `"09:30"` → "9:30 am", `"18:00"` → "6 pm". */
-function clockLabel(hhmm: string): string {
+/** `"09:30"` → "9:30 am", `"18:00"` → "6 pm": the same, for a time with minutes. */
+function storedClock(hhmm: string): string {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
-  const label = hourLabel(h);
+  const label = storedHour(h);
   return m === 0 ? label : label.replace(" ", `:${String(m).padStart(2, "0")} `);
 }
 
-/** "9 am – 6 pm", "Any time of day" for a whole day. */
-function windowLabel(opens: string, closes: string): string {
-  return opens === closes ? "Any time of day" : `${clockLabel(opens)} – ${clockLabel(closes)}`;
+/** "9am – 6pm", "Any time of day" for a whole day. */
+function windowLabel(opens: string, closes: string, words = clockWords): string {
+  return opens === closes ? "Any time of day" : `${words(opens)} – ${words(closes)}`;
 }
 
 /** `60` → "1 hour", `90` → "1 hour 30 minutes", `30` → "30 minutes". */
@@ -556,10 +562,10 @@ export function bookingDefaults(
   return { ...BOOKING_DEFAULTS, ...draftOfWindows(windows) };
 }
 
-/** The hours as one short line: "9 am – 6 pm", or per day when the days differ. */
-export function hoursLabel(d: BookingDraft | null): string {
+/** The hours as one short line: "9am – 6pm", or per day when the days differ. */
+export function hoursLabel(d: BookingDraft | null, words = clockWords): string {
   if (d === null) return "Any time";
-  if (!d.perDay) return windowLabel(pad(d.from), pad(d.to));
+  if (!d.perDay) return windowLabel(pad(d.from), pad(d.to), words);
   const groups = new Map<string, number[]>();
   for (const w of WEEKDAYS) {
     const window = d.perDay[w.day];
@@ -568,15 +574,15 @@ export function hoursLabel(d: BookingDraft | null): string {
   return [...groups.entries()]
     .map(([key, days]) => {
       const [opens = "", closes = ""] = key.split("|");
-      return `${daysLabel(days)} ${windowLabel(opens, closes)}`;
+      return `${daysLabel(days)} ${windowLabel(opens, closes, words)}`;
     })
     .join(" · ");
 }
 
 function hoursSentence(d: BookingDraft): string {
-  if (d.perDay) return `Only offer and book times in these hours, India time: ${hoursLabel(d)}.`;
+  if (d.perDay) return `Only offer and book times in these hours, India time: ${hoursLabel(d, storedClock)}.`;
   const days = d.days.length === 7 ? "" : ` on ${daysLabel(d.days).replace(" – ", " to ")}`;
-  return `Only offer and book times between ${hourLabel(d.from)} and ${hourLabel(d.to)} India time${days}.`;
+  return `Only offer and book times between ${storedHour(d.from)} and ${storedHour(d.to)} India time${days}.`;
 }
 const HOURS_PATTERN = /between (\d{1,2}) (am|pm) and (\d{1,2}) (am|pm) India time/;
 

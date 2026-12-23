@@ -103,7 +103,7 @@ describe("the values the guided flow derives", () => {
       { day: "sat", opens: "10:00", closes: "14:00", closed: false },
     ]);
     expect(split.perDay).toEqual({ 1: { opens: "09:30", closes: "18:00" }, 6: { opens: "10:00", closes: "14:00" } });
-    expect(hoursLabel({ ...split, credentialId: "" })).toBe("Mon 9:30 am – 6 pm · Sat 10 am – 2 pm");
+    expect(hoursLabel({ ...split, credentialId: "" })).toBe("Mon 9:30am – 6pm · Sat 10am – 2pm");
     const { book } = bookingTools({ ...split, credentialId: "" }, { check: "a", book: "b" });
     expect(book.config.hours).toEqual({ mon: { opens: "09:30", closes: "18:00" }, sat: { opens: "10:00", closes: "14:00" } });
   });
