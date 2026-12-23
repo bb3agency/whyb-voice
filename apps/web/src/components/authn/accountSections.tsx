@@ -21,7 +21,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
-import { isSessionGone } from "@/lib/authn/problems";
+import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import type { RealmAuthn } from "@/lib/authn/realm";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 
@@ -203,7 +203,7 @@ export function SessionsSection({
           />
           {signOut.error != null && !isSessionGone(signOut.error) && (
             <div className="pb-3.5">
-              <AuthProblemNotice title="You may still be signed in" error={signOut.error} />
+              <AuthProblemNotice title={NOT_SIGNED_OUT.title} error={signOut.error} />
             </div>
           )}
         </div>

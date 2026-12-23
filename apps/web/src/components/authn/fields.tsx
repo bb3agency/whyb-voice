@@ -124,7 +124,7 @@ export function NewPasswordHint({ password, realm }: { password: string; realm: 
  */
 export function AuthProblemNotice({
   error,
-  title = "That did not work",
+  title,
 }: {
   error: unknown;
   /** What did not work, where the person did not just press a button that says it. */
@@ -132,12 +132,12 @@ export function AuthProblemNotice({
 }) {
   if (!error) return null;
   const message = signInMessage(error);
-  if (message === null) return <ProblemNotice error={error} />;
+  if (message === null) return <ProblemNotice error={error} what={title} />;
   return (
     <NoticeBox
       tone="stop"
       icon={<CircleAlert aria-hidden className="h-4 w-4" />}
-      title={title}
+      title={title ?? "That did not work"}
     >
       {/* `role="alert"` on the sentence, not on the box: the box's title is decoration
           that repeats on every failure, and announcing it adds noise before the part a
