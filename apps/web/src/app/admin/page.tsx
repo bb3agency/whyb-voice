@@ -46,6 +46,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { holdRule } from "@/lib/api/holds";
+import { pageMemory } from "@/lib/pageMemory";
 import { viewAsHref } from "@/lib/api/session";
 import { useBusinessTypeLabel } from "@/lib/businessTypes";
 import { lookup } from "@/lib/lookup";
@@ -101,8 +102,20 @@ const SORT_LABELS: Record<DirectorySort, string> = {
   name_desc: "Name Z–A",
 };
 
+/**
+ * How the directory was left, so opening a client and coming back lands on the same rows. In memory
+ * only (`lib/pageMemory`): the cookie page names everything kept in the browser's storage.
+ */
+const LEFT_KEY = "admin.clients";
+type Left = { term: string; status: string; planTier: string; sort: DirectorySort; offset: number };
+
+function lastLeft(): Partial<Left> {
+  return JSON.parse(pageMemory.getItem(LEFT_KEY) ?? "{}") as Partial<Left>;
+}
+
 export default function AdminClientsPage() {
-  const [q, setQ] = useState("");
+  const [left] = useState(lastLeft);
+  const [q, setQ] = useState(left.term ?? "");
   /**
    * What the SERVER is asked for, which lags what is typed by a short pause.
    *
@@ -111,12 +124,15 @@ export default function AdminClientsPage() {
    * `SearchField`'s `onSearch` settles it (300ms, at once on Enter and on clear): the input
    * itself stays instant, and only the request waits.
    */
-  const [term, setTerm] = useState("");
-  const [status, setStatus] = useState("");
-  const [planTier, setPlanTier] = useState("");
-  const [sort, setSort] = useState<DirectorySort>("recent");
-  const [offset, setOffset] = useState(0);
-  const [more, setMore] = useState(false);
+  const [term, setTerm] = useState(left.term ?? "");
+  const [status, setStatus] = useState(left.status ?? "");
+  const [planTier, setPlanTier] = useState(left.planTier ?? "");
+  const [sort, setSort] = useState<DirectorySort>(left.sort ?? "recent");
+  const [offset, setOffset] = useState(left.offset ?? 0);
+  const [more, setMore] = useState(Boolean(left.planTier));
+  useEffect(() => {
+    pageMemory.setItem(LEFT_KEY, JSON.stringify({ term, status, planTier, sort, offset } satisfies Left));
+  }, [term, status, planTier, sort, offset]);
 
   const query: TenantDirectoryQuery = { q: term, status, planTier, sort, offset };
   const tenants = useTenants(query);

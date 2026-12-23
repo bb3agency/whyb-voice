@@ -105,6 +105,16 @@ const READINESS_ROUTES: Routes = {
 };
 
 describe("the client directory scales", () => {
+  it("comes back to the filter it was left on", async () => {
+    const routes = { [ADMIN_ME_PATH]: ME, "/v1/admin/onboarding/unfinished": NO_UNFINISHED, [DIRECTORY]: page([tenant()]), [`${DIRECTORY}?status=suspended`]: page([tenant()]) };
+    const first = renderAdminPage(<AdminClientsPage />, routes);
+    fireEvent.click(await screen.findByRole("button", { name: "Suspended" }));
+    first.unmount();
+    const { calls } = renderAdminPage(<AdminClientsPage />, routes);
+    expect((await screen.findByRole("button", { name: "Suspended" })).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(calls.some((call) => call.path.includes("status=suspended"))).toBe(true));
+  });
+
   it("prints the matching total rather than the size of the page", async () => {
     const { container } = renderAdminPage(<AdminClientsPage />, {
       [ADMIN_ME_PATH]: ME,
