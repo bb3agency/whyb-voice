@@ -274,6 +274,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       <div className="max-w-6xl space-y-5 pb-12">
         <PageHeader back={list} title="Campaign" />
         <ProblemNotice
+          what="This campaign did not load."
           error={progress.error ?? new Error("This campaign did not load.")}
           onRetry={() => progress.refetch()}
         />
@@ -342,6 +343,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       canWrite={write.allowed}
       refusal={refusal}
       showLeft={showLeft}
+      quiet={data.archived_at != null}
     />
   );
   function selectAndMark(tab: CampaignTab, section: string) {
@@ -543,12 +545,15 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
               />
             }
             status={
-              <CampaignStatusPill
-                status={data.status}
-                pauseReason={data.pause_reason}
-                notCalling={data.not_calling.length > 0}
-                phoneServiceDown={phoneServiceDown}
-              />
+              // On a phone the name's box takes the line while it is typed in, so its state waits.
+              <span className="max-sm:[h2:has(form)~&]:hidden">
+                <CampaignStatusPill
+                  status={data.status}
+                  pauseReason={data.pause_reason}
+                  notCalling={data.not_calling.length > 0}
+                  phoneServiceDown={phoneServiceDown}
+                />
+              </span>
             }
             description={
               <>

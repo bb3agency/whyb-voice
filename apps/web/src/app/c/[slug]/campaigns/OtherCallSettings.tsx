@@ -171,26 +171,26 @@ export function OtherCallSettings({
           <h3 className="text-body font-semibold text-ink">When to call</h3>
           <p className="mt-0.5 text-meta text-ink-muted">Each day, in IST, from {windowWords()} at most.</p>
           <HolidaysLine holidays={progress.holidays_ahead ?? []} />
-          <div className="mt-2 flex items-end gap-2">
-            <label className="text-meta font-emphasis text-ink">
+          <div className="mt-2 grid max-w-xs grid-cols-2 items-end gap-2">
+            <label className="min-w-0 text-meta font-emphasis text-ink">
               From
               <input
                 type="time"
                 min={PLATFORM_WINDOW.start}
                 max={PLATFORM_WINDOW.end}
-                className={`${FIELD} mt-1 block`}
+                className={`${FIELD} mt-1 block min-w-0`}
                 value={start}
                 disabled={disabled}
                 onChange={(e) => setStart(e.target.value)}
               />
             </label>
-            <label className="text-meta font-emphasis text-ink">
+            <label className="min-w-0 text-meta font-emphasis text-ink">
               To
               <input
                 type="time"
                 min={PLATFORM_WINDOW.start}
                 max={PLATFORM_WINDOW.end}
-                className={`${FIELD} mt-1 block`}
+                className={`${FIELD} mt-1 block min-w-0`}
                 value={end}
                 disabled={disabled}
                 onChange={(e) => setEnd(e.target.value)}

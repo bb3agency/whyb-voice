@@ -36,7 +36,7 @@ const CELL = "px-3 py-3 first:pl-0 last:pr-0";
 /** The include box's cell: wide enough for a 44 px tap area on a phone. */
 const BOX_CELL = "w-11 py-1 pl-0 pr-1 align-middle";
 /** The box sits in a label sized for a thumb, so a near miss still ticks it. */
-const BOX_HIT = "inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11";
+const BOX_HIT = "flex w-fit cursor-pointer items-center touch:min-h-11 touch:min-w-11";
 
 const OUTCOME_TONE: Record<ContactOutcome, NoticeTone> = {
   connected: "ok",
@@ -197,7 +197,7 @@ export function ContactResults({
         )
       ) : (
         <>
-          <div className="border-y border-line">
+          <div className="@container border-y border-line">
             <table aria-label="People on this campaign" className="w-full table-fixed border-collapse text-left">
               <thead className="border-b border-line">
                 <tr className="text-meta text-ink-muted">
@@ -210,10 +210,10 @@ export function ContactResults({
                       onChange={(on) => include.mutate({ all: true, included: on })}
                     />
                   </th>
-                  <th scope="col" className={`${CELL} font-emphasis sm:w-44 xl:w-56`}>
+                  <th scope="col" className={`${CELL} font-emphasis sm:w-44 @4xl:w-56`}>
                     Person
                   </th>
-                  <th scope="col" className={`${CELL} hidden w-36 font-emphasis xl:table-cell`}>
+                  <th scope="col" className={`${CELL} hidden w-36 font-emphasis @4xl:table-cell`}>
                     Phone
                   </th>
                   {/* On a phone the status sits under the person, so the name keeps its width. The phone
@@ -252,13 +252,13 @@ export function ContactResults({
                           {who}
                         </p>
                         {named ? (
-                          <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted xl:hidden">{formatPhone(row.phone_e164)}</p>
+                          <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted @4xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
                         <div className="mt-1.5 sm:hidden">
                           <PersonOutcome row={row} maxAttempts={maxAttempts} />
                         </div>
                       </td>
-                      <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted xl:table-cell`}>
+                      <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>
                       <td className={`${CELL} hidden sm:table-cell`}>

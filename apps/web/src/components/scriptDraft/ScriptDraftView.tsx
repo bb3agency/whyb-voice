@@ -147,13 +147,8 @@ export function ScriptDraftView({
   const steps = history.filter((entry) => !isTerminalPhase(entry.phase));
   return (
     <div ref={section} role="group" aria-label={`${ASSISTANT_NAME}'s script draft`} className="min-w-0 space-y-3">
-      {/* Above the lines, which arrive one by one and would push it from under the finger. */}
-      {writing && cancel ? (
-        <ActionButton variant="secondary-sm" status={cancel.status} pendingLabel="Stopping" onClick={cancel.run}>
-          Stop writing
-        </ActionButton>
-      ) : null}
-
+      <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 flex-1">
       <TimelineList label="How the draft is going">
         {steps.length === 0 && writing ? (
           <TimelineRow icon={<Loader2 aria-hidden className="h-3.5 w-3.5 motion-safe:animate-spin" />}>
@@ -189,6 +184,14 @@ export function ScriptDraftView({
           );
         })}
       </TimelineList>
+      </div>
+      {/* Beside the first line: the lines arrive one by one and would push it from under the finger. */}
+      {writing && cancel ? (
+        <ActionButton variant="secondary-sm" className="shrink-0" status={cancel.status} pendingLabel="Stopping" onClick={cancel.run}>
+          Stop writing
+        </ActionButton>
+      ) : null}
+      </div>
 
       {writing && lines.length > 0 ? (
         <ol aria-label="Lines written so far" className="space-y-2 border-l border-line pl-3" data-testid="draft-lines">
@@ -205,7 +208,7 @@ export function ScriptDraftView({
 
       {/* Keep puts the draft live, so what it left out is named before it, as the page's
           part-by-part review names it. */}
-      {ready && diff.left_out.length > 0 ? <LeftOutNotice parts={diff.left_out} linesShown={false} /> : null}
+      {ready && diff.left_out.length > 0 ? <LeftOutNotice parts={diff.left_out} linesShown={false} canReview={Boolean(extra)} /> : null}
 
       {phase === "failed" ? (
         <TimelineRow as="div" icon={<CircleMinus aria-hidden className="h-3.5 w-3.5" />}>

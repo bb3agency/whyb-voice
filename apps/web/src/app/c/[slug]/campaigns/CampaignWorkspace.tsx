@@ -17,7 +17,7 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
@@ -74,6 +74,7 @@ import { openingOf } from "./scenarioModel";
 import { ScriptLanguagePick, languageName } from "./ScriptLanguages";
 import { mainTaskPlaceholder } from "./NewCampaignSteps";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 // The review is drawn only while Pip's draft waits or the script is being edited, so it is
@@ -158,12 +159,15 @@ function GenerateScript({
   onAsking,
   ask,
   onAsk,
+  notice,
 }: Props & {
   asking: Asking;
   onAsking: (next: Asking) => void;
   /** The section's one request to Pip, so Generate waits on a part rewrite and the reverse. */
   ask: ScriptRequest;
   onAsk: (asked: ScriptAsk | undefined) => void;
+  /** What came of the last ask, straight under the band that sent it. */
+  notice?: ReactNode;
 }) {
   const [savingLanguage, setSavingLanguage] = useState(false);
   const hasTask = space.main_task.trim() !== "";
@@ -202,7 +206,10 @@ function GenerateScript({
         refusal={refusal}
         label={GENERATE_LABEL}
         inline
+        // The notice under it holds the one Try again.
+        again={failed && retryable(space.proposal?.reason)}
       />
+      {notice}
       {hasTask && <PipNote value={asking.note} disabled={held} onChange={(note) => onAsking({ ...asking, note })} />}
       {hasTask && space.source_ids.length === 0 && <NoSourcesHint />}
     </div>
@@ -215,7 +222,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   const save = useSaveMainTask(session, campaignId);
   const caps = useBusinessCapabilities();
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Purpose saved" });
-  const editButton = useRef<HTMLButtonElement>(null);
+  const { ref: editButton, arrive } = useArrivalFocus<HTMLButtonElement>();
   const dirty = text.trim() !== space.main_task.trim();
   useUnsavedGuard(editing && dirty);
 
@@ -233,7 +240,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
       onSuccess: () => {
         setEditing(false);
         // Save has gone with the box, so the keyboard goes on to the button that opens it again.
-        window.requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+        arrive();
       },
     });
 
@@ -290,6 +297,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
             {space.main_task}
           </ExpandableText>
           <button
+            ref={editButton}
             type="button"
             className={`${SECONDARY_BUTTON_SM} mt-3`}
             disabled={!canWrite}
@@ -518,6 +526,24 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const liveDraft =
     proposal != null && (proposal.status === "drafting" || readyReview !== null) && reviewing !== proposal.id;
 
+  // Every request to Pip — Generate, Try again, a part's rewrite, mapping the call flow — is
+  // refused here, whichever button sent it; it is inline, so nowhere else says it.
+  const asked = (
+    <>
+      {ask.error != null && <PipAskRefused error={ask.error} onRetry={() => askFeedback.run(ask.variables)} />}
+      {proposal?.status === "failed" && (
+        <PipFailed
+          proposal={proposal}
+          canWrite={canWrite}
+          retrying={ask.isPending}
+          dismissing={clear.isPending}
+          onRetry={() => askFeedback.run(scriptAsk(asking))}
+          onDismiss={() => stopFeedback.run(proposal.id)}
+        />
+      )}
+    </>
+  );
+
   return (
     <FoldSection id={SCRIPT_SECTION} title="Script" tone="script" hint={SCRIPT_HINT} info={SCRIPT_INFO} reveal={reveal}>
       {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
@@ -533,23 +559,10 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             onAsking={setAsking}
             ask={ask}
             onAsk={(asked) => askFeedback.run(asked)}
+            notice={asked}
           />
         )}
-        {/* Every request to Pip — Generate, Try again, a part's rewrite, mapping the call flow —
-            is refused here, whichever button sent it; it is inline, so nowhere else says it. */}
-        {ask.error != null && (
-          <PipAskRefused error={ask.error} onRetry={() => askFeedback.run(ask.variables)} />
-        )}
-        {proposal?.status === "failed" && (
-          <PipFailed
-            proposal={proposal}
-            canWrite={canWrite}
-            retrying={ask.isPending}
-            dismissing={clear.isPending}
-            onRetry={() => askFeedback.run(scriptAsk(asking))}
-            onDismiss={() => stopFeedback.run(proposal.id)}
-          />
-        )}
+        {space.proposal?.status === "drafting" && asked}
         <CopyScript
           campaignId={campaignId}
           script={script}
@@ -674,13 +687,10 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                 }
               />
             </>
-          ) : (
-            <p className="text-body text-ink-muted">
-              {hasTask
-                ? `No script yet. Press ${GENERATE_LABEL} above.`
-                : "Say what this campaign is for first. Then Pip can write the script."}
-            </p>
-          )}
+          ) : hasTask ? (
+            // Before it has a purpose, the band above already says what comes first.
+            <p className="text-body text-ink-muted">{`No script yet. Press ${GENERATE_LABEL} above.`}</p>
+          ) : null}
         </div>
       )}
     </FoldSection>

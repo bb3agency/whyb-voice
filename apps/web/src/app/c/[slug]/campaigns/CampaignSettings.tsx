@@ -50,13 +50,13 @@ export function CampaignSettings({
         </div>
       ) : null}
       <div className={`grid grid-cols-1 items-start gap-4 ${layout === "wide" ? "md:grid-cols-2" : ""}`}>
-        <Group title="The call">
+        <Group title="The call" beside={layout === "wide"}>
           <Fact label="Why it calls" value={progress.purpose ?? "Not said"} />
           <Fact label="Goal" value={progress.goal ?? "Not said"} />
           <Fact label="Kind of call" value={callKindWord(progress.classification)} />
           <Fact label="Agent" value={progress.agent_name} />
         </Group>
-        <Group title="Dialling">
+        <Group title="Dialling" beside={layout === "wide"}>
           <Fact
             label="Calling from"
             value={progress.number_e164 ? formatPhone(progress.number_e164) : "The agent's own number"}
@@ -76,9 +76,10 @@ export function CampaignSettings({
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, beside, children }: { title: string; beside: boolean; children: ReactNode }) {
   return (
-    <div className="@container min-w-0 border-t border-line">
+    // The fold's own rule stands over the first group, and over the second where they are side by side.
+    <div className={`@container min-w-0 border-line not-first:border-t ${beside ? "md:border-t-0" : ""}`}>
       <h3 className="pt-3 text-meta font-semibold text-ink-muted">{title}</h3>
       <dl className="divide-y divide-line">{children}</dl>
     </div>

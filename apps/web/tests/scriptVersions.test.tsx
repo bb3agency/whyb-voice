@@ -54,16 +54,16 @@ function show(data: Versions, onRestore = vi.fn(() => Promise.resolve()), dirty 
 const putBack = () => screen.getByRole("button", { name: /put back the flow from before pip/i });
 
 describe("ScriptVersions", () => {
-  it("is held, with the reason, when nothing of the owner's is on file", () => {
-    show(versions({ version: null, unavailable: "no_owner_version" }, [REPAIR]));
-    expect((putBack() as HTMLButtonElement).disabled).toBe(true);
+  it("offers no put-back when nothing of the owner's is on file, and the list says why", () => {
+    show(versions({ version: null, unavailable: "no_owner_version" }, [REPAIR, OWN]));
+    expect(screen.queryByRole("button", { name: /from before pip/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Versions" }));
     expect(screen.getByText("Nothing of yours to put back yet.")).toBeTruthy();
   });
 
-  it("is held when the owner's last version is already the script", () => {
+  it("offers no put-back when the owner's last version is already the script", () => {
     show(versions({ version: null, unavailable: "already_current" }, [OWN]));
-    expect((putBack() as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("This is already your version.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /from before pip/i })).toBeNull();
   });
 
   it("keeps the put-back inside the list where the page opens the list itself", () => {

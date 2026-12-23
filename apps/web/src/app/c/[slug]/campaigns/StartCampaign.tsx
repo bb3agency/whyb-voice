@@ -24,7 +24,7 @@ import { useEffect, useState } from "react";
 import { type ActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
-import { PRIMARY_BUTTON, formatCount } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, formatCount } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import type { useCampaignProgress, useLaunchCheck } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
@@ -114,6 +114,7 @@ export function StartCampaign({
   canWrite,
   refusal,
   showLeft = false,
+  quiet = false,
 }: {
   campaignId: string;
   status: string | null;
@@ -126,6 +127,8 @@ export function StartCampaign({
   refusal: string | undefined;
   /** Say beside the button what is left before it can start, as a link to it. */
   showLeft?: boolean;
+  /** Not the page's main act: an archived campaign is restored first. */
+  quiet?: boolean;
 }) {
   const openSection = useOpenCampaignSection();
   const answersOnly = useAnswersOnly();
@@ -211,7 +214,7 @@ export function StartCampaign({
   return (
     <>
       {showsLeft && <LeftLine problems={problems} check={check} campaignId={campaignId} />}
-      <button type="button" className={PRIMARY_BUTTON} title={refusal} disabled={!canWrite} onClick={open}>
+      <button type="button" className={quiet ? SECONDARY_BUTTON : PRIMARY_BUTTON} title={refusal} disabled={!canWrite} onClick={open}>
         <PhoneOutgoing aria-hidden className="h-4 w-4" />
         Start campaign
       </button>

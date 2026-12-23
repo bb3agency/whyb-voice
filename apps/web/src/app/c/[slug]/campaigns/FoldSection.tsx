@@ -95,16 +95,6 @@ const TONE: Record<FoldTone, { edge: string; title: string; chip: string; icon: 
   details: { edge: "border-l-series-4", title: "text-series-4", chip: "bg-series-4/10 text-series-4", icon: Info },
 };
 
-/** The same colours for the titles outside a campaign, dark enough to read at this size (4.5:1). */
-const READABLE_TITLE: Partial<Record<FoldTone, string>> = {
-  generate: "text-[color:color-mix(in_oklab,var(--series-5)_78%,var(--ink))]",
-  script: "text-[color:color-mix(in_oklab,var(--series-2)_82%,var(--ink))]",
-  agent: "text-[color:color-mix(in_oklab,var(--series-3)_78%,var(--ink))]",
-  people: "text-[color:color-mix(in_oklab,var(--series-4)_80%,var(--ink))]",
-  results: "text-[color:color-mix(in_oklab,var(--series-2)_82%,var(--ink))]",
-  details: "text-[color:color-mix(in_oklab,var(--series-4)_80%,var(--ink))]",
-};
-
 export function FoldGroup({
   header,
   actions,
@@ -217,10 +207,11 @@ export function FoldSection({
   }, [command, setOpen]);
   const look = TONE[tone];
   const converted = useLook();
-  const titleColour = (converted && READABLE_TITLE[tone]) || look.title;
+  // One kind of name outside a campaign; the edge and the icon keep the section's colour.
+  const titleColour = converted ? "text-ink" : look.title;
   const Icon = icon ?? look.icon;
-  // A name a person typed can be long: on a phone its status goes under it, not beside it.
-  const stacked = aside != null && title.length > 24;
+  // On a phone the status goes under the name: beside it, even a short name broke over two lines.
+  const stacked = aside != null;
   return (
     <section
       ref={sectionRef}

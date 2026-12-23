@@ -143,8 +143,12 @@ export function LeaveOut({
               {list.data.people.map((person) => (
                 <li key={person.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0 break-words text-body text-ink">
-                    {person.name ? `${person.name} · ` : ""}
-                    <span className="whitespace-nowrap tabular-nums">{formatPhone(person.phone_e164)}</span>
+                    {person.name ? `${person.name} ` : ""}
+                    {/* The dot goes with the number, so none hangs at the end of a line. */}
+                    <span className="whitespace-nowrap tabular-nums">
+                      {person.name ? "· " : ""}
+                      {formatPhone(person.phone_e164)}
+                    </span>
                     {!person.on_list && <span className="text-meta text-ink-muted"> · not on the list</span>}
                   </span>
                   <ActionButton

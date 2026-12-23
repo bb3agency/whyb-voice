@@ -172,7 +172,7 @@ export function ExistingNumberGuide({
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
-                  className={`${FIELD} sm:max-w-80`}
+                  className={`${FIELD} sm:max-w-96`}
                   value={number}
                   placeholder="98765 43210"
                   aria-invalid={numberInvalid}
@@ -194,7 +194,8 @@ export function ExistingNumberGuide({
                 </p>
                 <SegmentedControl
                   label="What kind of line is it?"
-                  className="mt-1.5"
+                  // As wide as the boxes over and under it.
+                  className="mt-1.5 sm:max-w-96 sm:[&>*]:w-full!"
                   fill
                   value={kind}
                   options={(Object.keys(LINE_KIND_CHOICE) as LineKind[]).map((option) => ({
@@ -212,7 +213,7 @@ export function ExistingNumberGuide({
                   </label>
                   <select
                     id="existing-carrier"
-                    className={`${FIELD} sm:max-w-80`}
+                    className={`${FIELD} sm:max-w-96`}
                     value={carrier ?? ""}
                     onChange={(event) => setCarrier(event.target.value as Carrier)}
                   >

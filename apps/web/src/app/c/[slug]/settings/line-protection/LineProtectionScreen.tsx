@@ -15,6 +15,7 @@ import { Section } from "@/components/console/section";
 import {
   Disclosure,
   FIELD,
+  FIELD_HINT,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
@@ -158,12 +159,13 @@ function BackupPhone({
           <Field
             id="backup-phone"
             label="Backup phone"
-            hint="An Indian mobile your team answers."
             error={judged && wrong ? "Enter an Indian mobile number, like +91 98765 43210." : null}
           >
             {(control) => (
+              <>
               <input
                 {...control}
+                aria-describedby={["backup-phone-hint", control["aria-describedby"]].filter(Boolean).join(" ")}
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
@@ -174,6 +176,12 @@ function BackupPhone({
                 onChange={(event) => setDraft(event.target.value)}
                 onBlur={() => setJudged(true)}
               />
+              {control["aria-invalid"] ? null : (
+                <span id="backup-phone-hint" className={FIELD_HINT}>
+                  An Indian mobile your team answers.
+                </span>
+              )}
+              </>
             )}
           </Field>
           {save.error != null && <ProblemNotice error={save.error} />}

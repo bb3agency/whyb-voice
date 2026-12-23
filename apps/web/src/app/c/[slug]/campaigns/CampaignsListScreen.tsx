@@ -238,10 +238,9 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
       {campaigns.isLoading ? (
         <RowsSkeleton />
       ) : !data ? (
-        <EmptyState
-          variant="error"
-          message="Your campaigns did not load."
-          error={campaigns.error}
+        <ProblemNotice
+          what="Your campaigns did not load."
+          error={campaigns.error ?? new Error("Your campaigns did not load.")}
           onRetry={() => void campaigns.refetch()}
         />
       ) : firstRun ? (
@@ -250,7 +249,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
         <EmptyState variant="filtered" message="No campaign matches." onClear={clearAll} clearLabel="Show all campaigns" />
       ) : (
         <div className="space-y-4">
-          {campaigns.error ? <ProblemNotice error={campaigns.error} onRetry={() => campaigns.refetch()} /> : null}
+          {campaigns.error ? <ProblemNotice what="Your campaigns did not load again." error={campaigns.error} onRetry={() => campaigns.refetch()} /> : null}
           <ul
             aria-label="Your campaigns"
             aria-busy={campaigns.isPlaceholderData || undefined}
@@ -280,8 +279,8 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
  * One campaign. The whole row opens it (the name's link is stretched over the row), and
  * the row's one action sits above that link so pressing it does not navigate.
  *
- * Below `lg` the row stacks: state and date, the name, the reach, then the action. From
- * `lg` the reach and the buttons take fixed columns, so the bars of every row line up and can be
+ * Below `xl` the row stacks: state and date, the name, the reach, then the action. From
+ * `xl` the reach and the buttons take fixed columns, so the bars of every row line up and can be
  * compared down the page.
  */
 function CampaignRow({
@@ -304,7 +303,7 @@ function CampaignRow({
   return (
     <li
       data-status={campaign.status}
-      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_12.5rem_21rem] lg:items-center"
+      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center"
     >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -364,7 +363,7 @@ function Reach({ campaign }: { campaign: CampaignSummary }) {
   const percent = Math.round(fraction * 100);
   const fill = status === "paused" ? "bg-chart-warn" : status === "cancelled" ? "bg-chart-neutral" : "bg-brand";
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5 sm:max-xl:max-w-md">
       <div className="flex items-baseline justify-between gap-3 text-meta tabular-nums">
         <FlashValue value={`${connected}/${contacts}`} className="text-ink-muted">
           <span className="font-emphasis text-ink">{formatCount(connected)}</span> of {formatCount(contacts)} reached
@@ -461,7 +460,7 @@ function RowsSkeleton() {
       <span className="sr-only">Loading your campaigns…</span>
       <div aria-hidden className="divide-y divide-line border-y border-line">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 lg:grid-cols-[minmax(0,1fr)_12.5rem_21rem] lg:items-center">
+          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center">
             <div className="space-y-2">
               <div className="h-3 w-24 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
               <div className="h-4 w-48 max-w-full animate-pulse rounded bg-ink/[0.08] motion-reduce:animate-none" />
@@ -638,7 +637,7 @@ function DeleteDraftButton({
             feedback.reset();
             setConfirming(false);
           }}
-          onConfirm={() => feedback.run(undefined)}
+          onConfirm={() => remove.mutate(undefined, { onSuccess: () => setConfirming(false) })}
         >
           <span className="block">
             {campaign.status === "draft"
@@ -662,7 +661,7 @@ type RowProps = {
 /** The row's own action, then Duplicate on every row (founder, 16 Nov 2026). */
 function RowActions(props: RowProps) {
   return (
-    <div className="relative z-raised flex flex-wrap items-center gap-2 lg:justify-end">
+    <div className="relative z-raised flex flex-wrap items-center gap-2 xl:justify-end">
       <RowMainAction {...props} />
       <DuplicateButton campaign={props.campaign} canWrite={props.canWrite} refusal={props.refusal} />
     </div>

@@ -73,6 +73,7 @@ import { todayOf, useInboundToday } from "@/lib/api/inboundToday";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
 
@@ -234,7 +235,12 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             onSave={(name) => renameFeedback.run({ name })}
           />
         }
-        status={<LineStatusPill line={data} />}
+        status={
+          // On a phone the name's box takes the line while it is typed in, so its state waits.
+          <span className="max-sm:[header:has(h1_form)_&]:hidden">
+            <LineStatusPill line={data} />
+          </span>
+        }
         summary={<LineTodaySentence slug={slug} lineId={data.id} />}
         actions={
           <>
@@ -314,7 +320,7 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
       ) : !agents.data ? (
         <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />
       ) : (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <label className={FIELD_LABEL} htmlFor={`${line.id}-voice`}>
             Agent
           </label>
@@ -351,7 +357,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const { editing, setEditing, text, setText, reset } = useTaskBox(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Purpose saved" });
-  const editButton = useRef<HTMLButtonElement>(null);
+  const { ref: editButton, arrive } = useArrivalFocus<HTMLButtonElement>();
   const dirty = text.trim() !== line.main_task.trim();
   useUnsavedGuard(editing && dirty);
   const cancel = () => {
@@ -389,7 +395,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
                     onSuccess: () => {
                       setEditing(false);
                       // Save has gone with the box, so the keyboard goes on to the button that opens it again.
-                      window.requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+                      arrive();
                     },
                   },
                 )
@@ -681,7 +687,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
             <>
               {/* A line may be answered by a "both" agent, whose placed-call line is real (D-920). */}
               <ScriptSummary script={script} direction="both" onOpen={canWrite ? openPart : undefined} />
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
                   ref={editButton}
                   type="button"
@@ -1086,7 +1092,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
             ))}
           </ul>
           {/* This list stops at the latest 50; the call log holds every one (D-1006). */}
-          <p className="mt-3 touch:mt-1 touch:-mb-3">
+          <p className="mt-1.5 -mb-1.5 flex touch:mt-1 touch:-mb-3">
             <Link href={href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(line.id)}`)} className={TEXT_ACTION}>
               All its calls
             </Link>

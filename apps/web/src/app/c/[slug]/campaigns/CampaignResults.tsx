@@ -163,7 +163,8 @@ export function CampaignResults({
   const sentiment = Object.entries(r.sentiment).filter(([, n]) => n > 0);
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
+      {/* The two heading lines are one height, though only the first carries a button. */}
+      <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:[&>section>div:first-child]:min-h-8.5">
         <Section title="How calls went" headingLevel={3} action={action}>
           <OutcomeBreakdown outcomes={r.outcomes} />
           {r.opt_outs > 0 && (

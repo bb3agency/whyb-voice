@@ -56,7 +56,7 @@ export function RehearseDock({
       {phoneMenu ? (
         <RowMenu
           label="the script"
-          className="sm:hidden"
+          className="border border-line sm:hidden"
           items={[{ id: "told", label: "What it is told", onSelect: () => setOpen("told") }, ...phoneMenu]}
         />
       ) : null}

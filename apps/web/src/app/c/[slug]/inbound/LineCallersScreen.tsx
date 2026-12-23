@@ -52,6 +52,9 @@ const MISSED_HOW: Partial<Record<OwedCaller["reason"], string>> = {
   hung_up_early: "hung up quickly",
 };
 
+/** One colour for one word: a call missed either way says "Missed", in the same chip. */
+const OWED_BY: Record<Show, OwedCaller["reason"]> = { missed: "not_answered", asked: "asked", message: "message" };
+
 function kindOf(caller: OwedCaller): Show {
   return caller.reason === "asked" || caller.reason === "message" ? caller.reason : "missed";
 }
@@ -175,11 +178,11 @@ function CallerRow({
   return (
     <ActionRow
       wide
-      lead={<ResultChip family={owedFamily(caller.reason)}>{KIND_WORDS[kindOf(caller)]}</ResultChip>}
+      lead={<ResultChip family={owedFamily(OWED_BY[kindOf(caller)])}>{KIND_WORDS[kindOf(caller)]}</ResultChip>}
       title={
         <Link
           href={href(`/c/${slug}/calls/${caller.call_id}`)}
-          className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-current touch:inline-flex touch:min-h-11 touch:items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-current touch:relative touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-3 touch:after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {who}
         </Link>

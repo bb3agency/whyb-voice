@@ -60,7 +60,7 @@ export function ScriptLanguagePick({
       <label className="flex items-center gap-2 text-meta font-emphasis text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
         Language
         <select
-          className={`${FIELD} sm:w-auto`}
+          className={`${FIELD} sm:mt-0 sm:w-auto`}
           value={main}
           disabled={!canWrite || save.isPending}
           title={refusal}

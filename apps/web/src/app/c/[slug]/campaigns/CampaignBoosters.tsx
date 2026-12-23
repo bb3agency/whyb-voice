@@ -30,10 +30,12 @@ import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneServi
 import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import {
   FIELD,
+  FIELD_LABEL,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
+  formatCount,
 } from "@/components/ui";
 import { isAssignable } from "@/lib/agentState";
 import { CAMPAIGN_TEST_ANCHOR } from "@/lib/api/agentJobs";
@@ -231,7 +233,7 @@ export function TestCallForm({
       )}
       {numbers.length > 0 && (
         <div className="mb-3">
-          <p className="text-meta font-emphasis text-ink">Saved numbers</p>
+          <p className={look ? FIELD_LABEL : "text-meta font-emphasis text-ink"}>Saved numbers</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {numbers.map((n) => {
               const chosen =
@@ -250,7 +252,7 @@ export function TestCallForm({
                   <button
                     type="button"
                     aria-pressed={chosen}
-                    className={`py-1 font-emphasis tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
+                    className={`py-1 ${look ? "" : "font-emphasis"} tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
                     onClick={() => choose(n)}
                   >
                     {formatPhone(n)}
@@ -276,13 +278,13 @@ export function TestCallForm({
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-48 flex-1 text-meta font-emphasis text-ink max-sm:basis-full">
-          {numbers.length > 0 ? "Number to call" : "Your number"}
+        <label className={`min-w-48 flex-1 max-sm:basis-full ${look ? "" : "text-meta font-emphasis text-ink"}`}>
+          <span className={look ? FIELD_LABEL : undefined}>{numbers.length > 0 ? "Number to call" : "Your number"}</span>
           <input
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            className={`${FIELD} mt-1 w-full font-normal`}
+            className={`${FIELD} mt-1 w-full ${look ? "" : "font-normal"}`}
             placeholder="98765 43210"
             value={typing ? number : formatPhone(number)}
             onFocus={() => setTyping(true)}
@@ -584,7 +586,7 @@ function MadeFollowUp({
 
       {made.status !== "draft" && (
         <p className="text-meta text-ink-muted tabular-nums">
-          {made.sent} sent · {made.replied} replied
+          {formatCount(made.sent)} sent · {formatCount(made.replied)} replied
         </p>
       )}
       <Link href={href(`/c/${slug}/follow-ups/${made.follow_up_id}`)} className={TEXT_ACTION}>

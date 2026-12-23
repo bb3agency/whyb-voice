@@ -103,6 +103,8 @@ export function LeadSuggestions({
     successDescription: "It will not be offered again.",
   });
   const checkingNow = useActionFeedback(check, { errorDisplay: "inline" });
+  // Inside a section of its own page it is a part under a rule, not a card in a card.
+  const frame = look ? "border-b border-line pb-4" : "rounded-card border border-line p-4";
   const failed = latestFailure(accept, acceptAll);
   const data = query.data;
   if (!data) {
@@ -110,7 +112,7 @@ export function LeadSuggestions({
     // retry; hidden, it took "Check now" and every waiting change with it.
     if (!query.isError) return null;
     return (
-      <section aria-labelledby="lead-suggestions-heading" className="rounded-card border border-line p-4">
+      <section aria-labelledby="lead-suggestions-heading" className={frame}>
         <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
           Suggested changes
         </h3>
@@ -126,7 +128,7 @@ export function LeadSuggestions({
   const count = suggestions.length;
 
   return (
-    <section aria-labelledby="lead-suggestions-heading" className="rounded-card border border-line p-4">
+    <section aria-labelledby="lead-suggestions-heading" className={frame}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 id="lead-suggestions-heading" className="whitespace-nowrap text-body font-semibold text-ink">
           {count ? `Suggested changes (${count})` : "Suggested changes"}

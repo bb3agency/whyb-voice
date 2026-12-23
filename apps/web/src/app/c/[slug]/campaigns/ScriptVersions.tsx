@@ -7,8 +7,8 @@
  * Put-back restores the owner's own last version (`put_back.version`), never the script as it
  * stood before an automatic pass: those passes each change a line or two, so restoring the
  * copy taken before one changed nothing anyone could see. When there is nothing of the
- * owner's to restore the button is held and a short line says why, so it never reports a
- * change it did not make. Versions lists every save with who and when, each one restorable.
+ * owner's to restore there is no button, so it never reports a change it did not make; the
+ * Versions list says why. Versions lists every save with who and when, each one restorable.
  */
 
 import { History } from "lucide-react";
@@ -91,11 +91,7 @@ export function ScriptVersions({
 
   return (
     <>
-      {list ? null : putBack}
-      {held && !list && (
-        // Its own line under the row of buttons, never between two of them.
-        <span className="order-last w-full text-meta text-ink-muted">{PUT_BACK_HELD[held]}</span>
-      )}
+      {list || own === null ? null : putBack}
       {versions.versions.length > 1 && (
         <button
           type="button"
@@ -118,7 +114,7 @@ export function ScriptVersions({
           }
         >
           {list && own ? <div className="mt-3">{putBack}</div> : null}
-          {list && held ? <p className="mt-3 text-meta text-ink-muted">{PUT_BACK_HELD[held]}</p> : null}
+          {held ? <p className="mt-3 text-meta text-ink-muted">{PUT_BACK_HELD[held]}</p> : null}
           <ul className="mt-3 divide-y divide-line">
             {versions.versions.map((version, index) => (
               <li key={version.id} className="flex items-center justify-between gap-3 py-2">

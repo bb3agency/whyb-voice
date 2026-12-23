@@ -162,10 +162,12 @@ export function CampaignHeaderActions({
         label={show === "controls" ? "Campaign actions" : "Copy this campaign"}
         moreLabel={`More actions for ${progress.name}`}
         actions={shown}
-        primaryFirst={show !== "duplicate"}
+        // A switched-off Stop looks the same whatever stands before it.
+        primaryFirst={show !== "duplicate" && (shown[0]?.id !== "stop" || stoppable)}
         phoneVisible={1}
         desktopVisible={2}
-        className="flex-wrap sm:justify-end"
+        // More stands level with the buttons beside it (34px here; a thumb's 44 on touch).
+        className="flex-wrap sm:justify-end [&_[aria-haspopup=menu]]:size-8.5 touch:[&_[aria-haspopup=menu]]:size-11"
       />
       {confirming === "stop" && (
         <ConfirmDialog
