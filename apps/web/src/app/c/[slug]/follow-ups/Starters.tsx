@@ -8,7 +8,7 @@ import { LoaderCircle, Lock, Plus } from "lucide-react";
 import { useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
-import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
   useCreateFollowUp,
@@ -33,14 +33,14 @@ function withoutSummary(
 }
 
 /** Opens Pip with the request written; the owner finishes the sentence and presses Ask. */
-export function NewFollowUpButton({ quiet = false }: { /** The page's filled one stands at its top. */ quiet?: boolean }) {
+export function NewFollowUpButton() {
   return (
     <button
       type="button"
-      className={`${quiet ? SECONDARY_BUTTON : PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
+      className={`${PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
       onClick={() => openAssistant({ prompt: NEW_FOLLOW_UP_PROMPT })}
     >
-      <PipMark plain={!quiet} size={16} className="shrink-0" />
+      <PipMark plain size={16} className="shrink-0" />
       New Follow-up
     </button>
   );

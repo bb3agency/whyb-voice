@@ -160,17 +160,17 @@ function WaitFields({
   return (
     <Field label={step.kind === "call" ? "Wait before calling" : "Wait"} error={invalid}>
       {(control) => (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-[7rem_minmax(0,9rem)] items-center gap-3">
           <input
             {...control}
-            className={`${FIELD} w-28`}
+            className={FIELD}
             inputMode="numeric"
             value={amount}
             onChange={(event) => update(event.target.value, unit)}
           />
           <select
             aria-label="Unit"
-            className={`${FIELD} w-36`}
+            className={FIELD}
             value={unit}
             onChange={(event) => update(amount, event.target.value as WaitUnit)}
           >

@@ -126,7 +126,7 @@ export function FollowUpsScreen() {
     },
     {
       id: "goal",
-      header: "Reached goal, 30 days",
+      header: "Reached the goal (30 days)",
       align: "right",
       sort: { value: (row) => row.counts.goal_30d, kind: "number" },
       cell: (row) => <span className="tabular-nums text-ink">{formatCount(row.counts.goal_30d)}</span>,
@@ -151,7 +151,8 @@ export function FollowUpsScreen() {
             ) : null}
           </>
         }
-        actions={write.allowed ? <NewFollowUpButton /> : undefined}
+        // An empty list holds the button itself.
+        actions={write.allowed && rows?.length !== 0 ? <NewFollowUpButton /> : undefined}
       />
 
       <Panel className="empty:hidden">
@@ -175,7 +176,7 @@ export function FollowUpsScreen() {
         <EmptyState
           message="No Follow-ups yet."
           hint={write.allowed ? "Describe one to Pip, or start from a ready-made one." : undefined}
-          action={write.allowed ? <NewFollowUpButton quiet /> : undefined}
+          action={write.allowed ? <NewFollowUpButton /> : undefined}
         />
       )}
 
