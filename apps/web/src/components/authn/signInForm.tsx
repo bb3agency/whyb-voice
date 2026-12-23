@@ -55,11 +55,12 @@ import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/au
 import { AUTH_BUTTON, AuthField, AuthProblemNotice } from "@/components/authn/fields";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
+import { NoticeBox } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { MAX_PASSWORD_CHARS } from "@/lib/authn/password";
-import { AUTHN_CODES, codeOf, codeWasRefused } from "@/lib/authn/problems";
+import { AUTHN_CODES, codeOf, codeWasRefused, isSessionGone } from "@/lib/authn/problems";
 import type { AuthnSession, RealmAuthn } from "@/lib/authn/realm";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { rememberTypedAddress } from "@/lib/authn/typedAddress";
@@ -153,6 +154,17 @@ export function SignInForm({
     },
   });
 
+  /** The sign-in waiting for its code is over (left too long, or ended elsewhere): no code
+   *  can finish it now, so the person is taken back to the password, with their address kept. */
+  const [ended, setEnded] = useState(false);
+  const passwordAgain = () => {
+    entry.type("");
+    setResent(false);
+    setResendReadyAt(null);
+    setEnded(true);
+    setStep("credentials");
+  };
+
   const submitCode = useMutation({
     ...SEND_NOW,
     mutationFn: (value: string) => authn.submitSecondFactor(value),
@@ -163,6 +175,7 @@ export function SignInForm({
     onError: (refused) => {
       codeInFlight.current = false;
       if (codeWasRefused(refused)) entry.refuse();
+      else if (isSessionGone(refused)) passwordAgain();
     },
   });
 
@@ -195,6 +208,7 @@ export function SignInForm({
       submitCode.reset();
     },
     onError: (error) => {
+      if (isSessionGone(error)) passwordAgain();
       // The server's own clock wins: a refusal inside its cooldown says how long is left.
       if (
         codeOf(error) === AUTHN_CODES.resendTooSoon &&
@@ -231,6 +245,7 @@ export function SignInForm({
     // Single flight: Enter in a text field submits the form, and a second Enter before
     // React re-renders would otherwise dispatch a second sign-in.
     if (signIn.isPending || opening) return;
+    setEnded(false);
     signInFeedback.run();
   });
 
@@ -243,7 +258,7 @@ export function SignInForm({
 
   if (step === "code") {
     return (
-      <form className="flex flex-col gap-5" onSubmit={onCode} noValidate>
+      <form className="flex flex-col gap-5" method="post" onSubmit={onCode} noValidate>
         {/* The address is NOT printed back, so a shoulder-surfed screenshot of this step
             does not pair an address with the fact that it signs in here. */}
         <AuthHeading title="Check your email" lead="We emailed a six-digit code. Valid for 10 minutes." />
@@ -278,7 +293,9 @@ export function SignInForm({
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={onCredentials} noValidate>
+    // `post`, because the browser submits this form itself when Enter comes before the page's
+    // script: a GET would put the password in the address, the history and every log on the way.
+    <form className="flex flex-col gap-5" method="post" onSubmit={onCredentials} noValidate>
       {heading}
       {alternatives}
       <AuthField
@@ -322,6 +339,11 @@ export function SignInForm({
       </div>
 
       <AuthProblemNotice error={signIn.error} />
+      {ended ? (
+        <NoticeBox tone="warn" title="This sign-in has ended">
+          <p role="alert">Enter your password again.</p>
+        </NoticeBox>
+      ) : null}
 
       <ActionButton
         type="submit"

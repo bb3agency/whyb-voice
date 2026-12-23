@@ -269,6 +269,7 @@ export function SetPasswordForm<T>({
         <AuthHeading title={title} />
         <form
           className="flex flex-col gap-4"
+          method="post"
           noValidate
           onSubmit={valid.onSubmit(() => {
             if (submit.isPending || token === "") return;

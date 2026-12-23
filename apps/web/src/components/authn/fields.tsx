@@ -8,7 +8,7 @@
  * hint, which is how one of six comes to be the unlabelled one.
  */
 
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type ChangeEvent, type ReactNode } from "react";
 
 import { Check, CircleAlert } from "lucide-react";
 
@@ -74,10 +74,23 @@ export function AuthField({
   const attach = useCallback(
     (el: HTMLInputElement | null) => {
       trackRef?.(el);
+      box.current = el;
       if (inputRef) inputRef.current = el;
     },
     [trackRef, inputRef],
   );
+  // The form is on the page before the page can answer, so a quick person has typed by the time
+  // it can, and a box that is still "empty" to the form would wipe that at its next draw.
+  const box = useRef<HTMLInputElement | null>(null);
+  const { value, onChange } = rest;
+  useLayoutEffect(() => {
+    const typed = box.current;
+    if (typed && typed.value !== "" && value === "") {
+      onChange?.({ target: typed, currentTarget: typed } as ChangeEvent<HTMLInputElement>);
+    }
+    // Once, for what was typed before now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const own = {
     ...rest,
     required: ask !== undefined || undefined,
