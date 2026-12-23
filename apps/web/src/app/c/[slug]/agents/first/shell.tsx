@@ -45,13 +45,22 @@ export function GuideSheet({
 }
 
 /**
+ * Room under a step for its pinned bar. Less on a phone, where the bar lies over the console's menu
+ * bar, whose height the page already leaves free; that menu is gone from `sm` and in a short window.
+ */
+const BAR_ROOM = {
+  tall: "pb-20 sm:pb-40 [@media(max-height:500px)]:pb-40",
+  button: "pb-8 sm:pb-28 [@media(max-height:500px)]:pb-28",
+  words: "sm:pb-20 [@media(max-height:500px)]:pb-20",
+} as const;
+
+/**
  * ONE STEP OF "MEET YOUR AGENT": its question as the heading, what it needs, and its one
  * primary action, on one white panel.
  *
  * On a phone the action sits in an opaque, full-width bar pinned to the bottom, in the thumb's
  * reach, padded for the home indicator (`env(safe-area-inset-bottom)`); the form keeps
- * `pb-44` of room under its content, more than the tallest bar (a reason, the button and two
- * text actions), so the last field scrolls fully clear of it. From `lg` up the bar is NOT pinned: it closes the step, after its last
+ * room under its content (`BAR_ROOM`), so the last field scrolls fully clear of it. From `lg` up the bar is NOT pinned: it closes the step, after its last
  * field, and takes its own space. A bar stuck to the window there covered the step's lower
  * fields (the language cards on "Its job" showed half-hidden under it) and its tint spanned
  * only the step's column, so on a wide screen the action is always the last thing in the
@@ -135,7 +144,7 @@ export function StepScreen({
   return (
     <Root
       {...(asForm ? { noValidate: true, onSubmit: submit } : {})}
-      className={`min-w-0 lg:pb-0 ${primary || aside ? "pb-44" : "pb-4"}`}
+      className={`min-w-0 lg:pb-0! ${primary && aside ? BAR_ROOM.tall : primary ? BAR_ROOM.button : aside ? BAR_ROOM.words : ""}`}
     >
       <Sheet>
         {onBack ? <StepBack onClick={onBack} /> : null}

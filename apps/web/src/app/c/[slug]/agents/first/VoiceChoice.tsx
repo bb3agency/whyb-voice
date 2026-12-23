@@ -262,7 +262,7 @@ function KindHeading({
       </div>
       <div className="flex flex-wrap justify-between gap-x-4 text-meta text-ink-muted">
         <p>{rung.blurb}</p>
-        {price.kind === "card" && price.trial ? <p className="text-brand-strong">{FREE_ON_TRIAL}</p> : null}
+        {price.kind === "card" && price.trial ? <p className="ml-auto text-brand-strong">{FREE_ON_TRIAL}</p> : null}
       </div>
       {surcharge !== null && price.kind !== "unknown" && words ? (
         <p className="text-meta text-ink-muted sm:text-right">+ {formatINRExact(surcharge)} a minute for the AI model</p>
