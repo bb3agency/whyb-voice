@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Building2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -27,7 +28,7 @@ import {
 import { Refused } from "@/components/admin/readFailure";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { useAdminAccess } from "@/app/admin/access";
-import { useCreateTenant, useTenants, type CreateOrgIn } from "@/lib/api/admin";
+import { useCreateTenant, useTenant, useTenants, type CreateOrgIn } from "@/lib/api/admin";
 import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import { previewSlug, slugIsDerivable } from "@/lib/api/signup";
@@ -74,6 +75,71 @@ function WentThrough({ slug, sentAt }: { slug: string; sentAt: number }) {
   );
 }
 
+/** The client the steps are for, in the address: Back from any of the steps comes to them again. */
+const MADE = "made";
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const showMade = (id: string | null) =>
+  window.history.replaceState(null, "", `${window.location.pathname}${id ? `?${MADE}=${id}` : ""}`);
+
+export function NewClientScreen() {
+  const asked = useSearchParams()?.get(MADE) ?? null;
+  const [arrivedFor, setArrivedFor] = useState(asked && ID.test(asked) ? asked : null);
+  // The menu's own "New client" leads here without it, for the next one.
+  if (arrivedFor !== null && asked === arrivedFor) {
+    return (
+      <MadeClient
+        id={arrivedFor}
+        onAnother={() => {
+          setArrivedFor(null);
+          showMade(null);
+        }}
+      />
+    );
+  }
+  return <NewClientForm asked={asked} />;
+}
+
+function MadeActions({ id, onAnother, open }: { id: string; onAnother: () => void; open?: Ref<HTMLAnchorElement> }) {
+  return (
+    <>
+      <button type="button" className={SECONDARY_BUTTON} onClick={onAnother}>
+        Add another client
+      </button>
+      <Link ref={open} href={`/admin/tenants/${id}`} className={PRIMARY_BUTTON}>
+        Open client
+      </Link>
+    </>
+  );
+}
+
+const BACK_TO_CLIENTS = { href: "/admin", label: "Back to clients" };
+
+/** The steps for a client made a moment ago, on the way back from one of them or after a reload. */
+function MadeClient({ id, onAnother }: { id: string; onAnother: () => void }) {
+  const client = useTenant(id);
+  return (
+    <PageStack>
+      <PageTop
+        summary={client.data ? <b>{client.data.name} is ready.</b> : null}
+        back={BACK_TO_CLIENTS}
+        actions={<MadeActions id={id} onAnother={onAnother} />}
+      />
+      {client.data ? (
+        <NextSteps created={client.data} />
+      ) : (
+        <Panel>
+          {client.error ? (
+            <ProblemNotice what="This client did not load." error={client.error} onRetry={() => void client.refetch()} />
+          ) : (
+            <Skeleton rows={6} />
+          )}
+        </Panel>
+      )}
+    </PageStack>
+  );
+}
+
 /**
  * New client: the operator enters the minimum (D-695) — the business's name and web
  * address, its type, and who the owner is — then sends the owner their invite. The owner
@@ -82,7 +148,7 @@ function WentThrough({ slug, sentAt }: { slug: string; sentAt: number }) {
  *
  * Primary job: create the account and get the owner in.
  */
-export function NewClientScreen() {
+function NewClientForm({ asked }: { asked: string | null }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [vertical, setVertical] = useState<CreateOrgIn["vertical_template"] | null>(null);
@@ -137,7 +203,16 @@ export function NewClientScreen() {
     setPhoneJudged(false);
     valid.reset();
     createTenant.reset();
+    showMade(null);
   };
+  // The menu's "New client", pressed under the steps: the address loses the client, so the form
+  // is the next one's.
+  const was = useRef(asked);
+  useEffect(() => {
+    if (was.current !== null && asked === null && created !== null) addAnother();
+    was.current = asked;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of the address counts
+  }, [asked]);
 
   useCopilotSurface(
     created !== null || write.refused
@@ -279,19 +354,8 @@ export function NewClientScreen() {
             "Creates the account and invites the owner."
           )
         }
-        back={created ? { href: "/admin", label: "Back to clients" } : undefined}
-        actions={
-          created ? (
-            <>
-              <button type="button" className={SECONDARY_BUTTON} onClick={addAnother}>
-                Add another client
-              </button>
-              <Link ref={openClient} href={`/admin/tenants/${created.id}`} className={PRIMARY_BUTTON}>
-                Open client
-              </Link>
-            </>
-          ) : undefined
-        }
+        back={created ? BACK_TO_CLIENTS : undefined}
+        actions={created ? <MadeActions id={created.id} onAnother={addAnother} open={openClient} /> : undefined}
       />
 
       {!created && write.reason && (
@@ -345,14 +409,16 @@ export function NewClientScreen() {
                   },
                 },
                 {
-                  onSuccess: (account) =>
+                  onSuccess: (account) => {
                     setCreated({
                       id: account.id,
                       name: name.trim(),
                       slug: account.slug,
                       status: account.status,
                       email: owner.email.trim(),
-                    }),
+                    });
+                    showMade(account.id);
+                  },
                 },
               );
               })(event);
