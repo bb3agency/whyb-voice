@@ -104,7 +104,11 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
       title="WhatsApp alerts to the owner"
       info="Hot-lead alerts go to the owner's mobile only if they have agreed to receive them. Record an agreement given during onboarding here; the client can turn it on or off themselves on their own Alerts screen."
     >
-      <RestrictionNote reason={write.reason} />
+      {write.reason && (
+        <div className="mb-4">
+          <RestrictionNote reason={write.reason} />
+        </div>
+      )}
 
       {/* Loading is a skeleton and a failure is a refusal — never "not opted in", which
           is the sentence an operator answers by recording one they have no document for. */}

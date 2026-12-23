@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { sentenceCase } from "@/components/admin/kit";
 import { Section } from "@/components/console/section";
-import { formatCount, formatINRExact, formatIST } from "@/components/ui";
+import { formatCount, formatINRExact, formatIST, formatDecimal } from "@/components/ui";
 import { AgentName } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
@@ -105,7 +105,7 @@ function AgentsTable({ rows }: { rows: AgentSpend[] }) {
       cell: (agent) => (
         <span className={`block text-right ${num}`}>
           {formatCount(agent.calls)}
-          <span className="block text-meta text-ink-muted">{agent.minutes} min</span>
+          <span className="block text-meta text-ink-muted">{formatDecimal(agent.minutes)} min</span>
         </span>
       ),
     },
@@ -176,7 +176,7 @@ function CallsTable({ rows, tenantId }: { rows: CallSpend[]; tenantId: string })
             <span className="whitespace-nowrap">{formatIST(call.started_at)}</span>
             <span className="block whitespace-nowrap text-meta font-normal text-ink-muted">
               {call.direction ? `${sentenceCase(call.direction)}, ` : ""}
-              {call.minutes} min
+              {formatDecimal(call.minutes)} min
             </span>
             {share?.share && (
               <span

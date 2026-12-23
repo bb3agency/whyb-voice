@@ -13,6 +13,7 @@ import {
   RestrictionNote,
   Skeleton,
   formatIST,
+  formatCount,
 } from "@/components/ui";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -213,7 +214,7 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
   // Unset terms are ABSENT, never zero: a rate of ₹0 is free minutes, an unset rate is a
   // plan that quotes none.
   const rows: { label: string; value: string | null }[] = [
-    { label: "Included minutes", value: row.included_minutes === null ? null : String(row.included_minutes) },
+    { label: "Included minutes", value: row.included_minutes === null ? null : formatCount(row.included_minutes) },
     // Named for the COLUMN, not a tier: `overage_rate_second` is a founder pricing lever,
     // "independent of the single voice quality" (`billing/service.py::OverageRung`).
     { label: "Base overage rate / min", value: rate(row.overage_rate_inr) },
@@ -221,9 +222,9 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
     // D-455: added for the minutes this client's OWN model choice upgraded.
     { label: "AI model surcharge / min", value: rate(row.llm_model_surcharge_inr) },
     { label: "Spend ceiling (ours)", value: money(row.hard_cap_spend_inr) },
-    { label: "Minute ceiling (ours)", value: row.hard_cap_minutes === null ? null : String(row.hard_cap_minutes) },
+    { label: "Minute ceiling (ours)", value: row.hard_cap_minutes === null ? null : formatCount(row.hard_cap_minutes) },
     { label: "Client's own spend cap", value: money(row.client_cap_spend_inr) },
-    { label: "Most campaign calls at once", value: String(row.concurrency_ceiling) },
+    { label: "Most campaign calls at once", value: formatCount(row.concurrency_ceiling) },
     { label: "In effect from", value: row.effective_from ? formatIST(row.effective_from, { year: true }) : "always" },
     { label: "Until", value: row.effective_to ? formatIST(row.effective_to, { year: true }) : "further notice" },
     // Retainer terms ended with D-707; a row written before then still shows them, last.
@@ -292,7 +293,7 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
       id: "included",
       header: "Included",
       align: "right",
-      cell: (row) => (row.included_minutes === null ? "—" : row.included_minutes),
+      cell: (row) => (row.included_minutes === null ? "—" : formatCount(row.included_minutes)),
     },
     { id: "base", className: "whitespace-nowrap", header: "Base overage / min", align: "right", cell: (row) => rate(row.overage_rate_inr) ?? "—" },
     { id: "second", className: "whitespace-nowrap", header: "Second overage / min", align: "right", cell: (row) => rate(secondOverageRate(row)) ?? "—" },

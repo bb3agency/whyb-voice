@@ -148,7 +148,8 @@ export function MemberRow({
             value={asked ?? member.role}
             disabled={busy || !write.allowed}
             title={lookup(ROLE_COPY, member.role)?.can}
-            className={`${FIELD_INLINE} max-sm:flex-1`}
+            // Its longest word whole, or "Owner" is cut beside the button at 320px.
+            className={`${FIELD_INLINE} min-w-28 max-sm:flex-1`}
             onChange={(event) => {
               resetIfSettled(setRole);
               setAsked(event.target.value as TenantMemberRole);

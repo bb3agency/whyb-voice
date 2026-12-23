@@ -302,7 +302,7 @@ function HowMade({ data }: { data: TenantSpend }) {
     >
       <div className="max-w-prose space-y-3">
       <p className="text-meta text-ink-muted">
-        {planLabel(data.plan_tier)} · {data.minutes_used} minutes across{" "}
+        {planLabel(data.plan_tier)} · {formatDecimal(data.minutes_used)} minutes across{" "}
         {formatCountOf(data.calls, "call")}
         {data.trial_calls > 0 &&
           (data.trial_calls === data.calls

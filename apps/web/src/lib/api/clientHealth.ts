@@ -33,7 +33,7 @@
  * from its own tables and fetches none of it back.
  */
 
-import type { NoticeTone } from "@/components/ui";
+import { formatCount, formatCountOf, type NoticeTone } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 
 import { holdRule } from "./holds";
@@ -330,18 +330,18 @@ export function signalCount(signal: HealthSignal): string | null {
   if (signal.count === null || signal.count === undefined) return null;
   switch (signal.rule) {
     case "deliveries_failing":
-      return `${signal.count} failed ${signal.count === 1 ? "delivery" : "deliveries"}`;
+      return `${formatCount(signal.count)} failed ${signal.count === 1 ? "delivery" : "deliveries"}`;
     case "knowledge_waiting":
-      return `${signal.count} ${signal.count === 1 ? "source" : "sources"} waiting`;
+      return `${formatCountOf(signal.count, "source")} waiting`;
     case "spend_cap_near":
       return `${signal.count}% of the ceiling used`;
     case "calls_stopped":
       return signal.severity === "stop"
-        ? `${signal.count} calls last week, none this week`
-        : `${signal.count} calls this week`;
+        ? `${formatCountOf(signal.count, "call")} last week, none this week`
+        : `${formatCountOf(signal.count, "call")} this week`;
     default:
       // A signal this build cannot name still has a number behind it, and printing it
       // bare beats hiding it: an operator who can read the rule name can read the count.
-      return String(signal.count);
+      return formatCount(signal.count);
   }
 }

@@ -16,6 +16,7 @@ import {
   formatCount,
   formatCountOf,
   formatINRExact,
+  formatDecimal,
 } from "@/components/ui";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
@@ -379,7 +380,7 @@ function ClientTable({ data }: { data: FleetSpend }) {
     { id: "calls", header: "Calls", align: "right", hideBelow: "md", cell: (tenant) => (
       <span className={`block text-right ${num}`}>
         {formatCount(tenant.calls)}
-        <span className="block text-meta text-ink-muted">{tenant.minutes_used} min</span>
+        <span className="block text-meta text-ink-muted">{formatDecimal(tenant.minutes_used)} min</span>
       </span>
     ) },
     {

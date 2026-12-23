@@ -18,6 +18,7 @@ import {
   Skeleton,
   formatCount,
   formatINRExact,
+  formatDecimal,
 } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
@@ -138,7 +139,7 @@ export function SpendCapPanel({
             <CapFact
               label="Spent this month"
               value={formatINRExact(data.spend_used_inr)}
-              note={`${data.minutes_used} minutes`}
+              note={`${formatDecimal(data.minutes_used)} minutes`}
             />
             <CapFact
               label="Ceiling in force"

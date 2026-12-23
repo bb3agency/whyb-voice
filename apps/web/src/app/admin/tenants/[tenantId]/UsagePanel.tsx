@@ -6,7 +6,7 @@ import Link from "next/link";
 import { MetricRow } from "@/components/admin/kit";
 import { Metric } from "@/components/console/metric";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, Skeleton, formatCount, formatCountOf, formatINRExact } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCount, formatCountOf, formatINRExact, formatDecimal } from "@/components/ui";
 import { adminSession } from "@/lib/api/admin";
 import { currentISTMonth } from "@/lib/api/invoice";
 import { useTenantSpend, type TenantSpend } from "@/lib/api/spend";
@@ -53,7 +53,7 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
             <Metric
               label="Cost to us this month"
               value={all ? formatINRExact(all.total_inr) : "—"}
-              hint={`${formatCountOf(spend.data.calls, "call")}, ${spend.data.minutes_used} minutes`}
+              hint={`${formatCountOf(spend.data.calls, "call")}, ${formatDecimal(spend.data.minutes_used)} minutes`}
             />
             {t?.active ? (
               <Metric
@@ -121,8 +121,8 @@ export function usageFacts(
         label: "Free test-call minutes used",
         value:
           trial.free_minutes === null
-            ? `${trial.minutes_used} (no limit)`
-            : `${trial.minutes_used} of ${trial.free_minutes}`,
+            ? `${formatDecimal(trial.minutes_used)} (no limit)`
+            : `${formatDecimal(trial.minutes_used)} of ${trial.free_minutes}`,
       },
       { key: "trial_cost_inr", label: "Cost to us since the trial began (₹)", value: trial.cost_to_us_inr },
     );
