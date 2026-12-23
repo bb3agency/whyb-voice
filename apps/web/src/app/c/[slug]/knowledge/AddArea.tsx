@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ComponentType } from "react";
+import { useId, useState, type ComponentType, type ReactNode } from "react";
 import { FileUp, Link2, MessageCircleQuestion, MessageSquareText, Tag } from "lucide-react";
 
 import { Panel } from "@/components/console/panel";
@@ -24,6 +24,9 @@ const ICONS: Record<Way, ComponentType<{ className?: string; "aria-hidden"?: boo
   file: FileUp,
   link: Link2,
 };
+
+/** A grey bar where words are still being read. */
+const WAITING = "block max-w-full rounded bg-ink/[0.06] motion-safe:animate-pulse";
 
 /** One way to add: icon above its label, from the top, so tiles whose labels wrap stay level; the first lies along the top until the card is wide. */
 const WAY_TILE =
@@ -74,11 +77,22 @@ export function AddArea({
   const way = chosen;
   const headingId = useId();
 
-  const ways: { value: Way; label: string }[] = [
+  const ways: { value: Way; label: ReactNode }[] = [
     { value: "say", label: "Type or say it" },
     {
       value: "offer",
-      label: profile.data ? offerChoiceLabel(profile.data.wording) : "What you offer",
+      // The general words are for a read that failed: shown while it runs, they would change as
+      // somebody is about to press them.
+      label: profile.data ? (
+        offerChoiceLabel(profile.data.wording)
+      ) : profile.isLoading ? (
+        <>
+          <span className="sr-only">Loading</span>
+          <span aria-hidden className={`${WAITING} my-1 h-3.5 w-28`} />
+        </>
+      ) : (
+        "What you offer"
+      ),
     },
     { value: "question", label: "Question and answer" },
     { value: "file", label: "Photo or file" },

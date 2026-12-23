@@ -6,7 +6,7 @@ import type { BusinessProfile } from "@/lib/api/businessProfile";
 import type { Me } from "@/lib/api/client";
 
 import { NEUTRAL_WORDING, businessProfileFixture } from "./businessProfileFixture";
-import { renderClientPage, type Routes } from "./harness";
+import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * What the business offers and its common questions on "What your agents know" (D-968).
@@ -60,6 +60,19 @@ async function fromMenu(list: HTMLElement, item: string) {
   fireEvent.click(within(list).getByRole("button", { name: /^More actions for/ }));
   await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
 }
+
+describe("the name of the offer choice", () => {
+  it("is not guessed while the business's own word is being read, and general when it cannot be", async () => {
+    await renderKnowledge(PLANS, { "/v1/business-profile": stillLoading() });
+    expect(await screen.findByRole("radio", { name: "Loading" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "What you offer" })).toBeNull();
+  });
+
+  it("is the general one when the read fails", async () => {
+    await renderKnowledge(PLANS, { "/v1/business-profile": problem(404) });
+    expect(await screen.findByRole("radio", { name: "What you offer" })).toBeTruthy();
+  });
+});
 
 describe("the business profile on What your agents know", () => {
   it("shows what it offers and its questions in the business's own words", async () => {

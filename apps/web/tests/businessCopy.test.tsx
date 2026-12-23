@@ -19,7 +19,7 @@ import { withGeneratedCopy } from "@/lib/verticalExamples";
 
 import { examplesOf } from "./businessTypesFixture";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { NO_BUSINESS_COPY, renderAdminPage, renderClientPage, stillLoading, type Routes } from "./harness";
+import { NO_BUSINESS_COPY, problem, renderAdminPage, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * D-827: the account's own AI-written examples are laid over the per-trade table, which
@@ -147,6 +147,20 @@ describe("the teach box's example is the account's own", () => {
     expect(shown).not.toMatch(/₹|chilli/i);
     fireEvent.click(screen.getByRole("button", { name: "Our prices:" }));
     expect((teachBox() as HTMLTextAreaElement).value).toBe("Our prices: ");
+  });
+
+  it("offers no general starters while the business's own examples are being read", async () => {
+    await renderClientPage(<TeachBox allowed reason={null} />, { ...TEACH_READS, "/v1/business-copy": stillLoading() });
+    expect((await screen.findByRole("textbox", { name: "What should your agents know?" })).getAttribute("placeholder")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Start with" })).toBeNull();
+  });
+
+  it("offers the general starters when they cannot be read", async () => {
+    await renderClientPage(<TeachBox allowed reason={null} />, {
+      ...TEACH_READS,
+      "/v1/business-copy": problem(404),
+    });
+    expect(await screen.findByRole("list", { name: "Start with" })).toBeTruthy();
   });
 
   it("names what happens next and labels the action by it", async () => {

@@ -182,7 +182,7 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
               value={words}
               onChange={(event) => setWords(event.target.value)}
               disabled={locked}
-              placeholder={prompts.placeholder}
+              placeholder={copy.isLoading ? undefined : prompts.placeholder}
               className="block min-h-28 max-h-72 w-full resize-none rounded-t-card [field-sizing:content] bg-transparent px-4 pt-3 pb-2 text-body text-ink placeholder:text-ink-faint focus:outline-none disabled:cursor-not-allowed"
             />
             <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
@@ -224,7 +224,13 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
               {ASSISTANT_NAME} sorts it into facts. You check each before saving.
             </p>
           )}
-          {examples.length ? (
+          {copy.isLoading ? (
+            // The examples of this business are on their way; general ones would change under a finger.
+            <div aria-hidden className="space-y-2">
+              <span className="block h-5 w-36 rounded bg-ink/[0.06] motion-safe:animate-pulse" />
+              <span className="block h-[34px] w-52 max-w-full rounded-full bg-ink/[0.06] motion-safe:animate-pulse touch:h-11" />
+            </div>
+          ) : examples.length ? (
             <div className="space-y-2">
               <p id={`${inputId}-ideas`} className="text-meta font-semibold text-ink-muted">
                 {ownExample ? "Tap an example to start" : "Start with"}
