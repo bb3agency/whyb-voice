@@ -17,7 +17,8 @@ type Voice = WorkedMonthVoice["voice"];
  * Every figure is a string the server computed in NUMERIC and rounded once; this module
  * only formats it, and says each figure once. Money keeps its paise (`wholeRupees`) because a
  * reader checks these lines against each other: ₹4.50 x 3,000 must visibly equal the
- * talk-time figure, which the one-decimal display rule would blur.
+ * talk-time figure, which the one-decimal display rule would blur. The price of a
+ * minute keeps both decimals even when they are zeros, as on every client screen.
  * The voice names are the card's own labels, passed in, so the month cannot name a voice
  * differently from the table beside it.
  */
@@ -35,7 +36,7 @@ export function workedMonthLines(
   labels: Record<Voice, string>,
 ): WorkedMonthLines {
   const opening = `A month of ${month.minutes.toLocaleString("en-IN")} minutes on ${labels[row.voice]}`;
-  const rate = `${wholeRupees(row.inr_per_min)} a minute`;
+  const rate = `${formatINRExact(row.inr_per_min)} a minute`;
   if (row.total_inr === null || row.all_in_inr_per_min === null || month.number_inr_per_month === null) {
     return {
       voice: row.voice,
@@ -54,7 +55,7 @@ export function workedMonthLines(
   return {
     voice: row.voice,
     headline: `${opening}: ${wholeRupees(row.total_inr)}, nothing added`,
-    breakdown: `${wholeRupees(row.talk_inr)} of talk time at ${rate}, ${number}${fee}. That is ${wholeRupees(row.all_in_inr_per_min)} a minute with everything in it.`,
+    breakdown: `${wholeRupees(row.talk_inr)} of talk time at ${rate}, ${number}${fee}. That is ${formatINRExact(row.all_in_inr_per_min)} a minute with everything in it.`,
   };
 }
 

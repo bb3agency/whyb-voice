@@ -13,7 +13,6 @@ import type { ContentBlock, ContentPageCopy, TradePageCopy } from "@/lib/marketi
 import { contentJsonLd } from "@/lib/seo/structuredData";
 import { GUIDE_PAGES, INTEGRATION_PAGES, PLACE_PAGES, PUBLIC_ROUTES, TRADE_PAGES, type DatedPage } from "@/lib/site";
 
-import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { stubApi } from "./harness";
 
@@ -196,7 +195,7 @@ describe("the lists the site map and the index pages read", () => {
 
 const FIGURE_PAGES = PAGES.filter(({ page }) => texts(page).some((text) => text.includes("{{")));
 const BOTH_OPEN: PublicRateCard = {
-  ...ONE_PRICE_CARD,
+  ...RATE_CARD,
   voice_not_offered: null,
   voice_not_offered_notice: null,
   number_inr_per_month: "321.45",
@@ -208,31 +207,31 @@ describe("our own figures in a page's prose", () => {
     FIGURE_PAGES.map(({ name, page }) => [name, fillTokens(texts(page).join("\n"), card)] as const);
 
   it("prices the voice that is open, and calls the other one not open yet", () => {
-    for (const [name, text] of filled(ONE_PRICE_CARD)) {
+    for (const [name, text] of filled(RATE_CARD)) {
       expect(text, name).not.toMatch(/Clear(?! is not open yet)/);
       expect(text, name).not.toContain("our everyday voice");
     }
     for (const [name, text] of filled(BOTH_OPEN)) expect(text, name).not.toContain("not open yet");
-    expect(fillTokens("With {{voice}} talk time is {{price}}.", ONE_PRICE_CARD)).toBe(
-      "With Studio, our most natural voice, talk time is ₹7 a minute.",
+    expect(fillTokens("With {{voice}} talk time is {{price}}.", RATE_CARD)).toBe(
+      "With Studio, our most natural voice, talk time is ₹6.00 a minute.",
     );
     expect(fillTokens("With {{voice}} talk time is {{price}}.", BOTH_OPEN)).toBe(
-      "With Clear, our everyday voice, talk time is ₹5.25 a minute.",
+      "With Clear, our everyday voice, talk time is ₹4.50 a minute.",
     );
   });
 
   it("adds the guide's month up from the card, with every fee it charges", () => {
-    expect(fillTokens("{{month.talk}}", ONE_PRICE_CARD)).toBe("₹6,545, at ₹7 a minute");
-    expect(fillTokens("{{month.total}}", ONE_PRICE_CARD)).toBe("the talk time and the number’s monthly fee, added up");
-    expect(fillTokens("{{plan}}", ONE_PRICE_CARD)).toBe("no monthly plan fee");
-    // 935 x 5.25 + 321.45 + 999.00
-    expect(fillTokens("{{month.total}}", BOTH_OPEN)).toBe("₹6,229.20");
+    expect(fillTokens("{{month.talk}}", RATE_CARD)).toBe("₹5,610, at ₹6.00 a minute");
+    expect(fillTokens("{{month.total}}", RATE_CARD)).toBe("the talk time and the number’s monthly fee, added up");
+    expect(fillTokens("{{plan}}", RATE_CARD)).toBe("no monthly plan fee");
+    // 935 x 4.50 + 321.45 + 999.00
+    expect(fillTokens("{{month.total}}", BOTH_OPEN)).toBe("₹5,527.95");
     expect(fillTokens("{{plan}}", BOTH_OPEN)).toBe("a monthly platform fee of ₹999");
   });
 
   it("never prices a minute by the pack", () => {
     for (const { name, page } of PAGES)
-      expect(fillTokens(texts(page).join("\n"), ONE_PRICE_CARD), name).not.toMatch(
+      expect(fillTokens(texts(page).join("\n"), RATE_CARD), name).not.toMatch(
         /(bigger|larger|smaller) pack|lower rate|pack’s ₹|depending on the pack|from ₹[\d.]+ (a|per) minute/i,
       );
   });
@@ -247,7 +246,7 @@ describe("our own figures in a page's prose", () => {
   });
 
   it("refuses a token nobody defined", () => {
-    expect(() => fillTokens("{{price.other}}", ONE_PRICE_CARD)).toThrow(/unknown token/);
+    expect(() => fillTokens("{{price.other}}", RATE_CARD)).toThrow(/unknown token/);
   });
 });
 

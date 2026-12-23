@@ -1,5 +1,5 @@
 import { ScrollRegion } from "@/components/ui";
-import { formatINR, formatPayableINR } from "@/lib/numberDisplay";
+import { formatINR, formatINRExact } from "@/lib/numberDisplay";
 import {
   headlineVoice,
   minuteRate,
@@ -28,7 +28,7 @@ import {
  * It is two `<input type="radio">` and two `<label>`, styled through Tailwind's `peer` variant
  * (the sibling combinator). A radio group works with scripting off, with a failed bundle and
  * in a crawler, on a page whose whole job is one question; `useState` would make the price
- * depend on a bundle. Tab, the arrow keys and the announcement ("Studio voice, ₹5 a
+ * depend on a bundle. Tab, the arrow keys and the announcement ("Studio voice, ₹5.00 a
  * minute, radio button, 2 of 2, selected") are the platform's own.
  *
  * `components/interior/Tabs` is `"use client"` (UX-DOCTRINE §3's decision is D-559), and
@@ -133,7 +133,7 @@ function VoicePrice({ card, voice }: { card: PublicRateCard; voice: VoiceTier })
       <span className="text-sm font-emphasis">{tierLabel(card, voice)} voice</span>{" "}
       <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-2xl font-semibold tracking-tight tabular-nums text-ink sm:text-3xl">
-          {formatPayableINR(minuteRate(card, voice))}
+          {formatINRExact(minuteRate(card, voice))}
         </span>{" "}
         <span className="text-sm">a minute</span>
       </span>

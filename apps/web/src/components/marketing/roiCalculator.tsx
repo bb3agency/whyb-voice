@@ -79,7 +79,7 @@ import { Bot, ChevronDown, Filter, Handshake, TrendingDown, UserRound } from "lu
 import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { SliderTrack } from "@/components/arc/slider";
 import { TICK_BOX } from "@/components/businessProfile/fields";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact } from "@/lib/numberDisplay";
 import {
   headlineVoice,
   minuteRate,
@@ -380,7 +380,7 @@ function voiceOptions(
   return VOICE_TIERS.map((voice) => {
     return {
       id: voice,
-      label: `${tierLabel(card, voice)} voice — ${formatPayableINR(minuteRate(card, voice))}/min`,
+      label: `${tierLabel(card, voice)} voice — ${formatINRExact(minuteRate(card, voice))}/min`,
       ...(voice === voiceNotOffered(card) ? { chip: "Not open yet" } : {}),
       caption:
         // No agent can start on or be moved to this rung on this deployment (the server's
@@ -971,7 +971,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 {formatPaiseINR(result.whybPaise)}
               </p>
               <p className="mt-2 text-base text-ink-muted">
-                You pay for minutes used, at {formatPayableINR(selectedRate)}/min
+                You pay for minutes used, at {formatINRExact(selectedRate)}/min
                 on the {tierLabel(card, voice)} voice: it rises with your calls and falls to zero on a quiet day. No
                 salaries to carry between the busy months.
               </p>
@@ -1160,15 +1160,15 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 <span className="font-emphasis text-ink">WHYB Voice</span> = calls a
-                day × average length × {formatPayableINR(selectedRate)}/min ×
+                day × average length × {formatINRExact(selectedRate)}/min ×
                 working days.{" "}
                 {/* The bullet leads with the voice this opened on, then the other with why
                     it is not selectable: leading with a rate the sum above did not use would
                     explain it wrongly. */}
-                {formatPayableINR(minuteRate(card, openedVoice))}/min is what a minute on the{" "}
+                {formatINRExact(minuteRate(card, openedVoice))}/min is what a minute on the{" "}
                 {tierLabel(card, openedVoice)} voice costs with every pack, read from our own
                 rate card when this page loaded. The {tierLabel(card, otherVoice)} voice is{" "}
-                {formatPayableINR(minuteRate(card, otherVoice))}/min on the same card and{" "}
+                {formatINRExact(minuteRate(card, otherVoice))}/min on the same card and{" "}
                 {voiceNotOffered(card) === otherVoice ? (
                   <>
                     cannot be chosen at the moment, for the reason printed beside it above,

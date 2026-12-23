@@ -7,14 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Home from "@/app/page";
 import { HOME } from "@/components/marketing/home/band";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact } from "@/lib/numberDisplay";
 import { minuteRate } from "@/lib/api/rateCard";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
 import { copyUnder, tsSources } from "./copyScan";
 import { relPosix } from "./repoPaths";
-import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
-import { RATE_CARD_ROUTES } from "./fixtures/rateCard";
+import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { stubApi } from "./harness";
 
 /**
@@ -1262,8 +1261,6 @@ describe("the footer's legal links", () => {
  * rate, recompute live as the buyer changes an input, and expose the assumptions.
  */
 describe("the ROI calculator", () => {
-  beforeEach(() => stubApi({ ...RATE_CARD_ROUTES, "/v1/public/rate-card": ONE_PRICE_CARD }));
-
   function calc(container: HTMLElement): HTMLElement {
     const el = container.querySelector<HTMLElement>("[data-roi-calculator]");
     expect(el, "the calculator did not render").not.toBeNull();
@@ -1274,7 +1271,7 @@ describe("the ROI calculator", () => {
     const { container } = render(await Home());
     // Inside the calculator, never leaking into the rest of the page, which the no-price bans
     // still guard. Read from the fixture rather than typed.
-    expect(calc(container).textContent).toContain(`${formatPayableINR(minuteRate(ONE_PRICE_CARD, "studio"))}/min`);
+    expect(calc(container).textContent).toContain(`${formatINRExact(minuteRate(RATE_CARD, "studio"))}/min`);
   });
 
   it("computes headcount and recomputes live when call volume changes", async () => {
@@ -1298,11 +1295,11 @@ describe("the ROI calculator", () => {
 
   it("recomputes the WHYB Voice monthly figure as inputs change", async () => {
     const { container } = render(await Home());
-    // Default 200 × 26 × 2 min × ₹7.00 = ₹72,800.00 — the STUDIO price, because that is
+    // Default 200 × 26 × 2 min × ₹6.00 = ₹62,400.00 — the STUDIO price, because that is
     // the voice the calculator opens on (D-629): no agent can be put on a Clear voice until
     // somebody attests its price, so opening on Clear would quote a rate this buyer
     // cannot run at.
-    expect(calc(container).textContent).toContain("₹72,800");
+    expect(calc(container).textContent).toContain("₹62,400");
     fireEvent.change(screen.getByRole("spinbutton", { name: "Calls a day" }), {
       target: { value: "100" },
     });
@@ -1481,8 +1478,9 @@ describe("the ROI calculator", () => {
 
   it("says by how much hiring is cheaper when the comparison goes against us", async () => {
     const { container } = render(await Home());
-    // 72,800 for us against 64,000 for two telecallers, as the calculator opens.
-    expect(calc(container).textContent).toMatch(/hiring costs\s*₹8,800\s*less a\s*month/);
+    // 3-minute calls: 93,600 for us against 64,000 for two telecallers.
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Average call length" }), { target: { value: "3" } });
+    expect(calc(container).textContent).toMatch(/hiring costs\s*₹29,600\s*less a\s*month/);
   });
 
   it("shows commas, holds a number at the most it takes, and says so", async () => {

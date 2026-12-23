@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 
 import {
   fetchPublicRateCard,
@@ -117,9 +117,9 @@ const metered = (step: number | null): readonly { title: string; body: string }[
   },
 ];
 
-/** What a minute on one voice costs: "₹5 a minute". */
+/** What a minute on one voice costs: "₹5.00 a minute". */
 function minutePrice(card: PublicRateCard, voice: VoiceTier): string {
-  return `${formatPayableINR(minuteRate(card, voice))} a minute`;
+  return `${formatINRExact(minuteRate(card, voice))} a minute`;
 }
 
 /** A section heading under its label. */
@@ -231,7 +231,7 @@ export default async function PricingPage() {
               <div className="mt-8 rounded-xl border border-line bg-surface p-4 sm:mt-10 sm:p-8 [&>fieldset:first-child]:mt-0">
                 <RateCard card={rateCard} />
                 {/* Everything the headline leaves out, once the packs have been seen. */}
-                <ul className="mt-8 grid grid-cols-1 gap-x-10 gap-y-3 border-t border-line pt-6 lg:grid-cols-2">
+                <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-3 border-t border-line pt-6 md:mt-0 lg:grid-cols-2">
                   {notOpen === null ? null : (
                     <CardNote>
                       <span className="font-emphasis text-ink">{tierLabel(rateCard, notOpen)} voice.</span>{" "}

@@ -6,13 +6,13 @@ import {
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 
 import { typeset } from "./typeset";
 
 /**
  * The live rate card's figures inside a content page's prose. A token is a whole phrase
- * ("₹6 a minute"), so the words that stand in for it when the
+ * ("₹6.00 a minute"), so the words that stand in for it when the
  * card cannot be read are a whole phrase too, and the sentence around it stays a sentence.
  *
  * No token names a voice of the page's choosing: `voice` and `price` are the everyday voice
@@ -45,7 +45,7 @@ function offeredVoice(card: PublicRateCard): VoiceTier {
   return voiceNotOffered(card) === "clear" ? "studio" : "clear";
 }
 
-const rate = (card: PublicRateCard, voice: VoiceTier) => `${formatPayableINR(minuteRate(card, voice))} a minute`;
+const rate = (card: PublicRateCard, voice: VoiceTier) => `${formatINRExact(minuteRate(card, voice))} a minute`;
 
 function rates(card: PublicRateCard): string {
   const shut = voiceNotOffered(card);

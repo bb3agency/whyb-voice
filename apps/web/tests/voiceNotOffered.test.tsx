@@ -8,7 +8,7 @@ import type { TierLabels } from "@/app/c/[slug]/billing/lots";
 import { RateCard } from "@/components/marketing/rateCard";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
 import { headlineVoice, minuteRate, type PublicRateCard } from "@/lib/api/rateCard";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact } from "@/lib/numberDisplay";
 
 import { RATE_CARD } from "./fixtures/rateCard";
 import { stubApi } from "./harness";
@@ -102,7 +102,7 @@ describe("the ROI calculator's own words about which voice it prices", () => {
       );
       expect(picker?.querySelector("legend")?.textContent).toBe("Which voice your agents use");
       for (const [name, voice] of [["Clear", "clear"], ["Studio", "studio"]] as const) {
-        expect(picker?.textContent).toContain(`${name} voice — ${formatPayableINR(minuteRate(card, voice))}/min`);
+        expect(picker?.textContent).toContain(`${name} voice — ${formatINRExact(minuteRate(card, voice))}/min`);
       }
       expect(container.textContent).not.toMatch(/₹[\d,]+ pack|list rate/i);
       unmount();

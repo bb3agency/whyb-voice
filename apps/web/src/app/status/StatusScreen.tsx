@@ -153,8 +153,13 @@ function IncidentRow({ incident }: { incident: StatusIncident }) {
         </StatusPill>
       </div>
       <p className="mt-1 text-meta text-ink-faint">
-        Started {formatIST(incident.started_at)}
-        {incident.resolved_at && <> · resolved {formatIST(incident.resolved_at)}</>}
+        <span className="whitespace-nowrap">Started {formatIST(incident.started_at)}</span>
+        {incident.resolved_at && (
+          <>
+            {" · "}
+            <span className="whitespace-nowrap">resolved {formatIST(incident.resolved_at)}</span>
+          </>
+        )}
       </p>
     </li>
   );

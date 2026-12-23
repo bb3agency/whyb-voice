@@ -43,7 +43,7 @@ describe("the worked month", () => {
     const lines = workedMonthLines(month, month.voices[0], LABELS);
     expect(lines.headline).toBe("A month of 3,000 minutes on Clear: ₹12,321.45, nothing added");
     expect(lines.breakdown).toBe(
-      "₹12,000 of talk time at ₹4 a minute, one phone number at ₹321.45. That is ₹4.11 a minute with everything in it.",
+      "₹12,000 of talk time at ₹4.00 a minute, one phone number at ₹321.45. That is ₹4.11 a minute with everything in it.",
     );
   });
 
@@ -72,7 +72,7 @@ describe("the worked month", () => {
     expect(text).toContain(ALL_IN.worked_month!.registered_buyer_note);
     expect(text).toMatch(/an example, not a quote/i);
     // No figure in the section the server did not send.
-    const sent = ["₹12,321.45", "₹12,000", "₹4", "₹4.11", "₹321.45", "₹17,721.45", "₹17,400", "₹5.80", "₹5.91"];
+    const sent = ["₹12,321.45", "₹12,000", "₹4.00", "₹4.11", "₹321.45", "₹17,721.45", "₹17,400", "₹5.80", "₹5.91"];
     for (const figure of text.match(/₹[\d,]+(\.\d+)?/g) ?? []) expect(sent).toContain(figure);
   });
 

@@ -14,16 +14,15 @@ import { INDUSTRIES } from "@/lib/marketing/industries";
 
 import { headlineVoice, minuteRate, packMinutes, tierLabel, VOICE_TIERS } from "@/lib/api/rateCard";
 
-import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { noReply, stubApi } from "./harness";
 
-/** `"50000.00"` → `"₹50,000"`. The page's own rule: whole rupees drop the paise. */
+/** The price of a minute, to the paisa as every client screen prints it: `"6.0000"` → `"₹6.00"`. */
 function formatRateForTest(rate: string): string {
-  const [whole, fraction = ""] = Number(rate).toFixed(2).split(".");
-  return `₹${Number(whole).toLocaleString("en-IN")}${fraction === "00" ? "" : `.${fraction}`}`;
+  return `₹${Number(rate).toFixed(2)}`;
 }
 
+/** `"50000.00"` → `"₹50,000"`: a whole amount drops its paise. */
 function formatAmountForTest(amount: string): string {
   const whole = Number(amount.split(".")[0]).toLocaleString("en-IN");
   return `₹${whole}`;
@@ -241,7 +240,7 @@ describe("the pricing page", () => {
           RATE_CARD.packs.map((pack) => formatAmountForTest(pack.amount_inr)),
         )
         .concat(
-          RATE_CARD.worked_month.voices.flatMap((row) => [row.inr_per_min, row.talk_inr].map(formatRateForTest)),
+          RATE_CARD.worked_month.voices.flatMap((row) => [formatRateForTest(row.inr_per_min), formatAmountForTest(row.talk_inr)]),
         ),
     );
     // Per text node: a whole-rupee figure ("₹4") followed by a sibling's digits ("500 min")
@@ -273,12 +272,12 @@ describe("the pricing page", () => {
   });
 
   it("prints each voice's price once, and for every pack its amount and its minutes", async () => {
-    stubApi({ "/v1/public/rate-card": ONE_PRICE_CARD });
+    stubApi(RATE_CARD_ROUTES);
     const { container } = render(await PricingPage());
     const selfServe = container.querySelector("#self-serve");
     const text = selfServe?.textContent ?? "";
     for (const voice of VOICE_TIERS) {
-      const price = `${formatRateForTest(minuteRate(ONE_PRICE_CARD, voice))} a minute`;
+      const price = `${formatRateForTest(minuteRate(RATE_CARD, voice))} a minute`;
       expect(text.split(price), `${voice} is priced more than once`).toHaveLength(2);
     }
     // Counted per layout and per voice: a pack is a COLUMN from `md` up and a row on a phone
@@ -287,9 +286,9 @@ describe("the pricing page", () => {
       "[data-rate-layout='columns'] thead th[scope='col']",
     );
     const stackedRows = selfServe?.querySelectorAll("[data-rate-layout='rows'] tbody tr");
-    expect(columnHeadings).toHaveLength(ONE_PRICE_CARD.packs.length * VOICE_TIERS.length);
-    expect(stackedRows).toHaveLength(ONE_PRICE_CARD.packs.length * VOICE_TIERS.length);
-    for (const pack of ONE_PRICE_CARD.packs) {
+    expect(columnHeadings).toHaveLength(RATE_CARD.packs.length * VOICE_TIERS.length);
+    expect(stackedRows).toHaveLength(RATE_CARD.packs.length * VOICE_TIERS.length);
+    for (const pack of RATE_CARD.packs) {
       expect(text).toContain(formatAmountForTest(pack.amount_inr));
       for (const voice of VOICE_TIERS) {
         expect(text).toContain(`${packMinutes(pack, voice).toLocaleString("en-IN")} min`);
@@ -302,7 +301,7 @@ describe("the pricing page", () => {
   });
 
   it("says nowhere on the priced pages that a bigger pack is cheaper", async () => {
-    stubApi({ "/v1/public/rate-card": ONE_PRICE_CARD });
+    stubApi(RATE_CARD_ROUTES);
     for (const page of [PricingPage, RoiPage, ResourcesPage]) {
       const { container, unmount } = render(await page());
       expect(bodyText(container)).not.toMatch(
@@ -389,7 +388,7 @@ describe("the pricing page", () => {
   it("quotes a price once outside the rate card, in the headline", async () => {
     // True figures said over and over read as several different prices, so the prose, which is
     // the page minus the card, may name each rupee figure ONCE.
-    stubApi({ "/v1/public/rate-card": ONE_PRICE_CARD });
+    stubApi(RATE_CARD_ROUTES);
     const { container } = render(await PricingPage());
     let prose = bodyText(container);
     for (const part of container.querySelectorAll("#self-serve fieldset")) {
@@ -400,13 +399,13 @@ describe("the pricing page", () => {
       counted.set(figure, (counted.get(figure) ?? 0) + 1);
     }
     // The worked month multiplies the same price out, so it says it a second time.
-    const price = formatRateForTest(minuteRate(ONE_PRICE_CARD, "studio"));
+    const price = formatRateForTest(minuteRate(RATE_CARD, "studio"));
     for (const [figure, times] of counted) {
       expect(times, `${figure} is quoted ${times} times outside the card`).toBe(figure === price ? 2 : 1);
     }
     // The headline is a price somebody can be put on, so it is the voice that is open.
     expect(container.querySelector("h1")?.textContent).toBe(
-      `Talk time on the ${tierLabel(ONE_PRICE_CARD, "studio")} voice: ${price} a minute`,
+      `Talk time on the ${tierLabel(RATE_CARD, "studio")} voice: ${price} a minute`,
     );
   });
 

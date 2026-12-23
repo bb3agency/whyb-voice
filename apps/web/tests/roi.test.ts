@@ -18,7 +18,6 @@ import {
   VOICE_TIERS,
 } from "@/lib/api/rateCard";
 
-import { ONE_PRICE_CARD } from "./fixtures/onePriceCard";
 import { RATE_CARD } from "./fixtures/rateCard";
 
 /**
@@ -441,16 +440,16 @@ describe("the rate card's per-voice rates", () => {
 
   it("prices a minute per voice, the same with every pack", () => {
     for (const voice of VOICE_TIERS)
-      for (const pack of ONE_PRICE_CARD.packs) expect(minuteRate(ONE_PRICE_CARD, voice)).toBe(packRate(pack, voice));
+      for (const pack of RATE_CARD.packs) expect(minuteRate(RATE_CARD, voice)).toBe(packRate(pack, voice));
   });
 
   it("prices the comparison at the chosen voice's rate", () => {
     // 200 × 26 × 2 min = 10,400 min, at each voice's own price.
     const minutes = 10_400;
     const at = (voice: "clear" | "studio") =>
-      computeRoi({ ...BASE, whybPaisePerMin: ratePaisePerMin(minuteRate(ONE_PRICE_CARD, voice)) }).whybPaise;
-    expect(at("clear")).toBe(minutes * 525);
-    expect(at("studio")).toBe(minutes * 700);
+      computeRoi({ ...BASE, whybPaisePerMin: ratePaisePerMin(minuteRate(RATE_CARD, voice)) }).whybPaise;
+    expect(at("clear")).toBe(minutes * 450);
+    expect(at("studio")).toBe(minutes * 600);
   });
 
   it("passes the tier NAMES through from the card rather than holding any", () => {
