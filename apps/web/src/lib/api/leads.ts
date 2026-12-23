@@ -183,9 +183,6 @@ export function useEditLead(session: Session) {
   });
 }
 
-/** What an edit can change on the lead itself, taken from the server's answer to it. */
-const EDITED_FIELDS = ["name", "status", "status_set_by", "assigned_to", "assigned_to_name", "updated_at"] as const;
-
 /**
  * The saved lead on every page and row already on screen, until the re-read `invalidateEditedLead`
  * asks for lands. Without it a control shows its new value while it saves, falls back to the old one
@@ -193,10 +190,9 @@ const EDITED_FIELDS = ["name", "status", "status_set_by", "assigned_to", "assign
  */
 export function showEditedLead(client: QueryClient, org: string, leadId: string, saved: Lead | undefined): void {
   if (saved?.id !== leadId) return;
-  const edited = Object.fromEntries(EDITED_FIELDS.map((field) => [field, saved[field]])) as Pick<
-    Lead,
-    (typeof EDITED_FIELDS)[number]
-  >;
+  // What an edit can change on the lead itself, taken from the server's answer to it.
+  const { name, status, status_set_by, assigned_to, assigned_to_name, updated_at } = saved;
+  const edited = { name, status, status_set_by, assigned_to, assigned_to_name, updated_at };
   client.setQueryData<Lead>(["lead", org, leadId], (lead) => (lead ? { ...lead, ...edited } : lead));
   client.setQueriesData<{ items?: Lead[] }>({ queryKey: ["leads", org] }, (list) =>
     list?.items?.some((lead) => lead.id === leadId)

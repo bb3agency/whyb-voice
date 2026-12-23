@@ -405,8 +405,30 @@ describe("Admin > Clients' WhatsApp", () => {
     });
     expect(await screen.findByText("of 10 used")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
-    // The client, then the number's own verified name, each on its own line.
-    expect(screen.getAllByText("Lakshmi Traders", { selector: "p" })).toHaveLength(2);
+    // The client opens; the number's own verified name is the same, so it is not said again.
+    expect(screen.getAllByText("Lakshmi Traders")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Lakshmi Traders" }).getAttribute("href")).toBe("/admin/tenants/t1");
+  });
+
+  it.each([
+    ["Lakshmi Fashions", "Shown as Lakshmi Fashions"],
+    [null, "Name not approved yet"],
+  ])("says under the client what callers see when its name there is %s", async (verified_name, said) => {
+    const [client] = ADMIN_WHATSAPP.clients;
+    renderAdminPage(<WhatsAppAdminPage />, {
+      "/v1/admin/whatsapp": {
+        ...ADMIN_WHATSAPP,
+        clients: [{ ...client, accounts: client.accounts.map((account) => ({ ...account, verified_name })) }],
+      },
+      "/v1/admin/me": {
+        user_id: "admin-1",
+        realm: "admin",
+        role: "superadmin",
+        permissions: ["admin:tenants"],
+        impersonating: false,
+      },
+    });
+    expect(await screen.findByText(said)).toBeTruthy();
   });
 
   it("asks nothing it can only be refused when the admin may not read clients' WhatsApp", async () => {

@@ -189,7 +189,7 @@ describe("credential groups", () => {
 
 describe("a link that names only a key", () => {
   it("opens the setting's own section, or its row under credentials", () => {
-    const config = { sections: OPS_CONFIG_SECTIONS, fields: [field({ key: "razorpay_key_id", section: "billing" })] } as unknown as ConfigList;
+    const config = list([field({ key: "razorpay_key_id", section: "billing" })]);
     expect(foundHref("razorpay_key_id", config)).toBe("/admin/ops/config?section=billing&setting=razorpay_key_id");
     expect(foundHref("razorpay_webhook_secret", config)).toBe(
       "/admin/ops/config?section=credentials&credential=razorpay_webhook_secret",

@@ -647,6 +647,8 @@ describe("meet your agent", () => {
       expect(button.getAttribute("aria-busy")).toBeNull();
       return button;
     });
+    // The same button was just pressed, and for a tenth of a second it takes no second press.
+    await act(() => new Promise<void>((over) => setTimeout(over, 150)));
     fireEvent.click(go);
     await waitFor(() => expect(go.getAttribute("aria-busy")).toBe("true"));
     release();
@@ -1683,8 +1685,11 @@ describe("meet your agent", () => {
     expect(document.activeElement).toBe(box);
     fireEvent.change(box, { target: { value: "Anjali" } });
     expect(box.getAttribute("aria-invalid")).toBeNull();
+    // The button takes the next press once the one before it is over.
+    await act(() => new Promise<void>((over) => setTimeout(over, 0)));
     fireEvent.click(go);
     expect(await screen.findByText("You already have an agent called Anjali.")).toBeTruthy();
+    expect(document.activeElement).toBe(box);
     expect(box.getAttribute("aria-invalid")).toBe("true");
     // Enter in the box is the step's button, as in a form.
     (table as Record<string, unknown>)["PUT /v1/first-run/agent"] = { ...atName, agent_id: AGENT_ID, language_primary: "te-IN" };
