@@ -227,7 +227,7 @@ function Sidebar({
     if (item.hideUnlessAllowed && !access.allowed) return null;
 
     const row = active
-      ? "bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+      ? "bg-brand-soft font-semibold text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
       : access.refused
         ? "text-ink-faint hover:bg-ink/[0.04]"
         : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
@@ -256,7 +256,7 @@ function Sidebar({
               aria-describedby={reasonId}
               className={`${SIDEBAR_ROW_CLASS} w-full cursor-default ${row}`}
             >
-              <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`} />
+              <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`} />
               <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
               {/* Pulled out on both sides, or "Planned maintenance" would be cut. */}
               <Lock aria-hidden className={`-mx-2 h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
@@ -281,7 +281,7 @@ function Sidebar({
           className={`${SIDEBAR_ROW_CLASS} transition-colors ${row}`}
         >
           <Icon
-            className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`}
+            className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`}
           />
           {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
               `components/sidebarCollapse.tsx`. */}

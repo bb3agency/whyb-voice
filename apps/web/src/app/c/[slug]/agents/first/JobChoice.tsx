@@ -42,7 +42,7 @@ export function JobChoice({
             checked ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"
           }`}
         >
-          <Icon className="h-4 w-4" strokeWidth={1.75} />
+          <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 text-body font-semibold text-ink">{card.title}</span>
       </span>
