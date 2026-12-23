@@ -109,7 +109,7 @@ export function DncScreen() {
   // Past the list's ceiling a miss in the filter below is no answer, so the server is asked.
   const lookup = useFindGlobally();
   // The answer and any failure are shown in place under the search, so no toast.
-  const lookupFeedback = useActionFeedback(lookup, { errorDisplay: "inline" });
+  const lookupFeedback = useActionFeedback(lookup, { errorDisplay: "inline-only" });
   const changeQuery = (next: string) => {
     setQuery(next);
     lookup.reset();

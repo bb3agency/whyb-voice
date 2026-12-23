@@ -70,6 +70,44 @@ it("announces a save whose panel was closed while it worked", async () => {
   expect(await screen.findByRole("group", { name: "Done: Sent for approval" })).toBeTruthy();
 });
 
+function Quiet({ answer, errorDisplay }: { answer: Promise<unknown>; errorDisplay: "inline" | "inline-only" }) {
+  const send = useMutation({ mutationFn: () => answer });
+  const feedback = useActionFeedback(send, { errorTitle: "Could not send", errorDisplay });
+  return (
+    <ActionButton status={feedback.status} onClick={() => feedback.run()}>
+      Send
+    </ActionButton>
+  );
+}
+
+function QuietHost(props: { answer: Promise<unknown>; errorDisplay: "inline" | "inline-only" }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        {open ? <Quiet {...props} /> : null}
+        <button type="button" onClick={() => setOpen(false)}>
+          Close
+        </button>
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+
+it.each([
+  ["inline", true, 1],
+  ["inline", false, 0],
+  ["inline-only", true, 0],
+] as const)("a failure shown beside its button (%s, form gone: %s) is toasted %i times", async (errorDisplay, leave, times) => {
+  let refuse = (_: unknown) => {};
+  render(<QuietHost errorDisplay={errorDisplay} answer={new Promise((_, reject) => (refuse = reject))} />);
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  if (leave) fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await act(async () => refuse(new Error("No answer")));
+  await act(async () => {});
+  expect(screen.queryAllByText("Could not send")).toHaveLength(times);
+});
+
 it("greys a button that holds focus without the browser taking focus from it", () => {
   const press = vi.fn();
   const { rerender } = render(<ActionButton onClick={press}>Save</ActionButton>);

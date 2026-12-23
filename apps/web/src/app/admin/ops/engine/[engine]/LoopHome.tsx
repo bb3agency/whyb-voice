@@ -266,7 +266,7 @@ function MoveDrawer({
   onMoved: () => void;
 }) {
   const check = useCheckLoopPlace();
-  const checking = useActionFeedback(check, { errorDisplay: "inline" });
+  const checking = useActionFeedback(check, { errorDisplay: "inline-only" });
   const move = useMoveLoop();
   const feedback = useActionFeedback(move, {
     errorDisplay: "inline",

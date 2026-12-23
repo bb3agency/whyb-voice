@@ -139,7 +139,7 @@ function Wizard({
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   // Kept apart from the save, which the next step clears as it opens.
   const [savedAt, setSavedAt] = useState(0);
-  const setupFeedback = useActionFeedback(setup, { errorDisplay: "inline" });
+  const setupFeedback = useActionFeedback(setup, { errorDisplay: "inline-only" });
   // `setup` also records the wizard being opened; only a skip belongs on the Skip button.
   const skipStatus = setup.variables?.action === "skip" ? setupFeedback.status : "idle";
   const reduced = useReducedMotion();

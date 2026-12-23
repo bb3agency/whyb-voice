@@ -104,6 +104,8 @@ export function problemToast(error: unknown, fallbackTitle: string) {
   };
 }
 
+type ErrorDisplay = "toast" | "inline" | "inline-only";
+
 export type ActionFeedbackOptions<TData, TVars> = {
   /**
    * Title of the failure toast, naming the action: "Could not save the script". Give it
@@ -112,11 +114,14 @@ export type ActionFeedbackOptions<TData, TVars> = {
   errorTitle?: string;
   /**
    * `toast` (default): the failure also goes to the toast stack. `inline`: the screen shows
-   * `ProblemNotice` beside the control itself (a form), so a toast would say it twice.
+   * `ProblemNotice` beside the control itself (a form), so a toast would say it twice. A
+   * failure that arrives once that form is gone has no place beside it and is toasted.
+   * `inline-only`: for an action that only asks (a check, a preview) or that nobody pressed
+   * (a "seen" mark): once its screen is gone nobody waits for the answer, so nothing is said.
    * The button shows its error face either way. A function decides per failure: a screen
    * that answers one refusal with its own block (a draft too long to keep) and toasts the rest.
    */
-  errorDisplay?: "toast" | "inline" | ((error: unknown) => "toast" | "inline");
+  errorDisplay?: ErrorDisplay | ((error: unknown) => ErrorDisplay);
   /**
    * A success toast. Leave it out when the button's own tick says enough, which is most of
    * the time; give it when the result lands somewhere the person is not looking (a row
@@ -159,8 +164,13 @@ function failedStatus(error: unknown): FeedbackStatus {
   return retryCanCure(error) ? "error" : "refused";
 }
 
-function shouldToast(display: ActionFeedbackOptions<unknown, unknown>["errorDisplay"], error: unknown): boolean {
-  return (typeof display === "function" ? display(error) : (display ?? "toast")) === "toast";
+function shouldToast(
+  display: ActionFeedbackOptions<unknown, unknown>["errorDisplay"],
+  error: unknown,
+  gone: boolean,
+): boolean {
+  const where = typeof display === "function" ? display(error) : (display ?? "toast");
+  return where === "toast" || (gone && where === "inline");
 }
 
 /**
@@ -269,6 +279,13 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
   const toastId = useId();
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   // A refusal for paperwork (agreements, the pledge, calling numbers) opens the dialog that
   // accepts it in place and runs the action again, rather than a toast naming a screen.
   // Asked of a failure and of a `blocked` answer alike: the dial gate answers a call with one.
@@ -311,7 +328,7 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
         (failure: unknown) => {
           if (offerPaperwork(failure, () => run(vars))) return;
           const current = optionsRef.current;
-          if (!shouldToast(current.errorDisplay, failure)) return;
+          if (!shouldToast(current.errorDisplay, failure, gone.current)) return;
           raiseFailure(toasts, toastId, failure, current.errorTitle ?? FALLBACK_ERROR_TITLE, () => run(vars));
         },
       );
@@ -328,7 +345,7 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
         raiseSuccess(toasts, toastId, current, outcome.data as TData, vars);
       } else if (offerPaperwork(outcome.error, again)) {
         return;
-      } else if (shouldToast(current.errorDisplay, outcome.error)) {
+      } else if (shouldToast(current.errorDisplay, outcome.error, gone.current)) {
         raiseFailure(toasts, toastId, outcome.error, current.errorTitle ?? FALLBACK_ERROR_TITLE, again);
       }
     },
@@ -418,7 +435,7 @@ export function useAsyncAction<TVars = void>(
           (failure: unknown) => {
             setStatus("error");
             setError(failure);
-            if (shouldToast(optionsRef.current.errorDisplay, failure)) {
+            if (shouldToast(optionsRef.current.errorDisplay, failure, false)) {
               raiseFailure(toasts, toastId, failure, optionsRef.current.errorTitle ?? FALLBACK_ERROR_TITLE, () => run(vars));
             }
           },

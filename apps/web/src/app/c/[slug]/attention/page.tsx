@@ -83,7 +83,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
     : undefined;
   // A failed mark is not worth a toast on a page the owner opened to read: the badge simply
   // stays, as it does when the bell's own mark fails.
-  const { run: mark } = useActionFeedback(markSeen, { errorDisplay: "inline" });
+  const { run: mark } = useActionFeedback(markSeen, { errorDisplay: "inline-only" });
   // Asked once for each newest item: a refused mark puts the items back as unseen, which without this
   // would send the same mark again at once, and go on for as long as the page is open.
   const askedFor = useRef<string | undefined>(undefined);

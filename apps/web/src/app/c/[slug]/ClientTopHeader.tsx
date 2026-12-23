@@ -174,7 +174,7 @@ function NotificationBell({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const feed = useNotifications(session, BELL_ROWS);
   const markSeen = useMarkNotificationsSeen(session);
-  const markFeedback = useActionFeedback(markSeen, { errorDisplay: "inline" });
+  const markFeedback = useActionFeedback(markSeen, { errorDisplay: "inline-only" });
   // Recording "seen" is a write (`leads:write`); a session without it, such as an operator
   // viewing the account, only reads the bell.
   const mayMark = useWriteAccess(session, "leads:write", "mark notifications read").allowed;

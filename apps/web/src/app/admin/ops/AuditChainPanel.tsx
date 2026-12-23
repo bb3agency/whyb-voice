@@ -74,7 +74,7 @@ function WeaklyAttestedNote({ count }: { count: number }) {
 
 export function AuditChainPanel({ access }: { access: OpsAccess }) {
   const verify = useVerifyAuditChain();
-  const verifyFeedback = useActionFeedback(verify, { errorDisplay: "inline" });
+  const verifyFeedback = useActionFeedback(verify, { errorDisplay: "inline-only" });
   const asOf = verify.data ? formatIST(new Date(verify.submittedAt).toISOString()) : null;
 
   return (

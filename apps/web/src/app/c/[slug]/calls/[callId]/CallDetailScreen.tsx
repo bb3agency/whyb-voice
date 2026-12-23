@@ -216,7 +216,7 @@ export function CallDetailScreen({
   // failures are drawn in the cards that asked.
   useActionFeedback(raw, { errorDisplay: "inline" });
   const recording = useRecordingLink(session, callId);
-  const listening = useActionFeedback(recording, { errorDisplay: "inline" });
+  const listening = useActionFeedback(recording, { errorDisplay: "inline-only" });
   /* The header's follow-up actions. "Call back now" is not among them: the verdict below
      already offers it through the call's own call-back (eligibility-checked, picks up the
      conversation), and a second button for the same act would be a second way. */

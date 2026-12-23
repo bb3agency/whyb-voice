@@ -131,7 +131,7 @@ function TestCallRow({
 }) {
   const { session, href } = useClientRealm();
   const link = useRecordingLink(session, call.call_id);
-  useActionFeedback(link, { errorDisplay: "inline" });
+  useActionFeedback(link, { errorDisplay: "inline-only" });
   // As on the call's own page (`RecordingCard`): a re-mint clears `link.data`, so the last
   // link is held or the player unmounts mid-play, and one re-mint per row, whose failure is
   // the player's own refusal rather than an unhandled rejection.

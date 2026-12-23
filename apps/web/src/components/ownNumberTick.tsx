@@ -36,13 +36,13 @@ export function useOwnNumberTick(number: string): { mine: boolean; setMine: (on:
   const check = useOwnNumberCheck(session);
   // A failed check leaves the box unticked for the person to tick, which is the state it had
   // before this check existed; nothing to say about it.
-  useActionFeedback(check, { errorDisplay: "inline" });
+  useActionFeedback(check, { errorDisplay: "inline-only" });
   const digits = digitsOf(number);
   const [choice, setChoice] = useState<{ digits: string; on: boolean } | null>(null);
   const [known, setKnown] = useState<{ digits: string; attested: boolean } | null>(null);
   const { mutate } = check;
   const getReady = useGetReadyForTestCall(session);
-  useActionFeedback(getReady, { errorDisplay: "inline" });
+  useActionFeedback(getReady, { errorDisplay: "inline-only" });
   const { mutate: startTheService } = getReady;
   useEffect(() => {
     if (digits.length < 10 || known?.digits === digits) return undefined;

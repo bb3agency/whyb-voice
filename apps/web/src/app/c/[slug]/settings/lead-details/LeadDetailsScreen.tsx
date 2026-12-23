@@ -49,7 +49,7 @@ export function LeadDetailsScreen() {
   // The views draw each write's busy face, saved tick and refusal beside its own button, so a
   // failure stays inline rather than being said twice in a toast.
   useActionFeedback(saveOutcomes, { errorDisplay: "inline" });
-  useActionFeedback(draftOutcomes, { errorDisplay: "inline" });
+  useActionFeedback(draftOutcomes, { errorDisplay: "inline-only" });
   useActionFeedback(reviewDraft, { errorDisplay: "inline" });
   useActionFeedback(replaceFields, { errorDisplay: "inline" });
   useActionFeedback(nameCore, { errorDisplay: "inline" });
