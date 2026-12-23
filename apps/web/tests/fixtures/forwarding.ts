@@ -68,23 +68,41 @@ export const SETTLED_TEST: ForwardingTest = {
   settled_at: "2026-10-11T05:03:00Z",
 };
 
-const gsm = (stars: string, evidence: "carrier_own" | "web_secondary") => [
-  { condition: "no_answer", activate: `${stars}61*{number}**{seconds}#`, deactivate: "##61#", evidence, source: "https://example.invalid/codes" },
-  { condition: "busy", activate: `${stars}67*{number}#`, deactivate: "##67#", evidence, source: "https://example.invalid/codes" },
-  { condition: "unreachable", activate: `${stars}62*{number}#`, deactivate: "##62#", evidence, source: "https://example.invalid/codes" },
-  { condition: "all_calls", activate: `${stars}21*{number}#`, deactivate: "##21#", evidence, source: "https://example.invalid/codes" },
-  { condition: "everything", activate: null, deactivate: "##002#", evidence, source: "https://example.invalid/codes" },
-];
+type Evidence = "carrier_own" | "web_secondary";
+/** Switch-on and stop codes apart, as the catalogue sends them: a carrier may print only one of the two. */
+const gsm = (stars: string, evidence: Evidence, off: Evidence = evidence) => {
+  const source = "https://example.invalid/codes";
+  const on = (condition: string, code: string) => ({ condition, activate: code, deactivate: null, evidence, source });
+  const stop = (condition: string, code: string) => ({ condition, activate: null, deactivate: code, evidence: off, source });
+  return [
+    on("no_answer", `${stars}61*{number}**{seconds}#`),
+    on("busy", `${stars}67*{number}#`),
+    on("unreachable", `${stars}62*{number}#`),
+    on("all_calls", `${stars}21*{number}#`),
+    stop("no_answer", "##61#"),
+    stop("busy", "##67#"),
+    stop("unreachable", "##62#"),
+    stop("all_calls", "##21#"),
+    { ...stop("all_conditional", "##004#"), evidence: "standards_body" as const },
+    stop("everything", "##002#"),
+  ];
+};
+const jioStyle = (condition: string, code: string) => ({
+  condition, activate: code, deactivate: null, evidence: "web_secondary" as const, source: "https://example.invalid/codes",
+});
 
 export const CODES: ForwardingCodes = {
   carriers: [
-    { carrier: "airtel", method: "codes", codes: gsm("**", "web_secondary"), unconfirmed: [], app_path: null, note: "If a code does not work, change call forwarding in the Airtel Thanks app or your phone's call settings." },
+    { carrier: "airtel", method: "codes", codes: gsm("**", "web_secondary", "carrier_own"), unconfirmed: [], app_path: null, note: "If a code does not work, change call forwarding in the Airtel Thanks app or your phone's call settings." },
     { carrier: "vi", method: "codes", codes: gsm("*", "carrier_own"), unconfirmed: [], app_path: null, note: null },
     {
       carrier: "jio",
       method: "app",
       codes: [],
-      unconfirmed: [{ label: "Standard codes", codes: gsm("**", "web_secondary") }],
+      unconfirmed: [
+        { label: "Standard codes", codes: gsm("**", "web_secondary") },
+        { label: "Jio-style codes", codes: [jioStyle("busy", "*405*{number}"), jioStyle("disputed", "*403*{number}")] },
+      ],
       app_path: "MyJio app: Profile > Mobile Settings > Service Settings > Call Forwarding.",
       note: "Jio publishes no codes.",
     },

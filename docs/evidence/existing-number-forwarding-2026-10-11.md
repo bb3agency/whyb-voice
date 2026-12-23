@@ -201,26 +201,40 @@ Classes: carrier-own, standards body, web-secondary. Read 11 Oct 2026.
 - **Vi** codes `*21*N#`, `*67*N#`, `*61*N#`, `*62*N#`, off `##21#` etc., cancel all `##002#`:
   https://www.myvi.in/blog/how-to-activate-and-deactivate-call-forwarding-code-on-vi (3 Dec 2025),
   carrier-own. Secondary sites print Vi with `**`.
-- **Airtel** publishes the all-calls divert and the Airtel Thanks app only
-  (https://www.airtel.in/blog/airtel-app/divert-calls-in-airtel/, carrier-own); its conditional
-  codes are web-secondary.
+- **Airtel** (read 23 Dec 2026, carrier-own). The stop codes `##21#`, `##67#`, `##61#` and `##62#`
+  are printed exactly on https://www.airtel.in/blog/airtel-app/call-forwarding-in-airtel/
+  (modified 22 May 2026), `##21#` and the status check `*#21#` also on
+  https://www.airtel.in/blog/airtel-app/activate-and-deactivate-call-forwarding-in-airtel/, and
+  `##002#` on https://www.airtel.in/ir-terms/ ("Deactivate Call Diverts/Voice Mails"). The
+  switch-on codes are printed without the leading `**`: "21*SecondaryNumber#", and the same with
+  67, 61 and 62, on the first page; "Dial *21 followed by the number" on the second; "dialling 21"
+  on https://www.airtel.in/blog/airtel-app/divert-calls-in-airtel/. So `**21*`, `**67*`, `**61*` and
+  `**62*` stay web-secondary. No ring time is given. The country code is asked for only when the
+  number is abroad. The Airtel Thanks app switches each type on and off, and the third page also
+  names the phone's own call settings.
 - **Jio** publishes no codes: MyJio > Profile > Mobile Settings > Service Settings > Call
   Forwarding, or the phone's settings; forwarding is "free of cost" and not to BSNL numbers
   (https://www.jio.com/help/faq/mobile/services/hd-voice/how-can-i-activate-call-forwarding-service,
   carrier-own). `*401`/`*403`/`*405`/`*409`/`*413`: web-secondary, disputed.
 - **BSNL mobile** codes: web-secondary only. **BSNL and Airtel landline** divert: not found.
-- **Reported on 23 Dec 2026, not read.** airtel.in, bsnl.co.in and pib.gov.in cannot be opened
-  from the build machine; a web search summarised them. Airtel's blog
-  (https://www.airtel.in/blog/airtel-app/call-forwarding-in-airtel/) is said to give 21, 67, 61
-  and 62 with `##21#`, `##67#`, `##61#` and `##62#`, and its roaming terms
-  (https://www.airtel.in/ir-terms/) `##002#`; BSNL's page
-  (https://www.bsnl.co.in/opencms/bsnl/BSNL/services/mobile/mobile_cf.html) the same codes. The
-  codes' classes stay web-secondary until somebody opens those pages.
-- **USSD call forwarding (reported, not read).** Press reports say the Department of
-  Telecommunications told operators on 28 Mar 2024 to stop USSD call forwarding from 15 Apr 2024
-  until further notice, naming `*401#`
-  (https://www.communicationstoday.co.in/dot-directs-deactivation-of-ussd-based-call-forwarding-by-april-15/).
-  UNKNOWN whether it covers the standard codes or is still in force.
+- **BSNL, reported and not read (23 Dec 2026).** https://www.bsnl.co.in/opencms/bsnl/BSNL/services/mobile/mobile_cf.html
+  resets the connection to curl and to Chromium. A web search says it prints `*67*`, `*61*`, `*62*`
+  with the number, `##67#`, `##61#` and `##002#`, and asks for +91 before a mobile number. BSNL's
+  codes stay web-secondary.
+- **Vi, not read again (23 Dec 2026).** Its page never answered curl or Chromium, so its
+  codes rest on the reading of 11 Oct 2026 above.
+- **`*401#`, reported and not read (23 Dec 2026).** pib.gov.in sends every reader to www.pib.gov.in,
+  which the build machine may not open. A web search says the government's release of 11 Jan 2024
+  (https://www.pib.gov.in/PressReleasePage.aspx?PRID=1995304) warns of callers who ask people to
+  dial `*401#` and a number, which forwards every call to the caller, and says providers never ask
+  for it. Press reports add an order of 28 Mar 2024 to stop USSD call forwarding from 15 Apr 2024
+  until further notice
+  (https://www.communicationstoday.co.in/dot-directs-deactivation-of-ussd-based-call-forwarding-by-april-15/);
+  UNKNOWN whether it covers the standard codes or is still in force. `*401*` is therefore no longer
+  shown among Jio's codes: no Jio page read for this gives it for a mobile number, and it is the
+  code used to rob people. Our public guide `forward-your-number-to-an-ai-agent` says Jio's help
+  pages print `*401*` for the JioFiberVoice landline and stop codes for its mobiles (`*402`, `*404`,
+  `*406`, `*410`, `*413`); jio.com could not be opened here, so the catalogue does not use them.
 - **TCCCPR:** "commercial communication" is one whose primary purpose is to inform about,
   advertise or solicit business (TCCCPR 2018, third-party copy at casemine.com, web-secondary);
   the 12 Feb 2025 amendment's reg. 4 autodialer notice is known from law-firm summaries only
