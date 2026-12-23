@@ -35,3 +35,5 @@
 | 29 | B | /performance, a new account that has only made test calls | Ten panels say "No calls in this period", and nothing near them says the owner's own test calls were left out | s/performance/PerformanceScreen.tsx: only the switch at the top knows | fixed 6d2e362b9: it is said under the figures, with a button that counts them |
 | 30 | C | /performance, no calls | "Drag the window below to look closer" with no window below | s/performance/PerformanceScreen.tsx, fixed description | fixed 6d2e362b9 |
 | 31 | C | Dashboard, Latest calls, 375 | The number of a caller who has a name is drawn on a computer only, though ringing back from the phone is what the list is for (D-436) | s/LatestCalls.tsx `hidden @xl:inline` | fixed b93aedeba |
+| 32 | C | Dashboard, Latest calls, a call on now | "On the line now" and "On the line" in one row | s/LatestCalls.tsx, the summary's stand-in beside the result | fixed 6014eb2b9 |
+| 33 | C | /improve, Compare, 1024 | "Per goal" is cut at the panel's edge by about 15px and must be slid to | components/improve/account/CompareCard.tsx, the long heading "Hung up in 20 seconds" | fixed 6014eb2b9: "20 s" |
