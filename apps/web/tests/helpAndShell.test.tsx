@@ -231,7 +231,7 @@ describe("what your agents remember", () => {
         already_open: false,
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Forget Caller ending 4321" }));
     const dialog = await screen.findByRole("dialog", { name: /Forget Caller ending 4321/ });
     // As irreversible as "Erase someone's data", so it takes the same typed word.
     const confirm = within(dialog).getByRole("button", { name: "Forget this caller" }) as HTMLButtonElement;
