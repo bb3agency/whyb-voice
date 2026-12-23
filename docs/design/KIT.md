@@ -4,15 +4,15 @@ This is the reference the screen lanes build from. Every shared component, what 
 when to use it and when not to, and the feedback standard every action follows. The living
 version is the admin page **`/admin/ops/kit`**: every component on this page is rendered
 there in every state with real props, and that page is what the browser checks run against
-(375, 768 and 1280 px).
+(1440, 1024, 375 and 320 px).
 
 Sources: the founder's answers for this wave (rememory `f7d9f716`), the Arc catalogue
 (`docs/design/UIARC-COMPONENTS.md`, source in `docs/design/uiarc/`), `docs/design/REDESIGN-2.md`
 and `docs/design/UI-COMPONENTS.md`. Where this file and the catalogue disagree about which
 component wins, this file records the decision that was built.
 
-The WHYB look (D-1129) adds `PageTop`, `PageStack`, `PageColumns`, `Section panel`, `PanelSections`, `ActionRow`, `ResultChip`,
-`AgentMark` and `FoldPanel` for converted screens: `docs/design/redesign-whyb/HOW-TO-CONVERT.md`, shown at `/look-kit` in development.
+Both consoles wear the WHYB look (D-1129) on every page but the campaign screens (`lib/look.ts` says which). Its main pieces
+are under "Page frame and lists" below; how a screen was moved onto it is in `docs/design/redesign-whyb/HOW-TO-CONVERT.md`.
 
 ## Rules that hold for every component
 
@@ -29,9 +29,10 @@ The WHYB look (D-1129) adds `PageTop`, `PageStack`, `PageColumns`, `Section pane
   → `--line`; `--accent`/`--control-on` → `--brand`; `--accent-strong` → `--brand-strong`;
   `--accent-subtle` → `--brand-soft`; `--warning` → `--warn`; `--success` → `--brand`;
   `--shadow-raised/floating` → `shadow-raised`/`shadow-overlay`; `--series-1..4` →
-  `--series-1..6`; radii → `rounded-md` / `rounded-card` (14px). Fonts stay Nilo (replaced PP Mori, 4 Nov 2026).
-- **Focus.** Every control draws `focus-visible:ring-2 focus-visible:ring-brand` itself; there
-  is no global outline rule to lean on.
+  `--series-1..6`; radii → `rounded-md` / `rounded-card` (12px under the look, 14px on the campaign screens). Fonts stay Nilo (replaced PP Mori, 4 Nov 2026).
+- **Focus.** Give every control `focus-visible:ring-2 focus-visible:ring-brand` (inset inside a box that clips). Under the look
+  `app/look.css` draws all of them as one 2px green ring, and gives it to a control that has none; on the campaign
+  screens there is no such net.
 - **Touch.** Under a coarse pointer every target is at least 44px (`touch:min-h-11`,
   `touch:h-11 touch:w-11`); text inputs are 16px there so iOS does not zoom.
 - **Layers.** Only the `z-*` utilities (`tests/zIndex.test.ts`). Floating panels anchored to
@@ -53,8 +54,8 @@ The WHYB look (D-1129) adds `PageTop`, `PageStack`, `PageColumns`, `Section pane
 
 ## Radix: where it is used and where it is not
 
-The seven `@radix-ui` packages were installed for this wave. They are used where they give
-correct behaviour the in-repo code did not have; where an in-repo primitive was already
+Three `@radix-ui` packages are installed: popover, dropdown-menu and tooltip. They are used where they
+give correct behaviour the in-repo code did not have; where an in-repo primitive was already
 correct it stayed.
 
 | Package | Used? | Why |
@@ -67,26 +68,25 @@ correct it stayed.
 | `react-accordion` | No | `Disclosure` (native `<details>`, now with an exclusive `name` group) is already correct. |
 | `react-tabs` | No | `interior/tabs` is correct and tested. |
 
-The three unused packages are supply-chain surface with no consumer; removing them from
-`apps/web/package.json` is a founder call (they were installed on request).
-
 ## The feedback standard
 
 The founder's rule (24 Oct 2026): every action shows **pending**, then **success** or
 **failure**, on the control that was pressed; a failure also reaches the toast stack with
-the server's plain sentence and its error code; a reversible success may offer **Undo**.
+the server's plain sentence; a reversible success may offer **Undo**. A failure only we can look into also
+carries its support code, behind "Details". `code` is never shown for a refusal the person can cure.
 
 ### `useActionFeedback(mutation, options)` — `components/arc/feedback.tsx`
 
 Pass every TanStack mutation a screen creates through it. It watches the mutation (so
-`mutate`, `mutateAsync` and `run` all work), returns `{ status, run, error, reset }`, and
-raises the toasts. Each settled submission is announced once.
+`mutate`, `mutateAsync` and `run` all work), returns `{ status, run, error, retryable, reset }`, and
+raises the toasts. Each settled submission is announced once, and `run` drops the same press while it is in flight.
+For a press that makes something and then opens it, `useOnePress()` holds every later press until it is released.
 
 | Option | Type | Purpose |
 |---|---|---|
 | `errorTitle` | `string` | Title of the failure toast ("Could not save the script"). The server's own title wins when the problem has one. |
-| `errorDisplay` | `"toast"` (default) \| `"inline"` | `inline` when the screen shows `ProblemNotice` beside the control (forms); the button still shows its error face. |
-| `successToast` | `string \| (data, vars) => string \| null` | Only when the result lands where the person is not looking, or there is an Undo. Most saves need none: the button's tick says it. |
+| `errorDisplay` | `"toast"` (default) \| `"inline"` \| `(error) => "toast" \| "inline"` | `inline` when the screen shows `ProblemNotice` beside the control (forms); the button still shows its error face. |
+| `successToast` | `string \| (data, vars) => string \| null` | Only when the result lands where the person is not looking, or there is an Undo. Most saves need none: the button's tick says it. Name the person or thing ("Kiran is now Staff"), never "Saved" alone. |
 | `successDescription` | `string \| (data, vars) => string \| undefined` | One more sentence. |
 | `undo` | `(data, vars) => void` | Only where reversing is safe and the server can do it. Never for a call placed, a message sent or money moved. |
 | `undoLabel` | `string` | Default "Undo". |
@@ -99,17 +99,20 @@ mutation) down to the component that renders the button.
 | Prop | Type | Purpose |
 |---|---|---|
 | `children` | `ReactNode` | The idle label, a verb ("Save changes"). It is also the accessible name in every state. |
-| `status` | `"idle" \| "pending" \| "success" \| "error"` | From `useActionFeedback` / `useAsyncAction`. |
-| `pendingLabel` | `ReactNode` | Default: the idle label beside a spinner. |
+| `status` | `"idle" \| "pending" \| "success" \| "error" \| "refused"` | `refused` is a final answer: the button keeps its own label and never says "Try again". From `useActionFeedback` / `useAsyncAction`. |
+| `pendingLabel` | `ReactNode` | A verb and "…" ("Saving…"). Default: the label's own verb under way ("Send invite" says "Sending…"). The spinner takes the place of the label's own icon. |
 | `successLabel` | `ReactNode` | One past-tense word: "Saved", "Sent", "Copied". Default "Done". |
-| `errorLabel` | `ReactNode` | Default "Try again". |
-| `variant` | `primary` \| `primary-lg` \| `primary-sm` \| `secondary` \| `secondary-sm` \| `danger` | The `ui.tsx` button looks. |
+| `errorLabel` | `ReactNode` | Default "Try again" where another press can help, else the button's own label. |
+| `retryable` | `boolean` | `false` for a refusal another press cannot cure, when the status comes from elsewhere. |
+| `waitingFor` | `ReactNode` | Why it cannot be pressed yet, in one short line after it; the button is grey meanwhile. |
+| `variant` | `primary` \| `primary-lg` \| `primary-sm` \| `secondary` \| `secondary-sm` \| `danger` \| `text` | The `ui.tsx` button looks. |
 
-All four faces share one grid cell, so the button never changes width. While pending it is
+The button is as wide as its own label in every state, so nothing beside it moves. The words of a state show
+where they fit beside its icon, and otherwise the icon stands alone and the state is read out. While pending it is
 `aria-busy` and ignores presses but keeps focus (`aria-disabled`, not `disabled`). The
 outcome is spoken from a status line outside the button, so it never joins the name.
 Success shows for two seconds, then the idle label returns; an error stays until the next
-press.
+press. While the prompt for a code is open, the button behind it says "Waiting for your code…".
 
 ### `useAsyncAction(fn, options)`
 
@@ -125,10 +128,10 @@ no-op, so a screen in a unit test does not crash.
 - `toast({ id?, kind, title, description?, code?, action?, duration? })`, `kind` one of
   `success`, `info`, `warning`, `error`, `loading`. Reusing an `id` replaces the toast in
   place (a `loading` toast becomes its result).
-- Bottom-right on a desktop, newest nearest the edge; full width at the top on a phone, so
-  it never covers the thumb's actions or a bottom sheet.
-- Successes and notes leave after 5 s; errors and `loading` stay until replaced or closed.
-  Hover, focus or a hidden tab pauses the countdown. Swipe sideways or press Escape on a
+- From `sm` bottom right, newest nearest the edge; bottom left while a drawer is open or while a menu or bubble stands in that
+  corner, and left of Pip's side panel. On a phone full width just under the console's bar, or under an open drawer's head.
+- Successes and notes leave after 5 s. An error has 15 s from the first sign that somebody is at the screen; `loading`
+  stays until replaced. Hover, focus or a hidden tab pauses the countdown. Swipe sideways or press Escape on a
   toast to dismiss it.
 - Errors are announced assertively, everything else politely, from two live regions; the
   cards themselves are not live regions.
@@ -163,7 +166,8 @@ then fails until the entry is deleted.
 ### `Popover` — `components/arc/popover.tsx`
 
 `trigger` (one focusable element), `children`, `label` (the panel's name), `open?`,
-`defaultOpen?`, `onOpenChange?`, `side?`, `align?`, `offset?`, `className?`.
+`defaultOpen?`, `onOpenChange?`, `side?`, `align?`, `offset?`, `anchorClassName?` (what the panel stands clear of,
+when that is more than its button), `toRead?` (focus goes to the panel, not to its first control: anything to be read first), `className?`.
 `PopoverClose` wraps a close control inside. `FLOATING_PANEL` is the shared surface class
 for every floating panel. Use for a small form or a list anchored to a control. Not for
 help text (`InfoTip`) or actions (`Menu`).
@@ -171,7 +175,7 @@ help text (`InfoTip`) or actions (`Menu`).
 ### `InfoTip` — `components/console/infoTip.tsx`
 
 The ⓘ toggletip: tap, click or Enter opens it; Escape or a press outside closes it; focus
-moves in. For explanation a reader can do without. Never for a compliance sentence, an
+goes to the panel itself. `label`, `children`, `align?`, `afterWords?`, `className?`; `TipAlign` sets the side for every tip of a page. For explanation a reader can do without. Never for a compliance sentence, an
 error or a refusal: those stay on the page.
 
 ### `Menu`, `RowMenu` — `components/arc/menu.tsx`
@@ -184,7 +188,8 @@ red and still goes through `ConfirmDialog` when it cannot be undone.
 
 ### `Tooltip` — `components/arc/tooltip.tsx`
 
-`content`, `children` (an icon button with its own `aria-label`), `side?`. Pointer devices
+`content`, `children` (an icon button with its own `aria-label`), `side?`, `at?`, `off?`, `opensOnPress?` (a switched-off
+control whose reason must be reachable by a finger: the operator menu's locked rows). Pointer devices
 only in practice; it repeats the control's name and never holds information found nowhere
 else.
 
@@ -192,7 +197,9 @@ else.
 
 `lib/focusTrap` closes a dialog or drawer on Escape only when the key was pressed inside
 it; an Escape pressed in a menu, popover or nested dialog opened from it closes only that
-layer.
+layer. Tab and Shift+Tab stay inside, a fold and a group of round choices are one stop each, and on closing the focus goes
+back to what opened it, or to the button of the menu it was picked from. `MainFocus` (`lib/mainFocus.ts`) keeps the place when the
+control that held focus leaves the page.
 
 ## Inputs
 
@@ -212,14 +219,14 @@ Choosing the right control:
 | Rupees | `MoneyInput` — decimal string, lakh grouping |
 | One day / a span of days | `DatePicker` / `DateRangePicker` (`Calendar` inline) |
 | "About here" on a scale | `Slider` / `RangeSlider` (`SliderTrack` inside a composite) |
-| 2–4 one-word options | `SegmentedControl` (`interior/segmented-control.tsx`) |
+| One of a few short options, or a row of filters with counts | `SegmentedControl` (`interior/segmented-control.tsx`) |
 | ≤6 options with a line of help | `RadioGroup` |
 | Few weighty options with a sentence each | `ChoiceCard` (`console/choiceCards.tsx`) |
 | This month / All time over a money view | `PeriodToggle` |
 | On/off setting | `ToggleSwitch` (`ui.tsx`) |
 
 ### Field (`arc/field.tsx`)
-`Field({ label, hideLabel?, hint?, error?, id?, className?, children: (control) => ReactNode })` — spread `control` (`id`, `aria-describedby`, `aria-invalid`) onto the control. `FIELD_FLUSH` = `FIELD` without its top margin, for a control inside a positioned wrapper.
+`Field({ label, hideLabel?, hint?, error?, id?, className?, children: (control) => ReactNode })` — spread `control` (`id`, `aria-describedby`, `aria-invalid`) onto the control. `FIELD_FLUSH` = `FIELD` without its top margin, for a control inside a positioned wrapper. `FIELD_PRESS` is the box that is pressed and opens a list or a calendar; `pressedBox(control)` makes what it shows its description, because its name is the label alone. `FIELD_NOTE` (`ui.tsx`) is the size of a field's small words, `FIELD_GROUP` a box with a "+91" or "₹" cell in it.
 
 ### SearchField / ExpandingSearch (`arc/search-field.tsx`)
 `SearchField({ label, hideLabel?, value, onValueChange, onSearch?, debounceMs = 300, clearLabel = "Clear search", slashToFocus?, maxLength = 100, ...input })`. `onValueChange` every keystroke; `onSearch` once the typing settles, at once on Enter and on clear (never the same query twice). Escape empties the box (a second Escape is left to the page). Clear button 44px on touch. `ExpandingSearch` (same props + `openLabel`) is an icon button below `sm` that opens full width, closes on Escape or on blur when empty and returns focus to the button.
@@ -263,15 +270,15 @@ Helpers: `addDays`, `addMonths`, `monthGrid`, `weekdayIndex`, `startOfMonth`, `e
 `PeriodToggle({ value: "month"|"all", onChange, label = "Show", monthLabel = "This month", allLabel = "All time" })` — `SegmentedControl` with the two periods named once. "This month" is the IST calendar month. (uiarc's billing-toggle, reshaped: there are no monthly/annual plans.)
 
 ### Kept, not replaced
-- `SegmentedControl` (`interior/segmented-control.tsx`, 21 callers) is the kit's segmented control.
-- `ToggleSwitch` (`ui.tsx`) is a native `role="switch"` checkbox and stays; no bare `Switch` was needed.
+- `SegmentedControl` (`interior/segmented-control.tsx`): `options: { value, label, count?, dot?, disabled? }[]`, `label`, `value`, `onValueChange`, `fill?` (the width of the page on a phone), `labels?`. Up to four short options slide in one track; more, longer, or with `labels` they are separate labels that wrap, one strip that slides on a phone.
+- `ToggleSwitch` (`ui.tsx`) is a native `role="switch"` checkbox: `label` and `hint` (words, or a function of the position), `checked`, `onChange`, `status?`, `held?`, `disabled?`, `describedBy?`, `children?`. Saved at once: pass `status` from `useActionFeedback`; it moves as it is pressed, back on a refusal, and says "Saving" and "Saved" without taking room. `held` takes no press while something beside it saves and is not greyed; `disabled` is for a switch the person may not use.
 - `ChoiceCard` stays for weighty choices; `FilterChip` stays the chip primitive.
 - `InlineName` (leads table) stays: its name is a link.
 
 ### Do / don't
 - Do keep every refusal as a sentence that says how to fix it, under the field.
 - Do send money and dates as the strings the API takes; never `Number(amount)`, never `new Date("YYYY-MM-DD")`.
-- Don't put `type="number"` or `type="date"` in a new screen; use `NumberField` / `MoneyInput` / `DatePicker`.
+- Don't put `type="number"`, `type="date"` or `type="datetime-local"` in a new screen; use `NumberField` / `MoneyInput` / `DatePicker` / `IstDateTimeField` (a day and a time, IST).
 - Don't hand-roll a search box, a radio list or a range input.
 
 ## Charts and figures
@@ -295,13 +302,13 @@ Plain SVG on WHYB Voice tokens; no chart library. Kit page: `/admin/ops/kit#char
 `values: number[]`, `label: string` (spoken with first and last value), `summary?`, `tone?: "brand" | "neutral"`, `area?`, `height?`. An image, not a plot: no axes, no scrubbing. Fewer than two points renders "—". Use beside a figure (`Metric trend`), never alone as the only carrier of a number.
 
 ### LineChart (`arc/line-chart.tsx`)
-`title`, `hideTitle?`, `description?`, `labels: string[]` (formatted by the screen), `series: { label, values: (number|null)[], display?: string[] }[]`, `area?` (single series only), `height?` (200), `formatTick?`, `labelColumn?`, + states. `null` is a gap, never zero. Crosshair readout on hover. Use for change over time; not for parts of a whole.
+`title`, `hideTitle?`, `description?`, `labels: string[]` (formatted by the screen), `series: { label, values: (number|null)[], display?: string[] }[]`, `area?` (single series only), `height?` (200), `axisWidth?` (one left edge for charts that stand over each other), `formatTick?`, `labelColumn?`, + states. `null` is a gap, never zero. Crosshair readout on hover. Use for change over time; not for parts of a whole.
 
 ### BarChart (`arc/bar-chart.tsx`)
-`categories: string[]`, `series: { label, values: number[], display?: string[] }[]`, `orientation?: "vertical" | "horizontal"`, `stacked?`, `showValues?` (horizontal: value at the tip), `height?`, `formatTick?`, `labelColumn?`, + states. Vertical is SVG columns; horizontal is HTML rows (wrapping labels: agent names, Telugu titles). All-zero data is the empty state. Use for magnitude per category or per day.
+`categories: string[]`, `series: { label, values: number[], display?: string[], color? }[]`, `categoryFills?` (a colour per bar of a single series), `maxBarWidth?`, `orientation?: "vertical" | "horizontal"`, `stacked?`, `showValues?` (horizontal: value at the tip), `height?`, `formatTick?`, `labelColumn?`, + states. Vertical is SVG columns; horizontal is HTML rows (wrapping labels: agent names, Telugu titles). All-zero data is the empty state. Use for magnitude per category or per day.
 
 ### DonutChart (`arc/donut-chart.tsx`)
-`segments: { label, value, display? }[]`, `centerValue?`, `centerLabel?`, `otherLabel?` ("Other"), `size?`, `labelColumn?`, `shareColumn?`, + states. At most six parts; the rest fold into Other. Legend carries words and share. Use only when the whole is meaningful (how calls ended, where credit went).
+`segments: { label, value, display?, color? }[]`, `centerValue?`, `centerLabel?`, `otherLabel?` ("Other"), `size?`, `labelColumn?`, `shareColumn?`, + states. At most six parts; the rest fold into Other. Legend carries words, figures and share, so there is no "Show as table"; a screen reader still gets the table. Use only when the whole is meaningful (how calls ended, where credit went).
 
 ### ActivityHeatmap (`arc/activity-heatmap.tsx`)
 `cells: { weekday: 0..6 (Mon first), hour: 0..23, count }[]` (the server's IST buckets), `weekdays?`, `unit?` ("calls"), `fewerLabel?`, `moreLabel?`, + states. 7 × 24 grid, five brand steps, key "Fewer → More", table of 7 rows × 24 hours.
@@ -310,19 +317,19 @@ Plain SVG on WHYB Voice tokens; no chart library. Kit page: `/admin/ops/kit#char
 `labels`, `values`, `display?`, `seriesLabel`, `defaultRange?: [from, to]` (default the last quarter), `onRangeChange?`, `startLabel?`, `endLabel?`, `rangeText?(from, to)`, `height?`, + states. Detail is a `LineChart` of the window; the overview strip has a draggable window and two edges that are `role="slider"` (arrows ±1 bucket, Page Up/Down ±7, Home/End), and the selection is said in words (polite live region). Use for long dated series (leads per day over a quarter, a campaign since launch).
 
 ### Ridgeline (`arc/ridgeline.tsx`)
-`series: { label, values: number[], median?, p90?, count? }[]` (raw durations), `formatValue?` (default m:ss), `maxValue?` (cut a long tail), `rowHeight?`, column labels (`p90Column` "9 in 10 under"), + states. Gaussian KDE with Silverman bandwidth; one colour (same measure), median tick; table gives median, middle half, count. When the server measured a row exactly (a binned read such as `/v1/analytics/durations`), pass its `median`, `p90` and `count`: the tick, readout and table then state those, and the table's third column becomes the 90th percentile. Use to compare call lengths across agents or weeks.
+`series: { label, values: number[], median?, p90?, count?, color? }[]` (raw durations), `formatValue?` (default m:ss), `maxValue?` (cut a long tail), `rowHeight?`, column labels (`medianColumn`, `middleColumn`, `p90Column` "9 in 10 under", `countColumn`), + states. Gaussian KDE with Silverman bandwidth; one colour (same measure), median tick; table gives median, middle half, count. When the server measured a row exactly (a binned read such as `/v1/analytics/durations`), pass its `median`, `p90` and `count`: the tick, readout and table then state those, and the table's third column becomes the 90th percentile. Use to compare call lengths across agents or weeks.
 
 ### Gauge — agent readiness (`arc/gauge.tsx`)
-`value: number | null` (0–100), `label`, `bands?` (default `READINESS_BANDS`: <50 Needs work, <80 Nearly ready, ≥80 Ready), `pendingText?`, `fixes?: { id, label, detail?, points?, href?, action? }[]`, `fixesTitle?`, `allDoneText?`, `pointsLabel?`, `size?`. `role="meter"` with the band in `aria-valuetext`; the band is always written, never colour alone. `null` is "—" with its reason, never 0. Presentational: the score and fixes come from the server (Lane B). Use on each agent and on the dashboard.
+`value: number | null` (0–100), `label`, `bands?` (default `READINESS_BANDS`: <50 Needs work, <80 Nearly ready, ≥80 Ready), `pendingText?`, `fixes?: { id, label, detail?, points?, href?, action? }[]`, `fixesTitle?`, `fixesHeadingLevel?` (3 or 4), `allDoneText?`, `pointsLabel?`, `size?`. `role="meter"` with the band in `aria-valuetext`; the band is always written, never colour alone. `null` is "—" with its reason, never 0. Presentational: the score and fixes come from the server (Lane B). Use on each agent and on the dashboard.
 
 ### Metric / MetricRow (`console/metric.tsx`) — the one KPI unit
-uiarc `metric-card` was reviewed and lost; `Metric` gained `delta?: { text, direction: "up"|"down"|"flat", good?: boolean, context? }` (colour from `good`, not from the sign — fewer failed calls is good news) and `trend?: ReactNode` (a `Sparkline`). Unknown value is "—" with a hint.
+uiarc `metric-card` was reviewed and lost; `Metric` gained `delta?: { text, direction: "up"|"down"|"flat", good?: boolean, context? }` (colour from `good`, not from the sign — fewer failed calls is good news) and `trend?: ReactNode` (a `Sparkline`), `status?: { tone, label }` (a chip over the figure). Unknown value is "—" with a hint.
 
 ### StatsBand (`arc/stats-band.tsx`)
 `items: { label, value (formatted string), flashValue?, delta?, trend?: number[], hint?, tone? }[]`, `label?` (region name), `className?`. Data in, `MetricRow` + `Metric` out — not a second KPI component. Use for the headline row of an analytics screen.
 
 ### UsageMeter (`arc/usage-meter.tsx`)
-`label`, `used: number`, `limit: number` (≤0 = no limit, no bar), `usedText`, `limitText?`, `caption?`, `valueText?`, `warnAt?` (0.9), `overTone?: "warn" | "danger"` (billed overage is warn; a hard stop is danger), `segments?` (up to four parts), `hint?`, `variant?: "block" | "inline"`, `noLimitText?`. `role="meter"`; the figures read are the caller's strings. Use for trial minutes, the spending cap, the instructions budget. Not for task progress (`interior/progress-bar` stays for that).
+`label`, `used: number`, `limit: number` (≤0 = no limit, no bar), `usedText`, `limitText?`, `caption?`, `valueText?`, `warnAt?` (0.9), `overTone?: "warn" | "danger"` (billed overage is warn; a hard stop is danger), `segments?` (up to four parts), `hint?`, `variant?: "block" | "inline"`, `noLimitText?`, `stateWords?: { near, over }`. `role="meter"`; the figures read are the caller's strings. Use for trial minutes, the spending cap, the instructions budget. Not for task progress (`interior/progress-bar` stays for that).
 
 ### Timeline (`arc/timeline.tsx`)
 `Timeline` (`label?`) wraps `TimelineItem` (`title`, `detail?`, `meta?`, `icon?` lucide, `markerClassName?`, `children?` for rich bodies). An `<ol>` with a CSS rail; no reveal animation. Use for lead, call and campaign history.
@@ -337,11 +344,6 @@ uiarc `metric-card` was reviewed and lost; `Metric` gained `delta?: { text, dire
 - Don't add a seventh series colour; fold or facet.
 - Don't put a number on every mark; the table and readout carry them.
 
-### Screens still to migrate (dashboard/analytics lane unless noted)
-- Readiness gauge on each agent → `Gauge` (`useAgentReadiness`).
-- Leads / campaigns dated series → `BrushChart` (`useCampaignTimelines`).
-- Already migrated: `leads/[leadId]/LeadTimeline.tsx` renders through `Timeline`/`TimelineItem`; `agents/[agentId]/script/ScriptToolbar.tsx` `RoomLeft` renders through `UsageMeter` (inline); the client dashboard (`StatsBand` from `/v1/analytics/stats`, `DailyCalls` stacked `BarChart`, `OutcomeSplit` horizontal `BarChart`, `SentimentSplit` `DonutChart`); Business profile (`SetupChecklist` with `emphasizeNext` + `foldDone`); the agent page (readiness `Gauge`); Performance (`DateRangePicker` in IST, `StatsBand`, `BrushChart` timeline, funnel and outcomes as horizontal `BarChart`, `ActivityHeatmap` calls/leads, `Ridgeline` by agent/outcome; the hour histogram is gone, the heatmap carries it); billing (`SpendChart` → `BarChart`, `WhereItWent` → `DonutChart` + `PeriodToggle` on `/v1/billing/credit-usage`, `TierComparison` on `/v1/billing/voice-tiers`, `UsageTab` → `StatsBand` + `UsageMeter` for plan minutes and the cap, the spending limit on `NumberField` + `MoneyInput`); `TrialCallPanel` and the `TrialBanner` chip's free minutes and test calls → `UsageMeter`.
-
 ## Structure, overlays and gestures
 
 ### Dialogs and sheets — `ModalDialog`, `ConfirmDialog`, `Drawer` (+ `arc/bottom-sheet`)
@@ -349,16 +351,19 @@ uiarc `metric-card` was reviewed and lost; `Metric` gained `delta?: { text, dire
 One dialog family. Below 640px every one of them is a **bottom sheet**: anchored to the bottom edge, rounded top, safe-area padding, and a grab strip (`SheetHandle`) that drags it down to close. From 640px `ModalDialog`/`ConfirmDialog` are a centred card and `Drawer` a right-hand side panel.
 
 - Drag rules (`useSheetDrag`): only from the grab strip (the body scrolls), 1:1 tracking with pointer capture, rubber band upwards, closes on release past 30% of the sheet's height **or** a downward flick faster than 0.5 px/ms. Off for a mouse, above 640px and under reduced motion; Escape, the scrim and the close/cancel button always work.
-- `Drawer` with unsaved typing (`dirty` or `useUnsavedGuard` inside) springs back and asks "Close without saving?" instead of closing.
+- `Drawer` with unsaved typing (`dirty` or `useUnsavedGuard` inside) springs back and asks "Close without saving?" instead of closing. It notices typing by itself; `dirty={false}` switches that off.
+- `Drawer`: `open`, `onClose`, `title`, `description?`, `children`, `footer?`, `width?`, `initialFocus?`, `formId?`, `dirty?`. Focus starts on the panel, or in its first box with a mouse, never on the close cross. In a window under 32rem tall the title and the foot scroll with the body. `DrawerSubmit` in the footer submits the form named by `formId`; `useInDrawer()` is for a piece that must not repeat the drawer's title.
+- `FormFoot` (`components/formFoot.tsx`) holds a form's buttons: at the foot of a `FootedDrawer`, in place anywhere else. `problem` is said over them.
+- `LeaveGuard` stands once in each console and asks before a link leaves a form that called `useUnsavedGuard(dirty)`; `LeaveDraftDialog` is the same question for a drawer's own Cancel.
 - Focus contract is `lib/focusTrap` (in, cycle, Escape, back to opener). The page behind is NOT made inert, on purpose: a toast raised from inside a sheet must still be announced.
-- `ConfirmDialog` — for irreversible actions only. Props: `title`, `confirmLabel` (a verb, never "OK"), `pendingLabel`, `successLabel?`, `status?: FeedbackStatus` (from `useActionFeedback`; supersedes `pending`), `pending?` (legacy), `confirmDisabled?`, `error` (rendered inside), `onCancel`, `onConfirm`, `children` (the consequence). The confirm button is the kit `ActionButton` (danger): pending → tick or "Try again" on the button; Cancel waits while pending. Cancel is first in DOM order; focus lands on the container.
+- `ConfirmDialog` — for irreversible actions only. Props: `title`, `confirmLabel` (a verb, never "OK"), `pendingLabel`, `successLabel?`, `status?: FeedbackStatus` (from `useActionFeedback`; supersedes `pending`), `pending?` (legacy), `confirmDisabled?`, `tone?: "danger" | "primary"` (green for a step forward that takes nothing away), `cancelLabel?`, `error` (rendered inside), `onCancel`, `onConfirm`, `children` (the consequence). The confirm button is the kit `ActionButton` (danger): pending → tick or "Try again" on the button; Cancel waits while pending. Cancel is first in DOM order; focus lands on the container.
 - Do: use `ConfirmDialog` for removing access, deleting, stopping a live feed. Don't: confirm reversible things — offer Undo in the success toast instead.
 
 ### `NotificationCenter` (`arc/notification-center`)
 
 The top-bar bell in both shells. A popover listing what needs attention.
 
-Props: `label` (bell's accessible name, includes the count or the failure in words), `title?`, `count?` (the server's total — never `items.length`), `state: "ready" | "loading" | "error"`, `partial?` (some sources failed: warn dot, list still shown), `items: { id, title, detail?, meta?, href?, at? (ISO, shown IST), tone?: "default" | "warn" | "danger" }[]`, `heading`, `seeAll?: { href, label }`, `shortfall?`, `emptyText`, `loadingText`, `errorText`, `onRetry?`, `onDismiss?` (once the server records dismissals; report its result with `useActionFeedback`), `dismissLabel?`, `closeLabel?`, `onOpenChange?` (a feed with read marks records what was seen), `unreadLabel?` ("New"). An item may carry `unread` (bold title on a brand tint, "New:" said first).
+Props: `label` (bell's accessible name, includes the count or the failure in words), `title?`, `count?` (the server's total — never `items.length`), `state: "ready" | "loading" | "error"`, `partial?` (some sources failed: warn dot, list still shown), `items: { id, title, detail?, meta?, href?, at? (ISO, shown IST), tone?: "default" | "success" | "info" | "warn" | "danger" }[]`, `heading`, `seeAll?: { href, label }`, `shortfall?`, `emptyText`, `loadingText`, `errorText`, `onRetry?`, `retryLabel?`, `onDismiss?` (once the server records dismissals; report its result with `useActionFeedback`), `dismissLabel?`, `closeLabel?`, `onOpenChange?` (a feed with read marks records what was seen), `unreadLabel?` ("New"). An item may carry `unread` (bold title on a brand tint, "New:" said first).
 
 - Badge: `99+` cap; nothing at 0, while loading, or unknown. Failure = warn dot (`data-testid="attention-unchecked"`), never a "?" or a fake 0.
 - Row links and "See all" close the popover (the bar stays mounted across navigation).
@@ -390,20 +395,52 @@ The site strip (D-771: white, hairline, tone dot, no tinted band). Props: `title
 - `SplitButton` — one action and its variants behind a chevron. Props: `children`, `onClick`, `status?`, `pendingLabel?`, `successLabel?`, `disabled?`, `items: MenuItem[]`, `menuLabel`, `variant?: "primary" | "secondary"`.
 - Don't use a segmented/joined look for actions; that is for choosing a value (`SegmentedControl`).
 
-### `PageHeader` (console, unchanged contract + `meta`)
+### `PageHeader` (console)
 
-Still THE page header (73 callers). New: `meta?: ReactNode` — a quiet row of a record's facts under the description. For more than one primary + one secondary action, pass a `ButtonGroup` as `actions`.
+The head of the campaign screens only. Every other page uses `PageTop`.
 
 ### `FilterToolbar`, `SelectionBar` (`arc/filter-toolbar`)
 
 - `FilterToolbar` is layout, not a filter engine: `search?` (always visible), `filters?` (folded behind "Filters · n" below `sm`), `tools?` (columns, export), `active?: { id, label, onRemove }[]` (each removable), `onClearAll?` (shown for 2+), `count?: { shown, total?, noun, nounPlural? }` → "12 of 1,340 leads" (polite status), label overrides `filtersLabel`, `clearAllLabel`, `activeLabel`, `removeLabel`.
-- `SelectionBar` — "3 leads selected", bulk actions (`children`, kit `ActionButton`s), "Clear selection"; sticky to the bottom with safe-area padding; renders nothing at 0.
+- `FilterSelect` — one choice of many, drawn at the chips' size over a select that keeps its 16px, so an iPhone does not zoom: `label`, `value`, `options`, `onChange`.
+- `SelectionBar` — "3 leads selected", bulk actions (`children`, kit `ActionButton`s), "Clear selection"; sticky to the bottom with safe-area padding; renders nothing at 0. A row reached with Tab is brought clear of it.
 
-### `DataTable` (console, unchanged contract + `selection`, `empty`)
+### `DataTable` (console)
 
-Still THE table (28 callers): sortable headers with `aria-sort`, stretched row link, column hiding, live arrivals. New, opt-in:
-- `selection?: { selected: ReadonlySet<string>; onChange(next); rowLabel(row); allLabel? }` — a checkbox column with a select-all that shows the mixed state; selected rows tint. Pair with `SelectionBar`.
-- `empty?: ReactNode` — shown in place of rows (use `EmptyState`).
+THE table: `rows`, `columns`, `getRowId`, `label`, `sort` / `defaultSort` / `onSortChange`, `partialNote?` (said beside a sort that orders only the
+rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArrivals?`, `empty?` (an `EmptyState`). On a phone each row is a card, with the order chosen from a list above.
+- A column: `id`, `header`, `cell(row)`, `sort?`, `align?`, `width?` (`grow` takes the room left and wraps, `fit` never wraps), `hideBelow?`, `pin?` (`left-0`, `left-12`, `right-0`: stays in view while the table slides), `card?` (how it stands in a phone's card: `field`, `block`, `half`, `corner` for the row's menu, `none`), `flash?` (marks a polled value that changed).
+- `selection?: { selected, onChange, rowLabel, canSelect?, allLabel? }` — a tick column whose head shows the mixed state. Pair with `SelectionBar`.
+- `NewItemsPill` (`count`, `onJump`, `anchor?`) offers rows that came while the reader was further down; `Pagination` (`count`, `page`, `onPageChange`) is a list of pages, one choice on a phone; `LoadMore` (`onLoad`, `hasMore`) adds to the end.
+
+## Page frame and lists
+
+- `PageStack` > `PageTop`, then panels. `PageStack rows` caps a page made only of rows, so a button is not far from its words. `PageColumns` puts what stands beside the work in `side`; `mixed` with `InOrder place` gives the order on a phone.
+- `PageTop`: `title` (or `titleControl`), `mark?`, `back?: { href, label }`, `status?`, `summary?`, `summaryPending?` (true, or the sentence whose room it holds), `actions?`.
+- `Panel` is the white box; `PanelSections` puts several headed blocks in one, `Section` is a headed block (`title`, `icon?`, `description?`, `descriptionOnPhone?`, `info?`, `action?`, `headingLevel?`, `panel?`). Never a panel in a panel.
+- `FoldPanel`: `title`, `aside?`, `hint?`, `info?`, `id?` (a link that names it opens it), `defaultOpen?`, `reveal?`, `onOpenChange?`. `FoldPanels` adds "Expand all". For things set once; never for what needs doing.
+- `ActionRows` > `ActionRow`: `lead?`, `title`, `status?`, `detail?`, `when?`, `action?`, `to?`, `wide?`, `wordy?`. A list of things to do or to open.
+- `SettingRows` > `SettingRow`: `label`, `icon?`, `hint?`, `info?`, `value?`, `control?`, `action?`, `htmlFor?`. One setting, its value, and Change.
+- `SettingsLayout`: `label`, `sections`, `renderSection`, `menu?: "column" | "row" | "tabs"`, `header?`. A page of settings with its own menu; the chosen part is in the address.
+- `Tabs` (`interior/tabs`): `items`, `value`, `onValueChange`, `renderPanel`, `keepMounted?`, `variant?` (`pills` is the campaign page's).
+- `SaveBar` (`label`, `status`, `error`, `onCancel`, `note?`, `waitingFor?`) is the bar of a changed form; `SavedTick at={time}` says "Saved" where the button that saved has gone.
+- `StepFlow` (`label`, `steps`, `review`, `submitLabel`, `pendingLabel?`, `onSubmit`, `status`, `error`, `onCancel?`, `counted?`) is a short create flow, one question at a time.
+- `Chooser` > `ChooserItem` (`title`, `description`, `icon?`, `note?`, `disabled?`, `action?`, `onSelect`) is a list to pick one thing to make.
+- `StatusPill` (`tone`, `dot?`, `wrap?`) is a state; `ResultChip` (`family`, `mark?`, `icon?`) how a call or lead ended; `AgentMark` (`id`, `name`, `size?`) an agent's own colour and letter. `ServiceLogo` and `IconTile` draw a connected service.
+- `RestrictionNote reason` says why this person may not change something, once per page.
+- Words behind a press: `InfoTip` beside a title or a value; `Why` (`label?`, `inline?`) under a line that is already true alone; `HowItWorks items` under a setting; `Term id term` (`lib/glossary`) for a word that needs a meaning.
+- Text actions: `TEXT_ACTION`, `TEXT_ACTION_SM` beside small text, `TEXT_ACTION_DANGER` (ink until pointed at). `ANY_LENGTH_LABEL` beside any button class lets a name of any length wrap.
+- `ProgressBar` (`value`, `max`, `label`) is a figure on its way; `TaskSteps` (`steps`, `current`, `failed?`, `hold?`) a job of several steps, where `hold` is `paused`, `stopped` or `waiting` (it is the reader's turn).
+- `TypedConfirmation` (`phrase`, `value`, `onChange`) guards what cannot be undone and is not asked for often.
+- Operator console only: `RupeeInput` (a decimal string in a box with its "₹" cell, `commas?`), `FormEnd` and `WriteReceipt` (`components/admin/writeEnd`: the foot of a write, and what it came to).
+
+### Loading and the frame
+
+- A panel of words waits as `Skeleton`, a table as `WaitingTable` (`rows`, `columns`, `head?`, `tall?`), figures as `WaitingFigures` (`arc/waiting.tsx`). One of them carries the `label`.
+- `KeepRoom name` round a list of unknown length holds, while it loads, the height it had the last time in this browser.
+- `useLastAnswer(key, now)` (`lib/lastAnswer.ts`) draws a strip over a console from the last visit's answer until this visit's comes, so it does not push the page down.
+- `FrameGuard part` round each part of a console's frame: one bad answer costs that part, not the page.
+- `useCurrentRowInView(navRef, href)` (`components/sidebarCollapse.tsx`) keeps the current page in sight in a side menu.
 
 ## Content
 
@@ -425,13 +462,13 @@ States: within budget, near (≥90%, amber), over (`aria-invalid`, "N characters
 Use for any client-authored text the agent works from or speaks. Do not use for free notes (plain `FIELD` textarea). No contenteditable chips: they break Telugu IMEs and Android paste.
 
 ### TierComparison — `components/arc/tier-comparison.tsx`
-Clear vs Studio. `tiers: {id, name, ratePerMinute: decimal string, rateTo?: decimal string (prints "₹A – ₹B" while no single rate is true yet), rateNote?, summary?, includes[], bestFor, cta?}[]`, `currentId`, `onChoose(id)`, `chooseStatus` + `choosingId` (feedback on the chosen button), `guidance` ("Which is right for me?"), `title`, `strings`. Rates print through `formatRupeeRate`; never pass a number or a constant; never name a provider (D-679). Cards stack on phones, two columns from `md`; current tier has a brand ring and the words "Your agents use this".
+Clear vs Studio. `tiers: {id, name, ratePerMinute: decimal string, rateNote?, summary?, includes[], bestFor, cta?}[]`, `currentId`, `onChoose(id)`, `chooseStatus` + `choosingId` (feedback on the chosen button), `title`, `strings`. Every pack has the same price, so each card prints one rate, to the paisa (`formatINRExact`); never pass a number or a constant; never name a provider (D-679). Cards stack on phones, two columns from `md`; current tier has a brand ring and the words "Your agents use this".
 
 ### Checklist — `components/console/checklist.tsx` (merged, not a second checklist)
-New props (all opt-in, the 25 existing callers unchanged): `emphasizeNext` (first actionable todo row tinted, labelled "Next", link as `PRIMARY_BUTTON_SM`), `foldDone` (done rows fold into an "N done" disclosure), `allDoneLabel`, `countLabel(done,total)`, `nextLabel`, `foldedLabel(n)`. When a row turns done while focus was in the list, focus moves to the next step's action. State still comes only from the server — no manual tick-off (Arc's model was refused for that reason).
+`ChecklistRows` is the same rows with no heading of its own. Props: `counted?` (default true: "3 of 5 done"), `emphasizeNext` (first actionable todo row tinted, labelled "Next", link as `PRIMARY_BUTTON_SM`), `foldDone` (done rows fold into an "N done" disclosure), `allDoneLabel`, `countLabel(done,total)`, `nextLabel`, `foldedLabel(n)`. When a row turns done while focus was in the list, focus moves to the next step's action. State still comes only from the server — no manual tick-off (Arc's model was refused for that reason).
 
 ### EmptyState — `components/console/emptyState.tsx`
-`variant`: `first-use` (default; `illustration` = `EmptySketch`, `action`), `filtered` (`onClear`, `clearLabel`, no drawing), `restricted` (lock, why + who can, never an action), `error` (renders `ProblemNotice` with `error` + `onRetry` — a failed read is never "nothing here").
+`variant`: `first-use` (default; `illustration` = `EmptySketch`, `action`), `filtered` (`onClear`, `clearLabel`, no drawing), `restricted` (lock, why + who can, never an action), `error` (renders `ProblemNotice` with `error` + `onRetry` — a failed read is never "nothing here"). `align?: "start"` where the panel's other words start at the left.
 
 ### ExpandableText — `components/arc/expandable-text.tsx`
 Clamp to `lines` (default 4) with Show more/less only when it measurably overflows (ResizeObserver). Full text stays in the DOM; focus inside the hidden part opens it; no height animation. Props: `lines`, `moreLabel`, `lessLabel`, `defaultExpanded`, `textClassName`. Replaces `interior/show-more` (deleted). Not for sections a reader opens by choice — that is `Disclosure`.
@@ -453,50 +490,13 @@ Already shows ✓ / ✕ on the button and announces politely; a failure now also
 
 ### Kept, not replaced
 - **Alert** → `ui.tsx` `NoticeBox` / `ProblemNotice`: the D-771 notice style and the one failure surface (headline, sentence, remediation, field list, retry, trace id). Arc's alert would be a second.
-- **Scroll area** → `ui.tsx` `ScrollRegion` (native scrolling, labelled, keyboard reachable).
+- **Scroll area** → `ui.tsx` `ScrollRegion` (native scrolling, labelled; a stop for Tab only while it scrolls). `edgeCue`: `true` shades the side that goes on, `"fade"` thins out a row of tabs or pills, `false` draws nothing.
 - **Slot text** → `console/valueFlash.tsx` `FlashValue`: a changed polled value tints once; rolling digits decorate and were not built.
 - **Cookie consent** → no banner: everything stored is functional (see `/legal/cookies` §3, revision 6).
 
 
-## What the screen lanes still move
-
-The kit is built; these call sites predate it. Each lane moves its own screens and deletes
-the old code in the same change.
-
-**Every lane**
-- Every screen mutation onto `useActionFeedback` + `ActionButton`: the 352 entries in
-  `apps/web/tests/fixtures/feedbackBaseline.ts`, grouped by file. Delete each entry as its
-  site moves; the guard fails until you do.
-- `ConfirmDialog` callers pass `status={feedback.status}` instead of `pending`.
-- Hand-rolled search boxes → `SearchField`; native `type="date"` → `DatePicker`;
-  native `type="number"` → `NumberField`; hand-rolled radio lists → `RadioGroup`;
-  hand-built rows of `FilterChip`s → `ChipGroup` (sites listed under Inputs above).
-- Empty lists with filters or permissions → the `EmptyState` variants; long notes →
-  `ExpandableText`; standalone working lines → `TextShimmer`.
-
-**Dashboard and analytics**: `DailyCalls`, `OutcomeSplit`, `SentimentSplit`,
-`performance/PerformanceCharts`, `billing/SpendChart`, `billing/WhereItWent`,
-`billing/UsageView`, `TrialCallPanel` onto the chart kit (list under Charts above); the
-readiness `Gauge` on the dashboard and each agent, `ActivityHeatmap`, `Ridgeline` and the
-`BrushChart` timelines once Lane B's endpoints land; `SetupChecklist` turns on
-`emphasizeNext` and `foldDone`; `StatsBand` for headline rows.
-
-**Calls, leads and campaigns**: `SwipeActions` on the phone lists (right = Call back, left =
-Mark status / Call back later / Send WhatsApp follow-up, the same actions in the row's ⋯
-menu) and `HoverCard` previews on desktop; `ButtonGroup` for the call, lead and campaign
-header actions; `FilterToolbar` on calls and campaigns (leads keeps `LeadsToolbar` until it
-moves), `DataTable` `selection` + `SelectionBar` (leads' `BulkActionBar` merges in);
-`DateRangePicker` for the calls From/To.
-
-**Agents, script, billing, settings, onboarding, notifications, admin**: `ScriptEditor` on
-the script page (its sections map to `opening_line`, `goal`/`outbound_purpose`, each stage's
-`instruction` and `ending`; `VariableBar` and the caret insert in `ScriptBuilder` then go);
-`TierComparison` and `PeriodToggle` on billing; `MoneyInput` for the top-up custom amount
-and `ConfigInput`'s money kind; `JsonViewer` for the actions tool-test result (the
-integrations delivery log stays plain text: its test pins the body byte for byte); `AnnouncementBar` above both shells once Lane B's announcements
-endpoint lands, with `onDismiss` through `useActionFeedback`; `NotificationCenter`'s
-`onDismiss` when the server records dismissals. Modals built directly on `MODAL_PANEL`
-(such as `aiExtraDialog`) move onto `ModalDialog` to get the sheet's grab strip.
+`ScriptEditor`, `TagInput`, `SplitButton` and `Countdown` stand on the kit page only; a screen that needs one uses it, and one that is
+still alone when the kit is next cleaned goes.
 
 ## How the kit is verified
 
@@ -508,7 +508,7 @@ endpoint lands, with `onDismiss` through `useActionFeedback`; `NotificationCente
   consumer), `zIndex`, `formatterGuard`, `responsive`, `emojiGuard`, `genericCopyGuard`,
   `lightOnly`, `contrast`.
 - In a real browser (headless Chromium against the schema mock, recipe in rememory
-  `2908e1f2`): the page at 375, 768 and 1280 px with no horizontal overflow, with reduced
+  `2908e1f2`): the page at 1440, 1024, 375 and 320 px with no horizontal overflow, with reduced
   motion, a live save that succeeds and then fails, a menu opened inside a drawer painted
   above it, Escape closing only the menu and then the drawer, and the confirm dialog's
   pending and success states.
