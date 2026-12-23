@@ -9,6 +9,7 @@
  * field.
  */
 
+import { typedPrice } from "@/lib/api/businessProfile";
 import type { FirstRunAnswer, FirstRunAnswers, FirstRunQuestion } from "@/lib/api/firstRun";
 
 export type QuestionKind = FirstRunQuestion["kind"];
@@ -26,7 +27,7 @@ export type Day = (typeof DAYS)[number]["id"];
 
 export interface ServiceRow {
   name: string;
-  /** As typed: "₹1,500" or "1500"; `priceOf` keeps the digits. */
+  /** As typed: "₹1,500" or "1500"; `typedPrice` reads it. */
   price: string;
 }
 
@@ -60,16 +61,31 @@ export function emptyAnswer(id: string): DraftAnswer {
   };
 }
 
-/** Digits and one decimal point, so "₹1,500" is sent as "1500". */
-export function priceOf(typed: string): string | null {
-  const cleaned = typed.replace(/[^\d.]/g, "");
-  return cleaned === "" ? null : cleaned;
-}
-
 function filledServices(answer: DraftAnswer) {
   return answer.services
-    .map((row) => ({ name: row.name.trim(), price_inr: priceOf(row.price) }))
+    .map((row) => ({ name: row.name.trim(), price_inr: typedPrice(row.price) }))
     .filter((row) => row.name !== "");
+}
+
+const READ_PRICE = /^\d+(\.\d+)?$/;
+
+/**
+ * What must be put right before an answer can be kept, or null. Without it a price with no
+ * name was dropped, and "500-800" was sent as 500800, which the agent would have said.
+ */
+export function answerProblem(question: FirstRunQuestion, answer: DraftAnswer): string | null {
+  if (question.kind === "services") {
+    const priced = answer.services.map((row) => ({ name: row.name.trim(), price: typedPrice(row.price) }));
+    if (priced.some((row) => row.price !== null && !READ_PRICE.test(row.price))) {
+      return "Give one price as a number, like 1500, or leave it empty.";
+    }
+    if (priced.some((row) => row.price !== null && row.name === "")) return "Say what each price is for.";
+  }
+  if (question.kind === "hours") {
+    if (answer.hours.closed.length === DAYS.length) return "Pick a day you are open, or skip this question.";
+    if (answer.hours.opens === "" || answer.hours.closes === "") return "Give both times.";
+  }
+  return null;
 }
 
 /** Whether a draft says anything: an empty answer is left out, like a skipped one. */

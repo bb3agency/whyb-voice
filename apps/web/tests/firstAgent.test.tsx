@@ -33,7 +33,7 @@ import {
   workHref,
   type FirstWork,
 } from "@/lib/firstAgent";
-import { answersBody, emptyAnswer } from "@/lib/firstRunQuestions";
+import { answerProblem, answersBody, emptyAnswer } from "@/lib/firstRunQuestions";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
@@ -425,7 +425,24 @@ describe("the pieces and where an owner resumes", () => {
     expect(answersBody(questions, {})).toEqual({ answers: [] });
   });
 
+  it("holds an answer that would be dropped or said wrong", () => {
+    const of = (kind: FirstRunQuestion["kind"]): FirstRunQuestion =>
+      ({ id: "q", kind, prompt: "q", hint: "", options: [], maps_to: null });
+    const priced = (name: string, price: string) =>
+      answerProblem(of("services"), { ...emptyAnswer("q"), services: [{ name, price }] });
+    // "500-800" was sent as 500800, and the agent would have said that price.
+    expect(priced("Consultation", "500-800")).toMatch(/one price as a number/);
+    expect(priced("", "500")).toBe("Say what each price is for.");
+    for (const price of ["", "500", "₹1,500", "1500/-", "౧౫౦౦"]) expect(priced("Consultation", price)).toBeNull();
+    const hours = (over: object) =>
+      answerProblem(of("hours"), { ...emptyAnswer("q"), hours: { ...emptyAnswer("q").hours, ...over } });
+    expect(hours({})).toBeNull();
+    expect(hours({ opens: "" })).toBe("Give both times.");
+    expect(hours({ closed: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] })).toMatch(/Pick a day/);
+  });
+
   it("reads the open days and times back as one sentence", () => {
+    expect(hoursSummary({ opens: "", closes: "18:00", closed: ["sun"] })).toBe("Mon to Sat");
     expect(hoursSummary({ opens: "09:00", closes: "18:00", closed: ["sun"] })).toBe("Mon to Sat, 9am to 6pm");
     expect(hoursSummary({ opens: "10:30", closes: "13:00", closed: ["tue", "thu", "sun"] })).toBe(
       "Mon, Wed, Fri, Sat, 10:30am to 1pm",

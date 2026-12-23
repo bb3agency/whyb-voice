@@ -30,6 +30,7 @@ import {
   MAX_ADDRESS_CHARS,
   MAX_SERVICES,
   MAX_TEXT_CHARS,
+  answerProblem,
   answersBody,
   emptyAnswer,
   type DraftAnswer,
@@ -196,6 +197,7 @@ export function QuestionsStep({
       }
       status={faceFor("next")}
       pendingLabel="Saving…"
+      waitingFor={answerProblem(question, current)}
       onSubmit={() => {
         setPressed("next");
         next(true);
@@ -573,7 +575,8 @@ export function hoursSummary(hours: HoursAnswer): string {
             run.length > 2 ? `${run[0]!.label} to ${run.at(-1)!.label}` : run.map((day) => day.label).join(", "),
           )
           .join(", ");
-  return `${days}, ${clockRange(hours.opens, hours.closes)}`;
+  const timed = hours.opens !== "" && hours.closes !== "";
+  return timed ? `${days}, ${clockRange(hours.opens, hours.closes)}` : days;
 }
 
 function HoursAnswerField({ answer, onChange }: { answer: DraftAnswer; onChange: (answer: DraftAnswer) => void }) {
