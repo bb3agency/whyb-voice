@@ -72,6 +72,10 @@ describe.each([
     },
   );
 
+  it("carries the white number on a call step", () => {
+    expect(contrastRatio("#ffffff", palette["series-2-strong"])).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("keeps the three inks apart", () => {
     expect(contrastRatio(palette.text, palette["text-muted"])).toBeGreaterThan(1.2);
     expect(contrastRatio(palette["text-muted"], palette["text-faint"])).toBeGreaterThan(1.2);

@@ -1048,7 +1048,7 @@ function Columns({
                 onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
               >
                 <span className="flex w-full items-center gap-2">
-                  <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-series-2 px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                  <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-series-2-strong px-1.5 text-[11px] font-semibold tabular-nums text-white">
                     {p.label}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">
@@ -1380,7 +1380,7 @@ function Stacked({
                     onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="rounded-full bg-series-2 px-1.5 text-[11px] font-semibold text-white">
+                      <span className="rounded-full bg-series-2-strong px-1.5 text-[11px] font-semibold text-white">
                         {p.label}
                       </span>
                       <span className="font-semibold text-ink">
@@ -1711,7 +1711,7 @@ function ScenarioEditor({
         idBase={`sc-${id}-warn`}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded-full bg-series-2 px-2 py-0.5 text-meta font-semibold tabular-nums text-white">
+        <span className="rounded-full bg-series-2-strong px-2 py-0.5 text-meta font-semibold tabular-nums text-white">
           Reply {item.label}
         </span>
         <div className="min-w-0 flex-1">
