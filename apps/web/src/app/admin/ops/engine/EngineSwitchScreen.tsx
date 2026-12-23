@@ -17,6 +17,7 @@ import {
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
   formatCountOf,
   formatIST,
 } from "@/components/ui";
@@ -259,7 +260,7 @@ function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
 function agentsLine(engine: SwitchEngine): string {
   const here = `${formatCountOf(engine.agents, "agent")} on it.`;
   if (engine.left_behind === 0) return here;
-  return `${here} ${engine.left_behind} moved away, still finishing a call or holding a number.`;
+  return `${here} ${formatCount(engine.left_behind)} moved away, still finishing a call or holding a number.`;
 }
 
 function EngineRow({

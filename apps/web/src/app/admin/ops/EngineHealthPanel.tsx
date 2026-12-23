@@ -73,7 +73,7 @@ export function EngineHealthPanel() {
         </NoticeBox>
       ) : data.run_is_outage ? (
         <NoticeBox tone="warn" title={`Requests failing since ${formatIST(data.run_since)}`}>
-          {data.consecutive_failures} in a row. Dials are not held yet.
+          {formatCount(data.consecutive_failures)} in a row. Dials are not held yet.
         </NoticeBox>
       ) : (
         <p role="status">
@@ -82,7 +82,7 @@ export function EngineHealthPanel() {
       )}
       <dl className="mt-3 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-body">
         <dt className="text-ink-muted">Failed in a row</dt>
-        <dd className="text-ink tabular-nums">{data.consecutive_failures}</dd>
+        <dd className="text-ink tabular-nums">{formatCount(data.consecutive_failures)}</dd>
         <dt className="text-ink-muted">Last failure</dt>
         <dd className="text-ink">
           {data.last_failure_at ? (

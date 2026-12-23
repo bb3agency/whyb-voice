@@ -1,3 +1,4 @@
+import { formatCountOf } from "@/components/ui";
 import type { QaSample } from "@/lib/api/qaSamples";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -14,7 +15,7 @@ export function weekLabel(isoDate: string): string {
 
 /** "1 call" / "3 calls". */
 export function calls(count: number): string {
-  return `${count} ${count === 1 ? "call" : "calls"}`;
+  return formatCountOf(count, "call");
 }
 
 /** "Inbound" / "Outbound", for a row's direction. */

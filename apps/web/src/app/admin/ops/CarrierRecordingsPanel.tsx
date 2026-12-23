@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatIST } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, formatIST } from "@/components/ui";
 import {
   useCarrierRecording,
   useCarrierRecordings,
@@ -48,7 +48,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
         !list.data ? null : !list.data.connected ? (
           "Not connected"
         ) : (
-          <StatusPill tone={list.data.total > 0 ? "warn" : "ok"}>{list.data.total} held</StatusPill>
+          <StatusPill tone={list.data.total > 0 ? "warn" : "ok"}>{formatCount(list.data.total)} held</StatusPill>
         )
       }
     >
@@ -74,7 +74,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
         <div className="space-y-3">
           {list.data.total > rows.length && (
             <p className="text-meta text-ink-muted">
-              Showing {rows.length} of {list.data.total}.
+              Showing {rows.length} of {formatCount(list.data.total)}.
             </p>
           )}
           <ul className="divide-y divide-line" aria-label="Carrier recordings">
