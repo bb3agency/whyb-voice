@@ -323,7 +323,10 @@ function HeldNumbers({
             .join(" · "),
         }))}
         value={chosen}
-        onChange={setChosen}
+        onChange={(e164) => {
+          resetIfSettled(give);
+          setChosen(e164);
+        }}
       />
       {give.error && <ProblemNotice error={give.error} />}
       <InFoot>

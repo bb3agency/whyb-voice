@@ -188,7 +188,8 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
             value={month}
             // No future months: an empty 2027 board reads like a failure (ux-audit F-9a).
             max={currentISTMonth()}
-            onChange={(event) => setMonth(event.target.value)}
+            // Emptied, it keeps its month: the figures under it are always of one.
+            onChange={(event) => event.target.value && setMonth(event.target.value)}
             className={FIELD_INLINE}
             aria-label="Billing month"
           />

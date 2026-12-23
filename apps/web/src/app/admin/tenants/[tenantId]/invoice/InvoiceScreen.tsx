@@ -107,7 +107,8 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
               value={month}
               // No future months: a blank 2027 statement reads like a failure (F-9a).
               max={currentISTMonth()}
-              onChange={(e) => setMonth(e.target.value)}
+              // Emptied, it keeps its month: the figures under it are always of one.
+              onChange={(e) => e.target.value && setMonth(e.target.value)}
               className={FIELD_INLINE}
               aria-label="Billing month"
             />
