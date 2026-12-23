@@ -81,4 +81,19 @@ describe("a button after a failure", () => {
     expect(screen.getByRole("button", { name: "Move up" }).textContent).toBe("");
     expect(screen.getByRole("status").textContent).toBe("Did not work");
   });
+
+  it("ends a word for what is under way in three dots, and leaves a time alone", () => {
+    const { rerender } = render(
+      <ActionButton status="pending" pendingLabel="Stopping">
+        Stop the campaign
+      </ActionButton>,
+    );
+    expect(screen.getByText("Stopping…")).toBeTruthy();
+    rerender(
+      <ActionButton status="pending" pendingLabel="About 2 min">
+        Stop the campaign
+      </ActionButton>,
+    );
+    expect(screen.getByText("About 2 min")).toBeTruthy();
+  });
 });

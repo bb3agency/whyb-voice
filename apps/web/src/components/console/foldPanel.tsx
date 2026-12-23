@@ -71,7 +71,7 @@ export function FoldPanels({ header, children }: { header?: ReactNode; children:
   };
   return (
     <FoldCommand.Provider value={folds}>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
         {/* Beside the heading on a wide window, not at the far end of an empty line. */}
         <div className="flex flex-wrap items-center justify-between gap-3 2xl:justify-start 2xl:gap-x-6">
           <div className="min-w-0">{header}</div>

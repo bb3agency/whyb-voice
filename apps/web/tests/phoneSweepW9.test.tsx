@@ -110,14 +110,14 @@ describe("client screens on a phone", () => {
     expect(screen.getByRole("button", { name: "More actions for Website form" }).getAttribute("aria-busy")).toBe("true");
   });
 
-  it("a row disclosure's status wraps in its share instead of squeezing the title", () => {
+  it("a row disclosure's status stands under the title on a phone, and in its share beside it above that", () => {
     render(
       <Disclosure variant="row" title="Leads that arrive after hours" status="Call when you open">
         <p>body</p>
       </Disclosure>,
     );
     const status = screen.getByText("Call when you open");
-    expect(classes(status)).toContain("max-w-[45%]");
+    expect(classes(status)).toEqual(expect.arrayContaining(["max-sm:basis-full", "sm:max-w-[45%]"]));
     expect(classes(status)).not.toContain("shrink-0");
   });
 

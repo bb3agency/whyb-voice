@@ -1189,7 +1189,8 @@ export function ProblemNotice({
         </ul>
       ) : null}
       {(canRetry || (ours && problem.traceId)) && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        // The finger's room under the last line is the notice's own foot, not more of it.
+        <div className={clsx("mt-1 flex flex-wrap items-center gap-x-4 gap-y-1", canRetry && "touch:-mb-3")}>
           {canRetry && (
             <button type="button" onClick={onRetry} className={TEXT_ACTION}>
               Try again
@@ -1738,7 +1739,7 @@ export function Skeleton({
   label?: string;
 }) {
   return (
-    <div role="status" aria-live="polite" className="space-y-2">
+    <div role="status" aria-live="polite" data-waiting className="space-y-2">
       <span className="sr-only">{label}</span>
       {/* The bars themselves stay out of the accessibility tree: they are the drawing of
           the sentence above, and reading them out is 96 announcements of nothing. */}

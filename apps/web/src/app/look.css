@@ -344,10 +344,10 @@
 }
 
 /* A list of settings starts and ends on its panel's own padding. */
-:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y > [data-setting-row]:first-child {
+:root:has([data-look="whyb"]) [data-slot="panel"] :is(.divide-y, .divide-y > :first-child) > [data-setting-row]:first-child {
   padding-top: 0;
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y:last-child > [data-setting-row]:last-child {
+:root:has([data-look="whyb"]) [data-slot="panel"] :is(.divide-y:last-child, .divide-y:last-child > :last-child) > [data-setting-row]:last-child {
   padding-bottom: 0;
 }
 

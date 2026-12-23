@@ -136,9 +136,10 @@ const CARD_TITLE =
 // `max-sm:empty:hidden`: a cell that rendered nothing (a row with no actions) would still
 // draw its column's name from `data-label`, a label with nothing beside it.
 // A cell holding a control (a switch, a select, a button) centres its column name on it: a
-// control has no text baseline of its own, so `items-baseline` left the name hanging below.
+// control has no text baseline of its own, so `items-baseline` left the name hanging below. One
+// that opens into a choice with its own buttons keeps the name beside the choice, at its top.
 const CARD_FIELD =
-  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden max-sm:[&_[data-notice]]:text-left";
+  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden max-sm:[&_[data-notice]]:text-left max-sm:has-[select]:has-[button]:items-start max-sm:has-[select]:has-[button]:text-left max-sm:has-[select]:has-[button]:before:pt-2.5";
 // `[&>div]:justify-start`: a row of buttons is right-aligned on the desktop row (`justify-end`);
 // in a card it starts at the card's left edge with the text above it, never ragged-right.
 const CARD_BLOCK =
@@ -390,7 +391,7 @@ function SelectAll({ checked, mixed, label, onChange }: { checked: boolean; mixe
     if (ref.current) ref.current.indeterminate = mixed;
   }, [mixed]);
   return (
-    <label className="inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11 touch:justify-center">
+    <label className="inline-flex cursor-pointer items-center align-middle touch:min-h-11 touch:min-w-11 touch:justify-center">
       <input ref={ref} type="checkbox" aria-label={label} checked={checked} onChange={onChange} className={CHECKBOX} />
     </label>
   );
@@ -675,16 +676,16 @@ export function DataTable<T>({
                   variants={ROW_EXIT}
                   exit="leave"
                   onFocus={selection ? () => setTickRow(id) : undefined}
-                  className={`relative transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.04] group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
+                  className={`relative transition-colors duration-(--duration-fast) ease-out group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
                     arriving ? "live-arrive" : ""
-                  } ${selection?.selected.has(id) ? "bg-brand-soft/60" : ""} ${rowClassName?.(row) ?? ""}`}
+                  } ${selection?.selected.has(id) ? "bg-brand-soft/60" : "hover:bg-ink/[0.04]"} ${rowClassName?.(row) ?? ""}`}
                 >
                   {selection ? (
                     <td
                       className={`${pinnedTicks ? `${PINNED} sm:left-0 ${selection.selected.has(id) ? PIN_CHOSEN : ""}` : "relative z-raised"} w-10 px-3 py-3 align-middle max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 max-sm:touch:right-0 max-sm:touch:top-0`}
                     >
                       {canSelect && !canSelect(row) ? null : (
-                      <label className="inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11 touch:justify-center">
+                      <label className="inline-flex cursor-pointer items-center align-middle touch:min-h-11 touch:min-w-11 touch:justify-center">
                         <input
                           type="checkbox"
                           data-tick

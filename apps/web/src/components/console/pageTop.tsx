@@ -221,7 +221,7 @@ function Back(back: NonNullable<PageTopProps["back"]>) {
   const inside = (
     <>
       <ArrowLeft aria-hidden className="size-3.5 shrink-0" />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{back.label}</span>
+      <span className="min-w-0 max-sm:truncate sm:[overflow-wrap:anywhere]">{back.label}</span>
     </>
   );
   return "href" in back ? (

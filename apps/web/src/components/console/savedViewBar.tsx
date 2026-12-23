@@ -171,7 +171,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
     <div className="space-y-2">
       {/* The label sits beside the picker, not above it: one row for the whole bar. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex min-w-0 items-center gap-2 max-sm:flex-1">
+        <div className="flex min-w-0 items-center gap-2 max-sm:basis-full">
           <label htmlFor={`${ids}-pick`} className="shrink-0 text-meta text-ink-muted max-sm:sr-only">
             Saved view
           </label>

@@ -120,6 +120,8 @@ export function CallerMessagesPanel({
   const messages = useCallerMessages(session);
   const words = useWords(session);
   const shown = (messages.data?.messages ?? []).filter((m) => !only || m.message === only);
+  // A message this account does not have: a title over nothing says less than no panel.
+  if (only && messages.data && !messages.error && shown.length === 0) return null;
   const account = shown.map((m) => m.state).find((state) => ACCOUNT_TROUBLE[state]);
   return (
     <Section

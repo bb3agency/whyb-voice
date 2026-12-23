@@ -505,6 +505,11 @@ function Face({
   );
 }
 
+/** A plain word for what is under way ends in "…", whoever wrote it. A time ("About 2 min") does not. */
+function underWay(label: ReactNode): ReactNode {
+  return typeof label === "string" && /^[^\d]*[a-z]$/i.test(label) ? `${label}…` : label;
+}
+
 /** An icon and nothing else: the button stays an icon in every state. */
 function isIconOnly(label: ReactNode): boolean {
   const parts = Children.toArray(label);
@@ -677,7 +682,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
             <Face
               shown={busy}
               icon={<LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
-              words={iconOnly ? null : codeAsked && !inPrompt && busy ? "Waiting for your code…" : (pendingLabel ?? children)}
+              words={iconOnly ? null : codeAsked && !inPrompt && busy ? "Waiting for your code…" : (underWay(pendingLabel) ?? children)}
             />
             <Face
               shown={status === "success"}

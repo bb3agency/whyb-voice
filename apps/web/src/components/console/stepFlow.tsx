@@ -158,7 +158,7 @@ export function StepFlow({
   };
 
   const said = refusal?.words ? (
-    <span id={refusalId} role="alert" className={`mt-1 block font-emphasis text-danger ${FIELD_NOTE}`}>
+    <span id={refusalId} role="alert" className={`mt-1 block text-danger ${FIELD_NOTE}`}>
       {refusal.words}
     </span>
   ) : null;
