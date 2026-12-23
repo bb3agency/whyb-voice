@@ -567,9 +567,13 @@ describe("data rights: closing a request", () => {
   });
 
   it("says the number was never kept when a task is opened from a request", async () => {
-    await render({ [DESK_PATH]: { ...EMPTY_DESK, items: [REQUEST] } });
+    await render({ [DESK_PATH]: { ...EMPTY_DESK, items: [REQUEST] }, [EXPORT_PATH]: EXPORT_DOCUMENT });
     fireEvent.click(await screen.findByRole("button", { name: "Export their data" }));
     expect(await screen.findByText("Enter the number they gave. We keep only its code, abcdef01.")).toBeTruthy();
+    // The request stays open until somebody closes it, so the file says so.
+    fireEvent.change(screen.getByLabelText("Their phone number"), { target: { value: "9000000042" } });
+    fireEvent.click(screen.getByRole("button", { name: "Build the export" }));
+    expect(await screen.findByText("Sent it? Close the request to stop its 90 days.")).toBeTruthy();
   });
 });
 

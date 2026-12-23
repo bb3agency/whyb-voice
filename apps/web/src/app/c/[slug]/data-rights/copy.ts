@@ -69,6 +69,7 @@ export const DATA_RIGHTS_COPY = {
   readyBody: "Save it and send it to the person who asked.",
   readyWhy: "If we hold nothing for that number, the file says so. That fully answers them.",
   save: "Save the file",
+  thenClose: "Sent it? Close the request to stop its 90 days.",
   saved: "Downloaded",
   saveFailed: "Could not save the file",
   calls: "Calls",

@@ -184,6 +184,8 @@ export function SubjectExport({ session, code }: { session: Session; code?: stri
               <Download aria-hidden className="h-4 w-4" />
               {COPY.save}
             </ActionButton>
+            {/* The file answers the person; the logged request is closed by hand. */}
+            {code ? <p className="mt-2 text-meta text-ink-muted">{COPY.thenClose}</p> : null}
           </NoticeBox>
         </div>
       )}
