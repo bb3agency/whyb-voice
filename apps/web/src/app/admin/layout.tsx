@@ -621,15 +621,15 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
   return (
     // Same rail as the client shell's header, for the same reason and in the same place —
     // see `SHELL_RAIL_CLASS`. The strip is the window's; its contents are the page's.
-    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+    <header className={`max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
       {/* "Operator console" stays in view whatever the sidebar does: it is the words that say which
           of the two consoles this is, on hostnames that 404 each other's tree (D-177/P7.3). */}
       <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
       <div className="min-w-0 flex-1 px-4 lg:px-8">
         <div
-          className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-3`}
+          className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <span className="shrink-0 sm:hidden">
               <BrandIcon size={32} />
             </span>
@@ -657,7 +657,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 lg:gap-4">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">
             {!findFirst && <AdminCommandPalette />}
             <FrameGuard
               part="bell"

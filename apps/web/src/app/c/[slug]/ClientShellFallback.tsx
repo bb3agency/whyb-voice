@@ -50,7 +50,7 @@ export function ClientShellFallback({
   return (
     <>
       <KeptAnnouncement slug={slug} />
-      <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+      <header className={`max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
         <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
         <div className="min-w-0 flex-1 px-4 lg:px-8">
           <div className={`${SHELL_RAIL_CLASS} flex items-center gap-3`}>
@@ -76,7 +76,7 @@ export function ClientShellFallback({
       <div className="flex min-h-0 flex-1">
         <aside
           aria-hidden
-          className="hidden w-[255px] shrink-0 flex-col border-r border-line bg-surface lg:flex"
+          className="hidden w-[15.9375rem] shrink-0 flex-col border-r border-line bg-surface lg:flex"
         >
           <div className={sidebarNavClass}>
             {groups.map((group, index) => (

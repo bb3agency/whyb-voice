@@ -31,8 +31,9 @@ import { openAssistant } from "@/lib/copilot/launcher";
 
 import { BOTTOM_TABS_ATTR } from "./agents/[agentId]/tour/tourModel";
 
+// Five names side by side: larger words stop where the longest still fits its fifth of the screen.
 const TAB =
-  "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-0.5 text-meta leading-none font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+  "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-0.5 text-[length:min(var(--type-meta),4.25vw)] leading-none font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 type Tab = { path: string; label: string; icon: ComponentType<{ className?: string }>; tour?: AccountTourId };
 
@@ -58,7 +59,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
     <nav
       aria-label="Quick links"
       {...{ [BOTTOM_TABS_ATTR]: "" }}
-      className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] sm:hidden [@media(max-height:500px)]:hidden"
+      className="flex shrink-0 border-t border-line bg-surface [--spacing:4px] pb-[env(safe-area-inset-bottom,0px)] sm:hidden [@media(max-height:500px)]:hidden"
     >
       {tabs.map((tab) => {
         const active = phoneTabActive(pathname, slug, tab.path);

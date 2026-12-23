@@ -742,7 +742,8 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         <span
           className={clsx(
             "inline-flex min-w-0 items-center justify-center gap-2 motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
-            wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
+            // 18rem: a phone whose text is set a third larger or more. There one line ran out of the button.
+            wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap max-[18rem]:whitespace-normal",
             labelShown ? "opacity-100" : "opacity-0",
           )}
         >

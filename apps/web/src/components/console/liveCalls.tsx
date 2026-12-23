@@ -90,11 +90,11 @@ export function LiveCallsPill({ slug, compact = false }: { slug: string; compact
     >
       <LiveDot />
       {/* On a phone "Live:" goes to the reader only; the dot says it, and "1 call" what is counted.
-          Under 360px there is room for the number alone. */}
+          Under 360px, or with larger words, there is room for the number alone. */}
       <span>
         <span className="text-ink-muted max-sm:sr-only">Live: </span>
         <span className="tabular-nums">{label}</span>
-        <span className="max-[359.98px]:sr-only"> {noun}</span>
+        <span className="max-[22.5rem]:sr-only"> {noun}</span>
         {money ? <span className={`text-ink-muted ${compact ? "max-[1400px]:hidden" : "max-md:hidden"}`}> · {money}</span> : null}
       </span>
     </Link>

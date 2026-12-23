@@ -114,10 +114,13 @@ import { BrandIcon } from "@/components/brand";
 /**
  * The panel's own classes — width in both states, plus the width transition.
  *
- * `w-[255px]` is UNPREFIXED in both arms and the rail width is `lg:`-only, which is a
+ * 255px at the usual text size, in `rem` so that the names still fit when the browser's text is set
+ * larger, and never the whole width of a phone.
+ *
+ * That width is UNPREFIXED in both arms and the rail width is `lg:`-only, which is a
  * correctness requirement rather than a style: `isCollapsed` is a desktop control (its
  * button is `lg:flex`) but it is component state that SURVIVES A RESIZE, so a bare
- * `lg:w-[72px]` left the mobile overlay drawer with no width of its own and it
+ * `lg:w-[4.5rem]` left the mobile overlay drawer with no width of its own and it
  * shrink-wrapped its content instead of being a 255px drawer. Both shells had that bug;
  * `tests/responsive.test.ts` pins it, and pins it here now that there is one expression
  * instead of two.
@@ -130,11 +133,11 @@ import { BrandIcon } from "@/components/brand";
  */
 export function sidebarPanelClass(isCollapsed: boolean): string {
   return [
-    "w-[255px]",
+    "w-[min(15.9375rem,85vw)]",
     "lg:motion-safe:transition-[width]",
     "lg:motion-safe:duration-200",
     "lg:motion-safe:ease-out",
-    isCollapsed ? "lg:w-[72px]" : "",
+    isCollapsed ? "lg:w-[4.5rem]" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -260,7 +263,7 @@ export function HeaderBrand({ title, subtitle }: { title: string; subtitle: stri
       <span className="hidden shrink-0 pl-4 sm:flex lg:hidden">
         <BrandIcon size={32} />
       </span>
-      <div data-header-brand className="hidden w-[255px] shrink-0 items-center gap-3 px-[18px] lg:flex">
+      <div data-header-brand className="hidden w-[15.9375rem] shrink-0 items-center gap-3 px-[1.125rem] lg:flex">
         <BrandIcon size={36} />
         <BrandWords title={title} subtitle={subtitle} />
       </div>

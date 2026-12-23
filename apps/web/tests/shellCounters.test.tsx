@@ -429,7 +429,7 @@ describe("the client shell's live-calls pill", () => {
     // On a phone the dot stands for "Live:", and what is counted is said as long as it fits; the
     // words stay for a screen reader.
     const words = [...pill.querySelectorAll("span")].filter((s) => /^ ?(Live:|calls)/.test(s.textContent?.trim() ?? "") && s.children.length === 0);
-    expect(words.map((s) => s.className)).toEqual([expect.stringContaining("max-sm:sr-only"), expect.stringContaining("max-[359.98px]:sr-only")]);
+    expect(words.map((s) => s.className)).toEqual([expect.stringContaining("max-sm:sr-only"), expect.stringContaining("max-[22.5rem]:sr-only")]);
   });
 
   it("opens the one live call itself, where the live panel shows who is speaking", async () => {
