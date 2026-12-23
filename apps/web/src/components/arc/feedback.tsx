@@ -453,7 +453,7 @@ export type ActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "c
   children: ReactNode;
   /** From `useActionFeedback(...).status` or `useAsyncAction(...).status`. */
   status?: FeedbackStatus;
-  /** What the face says while it works. Default: the idle label beside a spinner. */
+  /** What the face says while it works. Default: the label's own verb under way ("Send invite", "Sending…"), else the label. */
   pendingLabel?: ReactNode;
   /** One past-tense word or two: "Saved", "Sent", "Copied". */
   successLabel?: ReactNode;
@@ -508,6 +508,28 @@ function Face({
 /** A plain word for what is under way ends in "…", whoever wrote it. A time ("About 2 min") does not. */
 function underWay(label: ReactNode): ReactNode {
   return typeof label === "string" && /^[^\d]*[a-z]$/i.test(label) ? `${label}…` : label;
+}
+
+/** What the first word of a button becomes while it works. */
+const DOING: Record<string, string> = {
+  accept: "Accepting", add: "Adding", approve: "Approving", archive: "Archiving", ask: "Asking", book: "Booking",
+  build: "Building", buy: "Buying", call: "Calling", cancel: "Cancelling", change: "Changing", check: "Checking",
+  close: "Closing", confirm: "Confirming", connect: "Connecting", copy: "Copying", create: "Creating",
+  delete: "Deleting", disconnect: "Disconnecting", discard: "Discarding", dismiss: "Dismissing",
+  download: "Downloading", end: "Ending", export: "Exporting", import: "Importing", invite: "Inviting",
+  move: "Moving", pause: "Pausing", post: "Posting", publish: "Publishing", record: "Recording",
+  refresh: "Refreshing", remove: "Removing", rename: "Renaming", request: "Requesting", restore: "Restoring",
+  resume: "Resuming", save: "Saving", schedule: "Scheduling", send: "Sending", skip: "Skipping", start: "Starting",
+  stop: "Stopping", submit: "Submitting", switch: "Switching", test: "Testing", undo: "Undoing", update: "Updating",
+  upload: "Uploading", verify: "Verifying",
+};
+
+/** The words of a button at work whose screen gave none: "Send invite" says "Sending…". */
+function doing(label: ReactNode): ReactNode {
+  const words = Children.toArray(label).find((part) => typeof part === "string" && part.trim() !== "");
+  const verb = typeof words === "string" ? (words.trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
+  const under = Object.hasOwn(DOING, verb) ? DOING[verb] : undefined;
+  return under === undefined ? label : `${under}…`;
 }
 
 /** An icon and nothing else: the button stays an icon in every state. */
@@ -682,7 +704,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
             <Face
               shown={busy}
               icon={<LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
-              words={iconOnly ? null : codeAsked && !inPrompt && busy ? "Waiting for your code…" : (underWay(pendingLabel) ?? children)}
+              words={iconOnly ? null : codeAsked && !inPrompt && busy ? "Waiting for your code…" : (underWay(pendingLabel) ?? doing(children))}
             />
             <Face
               shown={status === "success"}

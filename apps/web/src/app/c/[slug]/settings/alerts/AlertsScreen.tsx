@@ -150,7 +150,7 @@ export function AlertsScreen() {
           <>
             What we tell you, and where.
             {team !== undefined ? (
-              <b>{team === 0 ? " Only you hear now." : ` You and ${formatCount(team)} from your team hear now.`}</b>
+              <b className="max-sm:block">{team === 0 ? " Only you hear now." : ` You and ${formatCount(team)} from your team hear now.`}</b>
             ) : null}
           </>
         }

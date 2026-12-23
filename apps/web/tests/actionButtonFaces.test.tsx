@@ -96,4 +96,14 @@ describe("a button after a failure", () => {
     );
     expect(screen.getByText("About 2 min")).toBeTruthy();
   });
+
+  it("says its own verb under way when the screen gives no words for it", () => {
+    render(<ActionButton status="pending">Send invite</ActionButton>);
+    expect(screen.getByText("Sending…")).toBeTruthy();
+  });
+
+  it("keeps its label beside the spinner when its first word is not a verb it knows", () => {
+    render(<ActionButton status="pending">Yes, all of them</ActionButton>);
+    expect(screen.getAllByText("Yes, all of them")).toHaveLength(2);
+  });
 });

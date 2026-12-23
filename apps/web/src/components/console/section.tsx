@@ -78,7 +78,7 @@ export function Section({
     // navigation. The heading carries the structure.
     <section className={panel ? undefined : className}>
       <div className={HEAD}>
-        <div className="min-w-0 flex-1 basis-32 sm:basis-40">
+        <div className="min-w-0 flex-1 basis-44 sm:basis-40">
           <div className="text-heading [overflow-wrap:anywhere]">
             {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
             <Heading className="inline text-heading text-ink">{title}</Heading>

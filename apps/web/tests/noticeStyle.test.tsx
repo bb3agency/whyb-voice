@@ -281,3 +281,17 @@ describe("no hand-rolled tinted notice cards", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("a notice that names what failed", () => {
+  const down = new ApiProblem(503, { title: "We could not load this", detail: "We could not load this.", retryable: true });
+
+  it("makes a sentence of a bare name, so it says that it failed", () => {
+    render(<ProblemNotice what="Your alerts" error={down} onRetry={() => {}} />);
+    expect(screen.getByRole("alert").textContent).toContain("Your alerts did not load.");
+  });
+
+  it.each(["Your team did not load.", "Nothing was switched", "No preview was generated"])("leaves the sentence %j as it is", (what) => {
+    render(<ProblemNotice what={what} error={down} onRetry={() => {}} />);
+    expect(screen.getByText(what)).toBeTruthy();
+  });
+});

@@ -1037,6 +1037,8 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
 /** A sentence that says only that something failed: nothing beside a notice that already names what. */
 const SAYS_ONLY_THAT_IT_FAILED =
   /^(we could not (load|finish|complete|read) (this|that)|something went wrong( (at our end|on our side))?|something on our side stopped this from going through|please wait a moment|we are busy just now)\.?$/i;
+/** A sentence, rather than the bare name of what failed. */
+const SAYS_SOMETHING = /[.?!:]$|\b(not|no|nothing|could|failed|did|is|are|was|were|has|have)\b|n[’']t\b/i;
 /** "Try again in a minute.", whatever follows it. */
 const TRY_AGAIN = /^((wait a few seconds, then )?try again( in a (minute|moment|few seconds))?|reload the page)\.?(\s+|$)/i;
 
@@ -1091,7 +1093,7 @@ function useReadAgain(error: unknown): (() => void) | undefined {
 export function ProblemNotice({
   error,
   onRetry: retryOfTheScreen,
-  what,
+  what: named,
   note,
   shownAtField = [],
 }: {
@@ -1101,6 +1103,7 @@ export function ProblemNotice({
    * The screen's own name for what did not load ("Your quality reports could not be loaded"),
    * above the server's sentence, so one failed read is one notice with one button. With it,
    * the retry is always offered: a read is safe to repeat whatever the server said of the last one.
+   * A bare name ("Your alerts") is made a sentence, or nothing on the notice says that it failed.
    */
   what?: string;
   /** What the failure does not mean ("This does not mean there are none."). */
@@ -1110,6 +1113,7 @@ export function ProblemNotice({
 }) {
   const readAgain = useReadAgain(error);
   const onRetry = retryOfTheScreen ?? readAgain;
+  const what = named !== undefined && !SAYS_SOMETHING.test(named) ? `${named} did not load.` : named;
   if (!error) return null;
   if (isSavedGoesLiveLater(error)) {
     // Not a failure: the change is kept and goes live by itself. Said as a status, once.
