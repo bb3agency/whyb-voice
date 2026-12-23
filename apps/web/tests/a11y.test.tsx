@@ -2279,6 +2279,22 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/forwarding": WITH_LINE,
       "/v1/forwarding/codes": CODES,
       "/v1/forwarding/lines/l1/tests?limit=5": [SETTLED_TEST],
+      // The line under the page's title counts the numbers on both halves of the screen.
+      "/v1/campaigns/numbers": [
+        {
+          id: "num-1",
+          e164: "+918012345671",
+          series: "standard",
+          dlt_status: "registered",
+          supplied_by_us: true,
+          answerable: true,
+          places_calls: true,
+          agent_id: AGENT.id,
+          direction: "both",
+          held: false,
+        },
+      ],
+      "/v1/agents": [AGENT],
     },
   },
   {
@@ -5184,6 +5200,11 @@ const ADMIN_SCREENS: Screen[] = [
     realm: "admin",
     element: () => <MaintenancePage />,
     routes: {
+      // May run the platform, so the window is read and its live buttons are scanned.
+      "/v1/admin/me": {
+        ...ADMIN_ME,
+        permissions: [...ADMIN_ME.permissions, "ops:manage"],
+      },
       "/v1/ops/maintenance": {
         current: MAINTENANCE_WINDOW,
         history: [MAINTENANCE_WINDOW],
