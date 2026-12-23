@@ -7,7 +7,6 @@ import { ArrowRight, Check, Link2, PencilLine, PhoneCall } from "lucide-react";
 
 import type { CallAudioPlayerHandle } from "@/components/callAudioPlayer";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { VoiceWave } from "@/components/illustration/voiceWave";
 import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import {
@@ -372,10 +371,9 @@ export function goLiveSteps(
 const STEP_NOTE: Partial<Record<StepState, string>> = { in_review: "In review", attention: "Needs you" };
 
 /**
- * THE GO LIVE CARD (D-918): the screen's one primary next step. Its picture is the auth pages'
- * voice field, contained (`VoiceWave contained`), with nothing on it: the steps and the button
- * sit below it on the panel. The steps come from `GET /v1/go-live`; the button opens that guide,
- * or the credit page when the first step not done needs credit.
+ * THE GO LIVE CARD (D-918): the screen's one primary next step. The steps come from
+ * `GET /v1/go-live`; the button opens that guide, or the credit page when the first step not done
+ * needs credit.
  */
 function GoLiveCard({
   agentName,
@@ -403,10 +401,6 @@ function GoLiveCard({
   return (
     <section aria-labelledby="go-live-title">
       <Panel>
-        {/* The band IS the picture: one voice talking, across the card. Nothing sits on it. */}
-        <div className="relative mb-4 h-16 overflow-hidden rounded-md sm:h-20">
-          <VoiceWave contained />
-        </div>
         <h3 id="go-live-title" className="mb-3 text-heading text-ink">
           Go live
         </h3>
