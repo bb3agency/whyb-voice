@@ -241,8 +241,11 @@ function ComplaintDetail({ complaint, onSent }: { complaint: AdminComplaint; onS
     <>
       <div className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
         <span>Reference</span>
-        <span className="min-w-0 font-mono text-ink [overflow-wrap:anywhere]">{complaint.reference_id}</span>
-        <CopyButton value={complaint.reference_id} label="Copy the reference" />
+        {/* One piece, so the copy button never drops to a line of its own. */}
+        <span className="flex min-w-0 items-center gap-x-2">
+          <span className="min-w-0 font-mono text-ink [overflow-wrap:anywhere]">{complaint.reference_id}</span>
+          <CopyButton value={complaint.reference_id} label="Copy the reference" />
+        </span>
       </div>
       <div>
         <h3 className="text-body font-semibold text-ink">Consent on file for this number</h3>

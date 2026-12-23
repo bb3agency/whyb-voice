@@ -23,7 +23,7 @@ export interface OwnerDetails {
 export function ownerPhoneProblem(typed: string): string | null {
   return typed.trim() === "" || normalizePhone(typed) !== null
     ? null
-    : "Enter a phone number, like 98765 43210 or +91 98765 43210.";
+    : "Enter a phone number, like 98765 43210.";
 }
 
 /** The mobile as the server takes it: with its country code, or null when none was typed. */

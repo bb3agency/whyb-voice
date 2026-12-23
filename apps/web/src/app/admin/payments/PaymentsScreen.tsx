@@ -33,6 +33,7 @@ import {
   SECONDARY_BUTTON,
   PRIMARY_BUTTON_SM,
   Skeleton,
+  formatCount,
   formatCountOf,
   formatINRExact,
   formatIST,
@@ -297,7 +298,7 @@ export function PaymentsScreen() {
               <SettingRow label="Unexplained" value={reconcile.data.unexplained.join(", ") || "None"} />
               <SettingRow
                 label="Settlements"
-                value={`${reconcile.data.settlements}, ${formatINRExact(reconcile.data.settled_inr)}`}
+                value={`${formatCount(reconcile.data.settlements)}, ${formatINRExact(reconcile.data.settled_inr)}`}
               />
             </SettingRows>
           )}
@@ -566,20 +567,20 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           Payment <span className="font-mono">{dispute.payment_id}</span>
         </p>
       </div>
-      {open && canAct && (
+      {/* Both go while a contest is written: left alone, Accept slid under the pointer that had just
+          pressed Contest. Cancel brings them back. */}
+      {open && canAct && !responding && (
         <div className="mt-3 flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-          {!responding && (
-            <button
-              ref={contestRef}
-              type="button"
-              className={PRIMARY_BUTTON_SM}
-              aria-expanded={false}
-              aria-controls={formId}
-              onClick={() => setResponding(true)}
-            >
-              Contest
-            </button>
-          )}
+          <button
+            ref={contestRef}
+            type="button"
+            className={PRIMARY_BUTTON_SM}
+            aria-expanded={false}
+            aria-controls={formId}
+            onClick={() => setResponding(true)}
+          >
+            Contest
+          </button>
           <ActionButton
             variant="secondary-sm"
             className={`${TEXT_DANGER_LOOK} [&:not(:disabled)]:border-danger/50! max-sm:w-full`}

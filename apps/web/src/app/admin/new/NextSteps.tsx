@@ -94,7 +94,12 @@ function Step({ n, why, action, children }: { n: number; why?: ReactNode; action
         {n}
       </span>
       <span className="min-w-0 flex-1">
-        {children} {why ? <InfoTip label={`step ${n}`}>{why}</InfoTip> : null}
+        {children}
+        {why ? (
+          <InfoTip label={`step ${n}`} afterWords>
+            {why}
+          </InfoTip>
+        ) : null}
       </span>
       {action ? <span className="shrink-0">{action}</span> : null}
     </li>
