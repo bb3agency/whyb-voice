@@ -265,18 +265,30 @@ function ToastViewport({
 
   // A strip over a console's bar (an announcement, an outage) pushes the bar down, so the stack's
   // place on a phone is read from the page, never a fixed distance: when a toast comes, and again when
-  // a strip comes or goes meanwhile, which changes the height of what stands beside the bar.
+  // a strip comes or goes meanwhile, which changes the height of what stands beside the bar. Over an
+  // open drawer it stands under the drawer's head instead, where it left no way to press the cross.
   const newestId = toasts[0]?.id;
   useLayoutEffect(() => {
     const bar = document.querySelector("[data-app-shell] header");
-    if (newestId === undefined || bar === null) return;
-    const place = () =>
-      region.current?.style.setProperty("--bar-end", `${Math.round(bar.getBoundingClientRect().bottom)}px`);
+    if (newestId === undefined) return;
+    const place = () => {
+      const head = Array.from(document.querySelectorAll<HTMLElement>("[data-drawer-head]")).at(-1);
+      // From the layout and not from the screen: a drawer that is sliding in is not yet at its place.
+      const end = head
+        ? head.offsetTop + head.offsetHeight + (head.parentElement?.offsetTop ?? 0)
+        : bar?.getBoundingClientRect().bottom;
+      if (end === undefined) region.current?.style.removeProperty("--bar-end");
+      else region.current?.style.setProperty("--bar-end", `${Math.round(end)}px`);
+    };
     place();
-    if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(place);
-    for (const part of Array.from(bar.parentElement?.children ?? [])) watch.observe(part);
-    return () => watch.disconnect();
+    const drawers = typeof MutationObserver === "undefined" ? null : new MutationObserver(place);
+    drawers?.observe(document.body, { childList: true });
+    const strips = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    for (const part of Array.from(bar?.parentElement?.children ?? [])) strips?.observe(part);
+    return () => {
+      drawers?.disconnect();
+      strips?.disconnect();
+    };
   }, [newestId]);
 
   // A menu or a bubble open in that corner is what the person is using, so the stack stands at the

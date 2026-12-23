@@ -250,7 +250,7 @@ function DrawerPanel({
         <div className="pt-2 sm:hidden">
           <SheetHandle {...drag} />
         </div>
-        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 max-sm:pt-2 sm:px-5">
+        <div data-drawer-head className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 max-sm:pt-2 sm:px-5">
           <div className="min-w-0">
             <h2 id={titleId} className="text-heading font-semibold text-ink">
               {title}
