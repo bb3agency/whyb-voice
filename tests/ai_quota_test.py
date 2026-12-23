@@ -1430,7 +1430,7 @@ async def test_a_block_is_not_sold_in_the_last_hour_of_the_month() -> None:
 
 async def test_the_gate_stops_promising_a_modal_the_purchase_route_would_refuse() -> None:
     """At the ceiling in the last hour, `require_ai_assist` must not say "you can add more
-    from the AI assistance screen" — the screen would open a dialog the POST refuses."""
+    from the AI usage page" — the screen would open a dialog the POST refuses."""
     tenant_id = await _tenant("self_serve")
     await _assist(tenant_id)
 
@@ -1441,7 +1441,7 @@ async def test_the_gate_stops_promising_a_modal_the_purchase_route_would_refuse(
                 await require_ai_assist(session, tenant_id=tenant_id)
 
     assert raised.value.code == "ai_extra_month_ending"
-    assert "AI assistance screen" not in (raised.value.detail or "")
+    assert "AI usage page" not in (raised.value.detail or "")
 
 
 # ============================================================================

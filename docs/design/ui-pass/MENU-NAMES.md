@@ -112,9 +112,9 @@ It fits "Extra AI help": the page says how much AI help is used, and sells more 
 - "AI allowance" in the Terms (`terms.ts`) and the data agreement (`dpa.ts`).
 - "lead source" in the acceptable use and subprocessor pages: it means one source, not the page.
 
-## 6. Still to change, held by another session
+## 6. Changed on 23 Dec, after the other session's release
 
-These three sentences already name a page that does not exist ("AI assistance"). Nothing on the screen contradicts itself while they wait: the word they use is wrong today and equally wrong after this change, and Pip and Find understand it.
+These sentences named a page that did not exist ("AI assistance").
 
 | File | Old words | New words |
 |---|---|---|

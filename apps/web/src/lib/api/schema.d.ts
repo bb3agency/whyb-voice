@@ -18826,7 +18826,7 @@ export interface components {
          *     client with zero calls and a busy copilot costs us real rupees this money board would
          *     otherwise report as ₹0.00. So it is published here as its own line, sourced from
          *     `billing/cost_breakdown.py`, whose AI half is `ai_quota.read_ai_usage_between` — the
-         *     ONE reader of the AI ledger, the same computation the client's AI assistance screen,
+         *     ONE reader of the AI ledger, the same computation the client's AI usage page,
          *     the per-tenant ceiling and the trial panel use.
          */
         AbsorbedAiSpendOut: {

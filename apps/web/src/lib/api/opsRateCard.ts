@@ -219,13 +219,13 @@ export function cellVerdict(cell: RateCardCell, targetPct: string): CellVerdict 
       tone: "thin",
       label: "Losing money at this month's pace",
       sentence:
-        `This rung sells a ${rungLabel(cell.voice_tier)} minute at ${cell.inr_per_min}, but ` +
+        `This price sells a ${rungLabel(cell.voice_tier)} minute at ${cell.inr_per_min}, but ` +
         `at this month's pace an average minute costs ` +
         `${cell.cost_inr_per_min_at_volume ?? "an unstated amount"} once the monthly plan fee ` +
         `is shared out. Each extra minute costs ${cell.cost_floor_inr_per_min}, so the card ` +
         "can still be recorded" +
         (cell.breakeven_call_minutes === null
-          ? ", but no volume makes this rung profitable."
+          ? ", but no volume makes this price profitable."
           : `. It needs ${cell.breakeven_call_minutes} Studio minutes a month, across all ` +
             "clients, to cover the plan fee."),
     };
@@ -235,7 +235,7 @@ export function cellVerdict(cell: RateCardCell, targetPct: string): CellVerdict 
       tone: "thin",
       label: "Thin margin",
       sentence:
-        `This rung earns ${cell.gross_margin_pct ?? "an unstated"}% on the ` +
+        `This price earns ${cell.gross_margin_pct ?? "an unstated"}% on the ` +
         `${rungLabel(cell.voice_tier)} voice, under the ${targetPct}% we aim for and above what ` +
         `the minute costs us (${cell.cost_floor_inr_per_min}/min). It is sold at this rate ` +
         "deliberately — read it, do not treat it as a fault.",

@@ -1441,10 +1441,10 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
         "ai_quota_exceeded",
         (
             "This account has used all of this month's included AI help. You can add "
-            "more from the AI assistance screen."
+            "more on the AI usage page."
         ),
         remediation=(
-            "Open AI assistance to see what more AI help costs and to add it, or wait "
+            "Open AI usage to see what more AI help costs and to add it, or wait "
             "for the allowance to reset at the start of next month."
         ),
     )
@@ -1535,7 +1535,7 @@ async def purchase_ai_overage(
         raise ProblemError.business_rule(
             "ai_extra_amount_changed",
             "The amount you accepted is not the amount we would charge.",
-            remediation="Reload the AI assistance screen and accept the amount shown.",
+            remediation="Reload the AI usage page and accept the amount shown.",
         )
 
     await lock_tenant_credits(session, tenant_id)
