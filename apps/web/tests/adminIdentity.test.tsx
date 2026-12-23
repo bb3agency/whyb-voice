@@ -315,7 +315,7 @@ describe("the admin nav, once the console knows who it is", () => {
     // because an operator must not be able to lock themselves out. A nav that went dark
     // on an unreadable identity would undo that from the other end — and mid-incident is
     // exactly when the identity read is most likely to be the thing that failed.
-    const { container } = renderAdminPage(
+    const { container, calls } = renderAdminPage(
       <AdminLayout>
         <p>screen</p>
       </AdminLayout>,
@@ -327,7 +327,12 @@ describe("the admin nav, once the console knows who it is", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.getByText("Operator console")).toBeDefined());
+    // The frame drawn while the console opens says "Operator console" too: the menu is the one
+    // that stands beside the screen, once the refused identity has been answered.
+    await screen.findByText("screen");
+    await waitFor(() => expect(calls.some((call) => call.path === ADMIN_ME_PATH)).toBe(true));
+    await act(async () => {});
+    expect(screen.getAllByText("Operator console").length).toBeGreaterThan(0);
     expect(container.querySelector('a[href="/admin/ops"]')).not.toBeNull();
     // And no invented refusal: "we could not ask" is not "you may not".
     expect(container.textContent).not.toContain("does not have permission to");

@@ -80,11 +80,11 @@ function PhoneFrame({ onClose }: { onClose: () => void }) {
         className="min-h-0 w-full flex-1 overflow-hidden rounded-[2.5rem] border-[10px] border-ink bg-surface shadow-card"
         style={{ maxWidth: PHONE.w + 20, maxHeight: PHONE.h + 20 }}
       >
-        {/* The focus trap finds what it can reach by `tabindex`, and the page inside must be reachable. */}
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <iframe
           title="This page on a phone"
           src={src}
+          // The focus trap finds what it can reach by `tabindex`, and the page inside must be reachable.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           onLoad={(event) => closeFromInside(event.currentTarget.contentWindow)}
           className="block h-full w-full border-0"
