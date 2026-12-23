@@ -35,7 +35,7 @@
 | 29 | C | /performance, Dashboard, /ai-assist, Windows contrast colours | The lists of bars, the squares of the busy hours and every meter are blank | backgrounds are taken away | fixed 9b492b2a0 (the key and the switch: globals.css, by f-integrations-billing) |
 | 30 | C | /performance and every range of dates, 375, text at 200% | The date field shows "24 ..." | components/arc/calendar.tsx, one cut line | fixed 947b3e8eb: a second line |
 | 31 | B | Dashboard, `/v1/go-live` refused, nothing else to do | "All clear. Nothing needs you." to an account that may not be live yet | s/NextSteps.tsx counts three of its four reads | fixed 947b3e8eb: it says what it could not check, with Try again |
-| 32 | C | /improve, Compare, 375, text at 200% | The button "Use what works: opening line" runs 32px out of its panel | components/arc/feedback.tsx: a label under 30 letters stays on one line | left: only at 200% on a phone, and the button's one-line box is shared by every action in both consoles |
+| 32 | C | /improve, Compare, 375, text at 200% | The button "Use what works: opening line" runs 32px out of its panel | components/arc/feedback.tsx: a label under 30 letters stays on one line | fixed in wave 3: a button's words wrap |
 
 ## Checked and right
 - What is kept in memory (`lib/pageMemory.ts`, `lib/keptState.ts`, `lib/lastAnswer.ts`, the open offers and tasks of Pip): every key names the account, signing out, signing in and "Switch business" load the page afresh, and

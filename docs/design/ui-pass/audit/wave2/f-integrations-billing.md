@@ -49,4 +49,4 @@ or answered late or never; the platform fee, auto top-up and signing secrets wer
 ## Left
 - Credit history and the balance show one decimal (founder, 27 Oct 2026): a charge of 4 paise reads "₹0" there. The CSV, the receipt and the statement are to the paisa.
 - A payment window closed without paying is listed as "Still settling. Don't pay again yet." for as long as the server calls it `settling`: only the server can know it was closed (not ours: apps/api).
-- Two tabs open on Integrations when a Google, Zoho or HubSpot sign-in comes back: both may finish it, and one then shows an error although the account is connected. Telling them apart needs a new mark in the browser's storage, which is not allowed.
+- Two tabs open on Integrations when a Google, Zoho or HubSpot sign-in comes back: fixed 23 Dec with the browser's own lock between tabs, nothing stored.

@@ -39,7 +39,7 @@
 | 33 | C | One agent, removed while its page is open | "The newest settings of this agent did not load. Try again", which cannot help | s/agents/[agentId]/AgentWorkspace.tsx | fixed 2ef42cbdd |
 | 34 | C | One agent, Voice, 320 | Beside "Your opening" a Studio voice's name has 53px: five letters a line | c/engineCatalogueList.tsx | fixed 27b4c154a: the button goes under it |
 | 35 | C | One agent, the browser's text at 200% | The count on a tab stays 12px | c/console/settingsLayout.tsx | fixed 27b4c154a |
-| 36 | B | Every client page, the browser's text at 200%, 1440 | "Live: 1 call" is drawn over the Find box, "Ctrl K" breaks in two, the menu's names are cut to "Das…" | s/ClientTopHeader.tsx, ClientSidebar.tsx | not ours: a-home-results-pip, written to KIT-REQUESTS |
+| 36 | B | Every client page, the browser's text at 200%, 1440 | "Live: 1 call" is drawn over the Find box, "Ctrl K" breaks in two, the menu's names are cut to "Das…" | s/ClientTopHeader.tsx, ClientSidebar.tsx | fixed in wave 3 (002a3aee8 and after) |
 | 37 | C | /knowledge with 300 facts (the most it holds), the agents list with 200 | Each letter in Search waits for the whole list to be drawn again (4.8 s and 3.7 s here, on a machine busy with other work) | s/knowledge/WhatItKnows.tsx, s/agents/Roster.tsx | fixed 4049cfce9: the box shows the letter at once, the list follows |
 | 38 | C | Windows contrast colours (forced colours) | Every tab has the line of the open one, and the chosen way to teach looks like the other four | c/interior/tabs.tsx, c/console/settingsLayout.tsx, s/knowledge/AddArea.tsx | fixed 4049cfce9; the switches, which could not be told on from off, are f-integrations-billing's |
 

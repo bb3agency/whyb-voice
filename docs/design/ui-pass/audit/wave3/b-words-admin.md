@@ -68,13 +68,12 @@ grey for well / look / broken / over, "Halt" and "Resume", the bar that says out
 
 ## 3. Left, and why
 
+The rate card's words and links, "Price a minute" and the do-not-call list (Add and Remove, with its runbook) were fixed on 23 Dec, as the founder asked.
+
 | Place | What | Why |
 |---|---|---|
-| A/ops/RateCardPanel.tsx | "We could not read the rate card" (:128), "This deployment did not send the Studio volume", "No card has been dated on this deployment yet" (:209, :291), "can't be edited" (:1003), "cost per minute" (:315, :458, :535) | Settled by the founder: listed only |
-| T/credits/PricePanel.tsx | The title "Price per minute" over a table that says "Price a minute" | Settled by the founder: listed only |
-| Do-not-call list | "Suppress", "Release", where the client console says Add and Remove | `runbooks/dnc-complaint.md` tells the operator to type SUPPRESS and RELEASE; the page and the runbook change together or not at all |
 | Menu: Switch engine; pages: voice platform, engine, our own call loop | Three words for what carries the calls | The menu's names are the server's too (`apps/api/copilot/admin_screens.py`), and the server's messages say "voice platform" |
 | Alerts | The alarm's name is its code (`outbox_stalled`) | `runbooks/alarm-index.md` is looked up by it |
-| Commercials | A trade word for the terms of a plan | The page's name in the founder's use; a question, not a fault |
+| Commercials | A trade word for the terms of a plan | The page's name in the founder's use; asked on 23 Dec, the name stays |
 | Admin accounts, "Super admin" in amber | Amber means "look here" elsewhere | On purpose: the code says it marks the most power |
 | Copy at the server's end | Readiness, holds and alarms still say "outbound" and "spend cap" in some sentences | server |

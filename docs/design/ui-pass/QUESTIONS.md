@@ -21,9 +21,8 @@ Rows of `audit/TRACKER.md` in brackets.
 - Terms 6.1 ("larger packs carry bonus credit") is corrected on `fix/terms-one-price`, approved by the founder.
 
 ## Still open
-- Licence panel, admin KYC: "Licensed. Calls out only from a 1600 number", though we have none to give (proposed: "Licensed. Outgoing calls blocked"), and "Not a finance business" when nobody has
-  checked (proposed: "Not checked. Nothing says it is a finance business").
-- The search descriptions of /legal and /legal/terms are 169 and 161 letters long. Shorten?
+- None. The licence panel now reads "Licensed. Outgoing calls blocked" and "Not checked. Nothing says it is a finance business"; the search description of /legal is 136 letters long (the founder asked for the
+  leftovers on 23 Dec). The Terms' own summary stays: it is part of the legal text.
 
 ## Checked
 - The live price list says credit lasts 12 months, as the refund policy does.

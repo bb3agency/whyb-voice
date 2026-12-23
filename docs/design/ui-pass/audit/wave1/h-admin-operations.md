@@ -31,7 +31,7 @@ Seen at 1440 and 375 with sample data, after a press and after a save, and read 
 | 25 | C | Voice plan fee | "Studio voice (cartesia)": the vendor's name as a code word | TtsPlanFeePanel.tsx | 31713341b |
 | 26 | C | Tamper check, a break; Webhooks with one event; Slowdown back to Normal | ". its own fields…" after a full stop; "1 events to tick"; the example reason "Database under heavy load" | AuditChainPanel.tsx, WebhooksPanel.tsx, LoadShedPanel.tsx | 31713341b, f88431189 |
 | 27 | C | Planned maintenance, Schedule, 375 | 66px between "Change how far ahead" and the next field, 28px between the others | windowForms.tsx | 60b48ee25 |
-| 28 | C | Operations, "Compare the agent with the voice platform" | 26 agents drifted and no list of which | the server sends counts only | left: needs the server |
+| 28 | C | Operations, "Compare the agent with the voice platform" | 26 agents drifted and no list of which | the server sends counts only | the other session has it (server, 23 Dec) |
 | 29 | B | Voice response time, Alerts, Reply speed, Pip quality, Voices | the days, the view, which Pip and the filters were back at the start after opening a client, an agent or a call and coming back | plain state in each screen | 05326f79f |
 | 30 | C | Call loop figures, a new build, the Resend key, Publish a language | typed words lost without a question on a link or a reload | PipecatCloudPanel.tsx, WebhooksPanel.tsx, PublishForm.tsx | f88431189, 31713341b |
 | 31 | C | Switch engine and the set-up pages, a failed read | "We could not load this." nine times, naming nothing | engine/**: ProblemNotice without `what` | 335459c09 |

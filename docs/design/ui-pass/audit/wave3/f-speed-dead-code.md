@@ -15,4 +15,5 @@ Put together from the commits: the fixer was stopped before writing its own list
 | 9 | Code only its own tests used, and the drawer's `formId`, passed by nine drawers and read by nothing | 9129af737 |
 | 10 | The sentence on top of the dashboard and of Leads said one stage name and then another | a708f5281 |
 
-Not done: a comparison of script size per route with the version before.
+Script size (gzip, release build, mean per page, before the pass and on 23 Dec): client console 383 and 418 KB, operator's console 317 and 355, public pages 210 and 222. The growth is the new shared pieces.
+`/c` (210 to 328) and the return from Google (232 to 331) draw the dashboard's own frame while it opens, so they load what the dashboard needs a moment later. Nothing heavy is loaded where it is not used.

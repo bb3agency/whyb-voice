@@ -24,7 +24,7 @@ know where I came from, is the figure right everywhere, is the next step clear, 
 | 16 | C | Spend, "Other blockers are under Compliance, on Before their first call" | No link | T/SpendCapPanel.tsx | f03cd7f97 |
 
 ## Listed only: settled by the founder
-RateCardPanel, two notes under the margins send the operator to another place without a link: "Record it under Per-minute rates" (that is in the Voice engine section) and "Record the invoice under Voice plan fee" (lower on the same page). C, both.
+RateCardPanel, two notes under the margins send the operator to another place without a link: "Record it under Per-minute rates" (that is in the Voice engine section) and "Record the invoice under Voice plan fee" (lower on the same page). C, both; fixed 23 Dec, each name is a link.
 The special price form could not be opened in this preview: its made-up answer says no price can be set for the client.
 
 ## The A and B fixes of waves 1 and 2 (keys g and h), together

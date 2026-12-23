@@ -26,8 +26,8 @@ Looked at every page of the area at 1440 and 375 (copy of 23 Dec, 04:55), and re
 | 20 | C | Money board, Spend, Invoice | Emptying the month left a blank box over this month's figures, and an invoice printed without a month in its name | FleetSpendScreen.tsx:145, SpendScreen.tsx:190, InvoiceScreen.tsx:110 | a8b572ca7 |
 | 21 | C | Numbers, Add a number, One we have | A refusal about one number stayed under the next one chosen | numbers/AddNumber.tsx:326 | a8b572ca7 |
 | 22 | C | Campaign setup, both forms | Leaving with a half-filled form was not asked about | CampaignSetup.tsx, DltRegistrationPanel.tsx | a651b9d6a |
-| 23 | C | Credits, Refund a payment | A wrong reference typed to confirm says nothing; the other forms on the page say "These do not match." | credits/RefundPanel.tsx:264 | not ours: feat/client-special-price (patch given) |
-| 24 | C | Credits | That nothing can be edited is said three times on one page: under the title, under the history and on "If a credit was wrong" | CreditsScreen.tsx:158, WalletHistory.tsx:247, WalletSummary.tsx:150 | not ours: feat/client-special-price |
+| 23 | C | Credits, Refund a payment | A wrong reference typed to confirm says nothing; the other forms on the page say "These do not match." | credits/RefundPanel.tsx:264 | fixed in wave 2: "These do not match." |
+| 24 | C | Credits | That nothing can be edited is said three times on one page: under the title, under the history and on "If a credit was wrong" | CreditsScreen.tsx:158, WalletHistory.tsx:247, WalletSummary.tsx:150 | fixed in wave 2: said once |
 | 25 | B | Payments, a dispute, after pressing Contest | "Accept and refund" slid under the pointer, into the place of the Contest button just pressed: a second press opened the question that sends the money back for good | PaymentsScreen.tsx:560 | 9f8a524ff |
 | 26 | C | Spend, Recompute the cap (tracker 15-102) | A typed word for a check. The server asks for no typed word: the page sends its tenant-bound header. One question stays, because the check can start or stop their outgoing calls | SpendCapPanel.tsx:250 | dea173e0e, founder 23 Dec |
 | 27 | C | Client overview, Credit left | "720 min" over "Clear, Studio 540 min" reads as one voice's figure; it is one or the other | HealthSummary.tsx:415 | 3ec9a42cb |
@@ -41,4 +41,4 @@ Looked at every page of the area at 1440 and 375 (copy of 23 Dec, 04:55), and re
 | 35 | C | Same form, Rejected or Expired chosen | "Verified by: Your admin account" stood under an outcome that clears who verified it | KycRecordForm.tsx:387 | d261c912e |
 | 36 | C | Identity & approval, Require DigiLocker | A grey button with no word of what it waits for | KycReviewPanel.tsx:395 | d261c912e |
 | 37 | C | Account state, after a move | The grey, waiting Suspend button kept its amber edge and words, so it looked ready | lifecycle/MovePanel.tsx:147 | de17ea4ff |
-| 38 | C | Account state | "Suspending stops outgoing calls. Incoming calls still answered." and, under it, the same again | lifecycle/page.tsx:112, commercials.ts:217 | left: both sentences are held by tests on purpose (what a suspension does to incoming calls) |
+| 38 | C | Account state | "Suspending stops outgoing calls. Incoming calls still answered." and, under it, the same again | lifecycle/page.tsx:112, commercials.ts:217 | fixed 23 Dec: said once, above the button |

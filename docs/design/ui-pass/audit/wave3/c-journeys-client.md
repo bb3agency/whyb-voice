@@ -22,7 +22,7 @@ step, can I go back without losing anything. `C/` is `apps/web/src/app/c/[slug]/
 | 14 | C | Call-backs, "Upcoming", a lead opened, then back | "All" again | CallbacksScreen.tsx | 2b49daf7f |
 | 15 | B | Lead sources, a source added, "I've saved it" | Back at the top of the page: the new source, with "Send test lead" and "Switch on calling", is about 2,000px down on a phone. Integrations leads to its new row | LeadSourcesScreen.tsx | 8e67ccf45: one hook for both, `lib/useFreshRow.ts` |
 | 16 | C | Go live, staff of a live account | "Your agent is taking calls." over "Only an account owner can go live.", and no way on | GoLiveGuide.tsx | bcb97389a: "Go to Dashboard" |
-| 17 | C | Leads, "Find leads by what they asked for", then a person, then back | The question is gone | useLeadsLens.ts | Left: every asking uses the account's AI help, so it is asked only when somebody presses for it |
+| 17 | C | Leads, "Find leads by what they asked for", then a person, then back | The question is gone | useLeadsLens.ts | fixed 23 Dec: the words are there again, and nothing is asked until somebody presses |
 
 ## Seen and right
 - Low credit to a top-up: the top bar, the menu, the dashboard's row and tile and the billing page all change together, and stay right after Back (375 and 1440). A receipt is on its payment.

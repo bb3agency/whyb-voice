@@ -30,7 +30,7 @@
 | 24 | C | Do not call, a complaint with a status the page does not know | The machine word on the chip ("brand_new_state") | C/do-not-call/Complaints.tsx:73 | caa11f80d |
 | 25 | C | Data rights, counts over 999 | "1234 open" where every other count is written "1,234" | C/data-rights/deskCopy.ts:12 | 1cff53479 |
 | 26 | B | Verify, Do not call, Messaging consent: a double press | Two pledges, two consent rows and two removals were sent, 2 of 2 each | components/arc/feedback.tsx ActionButton | fixed by h-admin-operations in the shared button; tried again here: one of each |
-| 27 | B | Top bar, 320, free trial; 375 with the text at 200% | Pip's button runs off the right edge (from 286 of 320); at 200% the bell is cut and Pip is gone | C/PhoneBar.tsx, ClientTopHeader.tsx | not ours: asked of a-home-results-pip in KIT-REQUESTS |
+| 27 | B | Top bar, 320, free trial; 375 with the text at 200% | Pip's button runs off the right edge (from 286 of 320); at 200% the bell is cut and Pip is gone | C/PhoneBar.tsx, ClientTopHeader.tsx | fixed in wave 3 (002a3aee8 and after) |
 | 28 | B | Do not call, Remove, a lost answer or removed in another tab | "We could not confirm that went through" and "Try again" in the dialog, though the list behind it, read again, no longer had the number | C/do-not-call/SuppressedList.tsx:181 | da3aebb33 |
 | 29 | C | Call notices, a double press on a switch | The same change sent twice, and written twice in the record of who changed it | C/settings/call-notices/CallNoticesScreen.tsx:55 | 268fe8d13 |
 | 30 | C | Business profile, "All answers / One at a time", 375 with the text at 200% | The two lines of each choice lay over each other (18px a line under 26px letters) | components/interior/segmented-control.tsx:290 | ea5613f36 |
