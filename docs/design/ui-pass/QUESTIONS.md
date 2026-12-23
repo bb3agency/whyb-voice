@@ -2,15 +2,11 @@
 
 Nothing here was changed. An answer can be one word.
 
-## Before the release
-1. **Rate card test file and panel** (`tests/opsRateCard.test.tsx`, `RateCardPanel.tsx`, both on the "do not edit" list). 17 tests fail only because the panels
-   around the rate card have new words. A version that joins both sides passes. The panel itself has 13 faults left; the worst: a refused "Record card" says why
-   outside the window. May this session do both, now that the one-price work is on `main`?
-2. **Cookie page** (legal wording). The app now keeps three small things in the browser: our last announcement and how tall it was, how tall a few lists were in the operator
-   console, and that the swipe hint on Calls was seen. No client data. Proposed entry: "Our last notice to you: local storage. The last announcement we showed at the top of your dashboard and how
-   tall it was, so that the page does not jump when it opens, and a mark that you have seen the hint about swiping a call. It is about our service, not about you or your
-   callers, and is never sent to us." If not: the three are taken out.
-3. **The release itself**: a new yes for `main` and `production`.
+## Answered on 23 Dec
+1. The rate card test file is updated and the faults of `RateCardPanel.tsx` may be fixed: yes.
+2. The release to `main` and `production`, while the tests run: yes.
+3. The cookie page needs no change: the console remembers its last notice, the height of its lists and the swipe hint only while the page is open
+   (`lib/pageMemory.ts`), and stores nothing new in the browser.
 
 ## Wording that is yours
 4. Terms: "larger packs carry bonus credit" (`lib/legal/terms.ts`). Every pack has one price now.
