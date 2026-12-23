@@ -132,3 +132,12 @@ export function publicPageMetadata({
     },
   };
 }
+
+/**
+ * An address no page has. A page whose own metadata is made from its address returns this for
+ * one it does not know: the browser takes a page's title over the not-found screen's.
+ */
+export const NOT_FOUND_METADATA: Metadata = {
+  title: "Page not found — WHYB Voice",
+  robots: { index: false },
+};

@@ -10,7 +10,7 @@ import { PageHero } from "@/components/marketing/why/pageHero";
 import { ScrollRegion } from "@/components/ui";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { COMPARE_COPY, RECHECK_BY, WRITTEN_ON, type ComparePageCopy } from "@/lib/marketing/compare";
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { NOT_FOUND_METADATA, publicPageMetadata } from "@/lib/seo/metadata";
 import { COMPARE_PAGES_PUBLISHED } from "@/lib/site";
 
 /**
@@ -41,7 +41,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const page = copyFor((await params).slug);
-  if (page === undefined) return { robots: { index: false, follow: false } };
+  if (page === undefined || !comparePagesVisible()) return NOT_FOUND_METADATA;
   const base = publicPageMetadata({
     path: `/compare/${page.slug}`,
     title: `${page.title} — WHYB Voice`,

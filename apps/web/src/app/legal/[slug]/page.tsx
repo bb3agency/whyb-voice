@@ -4,7 +4,7 @@ import { use } from "react";
 
 import { LEGAL_DOCUMENTS, legalDocument } from "@/lib/legal";
 import { LegalDocumentPage } from "@/lib/legal/document";
-import { publicPageMetadata } from "@/lib/seo/metadata";
+import { NOT_FOUND_METADATA, publicPageMetadata } from "@/lib/seo/metadata";
 
 /**
  * One route for all eight documents, statically generated from the content module.
@@ -46,7 +46,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const doc = legalDocument(slug);
-  if (!doc) return { title: "Not found — WHYB Voice", robots: { index: false } };
+  if (!doc) return NOT_FOUND_METADATA;
   return publicPageMetadata({
     path: `/legal/${doc.slug}`,
     title: `${doc.title} — WHYB Voice`,

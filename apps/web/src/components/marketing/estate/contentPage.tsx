@@ -13,13 +13,13 @@ import { fetchPublicRateCard, type PublicRateCard } from "@/lib/api/rateCard";
 import { CONTENT_BY_PATH, CONTENT_KINDS, contentPath, type ContentKind } from "@/lib/marketing/content";
 import { fillTokens, inlineParts } from "@/lib/marketing/content/fill";
 import type { ContentBlock, ContentPageCopy, ContentSection } from "@/lib/marketing/content/types";
-import { contentShareImage, publicPageMetadata, SITE_NAME } from "@/lib/seo/metadata";
+import { contentShareImage, NOT_FOUND_METADATA, publicPageMetadata, SITE_NAME } from "@/lib/seo/metadata";
 import { contentJsonLd } from "@/lib/seo/structuredData";
 
 /** The one renderer behind `/guides/*`, `/industries/*` and `/integrations/*` (D-1180). */
 
 export function contentMetadata(kind: ContentKind, page: ContentPageCopy | undefined): Metadata {
-  if (page === undefined) return { robots: { index: false, follow: false } };
+  if (page === undefined) return NOT_FOUND_METADATA;
   return publicPageMetadata({
     path: contentPath(kind, page.slug),
     title: `${page.title} — ${SITE_NAME}`,

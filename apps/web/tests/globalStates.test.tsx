@@ -6,9 +6,11 @@ import AdminError from "@/app/admin/error";
 import ClientRealmError from "@/app/c/[slug]/error";
 import RootError from "@/app/error";
 import GlobalError from "@/app/global-error";
-import LegalDocumentRoute from "@/app/legal/[slug]/page";
+import { generateMetadata as compareMetadata } from "@/app/(public)/compare/[slug]/page";
+import LegalDocumentRoute, { generateMetadata as legalMetadata } from "@/app/legal/[slug]/page";
 import NotFound, * as notFoundModule from "@/app/not-found";
 import { failureCopy } from "@/components/failureScreen";
+import { contentMetadata } from "@/components/marketing/estate/contentPage";
 import { OfflineBanner } from "@/components/offline";
 import { ApiProblem } from "@/lib/api/client";
 import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
@@ -287,6 +289,16 @@ describe("the 404", () => {
     expect(metadata?.robots).toEqual({ index: false });
     const { container } = render(<NotFound />);
     expect(container.querySelector("title")).toBeNull();
+    // The page's one landmark: a screen reader jumps to the words past nothing else.
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+  });
+
+  it("keeps the tab's name for an address a guide, a trade or a document would have", async () => {
+    // Such a page makes its own metadata, which the browser takes over the not-found screen's.
+    const title = "Page not found — WHYB Voice";
+    expect(contentMetadata("guides", undefined).title).toBe(title);
+    expect((await legalMetadata({ params: Promise.resolve({ slug: "nope" }) })).title).toBe(title);
+    expect((await compareMetadata({ params: Promise.resolve({ slug: "nope" }) })).title).toBe(title);
   });
 
   it("renders our page, with a heading and a real way back", async () => {

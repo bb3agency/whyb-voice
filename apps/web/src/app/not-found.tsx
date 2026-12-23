@@ -24,11 +24,9 @@
 import type { Metadata } from "next";
 
 import { NotFoundPage } from "@/components/notFoundPage";
+import { NOT_FOUND_METADATA } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-  title: "Page not found — WHYB Voice",
-  robots: { index: false },
-};
+export const metadata: Metadata = NOT_FOUND_METADATA;
 
 export default function NotFound() {
   return <NotFoundPage />;

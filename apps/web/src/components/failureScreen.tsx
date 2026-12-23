@@ -99,17 +99,17 @@ export function failureCopy(error: unknown): {
 
 /**
  * The frame both states sit in: centred, readable, and for a page with no shell round it.
- * `logo` where no shell is drawn round it: nothing else on the page says whose it is. A
- * picture rather than a link, because the exits below hold the way to the homepage.
+ * It has the logo, because nothing else on the page says whose it is: a picture rather than a
+ * link, because the exits below hold the way to the homepage.
  */
-function Frame({ children, logo }: { children: ReactNode; logo: boolean }) {
+function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full w-full flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
-      {logo ? <BrandWordmark height={36} className="mb-6" /> : null}
+    <main className="flex min-h-full w-full flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
+      <BrandWordmark height={36} className="mb-6" />
       <div data-failure-sheet className="w-full max-w-xl text-center">
         {children}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -234,7 +234,7 @@ export function FailureScreen({
     );
   }
   return (
-    <Frame logo>
+    <Frame>
       {said}
       <Exits exits={exits} before={retry} />
     </Frame>
@@ -261,7 +261,7 @@ export function NotFoundScreen({
   exits: Exit[];
 }) {
   return (
-    <Frame logo>
+    <Frame>
       <DisconnectedCall className="mx-auto -mt-4 h-40 w-auto max-w-[240px]" />
       <h1 className="mt-2 text-balance text-title text-ink">{heading}</h1>
       <p className="mt-2 text-body text-ink-muted">{detail}</p>
