@@ -29,7 +29,7 @@ describe("signup with the kill switch off", () => {
     await mount();
     expect(await screen.findByText("Signing up online is closed")).toBeTruthy();
     expect(screen.queryByLabelText("Business name")).toBeNull();
-    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
   });
 
   it("asks only whether signing up is open, and nothing else", async () => {

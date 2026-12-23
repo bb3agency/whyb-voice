@@ -124,7 +124,7 @@ describe("while the session is still being restored", () => {
   it("shows a tab that held a session the business form's own shape, never the create-account form", async () => {
     rememberSession("client");
     await open();
-    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
     expect(screen.getByRole("heading", { name: "Tell us about your business" })).toBeTruthy();
     expect(screen.getByText("Opening the form…")).toBeTruthy();
   });
@@ -132,7 +132,7 @@ describe("while the session is still being restored", () => {
   it("shows anybody else the create-account form at once", async () => {
     window.sessionStorage.clear();
     await open();
-    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.getByLabelText("Email address")).toBeTruthy();
   });
 });
 
@@ -712,7 +712,7 @@ describe("the code step", () => {
     await act(async () => {
       render(<SignupPage />);
     });
-    fireEvent.change(await screen.findByLabelText("Work email"), {
+    fireEvent.change(await screen.findByLabelText("Email address"), {
       target: { value: "owner@srisai.exmaple" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
