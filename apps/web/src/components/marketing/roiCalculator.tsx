@@ -272,7 +272,7 @@ function RadioCards<T extends string | number>({
                 (columns === 2 ? "sm:last:odd:col-span-2 " : "") +
                 "flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors duration-(--duration-fast) ease-out touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong " +
                 (selected
-                  ? "border-brand-strong bg-brand-soft/60 text-ink dark:bg-brand-strong/15"
+                  ? "border-brand-strong bg-brand-soft/60 text-ink dark:bg-brand-strong/15 forced-colors:border-4"
                   : "border-line bg-app text-ink-muted hover:border-brand/50")
               }
             >

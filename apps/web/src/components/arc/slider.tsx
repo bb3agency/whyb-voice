@@ -30,7 +30,8 @@ const THUMB =
 const TRACK =
   "[&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--brand-strong)_var(--fill,0%),var(--line)_var(--fill,0%))] [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-line [&::-moz-range-progress]:h-1.5 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-brand-strong";
 
-const INPUT = "block w-full cursor-pointer appearance-none bg-transparent touch:min-h-11";
+// Its own colours in high-contrast mode too: forced ones take the line away and leave a loose dot.
+const INPUT = "block w-full cursor-pointer appearance-none bg-transparent forced-color-adjust-none touch:min-h-11";
 
 function percent(value: number, min: number, max: number): number {
   return max === min ? 0 : ((value - min) / (max - min)) * 100;

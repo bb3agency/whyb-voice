@@ -253,8 +253,8 @@ export function OtpInput({
           onSelect={keepCaretAtEnd}
           onClick={keepCaretAtEnd}
           // 16px so iOS does not zoom the page on focus; the text itself is transparent,
-          // the boxes underneath draw it.
-          className="absolute inset-0 h-full w-full cursor-text appearance-none rounded-xl border-0 bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent disabled:cursor-not-allowed"
+          // the boxes underneath draw it. High-contrast colours would paint it over them.
+          className="forced-color-adjust-none absolute inset-0 h-full w-full cursor-text appearance-none rounded-xl border-0 bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent disabled:cursor-not-allowed"
         />
       </div>
     </div>

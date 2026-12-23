@@ -85,13 +85,13 @@ export function RateCard({ card }: { card: PublicRateCard }) {
       />
       <label
         htmlFor={VOICE_INPUT_IDS[0]}
-        className={`${SWITCH} peer-checked/voice1:border-brand-strong peer-checked/voice1:bg-brand-soft peer-checked/voice1:text-brand-strong peer-focus-visible/voice1:ring-2 peer-focus-visible/voice1:ring-brand-strong peer-focus-visible/voice1:ring-offset-2 peer-focus-visible/voice1:ring-offset-app dark:peer-checked/voice1:border-brand-bright dark:peer-checked/voice1:bg-brand-strong/20 dark:peer-checked/voice1:text-brand-bright`}
+        className={`${SWITCH} peer-checked/voice1:border-brand-strong peer-checked/voice1:bg-brand-soft peer-checked/voice1:text-brand-strong forced-colors:peer-checked/voice1:border-4 peer-focus-visible/voice1:ring-2 peer-focus-visible/voice1:ring-brand-strong peer-focus-visible/voice1:ring-offset-2 peer-focus-visible/voice1:ring-offset-app dark:peer-checked/voice1:border-brand-bright dark:peer-checked/voice1:bg-brand-strong/20 dark:peer-checked/voice1:text-brand-bright`}
       >
         <VoicePrice card={card} voice={first} />
       </label>
       <label
         htmlFor={VOICE_INPUT_IDS[1]}
-        className={`${SWITCH} peer-checked/voice2:border-brand-strong peer-checked/voice2:bg-brand-soft peer-checked/voice2:text-brand-strong peer-focus-visible/voice2:ring-2 peer-focus-visible/voice2:ring-brand-strong peer-focus-visible/voice2:ring-offset-2 peer-focus-visible/voice2:ring-offset-app dark:peer-checked/voice2:border-brand-bright dark:peer-checked/voice2:bg-brand-strong/20 dark:peer-checked/voice2:text-brand-bright`}
+        className={`${SWITCH} peer-checked/voice2:border-brand-strong peer-checked/voice2:bg-brand-soft peer-checked/voice2:text-brand-strong forced-colors:peer-checked/voice2:border-4 peer-focus-visible/voice2:ring-2 peer-focus-visible/voice2:ring-brand-strong peer-focus-visible/voice2:ring-offset-2 peer-focus-visible/voice2:ring-offset-app dark:peer-checked/voice2:border-brand-bright dark:peer-checked/voice2:bg-brand-strong/20 dark:peer-checked/voice2:text-brand-bright`}
       >
         <VoicePrice card={card} voice={second} />
       </label>
@@ -122,7 +122,8 @@ const VOICE_INPUT_IDS = ["rate-card-voice-1", "rate-card-voice-2"] as const;
 const ONE_SLOT_PER_VOICE: typeof VOICE_INPUT_IDS.length = VOICE_TIERS.length;
 void ONE_SLOT_PER_VOICE;
 
-/** One position of the switch, unselected. The selected look is a `peer-checked` variant. */
+/** One position of the switch, unselected. The selected look is a `peer-checked` variant; its
+ *  colours are not drawn in high-contrast mode, so there it is the thicker line. */
 const SWITCH =
   "press flex w-[calc(50%-0.25rem)] cursor-pointer flex-col rounded-lg border border-line bg-surface px-3 py-3 text-ink-muted hover:border-brand/50 sm:w-auto sm:min-w-52 sm:px-5";
 
