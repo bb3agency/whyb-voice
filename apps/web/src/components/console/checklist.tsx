@@ -261,7 +261,7 @@ export function Checklist({
   if (collapsible) {
     return (
       <details open={defaultOpen && !allDone} className={`group ${className}`}>
-        <summary className="flex cursor-pointer list-none flex-col gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none flex-col gap-2 rounded-md relative after:pointer-events-none after:absolute after:-inset-1.5 after:rounded-md after:content-[''] hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
           <span className="flex items-center justify-between gap-3">
             <Heading className="text-heading text-ink">{label}</Heading>
             <span className="flex shrink-0 items-center gap-2">

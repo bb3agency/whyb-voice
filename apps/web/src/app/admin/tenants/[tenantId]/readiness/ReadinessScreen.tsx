@@ -125,7 +125,7 @@ export function ReadinessScreen({
   const blocked = readiness.data !== undefined && !readiness.data.may_operate && rows.length > 0;
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         status={
           blocked ? (

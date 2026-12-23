@@ -100,7 +100,7 @@ export function OperatorsScreen({
 
   if (isForbidden(list.error)) {
     return (
-      <PageStack>
+      <PageStack rows>
         <Panel>
           <RestrictionNote reason={forbiddenReason(list.error) ?? ONLY_SUPER_ADMINS} />
         </Panel>
@@ -109,7 +109,7 @@ export function OperatorsScreen({
   }
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         summaryPending={list.isLoading && "4 people can sign in, 2 of them super admins. 1 has not used the setup link."}
         summary={

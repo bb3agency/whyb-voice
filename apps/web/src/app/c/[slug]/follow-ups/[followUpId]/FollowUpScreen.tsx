@@ -98,7 +98,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   }
   if (!data) {
     return (
-      <PageStack>
+      <PageStack rows>
         <PageTop back={back} title="This Follow-up" />
         <Panel>
           <ProblemNotice what="This Follow-up did not load." error={query.error} onRetry={() => void query.refetch()} />
@@ -117,7 +117,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   const running = data.counts.running + data.counts.waiting;
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         back={back}
         title={data.name}

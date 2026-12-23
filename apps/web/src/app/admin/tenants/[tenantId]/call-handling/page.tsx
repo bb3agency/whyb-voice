@@ -103,7 +103,7 @@ export default function TenantCallHandlingPage({
   });
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         summary="For agents without their own settings, from the next call. A row with no note uses the WHYB Voice default."
       />

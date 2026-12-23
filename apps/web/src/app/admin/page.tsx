@@ -395,7 +395,8 @@ export default function AdminClientsPage() {
           // with a shadow at the clipped edge rather than stacking each client into a card,
           // so an operator compares the same columns on any screen.
           <PagedRows busy={tenants.isPlaceholderData}>
-          <ScrollRegion label="Clients" className="scroll-shadow-x relative max-sm:-mx-4 max-sm:pr-4 sm:-mx-2 sm:px-2">
+          {/* What Tab brings into view stops clear of the name, which stays at the left on a phone. */}
+          <ScrollRegion label="Clients" className="scroll-shadow-x relative max-sm:-mx-4 max-sm:scroll-pl-[12rem] max-sm:pr-4 sm:-mx-2 sm:px-2">
             <div className="min-w-[787px] sm:min-w-[644px]">
             {/* Column labels for a sighted reader. Each cell below names itself to a screen
                 reader, so this row is decoration and is hidden from assistive technology. */}

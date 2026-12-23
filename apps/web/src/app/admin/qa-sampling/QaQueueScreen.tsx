@@ -119,7 +119,7 @@ export function QaQueueScreen() {
   });
 
   return (
-    <PageStack>
+    <PageStack rows>
       <WorkBand
         data={data}
         failed={queue.error !== null}

@@ -274,7 +274,7 @@ function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
         return (
           <li key={row.session_id} className="py-3 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <p className="min-w-0 flex-1 text-body text-ink">{since}</p>
+              <p className="min-w-0 flex-1 text-body text-ink 2xl:max-w-fit">{since}</p>
               <button
                 type="button"
                 ref={next.control(row.session_id)}

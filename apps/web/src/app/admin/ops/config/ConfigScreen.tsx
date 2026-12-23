@@ -153,7 +153,7 @@ function ConfigFrame({
   });
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         summary="Each change needs a reason. Stored keys are never shown."
         status={

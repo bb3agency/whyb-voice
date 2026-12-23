@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { SkipPart } from "@/components/console/skipPart";
 import { useLook } from "@/lib/look";
 
 /** True inside a panel, so a section written as a panel inside one draws no second box. */
@@ -31,10 +32,13 @@ export function Panel({
 }) {
   const look = useLook();
   const nested = useContext(InPanel);
+  const box = useRef<HTMLElement>(null);
   if (!look || nested) return <Tag className={className || undefined}>{children}</Tag>;
   return (
     <InPanel.Provider value={true}>
+      <SkipPart part={box} />
       <Tag
+        ref={box as RefObject<HTMLDivElement | null>}
         data-slot="panel"
         className={`rounded-card border border-line bg-surface px-(--panel-x) py-(--panel-y) ${className}`}
       >
@@ -48,9 +52,13 @@ export function Panel({
  * The blocks of a page, one under another, `--panel-gap` apart. A page is `PageTop`, then one of
  * these; it also leaves the room at the foot of the page. A filter row belongs in one child with the
  * list it filters (`space-y-3`), or the gap reads as two subjects.
+ *
+ * `rows` is for a page of one column whose rows are words at the left and a control at the right:
+ * the page and its top stop at `--page-rows` (look.css), so on a wide window the control stays
+ * within sight of the words it belongs to. Not for tables, charts or two columns.
  */
-export function PageStack({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) pb-12 ${className}`}>{children}</div>;
+export function PageStack({ children, className = "", rows = false }: { children: ReactNode; className?: string; rows?: boolean }) {
+  return <div data-page={rows ? "rows" : undefined} className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) pb-12 ${className}`}>{children}</div>;
 }
 
 /**
@@ -151,7 +159,7 @@ export function InOrder({ place, children }: { place: keyof typeof PLACE; childr
 
 /**
  * A page's two columns: the work on the left, what stands beside it (what needs you, facts, the
- * live agents) in 372px on the right. Measured against its own width rather than the window, so
+ * live agents) in 372px on the right, 432px on the widest windows. Measured against its own width rather than the window, so
  * it folds to one column when the menu leaves too little room (a 1024px window) and when it
  * sits in something narrow.
  *
@@ -195,7 +203,7 @@ export function PageColumns({
       <OneColumnContext.Provider value={one}>
         <div
           ref={list}
-          className={`${mixed ? "flex flex-col @4xl:grid" : "grid grid-cols-1"} items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem]`}
+          className={`${mixed ? "flex flex-col @4xl:grid" : "grid grid-cols-1"} items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem] @[90rem]:grid-cols-[minmax(0,1fr)_27rem]`}
         >
           {sideFirst ? [aside, main] : [main, aside]}
         </div>

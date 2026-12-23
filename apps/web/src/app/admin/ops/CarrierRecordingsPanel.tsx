@@ -71,7 +71,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
             {rows.map((row) => (
               <li key={row.recording_id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <p className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
+                  <p className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere] 2xl:max-w-fit">
                     {describe(row)}
                   </p>
                   <button

@@ -160,8 +160,8 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
     // A div, not a <header>: the console's own header is the page banner, and a second one is a duplicate landmark (axe).
-    <div data-tenant-header className="flex items-start justify-between gap-x-4 sm:gap-x-6">
-      <div className="min-w-0 flex-1">
+    <div data-tenant-header className="flex items-start justify-between gap-x-4 sm:gap-x-6 2xl:gap-x-12">
+      <div className="min-w-0 flex-1 2xl:flex-initial">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1
             className={
@@ -200,7 +200,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
         // Bordered, not filled: every section below owns its own one primary action, and
         // a green button in the header of every page would be a second one on each.
         // On a phone the eye alone, beside the name: a full-width button pushed the page down.
-        className={`${SECONDARY_BUTTON} shrink-0 max-sm:size-11 max-sm:justify-center max-sm:px-0`}
+        className={`${SECONDARY_BUTTON} shrink-0 2xl:mr-auto max-sm:size-11 max-sm:justify-center max-sm:px-0`}
       >
         <Eye aria-hidden className="h-4 w-4" />
         <span className="max-sm:sr-only">View as client</span>

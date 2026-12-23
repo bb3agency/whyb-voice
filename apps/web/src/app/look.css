@@ -206,13 +206,14 @@
 
 /* In a panel or a dialog a notice's words stand on the edge every other line begins on, and its tone
    rule in the padding beside them. */
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) :is([data-notice]:not([data-notice="checklist"]), .border-l-2.bg-surface) {
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) :is([data-notice]:not([data-notice="checklist"]), .border-l-2.bg-surface):where(:not([data-restriction])) {
   margin-left: -0.625rem;
   padding-left: 0.5rem;
 }
 
-/* A message that is all its panel says needs no rule of its own: the panel is the frame. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-notice]:only-child {
+/* A message that is all its panel says needs no rule of its own: the panel is the frame. A red one
+   keeps it, or the panel that says every call is down looks like any other. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-notice]:not([data-notice="stop"]):only-child {
   margin-left: 0;
   border: 0;
   padding: 0;
@@ -494,6 +495,12 @@
   border-radius: 0;
   padding-left: var(--panel-x);
   padding-right: var(--panel-x);
+}
+
+/* A page of rows, words at the left and a control at the right, stops before the two lose each other
+   on a wide window. Its left edge never moves. */
+:root:has([data-look="whyb"]) main:has([data-page="rows"]) :is([data-slot="page-top"], [data-page="rows"]) {
+  max-width: 72rem;
 }
 
 /* What opens under the pointer says so, on the whole of its row. */

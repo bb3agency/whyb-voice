@@ -99,7 +99,7 @@ export function PipNotes({
             data-testid="pip-note"
             className={`${NOTICE_BASE} ${NOTICE_BAR[TONE[note.tone]]} flex flex-wrap items-center gap-x-3 gap-y-1.5`}
           >
-            <span className="min-w-0 flex-1 basis-48 text-body">{note.line}</span>
+            <span className="min-w-0 flex-1 basis-48 2xl:max-w-fit text-body">{note.line}</span>
             <span className="flex shrink-0 items-center gap-1">
               <button type="button" onClick={() => press(note)} className={SECONDARY_BUTTON_SM}>
                 {note.button.label}

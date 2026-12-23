@@ -7,7 +7,7 @@
 // because the consoles' rows wrap, hold controls and change height, which upstream's
 // fixed-height absolutely-positioned rows cannot.
 
-import { Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -16,6 +16,8 @@ import { continuesFrom, useArrivals } from "@/components/live/arrivals";
 import { FIELD, ScrollRegion } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
+import { useInPanel } from "./panel";
+import { SkipPart } from "./skipPart";
 import { FLASH_MS, compareDecimal } from "./valueFlash";
 
 export type SortDirection = "asc" | "desc";
@@ -136,7 +138,7 @@ const CARD_TITLE =
 // A cell holding a control (a switch, a select, a button) centres its column name on it: a
 // control has no text baseline of its own, so `items-baseline` left the name hanging below.
 const CARD_FIELD =
-  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden";
+  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden max-sm:[&_[data-notice]]:text-left";
 // `[&>div]:justify-start`: a row of buttons is right-aligned on the desktop row (`justify-end`);
 // in a card it starts at the card's left edge with the text above it, never ragged-right.
 const CARD_BLOCK =
@@ -520,6 +522,21 @@ export function DataTable<T>({
 
   const pinned = columns.some((column) => column.pin);
   const frame = useRef<HTMLDivElement>(null);
+  const inPanel = useInPanel();
+
+  // The ticks are one stop for Tab, moved with the arrows. The stop follows the row that has the
+  // focus, so Shift+Tab from a row's first control reaches its own tick.
+  const [tickRow, setTickRow] = useState<string | null>(null);
+  const tickIds = selection ? ordered.filter((row) => !canSelect || canSelect(row)).map(getRowId) : [];
+  const tickStop = tickRow !== null && tickIds.includes(tickRow) ? tickRow : tickIds[0];
+  const moveTick = (event: KeyboardEvent<HTMLInputElement>, id: string) => {
+    const at = tickIds.indexOf(id);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tickIds.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const ticks = tableRef.current?.querySelectorAll<HTMLInputElement>("tbody [data-tick]");
+    ticks?.[Math.min(Math.max(to, 0), tickIds.length - 1)]?.focus();
+  };
   useEffect(() => {
     const element = frame.current;
     const scroller = tableRef.current?.parentElement;
@@ -528,6 +545,13 @@ export function DataTable<T>({
       element.toggleAttribute("data-past-start", scroller.scrollLeft > 1);
       element.toggleAttribute("data-more-end", scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1);
     };
+    // What Tab brings into view stops clear of the pinned cells, not under them.
+    const cells = [...(tableRef.current?.querySelectorAll<HTMLElement>("thead th") ?? [])].filter(
+      (cell) => getComputedStyle(cell).position === "sticky",
+    );
+    const room = (side: "left" | "right") =>
+      cells.filter((cell) => getComputedStyle(cell)[side] !== "auto").reduce((sum, cell) => sum + cell.offsetWidth, 0);
+    scroller.style.scrollPaddingInline = `${room("left")}px ${room("right")}px`;
     mark();
     scroller.addEventListener("scroll", mark, { passive: true });
     window.addEventListener("resize", mark);
@@ -541,6 +565,8 @@ export function DataTable<T>({
   const sortable = columns.some((column) => column.sort);
 
   return (
+    <>
+    {inPanel ? null : <SkipPart part={frame} name={label} />}
     <div ref={frame} data-slot="table" className={className}>
       <div ref={top} aria-hidden className="h-0" />
       {phone && rows.length > 1 && (sortable || selection) ? (
@@ -572,7 +598,7 @@ export function DataTable<T>({
           escape its clipping and widen the page. */}
       <ScrollRegion
         label={label}
-        className={`scroll-shadow-x relative ${cap !== null ? "overflow-y-auto overscroll-contain" : ""}`}
+        className={`scroll-shadow-x relative ${(selection?.selected.size ?? 0) > 0 ? "[&_:is(a,button,input,select)]:scroll-mb-20" : ""} ${cap !== null ? "overflow-y-auto overscroll-contain" : ""}`}
         style={cap !== null ? { maxHeight: cap } : undefined}
       >
         <table ref={tableRef} className={`w-full border-collapse text-left text-sm ${CARD_TABLE} ${pinnedTicks ? TICKS : ""}`}>
@@ -648,6 +674,7 @@ export function DataTable<T>({
                   key={id}
                   variants={ROW_EXIT}
                   exit="leave"
+                  onFocus={selection ? () => setTickRow(id) : undefined}
                   className={`relative transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.04] group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
                     arriving ? "live-arrive" : ""
                   } ${selection?.selected.has(id) ? "bg-brand-soft/60" : ""} ${rowClassName?.(row) ?? ""}`}
@@ -660,6 +687,9 @@ export function DataTable<T>({
                       <label className="inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11 touch:justify-center">
                         <input
                           type="checkbox"
+                          data-tick
+                          tabIndex={id === tickStop ? 0 : -1}
+                          onKeyDown={(event) => moveTick(event, id)}
                           aria-label={selection.rowLabel(row)}
                           checked={selection.selected.has(id)}
                           onChange={() => toggleRow(id)}
@@ -723,5 +753,6 @@ export function DataTable<T>({
         </p>
       )}
     </div>
+    </>
   );
 }

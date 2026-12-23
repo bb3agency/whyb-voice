@@ -60,7 +60,7 @@ export default function OperatorsPage() {
   // admin, and the operator would watch it populate and then be replaced by a refusal.
   if (pending) {
     return (
-      <PageStack>
+      <PageStack rows>
         <PageTop summaryPending />
         <Panel>
           <Skeleton rows={4} label="Checking whether you may manage admin accounts…" />
@@ -71,7 +71,7 @@ export default function OperatorsPage() {
 
   if (access.refused) {
     return (
-      <PageStack>
+      <PageStack rows>
         <Panel>
           <RestrictionNote reason={ONLY_SUPER_ADMINS} />
         </Panel>

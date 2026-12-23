@@ -151,7 +151,7 @@ export function HowAgentsSpeakScreen() {
   };
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop summary="The words and lines agents say, in each language. Check them once, then publish." />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />

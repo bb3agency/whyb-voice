@@ -133,7 +133,7 @@ export function AnnouncementsScreen() {
   const showing = rows?.filter((row) => row.state === "showing").length ?? 0;
   const scheduled = rows?.filter((row) => row.state === "scheduled").length ?? 0;
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         summaryPending={list.isLoading && "1 current: 1 showing now, 0 scheduled."}
         summary={

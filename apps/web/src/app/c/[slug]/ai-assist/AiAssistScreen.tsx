@@ -8,6 +8,7 @@ import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount, formatINR } from "@/components/ui";
+import { Why } from "@/components/why";
 import { useAiQuota, type AiQuota } from "@/lib/api/aiQuota";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -16,7 +17,6 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { Row, StateNotice } from "./notices";
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import { AI_ASSIST_COPY as COPY, aboutMore, overBy, rowPrep, usedOf } from "./copy";
 
 /**
@@ -275,11 +275,8 @@ function Billed({ data }: { data: AiQuota }) {
       {data.balance_inr.trimStart().startsWith("-") && (
         <div className="mt-3 space-y-0.5 text-meta text-ink-muted">
           <p className="font-semibold text-ink">{overBy(formatINR(data.balance_inr.replace("-", "")))}</p>
-          <p className="flex flex-wrap items-center gap-x-1">
-            {COPY.overNothing}
-            <WhyTip about="the overdraft" label="Why?" className="-my-2.5 -ml-1.5">
-              <p>{COPY.overWhy}</p>
-            </WhyTip>
+          <p>
+            {COPY.overNothing} <Why inline>{COPY.overWhy}</Why>
           </p>
         </div>
       )}
