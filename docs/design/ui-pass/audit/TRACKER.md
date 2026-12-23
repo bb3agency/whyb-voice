@@ -3233,7 +3233,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 39-55 | C | Most client pages, loading | Two grey shapes one after the other: | fixed 8327cad |
 | 39-56 | C | new-numbers, whatsapp, voices, reply-times, pip-quality, balances, qa- | Grey shape unlike the page: | fixed 1edc02af0 |
 | 39-57 | C | /settings/alerts, /lead-sources, /improve, /knowledge, /inbound/<id>,  | Panels arrive one by one and push the rest down: | fixed 64ae2c535 |
-| 39-58 | C | /performance, /settings/alerts, /knowledge, loading | General words show first and are replaced: | performance fixed d88f8d2; /knowledge fixed 8540bbaeb; /settings/alerts fixed 4fac315d5 |
+| 39-58 | C | /performance, /settings/alerts, /knowledge, loading | General words show first and are replaced: | fixed d88f8d2 8540bbaeb 4fac315d5 |
 | 39-59 | C | Client sidebar and bar, loading | The footer shows '?' and two dashes; the credit and live-call chips, 'New agent' and 'Add credit' arrive later and push the bar's other buttons left. | fixed a48172d9b |
 | 39-60 | C | /auth/accept-invitation and /auth/admin/bootstrap without a code, load | The whole form shows for a moment (Accept with Google, password boxes), then is swapped for 'This invitation link is missing its code'; the card jumps | fixed 29b697286 |
 | 39-61 | C | /auth/account, loading | After 'Checking your session' it goes on to /c/<business>/account by way of three different frames. | fixed 29b697286 |
