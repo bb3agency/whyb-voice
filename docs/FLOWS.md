@@ -64,11 +64,14 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    review and OCR metering, and known to every agent, D-689); `POST`/`DELETE
    /v1/first-run/documents` only record which uploads are the run's documents
    (`first_runs.document_ids`), and the screen shows each as reading, read or failed, and
-   whether a PDF reaches calls (once its words are read, D-868). Then two to four
-   follow-up questions WRITTEN by our AI for this business (D-863;
+   whether a PDF reaches calls (once its words are read, D-868). The job picked beside the
+   brief is saved with it (D-1185), so the questions fit it. Then two to four
+   follow-up questions WRITTEN by our AI for this business, first of all what callers of its
+   kind ask that its profile does not answer (`verticals.json` `facts`) (D-863;
    `first_run/questions.written_questions` drops any item that is not plain English, carries
    a link, runs long or asks about a profile section already filled, and falls back to the
-   fixed questions when none survive); answers that map to the profile are saved there and
+   fixed questions when none survive); answers that map to the profile are saved there, a
+   caller's question as that very fact, and
    every answer is kept beside its question (`first_runs.answers`).
    The question writer reads the documents' words through
    `workers/first_run.documents_block`: redacted (D-127 G-1/G-2), cut to 20,000 characters
@@ -86,7 +89,8 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    **Hear it** (three honest lines,
    each outstanding agreement, the no-cold-calls pledge and "this number is mine" as separate
    ticks, the number, and the call shown as it happens through the trial test line); then
-   what it caught, and **Make it yours** (calls left, add credit to go live, the agent page's
+   what it caught. While no test line is set (`trial_calling_not_ready`) this step shows the
+   whole script and the owner types to the agent instead (Rehearse, D-1185). Then **Make it yours** (calls left, add credit to go live, the agent page's
    tour). Where the owner is lives in `first_runs`, so it resumes anywhere; "Skip for now"
    puts it aside. A paid account hears its agent in the chat instead.
 4. **Agent draft** (made by the owner, or with them; no agent exists at creation, D-853): system prompt generated from the business profile (template + LLM assist), reviewed/

@@ -5,18 +5,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
-import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import { Field } from "@/components/arc/field";
-import { FIELD, ProblemNotice } from "@/components/ui";
+import { FIELD, FIELD_INLINE, ProblemNotice } from "@/components/ui";
 import { agentNameProblem } from "@/lib/agentNameProblem";
 import { useAgentLanguages } from "@/lib/api/agentLanguages";
 import type { Agent } from "@/lib/api/agents";
 import { workspaceKey } from "@/lib/api/campaignWorkspace";
-import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
 import { inboundLineKeys } from "@/lib/api/inboundLines";
 import { useSaveFirstAgent, useStartFirstWork, type FirstRun } from "@/lib/api/firstRun";
-import { useClientSession } from "@/lib/api/session";
+import { useMe } from "@/lib/api/hooks";
+import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
   forgetCardPick,
   jobToPost,
@@ -27,7 +25,9 @@ import {
   type FirstWorkJob,
 } from "@/lib/firstAgent";
 
+import { HeardAs } from "./HeardAs";
 import { ChipChoice, StepScreen } from "./shell";
+import { VoiceChoice } from "./VoiceChoice";
 import { FIRST } from "../../_ui/copy";
 import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
 
@@ -54,6 +54,7 @@ export function AgentStep({
   defaultLanguage,
   onBack,
   onDone,
+  onName,
 }: {
   run: FirstRun;
   agent: Agent | null;
@@ -63,8 +64,12 @@ export function AgentStep({
   onBack: () => void;
   /** Where to next: Hear it once a work exists, else the fallback "What first?". */
   onDone: (next: "hear" | "work") => void;
+  /** The name as it is typed, for the card beside the step. */
+  onName: (name: string) => void;
 }) {
   const session = useClientSession();
+  const { href } = useClientRealm();
+  const business = useMe(session).data?.organization?.name?.trim() || null;
   const queries = useQueryClient();
   const save = useSaveFirstAgent(session);
   // The server's list for this account (D-855): a staged language switched on for it is a
@@ -83,6 +88,7 @@ export function AgentStep({
     else if (start.isError) setLeaving(false);
   }, [leaving, start.isSuccess, start.isError, onDone]);
   const nameId = useId();
+  const languageId = useId();
   const [name, setName] = useState(agent?.name ?? run.default_agent.name);
   const [primary, setPrimary] = useState(agent?.language_primary ?? run.language_primary ?? defaultLanguage);
   const [extra, setExtra] = useState<string[]>(
@@ -98,10 +104,8 @@ export function AgentStep({
     if (refusedName !== null) nameBox.current?.focus();
   }, [refusedName]);
 
-  const catalogue = useEngineCatalogue(session);
-  const voiceListed =
-    agent?.engine_voice_id != null &&
-    catalogue.data?.voices.some((voice) => voice.voice_id === agent.engine_voice_id) === true;
+  // A voice picked and not saved yet: going on would leave it behind without a word.
+  const [picking, setPicking] = useState<string | null>(null);
   // The voices are drawn below the fields once the agent is made: the press leads to them.
   const voiceHeading = useRef<HTMLHeadingElement>(null);
   const made = agent !== null;
@@ -190,7 +194,7 @@ export function AgentStep({
       // The voice picker is a form of its own, so the step is never one: changing from one to the
       // other when the agent is made would draw the whole step again, from the top.
       asForm={false}
-      title="Name your agent and pick its voice"
+      title="Name your agent"
       hint={FIRST.agentHint}
       onBack={onBack}
       primary={
@@ -201,90 +205,107 @@ export function AgentStep({
       }
       status={status}
       pendingLabel={agent === null ? "Getting its voices…" : "Saving…"}
+      waitingFor={picking === null ? null : `Use ${picking}’s voice, or cancel, first.`}
       onSubmit={submit}
     >
-      <Field
-        id={nameId}
-        label={<span className="text-heading text-ink">Its name</span>}
-        hint={<span className="text-ink-muted">{FIRST.nameHint}</span>}
-        error={nameError}
-      >
-        {(control) => (
-          <input
-            {...control}
-            ref={nameBox}
-            value={name}
-            maxLength={AGENT_NAME_MAX_CHARS}
-            autoComplete="off"
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              // Not while an Indian-language keyboard is still composing the letter.
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (status !== "pending") submit();
-            }}
-            className={`${FIELD} mt-2 w-full text-[1rem] sm:max-w-xs`}
-          />
-        )}
-      </Field>
-
-      <fieldset>
-        <legend className="text-heading text-ink">Which language does it speak first?</legend>
-        <p className="text-meta text-ink-muted">{FIRST.languageHint}</p>
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {languages.choices.map((language) => (
-            <LanguageTile
-              key={language.value}
-              tag={language.value}
-              checked={primary === language.value}
-              onChange={() => choosePrimary(language.value)}
+      <div className="grid grid-cols-1 items-end gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+        <Field
+          id={nameId}
+          label={<span className="text-body font-semibold text-ink">Its name</span>}
+          hint={<span className="text-ink-muted">{FIRST.nameHint}</span>}
+          error={nameError}
+          className="sm:self-start"
+        >
+          {(control) => (
+            <input
+              {...control}
+              ref={nameBox}
+              value={name}
+              maxLength={AGENT_NAME_MAX_CHARS}
+              autoComplete="off"
+              onChange={(event) => {
+                setName(event.target.value);
+                onName(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                // Not while an Indian-language keyboard is still composing the letter.
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (status !== "pending" && picking === null) submit();
+              }}
+              className={`${FIELD} mt-2 min-h-13 rounded-[10px] px-4 text-title!`}
             />
-          ))}
-        </div>
-      </fieldset>
+          )}
+        </Field>
+        <HeardAs label="For example, asked who is speaking">
+          This is <span className="font-semibold">{trimmed || "…"}</span>
+          {business ? ` from ${business}` : null}.
+        </HeardAs>
+      </div>
 
-      <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <legend className="sr-only">It also speaks</legend>
-        <span aria-hidden className="text-body font-semibold text-ink">
-          It also speaks
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {languages.choices.filter((language) => language.value !== primary).map((language) => (
-            <ChipChoice
-              key={language.value}
-              type="checkbox"
-              name="also"
-              value={language.value}
-              size="sm"
-              checked={extra.includes(language.value)}
-              onChange={(on) =>
-                setExtra((current) => (on ? [...current, language.value] : current.filter((tag) => tag !== language.value)))
-              }
+      <fieldset className="min-w-0">
+        <legend className="sr-only">Its languages</legend>
+        <div className="grid grid-cols-1 items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+          {/* Asked on the first card, so here it is one word to change and not the question again. */}
+          <label htmlFor={languageId} className="text-body text-ink-muted max-sm:-mb-1.5">
+            Speaks first in
+          </label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <select
+              id={languageId}
+              value={primary}
+              onChange={(event) => choosePrimary(event.target.value)}
+              className={`${FIELD_INLINE} w-fit py-1 pr-7 text-[1rem] font-semibold sm:text-body`}
             >
-              <span lang={language.value} aria-hidden className="font-semibold">
-                {languageGlyph(language.value)}
-              </span>
-              {languageShortLabel(language.value)}
-            </ChipChoice>
-          ))}
+              {languages.choices.map((language) => (
+                <option key={language.value} value={language.value} lang={language.value}>
+                  {languageShortLabel(language.value)}
+                </option>
+              ))}
+            </select>
+            <span className="text-meta text-ink-muted">{FIRST.switches}</span>
+          </div>
+          <span className="text-body text-ink-muted max-sm:-mb-1.5">And also in</span>
+          <div className="flex flex-wrap gap-2">
+            {languages.choices.filter((language) => language.value !== primary).map((language) => (
+              <ChipChoice
+                key={language.value}
+                type="checkbox"
+                name="also"
+                value={language.value}
+                size="sm"
+                checked={extra.includes(language.value)}
+                onChange={(on) =>
+                  setExtra((current) => (on ? [...current, language.value] : current.filter((tag) => tag !== language.value)))
+                }
+              >
+                <span lang={language.value} aria-hidden className="font-semibold">
+                  {languageGlyph(language.value)}
+                </span>
+                {languageShortLabel(language.value)}
+              </ChipChoice>
+            ))}
+          </div>
         </div>
-        <span className="text-meta text-ink-muted">{FIRST.switches}</span>
       </fieldset>
 
       {agent ? (
-        <section aria-labelledby="first-agent-voice">
+        <section aria-labelledby="first-agent-voice" className="border-t border-line pt-6">
           <h3
             ref={voiceHeading}
             id="first-agent-voice"
             tabIndex={-1}
-            className="scroll-mt-4 text-heading text-ink focus:outline-none"
+            className="scroll-mt-6 text-title! text-ink focus:outline-none"
           >
             Its voice
           </h3>
-          <p className="mb-2 text-meta text-ink-muted">
-            {voiceListed ? "Play a few. The one ticked is its voice now." : "Play a few, then pick one."}
-          </p>
-          <ClientEngineVoices session={session} agentId={agent.id} />
+          <p className="mb-5 text-body text-ink-muted">Play a few, then pick one.</p>
+          <VoiceChoice
+            session={session}
+            agentId={agent.id}
+            allHref={href(`/c/${slug}/agents/${agent.id}?section=voice`)}
+            onPicking={setPicking}
+          />
         </section>
       ) : null}
 
@@ -294,27 +315,3 @@ export function AgentStep({
   );
 }
 
-/** A language as a tile: its own script's syllable, then its name. */
-function LanguageTile({ tag, checked, onChange }: { tag: string; checked: boolean; onChange: () => void }) {
-  return (
-    <label
-      className={`press flex min-h-12 min-w-0 cursor-pointer flex-col items-center gap-1 rounded-card border px-2 py-2 max-sm:text-center sm:flex-row sm:gap-2.5 sm:px-2.5 transition-[border-color,box-shadow] duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 ${
-        checked ? CHOICE_ON : CHOICE_OFF
-      }`}
-    >
-      <input type="radio" name="language" value={tag} checked={checked} onChange={onChange} className="sr-only" />
-      <span
-        aria-hidden
-        lang={tag}
-        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-body font-semibold transition-colors duration-(--duration-fast) ${
-          checked ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"
-        }`}
-      >
-        {languageGlyph(tag)}
-      </span>
-      <span className={`min-w-0 truncate text-body ${checked ? "font-semibold text-ink" : "text-ink"}`}>
-        {languageShortLabel(tag)}
-      </span>
-    </label>
-  );
-}

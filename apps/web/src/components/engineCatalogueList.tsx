@@ -72,7 +72,7 @@ import { StatusPill } from "@/components/console/statusPill";
  */
 
 /** The two rungs, in the order a client reads them. Names only, never a vendor (D-679). */
-const RUNGS = [
+export const RUNGS = [
   { value: "clear", label: "Clear", blurb: "Natural voices for everyday calls." },
   { value: "studio", label: "Studio", blurb: "Our most lifelike voices." },
 ] as const;
@@ -81,7 +81,7 @@ const RUNGS = [
 export const CLEAR_SAMPLE_NOTE = "A Clear voice plays a short sample, not your own opening.";
 
 /** One sentence, shared with the client voice picker, because it is one promise. */
-const NEXT_CALL_NOTE = "Applies from the next call. A call in progress finishes as it started.";
+export const NEXT_CALL_NOTE = "Applies from the next call. A call in progress finishes as it started.";
 
 /** Hearing a Studio voice say this agent's opening: the client's own agent screen only. */
 interface AuditionControl {
@@ -90,7 +90,7 @@ interface AuditionControl {
 }
 
 /** What a picker needs to save one field. Absent, the list is read-only. */
-interface SaveControl {
+export interface SaveControl {
   /** Why this reader may not change it, or null when they may. */
   disabledReason: string | null;
   /** The mount's `useActionFeedback` status, drawn on the save bar. */
@@ -102,13 +102,13 @@ interface SaveControl {
 }
 
 /** The first clause of a server reason, for the plain line; the whole sentence goes in an ⓘ. */
-function shortReason(reason: string): string {
+export function shortReason(reason: string): string {
   const cut = reason.search(/[.;:]\s/);
   return cut > 0 ? reason.slice(0, cut) : reason.replace(/[.;:]$/, "");
 }
 
 /** The catalogue read as a picker states it: a skeleton, a refusal, or the data. */
-function loadedState(catalogue: UseQueryResult<EngineCatalogue>, what: string) {
+export function loadedState(catalogue: UseQueryResult<EngineCatalogue>, what: string) {
   if (catalogue.isLoading) return { node: <Skeleton rows={2} /> };
   if (!catalogue.data) {
     return {
@@ -140,6 +140,7 @@ export function EngineVoiceList({
   agentLanguage = null,
   audition,
   staff = false,
+  ownLanguageOnly = false,
 }: {
   catalogue: UseQueryResult<EngineCatalogue>;
   /** Read by our own staff, to whom the client is not "you". */
@@ -148,6 +149,8 @@ export function EngineVoiceList({
   agentLanguage?: string | null;
   /** Present, a Studio card can say this agent's opening. */
   audition?: AuditionControl;
+  /** Only the voices for the agent's language, with no filter bar. */
+  ownLanguageOnly?: boolean;
   /** The agent's own voice when the list does not offer it (`useHeldVoice`), shown selected. */
   held?: EngineCatalogueVoice | null;
   /** The agent has a voice that neither the list nor the server names any more. */
@@ -213,7 +216,7 @@ export function EngineVoiceList({
         name="engine-voice"
         value={control ? entry.voice_id : null}
         label={entry.label}
-        suffix={entry.is_custom ? "made for this platform" : undefined}
+        suffix={staff && entry.is_custom ? "made for this platform" : undefined}
         facts={shelfFacts(entry) || undefined}
         detail={entry.language_note}
         reason={ownOffPicker || entry.offerable ? null : entry.reason}
@@ -277,7 +280,7 @@ export function EngineVoiceList({
           No voice yet. {lockReason ? "It needs" : "Pick one: it needs"} one before it can take or make calls.
         </p>
       ) : null}
-      <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />
+      {ownLanguageOnly ? null : <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />}
       {listed.length === 0 ? (
         <p className="text-body text-ink-muted">No voice is offered yet.</p>
       ) : (
@@ -487,7 +490,7 @@ function VoiceCard({
  * list draws the save bar's faces and the refusal itself (`SaveControl`). The bar closes on
  * success, so the success is a toast.
  */
-function saveControl(
+export function saveControl(
   save: ReturnType<typeof useUpdateAgent>,
   status: FeedbackStatus,
   disabledReason: string | null,
@@ -512,7 +515,7 @@ function saveControl(
 }
 
 /** The toast names the voice: the list it was picked from may be off the screen by then. */
-const savedWords =
+export const savedWords =
   (catalogue: UseQueryResult<EngineCatalogue>) =>
   (agent: Agent): string => {
     const voice = catalogue.data?.voices.find((entry) => entry.voice_id === agent.engine_voice_id);
@@ -556,9 +559,12 @@ export function ClientEngineVoices({
   session,
   agentId,
   onSaved,
+  ownLanguageOnly = false,
 }: {
   session: Session;
   agentId: string;
+  /** The first agent: the voices that speak its language, with no filters over a short list. */
+  ownLanguageOnly?: boolean;
   /** Runs after a voice is saved: the new-agent flow moves on to its next step. */
   onSaved?: () => void;
 }) {
@@ -589,6 +595,7 @@ export function ClientEngineVoices({
       agentLanguage={agent.data?.language_primary ?? null}
       // Hearing an opening spends one of the day's samples, which only the owner may do.
       audition={lockReason === null ? { session, agentId } : undefined}
+      ownLanguageOnly={ownLanguageOnly}
       price={price}
       surcharge={surcharge !== null && compareRates(surcharge, "0") === "dearer" ? surcharge : null}
     />
@@ -687,7 +694,7 @@ function ShelfFilterBar({
  * in parts, played one after another. Only the owner may spend the day's samples; anyone else
  * is refused by the server, in its words, under the button.
  */
-function VoiceAudition({ control, voice }: { control: AuditionControl; voice: EngineCatalogueVoice }) {
+export function VoiceAudition({ control, voice }: { control: AuditionControl; voice: EngineCatalogueVoice }) {
   const audition = useAuditionVoice(control.session, control.agentId);
   // Its refusal (the day's samples used, say) is said under the button, not in a toast.
   useActionFeedback(audition, { errorDisplay: "inline" });
@@ -778,7 +785,7 @@ function VoiceAudition({ control, voice }: { control: AuditionControl; voice: En
         ) : (
           <Play aria-hidden className="h-4 w-4" />
         )}
-        <span aria-hidden>{playing ? "Pause" : "Your opening"}</span>
+        <span aria-hidden>{playing ? "Pause" : "Listen"}</span>
       </ActionButton>
       {failure && (
         <p role="status" className="basis-full text-meta text-warn">

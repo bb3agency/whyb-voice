@@ -172,10 +172,12 @@ async def test_a_short_brief_asks_the_profiles_own_gaps_without_a_model() -> Non
     questions_out = brief.json()["questions"]
     assert questions_out["status"] == "ready"
     items = questions_out["items"]
-    # The profile's gaps, then the one every owner is asked (D-945).
+    # What callers of a property office ask, one gap of the profile, then the one every owner
+    # is asked (D-945).
     # No menu of guessed offerings per business type (G2-5): what the business sells is
     # offered as choices only by the model, which read the owner's own words.
-    assert [item["maps_to"] for item in items] == ["location", "offer", "hours", None]
+    assert [item["maps_to"] for item in items] == ["facts", "facts", "location", None]
+    assert items[0]["prompt"] == "Which projects do you have, and where?"
     assert items[-1]["id"] == ONE_THING.id
     assert [item["id"] for item in items] == ["q1", "q2", "q3", ONE_THING.id]
     assert (await _run(tenant_id)).question_runs == 0
@@ -366,7 +368,112 @@ async def test_with_no_model_the_questions_are_the_profiles_gaps(
         },
     )
     stored = (await _run(tenant_id)).questions
-    assert [q["maps_to"] for q in stored] == ["location", "offer", "hours", None]
+    assert [(q["maps_to"], q["slot"]) for q in stored] == [
+        ("facts", "projects"),
+        ("facts", "approvals"),
+        ("location", None),
+        (None, None),
+    ]
+
+
+async def test_the_question_writer_is_told_the_job_picked_with_the_brief(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Founder, 24 Dec 2026: with "Answer my calls" picked the owner was asked when buyers may
+    be rung, because the job reached the server only once there was an agent."""
+    tenant_id = await _tenant()
+    headers = await _owner(tenant_id)
+    told: dict[str, str] = {}
+
+    async def ask(request: str, instruction: str, **kwargs: Any) -> SimpleNamespace:
+        told.update(request=request, instruction=instruction)
+        rows = [
+            {
+                "prompt": "At what times may we call buyers?",
+                "hint": "",
+                "kind": "single_choice",
+                "options": ["9am to 12pm", "3pm to 6pm"],
+                "maps_to": None,
+                "slot": None,
+            },
+            {
+                "prompt": "Which flats do you have now, and where?",
+                "hint": "The project names and areas are enough.",
+                "kind": "text",
+                "options": [],
+                "maps_to": "facts",
+                "slot": "projects",
+            },
+            {
+                "prompt": "What is your refund rule?",
+                "hint": "",
+                "kind": "text",
+                "options": [],
+                "maps_to": "facts",
+                "slot": "returns",
+            },
+        ]
+        return _answer(kwargs["parse"]({"questions": rows}))
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    monkeypatch.setattr(worker, "_meter", _no_meter)
+    async with _client() as http:
+        saved = await http.put(
+            "/v1/first-run/brief",
+            headers=headers,
+            json={"brief": LONG_BRIEF, "job": "answer_calls"},
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["jobs"] == ["answer_calls"]
+        run = await _run(tenant_id)
+        payload = {"tenant_id": str(tenant_id), "run_id": str(run.id)}
+        await worker.write_first_run_questions(
+            {}, payload | {"brief_hash": run.questions_brief_hash}
+        )
+        assert "answers the business's phone" in told["request"]
+        assert "slot projects: Which projects do you have, and where?" in told["request"]
+        assert "only answers calls" in told["instruction"]
+        # Neither the calling time nor another trade's fact is asked.
+        stored = (await _run(tenant_id)).questions
+        assert [q["slot"] for q in stored if q["id"] != ONE_THING.id] == ["projects"]
+
+        # Another job is other questions; the same brief and job again is not.
+        again = await http.put(
+            "/v1/first-run/brief",
+            headers=headers,
+            json={"brief": LONG_BRIEF, "job": "answer_calls"},
+        )
+        assert again.json()["questions"]["status"] == "ready"
+        other = await http.put(
+            "/v1/first-run/brief", headers=headers, json={"brief": LONG_BRIEF, "job": "call_leads"}
+        )
+    assert other.json()["questions"]["status"] == "writing"
+    assert "when it may call them" in " ".join(worker.questions_instruction(["call_leads"]).split())
+
+
+async def test_an_answer_to_what_callers_ask_leaves_the_owners_checklist() -> None:
+    from apps.api.teach.questions import list_questions
+
+    tenant_id = await _tenant()
+    headers = await _owner(tenant_id)
+    async with _client() as http:
+        await http.put("/v1/first-run/brief", headers=headers, json={"brief": "Flats"})
+        for said in ("Lake View in Kondapur.", "Lake View and Hill View, Kondapur."):
+            sent = await http.post(
+                "/v1/first-run/answers",
+                headers=headers,
+                json={"answers": [{"id": "q1", "text": said}]},
+            )
+            assert sent.status_code == 200, sent.text
+    async with tenant_session(tenant_id) as session:
+        profile = await load_profile(session, tenant_id=tenant_id)
+        left = await list_questions(session, tenant_id=tenant_id, agent_id=None)
+    assert [(f.slot, f.label, f.value) for f in profile.facts] == [
+        ("projects", "Projects and places", "Lake View and Hill View, Kondapur.")
+    ]
+    asked = {item.question for item in left.items}
+    assert "Which projects do you have, and where?" not in asked
+    assert "Which approvals do the projects have?" in asked
 
 
 async def test_a_run_from_before_d863_reads_its_keys_as_the_fixed_questions() -> None:

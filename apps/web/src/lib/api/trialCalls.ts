@@ -21,6 +21,12 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 
+/**
+ * The test line itself is not set up (`trial_calls.NOT_READY_RULE`). Nothing the owner retries
+ * changes that, so a screen refused with it offers typing to the agent instead of a call.
+ */
+export const NO_TEST_LINE_RULE = "trial_calling_not_ready";
+
 export type TrialPanel = Schemas["TrialPanelOut"];
 export type TrialCallResult = Schemas["TrialCallOut"];
 

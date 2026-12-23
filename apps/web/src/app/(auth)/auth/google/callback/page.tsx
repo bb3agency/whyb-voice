@@ -8,20 +8,19 @@
  * It takes the `code` and `state` out of the address bar at once, hands them to the API
  * (which checks them against the cookie this browser got when sign-in started and starts
  * a session), then goes where the person belongs: the workspace an invitation just joined,
- * the page they were sent from, or `/c`, which forwards a person with no workspace to set
- * one up.
+ * the page they were sent from, `/c`, or setting a business up for a person who has none.
  */
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { ConsoleOpening } from "@/app/c/ConsoleOpening";
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON, AuthProblemNotice, INLINE_LINK } from "@/components/authn/fields";
+import { SetupFrame, SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
+import { WayIn } from "@/components/authn/wayIn";
 import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
 import { inviteLink } from "@/lib/api/members";
-import { withCarriedPartnerCode } from "@/lib/api/partners";
 import {
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
@@ -29,7 +28,9 @@ import {
   takeGoogleInvitation,
 } from "@/lib/authn/clientAuthn";
 import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
+import { rememberPlace } from "@/lib/authn/lastPlace";
 import { safeNextPath } from "@/lib/authn/nextPath";
+import { businessSetupUrl } from "@/lib/authn/wayOnward";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 type View =
@@ -61,27 +62,27 @@ export default function GoogleCallbackPage() {
     completeGoogleSignIn({ code, state, invitationToken })
       .then((done) => {
         const asked = safeNextPath(done.next, CLIENT_CONSOLE_PATH);
+        // A person with no business goes to set one up, not through a dashboard they lack. The
+        // partner's code goes too: it cannot be added to an account later.
         const destination = done.joined_slug
           ? clientConsoleUrl(`/c/${done.joined_slug}`)
-          : clientConsoleUrl(asked ?? CLIENT_CONSOLE_PATH);
+          : done.has_business
+            ? clientConsoleUrl(asked ?? CLIENT_CONSOLE_PATH)
+            : businessSetupUrl(asked);
         if (done.invitation_mismatch) {
           setView({ kind: "mismatch", destination });
           return;
         }
-        // A new account has no business yet, so it goes to name one, not through a console it lacks.
-        // The partner's code goes too: it cannot be added to an account later.
-        window.location.replace(
-          done.account_created && !done.joined_slug ? withCarriedPartnerCode("/signup", asked) : destination,
-        );
+        rememberPlace(done.has_business ? "dashboard" : "setup");
+        window.location.replace(destination);
       })
       .catch((error: unknown) => setView({ kind: "failed", error }));
   }, []);
 
-  // The same screen as every other way into the console, so signing in is one wait.
   if (view.kind === "working") {
     return (
       <Providers>
-        <ConsoleOpening />
+        <WayIn first={<StillGround />} unsure={<Finishing />} />
       </Providers>
     );
   }
@@ -128,6 +129,36 @@ export default function GoogleCallbackPage() {
         </AuthCard>
       </AuthPageFrame>
     </Providers>
+  );
+}
+
+/**
+ * The server's paint: the ground every page here stands on and nothing on it, since which page
+ * comes next is not known until the browser reads where it last was.
+ */
+function StillGround() {
+  return (
+    <div role="status" className="min-h-0 flex-1 bg-app">
+      <span className="sr-only">Signing you in…</span>
+    </div>
+  );
+}
+
+/** For a browser that has been in neither place: the page both a new person and an old one can come from. */
+function Finishing() {
+  return (
+    <SetupFrame>
+      <SetupPanel>
+        <SetupHeading
+          title="Signing you in"
+          lead={
+            <span role="status" className="text-shimmer">
+              Opening your account…
+            </span>
+          }
+        />
+      </SetupPanel>
+    </SetupFrame>
   );
 }
 

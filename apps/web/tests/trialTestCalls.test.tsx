@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { STUDIO_MINUTES_USED, TrialCallCard } from "@/app/c/[slug]/TrialCallPanel";
@@ -250,6 +250,26 @@ describe("the test-call panel", () => {
     const button = screen.getByRole("button", { name: "Call me" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);
+  });
+
+  it("shows no call form while there is no line to ring from, and leads to the agent's script", async () => {
+    const row = agentRow({ direction: "inbound" });
+    await renderClientPage(
+      <TrialCallCard
+        trial={panel({ can_call: false, blocked_reason: "No line yet.", blocked_rule: "trial_calling_not_ready" })}
+        {...HREFS}
+      />,
+      {
+        "/v1/agents": [row],
+        [`/v1/agents/${row.id}/jobs`]: { jobs: [{ kind: "inbound_line", id: "line-1", name: "Calls to your number", status: "draft" }] },
+      },
+    );
+    expect(await screen.findByText("No line yet.")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Type to your agent" }).getAttribute("href")).toMatch(/\/inbound\/line-1$/),
+    );
+    expect(screen.queryByLabelText("Number to call")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Make a test call" })).toBeNull();
   });
 
   it("offers no Add credit to staff, whose credit page is closed", async () => {

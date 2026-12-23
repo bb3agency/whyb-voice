@@ -635,6 +635,7 @@ async def test_an_invitee_accepts_with_google_while_self_serve_signup_is_closed(
     assert done.status_code == 200, done.text
     assert done.json()["joined_slug"] == slug
     assert done.json()["account_created"] is True
+    assert done.json()["has_business"] is True
     async with tenant_session(tenant_id) as session:
         role = (
             await session.execute(

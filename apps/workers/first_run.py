@@ -129,44 +129,68 @@ _JOB_CONTEXT: Final[dict[str, str]] = {
     ),
 }
 
-QUESTIONS_INSTRUCTION: Final = (
-    f"The owner of {BUSINESS_FRAME} has described the phone agent they want. Write "
-    f"{MIN_WRITTEN} to {MAX_WRITTEN} short follow-up questions, each read from THIS "
-    "description and the agent's job, asking what the agent will need on its calls that "
-    "the description and the facts already given do NOT say, most useful first. When the "
-    "job is not said, read it from the description. An agent that calls people (a list, "
-    "people who signed up or enquired) needs to know what those people pay, if anything, "
-    "when it may call them, and what it must never say or promise; an agent that answers "
-    "calls needs what its callers ask about. Ask about an address, a place or the areas "
-    "served only when people come to the business or it goes to them: a business people "
-    "use from anywhere (an app, a website, a phone or online service) has none. Where the "
-    "business is and the areas it serves are two different questions, never one: where it "
-    "is, kind address, maps_to location, only when people come to it; the areas it serves, "
-    "kind text, maps_to facts, only when it goes to people or delivers. When the agent may "
-    "call and when the business is open are different too. Never ask "
-    "what the description already says. "
-    "For when the agent may call: kind single_choice, maps_to null, options time ranges "
-    'within 9am to 9pm such as "9am to 6pm". For what it must never say or promise: kind '
-    'choices, maps_to null, each option a short rule starting with "Never" that fits what '
-    "this business does. "
-    "Plain English only: no links, no markdown, no emoji, no other script. Each "
-    f"question: prompt (at most {PROMPT_MAX} characters), hint (one helpful sentence, at "
-    f"most {HINT_MAX} characters), kind, options and maps_to. kind is one of: choices (tick "
-    "all that apply), single_choice (pick one), text, address, services (a list of what "
-    "they offer with prices), hours (when the business is open or answers, never when the "
-    "agent calls). choices and single_choice need "
-    f"{MIN_OPTIONS} to {MAX_OPTIONS} options of at most {OPTION_MAX} characters; every other "
-    "kind has options []. maps_to names the business profile section the answer belongs "
-    "in, or null: trade (choices or single_choice about what kinds of thing they offer), "
-    "location (address), offer (services), hours (hours), booking (text about how a "
-    "booking is made), facts (text: one more fact callers must know that no other section "
-    "holds, such as what the people called pay, who qualifies or the documents to bring; "
-    "facts may be "
-    "used for more than one question). address, services and hours must use their section. "
-    "Never use a section listed as already known. Return ONLY JSON: "
-    '{"questions": [{"prompt": "...", "hint": "...", "kind": "...", "options": [...], '
-    '"maps_to": ... }]}.'
+#: The jobs whose agent rings people, so when it may call is worth asking.
+_CALLING_JOBS: Final = frozenset({"call_new_leads", "call_leads"})
+
+#: Said only of an agent that calls people, or whose job is not known: told to every writer,
+#: it had an agent that answers calls ask when it may ring buyers (founder, 24 Dec 2026).
+_CALLING_RULES: Final = (
+    "An agent that calls people needs to know what those people pay, if anything, when it may "
+    "call them, and what it must never say or promise. For when it may call: kind "
+    "single_choice, maps_to null, options time ranges within 9am to 9pm such as "
+    '"9am to 6pm". '
 )
+_ANSWERING_RULES: Final = (
+    "This agent only answers calls: ask what its callers will ask it, and never when or whom "
+    "it may call. "
+)
+
+
+def questions_instruction(jobs: Sequence[str]) -> str:
+    """The question writer's instruction for an agent doing `jobs` ([] when none is picked)."""
+    calls = not jobs or bool(_CALLING_JOBS.intersection(jobs))
+    return (
+        f"The owner of {BUSINESS_FRAME} has described the phone agent they want. Write "
+        f"{MIN_WRITTEN} to {MAX_WRITTEN} short follow-up questions for the owner. Each asks one "
+        "thing the agent will need on its calls that the description and the facts already "
+        "given do NOT say, most useful first. The owner is busy and may not know phone "
+        "agents: ask as a helpful person would across a counter, in short everyday words "
+        "about their own business, using its own words for what it sells and who calls. Ask "
+        "what is true of the business, never what the agent should say or do, and never use "
+        "office words such as specify, preferred, requirements, details or potential. "
+        "You may be given questions callers of this kind of business usually ask, each with "
+        "its slot. While any of them is open, at least the first question, and the second when "
+        "it fits, is one of them: put it in words that fit this business, with slot set to its "
+        "name exactly, kind text and maps_to facts. Every other question has slot null. "
+        + (_CALLING_RULES if calls else "")
+        + (_ANSWERING_RULES if jobs and not calls else "")
+        + "For what the agent must never say or promise: kind choices, maps_to null, each "
+        'option a short rule starting with "Never" that fits what this business does. '
+        "Ask about an address, a place or the areas served only when people come to the "
+        "business or it goes to them: a business people use from anywhere (an app, a website, "
+        "a phone or online service) has none. Where the business is and the areas it serves "
+        "are two different questions, never one: where it is, kind address, maps_to location, "
+        "only when people come to it; the areas it serves, kind text, maps_to facts, only when "
+        "it goes to people or delivers. When the agent may call and when the business is open "
+        "are different too. Never ask what the description already says. "
+        "Plain English only: no links, no markdown, no emoji, no other script. Each question: "
+        f"prompt (at most {PROMPT_MAX} characters), hint (one short sentence that helps them "
+        f"answer, such as what to include, at most {HINT_MAX} characters, never the question "
+        "again in other words and never a made-up answer), kind, options, maps_to and slot. "
+        "kind is one of: choices (tick all that apply), single_choice (pick one), text, "
+        "address, services (a list of what they offer with prices), hours (when the business "
+        "is open or answers, never when the agent calls). choices and single_choice need "
+        f"{MIN_OPTIONS} to {MAX_OPTIONS} options of at most {OPTION_MAX} characters; every "
+        "other kind has options []. maps_to names the business profile section the answer "
+        "belongs in, or null: trade (choices or single_choice about what kinds of thing they "
+        "offer), location (address), offer (services), hours (hours), booking (text about how "
+        "a booking is made), facts (text: one more fact callers must know that no other "
+        "section holds, such as what the people called pay, who qualifies or the documents to "
+        "bring; facts may be used for more than one question). address, services and hours "
+        "must use their section. Never use a section listed as already known. Return ONLY "
+        'JSON: {"questions": [{"prompt": "...", "hint": "...", "kind": "...", "options": '
+        '[...], "maps_to": ..., "slot": ... }]}.'
+    )
 
 
 # --------------------------------------------------------------------------- hear
@@ -370,7 +394,11 @@ async def _owner_documents(tenant_id: UUID, run_id: UUID) -> tuple[str, dict[str
 
 
 def _questions_parser(
-    profile: Profile, words: QuestionWords | None = None, given: Given | None = None
+    profile: Profile,
+    words: QuestionWords | None = None,
+    given: Given | None = None,
+    *,
+    answers_only: bool = False,
 ) -> Any:
     """The model's questions through the gate; None (no answer) when none survive, so the
     next leg of the ladder gets its chance and the fixed questions come last."""
@@ -379,7 +407,7 @@ def _questions_parser(
         written = raw.get("questions")
         if not isinstance(written, list):
             return None
-        return written_questions(written, profile, words, given) or None
+        return written_questions(written, profile, words, given, answers_only=answers_only) or None
 
     return parse
 
@@ -407,8 +435,9 @@ QUESTIONS_FORMAT: Final[dict[str, object]] = {
                                 "type": ["string", "null"],
                                 "enum": [*PROFILE_TOPICS, None],
                             },
+                            "slot": {"type": ["string", "null"]},
                         },
-                        "required": ["prompt", "hint", "kind", "options", "maps_to"],
+                        "required": ["prompt", "hint", "kind", "options", "maps_to", "slot"],
                         "additionalProperties": False,
                     },
                 }
@@ -448,7 +477,9 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
     disclosure: str | None = None
     # A section this business does not have reads to the model as known, so it is not asked.
     known = ", ".join(sorted(closed_topics(profile, words))) or "none"
-    jobs = "; ".join(_JOB_CONTEXT[job] for job in row.jobs or [] if job in _JOB_CONTEXT)
+    picked = [job for job in row.jobs or [] if job in _JOB_CONTEXT]
+    jobs = "; ".join(_JOB_CONTEXT[job] for job in picked)
+    asked = "\n".join(f"- slot {slot.key}: {slot.question}" for slot in words.open_slots)
     documents, _ = await owner_documents(tenant_id, run_id)
     given = given_in(row.brief or "")
     try:
@@ -457,9 +488,15 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             + (f"{documents}\n\n" if documents else "")
             + f"What the agent does: {jobs or 'not said'}"
             f"\nBusiness profile sections already known: {known}"
+            + (f"\nCallers of this kind of business usually ask:\n{asked}" if asked else "")
             + (f"\nAlready given, so never asked: {given.said()}" if given.said() else ""),
-            QUESTIONS_INSTRUCTION,
-            parse=_questions_parser(profile, words, given),
+            questions_instruction(picked),
+            parse=_questions_parser(
+                profile,
+                words,
+                given,
+                answers_only=bool(picked) and not _CALLING_JOBS.intersection(picked),
+            ),
             azure_format=QUESTIONS_FORMAT,
             tenant_leg=tenant_leg,
             quota_exhausted=braked,

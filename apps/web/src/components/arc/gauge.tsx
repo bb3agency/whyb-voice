@@ -39,8 +39,8 @@ export type ReadinessFix = {
 /** Default bands for readiness; a screen may pass its own. */
 export const READINESS_BANDS: GaugeBand[] = [
   { from: 0, label: "Needs work", tone: "danger" },
-  { from: 50, label: "Nearly ready", tone: "warn" },
-  { from: 80, label: "Ready", tone: "good" },
+  { from: 50, label: "Nearly there", tone: "warn" },
+  { from: 80, label: "Well set up", tone: "good" },
 ];
 
 const TONE_STROKE = { danger: "var(--danger)", warn: "var(--chart-warn)", good: "var(--brand)" } as const;

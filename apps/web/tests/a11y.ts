@@ -414,6 +414,7 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
       "(auth)/auth/accept-invitation/layout.tsx",
       "(auth)/auth/account/layout.tsx",
       "(auth)/auth/google/callback/layout.tsx",
+      "signup/business/layout.tsx",
       "(auth)/auth/admin/layout.tsx",
       "(auth)/auth/admin/sign-in/layout.tsx",
       "(auth)/auth/admin/forgot-password/layout.tsx",

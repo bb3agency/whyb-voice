@@ -58,7 +58,7 @@ describe("the console junction for a person with no business yet", () => {
       await renderClientPage(<ClientConsoleJunction />, {
         "/v1/me": problem(403, { type: "https://whybvoice.com/problems/forbidden", title: "No business" }),
       });
-      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/signup?partner=TILES24"));
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/signup/business?partner=TILES24"));
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: real });
     }

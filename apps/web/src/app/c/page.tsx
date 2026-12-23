@@ -35,16 +35,18 @@ import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
 import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
+import { WayIn } from "@/components/authn/wayIn";
 import { LookMarker } from "@/components/lookMarker";
 import { Avatar, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import { ApiProblem, apiRequest } from "@/lib/api/client";
 import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
-import { withPartnerCode } from "@/lib/api/partners";
 import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
 import { ROLE_COPY } from "@/lib/api/members";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { rememberPlace } from "@/lib/authn/lastPlace";
+import { businessSetupUrl } from "@/lib/authn/wayOnward";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { MY_ACCOUNTS_KEY, listMyAccounts } from "@/lib/authn/myAccounts";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
@@ -60,13 +62,18 @@ export default function ClientConsoleJunction() {
         {/* Its own document while it says anything (`landmark`), so the gate's rare answers are
             readable; the ordinary wait is the console itself, opening. */}
         <div className="flex min-h-dvh flex-col bg-app">
-          <ClientSessionGate landmark pending={<ConsoleOpening />}>
+          <ClientSessionGate landmark pending={<Opening />}>
             <Resolve />
           </ClientSessionGate>
         </div>
       </ClientSessionProvider>
     </Providers>
   );
+}
+
+/** The dashboard, opening; or the set-up form, in a browser that was last setting a business up. */
+function Opening() {
+  return <WayIn first={<ConsoleOpening />} unsure={<ConsoleOpening />} />;
 }
 
 /** The frame round the two answers this page stops at: which account, and why it could not open. */
@@ -141,6 +148,7 @@ function Resolve() {
   const onward = useOnward();
   // `replace`, never `push`: see the module docstring — this junction must not sit in the history.
   useEffect(() => {
+    if (slug) rememberPlace("dashboard");
     if (slug && decided) onward(due ? `/c/${slug}/agents/first` : goLiveDue ? `/c/${slug}/go-live` : `/c/${slug}`);
   }, [slug, decided, due, goLiveDue, onward]);
 
@@ -149,7 +157,9 @@ function Resolve() {
   const noWorkspace =
     me.error instanceof ApiProblem && me.error.status === 403 && me.error.code === "forbidden";
   useEffect(() => {
-    if (noWorkspace) window.location.replace(withPartnerCode("/signup"));
+    if (!noWorkspace) return;
+    rememberPlace("setup");
+    window.location.replace(businessSetupUrl(window.location.search));
   }, [noWorkspace]);
 
   const several = me.error instanceof ApiProblem && me.error.code === "org_required";
@@ -170,7 +180,7 @@ function Resolve() {
   }
 
   // The read, and the moment after it while the console's own page arrives.
-  return <ConsoleOpening />;
+  return <Opening />;
 }
 
 /** More than one business: the person picks. Oldest membership first, as `/v1/me` would. */

@@ -22,7 +22,7 @@ from apps.api.authn.cookies import cookie_name
 from apps.api.authn.sessions import issue_session, revoke_session
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
-from apps.api.db.session import credential_session
+from apps.api.db.session import credential_session, tenant_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -30,6 +30,7 @@ from sqlalchemy import text
 PATH = "/v1/auth/client/session/status"
 #: Plain HTTP, so the request carries the stripped cookie name (`cookies.read_token`).
 API_ORIGIN = "http://api"
+SIGNED_OUT = {"signed_in": False, "has_business": False}
 
 
 @pytest_asyncio.fixture
@@ -74,18 +75,40 @@ def subject_exists(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.asyncio
 async def test_a_visitor_with_no_cookie_is_signed_out_not_refused() -> None:
-    assert await _status() == (200, {"signed_in": False})
+    assert await _status() == (200, SIGNED_OUT)
 
 
 @pytest.mark.asyncio
 async def test_an_unknown_token_is_signed_out_not_refused() -> None:
-    assert await _status(uuid.uuid4().hex) == (200, {"signed_in": False})
+    assert await _status(uuid.uuid4().hex) == (200, SIGNED_OUT)
 
 
 @pytest.mark.asyncio
 async def test_a_live_session_is_signed_in(subjects: list[uuid.UUID], subject_exists: None) -> None:
     _, token = await _issue(subjects)
-    assert await _status(token) == (200, {"signed_in": True})
+    assert await _status(token) == (200, {"signed_in": True, "has_business": False})
+
+
+@pytest.mark.asyncio
+async def test_a_person_with_a_business_is_told_apart_from_one_still_to_set_theirs_up(
+    subjects: list[uuid.UUID], subject_exists: None
+) -> None:
+    from tests.api_security_test import _make_tenant
+
+    tenant_id, _slug, bearer = await _make_tenant("owner")
+    owner = uuid.UUID(bearer.rsplit(":", 1)[-1])
+    subjects.append(owner)
+    async with credential_session() as session:
+        issued = await issue_session(
+            session, realm="client", subject_id=owner, mfa_verified_at=datetime.now(UTC)
+        )
+    assert await _status(issued.token) == (200, {"signed_in": True, "has_business": True})
+    # A closed business opens nothing, so its owner is sent to set one up.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned' WHERE id = :t"), {"t": tenant_id}
+        )
+    assert await _status(issued.token) == (200, {"signed_in": True, "has_business": False})
 
 
 @pytest.mark.asyncio
@@ -95,7 +118,7 @@ async def test_a_revoked_session_is_signed_out(
     session_id, token = await _issue(subjects)
     async with credential_session() as session:
         await revoke_session(session, session_id=session_id, reason="signed_out")
-    assert await _status(token) == (200, {"signed_in": False})
+    assert await _status(token) == (200, SIGNED_OUT)
 
 
 @pytest.mark.asyncio
@@ -104,7 +127,7 @@ async def test_a_session_whose_account_went_away_is_signed_out(
 ) -> None:
     """No `subject_exists`: the session row is live and nobody is behind it."""
     _, token = await _issue(subjects)
-    assert await _status(token) == (200, {"signed_in": False})
+    assert await _status(token) == (200, SIGNED_OUT)
 
 
 @pytest.mark.asyncio
@@ -113,7 +136,7 @@ async def test_sign_in_switched_off_reads_as_signed_out(
 ) -> None:
     _, token = await _issue(subjects)
     monkeypatch.setattr(get_settings(), "first_party_auth_enabled", False)
-    assert await _status(token) == (200, {"signed_in": False})
+    assert await _status(token) == (200, SIGNED_OUT)
 
 
 @pytest.mark.asyncio

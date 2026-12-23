@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -111,6 +112,19 @@ async def test_unsetting_the_voice_is_always_allowed(monkeypatch: pytest.MonkeyP
 
 
 # ------------------------------------------------------------------ choose_voice
+
+
+def test_a_studio_voice_the_operator_tagged_a_womans_is_chosen_for_a_womans_name() -> None:
+    """An own-key voice has no provider's word, only the tag; the shelf showed "Woman" while the
+    pick passed the voice over and said no Studio woman's voice spoke Telugu (24 Dec 2026)."""
+    akshita = _voice("byok:a", accent="te-IN", label="Akshita", source="byok", gender=None)
+    bindu = _voice("engine:b", accent="te-IN", label="Bindu")
+    untagged = choose_voice([akshita], [bindu], None)
+    assert untagged is not None and untagged.row is bindu
+    tagged = choose_voice([replace(akshita, gender_tag="female")], [bindu], None)
+    assert tagged is not None and (tagged.rung, tagged.fallback) == ("studio", None)
+    man = choose_voice([replace(akshita, gender="Female", gender_tag="male")], [bindu], None)
+    assert man is not None and man.row is bindu
 
 
 def test_the_admins_voice_wins_where_this_account_may_use_it() -> None:

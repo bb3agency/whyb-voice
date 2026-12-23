@@ -54,6 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import extend as _extend
+from whyb_shared.verticals import FactSlot
 
 from apps.api.agents.test_conversations import PRICE_PATTERN, missing_facts
 from apps.api.copilot.consent import account_content_may_reach_models
@@ -341,6 +342,32 @@ async def _likely_questions(session: AsyncSession) -> list[Question]:
 SLOT_KEY_PREFIX: Final = "fact."
 
 
+async def open_slots(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    answered: Profile,
+    withheld: frozenset[str],
+    caps: Capabilities,
+) -> list[FactSlot]:
+    """The facts the business type asks for that the profile does not hold, in the type's own
+    order. A topic this business cannot have is skipped, and so is a slot every capability it
+    needs is judged False for (`FactSlot.needs`). The first run asks them too
+    (`first_run/questions`), so what an owner answers there is not asked again here."""
+    held = {
+        fact.slot
+        for fact in answered.facts
+        if fact.slot is not None and not holding_answer(fact.value)
+    }
+    return [
+        slot
+        for slot in await fact_slots(session, tenant_id=tenant_id)
+        if slot.key not in held
+        and not (slot.topic is not None and slot.topic in withheld)
+        and not (slot.needs and all(getattr(caps, need).applies is False for need in slot.needs))
+    ]
+
+
 async def _slot_questions(
     session: AsyncSession,
     *,
@@ -349,28 +376,17 @@ async def _slot_questions(
     withheld: frozenset[str],
     caps: Capabilities,
 ) -> list[Question]:
-    """One setup question per fact the business type asks for that the profile does not
-    hold. A slot that answers a caller topic is asked under that topic's key, so a caller's
-    question and the slot are one question; a topic this business cannot have is skipped,
-    and so is a slot every capability it needs is judged False for (`FactSlot.needs`)."""
-    held = {
-        fact.slot
-        for fact in answered.facts
-        if fact.slot is not None and not holding_answer(fact.value)
-    }
-    out: list[Question] = []
-    for slot in await fact_slots(session, tenant_id=tenant_id):
-        if slot.key in held or (slot.topic is not None and slot.topic in withheld):
-            continue
-        if slot.needs and all(getattr(caps, need).applies is False for need in slot.needs):
-            continue
-        out.append(
-            replace(
-                _asked_as(slot.topic or f"{SLOT_KEY_PREFIX}{slot.key}", slot.label, "setup"),
-                question=slot.question,
-            )
+    """One setup question per open slot. A slot that answers a caller topic is asked under that
+    topic's key, so a caller's question and the slot are one question."""
+    return [
+        replace(
+            _asked_as(slot.topic or f"{SLOT_KEY_PREFIX}{slot.key}", slot.label, "setup"),
+            question=slot.question,
         )
-    return out
+        for slot in await open_slots(
+            session, tenant_id=tenant_id, answered=answered, withheld=withheld, caps=caps
+        )
+    ]
 
 
 def _asked(key: str, topic: str, why: Why) -> Question:

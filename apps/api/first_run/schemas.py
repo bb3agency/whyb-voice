@@ -162,6 +162,8 @@ class WorkIn(Strict):
 
 class BriefIn(Strict):
     brief: str = Field(max_length=MAX_BRIEF_CHARS)
+    #: What the agent does first, so the follow-up questions fit it.
+    job: Literal["answer_calls", "call_leads"] | None = None
 
 
 class HoursIn(Strict):

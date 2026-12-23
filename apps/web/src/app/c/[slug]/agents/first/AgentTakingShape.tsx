@@ -5,8 +5,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
 import { AgentMark } from "@/components/console/agentMark";
-import { Panel } from "@/components/console/panel";
-import { StatusPill } from "@/components/console/statusPill";
 import { TEXT_ACTION } from "@/components/console/section";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import type { Agent } from "@/lib/api/agents";
@@ -26,20 +24,21 @@ import {
   type Piece,
   type PieceId,
 } from "@/lib/firstAgent";
-import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
-import { WorkOpening } from "./OpeningLine";
+import { CallToCome } from "./CallToCome";
 
 /**
- * THE AGENT TAKING SHAPE (D-854, D-855): the card that fills in as each piece lands.
+ * THE AGENT TAKING SHAPE (D-854, D-855; the call card since 24 Dec 2026): its first call, drawn as
+ * the product draws one, with what the owner has given so far in it.
  *
- * Every value on it is read from the server (the first run, the agent row, the voice list),
- * so it shows what the agent IS, never what a screen said it would be. An empty piece shows
- * the business's own example, faint and marked as one, so a real-estate account sees site
- * visits and never somebody else's trade (D-827).
+ * Every value is read from the server (the first run, the agent row, the voice list, the
+ * script), so it shows what the agent IS, never what a screen said it would be. The one line that is
+ * not the owner's, what a caller may ask, comes from the account's own examples and says so. The
+ * voice line stands still until the agent has a voice, and moves only while its words are being
+ * written.
  *
  * Two shapes. Beside the steps on a wide screen it is the whole card. On a phone it is one
- * line (initial, name, job) that opens into the card, so the step stays the first thing
+ * line (mark, name, job) that opens into the card, so the step stays the first thing
  * under the thumb. Neither shape counts pieces: the step rail is the one counter on the
  * screen, and the card's progress is its rows ticking as they fill in.
  */
@@ -57,7 +56,7 @@ export function AgentTakingShape({
   work = null,
   picked = null,
   picking = false,
-  opening = true,
+  proposed = null,
 }: {
   agent: Agent | null;
   jobs: readonly FirstRunJob[];
@@ -79,46 +78,34 @@ export function AgentTakingShape({
   picked?: FirstWorkJob | null;
   /** The step on the screen is the one that asks for the job. */
   picking?: boolean;
-  /** Whether the card quotes what the work says first; the step may be saying it already. */
-  opening?: boolean;
+  /** The name in the box while the agent is being named. */
+  proposed?: string | null;
 }) {
   const fresh = useFreshlyDone(pieces, loaded);
-  const title = agent?.name ?? null;
-  // The open card lists the jobs in their own row, so its header names only the language;
-  // the closed phone line has no rows, so it says the job too, once there is one.
-  const subtitle = compact ? jobsTitle(jobs) : null;
+  const title = agent?.name ?? (proposed?.trim() || null);
+  const job = work ? (sortJobs(jobs)[0] ?? null) : picked;
 
-  const header = (
-    <div className="flex min-w-0 items-center gap-3">
-      <Monogram id={agent?.id ?? null} name={title} />
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-heading text-ink">{title ?? <span className="text-ink-faint">Your agent</span>}</p>
-        <p className="text-pretty break-words text-meta text-ink-muted">
-          {[subtitle, language ? languageLabel(language) : null].filter(Boolean).join(" · ") ||
-            "Its name appears here"}
-        </p>
-      </div>
-    </div>
+  const call = (
+    <CallToCome
+      agentId={agent?.id ?? null}
+      name={title}
+      language={language ?? agent?.language_primary ?? null}
+      places={job === "call_leads"}
+      voiced={Boolean(agent?.engine_voice_id)}
+      work={work}
+    />
   );
-
-  const body = (
+  const rows = (
     <>
-      <ol className="divide-y divide-line">
+      <ol className="space-y-4">
         <Row id="voice" title="Voice" pieces={pieces} fresh={fresh}>
           <VoiceLine agent={agent} note={voiceNote} noteFor={voiceNoteFor} />
         </Row>
         <Row id="work" title="Its first work" pieces={pieces} fresh={fresh}>
-          {work ? (
-            <div className="space-y-2">
-              <JobsLine jobs={jobs} />
-              {opening ? (
-                <WorkOpening work={work} lang={language ?? agent?.language_primary ?? null} label="Says first" />
-              ) : null}
-            </div>
-          ) : picking ? (
-            <p className="text-meta text-ink-faint">You pick this here.</p>
+          {picking && picked === null && !work ? (
+            <p className="text-meta text-ink-muted">You pick this here.</p>
           ) : (
-            <JobsLine jobs={picked ? [picked] : []} />
+            <JobsLine jobs={work ? jobs : picked ? [picked] : []} />
           )}
         </Row>
         <Row id="about" title="What it knows" pieces={pieces} fresh={fresh}>
@@ -133,31 +120,36 @@ export function AgentTakingShape({
     return (
       <details className="group rounded-card border border-line bg-surface">
         <summary className="flex cursor-pointer list-none items-center gap-3 px-(--panel-x) py-3 [&::-webkit-details-marker]:hidden">
-          <div className="min-w-0 flex-1">{header}</div>
+          <Monogram id={agent?.id ?? null} name={title} />
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-heading text-ink">{title ?? "Your agent"}</span>
+            <span className="block text-pretty break-words text-meta text-ink-muted">
+              {[jobsTitle(work ? jobs : picked ? [picked] : []), language ? languageLabel(language) : null]
+                .filter(Boolean)
+                .join(" · ") || "Its first call takes shape here."}
+            </span>
+          </span>
           <ChevronDown
             aria-hidden
             className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-(--duration-fast) group-open:rotate-180 motion-reduce:transition-none"
           />
           <span className="sr-only">Show your agent so far</span>
         </summary>
-        <div className="border-t border-line px-(--panel-x) py-(--panel-y)">{body}</div>
+        <div className="space-y-5 border-t border-line bg-brand-soft/50 px-(--panel-x) py-(--panel-y)">
+          {call}
+          {rows}
+        </div>
       </details>
     );
   }
 
   return (
-    <section aria-labelledby="first-agent-card">
-      <Panel>
-        <header className="mb-(--panel-y) flex items-center gap-3 border-b border-line pb-(--panel-y)">
-          <h2 id="first-agent-card" className="sr-only">
-            Your agent so far
-          </h2>
-          <div className="min-w-0 flex-1">{header}</div>
-          {agent && !agent.published ? <StatusPill>Draft</StatusPill> : null}
-          {agent?.published ? <StatusPill tone="ok">Ready to try</StatusPill> : null}
-        </header>
-        {body}
-      </Panel>
+    <section aria-labelledby="first-agent-card" className="space-y-5">
+      <h2 id="first-agent-card" className="text-heading text-ink">
+        {title ? `${title}\u2019s first call` : "Your agent\u2019s first call"}
+      </h2>
+      {call}
+      {rows}
     </section>
   );
 }
@@ -188,14 +180,14 @@ function Row({
 }) {
   const done = pieces.find((piece) => piece.id === id)?.done === true;
   return (
-    <li className="flex gap-3 py-4 first:pt-0 last:pb-0">
+    <li className="flex gap-3">
       <Tick done={done} pop={fresh.has(id)} />
       <div className="min-w-0 flex-1">
-        <h3 className="text-meta font-semibold text-ink-muted">
+        <h3 className="text-meta font-semibold text-ink">
           <span className="sr-only">{done ? "Done: " : "To do: "}</span>
           {title}
         </h3>
-        <div className="mt-1">{children}</div>
+        <div className="mt-0.5">{children}</div>
       </div>
     </li>
   );
@@ -206,21 +198,11 @@ function Tick({ done, pop }: { done: boolean; pop: boolean }) {
     <span
       aria-hidden
       className={`relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-        done ? `bg-brand-strong text-white ${pop ? "piece-done" : ""}` : "border-[1.5px] border-ink/25"
+        done ? `bg-brand-strong text-white ${pop ? "piece-done" : ""}` : "border-[1.5px] border-ink/30 bg-surface"
       }`}
     >
       {done ? <Check className="relative h-3 w-3" strokeWidth={3} /> : null}
     </span>
-  );
-}
-
-/** What an empty piece will look like, in this business's words, marked as an example. */
-function Example({ children }: { children: ReactNode }) {
-  return (
-    <p className="break-words text-meta text-ink-faint">
-      <span className="font-semibold">For example: </span>
-      {children}
-    </p>
   );
 }
 
@@ -242,7 +224,7 @@ export function VoiceLine({
   const { href } = useClientRealm();
   const catalogue = useEngineCatalogue(session);
   const voiceId = agent?.engine_voice_id ?? null;
-  if (agent === null) return <p className="text-meta text-ink-faint">Chosen with its name.</p>;
+  if (agent === null) return <p className="text-meta text-ink-muted">Chosen with its name.</p>;
   const change = (
     <Link href={href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`)} className={TEXT_ACTION}>
       {voiceId ? "Change" : "Choose one"}
@@ -282,7 +264,7 @@ function JobsLine({ jobs }: { jobs: readonly FirstRunJob[] }) {
   const cards = sortJobs(jobs)
     .map((job) => jobCard(job))
     .filter((card) => card !== null);
-  if (cards.length === 0) return <p className="text-meta text-ink-faint">Not picked yet.</p>;
+  if (cards.length === 0) return <p className="text-meta text-ink-muted">Not picked yet.</p>;
   return (
     <ul className="space-y-1">
       {cards.map((card) => (
@@ -305,7 +287,6 @@ const DOCUMENTS_SHOWN = 3;
 function KnowsLine({ brief, documents }: { brief: string | null; documents: readonly FirstRunDocument[] }) {
   const session = useClientSession();
   const { href } = useClientRealm();
-  const examples = useVerticalExamples();
   const knows = useKnows(session);
   const described = Boolean((brief ?? "").trim());
   // How much else Knowledge holds is said only once the read has answered: while it is in
@@ -323,7 +304,8 @@ function KnowsLine({ brief, documents }: { brief: string | null; documents: read
         </Link>
       );
   }
-  if (!described && documents.length === 0 && more === null) return <Example>{examples.scriptBrief}</Example>;
+  if (!described && documents.length === 0 && more === null)
+    return <p className="text-meta text-ink-muted">What you tell it here.</p>;
   return (
     <div className="space-y-1">
       <ul className="space-y-1 text-meta text-ink">

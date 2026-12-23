@@ -28,11 +28,11 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { SessionGate } from "@/components/authn/sessionGate";
 
 import {
-  clientSignedInDestination,
   CLIENT_SIGN_IN_PATH,
   clientAuthn,
 } from "./clientAuthn";
 import { RESTORE_DEADLINE_MS } from "./realm";
+import { signedInDestination } from "./wayOnward";
 import { useRealmSession, type RealmSessionState } from "./useRealmSession";
 
 /** After the restore deadline, never before it — see `adminSession.tsx` for the argument. */
@@ -136,7 +136,7 @@ export function ClientGuestOnly({
   opening,
 }: {
   children: ReactNode;
-  /** The console opening (`app/c/ConsoleOpening`), for a person who is in already. */
+  /** The page being opened, in its own shape, for a person who is in already; without one the form stays. */
   opening: ReactNode;
 }) {
   const { status, session } = useRealmSession(clientAuthn, "guest");
@@ -149,13 +149,13 @@ export function ClientGuestOnly({
     // `SignInForm.onSignedIn` navigates, and in the same commit the session goes non-null,
     // so this effect fires too: two `window.location` calls in one tick, later one wins.
     // While the two named different destinations, where a person landed after signing in
-    // was a race. Both now call `clientSignedInDestination` — and it goes through `clientConsoleUrl`, because
+    // was a race. Both now call `signedInDestination` — and it goes through `clientConsoleUrl`, because
     // this guard renders on the AUTH screens, which are served on the apex, and the apex
     // refuses `/c/`: a bare `/c` reaches the junction and the junction forwards to
     // `/c/<slug>`, which 404s. A race between a correct destination and a wrong one is
     // still a wrong destination half the time.
-    window.location.assign(clientSignedInDestination());
+    void signedInDestination().then((url) => window.location.assign(url));
   }, [alreadyIn]);
 
-  return <>{alreadyIn ? opening : children}</>;
+  return <>{alreadyIn && opening ? opening : children}</>;
 }

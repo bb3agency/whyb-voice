@@ -8,6 +8,7 @@ import { PipMark } from "@/components/illustration/pip";
 import { formatDuration } from "@/components/ui";
 
 import { FIRST } from "../../_ui/copy";
+import { VoiceBars } from "./VoiceBars";
 
 /**
  * THE LIVE PART OF A STEP (founder, 23 Oct 2026): where Pip reads or writes, and where the agent
@@ -29,14 +30,17 @@ export function Stage({ label, children }: { label: string; children: ReactNode 
 
 export type OrbState = "idle" | "working" | "ready" | "live" | "trouble";
 
+/** The size of each end of a call. */
+const CALL_END = "size-[4.5rem] sm:size-20";
+
 /**
  * A MARK INSIDE A RING that says what it is doing. Working: an arc goes round. Ready or live:
  * the ring is green. Trouble: amber. The mark is the agent's own, or Pip's where Pip works.
  */
-export function Orb({ state, children }: { state: OrbState; children: ReactNode }) {
+export function Orb({ state, big = false, children }: { state: OrbState; big?: boolean; children: ReactNode }) {
   const ring = state === "trouble" ? "var(--warn)" : "var(--brand)";
   return (
-    <span aria-hidden className="relative inline-grid size-14 shrink-0 place-items-center">
+    <span aria-hidden className={`relative inline-grid ${big ? CALL_END : "size-14"} shrink-0 place-items-center`}>
       <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full" fill="none">
         <circle cx="32" cy="32" r="30" stroke="var(--line)" strokeWidth="2" />
         {state === "working" ? (
@@ -101,12 +105,22 @@ const READ_PREVIEW_CHARS = 220;
  * `lang` is the agent's language when one is chosen; null leaves the text unmarked rather than
  * claiming a language nobody chose.
  */
-export function ReadingStage({ brief, lang }: { brief: string; lang: string | null }) {
+export function ReadingStage({
+  brief,
+  lang,
+  title = FIRST.readingBrief,
+  hint = FIRST.readingBriefHint,
+}: {
+  brief: string;
+  lang: string | null;
+  title?: string;
+  hint?: string;
+}) {
   const chars = Array.from(brief.trim());
   const shown =
     chars.length > READ_PREVIEW_CHARS ? `${chars.slice(0, READ_PREVIEW_CHARS).join("").trimEnd()}…` : chars.join("");
   return (
-    <WorkingStage title={FIRST.readingBrief} hint={FIRST.readingBriefHint}>
+    <WorkingStage title={title} hint={hint}>
       {shown ? (
         <p lang={lang ?? undefined} className="mt-4 break-words border-l-2 border-brand/40 pl-4 text-body text-ink-muted">
           <span className="text-shimmer">{shown}</span>
@@ -136,7 +150,7 @@ const PHASE_WORDS: Readonly<Record<CallPhase, string>> = {
 /**
  * The call as the call: the agent on the left, your phone on the right, and the line between
  * them doing what the line is doing. Dashes travel while it dials; the phone buzzes with rings
- * spreading while it rings; level bars move while you talk, with the clock; the line turns
+ * spreading while it rings; the voice line moves while you talk, with the clock; the line turns
  * green and the phone takes a tick when it ends. A call that did not connect, a limit and a
  * failure each have their own still frame, words and way on.
  */
@@ -167,73 +181,46 @@ export function CallStage({
   const orb: OrbState = phase === "preparing" ? "working" : trouble ? "trouble" : phase === "dialling" ? "idle" : "live";
   return (
     <Stage label={`Test call: ${PHASE_WORDS[phase]}`}>
-      {/* The names hang under the marks, so the line is centred on the marks themselves. */}
-      <div className="mx-auto flex max-w-md items-start gap-3">
-        <div className="flex flex-col items-center gap-1.5">
-          <Orb state={orb}>
-            <AgentMark id={agentId} name={name} size="lg" />
-          </Orb>
-          <span title={name} className="line-clamp-2 max-w-28 break-words text-center text-meta text-ink-muted">
-            {name}
+      <div className="py-4 lg:py-10">
+        {/* The names hang under the marks, so the line is centred on the marks themselves. */}
+        <div className="mx-auto flex max-w-sm items-start gap-3">
+          <div className="flex flex-col items-center gap-2">
+            <Orb state={orb} big>
+              <AgentMark id={agentId} name={name} size="xl" />
+            </Orb>
+            <span title={name} className="line-clamp-2 max-w-24 break-words text-center text-meta text-ink-muted">
+              {name}
+            </span>
+          </div>
+          <span className="flex h-[4.5rem] min-w-0 flex-1 items-center sm:h-20">
+            <Line phase={phase} />
           </span>
+          <div className="flex flex-col items-center gap-2">
+            <PhoneMark phase={phase} icon={icon} />
+            <span className="text-meta text-ink-muted">You</span>
+          </div>
         </div>
-        <span className="flex h-14 min-w-0 flex-1 items-center">
-          <Line phase={phase} />
-        </span>
-        <div className="flex flex-col items-center gap-1.5">
-          <PhoneMark phase={phase} icon={icon} />
-          <span className="text-meta text-ink-muted">You</span>
-        </div>
-      </div>
 
-      <div className="mt-4 text-center" role="status" aria-live="polite">
-        <p className="text-heading text-ink">{title ?? PHASE_WORDS[phase]}</p>
-        {phase === "talking" || (phase === "ended" && seconds > 0) ? (
-          <p className="mt-1 text-title tabular-nums text-ink">
-            {formatDuration(seconds)}
-          </p>
-        ) : null}
-        {detail ? <div className="mx-auto mt-1.5 max-w-sm text-meta text-ink-muted">{detail}</div> : null}
+        <div className="mt-6 text-center" role="status" aria-live="polite">
+          <p className="text-balance text-title text-ink">{title ?? PHASE_WORDS[phase]}</p>
+          {phase === "talking" || (phase === "ended" && seconds > 0) ? (
+            <p className="mt-2 text-[2.5rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">
+              {formatDuration(seconds)}
+            </p>
+          ) : null}
+          {detail ? <div className="mx-auto mt-2 max-w-sm text-pretty text-body text-ink-muted">{detail}</div> : null}
+        </div>
+        {actions ? <div className="mt-6 flex flex-col items-stretch gap-2 sm:items-center">{actions}</div> : null}
       </div>
-      {actions ? (
-        <div className="mt-4 flex flex-col items-stretch gap-2 sm:flex-row sm:justify-center">{actions}</div>
-      ) : null}
     </Stage>
   );
 }
 
-/** Level bars' timings: each bar its own, so they never move in step. */
-const LEVELS = [
-  { d: 620, delay: 0, h: 0.55 },
-  { d: 480, delay: 120, h: 0.85 },
-  { d: 700, delay: 60, h: 0.4 },
-  { d: 540, delay: 200, h: 1 },
-  { d: 660, delay: 30, h: 0.6 },
-  { d: 500, delay: 160, h: 0.9 },
-  { d: 720, delay: 90, h: 0.45 },
-] as const;
-
 function Line({ phase }: { phase: CallPhase }) {
-  if (phase === "talking") {
-    return (
-      <span aria-hidden className="flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5">
-        {LEVELS.map((bar, index) => (
-          <span
-            key={index}
-            className="stage-level h-8 w-1.5 rounded-full bg-brand"
-            style={{
-              animationDuration: `${bar.d}ms`,
-              animationDelay: `${bar.delay}ms`,
-              transform: `scaleY(${bar.h})`,
-            }}
-          />
-        ))}
-      </span>
-    );
-  }
+  if (phase === "talking") return <VoiceBars live className="stage-in h-12 flex-1" />;
   const solid = phase === "ringing" || phase === "ended";
   return (
-    <span aria-hidden className="relative h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-line">
+    <span aria-hidden className="relative h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/15">
       {phase === "dialling" ? <span className="stage-dash absolute inset-y-0 -left-3 right-0" /> : null}
       {solid ? <span className={`stage-in absolute inset-0 ${phase === "ended" ? "bg-brand" : "bg-brand/50"}`} /> : null}
     </span>
@@ -249,18 +236,18 @@ function PhoneMark({ phase, icon }: { phase: CallPhase; icon?: LucideIcon }) {
       ? "border-line bg-surface text-ink-faint"
       : "border-brand/50 bg-surface text-brand-strong";
   return (
-    <span aria-hidden className="relative grid h-14 w-14 place-items-center">
+    <span aria-hidden className={`relative grid ${CALL_END} place-items-center`}>
       {phase === "ringing" ? (
         <>
-          <span className="stage-ripple absolute inset-0 rounded-full border border-brand" />
-          <span className="stage-ripple absolute inset-0 rounded-full border border-brand [animation-delay:800ms]" />
+          <span className="stage-ripple absolute inset-1 rounded-full border border-brand" />
+          <span className="stage-ripple absolute inset-1 rounded-full border border-brand [animation-delay:800ms]" />
         </>
       ) : null}
-      <span className={`relative grid h-12 w-12 place-items-center rounded-full border ${tone}`}>
-        <Icon className={`h-5 w-5 ${phase === "ringing" ? "stage-buzz" : ""}`} />
+      <span className={`relative grid h-full w-full place-items-center rounded-full border-2 ${tone}`}>
+        <Icon className={`h-7 w-7 ${phase === "ringing" ? "stage-buzz" : ""}`} strokeWidth={1.75} />
         {phase === "ended" ? (
-          <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-brand-strong text-white">
-            <Check className="h-3 w-3" strokeWidth={3} />
+          <span className="piece-done absolute bottom-0 right-0 grid h-6 w-6 place-items-center rounded-full bg-brand-strong text-white">
+            <Check className="relative h-3.5 w-3.5" strokeWidth={3} />
           </span>
         ) : null}
       </span>

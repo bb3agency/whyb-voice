@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Check, FileText, LoaderCircle, Paperclip, RotateCcw, TriangleAlert, X } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { FileDrop } from "@/components/fileDrop";
-import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { ProblemNotice } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { UploadProgress } from "@/lib/api/client";
 import {
@@ -36,8 +36,8 @@ export const BRIEF_FILE_DROP_ID = "first-run-file-drop";
  *
  * On the first card it is split in three, so the card keeps one row of tools rather than a
  * standing drop box: "Add a file" in that row (`AddFileButton`) opens the kit's `FileDrop`
- * under it, and the files are listed under the box (`BriefDocumentList`). A file dropped
- * anywhere on the card is sent too (`onDrop`). `useBriefDocuments` is the one sender.
+ * under the composer, and the files stand in the composer as chips (`BriefDocumentList`), the one
+ * being sent included. A file dropped anywhere on the card is sent too (`onDrop`). `useBriefDocuments` is the one sender.
  */
 export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => void) {
   const session = useClientSession();
@@ -57,6 +57,7 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [sending, setSending] = useState<File | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   // The file last taken off, for its Undo, and where focus goes when its row leaves with the
   // button that was pressed.
   const [removed, setRemoved] = useState<FirstRunDocument | null>(null);
@@ -140,7 +141,18 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
           requestAnimationFrame(() => zone.current?.querySelector<HTMLInputElement>("input[type=file]")?.click());
         },
       }),
+    /** A file is over the card, which then says it can be dropped. */
+    dragging,
+    onDragOver: (event: DragEvent) => {
+      event.preventDefault();
+      if (!full && !add.isPending && Array.from(event.dataTransfer.types).includes("Files")) setDragging(true);
+    },
+    onDragLeave: (event: DragEvent) => {
+      // Moving between the card's own parts also "leaves"; only the card's edge counts.
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+    },
     onDrop: (event: DragEvent) => {
+      setDragging(false);
       const file = event.dataTransfer.files?.[0];
       if (!file) return;
       event.preventDefault();
@@ -155,26 +167,27 @@ export type BriefDocumentsState = ReturnType<typeof useBriefDocuments>;
 export const FILES_FULL = "That's the most files for now. Add more under What your agents know.";
 
 /** "Add a file" in the card's tools. */
-export function AddFileButton({ files }: { files: BriefDocumentsState }) {
+export function AddFileButton({ files, className }: { files: BriefDocumentsState; className: string }) {
   return (
     <button
       type="button"
-      className={SECONDARY_BUTTON}
-      aria-expanded={files.open || files.sending !== null}
+      className={className}
+      aria-expanded={files.open && files.sending === null}
       aria-controls={BRIEF_FILE_DROP_ID}
       onClick={files.toggle}
     >
-      <Paperclip aria-hidden className="h-4 w-4" />
+      <Paperclip aria-hidden className="hidden size-4 shrink-0 @min-[21rem]:block" />
       Add a file
     </button>
   );
 }
 
-/** The kit's drop box, opened by "Add a file" and kept open while a file is sent. */
+/** The kit's drop box, opened by "Add a file". A file on its way is a chip in the composer, so
+ *  the box steps aside for it rather than showing the same file twice. */
 export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
-  if (files.full || (!files.open && files.sending === null)) return null;
+  if (files.full || !files.open || files.sending !== null) return null;
   return (
-    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="scroll-mb-44 space-y-1 lg:scroll-mb-4">
+    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="stage-in scroll-mb-44 space-y-1 lg:scroll-mb-4">
       <FileDrop
         compact
         label="Your file or photo"
@@ -183,7 +196,6 @@ export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
         validate={files.check}
         disabled={files.add.isPending}
         onFiles={([file]) => files.send(file)}
-        sending={files.sending ? { file: files.sending, percent: files.percent } : null}
       />
       <p className="text-meta text-ink-muted">
         <FilesWhy run={files.run} />
@@ -192,17 +204,17 @@ export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
   );
 }
 
-/** The files added, each with where it is, and any refusal. */
+/** The files in the composer, each with where it is, and any refusal. */
 export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
-  const { run, add, remove, restore, removed, refused } = files;
-  if (run.documents.length === 0 && !removed && !refused && !add.error && !remove.error) return null;
+  const { run, add, remove, restore, removed, refused, sending } = files;
+  if (run.documents.length === 0 && !sending && !removed && !refused && !add.error && !remove.error) return null;
   return (
     // The scroll margin is the height of the bar a phone pins over the foot of the step.
-    <div ref={files.list} className="scroll-mb-44 space-y-2 lg:scroll-mb-4">
-      {run.documents.length > 0 ? (
-        <ul className="divide-y divide-line border-y border-line">
+    <div ref={files.list} className="scroll-mb-44 space-y-2 px-2.5 pt-1.5 pb-2.5 lg:scroll-mb-4">
+      {run.documents.length > 0 || sending ? (
+        <ul className="flex flex-wrap items-start gap-1.5">
           {run.documents.map((document) => (
-            <DocumentRow
+            <DocumentChip
               key={document.upload_id}
               document={document}
               busy={remove.isPending}
@@ -210,6 +222,7 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
               onTryAnother={() => files.tryAnother(document)}
             />
           ))}
+          {sending ? <SendingChip name={sending.name} percent={files.percent} /> : null}
         </ul>
       ) : null}
       {removed ? (
@@ -217,7 +230,7 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
           ref={files.removedLine}
           role="status"
           tabIndex={-1}
-          className="flex flex-wrap items-center gap-x-3 text-meta text-ink-muted focus:outline-none"
+          className="flex flex-wrap items-center gap-x-3 px-1 text-meta text-ink-muted focus:outline-none"
         >
           <span className="min-w-0 [overflow-wrap:anywhere]">{`Removed ${removed.name}.`}</span>
           {files.full ? null : (
@@ -233,7 +246,7 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
         </p>
       ) : null}
       {refused ? (
-        <p role="alert" className="text-meta text-ink">
+        <p role="alert" className="px-1 text-meta text-ink">
           {refused}
         </p>
       ) : null}
@@ -243,7 +256,6 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
     </div>
   );
 }
-
 
 /** What a file may be, behind a tap beside the button. */
 export function FilesWhy({ run }: { run: FirstRun }) {
@@ -256,7 +268,38 @@ export function FilesWhy({ run }: { run: FirstRun }) {
   );
 }
 
-function DocumentRow({
+const CHIP = "flex min-w-0 max-w-full items-start gap-2 rounded-md py-1.5 pl-2";
+
+/** The file on its way: how far it is, measured or not said. */
+function SendingChip({ name, percent }: { name: string; percent: number | null }) {
+  return (
+    <li className={`${CHIP} bg-app pr-3`}>
+      <FileText aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+      <div className="min-w-32">
+        <p title={name} className="max-w-42 truncate text-meta font-emphasis text-ink">
+          {name}
+        </p>
+        <p className="text-meta text-ink-muted tabular-nums">Sending…{percent === null ? "" : ` ${percent}%`}</p>
+        <div
+          role="progressbar"
+          aria-label="Sending your file"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          // Absent while the browser cannot compute a total: a bar drawn against a guess lies.
+          aria-valuenow={percent ?? undefined}
+          className="mt-1 mb-0.5 h-1 overflow-hidden rounded-full bg-ink/10"
+        >
+          <div
+            className="h-full origin-left rounded-full bg-brand-strong transition-transform duration-(--duration-base) ease-out"
+            style={{ transform: `scaleX(${(percent ?? 0) / 100})` }}
+          />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function DocumentChip({
   document,
   busy,
   onRemove,
@@ -269,10 +312,12 @@ function DocumentRow({
 }) {
   const failed = document.state === "failed";
   return (
-    <li className="flex items-start gap-3 py-2.5">
+    <li className={`${CHIP} pr-1 ${failed ? "bg-warn-soft" : "bg-app"}`}>
       <StateIcon state={document.state} />
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-body text-ink">{document.name}</p>
+      <div className="min-w-0">
+        <p title={document.name} className="max-w-42 truncate text-meta font-emphasis text-ink">
+          {document.name}
+        </p>
         <p role={failed ? "alert" : "status"} className={`text-meta ${failed ? "text-ink" : "text-ink-muted"}`}>
           {documentLine(document)}
         </p>
@@ -280,7 +325,7 @@ function DocumentRow({
         {failed ? (
           <button
             type="button"
-            className={`${TEXT_ACTION} mt-1 aria-disabled:cursor-progress`}
+            className={`${TEXT_ACTION_SM} -ml-2 aria-disabled:cursor-progress`}
             aria-disabled={busy || undefined}
             onClick={() => (busy ? undefined : onTryAnother())}
           >
@@ -294,10 +339,10 @@ function DocumentRow({
         onClick={() => (busy ? undefined : onRemove())}
         aria-disabled={busy || undefined}
         aria-label={`Remove ${document.name}`}
-        className="press -mr-2 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-disabled:cursor-progress aria-disabled:text-ink-faint touch:min-h-11"
+        title="Remove"
+        className="press -my-0.5 grid size-7 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-disabled:cursor-progress aria-disabled:text-ink-faint touch:-my-1.5 touch:size-11"
       >
-        <X aria-hidden className="h-3.5 w-3.5" />
-        Remove
+        <X aria-hidden className="size-4" />
       </button>
     </li>
   );
@@ -305,12 +350,7 @@ function DocumentRow({
 
 function StateIcon({ state }: { state: FirstRunDocument["state"] }) {
   if (state === "reading")
-    return <LoaderCircle aria-hidden className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-ink-muted motion-reduce:animate-none" />;
-  if (state === "failed") return <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-warn" />;
-  return (
-    <span aria-hidden className="relative mt-0.5 h-5 w-5 shrink-0">
-      <FileText className="h-5 w-5 text-ink-muted" />
-      <Check className="absolute -right-1 -bottom-1 h-3 w-3 rounded-full bg-surface text-brand-strong" strokeWidth={3} />
-    </span>
-  );
+    return <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin text-ink-muted motion-reduce:animate-none" />;
+  if (state === "failed") return <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />;
+  return <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-strong" strokeWidth={2.5} />;
 }

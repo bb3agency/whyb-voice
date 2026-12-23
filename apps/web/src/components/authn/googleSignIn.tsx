@@ -14,6 +14,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { AuthProblemNotice } from "@/components/authn/fields";
+import { rememberPlace } from "@/lib/authn/lastPlace";
 import { readSignInOptions, startGoogleSignIn, type SignInOptions } from "@/lib/authn/clientAuthn";
 
 /**
@@ -73,6 +74,7 @@ export function GoogleSignIn({
   invitationToken,
   label = "Continue with Google",
   divider = "or use your email",
+  signingUp = false,
 }: {
   /** The console page to return to afterwards, when the person was sent here from one. */
   next?: string | null;
@@ -81,6 +83,8 @@ export function GoogleSignIn({
   label?: string;
   /** The rule between this button and the email form; null for none. */
   divider?: string | null;
+  /** On the sign-up page: the return is drawn as setting a business up, which comes next. */
+  signingUp?: boolean;
 }) {
   const options = useSignInOptions();
   const [pending, setPending] = useState(false);
@@ -99,6 +103,7 @@ export function GoogleSignIn({
           setPending(true);
           setError(null);
           try {
+            if (signingUp) rememberPlace("setup");
             await startGoogleSignIn({ next, invitationToken });
           } catch (cause) {
             setError(cause);

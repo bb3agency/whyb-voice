@@ -1801,7 +1801,7 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
 
     answer = await ask_json(
         request,
-        fr.QUESTIONS_INSTRUCTION,
+        fr.questions_instruction([case.job]),
         parse=raw_questions,
         tenant_leg=leg,
         max_tokens=900,

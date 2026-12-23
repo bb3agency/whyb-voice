@@ -12,20 +12,7 @@
  * progress, Nunes & Drèze 2006), because the account is real work the owner has finished.
  */
 
-import {
-  BadgeCheck,
-  ClipboardList,
-  Inbox,
-  ListChecks,
-  Megaphone,
-  MessagesSquare,
-  NotebookPen,
-  Phone,
-  PhoneIncoming,
-  PhoneOutgoing,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { Megaphone, PhoneIncoming, Zap, type LucideIcon } from "lucide-react";
 
 import { formatCallCap } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
@@ -109,10 +96,11 @@ export function isFirstWorkJob(value: unknown): value is FirstWorkJob {
 }
 
 /**
- * What the owner picked on the first card and the server cannot take yet. The job is posted
+ * What the owner picked on the first card. The job is saved with the brief, so the follow-up
+ * questions fit it, and its work is posted
  * only after `PUT /v1/first-run/agent` (`post_work` writes the campaign's main task from the
  * brief AND the follow-up answers, and refuses `first_run_no_agent` before there is an
- * agent), and the language is the agent's, sent with its name. Until then both live in this
+ * agent), and the language is the agent's, sent with its name. Until then both also live in this
  * tab's `sessionStorage` rather than in React state, so a reload on the questions or on Name
  * and voice keeps them. A browser that refuses storage reads as nothing held, and the
  * fallback "What first?" screen asks again.
@@ -164,17 +152,13 @@ export function forgetCardPick(slug: string): void {
   }
 }
 
-/** Whether the held job still has to be posted: none drafted yet, or another one picked
- *  (posting the other drafts that work too, so a script already written is kept). */
+/** The job still to be posted: the one held here, else the one saved with the brief, unless its
+ *  work is drafted (posting the other drafts that work too, so a script already written is kept). */
 export function jobToPost(held: FirstWorkJob | null, run: FirstRun, work: FirstWork | null): FirstWorkJob | null {
-  if (held === null) return null;
-  return work !== null && run.jobs[0] === held ? null : held;
-}
-
-/** One link of a job's three-link flow: what happens, with the icon that names it. */
-export interface JobLink {
-  icon: LucideIcon;
-  label: string;
+  // Another device, or cleared storage: the server kept the job with the brief.
+  const kept = isFirstWorkJob(run.jobs[0]) ? run.jobs[0] : null;
+  const job = held ?? kept;
+  return job === null || (work !== null && kept === job) ? null : job;
 }
 
 /** What each job does, in the owner's words. */
@@ -183,8 +167,6 @@ export interface JobCard {
   title: string;
   line: string;
   icon: LucideIcon;
-  /** The job as three things that happen, in order: what starts it, what it does, what you get. */
-  flow: readonly [JobLink, JobLink, JobLink];
   /** How the test call is introduced, with the business's name. */
   callIntro: (business: string) => string;
 }
@@ -195,11 +177,6 @@ export const JOBS: readonly JobCard[] = [
     title: "Answer my calls",
     line: "Picks up when people ring your number, day or night.",
     icon: PhoneIncoming,
-    flow: [
-      { icon: Phone, label: "Someone rings" },
-      { icon: MessagesSquare, label: "It answers" },
-      { icon: NotebookPen, label: "Notes what they need" },
-    ],
     callIntro: (business) => `It rings you and answers as if you had called ${business}.`,
   },
   {
@@ -207,11 +184,6 @@ export const JOBS: readonly JobCard[] = [
     title: "Call new leads instantly",
     line: "Rings each new enquiry within minutes, while they are still interested.",
     icon: Zap,
-    flow: [
-      { icon: Inbox, label: "An enquiry comes in" },
-      { icon: PhoneOutgoing, label: "It rings them" },
-      { icon: BadgeCheck, label: "Finds the serious ones" },
-    ],
     callIntro: () => "It rings you as if you had just sent an enquiry.",
   },
   {
@@ -220,11 +192,6 @@ export const JOBS: readonly JobCard[] = [
     title: "Call people",
     line: "Calls the people who asked to hear from you, one after another.",
     icon: Megaphone,
-    flow: [
-      { icon: ListChecks, label: "Your contact list" },
-      { icon: PhoneOutgoing, label: "Calls each one" },
-      { icon: ClipboardList, label: "Records every answer" },
-    ],
     callIntro: () => "It rings you as if you were the first person on your list.",
   },
 ];
@@ -305,7 +272,9 @@ export function piecesOf({ run, agent, calls, work = null }: FirstAgentState): P
     {
       id: "about",
       label: "What it knows about you",
-      done: Boolean(run?.brief?.trim()) || (run?.documents ?? []).some((document) => document.state === "read"),
+      // The questions belong to it: it is done once they are answered or passed, not at the
+      // first sentence.
+      done: has && (Boolean(run?.brief?.trim()) || (run?.documents ?? []).some((document) => document.state === "read")),
     },
     { id: "name", label: "Its name", done: has && agent.name.trim() !== "" },
     { id: "voice", label: "Its voice", done: has && Boolean(agent.engine_voice_id) },
@@ -394,7 +363,7 @@ const STUDIO_FALLBACK_WORDS: Readonly<Record<string, string>> = {
   studio_unavailable: "Studio voices aren't available right now, so it uses a Clear voice.",
   studio_minutes_used: "Your trial's Studio minutes are used, so it uses a Clear voice.",
   no_studio_voice: "No Studio voice speaks this language yet, so it uses a Clear voice.",
-  no_female_studio_voice: "No Studio woman's voice speaks this language yet, so it uses a Clear voice.",
+  no_female_studio_voice: "It starts with a Clear voice, to match its name. You can pick a Studio one.",
 };
 
 export function studioFallbackLine(fallback: string | null | undefined): string | null {

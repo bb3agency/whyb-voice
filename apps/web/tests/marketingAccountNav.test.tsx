@@ -104,7 +104,7 @@ describe("asking whether the visitor is signed in", () => {
   });
 
   it("asks the status route, never the restore a stranger is answered 401 by", async () => {
-    const calls = stubApi({ "GET /v1/auth/client/session/status": { signed_in: false } });
+    const calls = stubApi({ "GET /v1/auth/client/session/status": { signed_in: false, has_business: false } });
     render(NAV);
     await vi.waitFor(() => expect(calls.map((c) => c.path)).toContain("/v1/auth/client/session/status"));
     expect(calls.map((c) => c.path)).not.toContain("/v1/auth/client/session");
@@ -113,9 +113,17 @@ describe("asking whether the visitor is signed in", () => {
   });
 
   it("leaves the same tab mark a restore did, as the cookie notice says", async () => {
-    stubApi({ "GET /v1/auth/client/session/status": { signed_in: true } });
+    stubApi({ "GET /v1/auth/client/session/status": { signed_in: true, has_business: true } });
     render(NAV);
     await screen.findByRole("link", { name: "Open dashboard" });
     expect(sessionStorage.getItem("whyb.authn.had-session.client")).toBe("1");
+  });
+
+  it("leads a person with no business back to setting one up, not to a dashboard they lack", async () => {
+    stubApi({ "GET /v1/auth/client/session/status": { signed_in: true, has_business: false } });
+    render(NAV);
+    const link = await screen.findByRole("link", { name: "Finish setup" });
+    expect(link.getAttribute("href")).toMatch(/\/signup\/business$/);
+    expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull();
   });
 });

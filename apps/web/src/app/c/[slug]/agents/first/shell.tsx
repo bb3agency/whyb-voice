@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
@@ -8,14 +8,59 @@ import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
+/** True inside `GuideSheet`: the step then stands on the sheet and draws no panel of its own. */
+const OnSheet = createContext(false);
+
+/**
+ * ONE SHEET FOR A STEP AND WHAT IT CHANGES: the question on white, and beside it, on the tinted
+ * half, the thing the answers are building. One surface, because two boxes side by side read as two
+ * unrelated cards. On a phone the side goes above the step as `narrow`.
+ */
+export function GuideSheet({
+  side,
+  sideLabel,
+  narrow,
+  children,
+}: {
+  side: ReactNode;
+  sideLabel: string;
+  narrow?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {narrow ? <div className="min-w-0 lg:hidden">{narrow}</div> : null}
+      <div className="overflow-clip rounded-card border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+        <OnSheet.Provider value>
+          <section className="min-w-0 px-(--panel-x) py-(--panel-y) sm:p-6 xl:px-10 xl:py-6" aria-label="This step">
+            {children}
+          </section>
+        </OnSheet.Provider>
+        <aside className="hidden min-w-0 border-l border-line bg-brand-soft/50 lg:block" aria-label={sideLabel}>
+          <div className="lg:sticky lg:top-4 lg:p-5 xl:p-7">{side}</div>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Room under a step for its pinned bar. Less on a phone, where the bar lies over the console's menu
+ * bar, whose height the page already leaves free; that menu is gone from `sm` and in a short window.
+ */
+const BAR_ROOM = {
+  tall: "pb-20 sm:pb-40 [@media(max-height:500px)]:pb-40",
+  button: "pb-8 sm:pb-28 [@media(max-height:500px)]:pb-28",
+  words: "sm:pb-20 [@media(max-height:500px)]:pb-20",
+} as const;
+
 /**
  * ONE STEP OF "MEET YOUR AGENT": its question as the heading, what it needs, and its one
  * primary action, on one white panel.
  *
  * On a phone the action sits in an opaque, full-width bar pinned to the bottom, in the thumb's
  * reach, padded for the home indicator (`env(safe-area-inset-bottom)`); the form keeps
- * `pb-44` of room under its content, more than the tallest bar (a reason, the button and two
- * text actions), so the last field scrolls fully clear of it. From `lg` up the bar is NOT pinned: it closes the step, after its last
+ * room under its content (`BAR_ROOM`), so the last field scrolls fully clear of it. From `lg` up the bar is NOT pinned: it closes the step, after its last
  * field, and takes its own space. A bar stuck to the window there covered the step's lower
  * fields (the language cards on "Its job" showed half-hidden under it) and its tint spanned
  * only the step's column, so on a wide screen the action is always the last thing in the
@@ -80,6 +125,8 @@ export function StepScreen({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
+    // The step before may have been left from its foot: the new one is read from its heading.
+    heading.current?.scrollIntoView?.({ block: "nearest" });
   }, [title]);
 
   const shown: FeedbackStatus = status ?? (pending ? "pending" : "idle");
@@ -91,12 +138,13 @@ export function StepScreen({
     go();
   };
   const Root = asForm ? "form" : "div";
-  const Sheet = onCanvas ? "div" : Panel;
+  const onSheet = useContext(OnSheet);
+  const Sheet = onCanvas || onSheet ? "div" : Panel;
 
   return (
     <Root
       {...(asForm ? { noValidate: true, onSubmit: submit } : {})}
-      className={`min-w-0 lg:pb-0 ${primary || aside ? "pb-44" : "pb-4"}`}
+      className={`min-w-0 lg:pb-0! ${primary && aside ? BAR_ROOM.tall : primary ? BAR_ROOM.button : aside ? BAR_ROOM.words : ""}`}
     >
       <Sheet>
         {onBack ? <StepBack onClick={onBack} /> : null}
@@ -106,7 +154,7 @@ export function StepScreen({
             ref={heading}
             id={titleId}
             tabIndex={-1}
-            className="min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none"
+            className={`min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none ${onSheet ? "sm:text-page" : ""}`}
           >
             {title}
           </h2>

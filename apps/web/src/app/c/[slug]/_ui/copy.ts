@@ -30,7 +30,7 @@ export const HOME = {
   chipFix: "Fix",
   nextSummary: (n: number) => (n === 0 ? "Nothing to do" : `${n} ${plural(n, "thing", "things")} to do`),
   nextCounting: "Checking what needs you…",
-  nextReady: (score: number) => `${score}% ready`,
+  nextReady: (score: number) => `${score}% set up`,
   nextShow: "Show",
   nextHide: "Hide",
   seeAll: "See all",
@@ -86,13 +86,13 @@ export const HOME = {
   quietLastWeek: (n: number, shown = String(n)) => `${shown} ${plural(n, "call", "calls")} last week`,
   quietLeads: (n: number, shown = String(n)) => `${shown} new ${plural(n, "lead", "leads")}`,
   quietNoAgent: "No agent yet",
-  readinessTitle: "Ready for calls",
+  readinessTitle: "How well it is set up",
   readinessScore: (score: number) => `${score}%`,
   readinessLeft: (n: number, here: number) =>
     `${n} ${plural(n, "fix", "fixes")} to reach 100%${here > 0 && here < n ? `, ${here} shown here` : ""}`,
   readinessDone: "Nothing left to fix",
   readinessHow: "How this is worked out",
-  readinessLoading: "Checking how ready your agents are",
+  readinessLoading: "Checking how well your agents are set up",
   // A fix's button names what it does; the server's sentence above it says why.
   readinessAction: {
     addKnowledge: "Add details",
@@ -101,7 +101,7 @@ export const HOME = {
     live: "Put changes live",
     missed: "Teach answers",
   },
-  readinessFailed: "Could not check how ready your agents are",
+  readinessFailed: "Could not check how well your agents are set up",
   forAgent: (name: string) => `For ${name}`,
   setupTitle: "Finish your business profile",
   setupNeeded: "Your agents need this to take calls",
@@ -129,7 +129,7 @@ export const HOME = {
 
 /** Behind the ⓘ beside the readiness meter, so it may run longer than a default line. */
 export const READINESS_WHY =
-  "The average of your agents' scores. Each agent scores on what it knows, its opening " +
+  "The average of your agents' scores, not whether they can take calls today. Each agent scores on what it knows, its opening " +
   "line, whether callers hear its latest version, and questions it could not answer in " +
   "the last 7 days.";
 
@@ -142,6 +142,7 @@ export const TRIAL = {
   minutesUsedUp: "Free minutes used up. Add credit.",
   rules: (minutes: string) => `Test calls: ${windowWords("–")}, up to ${minutes} each`,
   howItWorks: "How test calls work",
+  typeInstead: "Type to your agent",
   pledgeTitle: "Accept the no-cold-calls promise",
   pledgeAction: "Accept promise",
   agent: "Agent",
@@ -212,7 +213,7 @@ export const SETUP = {
 export const FIRST = {
   workHint: "Pick one. You can add the other later.",
   workSuggested: "Ticked from what you wrote. Change it if you like.",
-  agentHint: "A name and a voice. What it says comes next.",
+  agentHint: "What it says comes next.",
   nameHint: "Callers hear this name.",
   workWriting: "Pip is writing what it says…",
   workFailed: "Pip could not write it this time.",

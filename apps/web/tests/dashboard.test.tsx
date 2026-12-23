@@ -1660,11 +1660,11 @@ describe("next steps", () => {
       }),
     );
     const card = await nextSteps();
-    const meter = await within(card).findByRole("meter", { name: "Ready for calls" });
+    const meter = await within(card).findByRole("meter", { name: "How well it is set up" });
     expect(meter.getAttribute("aria-valuenow")).toBe("62");
-    expect(meter.getAttribute("aria-valuetext")).toBe("62 out of 100, Nearly ready");
+    expect(meter.getAttribute("aria-valuetext")).toBe("62 out of 100, Nearly there");
     expect(card.textContent).toContain("62%");
-    expect(card.textContent).toContain("Nearly ready");
+    expect(card.textContent).toContain("Nearly there");
     expect(card.textContent).toContain("2 fixes to reach 100%");
     expect(card.textContent).not.toContain("shown here");
     // Two fixes on one screen are two problems, each named by what it does, for its agent.
@@ -1800,7 +1800,7 @@ describe("next steps", () => {
   it("says it could not check readiness rather than all clear", async () => {
     await renderClientPage(page, routes({ "/v1/readiness": problem(503, { title: "Service unavailable" }) }));
     const card = await nextSteps();
-    expect(await within(card).findByText("Could not check how ready your agents are")).toBeTruthy();
+    expect(await within(card).findByText("Could not check how well your agents are set up")).toBeTruthy();
     expect(card.textContent).not.toContain("All clear. Nothing needs you.");
   });
 });

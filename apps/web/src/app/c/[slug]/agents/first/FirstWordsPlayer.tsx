@@ -27,25 +27,17 @@ export const NO_CALL_NOTE = "No call, no minutes.";
  *
  * The audio comes in parts (the engine speaks a few sentences at a time); they play one after
  * another, and the words show with the part being spoken in full ink.
+ *
+ * The sound and its state, for whoever draws it: `FirstWordsPlayer` here, and the agent's own
+ * speech bubble in the first run (`AgentSays`). `audio` must be on the page for either to play.
  */
-export function FirstWordsPlayer({
-  session,
-  agentId,
-  work,
-  lang,
-  version,
-  boxed = true,
-}: {
-  session: Session;
-  agentId: string;
-  work: FirstWordsWork | null;
-  /** The language the words are in, for the transcript's `lang`. */
-  lang?: string;
+export function useFirstWordsSound(
+  session: Session,
+  agentId: string,
+  work: FirstWordsWork | null,
   /** What the work says first now, so a rewritten script is read again. */
-  version: string | null;
-  /** False on a panel of its own, where a second box would sit inside the first. */
-  boxed?: boolean;
-}) {
+  version: string | null,
+) {
   const known = useFirstWords(session, agentId, work, version);
   const speak = useSpeakFirstWords(session, agentId, work);
   // Its refusal (the day's samples used, say) is drawn under the button, so no toast repeats it.
@@ -105,14 +97,6 @@ export function FirstWordsPlayer({
     return () => element?.pause();
   }, []);
 
-  const data = known.data;
-  if (work === null || data === undefined) return null;
-  if (!data.playable) {
-    return data.unavailable_rule === "first_words_needs_studio_voice" && data.unavailable_reason ? (
-      <p className="text-meta text-ink-muted">{data.unavailable_reason}</p>
-    ) : null;
-  }
-
   const press = () => {
     setRefused(false);
     const element = audio.current;
@@ -136,52 +120,24 @@ export function FirstWordsPlayer({
     : refused
       ? "Ready. Tap again to listen."
       : null;
-  const words = parts;
-
-  return (
-    <div className={`min-w-0 ${boxed ? "rounded-card border border-line bg-surface-muted/60 px-3 py-3 sm:px-4" : ""}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <ActionButton
-          variant="secondary-sm"
-          status={speak.isPending ? "pending" : "idle"}
-          pendingLabel="Getting it ready…"
-          onClick={press}
-          aria-label={playing ? "Pause its first words" : "Hear its first words"}
-        >
-          {playing ? (
-            <Pause aria-hidden className="h-4 w-4" />
-          ) : finished ? (
-            <RotateCcw aria-hidden className="h-4 w-4" />
-          ) : (
-            <Play aria-hidden className="h-4 w-4" />
-          )}
-          <span aria-hidden>{playing ? "Pause" : finished ? "Hear it again" : "Hear its first words"}</span>
-        </ActionButton>
-        <span className="text-meta text-ink-muted">{NO_CALL_NOTE}</span>
-      </div>
-      {words.length > 0 ? (
-        // The words being heard: the transcript of the audio, the part being spoken in ink.
-        <p lang={lang} className="mt-2.5 break-words text-body leading-relaxed">
-          {words.map((part, index) => (
-            <span
-              key={index}
-              className={`transition-colors duration-(--duration-fast) ${
-                index === at && playing ? "text-ink" : "text-ink-muted"
-              }`}
-            >
-              {index > 0 ? " " : ""}
-              {part.text}
-            </span>
-          ))}
-        </p>
-      ) : null}
-      {failure ? (
-        <p role="status" className="mt-2 text-meta text-warn">
-          {failure}
-        </p>
-      ) : null}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Its transcript is the paragraph
-          above, shown whole while it plays. */}
+  const data = known.data;
+  return {
+    /** Null until the server has said whether this voice can be heard here. */
+    playable: work === null || data === undefined ? null : data.playable,
+    /** Why a Clear voice cannot be heard here, in the server's words. */
+    unavailable:
+      work !== null && data?.playable === false && data.unavailable_rule === "first_words_needs_studio_voice"
+        ? data.unavailable_reason || null
+        : null,
+    parts,
+    at,
+    playing,
+    finished,
+    fetching: speak.isPending,
+    failure,
+    press,
+    audio: (
+      // eslint-disable-next-line jsx-a11y/media-has-caption -- Its transcript is drawn beside it, whole.
       <audio
         ref={audio}
         preload="none"
@@ -196,6 +152,92 @@ export function FirstWordsPlayer({
           }
         }}
       />
+    ),
+  };
+}
+
+export type FirstWordsSound = ReturnType<typeof useFirstWordsSound>;
+
+/** The one button that plays, pauses and plays again. */
+export function FirstWordsButton({ sound }: { sound: FirstWordsSound }) {
+  const { playing, finished } = sound;
+  return (
+    <ActionButton
+      variant="secondary-sm"
+      status={sound.fetching ? "pending" : "idle"}
+      pendingLabel="Getting it ready…"
+      onClick={sound.press}
+      aria-label={playing ? "Pause its first words" : "Hear its first words"}
+    >
+      {playing ? (
+        <Pause aria-hidden className="h-4 w-4" />
+      ) : finished ? (
+        <RotateCcw aria-hidden className="h-4 w-4" />
+      ) : (
+        <Play aria-hidden className="h-4 w-4" />
+      )}
+      <span aria-hidden>{playing ? "Pause" : finished ? "Hear it again" : "Hear its first words"}</span>
+    </ActionButton>
+  );
+}
+
+/** The words being heard: the transcript of the audio, the part being spoken in ink. */
+export function FirstWordsSaid({
+  sound,
+  inkAtRest = false,
+}: {
+  sound: FirstWordsSound;
+  /** Every word in ink while nothing plays, where these are the agent's words and not a caption. */
+  inkAtRest?: boolean;
+}) {
+  return sound.parts.map((part, index) => (
+    <span
+      key={index}
+      className={`transition-colors duration-(--duration-fast) ${
+        (index === sound.at && sound.playing) || (inkAtRest && !sound.playing) ? "text-ink" : "text-ink-muted"
+      }`}
+    >
+      {index > 0 ? " " : ""}
+      {part.text}
+    </span>
+  ));
+}
+
+/** Its first words on a panel of another screen, in a box of their own. */
+export function FirstWordsPlayer({
+  session,
+  agentId,
+  work,
+  lang,
+  version,
+}: {
+  session: Session;
+  agentId: string;
+  work: FirstWordsWork | null;
+  /** The language the words are in, for the transcript's `lang`. */
+  lang?: string;
+  version: string | null;
+}) {
+  const sound = useFirstWordsSound(session, agentId, work, version);
+  if (sound.playable === null) return null;
+  if (!sound.playable) return sound.unavailable ? <p className="text-meta text-ink-muted">{sound.unavailable}</p> : null;
+  return (
+    <div className="min-w-0 rounded-card border border-line bg-surface-muted/60 px-3 py-3 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <FirstWordsButton sound={sound} />
+        <span className="text-meta text-ink-muted">{NO_CALL_NOTE}</span>
+      </div>
+      {sound.parts.length > 0 ? (
+        <p lang={lang} className="mt-2.5 break-words text-body leading-relaxed">
+          <FirstWordsSaid sound={sound} />
+        </p>
+      ) : null}
+      {sound.failure ? (
+        <p role="status" className="mt-2 text-meta text-warn">
+          {sound.failure}
+        </p>
+      ) : null}
+      {sound.audio}
     </div>
   );
 }

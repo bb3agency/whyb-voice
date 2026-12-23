@@ -146,7 +146,9 @@ JOB_NAME: Final = "generate_business_copy"
 #: Version 9: each capability quotes the owner's words that show it, or is null when none
 #: do; "what a business of this kind usually does" is no longer a ground. The owner's
 #: overview is read. Every stored profile is judged again once (ours, `_absorbed`).
-PROMPT_VERSION: Final = 9
+#: Version 10: the brief, the good call and the ending are written as the owner would say them;
+#: "A professional script to qualify home buyers" stood in the first card as the owner's words.
+PROMPT_VERSION: Final = 10
 
 #: The description handed to the model, in characters.
 MAX_INPUT_CHARS: Final = 9000
@@ -176,7 +178,13 @@ PLACEHOLDER_MEANINGS: Final[dict[str, str]] = {
     "knowledge_title": "the title of a note the owner would write for the agents",
     "knowledge_answer": "an answer the owner would teach for a caller's question",
     "extraction_reason": "why one detail matters, as a clause starting with 'so we can'",
-    "script_brief": "what the owner types to have a call script drafted",
+    "script_brief": (
+        "what the owner would type when asked what their phone agent should do: two or three "
+        "short everyday sentences in their own voice, starting with 'We', saying what the "
+        "business does, what callers usually want, and what the agent should do for them; "
+        "never about a script or an agent being professional, and naming no price, place, "
+        "project or promise the description does not give"
+    ),
     "extraction_label": "one detail the agent writes down about a caller, as a short label",
     "extraction_options": "choices for a pick-one detail, comma separated",
     "end_call_rules": "two rules for ending calls, one per line",
@@ -196,12 +204,18 @@ PLACEHOLDER_MEANINGS: Final[dict[str, str]] = {
     ),
     "business_line": "the business in one line, lower case, like 'a family-run bakery in Guntur'",
     "agent_role": "two sentences in the second person telling the agent its role on the phone",
-    "call_goal": "one sentence: what a good call achieves for this business",
+    "call_goal": (
+        "one sentence in everyday words: what the caller has at the end of a good call, like "
+        "'They know what we have and have a day to visit'"
+    ),
     "outbound_purpose": (
         "one sentence the agent says to explain why it is calling, true of anyone this "
         "business calls; never say the person enquired, asked, booked or contacted it"
     ),
-    "call_ending": "one sentence: how the agent should end a call",
+    "call_ending": (
+        "one sentence telling the agent how to end a call, as an instruction, like 'Thank them "
+        "and say the team will ring back', never the words it says"
+    ),
     "pronounce_word": "a product, place or person name callers of this business say",
     "pronounce_say_as": "how to say that name aloud, in hyphenated syllables",
     "script_change": "one change the owner might ask for in the agent's script",

@@ -30,7 +30,7 @@ export function readinessBand(score: number, bands: GaugeBand[] = READINESS_BAND
 const BAND_INK = { danger: "text-danger", warn: "text-warn", good: "text-success" } as const;
 
 /**
- * The roster's score, in the band's colour. The band's own word ("Nearly ready") is not said here:
+ * The roster's score, in the band's colour. The band's own word ("Nearly there") is not said here:
  * beside "Live" or "Ready, not taking calls" it reads as a second, contradicting state. `null` (no
  * score in the read) renders nothing rather than a guess.
  */

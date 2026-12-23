@@ -204,7 +204,7 @@ def test_an_areas_question_filed_as_the_address_is_dropped() -> None:
 
 
 def test_the_question_writer_keeps_place_and_areas_apart() -> None:
-    told = first_run_worker.QUESTIONS_INSTRUCTION
+    told = first_run_worker.questions_instruction([])
     assert "two different questions" in told and "maps_to facts" in told
 
 

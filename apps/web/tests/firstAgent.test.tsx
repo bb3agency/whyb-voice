@@ -1,12 +1,14 @@
 
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+
+import { EMPTY_SCRIPT } from "@/lib/api/script";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BRIEF_TITLE } from "@/app/c/[slug]/agents/first/BriefStep";
 import FirstAgentPage from "@/app/c/[slug]/agents/first/page";
 import { callPhaseOf, isLimitRule } from "@/app/c/[slug]/agents/first/HearItStep";
-import { hoursSummary } from "@/app/c/[slug]/agents/first/QuestionsStep";
+import { hoursSummary, openBlocks } from "@/app/c/[slug]/agents/first/HoursWeek";
 import { goLiveSteps } from "@/app/c/[slug]/agents/first/ResultStep";
 import { recordingMimeType } from "@/components/voiceButton";
 import type { Agent } from "@/lib/api/agents";
@@ -102,7 +104,7 @@ function lineRow(over: Record<string, unknown> = {}) {
     agent_id: AGENT_ID,
     agent_name: "Anjali",
     main_task: "We sell flats in Kondapur.",
-    script: { opening_line: OPENING },
+    script: { ...EMPTY_SCRIPT, opening_line: OPENING, goal: "They have a day to visit." },
     proposal: null,
     version: 1,
     published_at: null,
@@ -229,7 +231,8 @@ const PLEDGE = {
 
 function routes(over: Record<string, unknown> = {}) {
   return {
-    "/v1/me": OWNER_ME,
+    // Trying a script by typing asks for the permission a test call does.
+    "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "leads:dispatch"] },
     "/v1/first-run": run(),
     "/v1/agents": [],
     "/v1/business-profile": businessProfileFixture(),
@@ -450,6 +453,19 @@ describe("the pieces and where an owner resumes", () => {
     expect(hoursSummary({ opens: "00:00", closes: "23:59", closed: [] })).toBe("Every day, 12am to 11:59pm");
   });
 
+  it("draws a day's open hours where they fall, a night past midnight in two pieces", () => {
+    // The columns run from six in the morning to midnight: noon is a third of the way down.
+    expect(openBlocks("06:00", "12:00")).toEqual([{ top: 0, height: (6 / 18) * 100 }]);
+    // Open before six: the whole day is drawn, so nothing falls off the top.
+    expect(openBlocks("00:00", "12:00")).toEqual([{ top: 0, height: 50 }]);
+    expect(openBlocks("18:00", "03:00")).toEqual([
+      { top: 0, height: 12.5 },
+      { top: 75, height: 25 },
+    ]);
+    expect(openBlocks("18:00", "00:00")).toEqual([{ top: 75, height: 25 }]);
+    expect(openBlocks("", "18:00")).toEqual([]);
+  });
+
   it("names its works by their cards and a language by its own script", () => {
     expect(jobsTitle(["call_leads", "answer_calls"])).toBe("Answer my calls + 1 more");
     expect(jobsTitle(["call_leads"])).toBe("Call people");
@@ -521,7 +537,7 @@ describe("meet your agent", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
     release();
     await waitFor(() =>
-      expect((screen.getByRole("radio", { name: /Hindi/ }) as HTMLInputElement).checked).toBe(true),
+      expect((screen.getByRole("combobox", { name: "Speaks first in" }) as HTMLSelectElement).value).toBe("hi-IN"),
     );
   });
 
@@ -540,9 +556,18 @@ describe("meet your agent", () => {
     const table = routes({ "/v1/first-run": atName, "PUT /v1/first-run/agent": named });
     const { calls } = await renderClientPage(page, table);
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
-    expect(await screen.findByRole("heading", { name: "Name your agent and pick its voice" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Its name" }) as HTMLInputElement).value).toBe("Anjali");
-    expect((screen.getByRole("radio", { name: /Telugu/ }) as HTMLInputElement).checked).toBe(true);
+    // Asked on the first card: here it is shown, to change, and not asked again.
+    expect((screen.getByRole("combobox", { name: "Speaks first in" }) as HTMLSelectElement).value).toBe("te-IN");
+    // The card beside it is about to be this agent, so it follows the name as it is typed.
+    const card = within(screen.getByRole("complementary", { name: "Your agent as it takes shape" }));
+    expect(card.getByText("Anjali")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Its name" }), { target: { value: "Swathi" } });
+    expect(card.getByText("Swathi")).toBeTruthy();
+    // What the name means on a call, from the typed name alone.
+    expect(within(screen.getByRole("region", { name: "This step" })).getByText("Swathi")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Its name" }), { target: { value: "Anjali" } });
     // No script is written on this step: there is nothing to write.
     expect(screen.queryByText(/opening line/i)).toBeNull();
     (table as Record<string, unknown>)["/v1/agents"] = [agent()];
@@ -580,15 +605,18 @@ describe("meet your agent", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Speaks first in" }), { target: { value: "hi-IN" } });
     fireEvent.click(go);
     await waitFor(() => expect(calls.some((call) => call.method === "PUT" && call.path === "/v1/first-run/brief")).toBe(true));
-    expect(JSON.parse(calls.find((call) => call.path === "/v1/first-run/brief")?.body ?? "{}")).toEqual({ brief: typed });
+    expect(JSON.parse(calls.find((call) => call.path === "/v1/first-run/brief")?.body ?? "{}")).toEqual({
+      brief: typed,
+      job: "answer_calls",
+    });
     // The job cannot go before there is an agent.
     expect(calls.some((call) => call.path === "/v1/first-run/work")).toBe(false);
     table["/v1/first-run"] = briefed;
 
     // The questions (none here), then Name and voice in the card's language.
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
-    expect(await screen.findByRole("heading", { name: "Name your agent and pick its voice" })).toBeTruthy();
-    expect((screen.getByRole("radio", { name: /Hindi/ }) as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
+    expect((screen.getByRole("combobox", { name: "Speaks first in" }) as HTMLSelectElement).value).toBe("hi-IN");
     expect(screen.getByText("Step 2 of 3 ·", { exact: false })).toBeTruthy();
     table["/v1/agents"] = [agent({ language_primary: "hi-IN", reply_languages: ["hi-IN", "te-IN", "en-IN"] })];
     table["/v1/first-run"] = named;
@@ -638,7 +666,7 @@ describe("meet your agent", () => {
     holdCardPick("acme", { job: "answer_calls" });
     await renderClientPage(page, table);
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
-    await screen.findByRole("heading", { name: "Name your agent and pick its voice" });
+    await screen.findByRole("heading", { name: "Name your agent" });
     (table as Record<string, unknown>)["/v1/agents"] = [agent({ reply_languages: ["te-IN", "en-IN"] })];
     fireEvent.click(screen.getByRole("button", { name: /Choose its voice/ }));
     await screen.findByRole("heading", { name: "Its voice" });
@@ -665,6 +693,22 @@ describe("meet your agent", () => {
     expect((screen.getByRole("radio", { name: /Answer my calls/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByText("Ticked from what you wrote. Change it if you like.")).toBeNull();
     expect(readCardPick("acme").job).toBe("answer_calls");
+    // The example drawn on each card is a picture: heard, a job is its name and its one line.
+    const line = "Picks up when people ring your number, day or night.";
+    expect(screen.getByRole("radio", { name: "Answer my calls", description: line })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Call people" })).toBeTruthy();
+  });
+
+  it("says a file over the card can be dropped, keeping the tools, and takes it back when it leaves", async () => {
+    await renderClientPage(page, routes());
+    const box = await screen.findByRole("textbox", { name: BRIEF_TITLE });
+    const carried = { dataTransfer: { types: ["Files"], files: [] } };
+    fireEvent.dragOver(box, carried);
+    expect(screen.getByText("Drop your file here")).toBeTruthy();
+    // A recording ends when its button is hidden, so the button stays.
+    expect(screen.getByRole("button", { name: "Say it" })).toBeTruthy();
+    fireEvent.dragLeave(box, { ...carried, relatedTarget: document.body });
+    expect(screen.queryByText("Drop your file here")).toBeNull();
   });
 
   it("offers the account's own examples, never the neutral ones, and adds a tapped one to the box once", async () => {
@@ -1033,7 +1077,7 @@ describe("meet your agent", () => {
     const leads = screen.getByRole("region", { name: "Connect your lead form" });
     expect(within(leads).getByRole("link", { name: "Connect" }).getAttribute("href")).toBe("/c/acme/lead-sources");
     // What its work says first, read only: the words are changed on the work's own page.
-    expect(screen.getAllByText(`“${OPENING}”`).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("region", { name: "Anjali, ready" })).getByText(OPENING)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
@@ -1122,7 +1166,7 @@ describe("meet your agent", () => {
     expect(await screen.findByRole("heading", { name: "Hear Anjali on your phone" })).toBeTruthy();
     expect(await screen.findByText("It rings you and answers as if you had called Sri Clinic.")).toBeTruthy();
     const step = screen.getByRole("region", { name: "This step" });
-    expect(await within(step).findByText(`“${OPENING}”`)).toBeTruthy();
+    expect(await within(step).findByText(OPENING)).toBeTruthy();
     expect(within(step).queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
@@ -1401,8 +1445,8 @@ describe("meet your agent", () => {
   const NO_LINE =
     "Phone test calls are not switched on yet: the line they ring from is not set up on our side. Until it is, type to your agent on its Training tab to try it.";
 
-  it("says there is no test line yet, and offers typing to the agent instead of a retry (28 Nov 2026)", async () => {
-    await renderClientPage(
+  it("without a test line shows what it says and answers typing there, with no retry", async () => {
+    const { calls } = await renderClientPage(
       page,
       routes({
         "/v1/first-run": built(),
@@ -1411,15 +1455,116 @@ describe("meet your agent", () => {
         "/v1/trial": { ...TRIAL, can_call: false, blocked_reason: NO_LINE, blocked_rule: "trial_calling_not_ready" },
         "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
         "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
+        [`POST /v1/inbound-lines/${LINE_ID}/rehearse`]: {
+          session: "s1",
+          reply: "Yes, in Kondapur.",
+          cut_short: false,
+          stayed_quiet: false,
+          actions: [],
+          flags: [],
+          cost_note: null,
+          runs: "saved",
+        },
       }),
     );
-    expect(await screen.findByText("No test line yet")).toBeTruthy();
+    // What it says, in full, and the agent answering on this very step (24 Dec 2026).
+    expect(await screen.findByRole("heading", { name: "Meet Anjali" })).toBeTruthy();
+    expect(screen.getByText("They have a day to visit.")).toBeTruthy();
+    expect(screen.getByText(OPENING)).toBeTruthy();
+    // What the script does not have is left out, never counted as none.
+    expect(screen.queryByText(/^0 /)).toBeNull();
+    expect(screen.queryByText("What it can answer")).toBeNull();
+    expect(screen.queryByText("If they say no or not now")).toBeNull();
+    fireEvent.change(screen.getByLabelText("What the caller says"), { target: { value: "Do you have flats?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Yes, in Kondapur.")).toBeTruthy();
+    expect(calls.some((call) => call.path === `/v1/inbound-lines/${LINE_ID}/rehearse`)).toBe(true);
     expect(screen.getByText(NO_LINE)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Type to it instead" }).getAttribute("href")).toContain(
-      `/agents/${AGENT_ID}?section=training`,
-    );
     expect(screen.queryByRole("button", { name: /^Call me$/ })).toBeNull();
     expect(screen.queryByText(/try again later/i)).toBeNull();
+  });
+
+  it("offers what callers ask as lines to send, and keeps what a reply did, its checks and Start again", async () => {
+    const reply = {
+      session: "s1",
+      reply: "I will note Sunday",
+      cut_short: true,
+      stayed_quiet: false,
+      actions: [{ said: "Booked a visit", ran: false }],
+      flags: [{ kind: "too_long", reason: "This reply is long for a phone call.", in_script: true }],
+      cost_note: "This used your AI allowance.",
+      runs: "saved",
+    };
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built(),
+        "/v1/agents": [agent({ published: true })],
+        "/v1/trial": { ...TRIAL, can_call: false, blocked_reason: NO_LINE, blocked_rule: "trial_calling_not_ready" },
+        "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
+        "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
+        "/v1/business-copy": { ...NO_BUSINESS_COPY, example_questions: ["Can I see it on Sunday?", "What is the price?"] },
+        [`POST /v1/inbound-lines/${LINE_ID}/rehearse`]: reply,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Can I see it on Sunday?" }));
+    expect(await screen.findByText("I will note Sunday …")).toBeTruthy();
+    const sent = calls.find((call) => call.path === `/v1/inbound-lines/${LINE_ID}/rehearse`);
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ message: "Can I see it on Sunday?", session: null });
+    expect(screen.getByText("Only shown, not done")).toBeTruthy();
+    expect(screen.getByText("This reply is long for a phone call.")).toBeTruthy();
+    expect(screen.getByText("This used your AI allowance.")).toBeTruthy();
+    // Asked once: it is a line in the conversation now, and the other is still offered.
+    expect(screen.queryByRole("button", { name: "Can I see it on Sunday?" })).toBeNull();
+    expect(screen.getByRole("button", { name: "What is the price?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(screen.queryByText("I will note Sunday …")).toBeNull();
+    expect(screen.getByRole("button", { name: "Can I see it on Sunday?" })).toBeTruthy();
+  });
+
+  it("gives a line the agent never got back to the box, with the refusal", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built(),
+        "/v1/agents": [agent({ published: true })],
+        "/v1/trial": { ...TRIAL, can_call: false, blocked_reason: NO_LINE, blocked_rule: "trial_calling_not_ready" },
+        "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
+        "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
+        [`POST /v1/inbound-lines/${LINE_ID}/rehearse`]: problem(429, { title: "That is enough for today" }),
+      }),
+    );
+    const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "Do you have flats?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText("That is enough for today")).toBeTruthy();
+    expect(box.value).toBe("Do you have flats?");
+  });
+
+  it("types to the agent before the call on a phone, and Enter there never rings", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built(),
+        "/v1/agents": [agent({ published: true })],
+        "/v1/trial": TRIAL,
+        "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
+        "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
+        [`POST /v1/inbound-lines/${LINE_ID}/rehearse`]: {
+          session: "s1", reply: "Yes, in Kondapur.", cut_short: false, stayed_quiet: false, actions: [], flags: [], cost_note: null, runs: "saved",
+        },
+        [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: { status: "queued", blocked_reason: null, blocked_rule: null, call_id: null },
+      }),
+    );
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /This number is my own/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Type to it first" }));
+    const box = screen.getByLabelText("What the caller says");
+    fireEvent.change(box, { target: { value: "Do you have flats?" } });
+    // The browser presses a form's button on Enter unless the key is taken.
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+    expect(await screen.findByText("Yes, in Kondapur.")).toBeTruthy();
+    expect(calls.some((call) => call.path === `/v1/inbound-lines/${LINE_ID}/test-call`)).toBe(false);
   });
 
   it("gives a refusal at the press for a missing test line the same way on, never Try again", async () => {
@@ -1444,9 +1589,10 @@ describe("meet your agent", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     fireEvent.click(call);
-    expect(await screen.findByText("No test line yet")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Type to it instead" })).toBeTruthy();
+    expect(await screen.findByText(NO_LINE)).toBeTruthy();
+    expect(screen.getByLabelText("What the caller says")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Try again|Call me again/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Continue/ })).toBeTruthy();
   });
 
   it("reads the brief on the stage while the questions are written, with a way to go on at once", async () => {
@@ -1530,7 +1676,7 @@ describe("meet your agent", () => {
     expect(await screen.findByText("Mon to Sat, 9am to 6pm")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     // The answers saved, the next step is the agent's name and voice.
-    expect(await screen.findByRole("heading", { name: "Name your agent and pick its voice" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
     const sent = calls.find((call) => call.path === "/v1/first-run/answers");
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({
       answers: [{ id: "q1", hours: { opens: "09:00", closes: "18:00", closed: ["sun"] } }],
@@ -1554,17 +1700,17 @@ describe("meet your agent", () => {
     );
     fireEvent.change(await screen.findByLabelText("Closes"), { target: { value: "21:00" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    await screen.findByRole("heading", { name: "Name your agent and pick its voice" });
+    await screen.findByRole("heading", { name: "Name your agent" });
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     expect(await screen.findByText("Mon to Sat, 9am to 9pm")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    await screen.findByRole("heading", { name: "Name your agent and pick its voice" });
+    await screen.findByRole("heading", { name: "Name your agent" });
     const sent = calls.filter((call) => call.path === "/v1/first-run/answers");
     expect(sent).toHaveLength(2);
     expect(JSON.parse(sent[1]?.body ?? "{}").answers[0].hours.closes).toBe("21:00");
   });
 
-  it("reads the first call back in one column, with one next step", async () => {
+  it("reads the first call back as what it caught and what was said, with one next step", async () => {
     const CALL_ID = TEST_CALL.id;
     const startedAt = new Date(Date.now() - 60_000).toISOString();
     const summary: CallSummary = { ...TEST_CALL, started_at: startedAt, created_at: startedAt };
@@ -1611,7 +1757,11 @@ describe("meet your agent", () => {
     expect(await screen.findByRole("heading", { name: "That was Anjali's first call" })).toBeTruthy();
     expect(screen.getByText("1:12 call. Here is what it heard.")).toBeTruthy();
     expect(await screen.findByText("Suresh wants a 3 BHK in Kondapur.")).toBeTruthy();
-    expect(screen.getByText("120")).toBeTruthy();
+    // The lead it left, under the business's own labels.
+    const caught = screen.getByRole("region", { name: "What it caught" });
+    expect(within(caught).getByText("Budget (lakhs)")).toBeTruthy();
+    expect(within(caught).getByText("120")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "How it began" })).getByText("Namaskaram.")).toBeTruthy();
     // The card beside the steps and its counter restate steps 1 and 2; they are gone here.
     expect(screen.queryByRole("complementary", { name: "Your agent as it takes shape" })).toBeNull();
     expect(screen.queryByText(/of 7 ready/)).toBeNull();
@@ -1700,6 +1850,93 @@ describe("meet your agent", () => {
     await waitFor(() => expect(document.activeElement).toBe(voices));
     // The same box, not a step drawn again.
     expect(screen.getByRole("textbox", { name: "Its name" })).toBe(box);
+  });
+
+  it("offers the language's own voices to hear, and Continue waits for a voice that is picked and not used", async () => {
+    const voice = (voice_id: string, label: string, over: Record<string, unknown> = {}) => ({
+      voice_id,
+      label,
+      rung: "clear",
+      gender: null,
+      tones: [],
+      languages: ["te-IN"],
+      native_language: "te-IN",
+      language_note: "Speaks Telugu.",
+      is_custom: false,
+      offerable: true,
+      reason: null,
+      standing: "offered",
+      preview_available: true,
+      band: null,
+      ...over,
+    });
+    const catalogue = {
+      available: true,
+      note: "",
+      studio_available: true,
+      studio_note: null,
+      models: [],
+      voices: [
+        voice("engine:v1", "Kavitha", { gender: "female" }),
+        voice("engine:v2", "Arjun", { preview_available: false }),
+        voice("engine:v3", "Divya", { rung: "studio" }),
+        voice("engine:v4", "Ravi", { languages: ["hi-IN"], native_language: "hi-IN", language_note: "Speaks Hindi." }),
+      ],
+    };
+    const atName = run({ brief: "We sell flats.", questions: { status: "ready", items: [], disclosure: null } });
+    const table: Record<string, unknown> = routes({
+      "/v1/first-run": atName,
+      "PUT /v1/first-run/agent": { ...atName, agent_id: AGENT_ID, language_primary: "te-IN" },
+      "/v1/agents/engine-catalogue": catalogue,
+      [`PATCH /v1/agents/${AGENT_ID}`]: problem(409, { type: "https://whybvoice.com/problems/voice_not_offered", detail: "That voice has just been taken off the list." }),
+    });
+    const { calls } = await renderClientPage(page, table);
+    fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
+    await screen.findByRole("heading", { name: "Name your agent" });
+    table["/v1/agents"] = [agent()];
+    fireEvent.click(screen.getByRole("button", { name: /Choose its voice/ }));
+
+    const inUse = (await screen.findByRole("radio", { name: /Kavitha/ })) as HTMLInputElement;
+    expect(inUse.checked).toBe(true);
+    expect(screen.getByRole("radio", { name: /Kavitha/ }).closest("label")?.textContent).toMatch(/In use.*Woman/);
+    // A voice of another language stands on the voice page, one link away.
+    expect(screen.queryByRole("radio", { name: /Ravi/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "See every voice" }).getAttribute("href")).toBe(`/c/acme/agents/${AGENT_ID}?section=voice`);
+    expect(screen.getByRole("radio", { name: /Arjun/ }).closest("label")?.textContent).toMatch(/No sample to play yet\./);
+
+    // Only the voice being heard moves its line.
+    const row = inUse.closest("form")!.querySelector("audio")!;
+    fireEvent.play(row);
+    expect(document.querySelectorAll("[data-sounding]")).toHaveLength(1);
+    fireEvent.pause(row);
+    expect(document.querySelectorAll("[data-sounding]")).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("radio", { name: /Divya/ }));
+    const go = screen.getByRole("button", { name: /Continue/ });
+    expect(go.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Use Divya’s voice, or cancel, first.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use this voice" }));
+    expect(await screen.findByText("That voice has just been taken off the list.")).toBeTruthy();
+    const sent = calls.find((call) => call.method === "PATCH" && call.path === `/v1/agents/${AGENT_ID}`);
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ engine_voice_id: "engine:v3" });
+    // Put back, the refusal goes with it and the step can go on.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("That voice has just been taken off the list.")).toBeNull();
+    expect(inUse.checked).toBe(true);
+    expect(go.getAttribute("aria-disabled")).toBeNull();
+
+    // Used, it is the voice in use and the way on is open.
+    const divya = agent({ engine_voice_id: "engine:v3" });
+    table[`PATCH /v1/agents/${AGENT_ID}`] = divya;
+    table[`/v1/agents/${AGENT_ID}`] = divya;
+    table["/v1/agents"] = [divya];
+    fireEvent.click(screen.getByRole("radio", { name: /Divya/ }));
+    await act(() => new Promise<void>((over) => setTimeout(over, 0)));
+    fireEvent.click(screen.getByRole("button", { name: "Use this voice" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Use this voice" })).toBeNull());
+    expect((screen.getByRole("radio", { name: /Divya/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: /Divya/ }).closest("label")?.textContent).toMatch(/In use/);
+    expect(go.getAttribute("aria-disabled")).toBeNull();
   });
 
   it("asks Pip again when it could not write the script, and leads to the draft it then writes", async () => {

@@ -47,7 +47,7 @@ import { BriefStep } from "./BriefStep";
 import { HearItStep } from "./HearItStep";
 import { QuestionsStep, type GivenAnswers } from "./QuestionsStep";
 import { ResultStep, TeamStep } from "./ResultStep";
-import { GuideTop, StepBack, StepRail } from "./shell";
+import { GuideSheet, GuideTop, StepBack, StepRail } from "./shell";
 import { FIRST } from "../../_ui/copy";
 import { WorkStep, WritingStep } from "./WorkStep";
 
@@ -112,6 +112,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // Back and on "Talk it through with Pip", and each spoken piece used a recording.
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [given, setGiven] = useState<GivenAnswers | null>(null);
+  const [typedName, setTypedName] = useState<string | null>(null);
 
   const workLoaded = (lineId === null || line.data !== undefined) && (campaignId === null || campaign.data !== undefined);
   const loaded =
@@ -223,6 +224,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
             defaultLanguage={readCardPick(slug).language ?? startLanguage ?? ""}
             onBack={() => setStage("questions")}
             onDone={setStage}
+            onName={setTypedName}
           />
         );
         break;
@@ -255,11 +257,13 @@ export function MeetYourAgent({ slug }: { slug: string }) {
                 setLastCall(ended);
                 setStage("result");
               }}
+              onSkip={() => setStage("team")}
             />
           ) : agent && work ? (
             <WritingStep
               agent={agent}
               work={work}
+              brief={data?.brief ?? null}
               readError={workRead.data === undefined ? workRead.error : null}
               onRetryRead={() => void workRead.refetch()}
               onBack={() => setStage("agent")}
@@ -296,12 +300,16 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const voiceStep = run.data?.build.steps.find((entry) => entry.step === "voice");
   const voiceNote = voicePickNote(voiceStep?.fallback, voiceStep?.not_female);
   // The job stays in this tab until the agent is made, so the card reads it from there.
-  const picked = readCardPick(slug).job;
+  const held = readCardPick(slug);
+  const picked = held.job;
+  const naming = stage === "agent" && agent === null;
   const card = (compact: boolean) => (
     <AgentTakingShape
       agent={agent}
       jobs={work ? (run.data?.jobs ?? []) : []}
-      language={run.data?.language_primary ?? null}
+      // Before the agent is made the card shows the name and language it is about to get.
+      proposed={naming ? (typedName ?? run.data?.default_agent.name ?? null) : null}
+      language={run.data?.language_primary ?? (naming ? (held.language ?? startLanguage) : null)}
       brief={run.data?.brief ?? null}
       pieces={pieces}
       loaded={stage !== null}
@@ -312,7 +320,6 @@ export function MeetYourAgent({ slug }: { slug: string }) {
       work={work}
       picked={picked}
       picking={stage === "brief"}
-      opening={stage !== "hear"}
     />
   );
 
@@ -330,37 +337,31 @@ export function MeetYourAgent({ slug }: { slug: string }) {
         <ProblemNotice error={dismiss.error} />
         {steps ? (
           <div role="group" aria-label="Your progress">
-            {/* A box of its own only from `sm`: on a phone it is the first of three above the question. */}
-            <Panel className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-              <StepRail
-                steps={STEPS}
-                current={step}
-                layout="row"
-                onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
-              />
-            </Panel>
+            <StepRail
+              steps={STEPS}
+              current={step}
+              layout="row"
+              onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
+            />
           </div>
         ) : null}
 
-        {/* Two columns from `lg` while the agent is being made: the step, as wide as its cards
-            need, and the agent taking shape beside it. Once it is made (its first call and
-            after) the card only restates steps 1 and 2 and competes with the call being read,
-            so the step stands alone. The rail sits above both, so the step is not squeezed. */}
-        {!steps || stage === "result" ? (
+        {/* While the agent is being made: the step, and its first call taking shape beside it. Once it is
+            made the step has the whole width, because the script, the conversation and the call say
+            everything that card would repeat. */}
+        {!steps || stage === "hear" || stage === "result" ? (
           <section className="min-w-0" aria-label="This step">
             {body}
           </section>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
-            {/* On a phone the card comes with the second step: on the first there is nothing on it yet. */}
-            {step > 0 ? <div className="min-w-0 lg:hidden">{card(true)}</div> : null}
-            <section className="min-w-0" aria-label="This step">
-              {body}
-            </section>
-            <aside className="hidden min-w-0 lg:block" aria-label="Your agent as it takes shape">
-              <div className="lg:sticky lg:top-4">{card(false)}</div>
-            </aside>
-          </div>
+          <GuideSheet
+            // On a phone the card comes with the second step: on the first there is nothing on it yet.
+            narrow={step > 0 ? card(true) : null}
+            sideLabel="Your agent as it takes shape"
+            side={card(false)}
+          >
+            {body}
+          </GuideSheet>
         )}
       </PageStack>
     </>

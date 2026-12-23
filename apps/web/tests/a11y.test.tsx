@@ -209,6 +209,7 @@ import ClientConsoleJunction from "@/app/c/page";
 import TenantActivityPage from "@/app/admin/tenants/[tenantId]/activity/page";
 import TenantReadinessPage from "@/app/admin/tenants/[tenantId]/readiness/page";
 import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
+import BusinessSetupPage from "@/app/signup/business/page";
 import SignupPage from "@/app/signup/page";
 
 import {
@@ -4358,6 +4359,13 @@ const CLIENT_SCREENS: Screen[] = [
     file: "signup/page.tsx",
     realm: "client",
     element: () => <SignupPage />,
+    // A stranger: somebody signed in is sent on to the business.
+    routes: { "GET /v1/auth/client/session": problem(401, { type: "urn:whyb:auth/unauthorized", title: "Unauthorized", kind: "auth" }) },
+  },
+  {
+    file: "signup/business/page.tsx",
+    realm: "client",
+    element: () => <BusinessSetupPage />,
     routes: { "/v1/me": ME },
   },
   {

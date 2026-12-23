@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from apps.api.authn import google, invitations, registration
 from apps.api.authn.cookies import _is_secure, enforce_same_origin
+from apps.api.authn.own_accounts import has_account
 from apps.api.authn.routes import _require_enabled, _set_cookie
 from apps.api.authn.service import _audit
 from apps.api.authn.subjects import load_subject
@@ -99,6 +100,8 @@ class GoogleCompleteOut(BaseModel):
     joined_slug: str | None
     #: True when an invitation came with the sign-in but was addressed to another email.
     invitation_mismatch: bool
+    #: False when the person has no business yet: the page then goes to setting one up.
+    has_business: bool
 
 
 async def _signup_is_open() -> bool:
@@ -244,6 +247,7 @@ async def google_complete(
         account_created=signed_in.created,
         joined_slug=joined.slug if joined else None,
         invitation_mismatch=mismatch,
+        has_business=joined is not None or await has_account(signed_in.subject_id),
     )
 
 

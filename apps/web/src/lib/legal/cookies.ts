@@ -62,7 +62,8 @@ import type { LegalDocument } from "./types";
  *   `lib/copilot/attachments.ts`, `lib/desktopAlerts.ts`;
  * - caller-notice blanks (local, the client's own words): `caller-notice/useBlankValues.ts`;
  * - a step in progress: `integrations/oauthReturn.ts` (local, 10 minutes),
- *   `lib/api/verifyBusiness.ts` and `lib/authn/clientAuthn.ts` (session);
+ *   `lib/api/verifyBusiness.ts` and `lib/authn/clientAuthn.ts` (session), and the business
+ *   set-up form with the page this browser was last on, `lib/authn/lastPlace.ts` (local);
  * - operator support access (session, admin console): `lib/api/admin.ts`.
  *
  * All are functional: none is analytics, advertising or a cross-site identifier, so there
@@ -243,12 +244,15 @@ export const COOKIE_NOTICE: LegalDocument = {
             {
               term: "A step you started and have not finished — local or session storage",
               detail:
-                "While you connect a calendar, spreadsheet or CRM, verify your business, " +
-                "or accept an invitation by signing in with Google, the page keeps a short " +
-                "note of what was started so that the page you come back to can finish " +
-                "it. It is used only by our own pages to complete that step and is " +
-                "removed when the step finishes; a connection note also expires after ten " +
-                "minutes.",
+                "While you set up your business, connect a calendar, spreadsheet or CRM, " +
+                "verify your business, or accept an invitation by signing in with Google, " +
+                "the page keeps a short note of what was started so that the page you come " +
+                "back to can finish it. For setting up your business, the note is what you " +
+                "typed on that form. It is used only by our own pages to complete that step " +
+                "and is removed when the step finishes; a connection note also expires after " +
+                "ten minutes, and what you typed is not used after 30 days. One word stays " +
+                "after that: whether this browser was last setting up a business or in a " +
+                "dashboard, so that signing in opens the right page.",
             },
             {
               term: "Support access — session storage, operator console only",
