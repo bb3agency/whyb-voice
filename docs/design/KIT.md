@@ -175,7 +175,7 @@ help text (`InfoTip`) or actions (`Menu`).
 ### `InfoTip` — `components/console/infoTip.tsx`
 
 The ⓘ toggletip: tap, click or Enter opens it; Escape or a press outside closes it; focus
-goes to the panel itself. `label`, `children`, `align?`, `afterWords?`, `className?`; `TipAlign` sets the side for every tip of a page. For explanation a reader can do without. Never for a compliance sentence, an
+goes to the panel itself. `label`, `children`, `align?`, `afterWords?` (it ends a title that can wrap, and never falls to a line of its own), `className?`; `TipAlign` sets the side for every tip of a page. For explanation a reader can do without. Never for a compliance sentence, an
 error or a refusal: those stay on the page.
 
 ### `Menu`, `RowMenu` — `components/arc/menu.tsx`
@@ -410,7 +410,7 @@ The head of the campaign screens only. Every other page uses `PageTop`.
 THE table: `rows`, `columns`, `getRowId`, `label`, `sort` / `defaultSort` / `onSortChange`, `partialNote?` (said beside a sort that orders only the
 rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArrivals?`, `empty?` (an `EmptyState`). On a phone each row is a card, with the order chosen from a list above.
 - A column: `id`, `header`, `cell(row)`, `sort?`, `align?`, `width?` (`grow` takes the room left and wraps, `fit` never wraps), `hideBelow?`, `pin?` (`left-0`, `left-12`, `right-0`: stays in view while the table slides), `card?` (how it stands in a phone's card: `field`, `block`, `half`, `corner` for the row's menu, `none`), `flash?` (marks a polled value that changed).
-- `selection?: { selected, onChange, rowLabel, canSelect?, allLabel? }` — a tick column whose head shows the mixed state. Pair with `SelectionBar`.
+- `selection?: { selected, onChange, rowLabel, canSelect?, allLabel? }` — a tick column whose head shows the mixed state. Pair with `SelectionBar`. The ticks are one stop for Tab, moved with the arrows.
 - `NewItemsPill` (`count`, `onJump`, `anchor?`) offers rows that came while the reader was further down; `Pagination` (`count`, `page`, `onPageChange`) is a list of pages, one choice on a phone; `LoadMore` (`onLoad`, `hasMore`) adds to the end.
 
 ## Page frame and lists
@@ -436,6 +436,7 @@ rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArr
 
 ### Loading and the frame
 
+- `SkipPart part={ref} name?` before a long part (`Panel` and `DataTable` do it themselves) is the keyboard's way past it, "Skip Opening hours", seen only while it has the focus.
 - A panel of words waits as `Skeleton`, a table as `WaitingTable` (`rows`, `columns`, `head?`, `tall?`), figures as `WaitingFigures` (`arc/waiting.tsx`). One of them carries the `label`.
 - `KeepRoom name` round a list of unknown length holds, while it loads, the height it had the last time in this browser.
 - `useLastAnswer(key, now)` (`lib/lastAnswer.ts`) draws a strip over a console from the last visit's answer until this visit's comes, so it does not push the page down.
