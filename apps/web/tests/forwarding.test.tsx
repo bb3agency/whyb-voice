@@ -234,6 +234,9 @@ describe("Phone numbers > Your existing number", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toMatchObject({ whyb_number_id: "n1" });
+    // Nothing to test, and no reason to look at the phone's own forwarding, until it has a number.
+    expect(screen.queryByRole("heading", { name: "Test it" })).toBeNull();
+    expect(screen.queryByText("No calls in three days")).toBeNull();
   });
 
   it("offers no test, and no instructions for one, while test calls are not available", async () => {

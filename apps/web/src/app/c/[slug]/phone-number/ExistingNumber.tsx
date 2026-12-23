@@ -137,7 +137,7 @@ export function CallsAtOnce({ session }: { session: Session }) {
           onRetry={() => void lines.refetch()}
         />
       ) : (
-        <SettingRows className="-my-3">
+        <SettingRows className="-mt-1.5 -mb-3">
           <SettingRow
             label="Most at one time"
             hint={<AskForMoreLines session={session} />}
@@ -239,7 +239,8 @@ function LineSettings({
             The WHYB Voice number it forwarded to is gone.
           </NoticeBox>
         )}
-        {line.quiet_since && (
+        {/* With nowhere to send its calls, there is nothing to switch on or test yet. */}
+        {target && line.quiet_since && (
           <NoticeBox
             tone="warn"
             title="No calls in three days"
@@ -371,10 +372,12 @@ function LineSettings({
           </Disclosure>
         )}
 
-        <div id={`test-${line.id}`} className="scroll-mt-24 space-y-2">
-          <h3 className="text-body font-semibold text-ink">Test it</h3>
-          <TestPanel session={session} line={line} allowed={allowed} available={testingAvailable} factsAbove />
-        </div>
+        {target && (
+          <div id={`test-${line.id}`} className="scroll-mt-24 space-y-2">
+            <h3 className="text-body font-semibold text-ink">Test it</h3>
+            <TestPanel session={session} line={line} allowed={allowed} available={testingAvailable} factsAbove />
+          </div>
+        )}
 
         <button
           type="button"
