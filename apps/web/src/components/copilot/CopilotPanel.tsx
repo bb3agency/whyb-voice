@@ -37,6 +37,7 @@ import {
   useConversationInPage,
   type AssistantRequest,
 } from "@/lib/copilot/launcher";
+import { StreamDroppedProblem } from "@/lib/copilot/stream";
 import { useCopilotConversation, type CopilotTurn } from "@/lib/copilot/useCopilotConversation";
 
 import { AnswerText } from "./answerText";
@@ -205,8 +206,20 @@ export function CopilotPanel({
     // The person's own question is shown to them, wherever they had scrolled to.
     stick.current = true;
     setUnseen(0);
+    unsent.current = words;
     conversation.ask(words, tray.take());
   };
+  // A QUESTION THAT WAS REFUSED OR NEVER ARRIVED is kept as a draft while its error stands: it is in
+  // no stored conversation, so closing the panel then lost the words with it. One whose answer was cut
+  // off half way was taken, and is stored.
+  const unsent = useRef("");
+  const refused = conversation.error != null && !(conversation.error instanceof StreamDroppedProblem);
+  useEffect(() => {
+    if (unsent.current === "") return;
+    const kept = pageMemory.getItem(draftKey) ?? "";
+    if (refused && kept === "") pageMemory.setItem(draftKey, unsent.current);
+    else if (!refused && kept === unsent.current) pageMemory.removeItem(draftKey);
+  }, [refused, draftKey]);
   const send = () => {
     if (!canAsk || conversation.asking) return;
     askWith(question);
@@ -1172,6 +1185,7 @@ export function CopilotPanel({
           onCancel={() => setForgetting(false)}
           onConfirm={() => {
             setForgetting(false);
+            unsent.current = "";
             conversation.reset();
           }}
         >

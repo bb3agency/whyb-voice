@@ -213,6 +213,19 @@ describe("askCopilot", () => {
     expect((failure as ApiProblem).code).toBe("ai_quota_exceeded");
   });
 
+  it("says no answer came back when the question is lost, not that a change went unconfirmed", async () => {
+    for (const lost of [
+      async () => Promise.reject(new TypeError("Failed to fetch")),
+      async () => new Response("<html>Bad gateway</html>", { status: 502, headers: { "content-type": "text/html" } }),
+    ]) {
+      vi.stubGlobal("fetch", vi.fn(lost));
+      const failure: unknown = await askCopilot(SESSION, BODY, handlers()).catch((cause: unknown) => cause);
+      expect(failure).toBeInstanceOf(ApiProblem);
+      expect((failure as ApiProblem).message).toBe("No answer came back from Pip.");
+      expect((failure as ApiProblem).retryable).toBe(true);
+    }
+  });
+
   it("turns an `error` event inside a 200 stream into the same problem class", async () => {
     vi.stubGlobal(
       "fetch",

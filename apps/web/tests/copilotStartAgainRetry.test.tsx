@@ -131,3 +131,46 @@ describe("Try again after Start again was refused", () => {
     await waitFor(() => expect(screen.queryByText("Not now.")).toBeNull());
   });
 });
+
+describe("a question Pip never took", () => {
+  it("is in the box again when the panel is opened again, and gone once it was answered", async () => {
+    let refuse = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input).replace(API_BASE, "");
+        if (path.startsWith("/v1/copilot/conversation")) return json({ turns: [], has_more: false });
+        if (!path.startsWith("/v1/copilot/ask")) return json({});
+        if (refuse) return json({ title: "Busy", detail: "Too many questions at once.", kind: "rate_limited", retryable: true }, 429);
+        return new Response('event: text\ndata: {"delta":"Twelve."}\n\nevent: done\ndata: {"disclosure":null}\n\n', {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const both = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <Screen />
+          <PanelMount />
+        </QueryClientProvider>,
+      );
+    const box = () => screen.getByRole("textbox") as HTMLTextAreaElement;
+    const first = both();
+    fireEvent.change(box(), { target: { value: "How many calls yesterday?" } });
+    await act(async () => fireEvent.keyDown(box(), { key: "Enter" }));
+    await screen.findByText("Too many questions at once.");
+    expect(box().value).toBe("");
+
+    first.unmount();
+    const second = both();
+    expect(box().value).toBe("How many calls yesterday?");
+
+    refuse = false;
+    await act(async () => fireEvent.keyDown(box(), { key: "Enter" }));
+    await screen.findByText("Twelve.");
+    second.unmount();
+    both();
+    expect(box().value).toBe("");
+  });
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
 
@@ -57,6 +57,17 @@ export function ActivityLog({ session, realm }: { session: Session; realm: Realm
     const seen = new Set(fresh.map((row) => row.id));
     return [...fresh, ...older.filter((row) => !seen.has(row.id))];
   }, [activity.data, older]);
+  // New entries push the last of the first page off it. With older pages open under it, those rows
+  // are on neither, and the log would have a hole where they stood.
+  const firstPage = useRef<CopilotActionOut[]>([]);
+  useEffect(() => {
+    const now = activity.data?.actions;
+    if (now === undefined) return;
+    const here = new Set(now.map((row) => row.id));
+    const pushedOff = firstPage.current.filter((row) => !here.has(row.id));
+    firstPage.current = now;
+    if (pushedOff.length > 0) setOlder((rows) => (rows.length === 0 ? rows : [...pushedOff, ...rows]));
+  }, [activity.data]);
   const scroller = useNewItems<HTMLDivElement>({
     itemCount: rows.length,
     label: `What ${ASSISTANT_NAME} did`,

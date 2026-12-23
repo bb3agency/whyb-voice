@@ -403,6 +403,36 @@ describe("the activity log", () => {
   });
 });
 
+describe("the activity log with older pages open", () => {
+  it("keeps the rows a new entry pushes off the first page", async () => {
+    const row = (n: number) => ({ ...DONE_ACTION, id: `row-${n}`, summary: `Change ${n}`, created_at: `2026-11-09T06:0${n}:00Z` });
+    const first = "/v1/copilot/actions?limit=30";
+    const table: Record<string, unknown> = {
+      ...workspaceRoutes(),
+      [first]: { actions: [row(5), row(4)], has_more: true },
+      [`${first}&before=${encodeURIComponent(row(4).created_at)}`]: { actions: [row(3)], has_more: false },
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await renderClientPage(
+      <WithSession>{(session) => <ActivityLog session={session} realm="client" />}</WithSession>,
+      table,
+      "acme",
+      client,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+    await screen.findByText("Change 3");
+
+    table[first] = { actions: [row(6), row(5)], has_more: true };
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await screen.findByText("Change 6");
+    expect(screen.getAllByText(/^Change \d$/).map((line) => line.textContent)).toEqual(
+      ["Change 6", "Change 5", "Change 4", "Change 3"],
+    );
+  });
+});
+
 describe("routines", () => {
   it("creates a routine one question at a time and sends a schedule in order", async () => {
     const view = await renderClientPage(

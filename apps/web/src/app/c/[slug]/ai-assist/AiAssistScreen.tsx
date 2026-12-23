@@ -189,7 +189,7 @@ export function AiAssistScreen() {
       <PageStack>
         {quota.error && (
           <Panel>
-            <ProblemNotice what="How much AI help is left did not load." error={quota.error} onRetry={() => void quota.refetch()} />
+            <ProblemNotice what={data ? "How much AI help is left did not refresh." : "How much AI help is left did not load."} error={quota.error} onRetry={() => void quota.refetch()} />
           </Panel>
         )}
 

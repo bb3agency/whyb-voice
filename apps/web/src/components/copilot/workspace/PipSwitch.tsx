@@ -27,7 +27,7 @@ export function PipSwitch({ session }: { session: Session }) {
 
   return (
     <Section title={`${ASSISTANT_NAME} for this account`}>
-      {consent.error != null ? (
+      {consent.error != null && !consent.data ? (
         <ProblemNotice what={`We could not check whether ${ASSISTANT_NAME} is on.`} error={consent.error} onRetry={() => void consent.refetch()} />
       ) : !consent.data ? (
         <Skeleton rows={2} label={`Reading whether ${ASSISTANT_NAME} is on`} />

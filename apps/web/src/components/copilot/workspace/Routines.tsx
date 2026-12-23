@@ -432,7 +432,7 @@ const RUN_WORDS: Record<string, string> = {
 
 function RunHistory({ session, routineId }: { session: Session; routineId: string }) {
   const runs = useRoutineRuns(session, routineId);
-  if (runs.error != null) {
+  if (runs.error != null && runs.data === undefined) {
     return <ProblemNotice what="The history did not load." error={runs.error} onRetry={() => void runs.refetch()} />;
   }
   if (runs.data === undefined) return <Skeleton rows={4} label="Loading history…" />;

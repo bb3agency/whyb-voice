@@ -1,7 +1,7 @@
 "use client";
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { ApiProblem, openEventStream, type Session } from "@/lib/api/client";
+import { ApiProblem, TransportProblem, openEventStream, type Session } from "@/lib/api/client";
 
 import type {
   CopilotAction,
@@ -152,6 +152,25 @@ export class StreamDroppedProblem extends ApiProblem {
 }
 
 /**
+ * The question went out and nothing came back. A question is safe to ask again, so it does not get
+ * the words of a write whose answer was lost ("check whether it did before you try again").
+ */
+class NoAnswerProblem extends ApiProblem {
+  constructor(lost: ApiProblem) {
+    super(0, {
+      kind: "transient",
+      type: "urn:whyb:browser/copilot_no_answer",
+      title: "No answer came back",
+      detail: `No answer came back from ${ASSISTANT_NAME}.`,
+      remediation: "Ask again. If you asked for a change, look first whether it was made.",
+      retryable: true,
+      trace_id: lost.traceId,
+    });
+    this.name = "NoAnswerProblem";
+  }
+}
+
+/**
  * How long we wait for the RESPONSE HEADERS, and nothing else.
  *
  * Below `REQUEST_TIMEOUT_MS` (70s) on purpose, and it governs a different thing: the
@@ -235,12 +254,14 @@ export async function askCopilot(
   options: { signal?: AbortSignal } = {},
 ): Promise<void> {
   let finished = false;
+  let answering = false;
   await openEventStream(session, copilotAskPath(body.screen.realm), {
     method: "POST",
     body,
     signal: options.signal,
     headersTimeoutMs: COPILOT_HEADERS_TIMEOUT_MS,
     onEvent: (event) => {
+      answering = true;
       if (event.event === "text") {
         const payload = safeJson(event.data) as { delta?: string } | null;
         if (typeof payload?.delta === "string") handlers.onText(payload.delta);
@@ -332,6 +353,14 @@ export async function askCopilot(
         if (problem !== null) throw new ApiProblem(200, problem);
       }
     },
+  }).catch((cause: unknown) => {
+    // Lost on the way back, or answered for by the gateway in front of the server.
+    const lost =
+      cause instanceof TransportProblem
+        ? cause.reason !== "offline"
+        : cause instanceof ApiProblem && cause.status >= 500 && cause.kind === "unavailable";
+    if (!lost) throw cause;
+    throw answering ? new StreamDroppedProblem() : new NoAnswerProblem(cause as ApiProblem);
   });
   // A stream that ended without `done` — including a 200 with no body — was cut.
   if (!finished) throw new StreamDroppedProblem();
