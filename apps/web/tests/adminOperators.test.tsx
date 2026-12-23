@@ -23,12 +23,14 @@ import {
   type Operator,
   ROLE_COPY,
 } from "@/lib/api/adminOperators";
+import { Providers } from "@/app/providers";
 import { HOLDS_PATH } from "@/lib/api/holds";
 import { OPEN_CALL_LINE_REQUESTS_PATH } from "@/lib/api/callLines";
 import { KYC_REVIEWS_PATH } from "@/lib/api/kycReview";
 
 import {
   browserOffline,
+  noReply,
   problem,
   renderAdminPage,
   stillLoading,
@@ -475,6 +477,33 @@ describe("the typed confirmation on a consequential act", () => {
         reason: "she is taking over the platform keys",
       });
     });
+  });
+
+  it("never turns a promotion into a demotion when the answer to it was lost", async () => {
+    let role: Operator["role"] = "operator";
+    const { calls } = renderAdminPage(
+      <Providers>
+        <OperatorsPage />
+      </Providers>,
+      {
+        ...routes(null),
+        [OPERATORS_PATH]: () => listOf(FOUNDER, operator({ role })),
+        [`PATCH ${OPERATORS_PATH}/${ASHA_ID}`]: () => {
+          role = "superadmin";
+          return noReply();
+        },
+      },
+    );
+    await screen.findByText("Asha Rao");
+    await chooseRowAction("Asha Rao", /^Change role/);
+    const phrase = operatorConfirmPhrase(operator());
+    type(/Why you are changing Asha Rao's role/, "she is taking over the platform keys");
+    type(new RegExp(`Type ${phrase} to confirm`), phrase);
+    fireEvent.click(screen.getByRole("button", { name: "Promote to super admin" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Demote to admin" })).toBeNull();
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
   });
 
   it("keeps the button dead until the exact string and a real reason are present", async () => {

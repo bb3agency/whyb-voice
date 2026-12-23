@@ -41,6 +41,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 
@@ -122,6 +123,8 @@ export function CallMistakesScreen() {
 
   const summary = data ? boardSummary(data) : null;
   const reaching = data?.items.filter((row) => REACHING.has(row.state)) ?? [];
+  // In a state newer than this page: listed all the same, or a mistake would be on no list at all.
+  const unplaced = data?.items.filter((row) => !REACHING.has(row.state) && !FOLDS.some((fold) => fold.state === row.state)) ?? [];
 
   useCopilotSurface({
     route: "/admin/ops/call-mistakes",
@@ -245,6 +248,11 @@ export function CallMistakesScreen() {
                   );
                 })
               : null}
+            {data && unplaced.length > 0 ? (
+              <FoldPanel title="Others" aside={formatCount(unplaced.length)} defaultOpen={false}>
+                <MistakeList rows={unplaced} label="Others" checkedCalls={data.checked_calls} onNote={setNoting} />
+              </FoldPanel>
+            ) : null}
             <SharedRules rules={repairs.data?.shared_rules ?? []} />
             <ScriptFixes />
             <SpeechFixes />
@@ -344,7 +352,7 @@ const notInScript = (row: FleetFix) => row.state === "needs_person" && row.still
 function standing(row: FleetFix): { words: string; tone: NoticeTone } {
   if (isHistory(row)) return { words: "Waiting for calls", tone: "neutral" };
   if (notInScript(row)) return { words: "Handed on", tone: "neutral" };
-  return { words: FIX_STATE_WORDS[row.state], tone: FIX_TONES[row.state] };
+  return { words: wordsFor(FIX_STATE_WORDS, row.state), tone: lookup(FIX_TONES, row.state) ?? "neutral" };
 }
 
 /** Why it stands there: what stopped it, or the script versions a fix moved between. */

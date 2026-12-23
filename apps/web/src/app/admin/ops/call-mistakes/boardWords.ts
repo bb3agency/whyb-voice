@@ -1,6 +1,7 @@
 import { formatCount, formatCountOf, formatISTDate } from "@/components/ui";
 import type { PlatformMistake, PlatformMistakeState, PlatformMistakes } from "@/lib/api/callMistakes";
 import { engineInSentence } from "@/lib/engineLabel";
+import { plainWords } from "@/lib/plainWords";
 
 /** The states in which callers hear the mistake today. */
 export const REACHING: ReadonlySet<PlatformMistakeState> = new Set<PlatformMistakeState>(["reaching", "back"]);
@@ -15,7 +16,7 @@ export function factLine(row: PlatformMistake, checkedCalls: number): string {
         // Under a hundred calls the rate would only be the same fraction made to look exact.
         checkedCalls >= 100 ? `${row.per_100_calls} in 100` : null,
         formatCountOf(row.accounts, "client"),
-        `last on ${formatISTDate(row.last_seen_at)}`,
+        row.last_seen_at ? `last on ${formatISTDate(row.last_seen_at)}` : null,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -25,10 +26,15 @@ export function factLine(row: PlatformMistake, checkedCalls: number): string {
       return row.last_seen_at
         ? `Not heard since ${formatISTDate(row.last_seen_at)}, over ${formatCountOf(row.clean_calls, "call")}`
         : `Not heard on any of ${formatCountOf(row.clean_calls, "call")}`;
-    case "no_calls":
-      return `Heard on ${formatCountOf(row.earlier_calls, "earlier call")}, last on ${formatISTDate(row.earlier_example?.started_at)}`;
+    case "no_calls": {
+      const last = formatISTDate(row.earlier_example?.started_at);
+      return `Heard on ${formatCountOf(row.earlier_calls, "earlier call")}${last ? `, last on ${last}` : ""}`;
+    }
     case "never_seen":
       return "Never heard on any call";
+    default:
+      // The API is released apart from this page, so a state may be newer than the ones above.
+      return plainWords(row.state);
   }
 }
 

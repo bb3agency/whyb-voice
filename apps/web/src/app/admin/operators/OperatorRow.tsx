@@ -12,6 +12,7 @@ import {
   operatorLabel,
   selfAdministrationBlock,
   tierChangeTarget,
+  type AdminRole,
   type Operator,
 } from "@/lib/api/adminOperators";
 import { lookup } from "@/lib/lookup";
@@ -76,6 +77,9 @@ export function OperatorRow({
   restriction: string | null;
 }) {
   const [open, setOpen] = useState<RowAction | null>(null);
+  // Held from the press: the list is read again behind the dialog, and a role somebody else (or
+  // this very change, its answer lost) has moved by then would turn "make" into "take away".
+  const [roleTo, setRoleTo] = useState<AdminRole | null>(null);
   const row = useRef<HTMLLIElement>(null);
   const selfBlock = selfAdministrationBlock(operator, viewerId);
   const label = operatorLabel(operator);
@@ -97,7 +101,10 @@ export function OperatorRow({
       label: "Change role",
       disabled: target === null,
       hint: target === null ? "Role not recognised" : undefined,
-      onSelect: () => setOpen("role"),
+      onSelect: () => {
+        setRoleTo(target);
+        setOpen("role");
+      },
     },
     // Only for an account that never set a password: for anyone else it would be a
     // password reset, which the API refuses (`operator_already_activated`).
@@ -163,8 +170,8 @@ export function OperatorRow({
         {actionable && <RowMenu label={label} items={items} />}
       </div>
 
-      {open === "role" && target !== null && (
-        <RoleChangePanel operator={operator} target={target} onClose={close} />
+      {open === "role" && roleTo !== null && (
+        <RoleChangePanel operator={operator} target={roleTo} onClose={close} />
       )}
       {open === "revoke" && <RevokePanel operator={operator} onClose={close} />}
       {open === "resend" && <ResendPanel operator={operator} onClose={close} />}

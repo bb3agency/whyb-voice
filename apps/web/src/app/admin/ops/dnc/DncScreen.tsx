@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ListPlus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useLanded } from "@/app/admin/useLanded";
 import { MonoValue, dncSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -43,6 +44,8 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { useNextRow } from "../useNextRow";
 import { ReleaseConfirm, SuppressForm } from "./dncDrawers";
+
+const RELEASED = "Every client may dial it again from the next call round.";
 
 /** How long the typing rests before a whole number is asked of the server. */
 const SETTLE_MS = 400;
@@ -89,7 +92,7 @@ export function DncScreen() {
   const releaseFeedback = useActionFeedback(release, {
     errorDisplay: "inline",
     successToast: () => `Released ${releasing.current}`,
-    successDescription: "Every client may dial it again from the next call round.",
+    successDescription: RELEASED,
   });
   /*
    * `ops:manage` (superadmin only), asked of `GET /v1/admin/me` so the controls disable
@@ -143,6 +146,17 @@ export function DncScreen() {
   const said = searchAnswer(truncated, asking || lookup.isPending, lookup.data);
   const releasingEntry =
     rows?.find((entry) => entry.id === releasingId) ?? (found?.id === releasingId ? found : undefined);
+  // The list read again without it takes the drawer away, and with it the words about the lost
+  // answer. Past the ceiling a missing row proves nothing, so there the drawer's words stand.
+  useLanded(release.error, releasingId !== null && rows !== undefined && !truncated && releasingEntry === undefined, () => {
+    setReleasingId(null);
+    toast({
+      id: "dnc-released",
+      kind: "success",
+      title: `Released ${releasing.current}`,
+      description: RELEASED,
+    });
+  });
 
   /*
    * Every row is a phone number, so this declaration carries none of them and no field.

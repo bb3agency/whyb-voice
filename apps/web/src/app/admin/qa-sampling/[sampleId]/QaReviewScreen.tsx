@@ -32,6 +32,7 @@ import {
   useQaSample,
   useReviewQaSample,
   VERDICTS,
+  verdictCopy,
   type QaSampleDetail,
   type QaVerdict,
 } from "@/lib/api/qaSamples";
@@ -403,7 +404,7 @@ function Recorded({
   next: ReactNode;
 }) {
   const { sample, call } = data;
-  const recorded = VERDICTS[verdict];
+  const recorded = verdictCopy(verdict);
   const followUp = verdict !== "clean";
   return (
     <div className="space-y-4">
@@ -446,7 +447,7 @@ function Recorded({
 
 /** What "Ask Pip" writes in Pip's ask box. Names the client and agent, never the caller. */
 export function pipPrompt(client: string, agent: string, verdict: QaVerdict): string {
-  return `I marked a sampled call from ${client} (agent ${agent}) as ${VERDICTS[verdict].label.toLowerCase()}. What should I check in this agent's set-up?`;
+  return `I marked a sampled call from ${client} (agent ${agent}) as ${verdictCopy(verdict).label.toLowerCase()}. What should I check in this agent's set-up?`;
 }
 
 /** "Next call to review" under the queue's own client and week, or "All caught up". */

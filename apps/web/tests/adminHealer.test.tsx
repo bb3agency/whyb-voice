@@ -364,6 +364,20 @@ describe("the problems", () => {
     expect(key.getAttribute("href")).toBe("/admin/ops/config?section=credentials&credential=plivo_auth_token");
   });
 
+  it("lists a problem in a part this build does not know as one that needs you", async () => {
+    await renderAdminRoute(
+      <OpsHealerPage />,
+      routes({
+        "/v1/ops/healer/incidents?open_only=true&limit=51": {
+          items: [{ ...incident({}), bucket: "handed_over", problem: "A line went quiet" }],
+        },
+      }),
+    );
+    await settle();
+    expect(row("A line went quiet")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you now.")).toBeNull();
+  });
+
   it("says nothing needs you when nothing does", async () => {
     await renderAdminRoute(
       <OpsHealerPage />,

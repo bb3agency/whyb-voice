@@ -10,6 +10,8 @@ import { Skeleton, formatCount, formatIST, type NoticeTone } from "@/components/
 import { Why } from "@/components/why";
 import { HEALER_LIST_LIMIT, type HealerCheck, type HealerResult, type HealerResults } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 import { ReadFailure } from "@/components/admin/readFailure";
 import { ActionLink } from "./actionLink";
@@ -76,7 +78,7 @@ function Counts({ data }: { data: HealerResults }) {
 }
 
 function ResultRow({ result }: { result: HealerResult }) {
-  const pill = RESULT_PILL[result.kind];
+  const pill = lookup(RESULT_PILL, result.kind) ?? { text: plainWords(result.kind), tone: "neutral" as const };
   const who = [
     result.client?.name,
     result.agent_name,

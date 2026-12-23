@@ -32,6 +32,7 @@ import {
   QUEUE_MAX_OFFSET,
   QUEUE_PAGE_SIZE,
   VERDICTS,
+  verdictCopy,
   filtersFromSearch,
   filtersToSearch,
   useNextWaiting,
@@ -482,7 +483,7 @@ function Results({
 
 /** One call: the whole row is the link into its review (UX-DOCTRINE §4, one target). */
 function SampleRow({ row, search }: { row: QaSample; search: string }) {
-  const verdict = row.verdict ? VERDICTS[row.verdict] : null;
+  const verdict = row.verdict ? verdictCopy(row.verdict) : null;
   return (
     <li>
       <Link

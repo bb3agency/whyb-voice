@@ -21,12 +21,14 @@ import {
   type VoiceLine,
   type VoiceLineGroup,
 } from "@/lib/api/voiceLines";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FormFoot } from "../FormFoot";
 import { useOpenRows } from "../useOpenRows";
 
-import { LINE_NAMES } from "./describe";
+import { lineName } from "./describe";
 
 const SOURCE_PILLS: Record<VoiceLine["source"], { tone: "ok" | "neutral" | "warn"; label: string }> = {
   written: { tone: "ok", label: "Your words" },
@@ -173,7 +175,7 @@ function LineRow({
   onEdit: () => void;
   onClose: () => void;
 }) {
-  const pill = SOURCE_PILLS[row.source];
+  const pill = lookup(SOURCE_PILLS, row.source) ?? { tone: "neutral" as const, label: plainWords(row.source) };
   const note = meanwhile(row);
   return (
     <li className="space-y-2 py-3 first:pt-0 last:pb-0">
@@ -185,7 +187,7 @@ function LineRow({
       >
         {/* Full width on a phone, so the pill wraps under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
-          <p className="text-body font-semibold text-ink">{LINE_NAMES[group.line]}</p>
+          <p className="text-body font-semibold text-ink">{lineName(group.line)}</p>
           <p className="text-meta text-ink-muted">{group.use}</p>
           {row.said ? (
             <p
@@ -216,7 +218,7 @@ function LineRow({
             type="button"
             className={SECONDARY_BUTTON_SM}
             onClick={onEdit}
-            aria-label={`${row.waiting ? "Write" : "Edit"}: ${LINE_NAMES[group.line]}, ${row.language_name}`}
+            aria-label={`${row.waiting ? "Write" : "Edit"}: ${lineName(group.line)}, ${row.language_name}`}
           >
             {row.waiting ? "Write it" : "Edit"}
           </button>

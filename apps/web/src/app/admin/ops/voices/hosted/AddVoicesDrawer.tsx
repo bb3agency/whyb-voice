@@ -29,7 +29,7 @@ import { NO_FILTERS, accentOf, applyFilters, choices, findByVoiceId, metaLine, t
 /** A voice not yet added has no offer state worth filtering on. */
 const ALL_STATES: VoiceFilters = { ...NO_FILTERS, state: "any" };
 
-type Outcome = { added: string[]; failed: { voiceId: string; label: string }[] };
+type Outcome = { added: string[]; failed: { voiceId: string; label: string }[]; error: unknown };
 
 /**
  * ADD VOICES (D-687): pick from every voice the platform lists for us, in one flow — search
@@ -72,13 +72,15 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
     });
 
   async function addSelected() {
-    const result: Outcome = { added: [], failed: [] };
+    const result: Outcome = { added: [], failed: [], error: null };
     // One request per voice: the route adds one, idempotently, and audits each.
     for (const voice of candidates.filter((v) => selected.has(v.voice_id))) {
       try {
         await add.mutateAsync(voice.voice_id);
         result.added.push(voice.label);
-      } catch {
+      } catch (error) {
+        // Kept here: the hook's own error is gone as soon as the next voice goes through.
+        result.error = error;
         result.failed.push({ voiceId: voice.voice_id, label: voice.label });
       }
     }
@@ -100,6 +102,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
       description="Voices you can offer clients. Added voices start switched off."
       width="lg"
       dirty={count > 0 && !busy}
+      busy={busy}
       footer={
         <>
           {/* Over the buttons, where the person who pressed one is looking. */}
@@ -110,13 +113,13 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
               )}
               {outcome.failed.length > 0 && (
                 <ProblemNotice
-                  error={add.error}
+                  error={outcome.error}
                   what={`Not added: ${outcome.failed.map((f) => f.label).join(", ")}. Still ticked, to try again`}
                 />
               )}
             </div>
           )}
-          <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+          <button type="button" className={SECONDARY_BUTTON} disabled={busy} onClick={onClose}>
             {outcome && count === 0 ? "Done" : "Cancel"}
           </button>
           <ActionButton

@@ -1,10 +1,11 @@
 import type { ReviewItem } from "@/lib/api/speaking";
 import type { VoiceLineGroup } from "@/lib/api/voiceLines";
 import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 import { formatINRExact } from "@/lib/numberDisplay";
 
 /** The fixed lines callers hear, by what happens on the call. */
-export const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
+const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
   handover: "Putting the caller through",
   on_the_line: "Are you still on the line?",
   still_there: "Can you see it?",
@@ -14,6 +15,11 @@ export const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
   time_up: "The call ran out of time",
   cannot_share: "Asked for its instructions",
 };
+
+/** A line the API has and this page does not name yet is shown by its own word. */
+export function lineName(line: string): string {
+  return wordsFor(LINE_NAMES, line);
+}
 
 /** The kinds written as English instructions to the agents; the rest are in the language itself. */
 export const INSTRUCTIONS: ReadonlySet<ReviewItem["kind"]> = new Set(["register", "number_rule", "punctuation"]);
@@ -46,7 +52,7 @@ export interface Described {
 export function describeItem(item: ReviewItem): Described {
   switch (item.kind) {
     case "line":
-      return { title: lookup(LINE_NAMES, item.key) ?? item.key, when: item.said_when ?? "" };
+      return { title: lineName(item.key), when: item.said_when ?? "" };
     case "opening":
       return { title: "Opening line", when: `${lookup(OPENING_LABELS, item.key) ?? item.key}.` };
     case "filler":

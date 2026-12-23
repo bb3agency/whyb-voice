@@ -35,7 +35,8 @@
 
 import type { NoticeTone } from "@/components/ui";
 import { livePoll } from "@/lib/live/liveStatus";
-import { hasKey } from "@/lib/lookup";
+import { hasKey, lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 import {
   keepPreviousData,
   useMutation,
@@ -80,6 +81,11 @@ export const VERDICTS: Record<QaVerdict, { label: string; meaning: string; tone:
     tone: "stop",
   },
 };
+
+/** A verdict in words. The API is released apart from this page, so one may be newer than the table. */
+export function verdictCopy(verdict: string): { label: string; meaning: string; tone: NoticeTone } {
+  return lookup(VERDICTS, verdict) ?? { label: plainWords(verdict), meaning: "", tone: "neutral" };
+}
 
 /** Which calls the queue lists. */
 export type QueueStatus = "waiting" | "reviewed" | "all";

@@ -49,6 +49,8 @@ import {
   type AnnouncementDraft,
 } from "./announcementDraft";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 const STATE: Record<AdminAnnouncement["state"], { label: string; tone: NoticeTone }> = {
   showing: { label: "Showing now", tone: "ok" },
@@ -258,6 +260,7 @@ export function AnnouncementsScreen() {
         width="lg"
         formId={formId}
         dirty={dirty && saving.status !== "success"}
+        busy={saving.status === "pending"}
         footer={
           <>
             {/* In the foot, with the button it answers: the end of this form is out of sight. */}
@@ -269,7 +272,12 @@ export function AnnouncementsScreen() {
             {editing?.mode === "edit" && unchanged ? (
               <span className="text-meta text-ink-muted">Nothing has changed yet.</span>
             ) : null}
-            <button type="button" className={SECONDARY_BUTTON} onClick={() => (dirty ? setLeaving(true) : close())}>
+            <button
+              type="button"
+              className={SECONDARY_BUTTON}
+              disabled={saving.status === "pending"}
+              onClick={() => (dirty ? setLeaving(true) : close())}
+            >
               Cancel
             </button>
             <ActionButton
@@ -336,7 +344,8 @@ function AnnouncementRow({
   onEdit: () => void;
   onEnd: () => void;
 }) {
-  const state = STATE[row.state];
+  // The API is released apart from this page, so a state may be newer than the table above.
+  const state = lookup(STATE, row.state) ?? { label: plainWords(row.state), tone: "neutral" as const };
   const tone = TONE_OPTIONS.find((option) => option.value === row.tone);
   const live = row.state === "showing" || row.state === "scheduled";
   const until = row.state === "ended" ? row.ended_at : row.ends_at;

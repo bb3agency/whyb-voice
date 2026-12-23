@@ -775,6 +775,7 @@ function RoundPanel({ roundId }: { roundId: string }) {
   const at = index ?? firstOpen;
   const current = data?.trials[at];
   const allRated = data !== undefined && data.rated >= data.pairs;
+  const unsavedAt = data?.trials.find((trial) => unsaved[trial.id] !== undefined);
 
   /** On to the next pair not rated yet, after this one or from the start. */
   const next = () => {
@@ -873,7 +874,8 @@ function RoundPanel({ roundId }: { roundId: string }) {
               status={finishFeedback.status}
               pendingLabel="Finishing…"
               successLabel="Finished"
-              waitingFor={allRated ? null : "Rate every pair first."}
+              // Finishing shows which voice was which, so a score still unsaved could never be saved.
+              waitingFor={!allRated ? "Rate every pair first." : unsavedAt ? `Save pair ${unsavedAt.position} first.` : null}
               onClick={() => finishFeedback.run()}
             >
               Finish and show providers

@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+import { useLanded } from "@/app/admin/useLanded";
 import { Field } from "@/components/arc/field";
 import { useActionFeedback, type ActionFeedbackOptions } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FIELD, FIELD_LABEL } from "@/components/ui";
-import { usePostStatus, type HealerIncident, type StatusComponentKey } from "@/lib/api/opsHealer";
+import { useHealerIncidents, usePostStatus, type HealerIncident, type StatusComponentKey } from "@/lib/api/opsHealer";
 import { siteUrl } from "@/lib/site";
 
 export const STATUS_COMPONENTS: { value: StatusComponentKey; label: string }[] = [
@@ -47,6 +48,14 @@ export function StatusDialog({ incident, onClose }: { incident: HealerIncident |
     posted(changing ? "Status page notice changed" : "Posted on the status page"),
   );
   // Each opening mounts this afresh, so it starts from what the public reads now.
+  const problems = useHealerIncidents().data?.items ?? [];
+  useLanded(
+    post.error,
+    problems.some(
+      (one) => one.public && one.public_title === post.variables?.title && (incident === null || one.id === incident.id),
+    ),
+    onClose,
+  );
   const [title, setTitle] = useState(incident?.public_title ?? "");
   const [component, setComponent] = useState<StatusComponentKey>(incident?.component ?? "calls");
   useEffect(() => {
@@ -141,6 +150,7 @@ export function StatusNotice({
 function TakeOffDialog({ incident, onClose }: { incident: HealerIncident; onClose: () => void }) {
   const post = usePostStatus();
   const feedback = useActionFeedback(post, posted("Taken off the status page"));
+  useLanded(post.error, !incident.public, onClose);
   useEffect(() => {
     if (feedback.status === "success") onClose();
     // `onClose` is a new function on every render of the row.

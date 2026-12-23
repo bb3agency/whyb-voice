@@ -117,9 +117,10 @@ export function Problems() {
 
   const items = incidents.data?.items ?? [];
   const inBucket = (bucket: HealerIncident["bucket"]) => items.filter((i) => i.bucket === bucket);
-  const yours = inBucket("needs_person");
   const waiting = inBucket("waiting");
   const working = inBucket("working");
+  // Everything else, so a bucket newer than this page is work to look at and never "Nothing needs you".
+  const yours = items.filter((i) => !waiting.includes(i) && !working.includes(i));
   const groups = (list: HealerIncident[]) => (
     <Groups
       items={list}

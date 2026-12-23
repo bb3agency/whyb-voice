@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ModalDialog } from "@/components/modalDialog";
@@ -146,6 +147,7 @@ export function RoleChangePanel({
     errorDisplay: "inline",
     successToast: promoting ? `${label} is now a super admin` : `${label} is now an admin`,
   });
+  useLanded(change.error, operator.role === target, onClose);
 
   return (
     <ConfirmBlock
@@ -253,6 +255,7 @@ export function EmailRetryPanel({ operator, onClose }: { operator: Operator; onC
     errorDisplay: "inline",
     successToast: `We'll send to ${label} again`,
   });
+  useLanded(retry.error, !operator.email_blocked, onClose);
 
   return (
     <ConfirmBlock
@@ -287,6 +290,7 @@ export function EndStaySignedInPanel({
     errorDisplay: "inline",
     successToast: `"Stay signed in" is off for ${label}`,
   });
+  useLanded(end.error, !operator.stay_signed_in, onClose);
 
   return (
     <ConfirmBlock

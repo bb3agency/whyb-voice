@@ -72,6 +72,7 @@ export function AddOperatorDrawer({
   return (
     <Drawer
       dirty={dirty}
+      busy={add.isPending}
       open
       onClose={onClose}
       title="Add admin"
@@ -84,7 +85,7 @@ export function AddOperatorDrawer({
               <WriteFailure error={add.error} actionLabel="Add" />
             </div>
           )}
-          <button type="button" className={SECONDARY_BUTTON} onClick={() => (dirty ? setLeaving(true) : onClose())}>
+          <button type="button" className={SECONDARY_BUTTON} disabled={add.isPending} onClick={() => (dirty ? setLeaving(true) : onClose())}>
             Cancel
           </button>
           {/* The line that says what is missing stands at the left, so the buttons keep the edge. */}

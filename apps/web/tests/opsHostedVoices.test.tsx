@@ -643,6 +643,26 @@ describe("adding voices", () => {
     expect(writes.map((c) => JSON.parse(c.body!))).toEqual([{ voice_id: "engine:new" }, { voice_id: "byok:tara" }]);
   });
 
+  it("names the voice that failed though the one after it went through", async () => {
+    renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [ALL_PATH]: hosted({ scope: "all", voices: [voice(), fresh, studioFresh] }),
+        [`POST ${OPS_HOSTED_PATH}`]: (call: { body: string | null }) =>
+          call.body?.includes("engine:new")
+            ? problem(409, { title: "Conflict", detail: "This voice was withdrawn." })
+            : { voice: { ...studioFresh, added: true }, next_step: "Give it a preview, then enable it." },
+      }),
+    );
+    const drawer = await openAdd();
+    fireEvent.click(await within(drawer).findByRole("checkbox", { name: /Newly synced/ }));
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: /Tara/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 voices" }));
+    expect(await within(drawer).findByText(/Not added: Newly synced/)).toBeTruthy();
+    expect(within(drawer).getByText("This voice was withdrawn.")).toBeTruthy();
+    expect(within(drawer).getByText(/Added Tara/)).toBeTruthy();
+  });
+
   it("has the provider speak a preview for a Clear voice of our own key", async () => {
     const { calls } = renderAdminPage(
       <VoicesPage />,
