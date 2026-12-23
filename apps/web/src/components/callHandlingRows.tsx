@@ -863,7 +863,7 @@ export function FillerDelayRow(props: RowProps<number> & { minMs: number; maxMs:
       {...props}
       stepMs={FILLER_DELAY_STEP_MS}
       idSuffix="filler-delay"
-      label="How long it stays quiet before a line"
+      label="How long it stays quiet while it looks something up"
       info={FILLER_DELAY_INFO}
     />
   );

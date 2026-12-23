@@ -92,8 +92,13 @@ const Actions = dynamic(() => loadActions().then((m) => m.Actions), { loading: t
 const NotesTab = dynamic(() => loadNotes().then((m) => m.NotesTab), { loading: tabLoading });
 const VoiceTab = dynamic(() => loadVoice().then((m) => m.VoiceTab), { loading: tabLoading });
 const SettingsTab = dynamic(() => loadSettings().then((m) => m.SettingsTab), { loading: tabLoading });
+// One folded line, so its grey panel is one line too.
 const DeletedAgentBody = dynamic(() => loadDeleted().then((m) => m.DeletedAgentBody), {
-  loading: tabLoading,
+  loading: () => (
+    <Panel>
+      <Skeleton rows={1} label="Loading what it was" />
+    </Panel>
+  ),
 });
 
 /** Warms the other tabs' chunks once the browser is idle, after the open tab has drawn. */

@@ -113,7 +113,7 @@ export function RehearsePanel({
               key={index}
               className={
                 turn.from === "you"
-                  ? "ml-auto max-w-[85%] rounded-md bg-surface-muted px-3 py-2 text-body text-ink [overflow-wrap:anywhere]"
+                  ? "ml-auto w-fit max-w-[85%] rounded-md bg-brand-soft px-3 py-2 text-body text-ink [overflow-wrap:anywhere]"
                   : "max-w-[92%] space-y-1.5 text-body text-ink [overflow-wrap:anywhere]"
               }
             >

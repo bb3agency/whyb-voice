@@ -851,7 +851,7 @@ describe("the wait before a filler line (D-1064)", () => {
         thinking_delay_ms_source: "agent",
       }),
     });
-    await screen.findByText("How long it stays quiet before a line");
+    await screen.findByText("How long it stays quiet while it looks something up");
     expect(screen.getByText("3.5 seconds")).toBeTruthy();
     // The row sits just above "Check after an unanswered question", the last one.
     const changes = screen.getAllByRole("button", { name: "Change" });

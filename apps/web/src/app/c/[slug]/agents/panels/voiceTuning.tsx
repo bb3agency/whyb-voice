@@ -325,7 +325,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
             : "For this agent only. Speed applies from the next call."}
         </p>
         <form
-          className="grid max-w-xl gap-5"
+          className="grid gap-5"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -410,7 +410,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
           </div>
         </form>
         {src && (
-          <audio ref={audio} src={src} controls className="w-full max-w-xl">
+          <audio ref={audio} src={src} controls className="w-full">
             <track kind="captions" />
           </audio>
         )}

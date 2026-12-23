@@ -298,7 +298,7 @@ export function EngineVoiceList({
                   {data.studio_note ?? "Studio voices are not available on this account yet."}
                 </p>
               )}
-              {rung.value === "clear" && audition && cardVoices.length > 0 && (
+              {rung.value === "clear" && audition && cardVoices.some((entry) => entry.preview_available) && (
                 <p className="mt-1 text-meta text-ink-muted">{CLEAR_SAMPLE_NOTE}</p>
               )}
               {!studioClosed && rungVoices.length === 0 ? (

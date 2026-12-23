@@ -118,7 +118,7 @@ function JobNotesRow({ job, slug }: { job: AgentJob; slug: string }) {
 
 /** Labels as one wrapping run of plain text, not chips: they are facts, not controls. */
 function FieldList({ labels }: { labels: string[] }) {
-  if (labels.length === 0) return <p className="text-meta text-ink-muted">Nothing noted yet.</p>;
+  if (labels.length === 0) return <p className="text-meta text-ink-muted">No list of its own. It notes only the basics.</p>;
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body text-ink-muted">
       {labels.map((label, index) => (

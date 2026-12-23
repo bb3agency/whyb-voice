@@ -152,9 +152,12 @@ export function CallHandlingSection({
           {/* One list: the call-handling rows continue the call-limit rows. */}
           <div className="-mb-2 divide-y divide-line">
             {pending.isLoading ? (
-              <Skeleton rows={2} />
+              <div className="pb-2">
+                <Skeleton rows={2} />
+              </div>
             ) : pending.error || !pending.data ? (
               <ProblemNotice
+                what="The longest call and its cost did not load."
                 error={pending.error ?? new Error("Couldn't load its call limit.")}
                 onRetry={() => void pending.refetch()}
               />

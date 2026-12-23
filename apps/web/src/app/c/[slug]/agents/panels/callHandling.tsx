@@ -98,7 +98,13 @@ export function AgentCallHandlingRows({
   const giveTimeFeedback = useActionFeedback(giveTime, { errorDisplay: "inline" });
 
   // As tall as the ten rows it holds, so the sections under it do not drop when they come.
-  if (state.isLoading) return <Skeleton rows={14} label="Loading how it handles calls" />;
+  if (state.isLoading) {
+    return (
+      <div className="pt-2">
+        <Skeleton rows={14} label="Loading how it handles calls" />
+      </div>
+    );
+  }
   if (state.error || !state.data) {
     return (
       <ProblemNotice

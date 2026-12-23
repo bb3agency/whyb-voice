@@ -154,7 +154,7 @@ export function FirstRun({
           tone="neutral"
           title="Add your prices first"
           action={
-            <Link href={pricesHref} className={TEXT_ACTION_SM}>
+            <Link href={pricesHref} className={`${TEXT_ACTION_SM} -ml-2`}>
               Add prices
             </Link>
           }

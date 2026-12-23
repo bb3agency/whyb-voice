@@ -35,6 +35,7 @@ import {
   type TestRun,
 } from "@/lib/api/script";
 import { useAddFact, useEditFact } from "@/lib/api/teach";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** The page a line's or campaign's draft is reviewed on. */
 export function holderPath(slug: string, holder: Pick<FixHolder, "kind" | "id">): string {
@@ -93,6 +94,7 @@ export function ImprovementReview({
     improvement.facts.map((fact) => ({ fact, keep: fact.answer.trim() !== "", answer: fact.answer })),
   );
   const [done, setDone] = useState<null | { facts: number }>(null);
+  useUnsavedGuard(done === null && facts.some((f) => f.answer !== f.fact.answer));
 
   // The name the test's card shows (D-917), so "Fixes:" points at a card the owner saw.
   const titles = new Map(run.results.map((r) => [r.key, r.short_title || r.title]));
@@ -158,7 +160,8 @@ export function ImprovementReview({
           title={scriptLine}
           action={
             holder && (improvement.script_fixes === "drafted" || improvement.script_fixes === "draft_open") ? (
-              <Link href={href(holderPath(slug, holder))} className={PRIMARY_BUTTON_SM}>
+              // With facts to keep, keeping them is the filled button.
+              <Link href={href(holderPath(slug, holder))} className={facts.length > 0 ? SECONDARY_BUTTON_SM : PRIMARY_BUTTON_SM}>
                 Review it
               </Link>
             ) : improvement.script_fixes === "no_holder" ? (

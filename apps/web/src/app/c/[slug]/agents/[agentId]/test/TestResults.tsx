@@ -187,7 +187,7 @@ function TestCard({ result, actions, compact = false }: { result: TestResult; ac
         {!compact && <StatusPill tone={status.tone}>{status.label}</StatusPill>}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         {canFix && (
           <button type="button" className={CARD_BUTTON} onClick={() => actions.onFix(result.key)}>
             <PipMark size={14} className="shrink-0" />
@@ -213,7 +213,7 @@ function TestCard({ result, actions, compact = false }: { result: TestResult; ac
         {hasWhy && (
           <button
             type="button"
-            className={TEXT_ACTION_SM}
+            className={`${TEXT_ACTION_SM} -mx-2`}
             aria-expanded={why}
             aria-controls={`${id}-why`}
             onClick={() => setWhy((open) => !open)}

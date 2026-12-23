@@ -164,6 +164,15 @@ describe("the shelf on the agent's Voice section", () => {
     vi.restoreAllMocks();
   });
 
+  it("says what a Clear voice plays only where one has a sample to play", async () => {
+    await renderClientPage(<Shelf />, {
+      [ENGINE_CATALOGUE_PATH]: { ...CATALOGUE, voices: [{ ...ANJALI, preview_available: true }, KIRAN, RAVI, MEERA] },
+      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, language_primary: "te-IN", engine_voice_id: "engine:ravi" }),
+    });
+    const clear = await screen.findByRole("group", { name: "Clear voices" });
+    expect(within(clear).getByText(CLEAR_SAMPLE_NOTE)).toBeTruthy();
+  });
+
   it("opens on the agent's language, natives first, and filters by tone and gender", async () => {
     await renderClientPage(<Shelf />, {
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,
@@ -172,7 +181,8 @@ describe("the shelf on the agent's Voice section", () => {
     const clear = await screen.findByRole("group", { name: "Clear voices" });
     expect(within(clear).getByText("Speaks Telugu natively")).toBeTruthy();
     expect(within(clear).getByText("Speaks Telugu too")).toBeTruthy();
-    expect(within(clear).getByText(CLEAR_SAMPLE_NOTE)).toBeTruthy();
+    // None of these Clear voices has a sample, so none is promised.
+    expect(within(clear).queryByText(CLEAR_SAMPLE_NOTE)).toBeNull();
 
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Tone" })).getByRole("radio", { name: "Calm" }));
     await waitFor(() => expect(within(clear).queryByRole("radio", { name: /Anjali/ })).toBeNull());
