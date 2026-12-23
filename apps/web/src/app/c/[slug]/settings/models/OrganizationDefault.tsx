@@ -70,10 +70,10 @@ export function OrganizationDefault({
         notice={
           defaults.effective_is_available ? undefined : (
             <NoticeBox tone="warn" title={`${defaults.effective_tier_label} is not on yet`}>
-              <p>Calls use our standard model. Ask us to turn it on.</p>
+              <p>Calls use our standard model. Ask us to switch it on.</p>
               <a
                 className={`${SECONDARY_BUTTON_SM} mt-2`}
-                href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent(`Turn on ${defaults.effective_tier_label}`)}`}
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Switch on ${defaults.effective_tier_label}`)}`}
               >
                 Contact us
               </a>

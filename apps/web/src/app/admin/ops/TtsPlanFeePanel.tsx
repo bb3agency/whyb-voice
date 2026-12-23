@@ -73,18 +73,16 @@ export function TtsPlanFeePanel({ access }: { access: Access }) {
       }
     >
       <div className="space-y-4">
+        <div>
+          <span aria-hidden className={FIELD_LABEL}>
+            Billing month
+          </span>
+          <div className="mt-1.5">
+            <MonthField month={shown} onChange={setMonth} />
+          </div>
+        </div>
 
-        <label className="block max-w-xs">
-          <span className={FIELD_LABEL}>Billing month</span>
-          <input
-            type="month"
-            value={shown}
-            onChange={(e) => setMonth(e.target.value || null)}
-            className={FIELD}
-          />
-        </label>
-
-        {fees.error && <ProblemNotice error={fees.error} what="We could not load the plan fees" onRetry={() => fees.refetch()} />}
+        {fees.error && <ProblemNotice error={fees.error} what="The plan fees did not load." onRetry={() => fees.refetch()} />}
         {fees.isLoading && <Skeleton rows={2} />}
 
         {!access.allowed && <LockedReason reason={access.reason} />}
