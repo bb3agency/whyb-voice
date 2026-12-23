@@ -90,6 +90,31 @@ describe("deletions to ask a vendor for", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("moves on to the next deletion once an answer is recorded", async () => {
+    const asked = { status: "requested", requested_at: "2026-12-02T06:00:00Z", vendor_reference: "T-9" } as const;
+    let left = [deletion(asked), deletion({ ...asked, tenant_id: "t2", task_id: "task-2" })];
+    await renderAdminPage(<VendorDeletionsPanel access={ALLOWED} />, {
+      [VENDOR_DELETIONS_PATH]: () => board(left),
+      [`POST ${VENDOR_DELETIONS_PATH}/t1/task-1/answered`]: () => {
+        left = [left[1]];
+        return {};
+      },
+    });
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Record the answer of Bolna/ }))[0]);
+    const drawer = await screen.findByRole("dialog", { name: "The answer from Bolna" });
+    fireEvent.click(within(drawer).getByRole("radio", { name: /Deleted/ }));
+    fireEvent.change(within(drawer).getByRole("textbox", { name: /^Proof/ }), {
+      target: { value: "Email of 3 Dec" },
+    });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save the answer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => {
+      const next = screen.getAllByRole("button", { name: /^Record the answer of Bolna/ });
+      expect(next).toHaveLength(1);
+      expect(document.activeElement).toBe(next[0]);
+    });
+  });
+
   it("asks before a typed proof is thrown away", async () => {
     await renderAdminPage(<VendorDeletionsPanel access={ALLOWED} />, {
       [VENDOR_DELETIONS_PATH]: board([

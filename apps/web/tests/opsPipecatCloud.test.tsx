@@ -203,6 +203,30 @@ describe("PipecatCloudPanel", () => {
     );
   });
 
+  it("leaves the reader on the next session once one is stopped", async () => {
+    const other = { ...HOSTED.active![0], session_id: "1e7b3a0f-6d6e-4c37-9c0a-6f5a0b0c1d2e", created_at: "2026-12-11T09:00:00Z" };
+    let active = [HOSTED.active![0], other];
+    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+      [PIPECAT_CLOUD_PATH]: () => ({ ...HOSTED, active, active_total: active.length }),
+      [`${PIPECAT_CLOUD_PATH}/sessions/${SESSION}`]: HOSTED.active![0],
+      [`DELETE ${PIPECAT_CLOUD_PATH}/sessions/${SESSION}`]: () => {
+        active = [other];
+        return { session_id: SESSION, status: "terminated" };
+      },
+    });
+    expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Look at the session/ }))[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Stop this session" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => {
+      const left = screen.getAllByRole("button", { name: /^Look at the session/ });
+      expect(left).toHaveLength(1);
+      expect(document.activeElement).toBe(left[0]);
+    });
+  });
+
   it("renders nothing for an operator without the permission", () => {
     const { container } = renderAdminPage(
       <PipecatCloudPanel access={{ allowed: false, reason: "Needs ops:manage." }} />,
