@@ -210,7 +210,7 @@ export function TestCallFollow({
   return (
     <section
       aria-label={heading}
-      className="space-y-2 border-t border-line pt-4"
+      className="@container space-y-2 border-t border-line pt-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className="text-body font-semibold text-ink">{heading}</h3>
@@ -224,7 +224,8 @@ export function TestCallFollow({
           live={live}
         />
       </p>
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+      {/* By its own width: beside the page it is as narrow as on a phone. */}
+      <dl className="grid grid-cols-2 gap-3 text-sm @lg:grid-cols-4">
         <div className="min-w-0">
           <dt className={FIELD_LABEL}>Agent</dt>
           <dd className="mt-1 break-words text-ink">

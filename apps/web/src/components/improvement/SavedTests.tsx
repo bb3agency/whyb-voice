@@ -109,7 +109,7 @@ export function SavedTests({
         <ConfirmDialog
           title={`Delete the test "${deleting.title}"?`}
           confirmLabel="Delete test"
-          pendingLabel="Deleting"
+          pendingLabel="Deleting…"
           status={removeFeedback.status}
           error={remove.error}
           onCancel={() => setDeleting(null)}
@@ -226,10 +226,12 @@ function CaseRow({
 }) {
   return (
     <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h5 className="min-w-0 text-body font-normal text-ink [overflow-wrap:anywhere]">
-          {testCase.short_title}
-        </h5>
+      <div className="flex items-start justify-between gap-3">
+        {/* Not a heading: every heading is semibold, and the name would read as loud as the list's own. */}
+        <div className="min-w-0">
+          <p className="text-body text-ink [overflow-wrap:anywhere]">{testCase.short_title}</p>
+          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">Should: {testCase.expected}</p>
+        </div>
         {canWrite ? (
           <button
             type="button"
@@ -241,7 +243,6 @@ function CaseRow({
           </button>
         ) : null}
       </div>
-      <p className="text-meta text-ink-muted">Should: {testCase.expected}</p>
       <Why label="What the caller says">
         <ol className="space-y-0.5 text-meta text-ink-muted">
           {testCase.caller_lines.map((line, index) => (

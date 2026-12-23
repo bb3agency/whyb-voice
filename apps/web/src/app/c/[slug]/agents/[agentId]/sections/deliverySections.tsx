@@ -22,7 +22,6 @@ import { noFill } from "@/lib/copilot/types";
 
 import { AgentCallHandlingRows } from "../../panels/callHandling";
 import { CallerContinuity } from "../../panels/callerContinuity";
-import { CallerScreen } from "../../panels/callerScreen";
 import { BackgroundSound, CallCapChoice, VoiceChoice } from "../../panels/delivery";
 import { Handover } from "../../panels/handover";
 import { VoiceNow, WorstCaseCost } from "../../panels/publishing";
@@ -172,7 +171,6 @@ export function CallHandlingSection({
       </div>
       <Handover agent={agent} />
       <CallerContinuity agent={agent} />
-      <CallerScreen agent={agent} />
     </>
   );
 }

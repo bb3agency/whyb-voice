@@ -26,6 +26,7 @@ import {
 } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
 
+import { fileProblem } from "./AddDocument";
 import { CallInstructions } from "./CallInstructions";
 import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB, isReadCopy, reachesAgents, uploadState } from "./uploadCopy";
 
@@ -293,7 +294,10 @@ function ReplaceFile({
         label="The new file"
         hint={`It replaces ${upload.name}. Up to ${MAX_UPLOAD_MB} MB.`}
         accept={ACCEPT_ATTRIBUTE}
-        maxBytes={MAX_UPLOAD_MB * 1024 * 1024}
+        validate={(file) => {
+          if (send.error) send.reset();
+          return fileProblem(file);
+        }}
         disabled={send.isPending}
         sending={sending ? { file: sending, percent } : null}
         onFiles={([file]) => {

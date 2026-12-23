@@ -39,7 +39,7 @@ export function AgentScripts({ query }: { query: string }) {
             </div>
             <Link
               href={href(`/c/${session.orgSlug}/${place.path}`)}
-              className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+              className="text-meta text-brand-strong underline-offset-2 hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
             >
               {place.open}
             </Link>

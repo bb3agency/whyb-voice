@@ -587,6 +587,8 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
         </ProposalReview>
       </div>
     ) : null;
+  // A failed try changed nothing, so the script callers hear stays, with its buttons, under the notice.
+  const undecided = proposal != null && proposal.status !== "failed";
   const liveDraft =
     proposal != null && (proposal.status === "drafting" || readyReview !== null) && reviewing !== proposal.id;
 
@@ -643,19 +645,21 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       )}
 
       {proposal?.status === "failed" && (
-        <PipFailed
-          proposal={proposal}
-          canWrite={canWrite}
-          retrying={ask.isPending}
-          dismissing={clear.isPending}
-          onRetry={() => askFeedback.run(undefined)}
-          onDismiss={() => stopFeedback.run(proposal.id)}
-        />
+        <div className="mb-4 last:mb-0">
+          <PipFailed
+            proposal={proposal}
+            canWrite={canWrite}
+            retrying={ask.isPending}
+            dismissing={clear.isPending}
+            onRetry={() => askFeedback.run(undefined)}
+            onDismiss={() => stopFeedback.run(proposal.id)}
+          />
+        </div>
       )}
 
       {proposal && !liveDraft && readyReview}
 
-      {!proposal && editing && (
+      {!undecided && editing && (
         <div>
           {checks.isError && <ChecksUnread onRetry={() => void checks.refetch()} />}
           <ScriptPartsEditor
@@ -675,7 +679,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {!proposal && !editing && (
+      {!undecided && !editing && (script || (hasTask && !proposal)) && (
         <div>
           {script ? (
             <>

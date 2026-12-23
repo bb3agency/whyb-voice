@@ -174,7 +174,7 @@ const OWNER_OF_FIX: Record<FixKind, TestOwner> = {
 
 /** Where each setting a result can point to lives, relative to the agent's page. */
 export const SETTING_LINK: Record<TestSetting["area"], { label: string; section: string | null }> = {
-  handover: { label: "Open call handling", section: "settings" },
+  handover: { label: "Open call transfer", section: "settings" },
   agreements: { label: "Open agreements", section: null },
 };
 

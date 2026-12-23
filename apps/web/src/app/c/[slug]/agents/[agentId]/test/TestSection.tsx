@@ -40,8 +40,7 @@ import { noFill } from "@/lib/copilot/types";
 
 import { ImprovementReview, holderName } from "../script/ImprovementReview";
 import { HolderPicker } from "./HolderPicker";
-import { scriptsHome } from "../sections/agentSections";
-import { CALL_HANDLING_ANCHOR } from "../sections/settingsTab";
+import { TRANSFER_ANCHOR, scriptsHome } from "../sections/agentSections";
 import { AgentLanguagesContext } from "./TestConversation";
 import { Results } from "./TestResults";
 import { FirstRun, Running, Stopped, Verdict } from "./TestSummary";
@@ -167,7 +166,7 @@ export function TestSection({
 
   const links = {
     script: href(scriptsHome(slug, agent.direction)),
-    handover: href(`/c/${slug}/agents/${agent.id}?section=${SETTING_LINK.handover.section}#${CALL_HANDLING_ANCHOR}`),
+    handover: href(`/c/${slug}/agents/${agent.id}?section=${SETTING_LINK.handover.section}#${TRANSFER_ANCHOR}`),
     knowledge: href(`/c/${slug}/knowledge`),
   };
   const canRun = data?.available === true && write.allowed && !testing;

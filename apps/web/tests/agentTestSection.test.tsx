@@ -424,7 +424,7 @@ describe("the practice tests in Training", () => {
     });
     await screen.findByText("Asked on a real call: Delivery");
     // The setting is the primary next step and its card's own button.
-    expect(screen.getAllByRole("link", { name: "Open call handling" })[0].getAttribute("href")).toContain("section=settings#call-handling");
+    expect(screen.getAllByRole("link", { name: "Open call transfer" })[0].getAttribute("href")).toContain("section=settings#transfer");
     const price = card("Asked on a real call: Delivery");
     expect(within(price).getByRole("link", { name: "Add answer" }).getAttribute("href")).toContain("/c/acme/knowledge");
     fireEvent.click(within(price).getByRole("button", { name: "Why?" }));

@@ -103,7 +103,9 @@ export function PutLiveDialog({
           {changes.map((change) => (
             <li key={change.field} className="py-2.5">
               <p className="text-body font-semibold text-ink">{change.headline}</p>
-              <p className="text-meta text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
+              {change.staged_at ? (
+                <p className="text-meta text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
+              ) : null}
             </li>
           ))}
         </ul>

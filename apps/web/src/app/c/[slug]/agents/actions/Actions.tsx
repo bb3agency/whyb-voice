@@ -12,7 +12,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -70,8 +70,6 @@ export function Actions({
 }) {
   const actions = useAgentActions(session, agentId);
   const creds = useCredentials(session);
-  const allow = useAllowIntegration(session, agentId);
-  const allowFeedback = useActionFeedback(allow, { errorDisplay: "inline" });
   const dropOwn = useUseShared(session, agentId);
   const dropFeedback = useActionFeedback(dropOwn, {
     errorDisplay: "inline",
@@ -83,12 +81,9 @@ export function Actions({
   const write = useWriteAccess(session, "org:manage", "change what this agent can do mid-call");
   // A view-as operator may switch one off, never on.
   const onWithheld = useSwitchOnWithheld(session);
-  const [stopping, setStopping] = useState<string | null>(null);
   /** The row whose own settings are about to be dropped. */
   const [dropping, setDropping] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  /** The row last switched here, so its answer is said in it. */
-  const [pressed, setPressed] = useState<{ key: string; on: boolean } | null>(null);
 
   const data = actions.data;
   const rows = data ? agentIntegrations(data.tools, data.ready) : [];
@@ -158,21 +153,6 @@ export function Actions({
   const onCount = data.api_actions_enabled
     ? data.tools.filter((t) => t.enabled && t.trigger === "during_call").length
     : 0;
-  const halves = (row: AgentIntegration) => [
-    ...row.tools.map((t) => ({ toolId: t.id, setupId: t.setup_id })),
-    ...row.untaken.map((s) => ({ toolId: null, setupId: s.id })),
-  ];
-  const flip = (row: AgentIntegration, next: boolean) => {
-    allow.reset();
-    setPressed(null);
-    if (!next && usedIn(row).length > 0) {
-      setStopping(row.key);
-      return;
-    }
-    setPressed({ key: row.key, on: next });
-    allow.mutate({ key: row.key, halves: halves(row), allowed: next });
-  };
-  const stoppingRow = rows.find((r) => r.key === stopping);
   const droppingRow = rows.find((r) => r.key === dropping);
   const openedRow = rows.find((r) => r.key === opened);
 
@@ -259,79 +239,25 @@ export function Actions({
             <AccountFixes session={session} accounts={creds.data}>
               {(fixFor) => (
                 <ul className="-my-4 divide-y divide-line">
-                  {rows.map((row) => {
-                    const title = integrationTitle(row.parts, eg);
-                    const on = isOn(row);
-                    const jobs = usedIn(row);
-                    const own = row.tools.filter((t) => t.own_settings.length > 0);
-                    const broken = row.tools.find((t) => t.stopped) ?? row.parts[0];
-                    return (
-                      <ActionRow
-                        key={row.key}
-                        title={title}
-                        summary={integrationSummary(row.parts, creds.data)}
-                        logo={integrationLogo(row.parts)}
-                        icon={JOB_ICONS[jobOf(row.parts[0]!).id]}
-                        problem={integrationProblem(row.parts, creds.data)}
-                        on={on}
-                        note={
-                          on || own.length > 0 ? (
-                            <>
-                              {on ? (
-                                <span>{jobs.length > 0 ? `On in ${namesOf(jobs)}` : "Not on in any campaign or line yet"}</span>
-                              ) : null}
-                              {own.length > 0 ? <span>Has its own settings</span> : null}
-                              {own.length > 0 ? (
-                                // Words at the row's own size, so they start and wrap with the row.
-                                <button
-                                  type="button"
-                                  className={`${TEXT_ACTION_SM} -mx-2`}
-                                  disabled={!write.allowed}
-                                  aria-label={`Use the shared settings for ${title}`}
-                                  onClick={() => {
-                                    dropOwn.reset();
-                                    setDropping(row.key);
-                                  }}
-                                >
-                                  Use the shared settings
-                                </button>
-                              ) : null}
-                            </>
-                          ) : null
-                        }
-                        toggle={{
-                          on,
-                          disabled:
-                            !write.allowed ||
-                            // One write serves every row: the others wait for the pressed one.
-                            (allow.isPending && pressed?.key !== row.key) ||
-                            (!on && onWithheld !== null) ||
-                            (!on && integrationProblem(row.parts, undefined) === "Not finished"),
-                          status: pressed?.key === row.key ? allowFeedback.status : "idle",
-                          onChange: (next) => flip(row, next),
-                        }}
-                        fix={fixFor(broken, title, () => router.push(integrationsPage))}
-                        open={{ label: "Details", onClick: () => setOpened(row.key) }}
-                        answer={
-                          pressed?.key !== row.key ? null : allow.error ? (
-                            <ProblemNotice error={allow.error} />
-                          ) : allow.isSuccess && pressed.on ? (
-                            <NoticeBox tone="ok" title={`${title} is on for ${agentName}`}>
-                              Now switch it on in your{" "}
-                              <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/campaigns`)}>
-                                campaigns
-                              </Link>{" "}
-                              and{" "}
-                              <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/inbound`)}>
-                                inbound lines
-                              </Link>
-                              .
-                            </NoticeBox>
-                          ) : null
-                        }
-                      />
-                    );
-                  })}
+                  {rows.map((row) => (
+                    <IntegrationRow
+                      key={row.key}
+                      row={row}
+                      on={isOn(row)}
+                      agentId={agentId}
+                      agentName={agentName}
+                      session={session}
+                      accounts={creds.data}
+                      canWrite={write.allowed}
+                      onWithheld={onWithheld}
+                      fixFor={(broken, title) => fixFor(broken, title, () => router.push(integrationsPage))}
+                      onOpen={() => setOpened(row.key)}
+                      onUseShared={() => {
+                        dropOwn.reset();
+                        setDropping(row.key);
+                      }}
+                    />
+                  ))}
                 </ul>
               )}
             </AccountFixes>
@@ -356,7 +282,7 @@ export function Actions({
       {droppingRow ? (
         <ConfirmDialog
           title={`Use the shared settings for ${integrationTitle(droppingRow.parts, eg)}?`}
-          confirmLabel="Use shared settings"
+          confirmLabel="Use the shared settings"
           pendingLabel="Putting back…"
           cancelLabel="Keep its own"
           status={dropFeedback.status}
@@ -375,30 +301,148 @@ export function Actions({
           <p>{agentName}&apos;s own settings for it are thrown away.</p>
         </ConfirmDialog>
       ) : null}
+    </PageStack>
+  );
+}
 
-      {stoppingRow ? (
+/**
+ * One integration and its switch. Each row holds its own write, so two can be switched one after
+ * the other without waiting, and each says its own answer.
+ */
+function IntegrationRow({
+  row,
+  on,
+  agentId,
+  agentName,
+  session,
+  accounts,
+  canWrite,
+  onWithheld,
+  fixFor,
+  onOpen,
+  onUseShared,
+}: {
+  row: AgentIntegration;
+  on: boolean;
+  agentId: string;
+  agentName: string;
+  session: Session;
+  accounts: ReturnType<typeof useCredentials>["data"];
+  canWrite: boolean;
+  onWithheld: string | null;
+  /** The button that mends the account of the half that stopped, when that is what is wrong. */
+  fixFor: (broken: AgentIntegration["parts"][number], title: string) => ReactNode;
+  onOpen: () => void;
+  onUseShared: () => void;
+}) {
+  const eg = useVerticalExamples();
+  const { href } = useClientRealm();
+  const allow = useAllowIntegration(session, agentId);
+  const feedback = useActionFeedback(allow, { errorDisplay: "inline" });
+  const [stopping, setStopping] = useState(false);
+  /** Which way it was last pressed here, so the answer said in the row is that press's. */
+  const [pressed, setPressed] = useState<"on" | "off" | null>(null);
+  const title = integrationTitle(row.parts, eg);
+  const jobs = usedIn(row);
+  const own = row.tools.some((t) => t.own_settings.length > 0);
+  const send = (allowed: boolean, done?: () => void) =>
+    allow.mutate(
+      {
+        key: row.key,
+        halves: [
+          ...row.tools.map((t) => ({ toolId: t.id, setupId: t.setup_id })),
+          ...row.untaken.map((s) => ({ toolId: null, setupId: s.id })),
+        ],
+        allowed,
+      },
+      { onSuccess: done },
+    );
+  const flip = (next: boolean) => {
+    allow.reset();
+    if (!next && jobs.length > 0) {
+      setPressed(null);
+      setStopping(true);
+      return;
+    }
+    setPressed(next ? "on" : "off");
+    send(next);
+  };
+  return (
+    <>
+      <ActionRow
+        title={title}
+        summary={integrationSummary(row.parts, accounts)}
+        logo={integrationLogo(row.parts)}
+        icon={JOB_ICONS[jobOf(row.parts[0]!).id]}
+        problem={integrationProblem(row.parts, accounts)}
+        on={on}
+        note={
+          on || own ? (
+            <>
+              {on ? <span>{jobs.length > 0 ? `On in ${namesOf(jobs)}` : "Not on in any campaign or line yet"}</span> : null}
+              {own ? <span>Has its own settings</span> : null}
+              {own ? (
+                // Words at the row's own size, so they start and wrap with the row.
+                <button
+                  type="button"
+                  className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
+                  disabled={!canWrite}
+                  aria-label={`Use the shared settings for ${title}`}
+                  onClick={onUseShared}
+                >
+                  Use the shared settings
+                </button>
+              ) : null}
+            </>
+          ) : null
+        }
+        toggle={{
+          on,
+          disabled:
+            !canWrite ||
+            (!on && onWithheld !== null) ||
+            (!on && integrationProblem(row.parts, undefined) === "Not finished"),
+          status: pressed ? feedback.status : "idle",
+          onChange: flip,
+        }}
+        fix={fixFor(row.tools.find((t) => t.stopped) ?? row.parts[0]!, title)}
+        open={{ label: "Details", onClick: onOpen }}
+        answer={
+          pressed && allow.error ? (
+            <ProblemNotice error={allow.error} />
+          ) : pressed === "on" && allow.isSuccess ? (
+            <NoticeBox tone="ok" title={`${title} is on for ${agentName}`}>
+              Now switch it on in your{" "}
+              <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/campaigns`)}>
+                campaigns
+              </Link>{" "}
+              and{" "}
+              <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/inbound`)}>
+                inbound lines
+              </Link>
+              .
+            </NoticeBox>
+          ) : null
+        }
+      />
+      {stopping ? (
         <ConfirmDialog
-          title={`Switch off ${integrationTitle(stoppingRow.parts, eg)} for ${agentName}?`}
+          title={`Switch off ${title} for ${agentName}?`}
           confirmLabel="Switch it off"
           pendingLabel="Switching off…"
           successLabel="Off"
           cancelLabel="Keep it on"
-          status={allowFeedback.status}
+          status={feedback.status}
           error={allow.error}
           onCancel={() => {
             allow.reset();
-            setStopping(null);
+            setStopping(false);
           }}
-          onConfirm={() =>
-            allow.mutate(
-              { key: stoppingRow.key, halves: halves(stoppingRow), allowed: false },
-              { onSuccess: () => setStopping(null) },
-            )
-          }
+          onConfirm={() => send(false, () => setStopping(false))}
         >
           <p>It stops at once in:</p>
           <ul className="list-disc pl-5">
-            {usedIn(stoppingRow).map((job) => (
+            {jobs.map((job) => (
               <li key={job.id} className="[overflow-wrap:anywhere]">
                 {job.name} ({job.kind === "campaign" ? "campaign" : "inbound line"})
               </li>
@@ -407,6 +451,6 @@ export function Actions({
           <p>Their settings are kept if you switch it on again.</p>
         </ConfirmDialog>
       ) : null}
-    </PageStack>
+    </>
   );
 }

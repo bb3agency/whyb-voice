@@ -401,6 +401,27 @@ describe("one inbound line", () => {
     });
   });
 
+  it("keeps the script and Edit script on screen while a failed try stands", async () => {
+    const proposal = {
+      id: "prop-1",
+      status: "failed" as const,
+      script: null,
+      base_script: null,
+      left_out: [],
+      disclosure: null,
+      note: "It took too long to write.",
+      reason: "timeout",
+      why: {},
+      fixes: null,
+      requested_at: "2026-11-16T04:05:00Z",
+    };
+    await renderClientPage(linePage(), lineRoutes(line({ main_task: "Book visits.", script: SCRIPT, proposal })));
+    expect(await screen.findByText("It took too long to write.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit script" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
+    expect(await screen.findByRole("button", { name: /^Quick facts/ })).toBeTruthy();
+  });
+
   it("says a stale save changed nothing and reloads the line from its Reload", async () => {
     const proposal = {
       id: "prop-1",

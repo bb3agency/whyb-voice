@@ -1077,7 +1077,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
       openSection("settings");
       await renderClientPage(page, routes({ [HELP]: BOTH }));
       await screen.findByText("Caller follows along on a screen");
-      expect((await screen.findAllByText(`Suggested for Reception: ${REASON}`)).length).toBe(2);
+      await waitFor(() => expect(screen.getAllByText(`Suggested for Reception: ${REASON}`).length).toBe(2));
       expect(screen.getByRole("switch", { name: "Guide callers through their screen" })).toBeTruthy();
     });
   });
@@ -1285,6 +1285,13 @@ function card(title: string): HTMLElement {
   const panel = heading.closest("section, details");
   expect(panel, `no <section>/<details> around "${title}"`).not.toBeNull();
   return panel as HTMLElement;
+}
+
+/** A Settings panel that starts folded, opened as a person opens it. */
+function unfold(title: string): HTMLElement {
+  const name = screen.getByRole("button", { name: title });
+  if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
+  return card(title);
 }
 
 /** A paused agent, which since D-527 is the only state a delete is offered from. */
@@ -1788,7 +1795,7 @@ describe("changing what an agent is", () => {
     );
 
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     // `/^Name/`, not "Name": the label wraps its hint too, so the accessible name is the
     // whole "Name Only you see this…" string and an exact match finds nothing.
     const nameInput = within(panel).getByLabelText(/^Name/);
@@ -1812,7 +1819,7 @@ describe("changing what an agent is", () => {
       }),
     );
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });
@@ -1827,7 +1834,7 @@ describe("changing what an agent is", () => {
   it("offers Save on an emptied name, and says the agent needs one", async () => {
     const { calls } = await renderClientPage(page, routes());
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "" } });
     });
@@ -1845,9 +1852,13 @@ describe("changing what an agent is", () => {
     );
 
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     const purpose = within(panel).getByRole("radiogroup", { name: "What this agent is for" });
     expect(within(purpose).getByRole("radio", { name: /Selling/ }).getAttribute("aria-checked")).toBe("true");
+    // Held until the permission is read, as for someone who may not change it.
+    await waitFor(() =>
+      expect(within(purpose).getByRole("radio", { name: /Helping customers/ }).getAttribute("aria-disabled")).toBeNull(),
+    );
     await act(async () => {
       fireEvent.click(within(purpose).getByRole("radio", { name: /Helping customers/ }));
     });
@@ -1868,7 +1879,7 @@ describe("changing what an agent is", () => {
     );
 
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     const replies = within(panel).getByRole("group", { name: "It also replies in" });
     // The main language is never offered again as an extra one.
     expect(within(replies).queryByRole("checkbox", { name: "Telugu" })).toBeNull();
@@ -1888,7 +1899,7 @@ describe("changing what an agent is", () => {
   it("does not offer a held-back language by default (D-855)", async () => {
     await renderClientPage(page, routes());
     await screen.findByText("Reception");
-    const hidden = within(card("What it is"));
+    const hidden = within(unfold("What it is"));
     expect(hidden.queryByRole("checkbox", { name: "Tamil" })).toBeNull();
     expect(hidden.queryByRole("option", { name: "Tamil" })).toBeNull();
   });
@@ -1908,7 +1919,7 @@ describe("changing what an agent is", () => {
       }),
     );
     await screen.findByText("Reception");
-    const shown = within(card("What it is"));
+    const shown = within(unfold("What it is"));
     expect(await shown.findByRole("checkbox", { name: "Tamil" })).toBeTruthy();
   });
 
@@ -1926,7 +1937,7 @@ describe("changing what an agent is", () => {
     );
 
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     await act(async () => {
       fireEvent.change(within(panel).getByRole("combobox", { name: /Main language/ }), {
         target: { value: "hi-IN" },
@@ -1940,11 +1951,25 @@ describe("changing what an agent is", () => {
     expect(line.getAttribute("href")).toContain("/inbound/line-1");
   });
 
+  it("holds every field for someone who may not change them, as the other panels do", async () => {
+    const staff = { ...OWNER, role: "staff", permissions: ["agents:read", "agents:write", "calls:read", "org:read"], withheld_acts: [] };
+    await renderClientPage(page, routes({ "/v1/me": staff }));
+
+    await screen.findByText("Reception");
+    const panel = within(unfold("What it is"));
+    expect((panel.getByLabelText(/^Name/) as HTMLInputElement).matches(":disabled")).toBe(true);
+    expect((panel.getByRole("combobox", { name: /Main language/ }) as HTMLSelectElement).matches(":disabled")).toBe(true);
+    const other = panel.getAllByRole("radio").find((one) => one.getAttribute("aria-checked") === "false")!;
+    fireEvent.click(other);
+    expect(other.getAttribute("aria-checked")).toBe("false");
+    expect(panel.queryByRole("button", { name: /Save changes/ })).toBeNull();
+  });
+
   it("offers no save until something has been changed, and Cancel puts it back", async () => {
     const { calls } = await renderClientPage(page, routes());
 
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     expect(within(panel).queryByRole("button", { name: /Save changes/ })).toBeNull();
 
     const nameInput = within(panel).getByLabelText(/^Name/) as HTMLInputElement;
@@ -1975,7 +2000,7 @@ describe("changing what an agent is", () => {
       client,
     );
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
 
     current = agent({ name: "Front desk" });
     await act(async () => {
@@ -2009,7 +2034,7 @@ describe("changing what an agent is", () => {
       client,
     );
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = unfold("What it is");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });
@@ -2020,7 +2045,7 @@ describe("changing what an agent is", () => {
     });
 
     await screen.findByText("Try again.");
-    const nameInput = within(card("What it is")).getByLabelText(/^Name/) as HTMLInputElement;
+    const nameInput = within(unfold("What it is")).getByLabelText(/^Name/) as HTMLInputElement;
     expect(nameInput.value).toBe("Front desk");
   });
 
@@ -2520,7 +2545,9 @@ describe("progressive disclosure defaults", () => {
     await renderClientPage(page, routes());
     expect((await screen.findByRole("tab", { name: "Settings" })).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { level: 3, name: "How it handles calls" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 3, name: "How well it thinks" })).toBeTruthy();
+    // Folded, it still says which level the agent is on.
+    expect(screen.getByRole("button", { name: "How well it thinks" }).getAttribute("aria-expanded")).toBe("false");
+    expect(card("How well it thinks").textContent).toContain(agent().llm_tier_label);
   });
 
   it("never hides a compliance control behind one", async () => {
@@ -2615,7 +2642,7 @@ describe("the assistant sees every panel on a tab (D-826)", () => {
       </>,
       routes(),
     );
-    await screen.findByRole("heading", { level: 3, name: "What it is" });
+    await screen.findByRole("heading", { name: "What it is" });
     await waitFor(() => {
       const surface = seen.holder?.read();
       const facts = surface?.facts?.map((fact) => fact.key) ?? [];
@@ -2741,7 +2768,8 @@ describe("the header's Try it asks before leaving unsaved edits (D-826)", () => 
   it("opens the leave-without-saving dialog instead of switching to What it knows", async () => {
     openSection("settings");
     await renderClientPage(page, routes());
-    const panel = (await screen.findByRole("heading", { level: 3, name: "What it is" })).closest("section") as HTMLElement;
+    await screen.findByRole("heading", { name: "What it is" });
+    const panel = unfold("What it is");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });

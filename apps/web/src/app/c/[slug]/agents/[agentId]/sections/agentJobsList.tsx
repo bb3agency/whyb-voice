@@ -163,7 +163,7 @@ function JobRow({
         )}
         </div>
       </div>
-      <Link href={href(jobScriptPath(slug, job))} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start`}>
+      <Link href={href(jobScriptPath(slug, job))} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start max-sm:ml-7`}>
         Change what it says
         <ChevronRight aria-hidden className="h-4 w-4" />
       </Link>

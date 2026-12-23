@@ -252,9 +252,12 @@ function handoff(over: Partial<HandoffOut> = {}): HandoffOut {
   };
 }
 
-/** The panel's own heading: the card title paints before the query resolves. */
-const panelHeading = () =>
-  screen.findByRole("heading", { level: 3, name: "Transfer to a person" });
+/** The panel's own heading, with the panel open: it starts folded unless it needs the owner. */
+const panelHeading = async () => {
+  const name = await screen.findByRole("button", { name: "Transfer to a person" });
+  if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
+  return name;
+};
 
 const WARNING = "Nobody is chosen to take calls.";
 

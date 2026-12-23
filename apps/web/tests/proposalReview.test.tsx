@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { LeftOutNotice } from "@/app/c/[slug]/agents/[agentId]/script/PipProposal";
 import { ProposalReview } from "@/app/c/[slug]/agents/[agentId]/script/ProposalReview";
 import { EMPTY_SCRIPT, rewrittenOpening, type CallScript } from "@/lib/api/script";
 
@@ -86,6 +87,29 @@ describe("a suggestion's changes, kept one by one", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getByRole("button", { name: "Show less" })).toBeTruthy();
     expect(box.checked).toBe(true);
+  });
+});
+
+describe("a part Pip could not fix", () => {
+  const unfixed = (part: string) => ({ part, label: "Price objection", rule: "It promised a discount.", added: false, unfixed: true });
+
+  it("opens from its name, ready to be edited", () => {
+    render(
+      <ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={() => undefined} onDiscard={() => undefined}>
+        <LeftOutNotice parts={[unfixed("stages.price")]} />
+      </ProposalReview>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit it: Price objection" }));
+    expect(screen.getByRole("button", { name: /^Done with/ })).toBeTruthy();
+  });
+
+  it("offers no way to a part the review does not list", () => {
+    render(
+      <ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={() => undefined} onDiscard={() => undefined}>
+        <LeftOutNotice parts={[unfixed("stages.elsewhere")]} />
+      </ProposalReview>,
+    );
+    expect(screen.queryByRole("button", { name: "Edit it: Price objection" })).toBeNull();
   });
 });
 

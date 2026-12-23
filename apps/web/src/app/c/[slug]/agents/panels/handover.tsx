@@ -47,10 +47,12 @@ import { useEffect, useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { HowItWorks } from "@/components/console/howItWorks";
 import { Panel } from "@/components/console/panel";
 import { SaveBar } from "@/components/console/saveBar";
 import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_LABEL,
@@ -75,6 +77,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { TRANSFER_ANCHOR } from "../[agentId]/sections/agentSections";
 import { HandoverRow } from "./handoverRow";
 
 /** One row of the draft. `key` is local and only ever identifies a row while editing. */
@@ -202,9 +205,27 @@ export function Handover({ agent }: { agent: Agent }) {
     );
   }
 
+  // Folded, it says whether calls are put through; what needs the owner opens it.
+  const attention = nobodyChosen || (needsHours && Boolean(data.remediation));
   return (
-    <Section panel headingLevel={3} title="Transfer to a person">
-      <p className="-mt-1 text-body text-ink-muted">
+    <FoldPanel
+      id={TRANSFER_ANCHOR}
+      title="Transfer to a person"
+      aside={
+        attention ? (
+          <StatusPill tone="warn">{nobodyChosen ? "Nobody chosen" : "Check the hours"}</StatusPill>
+        ) : enabled ? (
+          "On"
+        ) : (
+          "Off"
+        )
+      }
+      // Read from the saved list, which is in before this is first drawn.
+      defaultOpen={
+        data.enabled && (!data.members.some((member) => member.active) || data.unavailable_reason === "hours_unknown")
+      }
+    >
+      <p className="text-body text-ink-muted">
         Choose who takes the call, from your{" "}
         <Link href={contactsHref} className="font-emphasis text-brand-strong hover:underline">
           business profile
@@ -363,7 +384,7 @@ export function Handover({ agent }: { agent: Agent }) {
           </ul>
         </div>
       )}
-    </Section>
+    </FoldPanel>
   );
 }
 

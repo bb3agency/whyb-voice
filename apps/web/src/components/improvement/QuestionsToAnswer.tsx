@@ -353,6 +353,7 @@ function AnswerForm({
             type="submit"
             variant="primary-sm"
             status={answerFeedback.status}
+            pendingLabel="Saving…"
             successLabel="Saved"
             disabled={busy || !canWrite || text.trim() === ""}
           >
@@ -406,6 +407,7 @@ function AnswerForm({
               type="submit"
               variant="secondary-sm"
               status={dismissFeedback.status}
+              pendingLabel="Removing…"
               successLabel="Removed"
               disabled={busy || !canWrite}
             >

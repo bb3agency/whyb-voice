@@ -191,6 +191,27 @@ describe("what an agent may use", () => {
     expect(screen.getByRole("switch", { name: /^Look up an order/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("holds only the switch that was pressed, so the next one can be pressed at once", async () => {
+    const { calls } = await renderClientPage(
+      <Panel />,
+      routes({
+        [ACTIONS]: settings({
+          tools: [LOOK_UP, { ...LOOK_UP, id: "tool-2", name: "check_stock", setup_id: "setup-2" }],
+        }),
+        [`PUT ${ACTIONS}/tool-1/enabled`]: stillLoading(),
+        [`PUT ${ACTIONS}/tool-2/enabled`]: stillLoading(),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("switch", { name: "Look up an order" }));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: /^Look up an order/ }).getAttribute("aria-disabled")).toBe("true"),
+    );
+    const other = screen.getByRole("switch", { name: "Check stock" });
+    expect(other.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(other);
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(2));
+  });
+
   it("says the server's reason when a switch is refused", async () => {
     await renderClientPage(
       <Panel />,
@@ -215,7 +236,7 @@ describe("what an agent may use", () => {
     // Nothing is thrown away on the first press.
     const ask = await screen.findByRole("dialog", { name: "Use the shared settings for Look up an order?" });
     expect(calls.some((c) => c.path.endsWith("/tool-1/use-shared"))).toBe(false);
-    fireEvent.click(within(ask).getByRole("button", { name: "Use shared settings" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Use the shared settings" }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/tool-1/use-shared"))).toBe(true));
   });
 

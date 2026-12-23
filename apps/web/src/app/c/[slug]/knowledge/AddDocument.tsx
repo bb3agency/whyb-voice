@@ -105,10 +105,10 @@ export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList:
         label="Your file or photo"
         hint={`One file, up to ${MAX_UPLOAD_MB} MB.`}
         accept={ACCEPT_ATTRIBUTE}
-        // Named, as the server's own refusal under the same box is.
         validate={(file) => {
-          const why = sizeProblem(file);
-          return why && `${file.name}: ${why}`;
+          // A new file is chosen, so the last one's refusal is no longer the answer.
+          if (upload.error) upload.reset();
+          return fileProblem(file);
         }}
         disabled={disabled}
         onFiles={([file]) => send(file)}
@@ -210,7 +210,7 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
           </div>
           <ActionButton
             type="submit"
-            variant="secondary"
+            variant="primary"
             // The toast says it was saved, and when the agents get it.
             status={linkFeedback.status === "success" ? "idle" : linkFeedback.status}
             pendingLabel="Saving…"
@@ -226,6 +226,12 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
       {link.error && <ProblemNotice what="That link was not saved." error={link.error} />}
     </form>
   );
+}
+
+/** `sizeProblem` with the file's name, as the server's own refusal under the same box has it. */
+export function fileProblem(file: File): string | null {
+  const why = sizeProblem(file);
+  return why && `${file.name}: ${why}`;
 }
 
 /** The one rule the browser previews: the API's `MAX_UPLOAD_BYTES`, said its way. */

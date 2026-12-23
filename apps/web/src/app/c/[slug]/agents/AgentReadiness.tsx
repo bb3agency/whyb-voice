@@ -153,7 +153,13 @@ export function AgentReadinessPanel({
             pointsLabel={(points) => `+${points}`}
           />
           <ReadinessAdvice advice={readiness.data.advice ?? []} link={link} />
-          <Disclosure variant="inline" headingLevel={4} title="How the score is made">
+          {/* The panel's last thing: its own foot comes off, open or shut. */}
+          <Disclosure
+            variant="inline"
+            headingLevel={4}
+            title="How the score is made"
+            className="-mb-3 [&:not([open])]:-mb-1.5 touch:[&:not([open])]:-mb-3"
+          >
             <ul className="divide-y divide-line">
               {readiness.data.components.map((part) => (
                 <li key={part.key} className="flex items-start justify-between gap-3 py-2 last:pb-0">

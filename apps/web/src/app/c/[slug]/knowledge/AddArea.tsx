@@ -25,9 +25,9 @@ const ICONS: Record<Way, ComponentType<{ className?: string; "aria-hidden"?: boo
   link: Link2,
 };
 
-/** One way to add: icon above its label; the first lies along the top until the card is wide. */
+/** One way to add: icon above its label, from the top, so tiles whose labels wrap stay level; the first lies along the top until the card is wide. */
 const WAY_TILE =
-  "press relative flex min-h-[4.25rem] min-w-0 cursor-pointer flex-col items-start justify-center gap-1.5 rounded-xl border px-3.5 py-3 text-left text-body font-emphasis leading-snug first:col-span-2 first:min-h-12 first:flex-row first:items-center first:justify-start first:gap-2 @3xl:first:col-span-1 @3xl:first:min-h-[4.25rem] @3xl:first:flex-col @3xl:first:items-start @3xl:first:justify-center @3xl:first:gap-1.5 transition-colors duration-(--duration-fast) ease-out has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11";
+  "press relative flex min-h-[4.25rem] min-w-0 cursor-pointer flex-col items-start justify-start gap-1.5 rounded-xl border px-3.5 py-3 text-left text-body font-emphasis leading-snug first:col-span-2 first:min-h-12 first:flex-row first:items-center first:gap-2 @3xl:first:col-span-1 @3xl:first:min-h-[4.25rem] @3xl:first:flex-col @3xl:first:items-start @3xl:first:gap-1.5 transition-colors duration-(--duration-fast) ease-out has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11";
 const WAY_CHOSEN = "border-brand-strong bg-brand-soft text-brand-strong";
 const WAY_OTHER = "border-line bg-surface text-ink hover:bg-ink/[0.04]";
 

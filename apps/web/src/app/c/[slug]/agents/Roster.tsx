@@ -300,7 +300,7 @@ function AgentList({
   onDelete?: (agent: Agent) => void;
 }) {
   return (
-    <ul aria-label={label} className="@container -my-3.5 divide-y divide-line">
+    <ul aria-label={label} className={`@container divide-y divide-line -mb-3.5 ${archived ? "-mt-1" : "-mt-3.5"}`}>
       {rows.map((agent, index) => (
         <AgentRow
           key={agent.id}
@@ -460,6 +460,15 @@ function AgentRow({
             ]}
           />
         </span>
+      )}
+      {/* The room those two take in the list above, so both lists have one set of columns. */}
+      {!onDelete && (
+        <>
+          <span aria-hidden className={`${SECONDARY_BUTTON_SM} invisible ml-3 shrink-0 @max-xl:hidden`}>
+            Try it
+          </span>
+          <span aria-hidden className="-mr-2 size-8 shrink-0 @max-xl:hidden" />
+        </>
       )}
     </li>
   );

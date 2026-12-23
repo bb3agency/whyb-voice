@@ -201,6 +201,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         });
       })}
     >
+      <fieldset disabled={!write.allowed} className="min-w-0 space-y-6">
       {/* The message sits outside the wrapping `<label>`: enclosed, it would be read
           back as part of the field's name instead of as its description. */}
       <div className="max-w-sm">
@@ -226,6 +227,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         label="What it does"
         options={DIRECTION_WORDS}
         value={direction}
+        held={!write.allowed}
         onChange={setDirection}
         note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
       />
@@ -233,6 +235,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         label="What this agent is for"
         options={PURPOSES}
         value={purpose}
+        held={!write.allowed}
         onChange={setPurpose}
       />
 
@@ -295,6 +298,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
           Callers who speak these are answered in them.
         </p>
       </fieldset>
+      </fieldset>
 
       {(changed || save.isPending) && (
         <SaveBar
@@ -319,12 +323,15 @@ function OneOfAFew<T extends string>({
   label,
   options,
   value,
+  held,
   onChange,
   note = null,
 }: {
   label: string;
   options: readonly { value: T; label: string; hint: string }[];
   value: T;
+  /** Shown as it stands, to someone who may not change it. */
+  held: boolean;
   onChange: (next: T) => void;
   note?: string | null;
 }) {
@@ -337,7 +344,7 @@ function OneOfAFew<T extends string>({
       <SegmentedControl
         label={label}
         fill
-        options={options.map(({ value: key, label: words }) => ({ value: key, label: words }))}
+        options={options.map(({ value: key, label: words }) => ({ value: key, label: words, disabled: held && key !== value }))}
         value={value}
         onValueChange={(next) => {
           const option = options.find((one) => one.value === next);

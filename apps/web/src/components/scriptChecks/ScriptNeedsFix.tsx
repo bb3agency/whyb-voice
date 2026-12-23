@@ -111,7 +111,7 @@ function FixButtons({
   if (asked) {
     return (
       <p role="status" className="text-body text-ink-muted">
-        {ASSISTANT_NAME} is fixing it. Review it in Script when it is ready.
+        {ASSISTANT_NAME} is fixing it. Its fix shows in Script when it is ready.
       </p>
     );
   }

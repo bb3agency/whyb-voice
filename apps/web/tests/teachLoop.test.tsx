@@ -478,7 +478,7 @@ describe("saved tests and the chat", () => {
         cost_note: "Replies here are not charged.",
       },
     });
-    expect(await screen.findByRole("heading", { name: "Asked about chilli" })).toBeTruthy();
+    expect(await screen.findByText("Asked about chilli")).toBeTruthy();
     expect(screen.getByText("Each new run asks these too.")).toBeTruthy();
     expect(screen.getByText("Should: Gives the chilli price.")).toBeTruthy();
     // One run button lives on the section, so the list has none of its own.

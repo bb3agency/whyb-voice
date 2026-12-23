@@ -61,6 +61,9 @@ export const LEGACY_SECTIONS: Readonly<Record<string, AgentTab>> = {
 /** The anchor on Settings that holds What it is (name, direction, languages). */
 export const WHAT_IT_IS_ANCHOR = "what-it-is";
 
+/** Who takes a call, on Settings: a link that names it opens it. */
+export const TRANSFER_ANCHOR = "transfer";
+
 /** The anchor on What it knows that holds Try it, which on a phone is below two longer panels. */
 export const TRY_PANEL_ANCHOR = "try-it";
 

@@ -32,7 +32,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Check, ListOrdered, LoaderCircle, MessageSquareText, PhoneCall } from "lucide-react";
+import { Check, ListOrdered, MessageSquareText, PhoneCall } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
@@ -44,7 +44,6 @@ import {
   ToggleSwitch,
 } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { useToast } from "@/components/arc/toast";
 import { InfoTip } from "@/components/console/infoTip";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
@@ -404,28 +403,26 @@ function OnOffSwitch({
         className="touch:min-h-11 flex items-center sm:px-1"
         label={<span className="whitespace-nowrap">Taking calls</span>}
         checked={on}
-        disabled={!canWrite || next === null || move.isPending}
+        disabled={!canWrite || next === null}
+        held={move.isPending}
+        status={busy ? "pending" : "idle"}
         onChange={() => {
           if (next === "deactivate") onAskOff();
           else if (next !== null) move.mutate(next);
         }}
       />
-      {/* The spinner takes the (i)'s place, so nothing beside the switch moves while it works. */}
-      <span role="status" className="contents">
-        {busy && (
-          <span className="inline-flex h-6 w-6 items-center justify-center text-ink-muted touch:-my-2.5 touch:h-11 touch:w-11">
-            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
-            <span className="sr-only">{MOVE_COPY[next ?? "activate"].busy}</span>
-          </span>
-        )}
-      </span>
-      {next && !busy && (
+      {next && (
         <InfoTip label={MOVE_COPY[next].label} align="end">
           <p>{MOVE_COPY[next].hint}</p>
         </InfoTip>
       )}
     </span>
   );
+}
+
+/** The button that was pressed is gone, so what stands in its place takes the focus it dropped. */
+function takeLostFocus(node: HTMLElement | null) {
+  if (node && document.activeElement === document.body) node.focus({ preventScroll: true });
 }
 
 /** Shown only while a staged version waits to go live. */
@@ -452,7 +449,6 @@ function PutLiveButton({
   const session = useClientSession();
   const script = useScript(session, agent.id);
   const putLive = usePutLive(session, agent.id);
-  const { toast } = useToast();
   const [done, setDone] = useState<string | null>(null);
   const waiting = changes !== undefined && changes.some((change) => change.field === SCRIPT_FIELD);
   if (!script.data) {
@@ -471,7 +467,12 @@ function PutLiveButton({
   // server checks the version again before anything goes live.
   if (!out.has_pending && (done || !waiting)) {
     return done ? (
-      <span role="status" className="flex items-center gap-1.5 text-meta text-ink-muted max-sm:w-full">
+      <span
+        ref={takeLostFocus}
+        role="status"
+        tabIndex={-1}
+        className="flex items-center gap-1.5 text-meta text-ink-muted focus:outline-none max-sm:w-full"
+      >
         <Check aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
         {done}
       </span>
@@ -503,10 +504,8 @@ function PutLiveButton({
           }}
           onConfirm={() =>
             putLive.run(out, (r) => {
-              const said = r.live ? "Live from the next call" : "Saved. Callers hear it once it is on";
               setAsking(false);
-              setDone(said);
-              toast({ id: `put-live-${agent.id}`, kind: "success", title: said });
+              setDone(r.live ? "Live from the next call" : "Saved. Callers hear it once it is on");
             })
           }
         />

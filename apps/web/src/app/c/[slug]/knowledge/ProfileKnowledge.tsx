@@ -446,7 +446,8 @@ function FormButtons({
     <div className="flex flex-wrap gap-2">
       <ActionButton
         type="submit"
-        variant="primary-sm"
+        // The Add form's one button is as tall as the other ways' ("Teach this", "Save link").
+        variant={submitLabel === "Add" ? "primary" : "primary-sm"}
         status={status}
         pendingLabel="Saving…"
         successLabel={submitLabel === "Add" ? "Added" : "Saved"}

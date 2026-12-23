@@ -37,6 +37,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { placed } from "../../../campaigns/scenarioModel";
 import { PART_OF_FIELD, PartEditor, SectionFields, partShows, sectionShows, unshownIssues } from "./ProposalEditors";
+import { OpenDraftPart } from "./PipProposal";
 import { ExamplesReadout, WarningLines } from "./StepExamplesEditor";
 import { exampleLanguages, partWarnings, stageWarnings, type LineWarning } from "./stepExamples";
 import {
@@ -249,6 +250,23 @@ export function ProposalReview({
     setIn(setOpen, id, true);
   };
 
+  /** From a part named above the list to its row: opened for editing, brought into view, in focus. */
+  const wayTo = (part: string) => {
+    const change = changes.find((c) => {
+      const key = whyKey(c);
+      return key !== null && (part === key || part.startsWith(`${key}.`)) && since.get(c.id) !== "deleted";
+    });
+    if (!change) return null;
+    return () => {
+      openRow(change.id);
+      requestAnimationFrame(() => {
+        const row = document.getElementById(`${domId(change)}-keep`)?.closest("li");
+        row?.scrollIntoView?.({ block: "center" });
+        row?.querySelector<HTMLElement>("textarea, input:not([type=checkbox])")?.focus({ preventScroll: true });
+      });
+    };
+  };
+
   const closeRow = (id: string) => {
     opened.current.delete(id);
     setIn(setOpen, id, false);
@@ -324,7 +342,7 @@ export function ProposalReview({
           </ul>
         )}
       </div>
-      {children}
+      <OpenDraftPart.Provider value={wayTo}>{children}</OpenDraftPart.Provider>
       {changes.length === 0 ? (
         <p className="text-body text-ink-muted">Same as your script. Nothing to change.</p>
       ) : (
@@ -384,8 +402,9 @@ export function ProposalReview({
           })}
         </ul>
       )}
-      {/* The one primary action stays in reach however long the list is. */}
-      <div className="sticky bottom-0 -mx-1 space-y-2 border-t border-line bg-surface px-1 pb-1 pt-3">
+      {/* The one primary action stays in reach however long the list is. The offsets cancel the
+          shell's bottom padding, as `SaveBar`'s do, so no row shows under the bar. */}
+      <div className="sticky -bottom-4 z-sticky -mx-1 space-y-2 border-t border-line bg-surface px-1 py-3 lg:-bottom-8">
         {refusal}
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
@@ -487,7 +506,7 @@ function Row({
       <input
         id={`${id}-keep`}
         type="checkbox"
-        className="mt-0.5 cursor-pointer"
+        className="mt-[3px] cursor-pointer touch:-mt-px"
         checked={kept}
         disabled={gone}
         onChange={(e) => onKeep(e.target.checked)}

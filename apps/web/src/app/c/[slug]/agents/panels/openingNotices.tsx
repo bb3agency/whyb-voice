@@ -26,22 +26,19 @@ export function OpeningNotices({ agent }: { agent: Agent }) {
   const onOff = (on: boolean) => (on ? "on" : "off");
   const promise = splitPromise(agent.truthful_answer_rule).lead;
   return (
-    <Section
-      panel
-      headingLevel={3}
-      title="What it says at the start of every call"
-      action={
-        <Link href={href(`/c/${session.orgSlug}/settings/call-notices`)} className={SECONDARY_BUTTON_SM}>
+    <Section panel headingLevel={3} title="What it says at the start of every call">
+      {/* The button goes with the words, not the title, which on a phone needs the whole line. */}
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-6">
+        <div className="max-w-prose space-y-1">
+          {promise && <p className="text-body text-ink">{promise}</p>}
+          <p className="text-meta text-ink-muted">
+            Says it is an AI: {onOff(agent.ai_disclosure_enabled)}. Says the call is recorded:{" "}
+            {onOff(agent.recording_notice_enabled)}. Set once for all your calls.
+          </p>
+        </div>
+        <Link href={href(`/c/${session.orgSlug}/settings/call-notices`)} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
           Change for all calls
         </Link>
-      }
-    >
-      <div className="max-w-prose space-y-1">
-        {promise && <p className="text-body text-ink">{promise}</p>}
-        <p className="text-meta text-ink-muted">
-          Says it is an AI: {onOff(agent.ai_disclosure_enabled)}. Says the call is recorded:{" "}
-          {onOff(agent.recording_notice_enabled)}. Set once for all your calls.
-        </p>
       </div>
     </Section>
   );

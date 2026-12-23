@@ -12,7 +12,7 @@
 
 import Link from "next/link";
 
-import { formatINR, formatIST, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { formatIST, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { SettingRow } from "@/components/console/settingRow";
 import { TEXT_ACTION } from "@/components/console/section";
 
@@ -65,7 +65,9 @@ function PendingRow({ change }: { change: PendingChange }) {
     <li className="py-2">
       <p className="text-body font-semibold">{change.headline}</p>
       <p className="text-meta">{change.why}</p>
-      <p className="text-meta text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
+      {change.staged_at ? (
+        <p className="text-meta text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
+      ) : null}
     </li>
   );
 }
@@ -208,12 +210,12 @@ export function WorstCaseCost({ state }: { state: PendingState }) {
             : "A call that runs the full limit, at your highest rate."}
         </p>
       }
-      /* Null is "we cannot say", NOT zero. The figure stays a string: `formatINR` formats
+      /* Null is "we cannot say", NOT zero. The figure stays a string: `formatINRExact` formats
          the digits and never parses them (hard rule 7). */
       value={
         state.worst_case_call_cost_inr === null
           ? "We cannot say yet"
-          : formatINR(state.worst_case_call_cost_inr)
+          : formatINRExact(state.worst_case_call_cost_inr)
       }
     />
   );

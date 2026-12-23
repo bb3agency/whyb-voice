@@ -725,6 +725,8 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
                 className={FIELD}
               />
             </div>
+          ) : fact.question ? (
+            <p className="text-meta text-ink-muted">{fact.question}</p>
           ) : null}
           <div>
             <label htmlFor={`fact-text-${fact.id}`} className={FIELD_LABEL}>

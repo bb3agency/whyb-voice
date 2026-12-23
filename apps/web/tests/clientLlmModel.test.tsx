@@ -125,6 +125,12 @@ function withAnUnavailableTier(): ClientLlmDefaults {
  * One picker row by the START of its accessible name. Anchored, because the inherit row's
  * own description says "Today that is Standard".
  */
+/** The agent page keeps its model folded; this opens it as a person does. */
+async function openModel(): Promise<void> {
+  const name = await screen.findByRole("button", { name: "How well it thinks" });
+  if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
+}
+
 function radio(name: RegExp): HTMLInputElement {
   return screen.getByRole("radio", { name }) as HTMLInputElement;
 }
@@ -528,6 +534,7 @@ function agentRoutes(over: Record<string, unknown> = {}) {
 describe("where one agent's model tier came from", () => {
   it("says an inheriting agent is following the account, and where to change that", async () => {
     const { container } = await renderClientPage(agentPage, agentRoutes());
+    await openModel();
 
     await screen.findByText(/^Same as your business\./);
     expect(screen.getByRole("link", { name: /Change it for every agent/ })).toBeTruthy();
@@ -536,7 +543,7 @@ describe("where one agent's model tier came from", () => {
     expect(follow.closest("label")?.textContent).toContain("Standard now");
     expect(follow.closest("label")?.textContent).toContain("In use");
     expect((radio(/^Standard/) as HTMLInputElement).checked).toBe(false);
-    const model = screen.getByRole("heading", { level: 3, name: "How well it thinks" }).closest("section") as HTMLElement;
+    const model = screen.getByRole("heading", { name: "How well it thinks" }).closest("section") as HTMLElement;
     expect(within(model).queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Save choice/ })).toBeNull();
     expect(container.textContent).not.toMatch(/organi[sz]ation/i);
@@ -548,6 +555,7 @@ describe("where one agent's model tier came from", () => {
       agentPage,
       agentRoutes({ "/v1/agents/agent-1": agent(OWN_PLUS) }),
     );
+    await openModel();
 
     await screen.findByText(/^Set for this agent only\./);
     expect(screen.queryByText(/^Same as your business\./)).toBeNull();
@@ -565,6 +573,7 @@ describe("where one agent's model tier came from", () => {
         "PATCH /v1/agents/agent-1": agent(),
       }),
     );
+    await openModel();
 
     await act(async () => {
       fireEvent.click(await enabledRadio(/^Same as my business/));
@@ -582,6 +591,7 @@ describe("where one agent's model tier came from", () => {
       agentPage,
       agentRoutes({ "PATCH /v1/agents/agent-1": agent(OWN_PLUS) }),
     );
+    await openModel();
 
     await act(async () => {
       fireEvent.click(await enabledRadio(/^Plus/));
@@ -599,6 +609,7 @@ describe("where one agent's model tier came from", () => {
       agentPage,
       agentRoutes({ "/v1/organization/llm-defaults": withAnUnavailableTier() }),
     );
+    await openModel();
 
     await waitFor(() => expect(radio(/^Standard/).disabled).toBe(false));
     expect(radio(/^Plus/).disabled).toBe(true);
@@ -717,6 +728,7 @@ describe("a client's screens never name a model", () => {
       await screen.findAllByText("Reception");
       if (section === "voice") await screen.findByText("Anjali");
       if (section === "voice") await screen.findByRole("heading", { name: "How it sounds" });
+      if (section === "model") await openModel();
       if (section === "model") await screen.findByRole("radio", { name: /^Standard/ });
       expect(leaking(container.textContent ?? "")).toEqual([]);
       expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);

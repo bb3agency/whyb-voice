@@ -68,7 +68,8 @@ export function NotesList({
   const removed = notes.filter((note) => note.state === "removed" && query(note.name));
 
   return (
-    <div className="space-y-4">
+    // The list starts and ends on its panel's own padding, as the page's other lists do.
+    <div className="[&>ul:first-child]:-mt-2 [&>ul:last-child]:-mb-3">
       {live.length > 0 ? (
         <ul className="divide-y divide-line border-y border-line">
           {live.map((note) => (
@@ -85,7 +86,7 @@ export function NotesList({
       ) : (
         <p className="text-meta text-ink-muted">No notes in use. Removed ones are below.</p>
       )}
-      {removed.length > 0 ? <RemovedNotes notes={removed} canWrite={canWrite} /> : null}
+      {removed.length > 0 ? <RemovedNotes notes={removed} canWrite={canWrite} under={live.length > 0} /> : null}
     </div>
   );
 }
@@ -226,9 +227,16 @@ function Preview({ chunks }: { chunks: ReturnType<typeof useKbChunks> }) {
   );
 }
 
-function RemovedNotes({ notes, canWrite }: { notes: KbNote[]; canWrite: boolean }) {
+function RemovedNotes({ notes, canWrite, under }: { notes: KbNote[]; canWrite: boolean; under: boolean }) {
   return (
-    <Disclosure variant="row" title="Removed notes" status={formatCount(notes.length)} headingLevel={4}>
+    // The last line of its panel: the words and the arrow on the panel's edges, a rule above.
+    <Disclosure
+      variant="row"
+      title="Removed notes"
+      status={formatCount(notes.length)}
+      headingLevel={4}
+      className={`border-t border-line [&:not([open])]:-mb-3.5 [&>div]:px-0 [&>div]:pb-0 [&>summary]:px-0 ${under ? "" : "mt-3"}`}
+    >
       <ul className="-my-3 divide-y divide-line">
         {notes.map((note) => (
           <RemovedRow key={note.id} note={note} canWrite={canWrite} />

@@ -26,7 +26,7 @@ export function profileBasics(profile: BusinessProfile): Basic[] {
   const week = DAYS.flatMap((day) => {
     const hours = profile.hours.find((h) => h.day === day);
     if (!hours) return [];
-    const time = hours.closed || !hours.opens || !hours.closes ? "Closed" : `${hours.opens}–${hours.closes}`;
+    const time = hours.closed || !hours.opens || !hours.closes ? "Closed" : `${hours.opens} to ${hours.closes}`;
     return [`${DAY_LABELS[day]} ${time}`];
   });
   if (week.length > 0) basics.push({ label: "Hours", value: week.join("\n") });
