@@ -142,7 +142,7 @@ export function WhatItDoes() {
               className={`flex flex-col overflow-hidden rounded-xl border border-line bg-surface ${
                 span === "lg:col-span-6"
                   ? "sm:max-lg:col-span-full lg:flex-row"
-                  : "sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0"
+                  : "sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0 sm:max-lg:nth-[5]:col-span-full"
               } ${HOME.panelLift} ${span}`}
             >
               <div className={`p-5 sm:p-7 ${span === "lg:col-span-6" ? "lg:w-1/2 lg:self-center" : ""}`}>

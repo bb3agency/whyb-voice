@@ -219,6 +219,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: "/solutions",
     navLabel: "Solutions",
+    navCovers: ["/jobs"],
     priority: 0.8,
     changeFrequency: "monthly",
     why: "what the product does, job by job",
@@ -226,6 +227,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: "/industries",
     navLabel: "Industries",
+    navCovers: ["/business-types"],
     priority: 0.8,
     changeFrequency: "monthly",
     why: "the questions each trade asks, and the index of trades in depth",
@@ -254,6 +256,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: "/security",
     navLabel: "Security",
+    navCovers: ["/trust"],
     priority: 0.8,
     changeFrequency: "monthly",
     why: "what is enforced on every dial, and where each leg of a call runs",
