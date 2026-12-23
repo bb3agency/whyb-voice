@@ -238,6 +238,10 @@ const ALLOWED: Record<string, string> = {
   // A SELECTED option in a picker, not a notice: the tint marks the choice.
   "components/voicePicker.tsx": "selected option",
   "components/copilot/workspace/Routines.tsx": "selected day toggle",
+  "app/c/[slug]/agents/first/QuestionAnswers.tsx": "selected answer among the choices",
+  "app/c/[slug]/agents/first/TypeToIt.tsx": "a question to tap and send (its hover ground)",
+  "app/c/[slug]/agents/first/BriefComposer.tsx": "the recorder button's own colours",
+  "app/c/[slug]/agents/first/MeetSheet.tsx": "the sheet's tinted half, on a phone a band across it",
   "app/c/[slug]/lead-sources/CallingPlan.tsx": "selected day and retry toggles",
   "app/admin/ops/voice-comparison/VoiceComparisonScreen.tsx": "the chosen score among five, not a notice",
   // A form, not a notice: the inset that asks for a reason and the typed phrase before an

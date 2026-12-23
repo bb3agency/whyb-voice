@@ -4356,13 +4356,6 @@ const CLIENT_SCREENS: Screen[] = [
     routes: { "/v1/me": ME, "/v1/first-run": { due: false }, "/v1/go-live": { due: false }, "/v1/agents": [] },
   },
   {
-    file: "signup/page.tsx",
-    realm: "client",
-    element: () => <SignupPage />,
-    // A stranger: somebody signed in is sent on to the business.
-    routes: { "GET /v1/auth/client/session": problem(401, { type: "urn:whyb:auth/unauthorized", title: "Unauthorized", kind: "auth" }) },
-  },
-  {
     file: "signup/business/page.tsx",
     realm: "client",
     element: () => <BusinessSetupPage />,
@@ -6382,6 +6375,13 @@ const AUTHN_SCREENS: Screen[] = [
     // The guest audience's restore. A signed-OUT answer is the state this page is for:
     // a session found here would bounce the visitor to the account page and the sweep
     // would scan a redirect instead of a form.
+    routes: { "GET /v1/auth/client/session": UNAUTHORIZED_SESSION },
+  },
+  {
+    file: "signup/page.tsx",
+    realm: "admin",
+    element: () => <SignupPage />,
+    // A stranger: somebody signed in is sent on to the business.
     routes: { "GET /v1/auth/client/session": UNAUTHORIZED_SESSION },
   },
   {
