@@ -615,6 +615,11 @@ export function stubApi(routes: Routes): ApiCall[] {
       // stream is server-sent events) has no JSON form. A function route should build a
       // fresh one per request, because a body can be read only once.
       if (answer instanceof Response) return answer;
+      // An answer that comes later: without this the promise itself was sent, as `{}`, at once.
+      if (answer instanceof Promise) {
+        const later: unknown = await answer;
+        return later instanceof Response ? later : jsonResponse(later);
+      }
       if (answer instanceof NeverAnswers) return neverAnswers(init?.signal);
       if (answer instanceof NoReply) throw new TypeError("Failed to fetch");
       if (answer instanceof NoContent) return new Response(null, { status: 204 });

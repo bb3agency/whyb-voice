@@ -164,9 +164,23 @@ describe("Ops > Voice comparison", () => {
       position,
       rated: position === 2,
     }));
+    // As the server does: the round read again after the save already counts this pair as rated.
+    let saved = false;
+    const rated = () => trials.map((trial) => (saved && trial.id === TRIAL_ID ? { ...trial, rated: true } : trial));
     renderAdminPage(
       <VoiceComparisonPage />,
-      routes({ [roundPath(ROUND_ID)]: { ...COMPARISON_ROUND, pairs: 3, rated: 1, trials } }),
+      routes({
+        [roundPath(ROUND_ID)]: () => ({ ...COMPARISON_ROUND, pairs: 3, rated: saved ? 2 : 1, trials: rated() }),
+        // The save waits for the list of rounds to be read again, and that read takes time.
+        [COMPARISON_ROUNDS_PATH]: () =>
+          saved
+            ? new Promise((resolve) => setTimeout(() => resolve(new Response(JSON.stringify(COMPARISON_ROUNDS), { status: 200, headers: { "content-type": "application/json" } })), 150))
+            : COMPARISON_ROUNDS,
+        [`PUT ${trialPath(TRIAL_ID)}`]: () => {
+          saved = true;
+          return { ...trials[0]!, rated: true, rating_a: 4, rating_b: 2, preference: "a" };
+        },
+      }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 3" });

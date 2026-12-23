@@ -604,6 +604,7 @@ function PairCard({
   total,
   last,
   takesFocus,
+  onSave,
   onSaved,
 }: {
   roundId: string;
@@ -615,6 +616,8 @@ function PairCard({
   last: boolean;
   /** This pair took the place of one just saved, and the button that was pressed went with it. */
   takesFocus: boolean;
+  /** Before the save is sent. */
+  onSave: () => void;
   onSaved: () => void;
 }) {
   const voiceA = useRef<HTMLButtonElement>(null);
@@ -683,6 +686,7 @@ function PairCard({
           waitingFor={complete ? null : "Score both voices and choose one first."}
           onClick={() => {
             if (a === null || b === null || preference === null) return;
+            onSave();
             rate.mutate(
               {
                 trialId: trial.id,
@@ -787,6 +791,9 @@ function RoundPanel({ roundId }: { roundId: string }) {
               total={data.pairs}
               last={allRated}
               takesFocus={moved}
+              // Until one is chosen the pair is the first not rated, which this save changes as the
+              // round is read again: held here, the card is still there to hand on to the next.
+              onSave={() => setIndex(at)}
               onSaved={next}
             />
           )}
