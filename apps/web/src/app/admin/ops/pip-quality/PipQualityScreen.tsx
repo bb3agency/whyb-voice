@@ -456,8 +456,8 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
                         {WHY_LABELS[example.why]}
                         {example.note ? <>: &ldquo;{example.note}&rdquo;</> : null}
                       </p>
-                      {/* The controls' own height lies over the row's room, or the last one leaves 23px under it. */}
-                      <div className="-mb-2 flex flex-wrap items-baseline gap-x-3 text-meta text-ink-muted touch:-mb-3.5">
+                      {/* From a tablet up the line is one row high: its controls lie over the room under it. */}
+                      <div className="flex flex-wrap items-baseline gap-x-3 text-meta text-ink-muted sm:-mb-2 sm:touch:-mb-3.5">
                         {example.tenant_id ? (
                           <Link href={`/admin/tenants/${example.tenant_id}`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                             {nameOf(example.tenant_id) ?? "Open the client"}
