@@ -7,7 +7,7 @@ import type { CallSummary, Me } from "@/lib/api/client";
 import { clientNavigation } from "@/lib/clientNav";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * Make a call (founder, 5 Nov 2026): the one form for one call to one person. What these
@@ -413,6 +413,13 @@ describe("the recent list and who may use the screen", () => {
     const [first, second] = within(panel).getAllByRole("listitem");
     expect(first!.textContent).toMatch(/^Lakshmi\+91 90000 00001/);
     expect(second!.textContent).toMatch(/^\+91 90000 00002/);
+  });
+
+  it("keeps the recent calls back until what is booked above them is read", async () => {
+    const { calls } = await renderClientPage(page, routes({ [BOOKED]: stillLoading(), [RECENT]: [recentCall()] }));
+    await waitFor(() => expect(calls.some((call) => call.path === RECENT)).toBe(true));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole("region", { name: "Recent calls you made" })).toBeNull();
   });
 
   it("says none yet only from an answer", async () => {

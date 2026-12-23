@@ -14,6 +14,7 @@ import { callTitle } from "@/lib/callReview";
 import { useBookedOneCalls, useRecentOneCalls } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { callResult } from "@/lib/resultTone";
+import { unanswered, useHold } from "@/lib/useHold";
 
 /** The calls booked for later that have not rung, or null when there are none to show. */
 export function useBookedPanel(): ReactNode {
@@ -69,6 +70,9 @@ export function useBookedPanel(): ReactNode {
 export function RecentOneCalls() {
   const { session, href } = useClientRealm();
   const recent = useRecentOneCalls(session);
+  // What is booked stands above it, any number of rows, and would push this down as it is read.
+  const held = useHold(unanswered(useBookedOneCalls(session)));
+  if (held) return null;
 
   return (
     <section aria-label="Recent calls you made">

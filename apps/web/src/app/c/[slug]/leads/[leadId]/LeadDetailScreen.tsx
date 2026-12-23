@@ -25,6 +25,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
+import { useLeadCallPermission } from "@/lib/api/callConsent";
 import { useAgents } from "@/lib/api/agents";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
@@ -35,6 +36,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { stageResult } from "@/lib/resultTone";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
+import { unanswered, useHold } from "@/lib/useHold";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { AssigneeSelect } from "../AssigneeSelect";
@@ -93,6 +95,8 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const { session, href } = useClientRealm();
   const stageLabels = useStageLabels();
   const lead = useLead(session, leadId);
+  // Whether we may call stands in the heading, and arriving late it takes a line and moves the page.
+  const held = useHold(unanswered(useLeadCallPermission(session, leadId)));
   const timeline = useLeadTimeline(session, leadId, TIMELINE_LIMIT);
   const members = useMembers(session);
   // ONE mutation for every edit of a lead — the same `useEditLead` the table uses,
@@ -263,7 +267,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
     />
   );
 
-  if (lead.isLoading) return <RecordLoading list="leads" />;
+  if (lead.isLoading || held) return <RecordLoading list="leads" />;
 
   return (
     <PageStack>

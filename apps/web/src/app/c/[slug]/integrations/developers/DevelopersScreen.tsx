@@ -49,6 +49,7 @@ import {
 } from "./api";
 import { PRESETS, SCOPE_WORDS, parseAddresses, presetScopes, type PresetId } from "./presets";
 import { plainWords, wordsFor } from "@/lib/plainWords";
+import { unanswered, useHold } from "@/lib/useHold";
 
 const STATE: Record<ApiKey["state"], { label: string; tone: NoticeTone }> = {
   active: { label: "Working", tone: "ok" },
@@ -87,6 +88,7 @@ export function DevelopersScreen() {
   // as "No keys yet".
   const list = keys.data?.keys;
   const names = new Map(list?.map((k) => [k.id, k.name]));
+  const held = useHold(write.allowed && unanswered(keys));
 
   const working = list?.filter((k) => k.state === "active" || k.state === "expiring").length ?? 0;
   const refused = list?.reduce((sum, k) => sum + k.health.failed_24h, 0) ?? 0;
@@ -259,6 +261,8 @@ export function DevelopersScreen() {
           )}
         </Section>
 
+        {/* The keys stand above it, any number of rows, and would push it down as they are read. */}
+        {held ? null : (
         <Section panel title="Recent requests" description="The last 100, newest first.">
           {/* Nothing sent and nothing narrowed: there is nothing to filter. */}
           {keyFilter === null && !failedOnly && !activity.data?.requests.length ? null : (
@@ -321,6 +325,7 @@ export function DevelopersScreen() {
           </ul>
           )}
         </Section>
+        )}
       </PageColumns>
 
       <MakeKeyDrawer
