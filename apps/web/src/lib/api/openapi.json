@@ -9157,6 +9157,21 @@
             "maxLength": 4000,
             "title": "Brief",
             "type": "string"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "enum": [
+                  "answer_calls",
+                  "call_leads"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
           }
         },
         "required": [

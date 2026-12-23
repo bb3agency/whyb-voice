@@ -21795,6 +21795,8 @@ export interface components {
         BriefIn: {
             /** Brief */
             brief: string;
+            /** Job */
+            job?: ("answer_calls" | "call_leads") | null;
         };
         /** BuildOut */
         BuildOut: {
