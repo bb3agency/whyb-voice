@@ -34,7 +34,7 @@ import { type Session } from "@/lib/api/client";
 import { useDeletionRequests } from "@/lib/api/dataRights";
 import { Term } from "@/lib/glossary";
 import { lookup } from "@/lib/lookup";
-import { useLanded } from "@/lib/useLanded";
+import { useMadeRow } from "@/lib/useMadeRow";
 
 import { DATA_RIGHTS_COPY } from "./copy";
 import { DESK_COPY as COPY, daysLeftLine } from "./deskCopy";
@@ -310,7 +310,7 @@ export function LogForm({
   const phoneField = valid.field("phone", COPY.phoneMissing, "rights-phone-hint");
 
   // The server gives a second press a second row, with a 90-day clock of its own.
-  const sending = useLanded(
+  const sending = useMadeRow(
     log.error,
     rows,
     (row) => row.kind === log.variables?.kind && row.channel === log.variables.channel,

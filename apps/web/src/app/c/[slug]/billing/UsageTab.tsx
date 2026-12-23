@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { MoneyInput, compareMoney, toPaise } from "@/components/arc/money-input";
@@ -11,9 +11,9 @@ import { UsageMeter } from "@/components/arc/usage-meter";
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import { MonthField } from "@/components/monthField";
 import {
   Disclosure,
-  FIELD_INLINE,
   NOTICE_BAR,
   NOTICE_BASE,
   ProblemNotice,
@@ -30,7 +30,6 @@ import { isPrepaid } from "@/lib/api/billing";
 import { useCaps, useSetCaps, type Caps } from "@/lib/api/caps";
 import { useClientRealm } from "@/lib/api/session";
 import { useUsage, useWriteAccess, type UsagePanel, type WriteAccess } from "@/lib/api/hooks";
-import { currentISTMonth } from "@/lib/api/invoice";
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { sameRupees } from "@/lib/api/credits";
@@ -335,43 +334,12 @@ export function UsageTab({
           subtitle="Which agent and which call cost what"
         >
           <div className="space-y-5">
-            <MonthField month={month} onChange={onMonthChange} />
+            <MonthField month={month} onChange={onMonthChange} label="Billing month for the breakdown" />
             <SpendPanel session={session} slug={slug} month={month} />
           </div>
         </Disclosure>
       </div>
     </div>
-  );
-}
-
-/**
- * Which month the breakdown shows. The box keeps what is being typed and passes on whole months up
- * to this one only: its own Clear button sends "", and a browser that draws it as plain text sends
- * each half-typed month, and either asked the server for a month that does not exist.
- */
-function MonthField({ month, onChange }: { month: string; onChange: (month: string) => void }) {
-  const box = useRef<HTMLInputElement>(null);
-  const latest = currentISTMonth();
-  useEffect(() => {
-    // Pip can change the month too.
-    if (box.current) box.current.value = month;
-  }, [month]);
-  return (
-    <input
-      ref={box}
-      type="month"
-      max={latest}
-      defaultValue={month}
-      onChange={(event) => {
-        const next = event.target.value;
-        if (/^\d{4}-(0[1-9]|1[0-2])$/.test(next) && next <= latest) onChange(next);
-      }}
-      onBlur={(event) => {
-        event.target.value = month;
-      }}
-      className={`${FIELD_INLINE} mt-0`}
-      aria-label="Billing month for the breakdown"
-    />
   );
 }
 

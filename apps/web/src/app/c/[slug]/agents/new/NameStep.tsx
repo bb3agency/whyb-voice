@@ -16,7 +16,7 @@ import { useBusinessLanguage } from "@/lib/businessCapabilities";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { hasKey } from "@/lib/lookup";
-import { useLanded } from "@/lib/useLanded";
+import { useMadeRow } from "@/lib/useMadeRow";
 
 import { ComplianceFloor } from "./BuildAgentForm";
 import { LanguageField, NAME_FIELD_ID, NAME_HELP, NameField, nameProblem, type TypedAgent } from "./details";
@@ -65,7 +65,7 @@ export function NameStep({
   const [tried, setTried] = useState(false);
   const create = useCreateAgent(session);
   const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
-  const sending = useLanded(
+  const sending = useMadeRow(
     create.error,
     useAgents(session).data,
     (agent) => agent.name === create.variables?.name,
