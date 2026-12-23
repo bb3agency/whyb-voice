@@ -175,6 +175,16 @@ describe("Compare your campaigns", () => {
     expect(screen.queryByRole("button", { name: /Use what works/ })).toBeNull();
   });
 
+  it("shows a difference and a fix the server has learned since the page was loaded", async () => {
+    // What an open page meets after a release: words this build has no name for.
+    const compare = JSON.parse(
+      JSON.stringify(FULL_ACCOUNT_IMPROVE.compare).replace('"opening_length"', '"first_question"'),
+    ) as typeof FULL_ACCOUNT_IMPROVE.compare;
+    await render(<CompareCard slug="acme" />, account({ compare }));
+    expect(await screen.findByText("First question:")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Use what works: first question/ })).toBeTruthy();
+  });
+
   it("names the best, links each row down to its Improve, and asks Pip for what works", async () => {
     const { calls, container } = await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
       "POST /v1/campaigns/camp-other/script/proposal": stillLoading(),

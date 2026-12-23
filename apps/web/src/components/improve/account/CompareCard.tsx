@@ -28,6 +28,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { wordsFor } from "@/lib/plainWords";
 
 import { AskPipFix } from "../AskPipFix";
 import { ImproveCard, percent } from "../ImproveCard";
@@ -40,6 +41,9 @@ const DIFFERENCE_WORDS: Record<Difference["kind"], string> = {
   step_count: "Steps in the script",
   calling_hours: "Calling hours",
 };
+
+/** A kind the server has learned since this page was loaded is said by its own name. */
+const differenceWords = (kind: Difference["kind"]): string => wordsFor(DIFFERENCE_WORDS, kind);
 
 export function CompareCard({ slug }: AccountCardProps) {
   return (
@@ -157,7 +161,7 @@ function UseWhatWorks({
       <ul className="mt-2 space-y-1.5" aria-label={`What ${best.name} does differently`}>
         {differences.map((d) => (
           <li key={d.kind} className="text-meta text-ink">
-            <span className="text-ink-muted">{DIFFERENCE_WORDS[d.kind]}:</span> {hoursWords(d.best)}; the others {hoursWords(d.others)}.
+            <span className="text-ink-muted">{differenceWords(d.kind)}:</span> {hoursWords(d.best)}; the others {hoursWords(d.others)}.
           </li>
         ))}
       </ul>
@@ -190,7 +194,7 @@ function UseWhatWorks({
                   key={`${d.kind}-${target.id}`}
                   holder={holderOf(target)}
                   instruction={d.instruction}
-                  label={`Use what works: ${DIFFERENCE_WORDS[d.kind].toLowerCase()}`}
+                  label={`Use what works: ${differenceWords(d.kind).toLowerCase()}`}
                   variant="secondary-sm"
                   canWrite={write.allowed}
                   refusal={write.reason ?? undefined}

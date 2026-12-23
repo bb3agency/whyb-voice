@@ -33,6 +33,8 @@ function fixWords(fix: PipFix): string {
       return fix.detail ? `Set the calling hours to ${hoursWords(fix.detail)}` : "Set the best calling hours";
     case "opening_winner":
       return "Made the winning opening the one every call uses";
+    default:
+      return "Changed a script";
   }
 }
 
