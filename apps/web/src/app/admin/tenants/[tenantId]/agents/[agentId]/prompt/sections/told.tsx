@@ -284,7 +284,7 @@ function HolderPicker({
               aria-pressed={key === selected}
               onClick={() => onSelect(key)}
               className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${
-                key === selected ? "bg-ink/[0.04]" : "hover:bg-ink/[0.02]"
+                key === selected ? "bg-brand-soft" : "hover:bg-ink/[0.02]"
               }`}
             >
               <span className="min-w-0">
