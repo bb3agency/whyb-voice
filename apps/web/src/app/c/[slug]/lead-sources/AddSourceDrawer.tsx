@@ -161,8 +161,8 @@ export function AddSourceDrawer({
               <div className="basis-full">
                 <ProblemNotice error={create.error} />
                 <SecretNeverSeen error={create.error}>
-                  If it is in your list now, issue it a new {isPush ? "address" : "secret"} there. Adding it again
-                  makes a second one.
+                  <span className="block">In your list now? Issue it a new {isPush ? "address" : "secret"} there.</span>
+                  <span className="block">Adding it again makes a second one.</span>
                 </SecretNeverSeen>
               </div>
             )}

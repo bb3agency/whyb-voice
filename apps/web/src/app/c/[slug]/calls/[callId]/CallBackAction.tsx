@@ -117,7 +117,7 @@ export function CallBackAction({
     // Beside the button, wherever that stands.
     buttonAbove ? null : <RestrictionNote reason={write.reason} />
   ) : spoke ? (
-    <p className="text-meta text-ink-muted">If you call back, your agent picks up where this call stopped.</p>
+    <p className="text-meta text-ink-muted">Call back and your agent picks up where this call stopped.</p>
   ) : null;
 
   if (buttonAbove) {

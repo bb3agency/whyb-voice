@@ -105,8 +105,8 @@ export function WebhookForm({
               <>
                 <ProblemNotice error={create.error} />
                 <SecretNeverSeen error={create.error}>
-                  If the address is in your list now, use its menu for a new signing secret. Adding it again makes
-                  a second one.
+                  <span className="block">In your list now? Get a new signing secret from its menu.</span>
+                  <span className="block">Adding it again makes a second one.</span>
                 </SecretNeverSeen>
               </>
             )

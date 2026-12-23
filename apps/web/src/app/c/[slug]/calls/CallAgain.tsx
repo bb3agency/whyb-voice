@@ -64,11 +64,14 @@ export function CallAgain({
   session,
   scope,
   dialers,
+  dialersUnread = false,
 }: {
   session: Session;
   scope: CallAgainScope;
   /** The agents that can place calls now (`canDialOut`); undefined while they load. */
   dialers: Dialer[] | undefined;
+  /** The agents did not load, which is why the button waits. */
+  dialersUnread?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [planned, setPlanned] = useState<{ id: string; scope: string } | null>(null);
@@ -80,7 +83,7 @@ export function CallAgain({
         {planned.scope !== now ? (
           // The list has been narrowed another way since: its people are not the plan's.
           <p role="status" className="mb-2 text-meta text-ink-muted">
-            This plan is for the filters you had before, not for the calls below.
+            This plan is for your earlier filters, not the calls below.
           </p>
         ) : null}
         <PlanCard session={session} planId={planned.id} onDismiss={() => setPlanned(null)} />
@@ -93,7 +96,11 @@ export function CallAgain({
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">Call again the ones who did not answer</p>
           <p className="text-meta text-ink-muted">
-            {dialers && dialers.length === 0 ? "No agent can call out right now." : "You see who and the cost first."}
+            {dialersUnread
+              ? "Couldn't load your agents. Reload to call."
+              : dialers && dialers.length === 0
+                ? "No agent can call out right now."
+                : "You see who and the cost first."}
           </p>
         </div>
         <button type="button" className={SECONDARY_BUTTON} onClick={() => setOpen(true)} disabled={!dialers?.length}>

@@ -193,6 +193,7 @@ export function DevelopersScreen() {
             <Skeleton rows={3} label="Loading your keys…" />
           ) : keys.error || !list ? (
             <ProblemNotice
+              what="Your API keys did not load."
               error={keys.error ?? new Error("Your API keys could not be loaded.")}
               onRetry={() => void keys.refetch()}
             />
@@ -284,6 +285,7 @@ export function DevelopersScreen() {
             <Skeleton rows={3} label="Loading recent requests…" />
           ) : activity.error || !activity.data ? (
             <ProblemNotice
+              what="Recent requests did not load."
               error={activity.error ?? new Error("Recent requests could not be loaded.")}
               onRetry={() => void activity.refetch()}
             />
@@ -467,6 +469,7 @@ function MakeKeyDrawer({
           <Skeleton rows={1} label="Loading your agents…" />
         ) : agents.error || !agents.data ? (
           <ProblemNotice
+            what="Your agents did not load."
             error={agents.error ?? new Error("Your agents could not be loaded.")}
             onRetry={() => void agents.refetch()}
           />
@@ -517,7 +520,8 @@ function MakeKeyDrawer({
               <>
                 <ProblemNotice error={create.error} />
                 <SecretNeverSeen error={create.error}>
-                  If it is in your list now, revoke it and make another: its key cannot be shown.
+                  <span className="block">If it is in your list now, revoke it and make another.</span>
+                  <span className="block">Its key cannot be shown again.</span>
                 </SecretNeverSeen>
               </>
             )

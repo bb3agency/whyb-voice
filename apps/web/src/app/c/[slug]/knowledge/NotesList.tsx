@@ -37,7 +37,7 @@ const STATE_COPY: Record<string, { label: string; tone: NoticeTone; next?: strin
   needs_attention: {
     label: "Not accepted",
     tone: "stop",
-    next: "Your agents do not use it. Teach it again as short facts, or remove it.",
+    next: "Not in use. Teach it again as short facts, or remove it.",
   },
   getting_ready: { label: "Approved, not in use yet", tone: "neutral" },
   removed: { label: "Removed", tone: "neutral" },
