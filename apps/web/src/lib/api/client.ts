@@ -224,6 +224,12 @@ export type TransportFailure =
    * came from the browser itself.
    */
   | "cancelled"
+  /** The browser said it had no connection before the write was sent and still said so when it
+   *  failed, so the write never left. Never read from the rejection, which looks like `blocked`. */
+  | "offline"
+  /** A 2xx whose body broke off or could not be read: the server answered, and what it said is
+   *  lost. */
+  | "cut_short"
   /** Something rejected that is neither. Kept distinct rather than folded into `blocked`,
    *  because a guess here is what this class exists to stop making. */
   | "unknown";
@@ -243,6 +249,17 @@ function classify(cause: unknown): TransportFailure {
   // says nothing more, so this arm is as far as the browser lets anyone go.
   if (cause instanceof TypeError) return "blocked";
   return "unknown";
+}
+
+/** A write that may have been done: the person looks before repeating it. */
+const COULD_NOT_CONFIRM = {
+  detail: "We could not confirm that went through.",
+  remediation: "Check whether it did before you try again. If it keeps happening, contact us.",
+} as const;
+
+/** `navigator.onLine` is trusted only when it says no: a "yes" means a network, not a connection. */
+function knownOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
 /**
@@ -286,32 +303,41 @@ export class TransportProblem extends ApiProblem {
   constructor(
     cause: unknown,
     { method, path, correlationId }: { method: string; path: string; correlationId: string },
+    reason: TransportFailure = classify(cause),
   ) {
-    const reason = classify(cause);
     // A read changes nothing, so "whether that went through" is a question it cannot raise:
     // on a card that failed to load it reads as though the person had asked for an action.
     // A write is the opposite: the server may have done it and had its answer withheld, so
     // its words send the person to look before repeating it, never "nothing happened".
     const isRead = method === "GET" || method === "HEAD";
     const interrupted = reason === "cancelled";
+    const neverSent = !isRead && reason === "offline";
     super(0, {
       kind: "transient",
       type: `urn:whyb:browser/transport_${reason}`,
-      title: isRead ? "This did not load" : "We could not confirm that went through",
-      detail: isRead
+      title: isRead
+        ? "This did not load"
+        : neverSent
+          ? "You are offline"
+          : "We could not confirm that went through",
+      detail: neverSent
+        ? "You are offline, so nothing was sent."
+        : isRead
         ? interrupted
           ? "This stopped loading before it finished."
           : "This did not load."
         : interrupted
           ? "This was interrupted, so we could not confirm it went through."
-          : "We could not confirm that went through.",
-      remediation: isRead
+          : COULD_NOT_CONFIRM.detail,
+      remediation: neverSent
+        ? "Try again once you are connected."
+        : isRead
         ? interrupted
           ? "Stay on this page and try again."
           : "Try again in a moment. If it keeps happening, contact us."
         : interrupted
           ? "Check whether it did before you try again. Stay on this page until it finishes."
-          : "Check whether it did before you try again. If it keeps happening, contact us.",
+          : COULD_NOT_CONFIRM.remediation,
       retryable: true,
       // `ProblemNotice` renders this as the support reference for `transient`, and it is
       // the id the request was SENT with, so it is greppable in the API's `request` log
@@ -556,7 +582,7 @@ export interface RealmTransportHooks {
 
 /** A non-2xx as its `ApiProblem`, telling the realm when the server says the session is gone. */
 async function refusalFrom(session: Session, response: Response, method: Method): Promise<ApiProblem> {
-  const problem = await problemFrom(response);
+  const problem = await problemFrom(response, method);
   problem.wasRead = method === "GET";
   if (problem.status === 401 && problem.code === "unauthorized") session.realm?.sessionGone();
   return problem;
@@ -1032,13 +1058,18 @@ export async function apiUpload<T>(
             total: event.lengthComputable ? event.total : null,
           });
         });
+        const sentOffline = knownOffline();
         xhr.addEventListener("load", () => {
           const response = new Response(xhr.responseText || null, {
             status: xhr.status,
             headers: { "content-type": xhr.getResponseHeader("content-type") ?? "" },
           });
           if (xhr.status >= 200 && xhr.status < 300) {
-            void readBody(response).then((value) => resolve(value as T), reject);
+            void readBody(response).then(
+              (value) => resolve(value as T),
+              (cause: unknown) =>
+                reject(new TransportProblem(cause, { method: "POST", path, correlationId }, "cut_short")),
+            );
             return;
           }
           void refusalFrom(session, response, "POST").then(reject, reject);
@@ -1051,7 +1082,13 @@ export async function apiUpload<T>(
         // `ApiProblem(0, transportProblem(0))` threw away, is the id, the method and the
         // path.
         xhr.addEventListener("error", () =>
-          reject(new TransportProblem(null, { method: "POST", path, correlationId })),
+          reject(
+            new TransportProblem(
+              null,
+              { method: "POST", path, correlationId },
+              sentOffline && knownOffline() ? "offline" : undefined,
+            ),
+          ),
         );
         xhr.addEventListener("abort", () => reject(deadlineSignal.reason));
         deadlineSignal.addEventListener("abort", () => xhr.abort(), { once: true });
@@ -1100,6 +1137,7 @@ async function sendRequest<T>(
   // above, where one extra tick between a query and its `fetch` was directly observable in
   // the test suite.
   const exchange = withDeadline(async (deadlineSignal) => {
+    const sentOffline = knownOffline();
     let response: Response;
     try {
       response = await fetch(apiUrl(path), {
@@ -1127,12 +1165,23 @@ async function sendRequest<T>(
       // existed, reached `ProblemNotice` as a bare `TypeError` and was rendered as one
       // generic sentence with nothing recorded anywhere.
       if (deadlineSignal.aborted) throw cause;
-      throw new TransportProblem(cause, { method, path, correlationId });
+      throw new TransportProblem(
+        cause,
+        { method, path, correlationId },
+        sentOffline && knownOffline() ? "offline" : undefined,
+      );
     }
 
     if (!response.ok) throw await refusalFrom(session, response, method);
-    if (responseType === "blob") return (await response.blob()) as T;
-    return (await readBody(response)) as T;
+    try {
+      if (responseType === "blob") return (await response.blob()) as T;
+      return (await readBody(response)) as T;
+    } catch (cause) {
+      // The server said yes and its words are lost: a bare "Something went wrong" here sent
+      // people to repeat a write that had been done.
+      if (deadlineSignal.aborted) throw cause;
+      throw new TransportProblem(cause, { method, path, correlationId }, "cut_short");
+    }
   }, { timeoutMs, signal });
   return session.realm ? session.realm.carry(exchange) : exchange;
 }
@@ -1146,12 +1195,12 @@ async function sendRequest<T>(
  * JSON at all — an nginx 502, a proxy timeout page — falls back to the status text rather
  * than throwing a parse error over the top of the real failure.
  */
-export async function problemFrom(response: Response): Promise<ApiProblem> {
+export async function problemFrom(response: Response, method?: Method): Promise<ApiProblem> {
   let problem: Record<string, unknown> = {};
   try {
     problem = await response.json();
   } catch {
-    problem = transportProblem(response.status);
+    problem = transportProblem(response.status, method !== undefined && method !== "GET");
   }
   return new ApiProblem(response.status, problem, retryAfterSeconds(response));
 }
@@ -1201,8 +1250,11 @@ function retryAfterSeconds(response: Response): number | undefined {
  * `retryable` is set here for the same reason: a body we did not write carries none, and
  * `Boolean(undefined)` said "do not offer to try again" on exactly the failures — a
  * gateway that blinked, a restart mid-deploy — that a second attempt fixes.
+ *
+ * A WRITE the gateway answered for may have been done: nginx gives up after 60 seconds on a
+ * request the API goes on working on. So a 5xx page on a write says to look first.
  */
-function transportProblem(status: number): Record<string, unknown> {
+function transportProblem(status: number, wrote: boolean): Record<string, unknown> {
   if (status === 429)
     return {
       kind: "rate_limited",
@@ -1217,6 +1269,7 @@ function transportProblem(status: number): Record<string, unknown> {
       remediation: "Send a smaller one, or split it in two.",
       retryable: false,
     };
+  if (status >= 500 && wrote) return { kind: "unavailable", ...COULD_NOT_CONFIRM, retryable: true };
   if (status >= 500)
     return {
       kind: "unavailable",

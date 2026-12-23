@@ -1,10 +1,11 @@
 "use client";
 
 import { UpdateWatcher } from "@/components/UpdateWatcher";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { TooltipProvider } from "@/components/arc/tooltip";
+import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
 import { queryRetryDelay, shouldRetryQuery } from "@/lib/api/queryRetry";
 import { liveStaleTime } from "@/lib/live/liveStatus";
 
@@ -16,24 +17,29 @@ import { liveStaleTime } from "@/lib/live/liveStatus";
  * so retrying them just delays the message the user needs to read.
  */
 export function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: liveStaleTime,
-            retry: shouldRetryQuery,
-            retryDelay: queryRetryDelay,
-          },
-          mutations: {
-            // Never auto-retry a mutation: the expensive ones place phone calls, and
-            // their safety net is the server's Idempotency-Key handling, not a client
-            // guess about whether the first attempt landed.
-            retry: false,
-          },
+  const [client] = useState(() => {
+    const made: QueryClient = new QueryClient({
+      mutationCache: new MutationCache({ onError: (error) => void readAgainAfterDoubt(made, error) }),
+      defaultOptions: {
+        queries: {
+          staleTime: liveStaleTime,
+          retry: shouldRetryQuery,
+          retryDelay: queryRetryDelay,
         },
-      }),
-  );
+        mutations: {
+          // Never auto-retry a mutation: the expensive ones place phone calls, and
+          // their safety net is the server's Idempotency-Key handling, not a client
+          // guess about whether the first attempt landed.
+          retry: false,
+          // TanStack's default holds a write made offline and sends it by itself later: the
+          // button worked for ever, its dialog could not be closed, and an account was closed
+          // long after the press. Sent at once it fails at once, and says nothing was sent.
+          networkMode: "always",
+        },
+      },
+    });
+    return made;
+  });
   return (
     <QueryClientProvider client={client}>
       <TooltipProvider>{children}</TooltipProvider>
