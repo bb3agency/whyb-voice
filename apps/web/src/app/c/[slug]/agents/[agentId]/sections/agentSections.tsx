@@ -26,6 +26,7 @@
  */
 
 import type { SettingsSection } from "@/components/console/settingsLayout";
+import { formatCount } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useTeachQuestions } from "@/lib/api/teachQuestions";
 import { useClientSession } from "@/lib/api/session";
@@ -90,6 +91,6 @@ export function useAgentSections(agent: Pick<Agent, "id">): SettingsSection[] {
   return (Object.keys(AGENT_TABS) as AgentTab[]).map((id) => ({
     id,
     label: AGENT_TABS[id],
-    ...(id === "knowledge" && open !== null ? { badge: open } : {}),
+    ...(id === "knowledge" && open !== null ? { badge: formatCount(open) } : {}),
   }));
 }

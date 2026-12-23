@@ -53,6 +53,7 @@ import { Panel } from "@/components/console/panel";
 import { SaveBar } from "@/components/console/saveBar";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   FIELD,
   FIELD_LABEL,
@@ -141,7 +142,9 @@ export function Handover({ agent }: { agent: Agent }) {
 
   useUnsavedGuard(dirty);
 
-  const unread = handoff.error ? handoff : profile.error ? profile : null;
+  // Read again each time the tab is come back to: one that fails then must not take the list, and what is being
+  // changed in it, off the screen.
+  const unread = !handoff.data && handoff.error ? handoff : !profile.data && profile.error ? profile : null;
   if (handoff.isLoading || profile.isLoading || unread) {
     return (
       <Panel>
@@ -226,6 +229,11 @@ export function Handover({ agent }: { agent: Agent }) {
         data.enabled && (!data.members.some((member) => member.active) || data.unavailable_reason === "hours_unknown")
       }
     >
+      <ReadAgainFailed
+        className="mb-3"
+        what="Who takes its calls did not load again."
+        read={handoff.error ? handoff : profile}
+      />
       <p className="text-body text-ink-muted">
         Choose who takes the call, from your{" "}
         <Link href={contactsHref} className="font-emphasis text-brand-strong hover:underline">
@@ -241,7 +249,8 @@ export function Handover({ agent }: { agent: Agent }) {
           if (dirty) save.mutate(payload, { onSuccess: () => setDirty(false) });
         }}
       >
-      <fieldset disabled={!write.allowed} className="min-w-0">
+      {/* Held while it saves: a change made then would be read over by the saved list. */}
+      <fieldset disabled={!write.allowed || save.isPending} className="min-w-0">
         <div className="mt-4">
           <ToggleSwitch
             checked={enabled}

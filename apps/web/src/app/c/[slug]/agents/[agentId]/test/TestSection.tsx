@@ -233,6 +233,8 @@ export function TestSection({
         <>
           {showReview && proposal && (
             <ImprovementReview
+              // A newer round of fixes starts from its own facts, not what was typed over the last.
+              key={proposal.created_at}
               agentId={agent.id}
               slug={slug}
               run={done}

@@ -20,6 +20,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { FIELD, FIELD_LABEL, NoticeBox, ProblemNotice, Skeleton } from "@/components/ui";
 import { Slider as KitSlider } from "@/components/arc/slider";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -29,6 +30,7 @@ import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { quietOthers } from "@/lib/quietOthers";
 import { callsFollow } from "@/lib/api/callHandling";
 import { lookup } from "@/lib/lookup";
 import {
@@ -221,7 +223,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
   // Both refusals are drawn under the form (a used-up day and a voice that keeps its pace
   // each have their own sentence), so neither is toasted.
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline" });
+  const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline-only" });
   // Null follows the saved settings; set only by an edit, so a sample's refetch of the count
   // left today never throws away settings being tried.
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -251,6 +253,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
 
   useEffect(() => {
     if (!src) return;
+    if (audio.current) quietOthers(audio.current);
     // A browser that refuses autoplay leaves the controls for a press.
     const started = audio.current?.play();
     if (started) void started.catch(() => undefined);
@@ -263,7 +266,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
       </Panel>
     );
   }
-  if (held.error || !held.data) {
+  if (!held.data) {
     return (
       <Panel>
         <ProblemNotice
@@ -319,6 +322,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
       }
     >
       <div className="space-y-4">
+        <ReadAgainFailed what="How it sounds did not load again." read={held} />
         <p className="max-w-prose text-body text-ink-muted">
           {studio
             ? "For this agent, from its next call. Hear it first."
@@ -330,7 +334,9 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
           onSubmit={(event) => {
             event.preventDefault();
             if (!write.allowed || !dirty || save.isPending) return;
-            save.mutate(body(), { onSuccess: () => setDraft(null) });
+            const sent = form;
+            // A slider moved while it was saving is the next change, not part of this one.
+            save.mutate(body(), { onSuccess: () => setDraft((now) => (now && !sameDraft(now, sent) ? now : null)) });
           }}
         >
           <Slider

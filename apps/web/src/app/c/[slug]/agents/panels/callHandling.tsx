@@ -37,6 +37,7 @@ import {
 } from "@/components/callHandlingRows";
 import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
 import { GiveCallersTimeRow } from "@/components/giveCallersTimeRow";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import {
   callsFollow,
@@ -105,7 +106,7 @@ export function AgentCallHandlingRows({
       </div>
     );
   }
-  if (state.error || !state.data) {
+  if (!state.data) {
     return (
       <ProblemNotice
         what="How it handles calls did not load."
@@ -138,6 +139,7 @@ export function AgentCallHandlingRows({
 
   return (
     <div>
+      <ReadAgainFailed className="pt-3.5" what="How it handles calls did not load again." read={state} />
       {/* These rows go on from the call limit's, with a line under them, so the first and the last
           keep the room `look.css` takes off a list that opens or closes its panel. */}
       <CallHandlingRows className="[&>:first-child>:first-child]:pt-3.5! [&>:last-child>:last-child]:pb-3.5!">

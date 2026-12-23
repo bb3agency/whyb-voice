@@ -406,5 +406,5 @@ export function fixInScriptPrompt(
 }
 
 export function callsLine(calls: number, windowDays: number): string {
-  return `${calls} ${calls === 1 ? "call" : "calls"} in ${windowDays} days`;
+  return `${callsWord(calls)} in ${windowDays} ${windowDays === 1 ? "day" : "days"}`;
 }

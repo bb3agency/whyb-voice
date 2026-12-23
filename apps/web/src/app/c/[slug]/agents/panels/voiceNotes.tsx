@@ -93,6 +93,8 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
             className={`${FIELD} mt-0 min-w-0 flex-1`}
             placeholder="Speak slower"
             value={typed}
+            // Words typed while the last note is saving would be emptied with it.
+            readOnly={teach.isPending}
             maxLength={300}
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => {

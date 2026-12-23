@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { quietOthers } from "@/lib/quietOthers";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import { useVoicePreview } from "@/lib/api/voicePreview";
 
@@ -84,7 +85,7 @@ export function VoicePreviewButton({
   function start() {
     const element = audio.current;
     if (!element) return;
-    if (playing && playing !== element) playing.pause();
+    quietOthers(element);
     playing = element;
     void Promise.resolve(element.play()).catch((error: unknown) => {
       setIsPlaying(false);

@@ -466,10 +466,14 @@ export function useSetHandoff(
         method: "PUT",
         body: payload,
       }),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (saved) => {
+      // The answer is the list as it stands now; without it a read that fails next would put the
+      // old list back under "List saved".
+      client.setQueryData(handoffKey(session.orgSlug, agentId), saved);
+      return Promise.all([
         client.invalidateQueries({ queryKey: handoffKey(session.orgSlug, agentId) }),
         client.invalidateQueries({ queryKey: agentKeys.one(session.orgSlug, agentId) }),
-      ]),
+      ]);
+    },
   });
 }

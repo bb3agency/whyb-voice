@@ -38,6 +38,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
+  formatCount,
   formatPhone,
 } from "@/components/ui";
 import { canTestCall, isAnsweringNow } from "@/lib/agentState";
@@ -339,7 +340,7 @@ function TrialTestCall({
         )}
         {place.error ? <ProblemNotice error={place.error} /> : null}
         <p className="text-meta text-ink-muted">
-          {trial.calls_today} of {trial.daily_cap} test calls used today.
+          {formatCount(trial.calls_today)} of {formatCount(trial.daily_cap)} test calls used today.
         </p>
       </form>
     );

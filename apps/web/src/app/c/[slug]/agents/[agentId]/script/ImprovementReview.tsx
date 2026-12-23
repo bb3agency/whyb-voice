@@ -191,6 +191,7 @@ export function ImprovementReview({
                 fact={row.fact}
                 keep={row.keep}
                 answer={row.answer}
+                saving={saving}
                 testTitle={row.fact.because ? titles.get(row.fact.because) : undefined}
                 onChange={(patch) => setFacts((all) => all.map((f, i) => (i === index ? { ...f, ...patch } : f)))}
               />
@@ -244,12 +245,15 @@ function FactRow({
   fact,
   keep,
   answer,
+  saving,
   testTitle,
   onChange,
 }: {
   fact: ProposedFact;
   keep: boolean;
   answer: string;
+  /** What is being kept is what was ticked and typed when Keep was pressed. */
+  saving: boolean;
   testTitle?: string;
   onChange: (patch: { keep?: boolean; answer?: string }) => void;
 }) {
@@ -264,6 +268,7 @@ function FactRow({
           className="mt-[3px] cursor-pointer touch:-mt-px"
           aria-labelledby={`${id}-label`}
           checked={keep}
+          disabled={saving}
           onChange={(e) => onChange({ keep: e.target.checked })}
         />
         <div className="min-w-0 flex-1 space-y-1">
@@ -277,6 +282,7 @@ function FactRow({
             <textarea
               className={FIELD}
               rows={2}
+              readOnly={saving}
               value={answer}
               placeholder="Type the answer callers should hear"
               onChange={(e) => onChange({ answer: e.target.value, keep: keep || e.target.value.trim() !== "" })}

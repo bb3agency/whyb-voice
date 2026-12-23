@@ -349,7 +349,10 @@ export function RowEditor({
         if (!disabled) onSave();
       }}
     >
-      {children}
+      {/* Held while it saves: the row closes on the answer, and a change made meanwhile would go with it. */}
+      <fieldset disabled={saving} className="min-w-0 space-y-4">
+        {children}
+      </fieldset>
       {(changed || saving) && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">

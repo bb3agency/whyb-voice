@@ -201,7 +201,8 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         });
       })}
     >
-      <fieldset disabled={!write.allowed} className="min-w-0 space-y-6">
+      {/* Held while it saves: a field changed then would be cleared with the saved ones. */}
+      <fieldset disabled={!write.allowed || save.isPending} className="min-w-0 space-y-6">
       {/* The message sits outside the wrapping `<label>`: enclosed, it would be read
           back as part of the field's name instead of as its description. */}
       <div className="max-w-sm">
@@ -227,7 +228,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         label="What it does"
         options={DIRECTION_WORDS}
         value={direction}
-        held={!write.allowed}
+        held={!write.allowed || save.isPending}
         onChange={setDirection}
         note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
       />
@@ -235,7 +236,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         label="What this agent is for"
         options={PURPOSES}
         value={purpose}
-        held={!write.allowed}
+        held={!write.allowed || save.isPending}
         onChange={setPurpose}
       />
 

@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { Why } from "@/components/why";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   FIELD,
   FIELD_HINT,
@@ -65,7 +66,7 @@ export function SavedTests({
       </h4>
       {cases.isLoading ? (
         <Skeleton rows={2} label="Loading your own tests" />
-      ) : cases.error || !data ? (
+      ) : !data ? (
         <ProblemNotice
           what="Your own tests did not load."
           error={cases.error ?? new Error("Nothing came back.")}
@@ -75,6 +76,7 @@ export function SavedTests({
         <p className="text-meta text-ink-muted">None yet. A test you add runs with the others.</p>
       ) : (
         <>
+          <ReadAgainFailed what="Your own tests did not load again." read={cases} />
           <p className="text-meta text-ink-muted">Each new run asks these too.</p>
           <ul className="divide-y divide-line">
             {data.cases.map((testCase) => (
@@ -169,6 +171,7 @@ function WriteATest({ agentId, onClose }: { agentId: string; onClose: () => void
           {...saidField}
           required
           id={saidId}
+          readOnly={create.isPending}
           rows={2}
           maxLength={MAX_CALLER_LINES * 500}
           value={said}
@@ -193,6 +196,7 @@ function WriteATest({ agentId, onClose }: { agentId: string; onClose: () => void
           {...expectedField}
           required
           id={expectedId}
+          readOnly={create.isPending}
           maxLength={600}
           value={expected}
           onChange={(event) => setExpected(event.target.value)}
@@ -205,9 +209,9 @@ function WriteATest({ agentId, onClose }: { agentId: string; onClose: () => void
         <ActionButton type="submit" variant="primary-sm" status={feedback.status} successLabel="Saved">
           Save test
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onClose}>
+        <ActionButton variant="secondary-sm" disabled={create.isPending} onClick={onClose}>
           Cancel
-        </button>
+        </ActionButton>
       </div>
     </form>
   );

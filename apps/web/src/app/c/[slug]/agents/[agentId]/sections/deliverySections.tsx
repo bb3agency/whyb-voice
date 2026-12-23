@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import { PageColumns, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { SettingRows } from "@/components/console/settingRow";
 import type { Agent } from "@/lib/api/agents";
@@ -37,7 +38,7 @@ function usePending(agentId: string) {
 export function VoiceSection({ agent, children }: { agent: Agent; children: ReactNode }) {
   const pending = usePending(agent.id);
   const { session, href } = useClientRealm();
-  if (!pending.data || pending.error) {
+  if (!pending.data) {
     return (
       <PageColumns side={children}>
         <Panel>
@@ -70,6 +71,7 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
       <Section panel headingLevel={3} title="Voice">
         <PanelSections>
           <div>
+            <ReadAgainFailed what="Its voice did not load again." read={pending} />
             <SettingRows>
               <VoiceNow
                 state={pending.data}
@@ -155,17 +157,20 @@ export function CallHandlingSection({
               <div className="pb-2">
                 <Skeleton rows={2} />
               </div>
-            ) : pending.error || !pending.data ? (
+            ) : !pending.data ? (
               <ProblemNotice
                 what="The longest call and its cost did not load."
                 error={pending.error ?? new Error("Couldn't load its call limit.")}
                 onRetry={() => void pending.refetch()}
               />
             ) : (
-              <SettingRows>
-                <CallCapChoice agentId={agent.id} state={pending.data} />
-                <WorstCaseCost state={pending.data} />
-              </SettingRows>
+              <>
+                <ReadAgainFailed className="pb-3" what="The longest call and its cost did not load again." read={pending} />
+                <SettingRows>
+                  <CallCapChoice agentId={agent.id} state={pending.data} />
+                  <WorstCaseCost state={pending.data} />
+                </SettingRows>
+              </>
             )}
             <AgentCallHandlingRows agentId={agent.id} agentName={agent.name} />
           </div>

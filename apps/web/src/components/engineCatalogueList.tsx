@@ -10,6 +10,8 @@ import { InfoTip } from "@/components/console/infoTip";
 import { SaveBar } from "@/components/console/saveBar";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { TEXT_ACTION } from "@/components/console/section";
+import { quietOthers } from "@/lib/quietOthers";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -108,7 +110,7 @@ function shortReason(reason: string): string {
 /** The catalogue read as a picker states it: a skeleton, a refusal, or the data. */
 function loadedState(catalogue: UseQueryResult<EngineCatalogue>, what: string) {
   if (catalogue.isLoading) return { node: <Skeleton rows={2} /> };
-  if (catalogue.error || !catalogue.data) {
+  if (!catalogue.data) {
     return {
       node: (
         <ProblemNotice
@@ -190,8 +192,9 @@ export function EngineVoiceList({
   const onOffer = listed.filter((entry) => entry.standing === "offered");
   const filters = filterPick ?? { ...ANY, language: openingLanguage(onOffer, agentLanguage) };
   const setFilter = (patch: Partial<ShelfFilters>) => setFilterPick({ ...filters, ...patch });
-  // The saved voice stays whatever the filters say.
-  const onShelf = (entry: EngineCatalogueVoice) => entry.voice_id === voiceId || matchesShelf(entry, filters);
+  // The saved voice, and the one "Use this voice" would save, stay whatever the filters say.
+  const onShelf = (entry: EngineCatalogueVoice) =>
+    entry.voice_id === voiceId || entry.voice_id === selected || matchesShelf(entry, filters);
 
   const lockReason = control?.disabledReason ?? null;
   const locked = !control || lockReason !== null || control.status === "pending";
@@ -251,6 +254,7 @@ export function EngineVoiceList({
 
   const cards = (
     <div className="space-y-6">
+      <ReadAgainFailed what="The voices did not load again." read={catalogue} />
       {/* The count matters only while some cannot be chosen. */}
       {onOffer.some((entry) => !entry.offerable) && <p className="text-meta text-ink-muted">{data.note}</p>}
       {/* A client's own page says it once, above the agent's name. */}
@@ -418,7 +422,7 @@ function VoiceCard({
   const text = (
     <span className={`min-w-0 flex-1 ${reason ? "opacity-60" : ""}`}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-body font-semibold text-ink">{label}</span>
+        <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{label}</span>
         {suffix && <span className="text-meta text-ink-muted">{suffix}</span>}
         {current && (
           <StatusPill tone="ok">In use</StatusPill>
@@ -707,6 +711,7 @@ function VoiceAudition({ control, voice }: { control: AuditionControl; voice: En
     setAt(index);
     setFinished(false);
     element.src = url;
+    quietOthers(element);
     void Promise.resolve(element.play()).catch(() => {
       // The first press fetched the audio, so play() ran after the tap; a browser that lets
       // sound start only from a tap refuses it, and the next tap plays.

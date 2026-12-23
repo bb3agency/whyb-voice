@@ -35,7 +35,8 @@ import { CallMistakes } from "@/components/improvement/CallMistakes";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { SavedTests } from "@/components/improvement/SavedTests";
 import { TryChat } from "@/components/improvement/TryChat";
-import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
+import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import { useAgentMistakes } from "@/lib/api/callMistakes";
@@ -183,7 +184,7 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
 }
 
 function countLine(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+  return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
 
 /**
@@ -203,7 +204,7 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   let line = "Checking…";
   let body;
   if (knows.isLoading) body = <Skeleton rows={3} label="Loading what your agents know" />;
-  else if (knows.error || !knows.data) {
+  else if (!knows.data) {
     line = "Could not be read";
     body = (
       <ProblemNotice
@@ -258,6 +259,7 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   return (
     <Disclosure variant="row" headingLevel={3} title="Facts and answers" subtitle={line}>
       <div className="space-y-6">
+        {knows.data && knows.error ? <ReadAgainFailed what="What your agents know did not load again." read={knows} /> : null}
         {body}
         {/* The pinned facts above, then which of the others this agent answers at once. */}
         <KnownFactsPanel agentId={agentId} />

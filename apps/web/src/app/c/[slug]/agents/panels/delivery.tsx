@@ -33,6 +33,7 @@ import {
   useRowEditor,
 } from "@/components/callHandlingRows";
 import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton, formatCallCap } from "@/components/ui";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
@@ -98,7 +99,7 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
       variables.scope === "all" ? "Saved for all your agents" : null,
   });
   if (state.isLoading) return <Skeleton rows={1} />;
-  if (state.error || !state.data) {
+  if (!state.data) {
     return (
       <ProblemNotice
         what="Its background sound did not load."
@@ -111,6 +112,7 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
   return (
     <div className="space-y-2">
+      <ReadAgainFailed what="Its background sound did not load again." read={state} />
       <SettingRows>
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}

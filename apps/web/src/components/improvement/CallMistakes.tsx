@@ -8,6 +8,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { useEnterClass } from "@/components/live/arrivals";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   ProblemNotice,
   SECONDARY_BUTTON_SM,
@@ -78,7 +79,7 @@ export function CallMistakes({
       </Section>
     );
   }
-  if (mistakes.error || !mistakes.data) {
+  if (!mistakes.data) {
     return (
       <Section panel title={title} headingLevel={headingLevel} className={className}>
         <ProblemNotice
@@ -95,10 +96,11 @@ export function CallMistakes({
   const more = all || items.length > visible.length;
   return (
     <Section panel title={title} headingLevel={headingLevel} className={className}>
+      <ReadAgainFailed className="pb-3" what="The mistakes on real calls did not load again." read={mistakes} />
       {items.length === 0 ? (
         <p className="flex items-center gap-2 text-body text-ink-muted">
           <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
-          <span>No mistakes found on real calls in the last {window_days} days.</span>
+          <span>No mistakes found on real calls in the last {window_days === 1 ? "day" : `${window_days} days`}.</span>
         </p>
       ) : (
         // The last text button's empty height is taken back, so the panel ends as it begins. On a
