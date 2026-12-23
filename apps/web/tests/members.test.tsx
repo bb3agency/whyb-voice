@@ -100,12 +100,13 @@ async function renderTeam(
     me?: unknown;
     members?: unknown;
     invitations?: unknown;
+    roster?: unknown;
   } = {},
 ) {
   return await renderClientPage(<TeamPage />, {
     "/v1/me": over.me ?? ME,
     "/v1/members": over.members ?? [OWNER, STAFF],
-    "/v1/team/members": ROSTER,
+    "/v1/team/members": over.roster ?? ROSTER,
     "/v1/invitations": over.invitations ?? [],
     // What the two writes answer when they land, so a test about what a press SENDS does
     // not also leave an unanswered write behind.
@@ -138,6 +139,13 @@ describe("who may change the team", () => {
     ).toBeTruthy();
     // The owner-only roster adds each colleague's address.
     await waitFor(() => expect(container.textContent).toContain("priya.k@clinic.example"));
+  });
+
+  it("keeps the people on the screen when only their addresses did not load", async () => {
+    await renderTeam({ roster: problem(500, { title: "Down", retryable: false }) });
+    expect(await screen.findByText(/Emails did not load\./)).toBeTruthy();
+    expect(screen.getByText("Priya")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Remove Priya/ })).toBeTruthy();
   });
 
   it("offers a staff member no controls, and says why where they would be", async () => {

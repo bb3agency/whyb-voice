@@ -140,7 +140,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
         {setups.isPending ? (
           <Skeleton rows={3} label="Loading integrations…" />
         ) : !setups.data ? (
-          <ProblemNotice error={setups.error} onRetry={() => void setups.refetch()} />
+          <ProblemNotice what="What your agents use on calls did not load." error={setups.error} onRetry={() => void setups.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState illustration={<EmptySketch kind="deliveries" />} message="Nothing is set up yet." action={add} />
         ) : (

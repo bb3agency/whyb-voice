@@ -433,9 +433,9 @@ export function ConnectedAccounts({
           {creds.isPending || status.isPending || whatsApp.loading ? (
             <Skeleton rows={4} />
           ) : creds.isError ? (
-            <ProblemNotice error={creds.error} onRetry={() => void creds.refetch()} />
+            <ProblemNotice what="Your accounts did not load." error={creds.error} onRetry={() => void creds.refetch()} />
           ) : status.isError ? (
-            <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
+            <ProblemNotice what="The services you can connect did not load." error={status.error} onRetry={() => void status.refetch()} />
           ) : (
             <div className="space-y-5">
               {connected.length > 0 || whatsApp.connected ? (

@@ -305,7 +305,7 @@ function History({
   const { href } = useClientRealm();
   const history = useWhatsAppHistory(session, account.id, true);
   if (history.isPending) return <Skeleton rows={6} />;
-  if (history.isError) return <ProblemNotice error={history.error} onRetry={() => void history.refetch()} />;
+  if (history.isError) return <ProblemNotice what="The messages we sent did not load." error={history.error} onRetry={() => void history.refetch()} />;
   if (history.data.length === 0) {
     return (
       <p className="text-body text-ink-muted">

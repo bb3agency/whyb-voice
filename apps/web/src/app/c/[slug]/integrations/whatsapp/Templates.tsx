@@ -118,13 +118,14 @@ export function Templates({
       )}
       {templates.error && templates.data && (
         <div className="mb-3">
-          <ProblemNotice error={templates.error} onRetry={() => void templates.refetch()} />
+          <ProblemNotice what="Your ready-made messages did not load again." error={templates.error} onRetry={() => void templates.refetch()} />
         </div>
       )}
       {templates.isPending ? (
         <Skeleton rows={4} />
       ) : !templates.data ? (
         <ProblemNotice
+          what="Your ready-made messages did not load."
           error={templates.error ?? new Error("We could not load your ready-made messages.")}
           onRetry={() => void templates.refetch()}
         />

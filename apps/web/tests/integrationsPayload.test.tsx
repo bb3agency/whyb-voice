@@ -350,10 +350,9 @@ describe("the integration logs when the read did not answer (§52)", () => {
     // Neither empty state may be stated about a request that was never sent.
     expect(container.textContent).not.toContain("No destinations yet");
     expect(container.textContent).not.toContain("Nothing sent yet");
-    // Both cards say they did not load instead.
-    expect(
-      container.textContent?.split("Try again in a moment. If it keeps happening, contact us.").length,
-    ).toBeGreaterThanOrEqual(3);
+    // Both cards say what did not load instead.
+    expect(container.textContent).toContain("Your destinations did not load.");
+    expect(container.textContent).toContain("Your recent deliveries did not load.");
   });
 
   it("refuses the endpoints failure once, in the card, not twice", async () => {

@@ -233,6 +233,7 @@ export function IntegrationsScreen() {
               its retry asks again for both: two identical refusals read as two faults. */}
           {!options.isLoading && (options.error || !options.data) && !endpoints.error && (
             <ProblemNotice
+              what="What a destination can be sent did not load."
               error={options.error ?? new Error("We could not load the list of events you can subscribe to.")}
               onRetry={() => void options.refetch()}
             />

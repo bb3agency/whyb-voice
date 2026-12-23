@@ -62,7 +62,7 @@ export function BusinessDetails(props: Props) {
   if (form.isPending) return <Skeleton rows={6} />;
   // Only with nothing to show: a repeat that fails must not take away what is being typed.
   if (!form.data) {
-    return <ProblemNotice error={form.error} onRetry={() => void form.refetch()} />;
+    return <ProblemNotice what="Your details did not load." error={form.error} onRetry={() => void form.refetch()} />;
   }
   return <DetailsForm {...props} form={form.data} />;
 }

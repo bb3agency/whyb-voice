@@ -86,7 +86,7 @@ function YouPanel() {
   if (me.error != null) {
     return (
       <Section panel title="You">
-        <ProblemNotice error={me.error} onRetry={() => void me.refetch()} />
+        <ProblemNotice what="Your account did not load." error={me.error} onRetry={() => void me.refetch()} />
       </Section>
     );
   }

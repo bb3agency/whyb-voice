@@ -105,7 +105,7 @@ export function ProfileCard({
       ) : profile.isPending ? (
         <Skeleton rows={4} />
       ) : profile.isError ? (
-        <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+        <ProblemNotice what="Your WhatsApp profile did not load." error={profile.error} onRetry={() => void profile.refetch()} />
       ) : data?.state !== "ok" ? (
         <NoticeBox
           tone="neutral"

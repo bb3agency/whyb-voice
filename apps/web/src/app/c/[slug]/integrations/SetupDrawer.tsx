@@ -188,7 +188,7 @@ function WhoMayUseIt({
       {agents.isPending ? (
         <Skeleton rows={2} label="Loading your agents…" />
       ) : !agents.data ? (
-        <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />
+        <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />
       ) : agents.data.length === 0 ? (
         <p className="text-body text-ink-muted">You have no agents yet.</p>
       ) : (
@@ -319,7 +319,7 @@ function StopForAgent({
       {held.isPending ? (
         <Skeleton rows={2} label="Checking where it is used…" />
       ) : !held.data ? (
-        <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />
+        <ProblemNotice what="Where it is used did not load." error={held.error} onRetry={() => void held.refetch()} />
       ) : jobs.length > 0 ? (
         <>
           <p>It stops at once in:</p>

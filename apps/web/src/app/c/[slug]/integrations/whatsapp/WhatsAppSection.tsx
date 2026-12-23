@@ -160,7 +160,7 @@ export function WhatsAppSection({
   if (!overview.data) {
     return (
       <Section panel icon={LOGO} title="WhatsApp from your own number">
-        <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
+        <ProblemNotice what="Your WhatsApp did not load." error={overview.error} onRetry={() => void overview.refetch()} />
       </Section>
     );
   }
@@ -178,7 +178,7 @@ export function WhatsAppSection({
       description="Send confirmations and payment links during calls."
     >
       <div className="space-y-8">
-        {overview.isError && <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />}
+        {overview.isError && <ProblemNotice what="Your WhatsApp did not load." error={overview.error} onRetry={() => void overview.refetch()} />}
         {pin && (
           <div ref={pinNotice} tabIndex={-1}>
           <NoticeBox

@@ -26,6 +26,7 @@ import {
 import { StatusPill } from "@/components/console/statusPill";
 
 import { namesOf } from "../agents/actions/sharing";
+import { destinationName } from "./destinationName";
 
 /** On a phone the rest of a row stands under its name, past the icon. */
 const UNDER_NAME = "max-sm:pl-13!";
@@ -137,7 +138,7 @@ export function EndpointList({
               </p>
             ) : (
               <p className="font-mono text-meta text-ink">
-                <WrapAddress kind="web">{endpoint.url ?? ""}</WrapAddress>
+                {endpoint.url ? <WrapAddress kind="web">{endpoint.url}</WrapAddress> : destinationName(endpoint)}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-normal empty:hidden">
@@ -242,6 +243,7 @@ export function EndpointList({
         <Skeleton rows={2} />
       ) : endpoints.error || !endpoints.data ? (
         <ProblemNotice
+          what="Your destinations did not load."
           error={endpoints.error ?? new Error("Your destinations could not be loaded.")}
           onRetry={onRetry ?? (() => void endpoints.refetch())}
         />

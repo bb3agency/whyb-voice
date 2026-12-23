@@ -439,6 +439,7 @@ export function DeliveryLog({
         <Skeleton rows={3} />
       ) : shown.error || !shown.data ? (
         <ProblemNotice
+          what="Your recent deliveries did not load."
           error={shown.error ?? new Error("Your recent deliveries could not be loaded.")}
           onRetry={() => shown.refetch()}
         />
