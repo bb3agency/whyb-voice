@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,6 +141,9 @@ async function renderClientShell(at: string): Promise<HTMLElement> {
     );
     container = render(ui).container;
   });
+  // The account's name and seat come from a read, which one flush does not always settle; offline
+  // nothing is read.
+  if (onlineManager.isOnline()) await waitFor(() => expect(container.textContent).toContain("Owner"));
   return container;
 }
 
