@@ -211,6 +211,7 @@ export function Handover({ agent }: { agent: Agent }) {
     <FoldPanel
       id={TRANSFER_ANCHOR}
       title="Transfer to a person"
+      headingLevel={3}
       aside={
         attention ? (
           <StatusPill tone="warn">{nobodyChosen ? "Nobody chosen" : "Check the hours"}</StatusPill>

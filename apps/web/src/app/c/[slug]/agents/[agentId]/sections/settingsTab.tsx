@@ -85,6 +85,7 @@ export function SettingsTab({
               <FoldPanel
                 id="how-it-thinks"
                 title="How well it thinks"
+                headingLevel={3}
                 aside={agentLlmView(agent).label}
                 defaultOpen={false}
               >
@@ -130,6 +131,7 @@ export function SettingsTab({
           <FoldPanel
             id={WHAT_IT_IS_ANCHOR}
             title="What it is"
+            headingLevel={3}
             hint="Its name, job and languages."
             info={<p>Changing which way its calls go can stop it answering your numbers.</p>}
             defaultOpen={false}

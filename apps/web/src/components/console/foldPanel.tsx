@@ -94,9 +94,12 @@ export function FoldPanel({
   defaultOpen = true,
   reveal = 0,
   onOpenChange,
+  headingLevel = 2,
   children,
 }: {
   title: string;
+  /** 3 beside `Section`s whose own headings are level 3 (a tab of the agent page). */
+  headingLevel?: 2 | 3;
   /** A short count or state at the row's end: "12 answers", a `StatusPill`. */
   aside?: ReactNode;
   /** One line beside the title. */
@@ -112,6 +115,7 @@ export function FoldPanel({
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   const [open, setOpenState] = useState(defaultOpen);
   const folds = useContext(FoldCommand);
   const command = folds?.command ?? null;
@@ -170,7 +174,7 @@ export function FoldPanel({
         <div className="relative flex items-baseline gap-x-3 gap-y-0.5 max-sm:flex-wrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 max-sm:contents">
             <div className="min-w-0 text-heading max-sm:flex-1">
-              <h2 className="inline">
+              <Heading className="inline">
                 {/* A `button` is laid out as one box however it is styled, so after a name of two
                     lines the ⓘ fell to a third. This one is words, which wrap with it. */}
                 <span
@@ -188,7 +192,7 @@ export function FoldPanel({
                 >
                   {title}
                 </span>
-              </h2>
+              </Heading>
               {info ? (
                 <span className="relative">
                   <InfoTip label={title.toLowerCase()} afterWords>

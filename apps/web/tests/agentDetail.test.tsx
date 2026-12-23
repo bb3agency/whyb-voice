@@ -2642,7 +2642,7 @@ describe("the assistant sees every panel on a tab (D-826)", () => {
       </>,
       routes(),
     );
-    await screen.findByRole("heading", { name: "What it is" });
+    await screen.findByRole("heading", { level: 3, name: "What it is" });
     await waitFor(() => {
       const surface = seen.holder?.read();
       const facts = surface?.facts?.map((fact) => fact.key) ?? [];
