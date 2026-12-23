@@ -24,18 +24,22 @@ import {
   useAnswerQuestion,
   useDismissQuestion,
   useTeachQuestions,
+  useUndoDismissQuestion,
+  type QuestionSettled,
   type TeachQuestion,
 } from "@/lib/api/teachQuestions";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions";
 import { useVoiceWords } from "./useVoiceWords";
 
 /**
  * QUESTIONS TO ANSWER (D-893, PIP-AGENT-PLAN §5): one checklist of what the agents need,
  * most asked first. Each row opens to answer it in place: keep the draft Pip wrote from the
  * business's own words (named beside it), edit it, type or say an answer, or mark it "Not
- * something we answer". Saving makes it a fact every agent uses on its next call.
+ * something we answer". Saving makes it a fact every agent uses on its next call. A question
+ * removed that way leaves a line in its place with its Undo, until the page is left.
  *
  * Every "Add prices"-style link lands here with `focus` set, so the question it named is
  * open and ready to answer rather than a blank page.
@@ -60,6 +64,7 @@ export function QuestionsToAnswer({
   const questions = useTeachQuestions(session, agentId);
   const write = useWriteAccess(session, "kb:write", "answer these");
   const title = "Questions to answer";
+  const removed = useRemovedQuestions();
   const enter = useEnterClass(questions.data ? questions.data.items.map((q) => q.key) : null);
 
   if (questions.isLoading) {
@@ -83,7 +88,8 @@ export function QuestionsToAnswer({
   }
 
   const { items, open_count } = questions.data;
-  const focusMissing = focus !== null && !items.some((q) => q.key === focus);
+  const rows = removed.rowsOf(items);
+  const focusMissing = focus !== null && !rows.some((row) => row.question.key === focus);
   return (
     <Section
       panel
@@ -113,28 +119,35 @@ export function QuestionsToAnswer({
           That question is already answered.
         </p>
       ) : null}
+      {rows.length > 0 ? (
+        <ul className="divide-y divide-line" aria-label={title}>
+          {rows.map(({ question, removed: gone }, at) =>
+            gone ? (
+              <RemovedRow key={question.key} removed={gone} canWrite={write.allowed} onReturned={removed.onReturned} />
+            ) : (
+              <QuestionRow
+                key={question.key}
+                question={question}
+                canWrite={write.allowed}
+                startOpen={question.key === focus && removed.returned !== question.key}
+                enterClass={enter(question.key)}
+                rowHeading={headingLevel === 3 ? "h4" : "h3"}
+                returned={removed.returned === question.key}
+                onRemoved={(settled) => removed.onRemoved(question, at, settled)}
+              />
+            ),
+          )}
+        </ul>
+      ) : null}
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 text-body text-ink-muted">
+        <p className={`flex items-center gap-2 text-body text-ink-muted ${rows.length > 0 ? "pt-3.5" : ""}`}>
           <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
           <span>
             <span className="font-semibold text-ink">All answered.</span> New questions from
             calls show up here.
           </span>
         </p>
-      ) : (
-        <ul className="divide-y divide-line" aria-label={title}>
-          {items.map((question) => (
-            <QuestionRow
-              key={question.key}
-              question={question}
-              canWrite={write.allowed}
-              startOpen={question.key === focus}
-              enterClass={enter(question.key)}
-              rowHeading={headingLevel === 3 ? "h4" : "h3"}
-            />
-          ))}
-        </ul>
-      )}
+      ) : null}
     </Section>
   );
 }
@@ -147,18 +160,71 @@ function whyLine(question: TeachQuestion): string {
   return question.why === "practice" ? "Practice callers ask this" : "Your setup leaves this open";
 }
 
+/** Where a question stood that was just said to be nobody's to answer, with the way back. */
+export function RemovedRow({
+  removed: { question, dismissedAt },
+  canWrite,
+  onReturned,
+}: {
+  removed: RemovedQuestion;
+  canWrite: boolean;
+  onReturned: (key: string) => void;
+}) {
+  const session = useClientSession();
+  const undo = useUndoDismissQuestion(session, onReturned);
+  const feedback = useActionFeedback(undo, { errorDisplay: "inline" });
+  const saidId = useId();
+  const undoRef = useRef<HTMLButtonElement>(null);
+  // The form that held the focus is gone. Undo takes it and is described by the line beside it,
+  // so what happened is read out without a second announcement.
+  useEffect(() => undoRef.current?.focus(), []);
+
+  return (
+    <li className="py-3.5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p id={saidId} className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
+          <span className="font-semibold text-ink">Removed from the list.</span> {question.question}
+        </p>
+        <ActionButton
+          ref={undoRef}
+          variant="secondary-sm"
+          status={feedback.status}
+          pendingLabel="Undoing…"
+          successLabel="Undone"
+          disabled={!canWrite}
+          aria-describedby={saidId}
+          onClick={() => feedback.run({ key: question.key, dismissedAt })}
+        >
+          Undo
+        </ActionButton>
+      </div>
+      {undo.error ? (
+        <div className="mt-2">
+          <ProblemNotice error={undo.error} />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 export function QuestionRow({
   question,
   canWrite,
   startOpen,
   enterClass,
   rowHeading: RowHeading,
+  returned = false,
+  onRemoved,
 }: {
   question: TeachQuestion;
   canWrite: boolean;
   startOpen: boolean;
   enterClass: string;
   rowHeading: "h3" | "h4";
+  /** An Undo just brought it back: Answer takes the focus the Undo button had. */
+  returned?: boolean;
+  /** It was removed from the list, and this is what takes that back. */
+  onRemoved: (settled: QuestionSettled) => void;
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
@@ -174,6 +240,12 @@ export function QuestionRow({
   useEffect(() => {
     if (cancelled && !open) answerRef.current?.focus();
   }, [cancelled, open]);
+
+  const [cameBack] = useState(returned);
+  useEffect(() => {
+    // Only while the focus is lost: somebody who moved on meanwhile is left where they are.
+    if (cameBack && document.activeElement === document.body) answerRef.current?.focus();
+  }, [cameBack]);
 
   useEffect(() => {
     if (!startOpen) return;
@@ -230,6 +302,7 @@ export function QuestionRow({
             question={question}
             canWrite={canWrite}
             focusOnOpen
+            onRemoved={onRemoved}
             onClose={() => {
               setOpen(false);
               setCancelled(true);
@@ -245,25 +318,25 @@ function AnswerForm({
   question,
   canWrite,
   focusOnOpen,
+  onRemoved,
   onClose,
 }: {
   question: TeachQuestion;
   canWrite: boolean;
   focusOnOpen: boolean;
+  onRemoved: (settled: QuestionSettled) => void;
   onClose: () => void;
 }) {
   const session = useClientSession();
   const answer = useAnswerQuestion(session);
-  const dismiss = useDismissQuestion(session);
+  const dismiss = useDismissQuestion(session, onRemoved);
   const answerFeedback = useActionFeedback(answer, {
     errorDisplay: "inline",
     successToast: "Answer saved",
     successDescription: "Your agents use it from their next call.",
   });
-  const dismissFeedback = useActionFeedback(dismiss, {
-    errorDisplay: "inline",
-    successToast: "Removed from the list",
-  });
+  // Said by the line that takes the row's place, which also holds the Undo.
+  const dismissFeedback = useActionFeedback(dismiss, { errorDisplay: "inline" });
   const [text, setText] = useState(question.draft ?? "");
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
