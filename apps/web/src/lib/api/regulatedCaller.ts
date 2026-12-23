@@ -38,7 +38,9 @@ export function useSetRegulatedCaller(tenantId: string) {
         : confirmedAdminRequest<RegulatedCaller>(
             path(tenantId),
             { method: "POST", body, confirmAction: liftRegulatedCallerConfirmation(tenantId) },
-            "Letting this client call from an ordinary number.",
+            body.decision === null
+              ? "Clearing the licence answer."
+              : "Letting this client call from an ordinary number.",
           ),
     onSuccess: (fresh) => {
       client.setQueryData(key(tenantId), fresh);

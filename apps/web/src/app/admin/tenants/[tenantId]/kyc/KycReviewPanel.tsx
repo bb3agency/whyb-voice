@@ -152,7 +152,7 @@ function ReviewCard({
             {[
               "PAN details matched at Income Tax",
               record.owner_pan_checked_by && `checked by ${record.owner_pan_checked_by}`,
-              record.owner_pan_checked_at && `on ${formatIST(record.owner_pan_checked_at)}`,
+              record.owner_pan_checked_at && `on ${formatIST(record.owner_pan_checked_at, { year: true })}`,
             ]
               .filter(Boolean)
               .join(", ")}
@@ -180,14 +180,14 @@ function ReviewCard({
       {record.documents.length === 0 ? (
         <p className="text-body text-ink-muted">No files on record.</p>
       ) : (
-        <ul className="mt-1 space-y-1 text-body">
+        <ul className="mt-1 divide-y divide-line text-body">
           {record.documents.map((document) => (
-            <li key={document.id} className="flex flex-wrap items-center gap-2">
-              <span>{lookup(KIND_LABEL, document.kind) ?? document.kind}</span>
+            <li key={document.id} className="flex items-center justify-between gap-3 py-2 last:pb-0">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{lookup(KIND_LABEL, document.kind) ?? document.kind}</span>
               {document.held ? (
                 <button
                   type="button"
-                  className={SECONDARY_BUTTON}
+                  className={`${SECONDARY_BUTTON} shrink-0`}
                   disabled={opening === document.id}
                   onClick={() => {
                     setOpening(document.id);
@@ -200,7 +200,7 @@ function ReviewCard({
                   Open
                 </button>
               ) : (
-                <span className="text-ink-muted">Deleted after review</span>
+                <span className="shrink-0 text-ink-muted">Deleted after review</span>
               )}
             </li>
           ))}
@@ -322,12 +322,15 @@ function ReviewCard({
 
 function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record: AdminKyc; access: AdminAccess }) {
   const set = useSetDigiLockerRequirement(tenantId);
-  const setFeedback = useActionFeedback(set, { errorDisplay: "inline" });
+  // One button takes the other's place as the save lands, so what happened is said in a toast.
+  const setFeedback = useActionFeedback(set, {
+    errorDisplay: "inline",
+    successToast: (_data, vars) =>
+      vars.required ? "DigiLocker required. Outgoing calls pause until they finish it." : "DigiLocker no longer required.",
+  });
   const [reason, setReason] = useState("");
   const [stopping, setStopping] = useState(false);
   useUnsavedGuard(!record.digilocker_required && reason.trim() !== "");
-  // One button takes the other's place as the save lands, so the tick says what was sent.
-  const said = set.variables?.required ? "Required" : "Stopped";
   return (
     <FoldedPanel
       title="Require DigiLocker"
@@ -347,8 +350,6 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
           )}
           <ActionButton
             variant="secondary"
-            status={stopping ? "idle" : setFeedback.status}
-            successLabel={said}
             disabled={!access.allowed}
             onClick={() => setStopping(true)}
           >
@@ -363,8 +364,7 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
           </label>
           <ActionButton
             variant="secondary"
-            status={setFeedback.status}
-            successLabel={said}
+            status={set.variables?.required ? setFeedback.status : "idle"}
             disabled={!access.allowed || !reason.trim()}
             onClick={() =>
               set.mutate({ required: true, reason: reason.trim() }, { onSuccess: () => setReason("") })

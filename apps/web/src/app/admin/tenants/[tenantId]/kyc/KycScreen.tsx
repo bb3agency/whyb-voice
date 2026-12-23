@@ -58,7 +58,15 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
         summary={
           <>
             {review.data && awaitsDecision(review.data) ? <b>Their papers wait for your decision. </b> : null}
-            <Term id="kyc" audience="operator" /> is needed before they get a number.
+            {record.data?.is_verified ? (
+              <>
+                <Term id="kyc" audience="operator" /> is done, so they can get a number.
+              </>
+            ) : (
+              <>
+                <Term id="kyc" audience="operator" /> is needed before they get a number.
+              </>
+            )}
           </>
         }
       />
@@ -101,7 +109,7 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
                 headingLevel={4}
                 title="Record a verification"
                 defaultOpen={!record.data.recorded}
-                className="border-t border-line pt-1"
+                className="border-t border-line pt-1 last:-mb-2"
               >
                 {/* Remounted only when the STORED record changes, so an identical refetch
                     leaves a half-typed form alone (react.dev, "you might not need an
@@ -181,8 +189,8 @@ function OnFile({ record }: { record: KycRecord }) {
           { label: "Signatory", value: record.signatory_name },
           { label: "Evidence filed at", value: record.evidence_ref },
           { label: "Rejection reason", value: record.rejection_reason },
-          { label: "Submitted", value: record.submitted_at ? formatIST(record.submitted_at) : null },
-          { label: "Verified", value: record.verified_at ? formatIST(record.verified_at) : null },
+          { label: "Submitted", value: record.submitted_at ? formatIST(record.submitted_at, { year: true }) : null },
+          { label: "Verified", value: record.verified_at ? formatIST(record.verified_at, { year: true }) : null },
         ]}
       />
     </div>

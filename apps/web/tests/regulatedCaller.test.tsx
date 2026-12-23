@@ -7,7 +7,7 @@ import { CallingOutNotice, NEEDS_1600_COPY } from "@/app/c/[slug]/CallingOutNoti
 import type { Me } from "@/lib/api/client";
 import type { RegulatedCaller } from "@/lib/api/regulatedCaller";
 
-import { renderAdminPage, renderClientPage } from "./harness";
+import { problem, renderAdminPage, renderClientPage } from "./harness";
 
 /**
  * A finance business may call out only from a 1600 number (D-1181): it is told so before it
@@ -90,6 +90,33 @@ describe("the operator's panel", () => {
     const sent = page.calls.find((c) => c.method === "POST");
     expect(sent?.path).toBe(PATH);
     expect(JSON.parse(String(sent?.body))).toEqual({ decision: true, reason: "IRDAI licence seen" });
+  });
+
+  const CHECKED: RegulatedCaller = { ...UNCHECKED, decision: true, reason: "Seen", decided_at: "2026-12-23T05:30:00Z" };
+
+  it("says the answer was saved, never that it was cleared", async () => {
+    renderAdminPage(<RegulatedCallerPanel tenantId={TENANT} access={MAY} />, { [PATH]: UNCHECKED, [`POST ${PATH}`]: CHECKED });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Yes/ }));
+    fireEvent.change(screen.getByLabelText("What you checked"), { target: { value: "Seen" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
+    expect(await screen.findByText("Answer saved.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear this answer" })).toBeTruthy();
+    expect(screen.queryByText("Cleared")).toBeNull();
+  });
+
+  it("asks before it clears an answer, and leaves the form empty", async () => {
+    const page = renderAdminPage(<RegulatedCallerPanel tenantId={TENANT} access={MAY} />, { [PATH]: CHECKED, [`POST ${PATH}`]: UNCHECKED });
+    fireEvent.click(await screen.findByRole("button", { name: "Clear this answer" }));
+    expect(page.calls.some((call) => call.method === "POST")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Clear it" }));
+    expect(await screen.findByText("Answer cleared.")).toBeTruthy();
+    expect((screen.getByRole("radio", { name: /^Yes/ }) as HTMLInputElement).getAttribute("aria-checked") ?? "false").not.toBe("true");
+    expect(screen.queryByText("Saved")).toBeNull();
+  });
+
+  it("says what did not load", async () => {
+    renderAdminPage(<RegulatedCallerPanel tenantId={TENANT} access={MAY} />, { [PATH]: problem(500, { title: "Broken" }) });
+    expect(await screen.findByText("The licence check did not load.")).toBeTruthy();
   });
 
   it("shows a recorded answer with what was checked", async () => {

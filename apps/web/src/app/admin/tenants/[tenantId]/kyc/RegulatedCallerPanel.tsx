@@ -5,8 +5,14 @@ import { useState } from "react";
 import type { AdminAccess } from "@/app/admin/access";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { FIELD, FIELD_LABEL, ProblemNotice, formatIST } from "@/components/ui";
+import { SavedNote } from "@/components/admin/kit";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import { Panel } from "@/components/console/panel";
+import { FIELD, FIELD_LABEL, ProblemNotice, RestrictionNote, Skeleton, formatIST } from "@/components/ui";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useRegulatedCaller, useSetRegulatedCaller, type RegulatedCaller } from "@/lib/api/regulatedCaller";
+
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { FoldedPanel } from "../FoldedPanel";
 
@@ -32,8 +38,18 @@ function standing(state: RegulatedCaller): string {
  */
 export function RegulatedCallerPanel({ tenantId, access }: { tenantId: string; access: AdminAccess }) {
   const state = useRegulatedCaller(tenantId);
-  if (state.error) return <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />;
-  if (!state.data) return null;
+  if (state.error)
+    return (
+      <Panel>
+        <ProblemNotice what="The licence check did not load." error={state.error} onRetry={() => void state.refetch()} />
+      </Panel>
+    );
+  if (!state.data)
+    return (
+      <Panel>
+        <Skeleton rows={1} label="Loading the licence check" />
+      </Panel>
+    );
   return <RegulatedCallerCard tenantId={tenantId} state={state.data} access={access} />;
 }
 
@@ -50,23 +66,41 @@ function RegulatedCallerCard({
   const feedback = useActionFeedback(set, { errorDisplay: "inline" });
   const [choice, setChoice] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [clearing, setClearing] = useState(false);
+  const touched = choice !== null || reason !== "";
+  useUnsavedGuard(touched);
+  // Emptied by either write: a cleared answer left filled in is one press from being recorded again.
+  const empty = () => {
+    setChoice(null);
+    setReason("");
+  };
+  // One button takes the other's place as a write lands, so neither may wear the other's tick.
+  const cleared = set.variables?.decision === null;
+  const missing =
+    choice === null ? "Choose an answer first." : reason.trim() ? null : "Say what you checked.";
   return (
     <FoldedPanel title="Finance or insurance licence" subtitle={standing(state)} defaultOpen={owesACheck(state)}>
       <p className="text-body text-ink">
         Insurers, banks and finance companies may call out only from a 1600 number. We have none to give, so they can
         only answer calls.
       </p>
+      {access.reason && (
+        <div className="mt-3">
+          <RestrictionNote reason={access.reason} />
+        </div>
+      )}
       {state.decision !== null ? (
         <div className="mt-3 space-y-2">
           <p className="text-body text-ink [overflow-wrap:anywhere]">
-            Checked{state.decided_at ? ` ${formatIST(state.decided_at)}` : ""}: {state.reason}
+            Checked{state.decided_at ? ` ${formatIST(state.decided_at, { year: true })}` : ""}: {state.reason}
           </p>
           <ActionButton
             variant="secondary"
-            status={feedback.status}
-            successLabel="Cleared"
             disabled={!access.allowed}
-            onClick={() => set.mutate({ decision: null, reason: null })}
+            onClick={() => {
+              resetIfSettled(set);
+              setClearing(true);
+            }}
           >
             Clear this answer
           </ActionButton>
@@ -93,18 +127,58 @@ function RegulatedCallerCard({
               disabled={!access.allowed}
             />
           </label>
-          <ActionButton
-            variant="secondary"
-            status={feedback.status}
-            successLabel="Saved"
-            disabled={!access.allowed || choice === null || !reason.trim()}
-            onClick={() => set.mutate({ decision: choice === "yes", reason: reason.trim() })}
-          >
-            Save answer
-          </ActionButton>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <ActionButton
+              variant="secondary"
+              status={cleared ? "idle" : feedback.status}
+              successLabel="Saved"
+              disabled={!access.allowed || missing !== null}
+              onClick={() =>
+                set.mutate({ decision: choice === "yes", reason: reason.trim() }, { onSuccess: empty })
+              }
+            >
+              Save answer
+            </ActionButton>
+            {access.allowed && missing && !set.isPending && (
+              <span className="text-meta text-ink-muted">{missing}</span>
+            )}
+          </div>
         </div>
       )}
-      <ProblemNotice error={set.error} />
+      {set.isSuccess && !touched && (
+        <SavedNote className="mt-3">{cleared ? "Answer cleared." : "Answer saved."}</SavedNote>
+      )}
+      {!clearing && set.error != null && (
+        <div className="mt-3">
+          <ProblemNotice error={set.error} />
+        </div>
+      )}
+      {clearing && (
+        <ConfirmDialog
+          title="Clear this answer?"
+          confirmLabel="Clear it"
+          pendingLabel="Clearing…"
+          tone={state.by_business_type ? "danger" : "primary"}
+          status={feedback.status}
+          error={set.error}
+          onCancel={() => setClearing(false)}
+          onConfirm={() =>
+            set.mutate(
+              { decision: null, reason: null },
+              {
+                onSuccess: () => {
+                  empty();
+                  setClearing(false);
+                },
+              },
+            )
+          }
+        >
+          {state.by_business_type
+            ? "Their outgoing calls are blocked until somebody checks again."
+            : "The client goes back to not checked."}
+        </ConfirmDialog>
+      )}
     </FoldedPanel>
   );
 }
