@@ -94,7 +94,7 @@ function PickSource({ campaignId, onClose }: { campaignId: string; onClose: () =
         {sources.isPending ? (
           <Skeleton rows={3} />
         ) : sources.isError ? (
-          <ProblemNotice error={sources.error} onRetry={() => sources.refetch()} />
+          <ProblemNotice what="The scripts to copy from did not load." error={sources.error} onRetry={() => sources.refetch()} />
         ) : sources.data.length === 0 ? (
           <p className="text-body text-ink-muted">No other campaign or line has a script yet.</p>
         ) : (

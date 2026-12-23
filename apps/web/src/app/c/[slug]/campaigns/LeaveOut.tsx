@@ -134,7 +134,7 @@ export function LeaveOut({
         {list.isPending ? (
           <Skeleton rows={2} />
         ) : list.isError ? (
-          <ProblemNotice error={list.error} onRetry={() => list.refetch()} />
+          <ProblemNotice what="Who is left out did not load." error={list.error} onRetry={() => list.refetch()} />
         ) : list.data.total === 0 ? (
           <p className="text-meta text-ink-muted">Nobody left out.</p>
         ) : (
@@ -165,6 +165,11 @@ export function LeaveOut({
                 </li>
               ))}
             </ul>
+            {list.data.total > list.data.people.length && (
+              <p className="text-meta text-ink-muted">
+                and {formatCount(list.data.total - list.data.people.length)} more
+              </p>
+            )}
           </>
         )}
       </div>
@@ -198,7 +203,7 @@ function Landlines({
   if (count.isError) {
     return (
       <div className="mb-4 border-b border-line pb-4">
-        <ProblemNotice error={count.error} onRetry={() => count.refetch()} />
+        <ProblemNotice what="The count of landlines did not load." error={count.error} onRetry={() => count.refetch()} />
       </div>
     );
   }

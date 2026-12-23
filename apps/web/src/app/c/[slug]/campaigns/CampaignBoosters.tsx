@@ -90,6 +90,7 @@ export function ImproveTab(props: Common & { status?: string | null }) {
   if (!insights.data)
     return (
       <ProblemNotice
+        what="What the calls teach did not load."
         error={insights.error}
         onRetry={() => insights.refetch()}
       />
@@ -228,6 +229,7 @@ export function TestCallForm({
       {saved.error != null && !loaded && (
         <div className="mb-3">
           <ProblemNotice
+            what="Your saved numbers did not load."
             error={saved.error}
             onRetry={() => void saved.refetch()}
           />
@@ -448,7 +450,7 @@ export function WhatsAppFollowUp({ slug, campaignId, canWrite, refusal }: Omit<C
       {card.isLoading ? (
         <Skeleton rows={2} label="Reading the WhatsApp follow-up" />
       ) : !card.data ? (
-        <ProblemNotice error={card.error} onRetry={() => card.refetch()} />
+        <ProblemNotice what="The WhatsApp follow-up did not load." error={card.error} onRetry={() => card.refetch()} />
       ) : card.data.phase === "not_connected" ? (
         <div className="space-y-2">
           <p className="text-meta text-ink-muted">Connect WhatsApp to send messages after calls.</p>
@@ -669,6 +671,7 @@ export function AgentSection({
         )}
         {agents.error != null && (
           <ProblemNotice
+            what="Your agents did not load."
             error={agents.error}
             onRetry={() => agents.refetch()}
           />

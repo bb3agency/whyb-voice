@@ -282,7 +282,11 @@ export function ContactEditor({
             }
             compact
             accept={CSV_ACCEPT}
-            validate={fileProblem}
+            validate={(file) => {
+              // Its own line says why; what was said of the last file is no longer the answer.
+              setNotice(null);
+              return fileProblem(file);
+            }}
             sending={reading ? { file: reading, percent: null } : null}
             onFiles={([file]) => void readFile(file)}
           />
@@ -409,7 +413,7 @@ export function ContactEditor({
       )}
 
       {notice && (
-        <p role="status" className="flex items-start justify-between gap-2 text-xs text-ink-muted">
+        <p role="status" className="flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span>{notice}</span>
           <button
             type="button"
@@ -488,7 +492,7 @@ const STATUS_DOT = {
   invalid: "bg-danger",
 } as const;
 
-/** Number and status on a phone; name and the variable columns from `sm` and `md` up. Each
+/** Number, with its status under it, on a phone; name and the variable columns from `sm` and `md` up. Each
  * row can be edited in place (founder, 4 Nov 2026): the pencil opens it as a small form across
  * the whole row, at every width, and the row is checked again on save. */
 function ContactTable({
@@ -508,30 +512,30 @@ function ContactTable({
   const columns = 4 + variables.length;
   return (
     <div>
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-sm max-sm:block">
         <caption id={captionId} className="sr-only">
           Contacts and whether each will be called
         </caption>
-        <thead>
-          <tr className="border-b border-line bg-surface-muted text-xs text-ink-faint">
-            <th scope="col" className="w-40 px-3 py-2 font-emphasis sm:w-auto">Phone</th>
+        <thead className="max-sm:block">
+          <tr className="border-b border-line bg-surface-muted text-xs text-ink-faint max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]">
+            <th scope="col" className="px-3 py-2 font-emphasis">Phone</th>
             <th scope="col" className="hidden px-3 py-2 font-emphasis sm:table-cell">Name</th>
             {variables.map((key) => (
               <th key={key} scope="col" className="hidden px-3 py-2 font-emphasis [overflow-wrap:anywhere] md:table-cell">
                 {key}
               </th>
             ))}
-            <th scope="col" className="px-3 py-2 font-emphasis">Status</th>
+            <th scope="col" className="hidden px-3 py-2 font-emphasis sm:table-cell">Status</th>
             <th scope="col" className="w-20 px-1 py-2 touch:w-24">
               <span className="sr-only">Edit or remove</span>
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-line max-sm:block">
           {rows.map(({ entry, status }) =>
             editing === entry.id ? (
-              <tr key={entry.id}>
-                <td colSpan={columns} className="px-3 py-2">
+              <tr key={entry.id} className="max-sm:block">
+                <td colSpan={columns} className="px-3 py-2 max-sm:block">
                   <EditRow
                     entry={entry}
                     variables={variables}
@@ -544,9 +548,10 @@ function ContactTable({
                 </td>
               </tr>
             ) : (
-            <tr key={entry.id}>
-              <td className="px-3 py-2">
-                <MonoValue className="tabular-nums text-ink">
+            // On a phone the status stands under the number: beside it, the bin was off the edge.
+            <tr key={entry.id} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center">
+              <td className="px-3 py-2 max-sm:pb-0.5">
+                <MonoValue className="tabular-nums text-ink [overflow-wrap:anywhere]">
                   {status.kind === "invalid" ? entry.phone || "—" : formatPhone(status.e164)}
                 </MonoValue>
               </td>
@@ -556,7 +561,7 @@ function ContactTable({
                   {entry.vars[key] ?? ""}
                 </td>
               ))}
-              <td className={`px-3 py-2 text-xs ${STATUS_STYLE[status.kind]}`}>
+              <td className={`px-3 py-2 text-xs max-sm:col-start-1 max-sm:pt-0 ${STATUS_STYLE[status.kind]}`}>
                 <span className="flex items-start gap-1.5">
                   <span aria-hidden className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[status.kind]}`} />
                   <span className="min-w-0">
@@ -564,7 +569,7 @@ function ContactTable({
                   </span>
                 </span>
               </td>
-              <td className="whitespace-nowrap px-1 py-1 text-right">
+              <td className="whitespace-nowrap px-1 py-1 text-right max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
                 <button
                   type="button"
                   onClick={() => setEditing(entry.id)}

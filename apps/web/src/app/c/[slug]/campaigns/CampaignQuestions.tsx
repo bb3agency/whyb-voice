@@ -47,7 +47,7 @@ export function CampaignQuestions({
   const questions = useCampaignQuestions(session, campaignId);
   const [query, setQuery] = useState("");
   if (questions.isLoading) return <Skeleton rows={3} label="Loading what the agent could not answer" />;
-  if (!questions.data) return <ProblemNotice error={questions.error} onRetry={() => questions.refetch()} />;
+  if (!questions.data) return <ProblemNotice what="The questions did not load." error={questions.error} onRetry={() => questions.refetch()} />;
   if (questions.data.length === 0) {
     return (
       <p className="text-body text-ink-muted">Nothing yet. Questions it could not answer show here.</p>

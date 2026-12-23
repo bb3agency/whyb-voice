@@ -167,6 +167,7 @@ function ComplaintReview({
         <Skeleton rows={2} />
       ) : optOuts.error || !optOuts.data ? (
         <ProblemNotice
+          what="The opt-outs did not load."
           error={optOuts.error ?? new Error("The opt-outs did not load.")}
           onRetry={() => optOuts.refetch()}
         />

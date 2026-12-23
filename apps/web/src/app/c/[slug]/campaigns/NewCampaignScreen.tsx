@@ -96,7 +96,7 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
       <CallingOutNotice />
       <RestrictionNote reason={write.reason} />
       {answersOnly ? null : agents.error ? (
-        <ProblemNotice error={agents.error} onRetry={() => agents.refetch()} />
+        <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => agents.refetch()} />
       ) : agents.data && !agent ? (
         <NoAgentYet />
       ) : create.error ? (

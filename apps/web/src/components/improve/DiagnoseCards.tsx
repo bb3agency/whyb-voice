@@ -6,7 +6,9 @@
  * card, placed here once so both pages show the same set. They sit in the page's own grid.
  */
 
-import type { Holder } from "@/lib/api/improve";
+import { ProblemNotice } from "@/components/ui";
+import { useHolderDiagnosis, type Holder } from "@/lib/api/improve";
+import { useClientRealm } from "@/lib/api/session";
 
 import { DropOffCard } from "./DropOffCard";
 import { MistakesCard } from "./MistakesCard";
@@ -26,6 +28,19 @@ export function DiagnoseCards({
   refusal?: string;
 }) {
   const props = { slug, holder, canWrite, refusal };
+  const { session } = useClientRealm();
+  // The first four are drawn from one read, so its failure is said once and not four times.
+  const diagnosis = useHolderDiagnosis(session, holder);
+  if (diagnosis.isError && !diagnosis.data) {
+    return (
+      <>
+        <div>
+          <ProblemNotice what="What these calls show did not load." error={diagnosis.error} onRetry={() => void diagnosis.refetch()} />
+        </div>
+        <TestCallReviewCard slug={slug} holder={holder} />
+      </>
+    );
+  }
   return (
     <>
       <DropOffCard {...props} />

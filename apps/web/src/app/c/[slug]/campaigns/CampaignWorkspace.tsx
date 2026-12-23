@@ -120,6 +120,7 @@ export function CampaignWorkspace({
   if (!space.data) {
     return (
       <ProblemNotice
+        what="This campaign's script did not load."
         error={space.error ?? new Error("This campaign's work did not load.")}
         onRetry={() => space.refetch()}
       />

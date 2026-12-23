@@ -67,6 +67,7 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
   if (!results.data) {
     return (
       <ProblemNotice
+        what="This campaign's results did not load."
         error={results.error ?? new Error("This campaign's results did not load.")}
         onRetry={() => results.refetch()}
       />
@@ -151,6 +152,7 @@ export function CampaignResults({
     return (
       <div className="space-y-3">
         <ProblemNotice
+          what="This campaign's results did not load."
           error={results.error ?? new Error("This campaign's results did not load.")}
           onRetry={() => results.refetch()}
         />

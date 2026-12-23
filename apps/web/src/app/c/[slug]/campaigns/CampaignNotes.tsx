@@ -171,7 +171,7 @@ export function JobNotes(props: JobProps) {
   const noun = NOUN[props.kind];
   const body = (
     <>
-      {notes.error != null && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
+      {notes.error != null && <ProblemNotice what="What it notes did not load." error={notes.error} onRetry={() => notes.refetch()} />}
       {!notes.data && notes.error == null && <Skeleton rows={2} label="Loading what it notes" />}
       {notes.data && (
         <NotesEditor

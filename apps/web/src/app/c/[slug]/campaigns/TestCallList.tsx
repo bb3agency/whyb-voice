@@ -91,7 +91,7 @@ export function TestCallRows({
 }) {
   // A failed re-read keeps the rows: a recording may be playing in one.
   if (!calls.data) {
-    return calls.error ? <ProblemNotice error={calls.error} onRetry={() => calls.refetch()} /> : null;
+    return calls.error ? <ProblemNotice what="Your test calls did not load." error={calls.error} onRetry={() => calls.refetch()} /> : null;
   }
   const items = calls.data;
   if (items.length === 0) return null;

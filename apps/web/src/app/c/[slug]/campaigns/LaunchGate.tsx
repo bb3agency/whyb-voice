@@ -204,6 +204,7 @@ export function LaunchGate({
             <Skeleton rows={3} />
           ) : !check.data ? (
             <ProblemNotice
+              what="The checks did not load."
               error={check.error ?? new Error("The launch check did not load.")}
               onRetry={() => check.refetch()}
             />

@@ -134,7 +134,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
     return (
       <div className="max-w-4xl space-y-5 pb-12">
         <PageHeader back={back} title="Edit campaign" />
-        <ProblemNotice error={progress.error ?? new Error("This campaign did not load.")} onRetry={() => progress.refetch()} />
+        <ProblemNotice what="This campaign did not load." error={progress.error ?? new Error("This campaign did not load.")} onRetry={() => progress.refetch()} />
       </div>
     );
   }

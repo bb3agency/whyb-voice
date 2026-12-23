@@ -76,12 +76,12 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
     >
       {page.data ? (
         <div className="space-y-8">
-          {page.error ? <ProblemNotice error={page.error} onRetry={() => void page.refetch()} /> : null}
+          {page.error ? <ProblemNotice what="Its integrations did not load." error={page.error} onRetry={() => void page.refetch()} /> : null}
           <DuringCalls page={page.data} job={job} jobName={jobName} session={session} />
           <AfterCalls page={page.data} job={job} jobName={jobName} session={session} />
         </div>
       ) : page.error ? (
-        <ProblemNotice error={page.error} onRetry={() => void page.refetch()} />
+        <ProblemNotice what="Its integrations did not load." error={page.error} onRetry={() => void page.refetch()} />
       ) : (
         <Skeleton rows={4} label="Loading integrations" />
       )}
@@ -411,7 +411,7 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
       >
         {page.results.length === 0 ? "Choose where on Integrations" : "Change these on Integrations"}
       </Link>
-      {options.isError ? <ProblemNotice error={options.error} onRetry={() => void options.refetch()} /> : null}
+      {options.isError ? <ProblemNotice what="Where results can go did not load." error={options.error} onRetry={() => void options.refetch()} /> : null}
       {adding ? (
         <JobSheetDrawer page={page} job={job} jobName={jobName} session={session} onClose={() => setAdding(false)} />
       ) : null}
