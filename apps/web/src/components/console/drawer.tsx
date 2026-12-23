@@ -18,7 +18,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ButtonHTMLAttributes,
   type FocusEvent,
   type ReactNode,
 } from "react";
@@ -77,9 +76,8 @@ export function useHoldDrawer(busy: boolean): void {
  *
  * The footer is a sibling of the body, not inside it, so a `type="submit"` button there
  * submits nothing unless it names the form — and a forgotten `form=` attribute is a button
- * that looks right and silently does nothing. Pass the body form's id as `formId` and use
- * `DrawerSubmit` in the footer: it takes the id from the drawer, so the binding cannot be
- * left off.
+ * that looks right and silently does nothing. Give the form an `id` and the footer's
+ * `ActionButton` the same one as `form`.
  *
  * ## Closing over unsaved typing
  *
@@ -110,7 +108,6 @@ export function Drawer({
   width = "md",
   initialFocus = "first-tabbable",
   closeLabel = "Close",
-  formId,
   dirty,
   busy,
 }: {
@@ -125,8 +122,6 @@ export function Drawer({
   width?: keyof typeof WIDTHS;
   initialFocus?: InitialFocus;
   closeLabel?: string;
-  /** The id of the `<form>` in the body that the footer's `DrawerSubmit` submits. */
-  formId?: string;
   /** Unsaved edits the caller tracks itself; left out, the drawer watches its own fields. */
   dirty?: boolean;
   /** Its save is being sent: it cannot be closed until the answer is in. */
@@ -144,7 +139,6 @@ export function Drawer({
       width={width}
       initialFocus={initialFocus}
       closeLabel={closeLabel}
-      formId={formId}
       dirty={dirty}
       busy={busy}
     >
@@ -163,7 +157,6 @@ function DrawerPanel({
   width,
   initialFocus,
   closeLabel,
-  formId,
   dirty,
   busy: told = false,
 }: {
@@ -175,7 +168,6 @@ function DrawerPanel({
   width: keyof typeof WIDTHS;
   initialFocus: InitialFocus;
   closeLabel: string;
-  formId?: string;
   dirty?: boolean;
   busy?: boolean;
 }) {
@@ -346,9 +338,7 @@ function DrawerPanel({
           </div>
         ) : (
           footer && (
-            <div className={FOOT}>
-              <DrawerForm.Provider value={formId}>{footer}</DrawerForm.Provider>
-            </div>
+            <div className={FOOT}>{footer}</div>
           )
         )}
       </div>
@@ -371,19 +361,4 @@ function useTypedWords() {
     changed: () =>
       [...before.current].some(([field, value]) => field.isConnected && field.value.trim() !== value.trim()),
   };
-}
-
-const DrawerForm = createContext<string | undefined>(undefined);
-
-/**
- * The footer's submit button, bound to the drawer's `formId`. Rendered outside a drawer
- * that names its form it would submit nothing, so that is refused at render rather than
- * discovered by a person pressing a dead button.
- */
-export function DrawerSubmit(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "form">) {
-  const form = useContext(DrawerForm);
-  if (form === undefined) {
-    throw new Error("DrawerSubmit must be in the footer of a Drawer given a formId.");
-  }
-  return <button {...props} type="submit" form={form} />;
 }

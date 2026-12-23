@@ -124,11 +124,6 @@ export type RestoreOutcome =
   | { ok: true; session: AuthnSession }
   | { ok: false; reason: "signed_out" | "partial" | "timeout" | "unreachable" };
 
-/** Soft failures leave the session alone and stay retryable. See `RestoreOutcome`. */
-export function isSoftRestoreFailure(outcome: RestoreOutcome): boolean {
-  return !outcome.ok && (outcome.reason === "timeout" || outcome.reason === "unreachable");
-}
-
 /**
  * How long a restore may take before the UI stops waiting on it. §5.4's number, kept.
  *

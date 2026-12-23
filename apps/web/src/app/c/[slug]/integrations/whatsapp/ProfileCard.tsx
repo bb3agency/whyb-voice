@@ -205,7 +205,6 @@ function EditDetails({
       onClose={onClose}
       title="Edit details"
       description="Saved to your WhatsApp profile at Meta."
-      formId={formId}
       dirty={changed && !save.isPending}
       footer={
         <>

@@ -5,7 +5,6 @@ import {
   RESTORE_DEADLINE_MS,
   ROTATION_RESULT_CACHE_MS,
   createRealmAuthn,
-  isSoftRestoreFailure,
 } from "@/lib/authn/realm";
 
 /**
@@ -280,7 +279,6 @@ describe("§5.7 defect 1 — the restore deadline leaves no timer behind", () =>
     const outcome = await restore;
 
     expect(outcome).toEqual({ ok: false, reason: "timeout" });
-    expect(isSoftRestoreFailure(outcome), "a timeout must stay retryable").toBe(true);
     // §5.4: a slow network is not a logged-out user. Nothing is blocked, so a remount or
     // a navigation tries again instead of stranding a session that is probably fine.
     expect(authn.isBlocked("session")).toBe(false);

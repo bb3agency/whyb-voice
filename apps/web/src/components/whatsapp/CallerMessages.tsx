@@ -446,7 +446,6 @@ function ProviderSetUp({
       onClose={onClose}
       title={title}
       description={`Add it at ${lookup(PROVIDER_NAME, key?.kind) ?? "your provider"}, then tell us its name.`}
-      formId={formId}
       footer={
         <>
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>

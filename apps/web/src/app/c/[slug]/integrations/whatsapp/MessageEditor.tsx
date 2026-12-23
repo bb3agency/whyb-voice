@@ -119,7 +119,6 @@ function EditorDrawer({
       width="lg"
       title={title}
       description={description}
-      formId={formId}
       dirty={dirty && status !== "pending"}
       footer={
         <>

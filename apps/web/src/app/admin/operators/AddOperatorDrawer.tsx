@@ -76,7 +76,6 @@ export function AddOperatorDrawer({
       onClose={onClose}
       title="Add admin"
       description="Choose their role and say why they need access."
-      formId={formId}
       footer={
         <>
           {add.error != null && (

@@ -316,7 +316,6 @@ function InviteDrawer({
       onClose={onClose}
       title="Invite someone"
       description="The link is emailed to them and never shown here."
-      formId="invite-somebody"
       footer={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={invite.isPending}>

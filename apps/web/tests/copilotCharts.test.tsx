@@ -6,7 +6,7 @@ import { ChartCard } from "@/components/copilot/ChartCard";
 import { ChartView } from "@/components/copilot/ChartView";
 import { PinnedCards } from "@/components/copilot/PinnedCards";
 import type { Session } from "@/lib/api/client";
-import { openHref, specCsv, specTable, type ChartSpec } from "@/lib/copilot/charts";
+import { displayValue, openHref, specCsv, type ChartSpec } from "@/lib/copilot/charts";
 import { askCopilot, type CopilotAskBody } from "@/lib/copilot/stream";
 
 import { problem, renderClientPage, stillLoading } from "./harness";
@@ -84,8 +84,8 @@ describe("chart specs", () => {
     expect(specCsv(BY_DAY).split("\n")[1]).toBe("2026-10-27,4,1");
   });
 
-  it("shows money with the rupee sign in the table fallback", () => {
-    expect(specTable(SPEND).rows[0]).toEqual(["27 Oct", "₹10.5"]);
+  it("shows money with the rupee sign", () => {
+    expect(displayValue(SPEND, SPEND.series[0]!.values[0]!)).toBe("₹10.5");
   });
 
   it("opens the realm's own screen with the same filter, and nothing else", () => {

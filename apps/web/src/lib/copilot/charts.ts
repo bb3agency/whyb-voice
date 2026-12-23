@@ -33,27 +33,6 @@ export function axisLabel(spec: Pick<ChartSpec, "x">, label: string): string {
   return label;
 }
 
-/** The chart as rows and columns: the same table the chart's fallback shows. */
-export function specTable(spec: ChartSpec): { columns: string[]; rows: string[][] } {
-  if (spec.kind === "table") {
-    return { columns: spec.columns.map((c) => c.label), rows: spec.rows };
-  }
-  if (!spec.x) {
-    return {
-      columns: spec.series.map((s) => s.label),
-      rows: [spec.series.map((s) => displayValue(spec, s.values[0] ?? "0"))],
-    };
-  }
-  const x = spec.x;
-  return {
-    columns: [x.label, ...spec.series.map((s) => s.label)],
-    rows: x.labels.map((label, i) => [
-      axisLabel(spec, label),
-      ...spec.series.map((s) => displayValue(spec, s.values[i] ?? "0")),
-    ]),
-  };
-}
-
 /** The spec as CSV, with raw decimal values so a spreadsheet can sum them. */
 export function specCsv(spec: ChartSpec): string {
   let columns: string[];

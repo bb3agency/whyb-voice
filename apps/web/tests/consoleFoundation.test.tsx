@@ -6,7 +6,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Checklist } from "@/components/console/checklist";
-import { Drawer, DrawerSubmit } from "@/components/console/drawer";
+import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageHeader } from "@/components/console/pageHeader";
 import { InOrder, PageColumns } from "@/components/console/panel";
@@ -572,36 +572,6 @@ describe("PageColumns mixed", () => {
     expect(order()).toEqual(["1", "3", "2"]);
     unmount();
     expect(container.childElementCount).toBe(0);
-  });
-});
-
-describe("Drawer: a form in the body, submitted from the footer", () => {
-  it("binds the footer's submit to the drawer's form, so the button cannot be dead", () => {
-    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
-    render(
-      <Drawer open onClose={vi.fn()} title="Invite" formId="invite-form" footer={<DrawerSubmit>Send invite</DrawerSubmit>}>
-        <form id="invite-form" onSubmit={onSubmit}>
-          <input aria-label="Email" />
-        </form>
-      </Drawer>,
-    );
-    const button = screen.getByRole("button", { name: "Send invite" });
-    expect(button.getAttribute("type")).toBe("submit");
-    expect(button.getAttribute("form")).toBe("invite-form");
-    fireEvent.click(button);
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses a footer submit in a drawer that names no form", () => {
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(() =>
-      render(
-        <Drawer open onClose={vi.fn()} title="Invite" footer={<DrawerSubmit>Send invite</DrawerSubmit>}>
-          <p>Body</p>
-        </Drawer>,
-      ),
-    ).toThrow(/formId/);
-    quiet.mockRestore();
   });
 });
 

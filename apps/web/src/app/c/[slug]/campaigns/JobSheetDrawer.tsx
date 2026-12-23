@@ -107,7 +107,6 @@ export function JobSheetDrawer({
       title={`A spreadsheet for ${jobName}`}
       description={`One row after each call of this ${noun}.`}
       width="md"
-      formId={formId}
       footer={
         <>
           <ActionButton variant="secondary" onClick={onClose}>

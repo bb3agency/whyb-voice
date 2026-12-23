@@ -150,7 +150,6 @@ export function AddSourceDrawer({
 
   return (
     <Drawer
-      formId={formId}
       open={open}
       onClose={issuedClose.close}
       // The secret is in the answer and is shown once, so this waits for it.

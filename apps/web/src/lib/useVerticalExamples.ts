@@ -1,6 +1,6 @@
 "use client";
 
-import { useBusinessCopy, type StepSuggestion } from "@/lib/api/businessCopy";
+import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { useClientSession } from "@/lib/api/session";
 import { examplesFor, withGeneratedCopy, type VerticalExamples } from "@/lib/verticalExamples";
 
@@ -53,32 +53,4 @@ export function useBriefExamples(): readonly BriefExample[] {
     const text = placeholders[key]?.trim();
     return text ? [{ id: key, label, text }] : [];
   });
-}
-
-/** The account's generated suggestions beyond the placeholders: empty until they land. */
-export interface BusinessSuggestions {
-  readonly steps: readonly StepSuggestion[];
-  readonly callerDetails: readonly string[];
-  readonly exampleQuestions: readonly string[];
-  /** The language the steps' example lines are in (BCP-47), or null before any copy. */
-  readonly language: string | null;
-}
-
-const NONE: BusinessSuggestions = { steps: [], callerDetails: [], exampleQuestions: [], language: null };
-
-export function useBusinessSuggestions(): BusinessSuggestions {
-  const copy = useBusinessCopy(useClientSession());
-  if (!copy.data) return NONE;
-  return {
-    steps: copy.data.steps,
-    callerDetails: copy.data.caller_details,
-    exampleQuestions: copy.data.example_questions,
-    language: copy.data.language ?? null,
-  };
-}
-
-/** The same spoken language, whatever the region: `te-IN` and `te` are both Telugu. */
-export function sameLanguage(a: string | null | undefined, b: string | null | undefined): boolean {
-  const base = (code: string | null | undefined) => (code ?? "").toLowerCase().split(/[-_]/)[0];
-  return Boolean(base(a)) && base(a) === base(b);
 }

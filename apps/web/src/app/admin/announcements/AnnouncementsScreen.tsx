@@ -273,7 +273,6 @@ export function AnnouncementsScreen() {
               : "Nothing is shown until you publish."
         }
         width="lg"
-        formId={formId}
         dirty={dirty && saving.status !== "success"}
         busy={saving.status === "pending"}
         footer={

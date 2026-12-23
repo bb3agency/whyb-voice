@@ -14,7 +14,7 @@ import {
 import type { AdminBusinessCopy, BusinessCopy, GeneratedPlaceholders } from "@/lib/api/businessCopy";
 import { useClientSession } from "@/lib/api/session";
 import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
-import { sameLanguage, useBusinessSuggestions, useVerticalExamples } from "@/lib/useVerticalExamples";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { withGeneratedCopy } from "@/lib/verticalExamples";
 
 import { examplesOf } from "./businessTypesFixture";
@@ -67,22 +67,14 @@ describe("the generated copy is laid over the per-trade table", () => {
     const merged = withGeneratedCopy(examplesOf("retail"), { ...PLACEHOLDERS, lead_search: "  " });
     expect(merged.leadSearch).toBe(examplesOf("retail").leadSearch);
   });
-
-  it("matches a language whatever the region", () => {
-    expect(sameLanguage("te-IN", "te")).toBe(true);
-    expect(sameLanguage("te-IN", "hi-IN")).toBe(false);
-    expect(sameLanguage(null, null)).toBe(false);
-  });
 });
 
 function Probe() {
   const eg = useVerticalExamples();
-  const ideas = useBusinessSuggestions();
   useClientSession();
   return (
     <p>
       <span data-testid="service">{eg.knowledgeTitle}</span>
-      <span data-testid="question">{ideas.exampleQuestions[0] ?? "none"}</span>
     </p>
   );
 }
@@ -95,13 +87,11 @@ describe("useVerticalExamples reads the stored copy", () => {
     // G2-1: an app filed as a shop read a grocery's examples until its copy landed.
     expect((await screen.findByTestId("service")).textContent).toBe(examplesOf(undefined).knowledgeTitle);
     expect(screen.getByTestId("service").textContent).not.toBe(examplesOf("retail").knowledgeTitle);
-    expect(screen.getByTestId("question").textContent).toBe("none");
   });
 
   it("shows the account's own examples once they land", async () => {
     await renderClientPage(<Probe />, { "/v1/me": OWNER_ME, "/v1/business-copy": LANDED });
     expect((await screen.findByText("This week's oil prices")).textContent).toBeTruthy();
-    expect(screen.getByTestId("question").textContent).toBe("Is the oil cold-pressed?");
   });
 });
 
