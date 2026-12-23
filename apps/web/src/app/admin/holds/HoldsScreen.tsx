@@ -198,7 +198,7 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
       <div className="min-w-0">
         <Link
           href={`/admin/tenants/${row.tenant_id}`}
-          className="inline-flex max-w-full items-center rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:min-h-11"
+          className="block w-fit max-w-full rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:py-2.5"
         >
           {row.name}
         </Link>

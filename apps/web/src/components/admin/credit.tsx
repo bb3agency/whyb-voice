@@ -46,7 +46,8 @@ export function CreditLeft({ credit, compact = false }: { credit: Credit; compac
               // One quality to a line in the list, where a dot between two was left alone at the
               // end of a line; one sentence in a client's header.
               <Fragment key={tier.voice_tier}>
-                {compact && index > 0 ? ", " : ""}
+                {/* The balance buys one or the other: joined by a comma they read as a sum. */}
+                {compact && index > 0 ? " or " : ""}
                 <span className={compact ? "whitespace-nowrap" : "block whitespace-nowrap"}>
                   {tier.label} {formatCount(tier.minutes)} min
                 </span>

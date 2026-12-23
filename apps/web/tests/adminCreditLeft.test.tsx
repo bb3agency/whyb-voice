@@ -19,7 +19,7 @@ describe("credit left", () => {
       <CreditLeft compact credit={{ plan_tier: "prepaid", credit_inr: "3400.00", minutes_left: TIERS }} />,
     );
     const text = container.textContent ?? "";
-    expect(text).toContain("Clear 240 min, Studio 80 min");
+    expect(text).toContain("Clear 240 min or Studio 80 min");
     expect(text.indexOf("240 min")).toBeLessThan(text.indexOf("₹"));
   });
 

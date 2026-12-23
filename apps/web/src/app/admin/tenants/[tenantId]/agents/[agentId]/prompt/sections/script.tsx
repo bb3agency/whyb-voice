@@ -129,6 +129,8 @@ export function ScriptSection({
               rows={12}
               value={body}
               disabled={!write.allowed}
+              // The box is emptied once it is saved, and what was typed meanwhile would go with it.
+              readOnly={newVersion.isPending}
               onChange={(ev) => onBody(ev.target.value)}
               placeholder="The full system prompt for this agent (min 20 characters)."
               className={`${FIELD} font-mono text-meta leading-relaxed`}
@@ -152,6 +154,7 @@ export function ScriptSection({
             <input
               value={notes}
               disabled={!write.allowed}
+              readOnly={newVersion.isPending}
               onChange={(ev) => onNotes(ev.target.value)}
               maxLength={200}
               className={FIELD}

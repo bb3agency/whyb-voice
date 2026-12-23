@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { lookup } from "@/lib/lookup";
 
 import { HAIRLINE_LIST } from "@/components/admin/kit";
+import { useLanded } from "@/app/admin/useLanded";
+import { useToast } from "@/components/arc/toast";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -102,6 +104,16 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
     decidedName.current = source.name;
     decide.mutate({ sourceId: source.id, decision: "approve" }, { onSuccess: () => setApproving(null) });
   };
+
+  const { toast } = useToast();
+  const left = decide.variables !== undefined && queue.data !== undefined && !queue.data.some((source) => source.id === decide.variables.sourceId);
+  useLanded(decide.error, left, () => {
+    toast({ kind: "info", title: `${decidedName.current} is not waiting any more`, description: "It was decided." });
+    if (decide.variables) setRejectReason(decide.variables.sourceId, "");
+    decide.reset();
+    setApproving(null);
+    setRejecting(null);
+  });
 
   return (
     <div className="flex flex-col gap-(--panel-gap,1.25rem)">
