@@ -190,7 +190,7 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
               onValueChange(option.value);
             }}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-meta leading-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
+            className={`press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-meta leading-[1.125rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
               option.disabled ? LABEL_FACE.disabled : checked ? LABEL_FACE.chosen : LABEL_FACE.other
             }`}
           >
@@ -287,7 +287,7 @@ function Track({
                 onValueChange(option.value);
               }}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className={`relative z-raised flex items-center justify-center gap-1.5 ${wrap ? "text-center max-sm:whitespace-normal sm:whitespace-nowrap" : "whitespace-nowrap"} rounded-[7px] px-3 py-1.5 text-meta leading-[18px] transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${wrap ? "" : checked ? NARROW.chosen : NARROW.other} ${
+              className={`relative z-raised flex items-center justify-center gap-1.5 ${wrap ? "text-center max-sm:whitespace-normal sm:whitespace-nowrap" : "whitespace-nowrap"} rounded-[7px] px-3 py-1.5 text-meta leading-[1.125rem] transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${wrap ? "" : checked ? NARROW.chosen : NARROW.other} ${
                 option.disabled
                   ? "cursor-not-allowed text-ink-faint/60"
                   : checked
