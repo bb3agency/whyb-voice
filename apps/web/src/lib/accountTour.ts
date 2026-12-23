@@ -14,7 +14,8 @@ export type AccountTourId = "dashboard" | "agents" | "leads" | "credits";
 
 export const ACCOUNT_TOUR_ATTR = "data-tour-account";
 
-/** The mark on whatever opens the menu: the phone bar's More, the top bar's menu button. */
+/** The mark on whatever opens the menu: the phone bar's More, the top bar's menu button, a free
+ *  trial's Show everything. */
 export const ACCOUNT_TOUR_MENU = "menu";
 
 /** `?tour=account` on the Dashboard opens the tour once (`AccountTour`). */
@@ -41,6 +42,8 @@ function marked(doc: Document, id: AccountTourId | typeof ACCOUNT_TOUR_MENU): HT
   const marks = Array.from(doc.querySelectorAll<HTMLElement>(`[${ACCOUNT_TOUR_ATTR}="${id}"]`));
   return (
     marks.find((mark) => {
+      // A folded part of the menu keeps its entries' places though none of them is drawn.
+      if (mark.closest("[inert]")) return false;
       const box = mark.getBoundingClientRect();
       // The closed menu is laid out off the screen's left edge.
       return box.width > 0 && box.height > 0 && box.right > 0;

@@ -25,7 +25,7 @@ import {
 } from "@/components/sidebarCollapse";
 import { Avatar } from "@/components/ui";
 import { clientAccountPath, clientAuthn, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
-import { ACCOUNT_TOUR_ATTR, accountTourIdOf } from "@/lib/accountTour";
+import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, accountTourIdOf } from "@/lib/accountTour";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useFirstRun } from "@/lib/api/firstRun";
 import { useMe } from "@/lib/api/hooks";
@@ -474,6 +474,7 @@ function TrialNav({
             aria-controls={restId}
             onClick={() => everything.set(!open)}
             title={isCollapsed ? (open ? "Show less" : "Show everything") : undefined}
+            {...(open ? {} : { [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU })}
             className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink`}
           >
             <ChevronDown
