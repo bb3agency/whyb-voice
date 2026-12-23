@@ -1,13 +1,15 @@
+import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import DoNotCallPage from "@/app/c/[slug]/do-not-call/page";
 import { ToastProvider } from "@/components/arc/toast";
+import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
 import type { Me } from "@/lib/api/client";
 import { DNC_LIST_LIMIT, type DncEntry } from "@/lib/api/dnc";
 import { OUTBOUND_CONSENT_POLICY_PATH } from "@/lib/api/outboundConsent";
 
-import { noContent, problem, renderClientPage, stillLoading } from "./harness";
+import { noContent, noReply, problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * The suppression list — ranked second, because it is the only client screen whose
@@ -824,6 +826,35 @@ describe("un-suppressing is confirmed before it happens", () => {
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it("says the number is off when the delete was done and only its reply was lost", async () => {
+    let listed = true;
+    const client: QueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+      mutationCache: new MutationCache({ onError: (error) => void readAgainAfterDoubt(client, error) }),
+    });
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <DoNotCallPage />
+      </ToastProvider>,
+      {
+        ...POLICY,
+        "/v1/me": ME,
+        [LIST_PATH]: () => (listed ? [entry()] : []),
+        "/v1/dnc/0192f0aa-4444-7000-8000-000000000001": () => {
+          listed = false;
+          return noReply();
+        },
+      },
+      "acme",
+      client,
+    );
+    await screen.findByText(SHOWN);
+    fireEvent.click(removeButtons()[0]);
+    await confirmUnsuppress(calls);
+    expect(await screen.findByText("Number taken off the list")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("stays open, showing the server's refusal, when the delete fails", async () => {

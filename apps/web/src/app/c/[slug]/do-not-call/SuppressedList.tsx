@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -17,6 +18,7 @@ import {
   formatIST,
   formatPhone,
 } from "@/components/ui";
+import { leavesDoubt } from "@/lib/api/afterWrite";
 import { type Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import {
@@ -113,6 +115,22 @@ export function SuppressedList({
      none" and "the server did not answer" is the whole of this screen's honesty, and an
      empty array erases it. */
   const rows = entries.data;
+  // The reply was lost, or another tab was first: the list, read again after such a failure, no
+  // longer holds the number, so it is off and there is nothing to try again.
+  const { toast } = useToast();
+  const { reset: forgetRemoval } = remove;
+  const isOff =
+    unsuppressing !== null &&
+    leavesDoubt(remove.error) &&
+    rows !== undefined &&
+    !rows.some((row) => row.id === unsuppressing.id);
+  useEffect(() => {
+    if (!isOff) return;
+    setUnsuppressing(null);
+    forgetRemoval();
+    onTakenOff();
+    toast({ kind: "success", title: COPY.removedToast, description: COPY.removedToastBody });
+  }, [isOff, forgetRemoval, onTakenOff, toast]);
   /* At the endpoint's ceiling the row count stops being a total (no offset, clamped
      limit), so the header says which of the two it is showing. */
   const truncated = rows !== undefined && rows.length >= DNC_LIST_LIMIT;
