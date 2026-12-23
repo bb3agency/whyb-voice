@@ -81,7 +81,7 @@ const TONE: Record<FoldTone, { edge: string; title: string; chip: string; icon: 
   // The stamp, not brand: green is kept for done, live and money (Khata ledger palette).
   task: { edge: "border-l-accent-stamp", title: "text-accent-stamp", chip: "bg-accent-stamp-soft text-accent-stamp", icon: Target },
   materials: { edge: "border-l-info", title: "text-info", chip: "bg-info-soft text-info", icon: FileText },
-  generate: { edge: "border-l-series-5", title: "text-series-5", chip: "bg-series-5/10 text-series-5", icon: Sparkles },
+  generate: { edge: "border-l-series-5", title: "text-series-5-strong", chip: "bg-series-5/10 text-series-5-strong", icon: Sparkles },
   script: { edge: "border-l-series-2", title: "text-series-2", chip: "bg-series-2/10 text-series-2", icon: ScrollText },
   agent: { edge: "border-l-series-3", title: "text-series-3", chip: "bg-series-3/10 text-series-3", icon: Bot },
   test: { edge: "border-l-series-6", title: "text-series-6", chip: "bg-series-6/10 text-series-6", icon: PhoneCall },

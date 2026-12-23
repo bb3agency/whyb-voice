@@ -47,6 +47,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["brand-strong", "brand-soft"],
   ["brand-strong", "surface"],
   ["brand-strong", "app"],
+  ["series-5-strong", "surface"],
   ["on-action", "action"],
   ["on-action", "action-hover"],
   ...TONES.flatMap((tone): [string, string][] => [

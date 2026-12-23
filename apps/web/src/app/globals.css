@@ -129,6 +129,8 @@
   --series-4: #18788c;
   --series-5: #a87a12;
   --series-6: #7d3f78;
+  /* The gold for words and the icon beside them: 5.19:1 on `--surface`, 4.64:1 on its own tint. */
+  --series-5-strong: #8c6410;
   /* What came of a call or a lead, as a bar's fill (`lib/resultTone.ts`). */
   --result-won: var(--brand);
   --result-interested: var(--series-2);
@@ -323,6 +325,7 @@
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
   --color-series-5: var(--series-5);
+  --color-series-5-strong: var(--series-5-strong);
   --color-series-6: var(--series-6);
   --color-chip-neutral: var(--chip-neutral);
   --color-agent-1: var(--agent-1);
