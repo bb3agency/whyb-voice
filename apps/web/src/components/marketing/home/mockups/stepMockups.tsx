@@ -63,7 +63,7 @@ export function LeadRecordMock() {
   const moments = [
     { at: "~0:18", label: "Course captured", ai: false },
     { at: "~0:44", label: "Asked what the batch fee is", ai: true },
-    { at: "~1:32", label: "Demo class booked", ai: true },
+    { at: "~1:32", label: "Demo class asked for", ai: true },
   ] as const;
   return (
     <Panel className="mk-rise mk-s1 p-4">
@@ -76,7 +76,7 @@ export function LeadRecordMock() {
       </span>
       <span className="mt-3 flex flex-col gap-0.5 rounded-lg bg-app px-3 py-2 text-[12px] leading-snug">
         <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
-        <span className="text-ink">Asked about the EAMCET long-term batch and its fees; demo class booked for Saturday, 10 AM.</span>
+        <span className="text-ink">Asked about the EAMCET long-term batch and its fees; wants the demo class on Saturday, 10 AM, to be confirmed.</span>
       </span>
       <span className="mt-3 block text-[12px] font-semibold text-ink-muted">Key points in this call</span>
       <span className="mt-1.5 flex flex-col gap-1">

@@ -304,7 +304,7 @@ export function AppointmentsMock() {
   const day = [
     { time: "4 PM", kind: "busy", label: "Busy" },
     { time: "5 PM", kind: "free", label: "Free" },
-    { time: "6 PM", kind: "new", label: "Demo class · Harshitha K" },
+    { time: "6 PM", kind: "new", label: "Counsellor visit · Harshitha K" },
     { time: "7 PM", kind: "free", label: "Free" },
   ] as const;
   return (

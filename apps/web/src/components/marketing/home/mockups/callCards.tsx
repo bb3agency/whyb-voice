@@ -109,7 +109,7 @@ export function LeadCapturedCard({ className = "" }: { className?: string }) {
     ["Course", "EAMCET long-term"],
     ["Class / year", "Inter 2nd year"],
     ["Fee concern", "Yes"],
-    ["Demo booked", "Yes"],
+    ["Demo booked", "Not yet"],
   ] as const;
   return (
     <Panel className={`p-4 ${className}`}>
@@ -129,7 +129,7 @@ export function LeadCapturedCard({ className = "" }: { className?: string }) {
         ))}
       </span>
       <span className="mt-3 flex flex-wrap items-center gap-2">
-        <Tag tone="emerald">Demo class booked</Tag>
+        <Tag tone="emerald">Wants Saturday demo</Tag>
         <Tag>Incoming · 2:14</Tag>
       </span>
     </Panel>

@@ -110,7 +110,7 @@ export function AppointmentsVignette() {
       <Line className="mk-rise mk-s1">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="break-words font-semibold text-ink">Sat, 10:00 AM</span>
-          <span className="break-words text-[12px] text-ink-muted">Demo class · Kavya Reddy</span>
+          <span className="break-words text-[12px] text-ink-muted">Counsellor visit · Manasa Rao</span>
         </span>
         <Tag tone="emerald">Booked</Tag>
       </Line>

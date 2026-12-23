@@ -14,8 +14,8 @@
     },
     {
       "who": "Agent",
-      "te": "ఉంది. ఫీజు వివరాలు కౌన్సెలర్ చెబుతారు — ముందుగా డెమో క్లాస్ బుక్ చేయనా?",
-      "en": "We do. The counsellor will go through the fees — shall I book a demo class first?"
+      "te": "ఉంది. ఫీజు వివరాలు కౌన్సెలర్ చెబుతారు — ముందుగా డెమో క్లాస్ నోట్ చేసుకోనా?",
+      "en": "We do. The counsellor will go through the fees — shall I note a demo class first?"
     },
     {
       "who": "Caller",
@@ -24,8 +24,8 @@
     },
     {
       "who": "Agent",
-      "te": "శనివారం ఉదయం 10 గంటలకు డెమో క్లాస్ బుక్ చేశాను.",
-      "en": "Booked the demo class for Saturday at 10 AM."
+      "te": "శనివారం ఉదయం 10 గంటలకు డెమో క్లాస్ నోట్ చేసుకున్నాను, మా టీమ్ కన్ఫర్మ్ చేస్తారు.",
+      "en": "I have noted the demo class for Saturday at 10 AM; our team will confirm it."
     }
   ]
 }
