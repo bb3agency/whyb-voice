@@ -603,8 +603,8 @@ function OutcomesEditor({
       ) : null}
 
       {/* Held at the foot of the screen: the list saves itself, and the box being typed in can be
-          three screens above the end of the section. */}
-      <div className="sticky bottom-0 z-sticky space-y-3 border-t border-line bg-surface py-3">
+          three screens above the end of the section. Below 0 by the page's own foot room. */}
+      <div className="sticky -bottom-4 z-sticky space-y-3 lg:-bottom-8 border-t border-line bg-surface py-3">
       {save.error && <ProblemNotice error={save.error} />}
       {conflict && (
         <div className="flex flex-wrap items-center gap-3">
