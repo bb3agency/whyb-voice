@@ -5,7 +5,7 @@ import NewClientPage from "@/app/admin/new/page";
 import { OwnerInvitePanel } from "@/app/admin/tenants/[tenantId]/OwnerInvitePanel";
 import type { CreateOrgOut } from "@/lib/api/admin";
 
-import { problem, renderAdminPage, stubApi } from "./harness";
+import { noReply, problem, renderAdminPage, stubApi } from "./harness";
 
 /**
  * The new-client wizard (FLOWS §1, steps 1 and 8).
@@ -99,6 +99,37 @@ describe("creating the account", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  it("says what became of a client whose answer was lost, so it is not made twice", async () => {
+    let rows: { id: string; name: string; slug: string; created_at: string }[] = [];
+    renderAdminPage(<NewClientPage />, {
+      [`POST ${TENANTS}`]: noReply(),
+      [`${TENANTS}?q=sunrise-clinic`]: () => ({ rows, total: rows.length, limit: 25, offset: 0 }),
+      [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
+    });
+    await fillName();
+    rows = [{ id: CREATED.id, name: "Sunrise Clinic", slug: "sunrise-clinic", created_at: new Date().toISOString() }];
+    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    expect(await screen.findByText("It went through. Sunrise Clinic is made and its owner invited.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open client" }).getAttribute("href")).toBe(`/admin/tenants/${CREATED.id}`);
+  });
+
+  it("does not take an older client of the same address for the one just sent", async () => {
+    renderAdminPage(<NewClientPage />, {
+      [`POST ${TENANTS}`]: noReply(),
+      [`${TENANTS}?q=sunrise-clinic`]: {
+        rows: [{ id: "old", name: "Sunrise Clinic", slug: "sunrise-clinic", created_at: "2026-01-05T05:30:00Z" }],
+        total: 1, limit: 25, offset: 0,
+      },
+      [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
+    });
+    await fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    expect(await screen.findByText(/No client has this address yet/)).toBeTruthy();
+    expect(screen.queryByText(/It went through/)).toBeNull();
   });
 
   it("puts a taken web address on the Web address field, with the server's suggestion", async () => {

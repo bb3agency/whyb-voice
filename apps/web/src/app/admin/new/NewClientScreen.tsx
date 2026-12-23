@@ -27,7 +27,8 @@ import {
 import { Refused } from "@/components/admin/readFailure";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { useAdminAccess } from "@/app/admin/access";
-import { useCreateTenant, type CreateOrgIn } from "@/lib/api/admin";
+import { useCreateTenant, useTenants, type CreateOrgIn } from "@/lib/api/admin";
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import { previewSlug, slugIsDerivable } from "@/lib/api/signup";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -40,6 +41,35 @@ import { ownerPhone, ownerPhoneProblem, refusalReason, type OwnerDetails } from 
 
 const SLUG_REFUSAL_ID = "new-client-slug-refusal";
 const PHONE_PROBLEM_ID = "new-client-owner-phone-problem";
+
+/**
+ * Whether the client whose answer was lost was made: looked up by the address it was sent with. A
+ * second press would be refused as "taken", and another address would make the business twice.
+ */
+function WentThrough({ slug, sentAt }: { slug: string; sentAt: number }) {
+  const found = useTenants({ q: slug });
+  if (!found.data || found.isPlaceholderData) return null;
+  // The two clocks may differ by a little; a client of that address from another day is not this one.
+  const made = found.data.rows.find(
+    (row) => row.slug === slug.toLowerCase() && (!row.created_at || Date.parse(row.created_at) > sentAt - 10 * 60_000),
+  );
+  return made ? (
+    <NoticeBox
+      tone="ok"
+      role="status"
+      title={`It went through. ${made.name} is made and its owner invited.`}
+      action={
+        <Link href={`/admin/tenants/${made.id}`} className={SECONDARY_BUTTON}>
+          Open client
+        </Link>
+      }
+    />
+  ) : (
+    <p role="status" className="text-meta text-ink-muted">
+      No client has this address yet, so you can create it again.
+    </p>
+  );
+}
 
 /**
  * New client: the operator enters the minimum (D-695) — the business's name and web
@@ -210,7 +240,12 @@ export function NewClientScreen() {
               <FormEnd
                 error={createTenant.error}
                 failure={
-                  <ProblemNotice error={createTenant.error} shownAtField={slugRefusalShown ? ["slug"] : []} />
+                  <>
+                    <ProblemNotice error={createTenant.error} shownAtField={slugRefusalShown ? ["slug"] : []} />
+                    {outcomeUnknown(createTenant.error) && createTenant.variables?.slug ? (
+                      <WentThrough slug={createTenant.variables.slug} sentAt={createTenant.submittedAt} />
+                    ) : null}
+                  </>
                 }
               >
                 <ActionButton
@@ -297,7 +332,7 @@ export function NewClientScreen() {
               }
               createTenant.mutate(
                 {
-                  name,
+                  name: name.trim(),
                   slug: derivedSlug || null,
                   vertical_template: vertical,
                   owner: {
