@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { useFocusTrap } from "@/lib/focusTrap";
 
@@ -122,6 +123,16 @@ export function NavDrawer({
   // sidebar, and trapping focus in a sidebar nobody opened would be a far worse bug than
   // the one this file was written for.
   useFocusTrap(panel, isModal, onClose);
+
+  // A page changed under it (the phone's Back button) is one nobody can see: the menu's own links
+  // close it on the press, and this does for every other way there.
+  const pathname = usePathname();
+  const drawnOver = useRef(pathname);
+  useEffect(() => {
+    if (drawnOver.current === pathname) return;
+    drawnOver.current = pathname;
+    if (isOpen) onClose();
+  }, [pathname, isOpen, onClose]);
 
   return (
     <>

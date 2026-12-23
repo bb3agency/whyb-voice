@@ -43,10 +43,13 @@ export function WrongAccountRedirect({ slug }: { slug: string }) {
 
   useEffect(() => {
     if (!refused) return;
+    // The refusal stays and the name and role read before it go, as on a first visit.
+    const who = client.getQueryCache().find({ queryKey: queryKeys.me(session.orgSlug), exact: true });
+    who?.setState({ ...who.state, data: undefined });
     void client.resetQueries({
       predicate: (query) => query.queryKey[0] !== "me" && query.state.data !== undefined,
     });
-  }, [client, refused]);
+  }, [client, refused, session.orgSlug]);
 
   return refused ? <GoToOwnAccount slug={slug} /> : null;
 }

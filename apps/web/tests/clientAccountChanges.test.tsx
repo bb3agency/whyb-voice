@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { WrongAccountRedirect } from "@/app/c/[slug]/WrongAccountRedirect";
 import type { Me } from "@/lib/api/client";
 import { useAttention } from "@/lib/api/attention";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
 import { problem, renderClientPage } from "./harness";
@@ -35,6 +35,7 @@ function Page() {
       <p>{queue.data ? `${queue.data.total} waiting` : "nothing read"}</p>
       <button disabled={!write.allowed}>Save</button>
       <p>{write.reason}</p>
+      <p>{useMe(session).data?.organization?.name}</p>
     </>
   );
 }
@@ -56,6 +57,7 @@ describe("an account this person no longer belongs to", () => {
     });
 
     await waitFor(() => expect(screen.getByText("nothing read")).toBeTruthy());
+    expect(screen.queryByText("Sri Clinic")).toBeNull();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     // Asked again once, not after every refusal.
     const asked = calls.filter((call) => call.path === "/v1/me").length;
