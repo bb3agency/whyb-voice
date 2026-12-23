@@ -37,6 +37,8 @@ export function clientAccountPath(slug: string): string {
  * sign-out buttons, so landing there after signing in is a dead end with a link on it.
  */
 export const CLIENT_CONSOLE_PATH = "/c";
+/** Setting a business up, for a person signed in who has none yet. */
+export const BUSINESS_SETUP_PATH = "/signup/business";
 export const CLIENT_FORGOT_PATH = "/auth/forgot-password";
 export const CLIENT_RESET_PATH = "/auth/reset-password";
 export const CLIENT_ACCEPT_INVITE_PATH = "/auth/accept-invitation";
@@ -89,7 +91,7 @@ export function clientSignedInDestination(): string {
 type SessionStatus = components["schemas"]["SessionStatusOut"];
 
 /**
- * Whether this visitor holds a usable client session: the public pages' question.
+ * Whether this visitor holds a usable client session, and has a business: the public pages' question.
  *
  * Not `restore`: `GET /session` answers a visitor with no session 401, and the browser
  * prints every 401 as a console error that no script can silence, so every anonymous
@@ -100,12 +102,12 @@ type SessionStatus = components["schemas"]["SessionStatusOut"];
  * A yes leaves the same tab mark a restore that answered `ready` leaves
  * (`signedOutNotice.ts`), so the cookie notice's account of the home page stays true.
  */
-export async function readClientSignedIn(signal?: AbortSignal): Promise<boolean> {
-  const { signed_in } = await clientAuthn.request<SessionStatus>("/session/status", {
+export async function readClientSignedIn(signal?: AbortSignal): Promise<SessionStatus> {
+  const answer = await clientAuthn.request<SessionStatus>("/session/status", {
     signal,
   });
-  if (signed_in) rememberSession(clientAuthn.realm);
-  return signed_in;
+  if (answer.signed_in) rememberSession(clientAuthn.realm);
+  return answer;
 }
 
 // ─────────────────────── self-serve account and Google sign-in (D-703) ───────────────
@@ -180,6 +182,7 @@ export interface GoogleSignedIn {
   account_created: boolean;
   joined_slug: string | null;
   invitation_mismatch: boolean;
+  has_business: boolean;
 }
 
 /** The invitation this tab left to accept with Google. Read once: it is a credential, and is not

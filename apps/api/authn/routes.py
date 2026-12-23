@@ -111,6 +111,7 @@ from apps.api.authn.cookies import (
 )
 from apps.api.authn.hashing import MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS
 from apps.api.authn.models import refuse_unknown_realm
+from apps.api.authn.own_accounts import has_account
 from apps.api.authn.sessions import (
     IssuedSession,
     SessionPolicy,
@@ -254,11 +255,14 @@ class InviteAcceptWithPasswordIn(BaseModel):
 
 
 class SessionStatusOut(BaseModel):
-    """Whether the caller holds a usable client session, and nothing else."""
+    """Whether the caller holds a usable client session, and whether it opens a business."""
 
     model_config = ConfigDict(extra="forbid")
 
     signed_in: bool
+    #: False for a person who signed up and has not set their business up yet, so the public
+    #: header leads them back to that and not to a dashboard they do not have.
+    has_business: bool
 
 
 class InviteAcceptWithPasswordOut(BaseModel):
@@ -531,8 +535,9 @@ def _realm_router(realm: str) -> APIRouter:
             rather than being told something false. Client realm only: an operator's state
             has no business on a public page (`MarketingAccountNav`).
             """
+            nobody = SessionStatusOut(signed_in=False, has_business=False)
             if not get_settings().first_party_auth_enabled or not read_token(request, realm):
-                return SessionStatusOut(signed_in=False)
+                return nobody
             try:
                 verified = await _authenticated(request, realm)
                 await _session_out(
@@ -544,8 +549,10 @@ def _realm_router(realm: str) -> APIRouter:
             except ProblemError as refusal:
                 if refusal.kind != "auth":
                     raise
-                return SessionStatusOut(signed_in=False)
-            return SessionStatusOut(signed_in=True)
+                return nobody
+            return SessionStatusOut(
+                signed_in=True, has_business=await has_account(verified.subject_id)
+            )
 
     @router.post(
         "/session/refresh",

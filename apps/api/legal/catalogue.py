@@ -1453,6 +1453,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "mailbox on the new domain. NOT MATERIAL: the same cookies and stored items, "
                 "under new names.",
             ),
+            Revision(
+                "8",
+                False,
+                "D-1184: section 3 names what the business set-up form keeps in the browser until "
+                "it is finished. NOT MATERIAL: no tracking was added and nothing accepted changes.",
+            ),
         ),
         effective_date="2026-12-18",
     ),

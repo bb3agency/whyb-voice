@@ -38,14 +38,18 @@ export function AuthPageFrame({
   realmLabel,
   /** Shown beside the form from `lg` up; omitted, the form is centred on its own. */
   aside,
-  /** `wide` for a form with more than a couple of fields (the workspace setup); `page` for settings rows, whose values stand beside their names. */
+  /** `form` for one with sentences to read as well as fields (setting a business up); `page` for settings rows, whose values stand beside their names. */
   width = "narrow",
   ground = "app",
+  /** No moving field behind it: a form to read and think over, not a door to pass through. It
+   *  starts at the top and keeps the scrollbar's room, so a form taller than its own wait stands
+   *  exactly where the wait stood. */
+  still = false,
   children,
 }: {
-  realmLabel: string;
+  realmLabel?: string;
   aside?: ReactNode;
-  width?: "narrow" | "wide" | "page";
+  width?: "narrow" | "form" | "page";
   /**
    * `surface` for a signed-in settings page, which reads as part of the console: it stands
    * on the console's own `--page` ground (white in the khata look, the canvas under its white
@@ -53,19 +57,22 @@ export function AuthPageFrame({
    * that needs the ground to stand on.
    */
   ground?: "app" | "surface";
+  still?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       // A scroll box takes focus by itself in Chrome, which drew the browser's black outline
-      // round the whole page.
-      className={`isolate flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:outline-none ${ground === "surface" ? "bg-(--page)" : "bg-app"}`}
+      // round the whole page. `relative`, so what is only for a screen reader (`sr-only` is
+      // absolute) is held inside it: placed against the document instead, it gave the window a
+      // second scrollbar beside this one.
+      className={`relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:outline-none ${ground === "surface" ? "bg-(--page)" : "bg-app"} ${still ? "[scrollbar-gutter:stable]" : ""}`}
     >
       {/* The public doors only: on `surface` the frame is a signed-in settings page that
           reads as part of the console, where a moving field is noise. `isolate` makes this
           box the stacking context, so the field's `z-below` paints above its background and
           below everything else in it. */}
-      {ground === "app" ? <VoiceWave className={aside ? "voice-field--split" : ""} /> : null}
+      {ground === "app" && !still ? <VoiceWave className={aside ? "voice-field--split" : ""} /> : null}
       {/* Offline matters MORE here than inside the consoles: a sign-in that cannot reach
           the API fails with a message about the request, and a person who cannot see that
           their connection is gone reads it as "my password is wrong". */}
@@ -86,11 +93,11 @@ export function AuthPageFrame({
             >
               <BrandWordmark height={36} />
             </Link>
-            <span className="text-meta font-emphasis text-ink-muted">{realmLabel}</span>
+            {realmLabel ? <span className="text-meta font-emphasis text-ink-muted">{realmLabel}</span> : null}
           </header>
           <main
-            className={`mx-auto flex w-full flex-1 flex-col justify-start px-5 py-8 sm:justify-center sm:py-10 sm:px-8 ${
-              { narrow: "max-w-[27rem]", wide: "max-w-xl", page: "max-w-2xl" }[width]
+            className={`mx-auto flex w-full flex-1 flex-col justify-start px-5 py-8 sm:py-10 sm:px-8 ${still ? "" : "sm:justify-center"} ${
+              { narrow: "max-w-[27rem]", form: "max-w-[34rem]", page: "max-w-2xl" }[width]
             }`}
           >
             {children}

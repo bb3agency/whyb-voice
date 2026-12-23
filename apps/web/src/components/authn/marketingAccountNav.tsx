@@ -36,6 +36,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import {
+  BUSINESS_SETUP_PATH,
   CLIENT_ACCOUNT_PATH,
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
@@ -72,19 +73,23 @@ export interface MarketingAccountNavProps {
   readonly ctaLabel: string;
 }
 
-const SignedIn = createContext(false);
+/** Signed out, or signed in with a business to open or one still to set up. */
+type Visitor = "stranger" | "owner" | "settingUp";
+
+const Who = createContext<Visitor>("stranger");
 
 /**
  * Asks once whether the visitor is signed in and tells both readers: the header row and the
  * menu's account item. Two hooks would be two restore round trips on a marketing page.
  */
 export function MarketingAccountProvider({ children }: { children: ReactNode }) {
-  const [signedIn, setSignedIn] = useState(false);
+  const [who, setWho] = useState<Visitor>("stranger");
   useEffect(() => {
     const abandoned = new AbortController();
     readClientSignedIn(abandoned.signal).then(
-      (yes) => {
-        if (!abandoned.signal.aborted) setSignedIn(yes);
+      ({ signed_in, has_business }) => {
+        if (abandoned.signal.aborted || !signed_in) return;
+        setWho(has_business ? "owner" : "settingUp");
       },
       // SIGNED IN ONLY WHEN THE SERVER SAID SO. A failed or pending answer keeps the
       // signed-out header: a marketing page that hid its sign-in link because a request
@@ -94,7 +99,7 @@ export function MarketingAccountProvider({ children }: { children: ReactNode }) 
     );
     return () => abandoned.abort();
   }, []);
-  return <SignedIn.Provider value={signedIn}>{children}</SignedIn.Provider>;
+  return <Who.Provider value={who}>{children}</Who.Provider>;
 }
 
 /**
@@ -102,8 +107,7 @@ export function MarketingAccountProvider({ children }: { children: ReactNode }) 
  * Below `sm` the header row holds only the one button, so this is where a phone finds it.
  */
 export function MarketingAccountMenuItem({ className }: { className: string }) {
-  const signedIn = useContext(SignedIn);
-  return signedIn ? (
+  return useContext(Who) !== "stranger" ? (
     <Link href={ACCOUNT_HREF} className={className}>
       Your account
     </Link>
@@ -115,7 +119,8 @@ export function MarketingAccountMenuItem({ className }: { className: string }) {
 }
 
 export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavProps) {
-  const signedIn = useContext(SignedIn);
+  const who = useContext(Who);
+  const signedIn = who !== "stranger";
 
   // BOTH STATES ARE ALWAYS RENDERED, stacked in one grid cell, so the slot is as wide as
   // the wider of the two from the first paint and the answer landing moves nothing else in
@@ -156,14 +161,21 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
         <Link href={ACCOUNT_HREF} className={LINK_FROM_SM}>
           Your account
         </Link>
-        <Link href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={PRIMARY} aria-label="Open dashboard">
-          <span aria-hidden className="sm:hidden">
-            Dashboard
-          </span>
-          <span aria-hidden className="hidden sm:inline">
-            Open dashboard
-          </span>
-        </Link>
+        {who === "settingUp" ? (
+          // No dashboard to open yet: back to the form they left.
+          <Link href={clientConsoleUrl(BUSINESS_SETUP_PATH)} className={PRIMARY}>
+            Finish setup
+          </Link>
+        ) : (
+          <Link href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={PRIMARY} aria-label="Open dashboard">
+            <span aria-hidden className="sm:hidden">
+              Dashboard
+            </span>
+            <span aria-hidden className="hidden sm:inline">
+              Open dashboard
+            </span>
+          </Link>
+        )}
       </AccountLayer>
     </nav>
   );

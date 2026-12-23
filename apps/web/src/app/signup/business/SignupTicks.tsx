@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { ExternalLink } from "lucide-react";
 
 import { FieldMessage, type FormValidation } from "@/components/formValidation";
 import type { SignupTerms } from "@/lib/api/signup";
@@ -13,14 +12,14 @@ export const PLEDGE_TICK = "pledge";
 const TICK_CLASS =
   "mt-0.5 aria-invalid:outline-2 aria-invalid:-outline-offset-1 aria-invalid:outline-danger";
 const LINK_CLASS =
-  "inline-flex min-h-8 items-center gap-1 text-meta font-emphasis text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:text-brand-bright";
+  "inline-flex min-h-6 items-center rounded-sm text-meta text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:text-brand-bright";
 
 /**
  * THE TWO PROMISES A NEW OWNER MAKES, AS TWO TICKS (D-855: nothing hidden, nothing bundled).
  *
  * The agreements tick's label IS the server's acceptance statement, the wording whose version
  * the ledger records, with each document a link to read it in full. The pledge is printed
- * whole, as the verify-business screen prints it, above its own tick. Neither is pre-ticked,
+ * whole, above its own tick. Neither is pre-ticked,
  * and the form sends nothing until both are ticked.
  *
  * The links sit outside the `<label>`: a link inside a label is a second control in the
@@ -44,9 +43,10 @@ export function SignupTicks({
   /** The server's message for a tick, when its refusal named one. */
   serverMessage: (field: string) => string | undefined;
 }) {
+  const pledgeTitle = useId();
   return (
-    <fieldset className="space-y-4">
-      <legend className="text-heading text-ink">Before we set it up</legend>
+    <fieldset className="space-y-5 border-t border-line pt-5">
+      <legend className="sr-only">Before we set it up</legend>
 
       <div className="space-y-1.5">
         <label className="flex items-start gap-3 text-body text-ink touch:-my-2 touch:py-2.5">
@@ -63,27 +63,33 @@ export function SignupTicks({
         <div className="pl-7 touch:pl-9">
           {valid.error(AGREEMENTS_TICK) ?? <ServerMessage text={serverMessage(AGREEMENTS_TICK)} />}
         </div>
-        <ul className="flex flex-wrap gap-x-3 pl-7 touch:pl-9">
+        <ul className="flex flex-wrap gap-x-4 pl-7 touch:pl-9">
           {terms.documents.map((doc) => (
             <li key={doc.slug}>
               <a href={doc.href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-                <span>
-                  {doc.title}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </span>
-                <ExternalLink aria-hidden className="h-3 w-3" />
+                {doc.title}
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="space-y-2">
-        <p className="text-body font-semibold text-ink">The no-cold-calls pledge</p>
-        {/* The server separates the pledge and the disclosure with a blank line (D-762). */}
-        <blockquote className="max-w-prose whitespace-pre-line border-l-2 border-line pl-4 text-meta text-ink-muted">
-          {terms.pledge_text}
-        </blockquote>
+      <div className="space-y-3">
+        {/* All of it is here to read, in a box of its own height, so the button under it is not a
+            page away. The server separates the pledge and the disclosure with a blank line (D-762). */}
+        <div
+          role="group"
+          aria-labelledby={pledgeTitle}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a region that scrolls must take focus, or no key can scroll it (WCAG 2.1.1)
+          tabIndex={0}
+          className="max-h-44 overflow-y-auto overscroll-auto rounded-lg border border-line bg-app px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <p id={pledgeTitle} className="text-meta font-semibold text-ink">
+            The no-cold-calls pledge
+          </p>
+          <blockquote className="mt-1 whitespace-pre-line text-meta text-ink-muted">{terms.pledge_text}</blockquote>
+        </div>
         <label className="flex items-start gap-3 text-body text-ink touch:-my-2 touch:py-2.5">
           <input
             type="checkbox"

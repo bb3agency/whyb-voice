@@ -31474,6 +31474,8 @@ export interface components {
         GoogleCompleteOut: {
             /** Account Created */
             account_created: boolean;
+            /** Has Business */
+            has_business: boolean;
             /** Invitation Mismatch */
             invitation_mismatch: boolean;
             /** Joined Slug */
@@ -42986,9 +42988,11 @@ export interface components {
         };
         /**
          * SessionStatusOut
-         * @description Whether the caller holds a usable client session, and nothing else.
+         * @description Whether the caller holds a usable client session, and whether it opens a business.
          */
         SessionStatusOut: {
+            /** Has Business */
+            has_business: boolean;
             /** Signed In */
             signed_in: boolean;
         };

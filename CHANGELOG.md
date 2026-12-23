@@ -104,6 +104,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Into the console in one step.** Signing in, returning from Google and "Open dashboard" show the
   dashboard's own outline at once and fill it in, with no page in between. Signing out lands straight on
   the sign-in form, and creating an account goes on to the business form without a reload.
+- **Setting up your business picks up where you left it.** A closed tab or a sign-out brings you back
+  to the same form with your answers, the home page says "Finish setup", and a new Google account no
+  longer sees a dashboard on the way. The form is one calm column (D-1184).
 
 ## 0.12.0 — 11-Dec-2026
 

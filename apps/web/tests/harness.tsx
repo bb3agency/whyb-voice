@@ -673,7 +673,7 @@ const DEFAULT_SESSIONS: Record<string, unknown> = {
     stay_signed_in: false,
   },
   // The public header's signed-in question, answered like the restore above.
-  "GET /v1/auth/client/session/status": { signed_in: true },
+  "GET /v1/auth/client/session/status": { signed_in: true, has_business: true },
   // D-703: which sign-in doors are open. Signup open, Google off, unless a test says so.
   "GET /v1/auth/client/sign-in-options": { google: false, self_serve_signup: true },
 };

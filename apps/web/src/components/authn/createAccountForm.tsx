@@ -138,7 +138,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
         />
         {/* Back through `/c`, which sends a person with no business here again: with the
             partner's code, when they came with one. */}
-        <GoogleSignIn next={withPartnerCode(CLIENT_CONSOLE_PATH)} />
+        <GoogleSignIn signingUp next={withPartnerCode(CLIENT_CONSOLE_PATH)} />
         <AuthField
           label="Work email"
           type="email"

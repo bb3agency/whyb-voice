@@ -1258,6 +1258,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:512b95403b2eefd81303d4ff15b5db9ae55903a5d968d766ac2bdd7922d0dfa5",
       },
+      // D-1184: section 3 names what the business set-up form keeps in the browser until it is
+      // finished. NOT MATERIAL: no tracking was added and nothing accepted changes.
+      {
+        revision: "8",
+        material: false,
+        contentHash: "sha256:65e98a821ddbbcbd21e469de64740013ef1f369d00c9572ce9d483f1e7461829",
+      },
     ],
     effectiveDate: "2026-12-18",
   },

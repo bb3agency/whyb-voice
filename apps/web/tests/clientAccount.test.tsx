@@ -158,7 +158,7 @@ describe("/auth/account", () => {
     const replace = await renderSignInAccount(answer);
 
     expect(await screen.findByText("You have no business here yet")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Set up your business" }).getAttribute("href")).toBe("/signup");
+    expect(screen.getByRole("link", { name: "Set up your business" }).getAttribute("href")).toBe("/signup/business");
     expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeTruthy();
     // "Verified" is said only of an address that is on the screen.
     expect(screen.queryAllByText("Verified")).toHaveLength(hasAddress ? 1 : 0);

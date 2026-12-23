@@ -1,7 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
+import { clientAuthn } from "@/lib/authn/clientAuthn";
+import { keepAnswers, lastPlace } from "@/lib/authn/lastPlace";
 import { rememberSession } from "@/lib/authn/signedOutNotice";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
 
@@ -35,6 +38,13 @@ import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
  * workspace; it is that it says it did.
  */
 
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/signup",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace, refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+}));
+
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_SELF_SERVE_SIGNUP_ENABLED = "true";
 });
@@ -51,10 +61,19 @@ const CREATED = {
   next_steps: ["Top up your wallet before any outbound call can go out."],
 };
 
+/** Making the account, and then the business: one address each. */
 let SignupPage: () => React.ReactElement;
+let BusinessSetupPage: () => React.ReactElement;
 
 beforeAll(async () => {
   ({ default: SignupPage } = await import("@/app/signup/page"));
+  ({ default: BusinessSetupPage } = await import("@/app/signup/business/page"));
+});
+
+beforeEach(() => {
+  clientAuthn.reset();
+  replace.mockClear();
+  window.localStorage.clear();
 });
 
 function fill(): void {
@@ -65,6 +84,7 @@ function fill(): void {
   fireEvent.change(screen.getByLabelText("Your web address"), {
     target: { value: "sri-sai-dental" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Billing email or partner code" }));
   fireEvent.change(screen.getByLabelText("Billing email (optional)"), {
     target: { value: "owner@srisai.example" },
   });
@@ -92,7 +112,7 @@ function tickBoth(): void {
  */
 async function mount(): Promise<void> {
   await act(async () => {
-    render(<SignupPage />);
+    render(<BusinessSetupPage />);
   });
   // Two reads decide what renders: the session restore and whether signing up is open.
   await screen.findByRole("button", { name: "Set up my business" });
@@ -139,7 +159,7 @@ describe("while the session is still being restored", () => {
     await open();
     expect(screen.queryByLabelText("Work email")).toBeNull();
     expect(screen.getByRole("heading", { name: "Tell us about your business" })).toBeTruthy();
-    expect(screen.getByText("Opening the form…")).toBeTruthy();
+    expect(screen.getAllByText("Opening the form…").length).toBeGreaterThan(0);
   });
 
   it("shows anybody else the create-account form at once", async () => {
@@ -310,7 +330,7 @@ describe("what the form could not load", () => {
         down ? problem(503, { title: "Down", detail: "Down.", retryable: true }) : SIGNUP_TERMS_FIXTURE,
     });
     await act(async () => {
-      render(<SignupPage />);
+      render(<BusinessSetupPage />);
     });
     await screen.findByRole("option", { name: "Clinic or health" });
     fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Sri Sai Dental Care" } });
@@ -332,7 +352,7 @@ describe("what the form could not load", () => {
           : { choices: [{ value: "clinic", label: "Clinic or health" }] },
     });
     await act(async () => {
-      render(<SignupPage />);
+      render(<BusinessSetupPage />);
     });
     fireEvent.change(await screen.findByLabelText("Business name"), { target: { value: "Sri Sai" } });
     expect(await screen.findByText("The list did not load.", {}, { timeout: 5000 })).toBeTruthy();
@@ -640,7 +660,7 @@ describe("the agreements and the pledge (D-855: two ticks, asked once)", () => {
   it("sends nothing while either is unticked, and says which", async () => {
     for (const untick of [agreementsTick, pledgeTick]) {
       const calls = stubApi({ [SIGNUP]: CREATED });
-      const { unmount } = await act(async () => render(<SignupPage />));
+      const { unmount } = await act(async () => render(<BusinessSetupPage />));
       await screen.findByRole("checkbox", { name: "I take this pledge for my business." });
       await screen.findByRole("option", { name: "Clinic or health" });
       fill();
@@ -653,6 +673,7 @@ describe("the agreements and the pledge (D-855: two ticks, asked once)", () => {
         screen.queryByText("Tick to accept the agreements.") ?? screen.queryByText("Tick to take the pledge."),
       ).not.toBeNull();
       unmount();
+      window.localStorage.clear();
     }
   });
 
@@ -759,5 +780,81 @@ describe("a signed-in person who may not belong on this form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect((await screen.findByRole("alert")).textContent).toContain("You may still be signed in");
     expect(calls.some((c) => c.path === "/v1/auth/client/logout")).toBe(true);
+  });
+});
+
+describe("the two steps, each at its own address (D-1184)", () => {
+  const SIGNED_OUT = {
+    "GET /v1/auth/client/session": problem(401, {
+      type: "urn:whyb:auth/unauthorized",
+      title: "Unauthorized",
+      detail: "Sign in again.",
+      kind: "auth",
+    }),
+  };
+
+  it("sends somebody signed in from making an account on to the business, with the partner's code", async () => {
+    window.history.replaceState(null, "", "/signup?partner=TILES24");
+    stubApi({});
+    await act(async () => void render(<SignupPage />));
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/signup/business?partner=TILES24"));
+    expect(screen.queryByLabelText("Work email")).toBeNull();
+    window.history.replaceState(null, "", "/signup");
+  });
+
+  it("paints the business form's own shape from the server, never the account form", () => {
+    const html = renderToStaticMarkup(<BusinessSetupPage />);
+    expect(html).toContain("Tell us about your business");
+    expect(html).not.toContain("Continue with Google");
+    // The panel of the product beside it, and the moving field, are gone (founder, 24 Dec 2026).
+    expect(html).not.toContain("Lead captured");
+    expect(html).not.toContain("<canvas");
+  });
+
+  it("sends somebody signed out to sign in", async () => {
+    stubApi(SIGNED_OUT);
+    await act(async () => void render(<BusinessSetupPage />));
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/auth/sign-in?next=%2Fc"));
+  });
+});
+
+describe("a set-up left half-way", () => {
+  const name = () => (screen.getByLabelText("Business name") as HTMLInputElement).value;
+  const typeSome = () => {
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Sri Developers" } });
+    fireEvent.change(screen.getByLabelText("Kind of business"), { target: { value: "clinic" } });
+    tickBoth();
+  };
+
+  it("has its answers when the same person comes back, and asks for both ticks again", async () => {
+    stubApi({});
+    await mount();
+    typeSome();
+    expect(lastPlace()).toBe("setup");
+    cleanup();
+    await mount();
+    expect(name()).toBe("Sri Developers");
+    expect((screen.getByLabelText("Kind of business") as HTMLSelectElement).value).toBe("clinic");
+    expect((agreementsTick() as HTMLInputElement).checked).toBe(false);
+    expect((pledgeTick() as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("is never shown to another person in the same browser", async () => {
+    keepAnswers("somebody-else", {
+      businessName: "Not yours",
+      slug: "",
+      vertical: "clinic",
+      billingEmail: "a@b.example",
+      partnerCode: "",
+    });
+    stubApi({});
+    await mount();
+    expect(name()).toBe("");
+  });
+
+  it("is forgotten once the business is made", async () => {
+    await submit({ [SIGNUP]: CREATED });
+    await screen.findByText("Sri Sai Dental Care is set up");
+    expect(window.localStorage.getItem("whyb.last-place")).toBe('{"place":"dashboard"}');
   });
 });

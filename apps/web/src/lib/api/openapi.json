@@ -36598,6 +36598,10 @@
             "title": "Account Created",
             "type": "boolean"
           },
+          "has_business": {
+            "title": "Has Business",
+            "type": "boolean"
+          },
           "invitation_mismatch": {
             "title": "Invitation Mismatch",
             "type": "boolean"
@@ -36629,7 +36633,8 @@
           "next",
           "account_created",
           "joined_slug",
-          "invitation_mismatch"
+          "invitation_mismatch",
+          "has_business"
         ],
         "title": "GoogleCompleteOut",
         "type": "object"
@@ -69047,15 +69052,20 @@
       },
       "SessionStatusOut": {
         "additionalProperties": false,
-        "description": "Whether the caller holds a usable client session, and nothing else.",
+        "description": "Whether the caller holds a usable client session, and whether it opens a business.",
         "properties": {
+          "has_business": {
+            "title": "Has Business",
+            "type": "boolean"
+          },
           "signed_in": {
             "title": "Signed In",
             "type": "boolean"
           }
         },
         "required": [
-          "signed_in"
+          "signed_in",
+          "has_business"
         ],
         "title": "SessionStatusOut",
         "type": "object"

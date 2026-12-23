@@ -27,6 +27,7 @@ import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import {
+  BUSINESS_SETUP_PATH,
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
   clientAccountPath,
@@ -153,7 +154,7 @@ function ClientAccountBody({ me }: { me: ReturnType<typeof useUnscopedMe> }) {
           <p className="text-body text-ink-muted">
             Joining one? Open the link in your invitation email.
           </p>
-          <Link href="/signup" className={`${SECONDARY_BUTTON} mt-3`}>
+          <Link href={BUSINESS_SETUP_PATH} className={`${SECONDARY_BUTTON} mt-3`}>
             Set up your business
           </Link>
         </Section>

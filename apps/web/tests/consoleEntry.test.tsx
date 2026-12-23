@@ -13,6 +13,7 @@ import { Providers } from "@/app/providers";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { SignedOutToast } from "@/components/authn/signedOutToast";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
+import { lastPlace, rememberPlace } from "@/lib/authn/lastPlace";
 import { forgetSession, hadSession, rememberSession } from "@/lib/authn/signedOutNotice";
 
 import { problem, stillLoading, stubApi } from "./harness";
@@ -42,6 +43,7 @@ const SIGNED_OUT = problem(401, {
 beforeEach(() => {
   replace.mockClear();
   window.sessionStorage.clear();
+  window.localStorage.clear();
   clientAuthn.reset();
   pathname = "/c";
 });
@@ -111,11 +113,30 @@ describe("the sign-in page", () => {
 });
 
 describe("the return from Google", () => {
-  it("is the console opening while the sign-in finishes, and the reason when it cannot", async () => {
+  it("is the console opening while the sign-in finishes, for a browser last in a dashboard", async () => {
+    rememberPlace("dashboard");
     window.history.replaceState(null, "", "/auth/google/callback?code=c&state=s");
     await show(<GoogleCallbackPage />, { "POST /v1/auth/client/google/complete": stillLoading() });
     expect(frame()).not.toBeNull();
     expect(screen.queryByText("Signing you in")).toBeNull();
+  });
+
+  it("is the set-up form's shape for a browser that was last there, and never a dashboard", async () => {
+    rememberPlace("setup");
+    window.history.replaceState(null, "", "/auth/google/callback?code=c&state=s");
+    await show(<GoogleCallbackPage />, { "POST /v1/auth/client/google/complete": stillLoading() });
+    expect(screen.getByRole("heading", { name: "Tell us about your business" })).toBeTruthy();
+    expect(frame()).toBeNull();
+  });
+
+  it("paints neither from the server, and guesses neither in a browser that has been in none", async () => {
+    window.history.replaceState(null, "", "/auth/google/callback?code=c&state=s");
+    const html = renderToStaticMarkup(<GoogleCallbackPage />);
+    expect(html).not.toContain("data-app-shell");
+    expect(html).not.toContain("Tell us about your business");
+    await show(<GoogleCallbackPage />, { "POST /v1/auth/client/google/complete": stillLoading() });
+    expect(frame()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Signing you in" })).toBeTruthy();
   });
 
   it("shows no console to somebody who cancelled", async () => {
@@ -123,6 +144,38 @@ describe("the return from Google", () => {
     await show(<GoogleCallbackPage />, {});
     expect(await screen.findByRole("heading", { name: "Google sign-in was cancelled" })).toBeTruthy();
     expect(frame()).toBeNull();
+  });
+});
+
+describe("signing in with a password", () => {
+  const signIn = async (accounts: unknown[]) => {
+    pathname = "/auth/sign-in";
+    const onward = vi.fn();
+    vi.stubGlobal("location", { ...window.location, href: window.location.href, search: "", pathname, assign: onward });
+    await show(<ClientSignInPage />, {
+      "GET /v1/auth/client/session": SIGNED_OUT,
+      "POST /v1/auth/client/login": { status: "authenticated" },
+      "GET /v1/auth/client/accounts": { accounts, more: false },
+    });
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "owner@sri.example" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "sample-pass-1" } });
+    await act(async () => screen.getByRole("button", { name: "Sign in" }).click());
+    return onward;
+  };
+
+  it("goes back to the business form a person left, drawn as that form meanwhile", async () => {
+    rememberPlace("setup");
+    const onward = await signIn([]);
+    await waitFor(() => expect(onward).toHaveBeenCalledWith("/signup/business"));
+    expect(screen.getByRole("heading", { name: "Tell us about your business" })).toBeTruthy();
+    expect(frame()).toBeNull();
+  });
+
+  it("goes to the dashboard once there is a business, whatever this browser remembers", async () => {
+    rememberPlace("setup");
+    const onward = await signIn([{ slug: "sri", name: "Sri", role: "owner" }]);
+    await waitFor(() => expect(onward).toHaveBeenCalledWith("/c"));
+    expect(lastPlace()).toBe("dashboard");
   });
 });
 
@@ -167,9 +220,10 @@ describe("a partner's code, which can never be added to an account later", () =>
         account_created: true,
         joined_slug: null,
         invitation_mismatch: false,
+        has_business: false,
       },
     });
-    await waitFor(() => expect(onward).toHaveBeenCalledWith("/signup?partner=ABC12"));
+    await waitFor(() => expect(onward).toHaveBeenCalledWith("/signup/business?partner=ABC12"));
   });
 
   it("is asked for again after Google was cancelled, which hands nothing back", async () => {
