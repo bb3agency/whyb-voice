@@ -26,10 +26,21 @@ const MAX_PARTNER_CODE_CHARS = 24;
 
 /** The code in the page's own address, or "". Browser only. */
 export function partnerCodeFromLocation(): string {
-  if (typeof window === "undefined") return "";
-  return (new URLSearchParams(window.location.search).get(PARTNER_PARAM) ?? "")
-    .trim()
-    .slice(0, MAX_PARTNER_CODE_CHARS);
+  return typeof window === "undefined" ? "" : codeIn(window.location.search);
+}
+
+function codeIn(search: string): string {
+  return (new URLSearchParams(search).get(PARTNER_PARAM) ?? "").trim().slice(0, MAX_PARTNER_CODE_CHARS);
+}
+
+function withCode(path: string, code: string): string {
+  return code === "" ? path : `${path}?${PARTNER_PARAM}=${encodeURIComponent(code)}`;
+}
+
+/** `path` with the partner's code that `carried` holds: the page of ours a person was on the way
+ *  to, which is where the code travels while they sign in. */
+export function withCarriedPartnerCode(path: string, carried: string | null): string {
+  return withCode(path, codeIn(carried?.split("?")[1]?.split("#")[0] ?? ""));
 }
 
 /**
@@ -38,8 +49,7 @@ export function partnerCodeFromLocation(): string {
  * never be added to an account afterwards, has to come back with them.
  */
 export function withPartnerCode(path: string): string {
-  const code = partnerCodeFromLocation();
-  return code === "" ? path : `${path}?${PARTNER_PARAM}=${encodeURIComponent(code)}`;
+  return withCode(path, partnerCodeFromLocation());
 }
 
 /** The public route reads nothing about its caller, so nothing is sent. */

@@ -33,7 +33,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
-import { AuthProblemNotice } from "@/components/authn/fields";
 import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { LookMarker } from "@/components/lookMarker";
@@ -96,6 +95,12 @@ function useOnward(): (path: string) => void {
   );
 }
 
+/**
+ * How long the door waits for each read that only chooses between two pages. Both pages are open
+ * without it, and one that hung kept the console shut for `REQUEST_TIMEOUT_MS`.
+ */
+const SIDE_READ_MS = 4_000;
+
 function Resolve() {
   // `useUnscopedMe` (lib/api/hooks.ts) — the same read `/auth/account` makes, from the
   // same place, under its own key. It used to be written out here; the day a second page
@@ -114,7 +119,7 @@ function Resolve() {
     me.data.impersonating === false;
   const firstRun = useQuery({
     queryKey: ["junction-first-run", slug],
-    queryFn: () => apiRequest<FirstRun>(clientRealmSession(slug as string), FIRST_RUN_PATH),
+    queryFn: () => apiRequest<FirstRun>(clientRealmSession(slug as string), FIRST_RUN_PATH, { timeoutMs: SIDE_READ_MS }),
     enabled: Boolean(slug) && owner,
     retry: false,
   });
@@ -125,7 +130,7 @@ function Resolve() {
   // first; a failed read falls through to the dashboard, which offers the guide again.
   const goLive = useQuery({
     queryKey: ["junction-go-live", slug],
-    queryFn: () => apiRequest<GoLive>(clientRealmSession(slug as string), GO_LIVE_PATH),
+    queryFn: () => apiRequest<GoLive>(clientRealmSession(slug as string), GO_LIVE_PATH, { timeoutMs: SIDE_READ_MS }),
     enabled: Boolean(slug) && owner && firstRunDecided && !due,
     retry: false,
   });
@@ -153,7 +158,9 @@ function Resolve() {
     return (
       <Stopped>
         <h1 className="text-title text-ink">We could not open your console</h1>
-        <AuthProblemNotice error={me.error} />
+        {/* With its retry: "Sign in again" alone went in a circle, because the sign-in page sends a
+            person who is signed in straight back here. */}
+        <ProblemNotice error={me.error} onRetry={() => void me.refetch()} />
         <a href={CLIENT_SIGN_IN_PATH} className={SECONDARY_BUTTON}>
           Sign in again
         </a>

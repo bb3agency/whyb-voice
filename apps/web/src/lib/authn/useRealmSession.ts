@@ -35,7 +35,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthnSession, RealmAuthn, RestoreAudience } from "./realm";
-import { rememberSession } from "./signedOutNotice";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
+
+import { hadSession, noteTypingLost, rememberSession } from "./signedOutNotice";
 
 export type RealmSessionStatus =
   /** The restore is in flight. A gate shows its waiting state; it does NOT show a shell. */
@@ -156,24 +158,44 @@ export function useRealmSession(
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
+  const subjectRef = useRef(session?.subject_id);
+  useEffect(() => {
+    subjectRef.current = session?.subject_id;
+  }, [session]);
   useEffect(() => {
     if (audience !== "session") return;
     let live = true;
-    const unsubscribe = authn.onSessionGone(() => {
+    const end = () => {
+      if (hasOpenDrafts()) noteTypingLost();
+      adopted.current = false;
+      setSession(null);
+      setStatus("signed-out");
+    };
+    const askAgain = () => {
       if (statusRef.current !== "ready") return;
       const generationAtStart = authn.generation();
       void authn.restore(audience).then((outcome) => {
         if (!live || generationAtStart !== authn.generation()) return;
-        if (!outcome.ok && outcome.reason === "signed_out") {
-          adopted.current = false;
-          setSession(null);
-          setStatus("signed-out");
+        if (!outcome.ok && outcome.reason === "signed_out") end();
+        // Somebody else signed in from another tab: what is drawn here is the first person's.
+        else if (outcome.ok && subjectRef.current && outcome.session.subject_id !== subjectRef.current) {
+          window.location.reload();
         }
       });
-    });
+    };
+    // The Back button can bring a console back whole, as it was drawn. After a sign-out here it is
+    // taken away before it is asked about; otherwise the session is asked about again.
+    const kept = (event: PageTransitionEvent) => {
+      if (!event.persisted || statusRef.current !== "ready") return;
+      if (hadSession(authn.realm)) askAgain();
+      else end();
+    };
+    const unsubscribe = authn.onSessionGone(askAgain);
+    window.addEventListener("pageshow", kept);
     return () => {
       live = false;
       unsubscribe();
+      window.removeEventListener("pageshow", kept);
     };
   }, [authn, audience]);
 

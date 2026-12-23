@@ -85,6 +85,21 @@ export function forgetSession(realm: string): void {
   write(KEY(realm), null);
 }
 
+/** In memory only: the way to the sign-in page is inside the app, and nothing typed is kept. */
+let typingLost = false;
+
+/** A session ended under a form with typing in it, which went with the page. */
+export function noteTypingLost(): void {
+  typingLost = true;
+}
+
+/** Read-and-clear, like `takeSignedOut`. */
+export function takeTypingLost(): boolean {
+  const lost = typingLost;
+  typingLost = false;
+  return lost;
+}
+
 /** Read-and-clear. `true` means: tell this person their session ended. */
 export function takeSignedOut(realm: string): boolean {
   if (typeof window === "undefined") return false;

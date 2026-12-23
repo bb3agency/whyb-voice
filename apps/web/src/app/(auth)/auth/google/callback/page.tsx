@@ -18,12 +18,15 @@ import { useEffect, useRef, useState } from "react";
 import { ConsoleOpening } from "@/app/c/ConsoleOpening";
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
-import { AUTH_BUTTON, AuthProblemNotice } from "@/components/authn/fields";
+import { AUTH_BUTTON, AuthProblemNotice, INLINE_LINK } from "@/components/authn/fields";
 import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { inviteLink } from "@/lib/api/members";
+import { withCarriedPartnerCode } from "@/lib/api/partners";
 import {
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
   completeGoogleSignIn,
+  takeGoogleInvitation,
 } from "@/lib/authn/clientAuthn";
 import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
 import { safeNextPath } from "@/lib/authn/nextPath";
@@ -38,6 +41,7 @@ type View =
 export default function GoogleCallbackPage() {
   const [view, setView] = useState<View>({ kind: "working" });
   const started = useRef(false);
+  const [invitation, setInvitation] = useState<string | null>(null);
 
   useEffect(() => {
     // Strict mode runs effects twice in development; the code is single-use.
@@ -48,21 +52,27 @@ export default function GoogleCallbackPage() {
     const state = url.searchParams.get("state") ?? "";
     const refused = url.searchParams.get("error");
     window.history.replaceState(null, "", url.pathname);
+    const invitationToken = takeGoogleInvitation();
+    setInvitation(invitationToken);
     if (refused || !code || !state) {
       setView({ kind: "cancelled" });
       return;
     }
-    completeGoogleSignIn({ code, state })
+    completeGoogleSignIn({ code, state, invitationToken })
       .then((done) => {
+        const asked = safeNextPath(done.next, CLIENT_CONSOLE_PATH);
         const destination = done.joined_slug
           ? clientConsoleUrl(`/c/${done.joined_slug}`)
-          : clientConsoleUrl(safeNextPath(done.next, CLIENT_CONSOLE_PATH) ?? CLIENT_CONSOLE_PATH);
+          : clientConsoleUrl(asked ?? CLIENT_CONSOLE_PATH);
         if (done.invitation_mismatch) {
           setView({ kind: "mismatch", destination });
           return;
         }
         // A new account has no business yet, so it goes to name one, not through a console it lacks.
-        window.location.replace(done.account_created && !done.joined_slug ? "/signup" : destination);
+        // The partner's code goes too: it cannot be added to an account later.
+        window.location.replace(
+          done.account_created && !done.joined_slug ? withCarriedPartnerCode("/signup", asked) : destination,
+        );
       })
       .catch((error: unknown) => setView({ kind: "failed", error }));
   }, []);
@@ -85,10 +95,7 @@ export default function GoogleCallbackPage() {
                 title="Google sign-in was cancelled"
                 lead="Nothing was changed. Try again or use your email."
               />
-              <FromAnInvitation />
-              <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
-                Back to sign-in
-              </Link>
+              <WaysOn invitation={invitation} label="Back to sign-in" />
             </>
           )}
           {view.kind === "failed" && (
@@ -101,10 +108,10 @@ export default function GoogleCallbackPage() {
                   <AuthProblemNotice title="Google sign-in did not finish" error={view.error} />
                 </>
               )}
-              <FromAnInvitation />
-              <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
-                {codeOf(view.error) === AUTHN_CODES.googleUnreachable ? "Try again" : "Back to sign-in"}
-              </Link>
+              <WaysOn
+                invitation={invitation}
+                label={codeOf(view.error) === AUTHN_CODES.googleUnreachable ? "Try again" : "Back to sign-in"}
+              />
             </>
           )}
           {view.kind === "mismatch" && (
@@ -124,9 +131,33 @@ export default function GoogleCallbackPage() {
   );
 }
 
-/** "Accept with Google" ends here too, and the invitation's code did not come back with it. */
-function FromAnInvitation() {
+/**
+ * On from a Google sign-in that did not happen. "Accept with Google" and "Create your account" end
+ * here too, so each has its own way back. What Google does not hand back is the page they set out
+ * for, and with it a partner's code, so the partner's own link is named.
+ */
+function WaysOn({ invitation, label }: { invitation: string | null; label: string }) {
+  if (invitation) {
+    return (
+      <Link href={inviteLink(invitation)} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+        Back to your invitation
+      </Link>
+    );
+  }
   return (
-    <p className="text-body text-ink-muted">Came from an invitation? Open its link again.</p>
+    <>
+      <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+        {label}
+      </Link>
+      <div className="space-y-1 text-center text-body text-ink-muted">
+        <p>
+          New to WHYB Voice?{" "}
+          <Link href="/signup" className={INLINE_LINK}>
+            Get started
+          </Link>
+        </p>
+        <p>Sent by a partner? Open their link again.</p>
+      </div>
+    </>
   );
 }

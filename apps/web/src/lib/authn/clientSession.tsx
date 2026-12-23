@@ -45,6 +45,7 @@ const CLIENT_GUEST_PATHS = [
   "/auth/forgot-password",
   "/auth/reset-password",
   "/auth/accept-invitation",
+  "/signup",
 ];
 
 /** Hard navigation with the reload-loop guard. See the admin twin for both reasons. */

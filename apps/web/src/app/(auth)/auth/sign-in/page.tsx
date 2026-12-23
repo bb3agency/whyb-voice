@@ -18,7 +18,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/authPage";
@@ -33,6 +33,7 @@ import {
   clientAuthn,
   clientSignedInDestination,
 } from "@/lib/authn/clientAuthn";
+import { withCarriedPartnerCode } from "@/lib/api/partners";
 import { ClientGuestOnly } from "@/lib/authn/clientSession";
 import { nextFromLocation } from "@/lib/authn/nextPath";
 
@@ -73,14 +74,24 @@ export default function ClientSignInPage() {
             />
           </ClientGuestOnly>
         </AuthCard>
-        <AuthFoot>
-          New to WHYB Voice?{" "}
-          <Link href="/signup" className={INLINE_LINK}>
-            Get started
-          </Link>
-        </AuthFoot>
+        <GetStarted />
       </AuthPageFrame>
     </Providers>
+  );
+}
+
+/** To an account of their own, with the partner's code somebody sent here from signup came with. */
+function GetStarted() {
+  // After mount: the server's render has no address to read.
+  const [href, setHref] = useState("/signup");
+  useEffect(() => setHref(withCarriedPartnerCode("/signup", nextFromLocation(CLIENT_CONSOLE_PATH))), []);
+  return (
+    <AuthFoot>
+      New to WHYB Voice?{" "}
+      <Link href={href} className={INLINE_LINK}>
+        Get started
+      </Link>
+    </AuthFoot>
   );
 }
 

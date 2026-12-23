@@ -138,12 +138,12 @@ export function SessionGate({
             title="This sign-in still needs its emailed code"
           >
             <p className="mt-1">
-              Password accepted. Enter the emailed code to finish.
+              Sign in again and enter the code we email you.
             </p>
           </NoticeBox>
           {secondFactor ?? (
             <Link href={signInPath} className={PRIMARY_BUTTON}>
-              Enter the code
+              Sign in again
             </Link>
           )}
         </div>

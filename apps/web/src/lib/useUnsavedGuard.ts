@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId } from "react";
+import { createContext, useContext, useEffect, useId, useRef } from "react";
 
 /**
  * ASK BEFORE THROWING SOMEBODY'S TYPING AWAY — the half of the question that belongs to
@@ -98,7 +98,19 @@ export const UnsavedRegistry = createContext<UnsavedRegistryValue | null>(null);
  * above the pages that report, and nothing is drawn from it: it is read when a link is pressed.
  */
 const openDrafts = new Set<string>();
+const draftProbes = new Set<() => boolean>();
+
+/** For a sheet that finds out by itself whether words were typed in it: asked only when needed. */
+export function useDraftProbe(ask: () => boolean): void {
+  const latest = useRef(ask);
+  latest.current = ask;
+  useEffect(() => {
+    const probe = () => latest.current();
+    draftProbes.add(probe);
+    return () => void draftProbes.delete(probe);
+  }, []);
+}
 
 export function hasOpenDrafts(): boolean {
-  return openDrafts.size > 0;
+  return openDrafts.size > 0 || [...draftProbes].some((typed) => typed());
 }

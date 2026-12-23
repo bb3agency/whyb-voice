@@ -182,21 +182,27 @@ export interface GoogleSignedIn {
   invitation_mismatch: boolean;
 }
 
+/** The invitation this tab left to accept with Google. Read once: it is a credential, and is not
+ *  left in the tab's storage once the person is back, whatever came of it. */
+export function takeGoogleInvitation(): string | null {
+  try {
+    const token = sessionStorage.getItem(GOOGLE_INVITE_KEY);
+    sessionStorage.removeItem(GOOGLE_INVITE_KEY);
+    return token;
+  } catch {
+    return null;
+  }
+}
+
 /** Finish the Google sign-in from the callback page; the response sets the session cookie. */
 export async function completeGoogleSignIn(input: {
   code: string;
   state: string;
+  invitationToken: string | null;
 }): Promise<GoogleSignedIn> {
-  let invitationToken: string | null = null;
-  try {
-    invitationToken = sessionStorage.getItem(GOOGLE_INVITE_KEY);
-    sessionStorage.removeItem(GOOGLE_INVITE_KEY);
-  } catch {
-    invitationToken = null;
-  }
   const done = await authnRequest<GoogleSignedIn>("/v1/auth/client/google/complete", {
     method: "POST",
-    body: { ...input, invitation_token: invitationToken },
+    body: { code: input.code, state: input.state, invitation_token: input.invitationToken },
   });
   clientAuthn.reset();
   rememberSession(clientAuthn.realm);

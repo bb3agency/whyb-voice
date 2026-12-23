@@ -28,7 +28,7 @@ import { X } from "lucide-react";
 import { DANGER_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { SheetHandle, useSheetDrag } from "@/components/arc/bottom-sheet";
 import { tabbablesWithin, useFocusTrap, type InitialFocus } from "@/lib/focusTrap";
-import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
+import { UnsavedRegistry, useDraftProbe, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
 
 const WIDTHS = {
   sm: "sm:w-[min(24rem,calc(100vw-2rem))]",
@@ -211,6 +211,7 @@ function DrawerPanel({
     dirty === true ||
     drafts.current.size > 0 ||
     (dirty === undefined && !guarded.current && typed.changed());
+  useDraftProbe(unsaved);
   const askedFrom = useRef<Element | null>(null);
   const keepOpen = () => {
     setAsking(false);

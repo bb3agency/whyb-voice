@@ -183,6 +183,18 @@ function SignupOrAccount() {
 
   if (session !== null) return <SignedInSignup />;
   if (made !== "no" || (status === "restoring" && had)) return <BusinessFormWait />;
+  // Signed in a moment ago as far as this tab knows, and the server cannot be asked: a form for a
+  // new account would send them round for one they have.
+  if (status === "unreachable" && had) {
+    return (
+      <AuthCard>
+        <AuthHeading title="We could not check if you are still signed in" lead="Check your connection." />
+        <ActionButton className={AUTH_BUTTON} onClick={retry}>
+          Try again
+        </ActionButton>
+      </AuthCard>
+    );
+  }
   return (
     <>
       <AuthCard>

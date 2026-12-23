@@ -33,7 +33,7 @@ import { useEffect, useState } from "react";
 
 import { ShieldAlert, X } from "lucide-react";
 
-import { takeSignedOut } from "@/lib/authn/signedOutNotice";
+import { takeSignedOut, takeTypingLost } from "@/lib/authn/signedOutNotice";
 import { rest } from "@/lib/mainFocus";
 
 export interface SignedOutToastProps {
@@ -53,11 +53,13 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
    * appears on the client pass.
    */
   const [visible, setVisible] = useState<boolean | null>(null);
+  const [typingLost, setTypingLost] = useState(false);
 
   useEffect(() => {
     // Consumed on mount, so the mark cannot survive to a later visit. `takeSignedOut`
     // clears as it reads; this component never has to remember to.
     setVisible(takeSignedOut(realm));
+    if (takeTypingLost()) setTypingLost(true);
   }, [realm]);
 
   if (visible !== true) return null;
@@ -76,7 +78,9 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
       <div className="min-w-0 flex-1 text-body">
         <p className="font-semibold text-ink">Your {realmLabel} session ended</p>
         <p className="mt-0.5 text-balance text-ink-muted">
-          Sign in again to pick up where you left off.
+          {typingLost
+            ? "What you typed was not saved. Sign in to go back."
+            : "Sign in again to pick up where you left off."}
         </p>
       </div>
       <button

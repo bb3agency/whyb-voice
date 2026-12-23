@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import GoogleCallbackPage from "@/app/(auth)/auth/google/callback/page";
@@ -10,7 +11,10 @@ import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { ToastProvider } from "@/components/arc/toast";
 import { Providers } from "@/app/providers";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
-import { hadSession, rememberSession } from "@/lib/authn/signedOutNotice";
+import { SignedOutToast } from "@/components/authn/signedOutToast";
+import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
+import { forgetSession, hadSession, rememberSession } from "@/lib/authn/signedOutNotice";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { problem, stillLoading, stubApi } from "./harness";
 
@@ -145,5 +149,152 @@ describe("signing out", () => {
     expect(hadSession("client")).toBe(true);
     await act(async () => screen.getByRole("button", { name: "Sign out" }).click());
     await waitFor(() => expect(hadSession("client")).toBe(false));
+  });
+});
+
+describe("a partner's code, which can never be added to an account later", () => {
+  const go = async (search: string, routes: Parameters<typeof stubApi>[0]) => {
+    const onward = vi.fn();
+    window.history.replaceState(null, "", `/auth/google/callback?${search}`);
+    vi.stubGlobal("location", { ...window.location, href: window.location.href, replace: onward });
+    await show(<GoogleCallbackPage />, routes);
+    return onward;
+  };
+
+  it("goes with a new Google account to the form that names the business", async () => {
+    const onward = await go("code=c&state=s", {
+      "POST /v1/auth/client/google/complete": {
+        next: "/c?partner=ABC12",
+        account_created: true,
+        joined_slug: null,
+        invitation_mismatch: false,
+      },
+    });
+    await waitFor(() => expect(onward).toHaveBeenCalledWith("/signup?partner=ABC12"));
+  });
+
+  it("is asked for again after Google was cancelled, which hands nothing back", async () => {
+    await go("error=access_denied&state=s", {});
+    expect((await screen.findByRole("link", { name: "Get started" })).getAttribute("href")).toBe("/signup");
+    expect(screen.getByText("Sent by a partner? Open their link again.")).toBeTruthy();
+  });
+
+  it("is on Get started at the sign-in page", async () => {
+    pathname = "/auth/sign-in";
+    window.history.replaceState(null, "", "/auth/sign-in?next=%2Fc%3Fpartner%3DABC12");
+    await show(<ClientSignInPage />, { "GET /v1/auth/client/session": SIGNED_OUT });
+    expect(screen.getByRole("link", { name: "Get started" }).getAttribute("href")).toBe("/signup?partner=ABC12");
+    window.history.replaceState(null, "", "/");
+  });
+});
+
+describe("an invitation accepted with Google that was cancelled there", () => {
+  it("has its way back, and is not left in the tab's storage", async () => {
+    window.sessionStorage.setItem("whyb.google-invite", "tok");
+    window.history.replaceState(null, "", "/auth/google/callback?error=access_denied");
+    await show(<GoogleCallbackPage />, {});
+    expect((await screen.findByRole("link", { name: "Back to your invitation" })).getAttribute("href")).toBe(
+      "/auth/accept-invitation?token=tok",
+    );
+    expect(window.sessionStorage.getItem("whyb.google-invite")).toBeNull();
+  });
+});
+
+describe("the door when a read fails", () => {
+  it("can be tried again: signing in again only leads back here", async () => {
+    let fail = true;
+    await show(<ClientConsoleJunction />, {
+      "/v1/me": () =>
+        fail
+          ? problem(500, { title: "Unavailable", detail: "Unavailable." })
+          : { user_id: "u1", permissions: [], impersonating: false, organization: { id: "o1", slug: "sri", name: "Sri" } },
+    });
+    const again = await screen.findByRole("button", { name: "Try again" });
+    fail = false;
+    await act(async () => again.click());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/c/sri"));
+  });
+
+  it("opens the dashboard when the reads that choose between two pages never answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await show(<ClientConsoleJunction />, {
+        "/v1/me": {
+          user_id: "u1",
+          permissions: ["org:manage"],
+          impersonating: false,
+          organization: { id: "o1", slug: "sri", name: "Sri" },
+        },
+        "/v1/first-run": stillLoading(),
+        "/v1/go-live": stillLoading(),
+      });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(9_000)));
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/c/sri"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("a sign-in form pressed or filled before the page's script is there", () => {
+  it("is never sent as an address with the password in it", () => {
+    const html = renderToStaticMarkup(<ClientSignInPage />);
+    expect(html).toMatch(/<form[^>]*method="post"/);
+    expect(html.match(/<form/g)).toHaveLength(1);
+  });
+
+  it("keeps what was typed by then", async () => {
+    pathname = "/auth/sign-in";
+    const place = document.createElement("div");
+    document.body.appendChild(place);
+    stubApi({ "GET /v1/auth/client/session": SIGNED_OUT });
+    place.innerHTML = renderToString(<ClientSignInPage />);
+    (place.querySelector("input[type=email]") as HTMLInputElement).value = "ravi@example.com";
+    await act(async () => void hydrateRoot(place, <ClientSignInPage />));
+    await waitFor(() => expect(screen.queryByText("Checking…")).toBeNull());
+    expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("ravi@example.com");
+    place.remove();
+  });
+});
+
+describe("a session that ends under an open form", () => {
+  function Form() {
+    useUnsavedGuard(true);
+    return <p>The form</p>;
+  }
+  const console_ = (
+    <Providers>
+      <ClientSessionProvider>
+        <ClientSessionGate>
+          <Form />
+        </ClientSessionGate>
+      </ClientSessionProvider>
+    </Providers>
+  );
+  const LIVE = { realm: "client", subject_id: "s1", email_verified: true, mfa_complete: false, idle_timeout_seconds: 1, stay_signed_in: false };
+
+  it("says at the sign-in page that the typing is gone, and keeps none of it", async () => {
+    pathname = "/c/sri/leads";
+    let over = false;
+    await show(console_, {
+      "GET /v1/auth/client/session": () => (over ? SIGNED_OUT : LIVE),
+      "POST /v1/auth/client/otp/request": SIGNED_OUT,
+    });
+    expect(await screen.findByText("The form")).toBeTruthy();
+    over = true;
+    await act(async () => void (await clientAuthn.requestEmailCode().catch(() => undefined)));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/auth/sign-in?next=%2Fc%2Fsri%2Fleads"));
+    expect(screen.queryByText("The form")).toBeNull();
+    render(<SignedOutToast realm="client" realmLabel="WHYB Voice" />);
+    expect(screen.getByText(/What you typed was not saved/)).toBeTruthy();
+  });
+
+  it("does not bring a console back with the Back button after signing out", async () => {
+    pathname = "/c/sri";
+    await show(console_, { "GET /v1/auth/client/session": LIVE });
+    expect(await screen.findByText("The form")).toBeTruthy();
+    forgetSession("client");
+    await act(async () => void window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })));
+    expect(screen.queryByText("The form")).toBeNull();
   });
 });
