@@ -184,7 +184,7 @@ export function OtherCallSettings({
           <h3 className="text-body font-semibold text-ink">When to call</h3>
           <p className="mt-0.5 text-meta text-ink-muted">Each day, in IST, from {windowWords()} at most.</p>
           <HolidaysLine holidays={progress.holidays_ahead ?? []} />
-          <div className="mt-2 grid max-w-xs grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] items-end gap-2">
+          <div className="mt-2 grid max-w-xs grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] items-end gap-2">
             <label className="min-w-0 text-meta font-emphasis text-ink">
               From
               <input

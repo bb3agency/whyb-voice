@@ -130,7 +130,7 @@ export function LeadSuggestions({
   return (
     <section aria-labelledby="lead-suggestions-heading" className={frame}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 id="lead-suggestions-heading" className="whitespace-nowrap text-body font-semibold text-ink">
+        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
           {count ? `Suggested changes (${count})` : "Suggested changes"}
         </h3>
         {canWrite && !reading && (

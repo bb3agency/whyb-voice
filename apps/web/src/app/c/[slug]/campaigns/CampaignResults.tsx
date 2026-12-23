@@ -64,15 +64,8 @@ type ResultsRead = { data: Results | undefined; isLoading: boolean; error: unkno
 export function ResultFigures({ results }: { results: ResultsRead }) {
   const reached = goalReachedWords(useStageLabels());
   if (results.isLoading) return <Skeleton rows={2} />;
-  if (!results.data) {
-    return (
-      <ProblemNotice
-        what="This campaign's results did not load."
-        error={results.error ?? new Error("This campaign's results did not load.")}
-        onRetry={() => results.refetch()}
-      />
-    );
-  }
+  // `CampaignResults`, right under these, says that the one read of both failed.
+  if (!results.data) return null;
   const r = results.data;
   return (
     <section
