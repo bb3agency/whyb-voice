@@ -288,7 +288,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           <CallsSection line={data} slug={slug} />
           <FoldSection id="line-improve" title="Improve" tone="results" hint="Where its calls lose people, and the fixes.">
             {/* The fold is a card itself, so a hairline stands over each of these instead of a frame. */}
-            <div className="grid grid-cols-1 gap-x-8 gap-y-5 page-lg:grid-cols-2 [&>*]:border-t [&>*]:border-line [&>*]:pt-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0 page-lg:[&>*:nth-child(2)]:border-t-0 page-lg:[&>*:nth-child(2)]:pt-0 [&>section>*]:rounded-none! [&>section>*]:border-0! [&>section>*]:p-0! [&>section>*]:shadow-none!">
+            <div className="grid grid-cols-1 gap-x-8 gap-y-5 page-lg:grid-cols-2 [&>*]:border-t [&>*]:border-line [&>*]:pt-4 touch:[&>*:last-child]:-mb-2.5 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0 page-lg:[&>*:nth-child(2)]:border-t-0 page-lg:[&>*:nth-child(2)]:pt-0 [&>section>*]:rounded-none! [&>section>*]:border-0! [&>section>*]:p-0! [&>section>*]:shadow-none!">
               <DiagnoseCards slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
               <GiveCallersTimeCard slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
             </div>

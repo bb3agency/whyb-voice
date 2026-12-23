@@ -155,7 +155,7 @@ function TestCallRow({
   const words = wordsFor(STATUS_WORDS, call.status);
 
   return (
-    <li className="py-3">
+    <li className="py-3 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="text-body text-ink">{formatIST(call.placed_at)}</span>
         <span className="text-meta text-ink-muted">

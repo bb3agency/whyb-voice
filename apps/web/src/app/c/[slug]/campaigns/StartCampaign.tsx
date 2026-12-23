@@ -59,7 +59,7 @@ const fixable = (problems: readonly Problem[]) => problems.filter((p) => !isOurs
 const told = (problems: readonly Problem[]) => problems.filter((p) => isOurs(p.rule) || p.rule === GATE);
 
 /** On a narrow desktop the line stands over the buttons: beside them it pushed the last one down alone. */
-const BESIDE_START = "sm:max-xl:basis-full sm:max-xl:text-right";
+const BESIDE_START = "sm:max-xl:basis-full sm:max-xl:justify-end sm:max-xl:text-right";
 
 /**
  * The one line beside Start: the checks left (the same count as the Checks tab and the

@@ -164,7 +164,7 @@ export function CampaignResults({
   return (
     <div className="space-y-8">
       {/* The two heading lines are one height, though only the first carries a button. */}
-      <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:[&>section>div:first-child]:min-h-8.5">
+      <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:[&>section>div:first-child]:min-h-8.5 md:[&>section>div:first-child]:items-center">
         <Section title="How calls went" headingLevel={3} action={action}>
           <OutcomeBreakdown outcomes={r.outcomes} />
           {r.opt_outs > 0 && (
