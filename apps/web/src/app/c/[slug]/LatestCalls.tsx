@@ -165,7 +165,7 @@ function CallRow({
           </Link>
         </span>
         {named && call.caller_e164 && (
-          <MonoValue className="hidden whitespace-nowrap text-meta tabular-nums text-ink-faint @xl:inline">
+          <MonoValue className="whitespace-nowrap text-meta tabular-nums text-ink-faint">
             {formatPhone(call.caller_e164)}
           </MonoValue>
         )}
