@@ -24,6 +24,7 @@ import { useMaynaHearing, type MaynaHearing } from "@/lib/api/opsHostedVoices";
 import { lookup } from "@/lib/lookup";
 
 import { ReadFailure } from "@/components/admin/readFailure";
+import { agentVoiceHref } from "./HostedVoiceList";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 const TITLE = "Mayna hearing";
@@ -106,7 +107,7 @@ function StayWithSarvam({ data }: { data: MaynaHearing }) {
       <ul className="mt-2 space-y-1">
         {data.agents_sarvam_hears.map((agent) => (
           <li key={agent.agent_id}>
-            <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+            <Link href={agentVoiceHref(agent.tenant_id, agent.agent_id)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
               {agent.agent_name}
             </Link>
             <p className="text-meta text-ink-muted">

@@ -47,6 +47,10 @@ export function TierChips({
   );
 }
 
+/** Where one agent's voice is chosen. */
+export const agentVoiceHref = (tenantId: string, agentId: string) =>
+  `/admin/tenants/${tenantId}/agents/${agentId}/prompt?section=voice`;
+
 /** How many rows a list shows before "Show more": enough to scan, few enough to stay quick. */
 export const PAGE_SIZE = 25;
 

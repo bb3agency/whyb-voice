@@ -24,6 +24,7 @@ import { useClearCompany, type ClearCompany, type ClearCompanyKey } from "@/lib/
 import { lookup } from "@/lib/lookup";
 
 import { ReadFailure } from "@/components/admin/readFailure";
+import { agentVoiceHref } from "./HostedVoiceList";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 // Each step lands on the panel, key or setting it names (`configHref`).
@@ -205,7 +206,7 @@ function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["
       <ul className="mt-2 space-y-1">
         {agents.map((agent) => (
           <li key={agent.agent_id}>
-            <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+            <Link href={agentVoiceHref(agent.tenant_id, agent.agent_id)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
               {agent.agent_name}
             </Link>
             <p className="text-meta text-ink-muted">

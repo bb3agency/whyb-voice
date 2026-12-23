@@ -1069,7 +1069,7 @@ describe("Gnani voices", () => {
     expect(gnani.getByText("2 agents need another voice")).toBeTruthy();
     expect(gnani.getByRole("link", { name: "Meera" }).closest("li")?.textContent).toContain("the account may not use Gnani");
     expect(gnani.getByRole("link", { name: "Ravi" }).closest("li")?.textContent).toContain("the voice does not speak Hindi");
-    expect(gnani.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents");
+    expect(gnani.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents/a1/prompt?section=voice");
   });
 
   it("has a card of its own for Koyal, which asks for the speech account and says what GST adds", async () => {

@@ -58,7 +58,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { ReadFailure } from "@/components/admin/readFailure";
-import { archiveBlocked, switchBlocked, tierText, usedBy } from "./HostedVoiceList";
+import { agentVoiceHref, archiveBlocked, switchBlocked, tierText, usedBy } from "./HostedVoiceList";
 import { accentOf, genderOf } from "./voiceFilters";
 
 const DISPLAY_MAX = 60;
@@ -626,7 +626,7 @@ function AgentsSection({ voice }: { voice: HostedVoice }) {
           {agents.data.agents.map((agent) => (
             <li key={agent.agent_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="min-w-0">
-                <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+                <Link href={agentVoiceHref(agent.tenant_id, agent.agent_id)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                   {agent.agent_name}
                 </Link>
                 <p className="text-meta text-ink-muted">{agent.tenant_name}</p>
