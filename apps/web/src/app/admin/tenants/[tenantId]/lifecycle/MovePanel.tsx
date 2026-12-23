@@ -104,7 +104,9 @@ export function MovePanel({
                 </option>
               ))}
             </select>
-            <span className={FIELD_HINT}>{copy.consequence}</span>
+            <span className={FIELD_HINT}>
+              {status === "active" ? "Outgoing calls may start: campaigns, lead calls and callbacks." : copy.consequence}
+            </span>
           </div>
         )}
 

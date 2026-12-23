@@ -59,9 +59,14 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           <>
             {review.data && awaitsDecision(review.data) ? <b>Their papers wait for your decision. </b> : null}
             {record.data?.is_verified ? (
-              <>
-                <Term id="kyc" audience="operator" /> is done, so they can get a number.
-              </>
+              // New papers can wait beside a check that already passed.
+              review.data && awaitsDecision(review.data) ? (
+                "They can already get a number."
+              ) : (
+                <>
+                  <Term id="kyc" audience="operator" /> is done, so they can get a number.
+                </>
+              )
             ) : (
               <>
                 <Term id="kyc" audience="operator" /> is needed before they get a number.

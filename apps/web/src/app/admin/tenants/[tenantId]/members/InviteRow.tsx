@@ -79,7 +79,9 @@ export function InviteRow({
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
             {lookup(ROLE_COPY, invite.role)?.label ?? invite.role} ·{" "}
-            <span className="whitespace-nowrap">issued {formatIST(invite.invited_at)}</span> ·{" "}
+            <span className="whitespace-nowrap">issued {formatIST(invite.invited_at)}</span>
+            <span className="max-sm:hidden"> · </span>
+            <br className="sm:hidden" />
             <span className="whitespace-nowrap">expires {formatIST(invite.expires_at)}</span>
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">

@@ -161,7 +161,8 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
               key={key}
               label={label}
               info={reason}
-              control={
+              // In the action's place, which stays beside the words on a phone; a control goes under them.
+              action={
                 <CapabilityChoice
                   label={label}
                   chosen={chosen}
