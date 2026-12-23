@@ -92,26 +92,15 @@ import { callColumns, liveOf } from "./callColumns";
 import { CallsPhoneList } from "./CallsPhoneList";
 import { sourcePath } from "./callSource";
 import { endedReads, liveIds, withLive } from "./liveRows";
+import { pageMemory } from "@/lib/pageMemory";
 import { wordsFor } from "@/lib/plainWords";
 
 /** Below `sm` the log is a swipeable list, not a table (different markup, so a query). */
 const PHONE = "(max-width: 639px)";
 
 const SWIPED_KEY = "whyb:calls-swiped";
-function readSwiped(): boolean {
-  try {
-    return window.localStorage.getItem(SWIPED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-function keepSwiped(): void {
-  try {
-    window.localStorage.setItem(SWIPED_KEY, "1");
-  } catch {
-    // A browser that keeps nothing shows the hint again next time.
-  }
-}
+const readSwiped = (): boolean => pageMemory.getItem(SWIPED_KEY) === "1";
+const keepSwiped = (): void => pageMemory.setItem(SWIPED_KEY, "1");
 
 /** The assistant's "When" words, as the span of days they mean. */
 function rangeDays(value: string, today: string): DateRange | null {

@@ -15,7 +15,7 @@
  */
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import clsx from "clsx";
 
@@ -36,8 +36,6 @@ const TONE_DOT: Record<AnnouncementTone, string | null> = {
 };
 
 export type AnnouncementBarProps = {
-  /** The strip itself, for a shell that keeps its height. */
-  stripRef?: Ref<HTMLDivElement>;
   /** The one line that must be read. */
   title: ReactNode;
   /** A second sentence, shown from `sm` up. */
@@ -85,7 +83,6 @@ export function platformAnnouncementProps(
 }
 
 export function AnnouncementBar({
-  stripRef,
   title,
   detail,
   tone = "info",
@@ -116,7 +113,6 @@ export function AnnouncementBar({
   }, [title, detail, expanded, action?.label]);
   return (
     <div
-      ref={stripRef}
       role={role}
       aria-label={role === "region" ? label : undefined}
       data-tone={tone}

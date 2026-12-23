@@ -11,6 +11,7 @@ import {
   MAINTENANCE_PROBLEM_CODE,
 } from "@/lib/api/maintenance";
 import { ApiProblem } from "@/lib/api/client";
+import { pageMemory } from "@/lib/pageMemory";
 
 import { problem, renderAdminPage, renderClientPage } from "./harness";
 
@@ -559,7 +560,7 @@ describe("what a client sees", () => {
       ends_at: new Date(Date.now() + 7_200_000).toISOString(),
       reason: null,
     };
-    window.localStorage.setItem("whyb.last.maintenance", JSON.stringify(kept));
+    pageMemory.setItem("whyb.last.maintenance", JSON.stringify(kept));
     let answer!: (response: Response) => void;
     const view = await renderClientPage(<MaintenanceBanner />, {
       "/v1/maintenance": () => new Promise<Response>((resolve) => (answer = resolve)),
@@ -568,11 +569,11 @@ describe("what a client sees", () => {
     expect(await view.findByText(/Planned maintenance/)).toBeTruthy();
     answer(new Response(JSON.stringify({ state: "none" }), { status: 200 }));
     await waitFor(() => expect(view.container.textContent).toBe(""));
-    expect(window.localStorage.getItem("whyb.last.maintenance")).toBeNull();
+    expect(pageMemory.getItem("whyb.last.maintenance")).toBeNull();
   });
 
   it("does not draw a kept notice of a window that is over", async () => {
-    window.localStorage.setItem(
+    pageMemory.setItem(
       "whyb.last.maintenance",
       JSON.stringify({ state: "scheduled", starts_at: "2020-01-01T00:00:00Z", ends_at: "2020-01-01T01:00:00Z" }),
     );
@@ -580,7 +581,7 @@ describe("what a client sees", () => {
       "/v1/maintenance": () => new Promise<Response>(() => undefined),
     });
     expect(view.container.textContent).toBe("");
-    window.localStorage.clear();
+    pageMemory.clear();
   });
 
   it("renders nothing at all on an ordinary day", async () => {

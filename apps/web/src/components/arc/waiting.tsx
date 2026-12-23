@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import clsx from "clsx";
 
+import { pageMemory } from "@/lib/pageMemory";
+
 const BAR = "block rounded bg-ink/[0.06] animate-pulse motion-reduce:animate-none dark:bg-white/10";
 const NAMES = ["w-40", "w-52", "w-36", "w-48", "w-44"];
 
@@ -88,9 +90,9 @@ export function WaitingFigures({ count = 4, label }: { count?: number; label?: s
 }
 
 /**
- * Holds, while what is in it loads, the height it had the last time it was read in this browser, so
+ * Holds, while what is in it loads, the height it had the last time it was read since the page was opened, so
  * a list of unknown length does not push the page down when it arrives. It loads as long as a
- * `Skeleton`, `WaitingTable` or `WaitingFigures` stands in it. The first visit has only their shape.
+ * `Skeleton`, `WaitingTable` or `WaitingFigures` stands in it. The first read has only their shape.
  *
  * `name` is one per place, not per record. Stops measuring once the reader has pressed something
  * inside: a fold they opened is not the height the next visit starts with.
@@ -102,15 +104,11 @@ export function KeepRoom({ name, className, children }: { name: string; classNam
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const key = () => `whyb.room.${name}.${window.innerWidth < 640 ? "phone" : window.innerWidth < 1024 ? "tablet" : "desk"}`;
     const look = () => {
-      try {
-        if (el.querySelector("[data-waiting]")) {
-          el.style.minHeight = `${Number(window.localStorage.getItem(key())) || 0}px`;
-        } else {
-          el.style.minHeight = "";
-          window.localStorage.setItem(key(), String(el.offsetHeight));
-        }
-      } catch {
-        // Storage refused: the shape's own height stands.
+      if (el.querySelector("[data-waiting]")) {
+        el.style.minHeight = `${Number(pageMemory.getItem(key())) || 0}px`;
+      } else {
+        el.style.minHeight = "";
+        pageMemory.setItem(key(), String(el.offsetHeight));
       }
     };
     look();

@@ -14,6 +14,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { PageHeader } from "@/components/console/pageHeader";
 import { ModalDialog } from "@/components/modalDialog";
+import { pageMemory } from "@/lib/pageMemory";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
@@ -554,7 +555,7 @@ describe("WaitingTable and WaitingFigures", () => {
 
 describe("KeepRoom", () => {
   it("waits at the height its place had the last time, and gives it up once the answer is in", () => {
-    window.localStorage.setItem("whyb.room.list.desk", "412");
+    pageMemory.setItem("whyb.room.list.desk", "412");
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(530);
     const { container, rerender } = render(<KeepRoom name="list"><WaitingTable /></KeepRoom>);
@@ -563,11 +564,11 @@ describe("KeepRoom", () => {
     rerender(<KeepRoom name="list" className="done"><p>Rows</p></KeepRoom>);
     return waitFor(() => {
       expect(box.style.minHeight).toBe("");
-      expect(window.localStorage.getItem("whyb.room.list.desk")).toBe("530");
+      expect(pageMemory.getItem("whyb.room.list.desk")).toBe("530");
     }).finally(() => {
       vi.unstubAllGlobals();
       vi.restoreAllMocks();
-      window.localStorage.clear();
+      pageMemory.clear();
     });
   });
 });

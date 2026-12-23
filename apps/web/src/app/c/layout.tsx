@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 
-import { StripRoom } from "./stripRoom";
-
 /**
  * THE CLIENT CONSOLE IS AN INSTALLABLE APP (D-1054). Its pages, and only its pages, name the
  * web app manifest, so "Add to Home Screen" from the console installs a standalone app that
@@ -9,8 +7,7 @@ import { StripRoom } from "./stripRoom";
  * gives Web Push only to a Home Screen web app (iOS 16.4+, webkit.org/blog/13878). The public
  * site names no manifest, so installing it from a marketing page is not offered.
  *
- * A server layout with no markup of its own but one script (`StripRoom`): the realm's shell is
- * `[slug]/layout.tsx`.
+ * A server layout with no markup of its own: the realm's shell is `[slug]/layout.tsx`.
  */
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
@@ -18,10 +15,5 @@ export const metadata: Metadata = {
 };
 
 export default function ClientConsoleLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <StripRoom />
-      {children}
-    </>
-  );
+  return children;
 }

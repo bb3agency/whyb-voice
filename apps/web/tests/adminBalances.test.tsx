@@ -6,6 +6,7 @@ import BalancesPage from "@/app/admin/balances/page";
 import { BalancesHomeCard, BalancesStrip } from "@/components/admin/balances";
 import { WARNINGS_PATH } from "@/lib/api/adminWarnings";
 import { BALANCES_PATH } from "@/lib/api/balances";
+import { pageMemory } from "@/lib/pageMemory";
 
 import { renderAdminRoute } from "./adminRoute";
 import { MESSAGES, UNKNOWN, balances, service, warnings } from "./balancesData";
@@ -327,7 +328,7 @@ describe("outside the page", () => {
   });
 
   it("stands at once on the next visit, before the figures are read, and keeps no figure", async () => {
-    window.localStorage.setItem("whyb.last.admin.balances", JSON.stringify("soon"));
+    pageMemory.setItem("whyb.last.admin.balances", JSON.stringify("soon"));
     await renderAdminRoute(<BalancesStrip />, {
       ...routes(null),
       [BALANCES_PATH]: () => new Promise<Response>(() => undefined),
@@ -336,6 +337,6 @@ describe("outside the page", () => {
     cleanup();
     await renderAdminRoute(<BalancesStrip />, routes(balances([service({})])));
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
-    expect(window.localStorage.getItem("whyb.last.admin.balances")).toBeNull();
+    expect(pageMemory.getItem("whyb.last.admin.balances")).toBeNull();
   });
 });

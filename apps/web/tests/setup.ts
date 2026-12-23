@@ -2,6 +2,8 @@ import { onlineManager } from "@tanstack/react-query";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, expect, vi } from "vitest";
 
+import { pageMemory } from "@/lib/pageMemory";
+
 import { takeUnanswered } from "./unansweredRoutes";
 
 /**
@@ -63,6 +65,8 @@ afterEach(() => {
  * passes for the wrong reason, the one failure mode a suite must not have.
  */
 afterEach(cleanup);
+// One test is one visit: the console remembers these only while its page is open.
+afterEach(pageMemory.clear);
 
 /**
  * The App Router's client hooks, stubbed at the FRAMEWORK boundary and nowhere else.

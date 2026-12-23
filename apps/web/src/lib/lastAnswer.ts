@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { pageMemory } from "@/lib/pageMemory";
+
 const PREFIX = "whyb.last.";
 
 /**
- * What a read answered on the last visit, until this visit's own answer comes.
+ * What a read answered last while this page was open, until the present answer comes.
  *
  * For a strip that stands above a whole console: one that arrives after the page pushes
  * everything down under the reader's finger. `now` is what the strip is drawn from, `null` when
@@ -11,20 +13,12 @@ const PREFIX = "whyb.last.";
  */
 export function useLastAnswer<T>(key: string, now: T | null | undefined): T | null {
   const [last] = useState<T | null>(() => {
-    try {
-      return JSON.parse(window.localStorage.getItem(PREFIX + key) ?? "null") as T | null;
-    } catch {
-      return null;
-    }
+    return JSON.parse(pageMemory.getItem(PREFIX + key) ?? "null") as T | null;
   });
   useEffect(() => {
     if (now === undefined) return;
-    try {
-      if (now === null) window.localStorage.removeItem(PREFIX + key);
-      else window.localStorage.setItem(PREFIX + key, JSON.stringify(now));
-    } catch {
-      // Storage full or refused: the strip only arrives a moment later.
-    }
+    if (now === null) pageMemory.removeItem(PREFIX + key);
+    else pageMemory.setItem(PREFIX + key, JSON.stringify(now));
   }, [key, now]);
   return now === undefined ? last : now;
 }
@@ -38,21 +32,11 @@ const never = () => () => undefined;
 export function useKeptAnswer<T>(key: string): T | null | undefined {
   const kept = useSyncExternalStore(
     never,
-    () => {
-      try {
-        return window.localStorage.getItem(PREFIX + key);
-      } catch {
-        return null;
-      }
-    },
+    () => pageMemory.getItem(PREFIX + key),
     () => undefined,
   );
   return useMemo(() => {
     if (kept === undefined) return undefined;
-    try {
-      return JSON.parse(kept ?? "null") as T | null;
-    } catch {
-      return null;
-    }
+    return JSON.parse(kept ?? "null") as T | null;
   }, [kept]);
 }

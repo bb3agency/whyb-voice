@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BalanceRow } from "@/app/c/[slug]/BalanceRow";
@@ -9,6 +8,7 @@ import { ShellNotices } from "@/app/c/[slug]/ShellNotices";
 import { ToastProvider } from "@/components/arc/toast";
 import { FrameGuard } from "@/components/frameGuard";
 import { PhoneViewButton } from "@/components/MobilePreview";
+import { pageMemory } from "@/lib/pageMemory";
 
 import { expectNoA11yViolations } from "./a11y";
 import { OWNER_ME, prepaidWallet } from "./fixtures/sharedReads";
@@ -63,8 +63,7 @@ describe("one part of the frame that fails", () => {
 });
 
 describe("the announcement strip", () => {
-  beforeEach(() => window.localStorage.clear());
-  afterEach(() => window.localStorage.clear());
+  beforeEach(() => pageMemory.clear());
   const FEED = {
     items: [
       {
@@ -113,7 +112,7 @@ describe("the announcement strip", () => {
   });
 
   it("goes when this visit's answer has nothing", async () => {
-    window.localStorage.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
+    pageMemory.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
     await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [] } });
     await waitFor(() => expect(screen.queryByText(/New hours for support/)).toBeNull());
   });
@@ -122,39 +121,10 @@ describe("the announcement strip", () => {
     const { unmount } = render(<KeptAnnouncement slug="acme" />);
     expect(document.body.textContent).toBe("");
     unmount();
-    window.localStorage.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
+    pageMemory.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
     render(<KeptAnnouncement slug="acme" />);
     // Nothing can be dismissed or opened yet.
     expect(screen.getByText("New hours for support").closest("[inert]")).toBeTruthy();
-  });
-});
-
-describe("the strip's room before the first paint", () => {
-  beforeEach(() => window.localStorage.clear());
-  afterEach(() => {
-    window.localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it("is kept with the window's width, and forgotten when no strip stands", async () => {
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(61);
-    const strip = (
-      <ToastProvider>
-        <ClientAnnouncements slug="acme" />
-      </ToastProvider>
-    );
-    const one = { id: "a", message: "New hours", tone: "info", link_url: null, link_label: null, starts_at: "2026-10-09T03:30:00Z", ends_at: null };
-    const first = await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [one] } });
-    const kept = () => JSON.parse(window.localStorage.getItem("whyb.strip-room.acme") ?? "null") as unknown;
-    await waitFor(() => expect(kept()).toEqual({ w: window.innerWidth, h: 61 }));
-    first.unmount();
-    await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [] } });
-    await waitFor(() => expect(kept()).toBeNull());
-  });
-
-  it("is held in what the server sends", () => {
-    const sent = renderToString(<KeptAnnouncement slug="acme" />);
-    expect(sent).toContain("--strip-room");
   });
 });
 
