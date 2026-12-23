@@ -278,6 +278,22 @@ async def list_prompt_versions(
     ]
 
 
+async def read_prompt_version(
+    session: AsyncSession, agent_id: UUID, *, version: int
+) -> dict[str, Any]:
+    """The words of one version, to read before going back to it or starting from it."""
+    await _agent_state(session, agent_id)
+    row = (
+        await session.execute(
+            text("SELECT body FROM prompt_versions WHERE agent_id = :aid AND version = :v"),
+            {"aid": agent_id, "v": version},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Prompt version")
+    return {"version": version, "body": str(row[0])}
+
+
 async def rollback_prompt(
     session: AsyncSession,
     *,

@@ -35,7 +35,7 @@ export const END_WHEN: Record<string, string> = {
 export const END_NAMES: Record<string, string> = {
   [END]: "End the call",
   [HAND_OVER]: "Hand to a person",
-  [CALL_BACK]: "Offer a call back",
+  [CALL_BACK]: "Offer a call-back",
 };
 
 /** The script field that holds a call's first words. */

@@ -438,7 +438,7 @@ def test_the_script_prints_every_step_in_order_with_its_line_and_where_it_goes()
     assert "Why you are calling: Check the app is installed." in printed
     assert "1. Check it is a good time: Ask if now is a good time." in printed
     assert "Example line: “Is now a good time?”" in printed
-    assert "When they are busy: Offer a call back." in printed
+    assert "When they are busy: Offer a call-back." in printed
     assert "Then: 2. Close." in printed
     assert "2. Close: Thank them and end." in printed
     assert "Then: Wraps up the call." in printed

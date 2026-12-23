@@ -31,7 +31,7 @@ import { Why } from "@/components/why";
  * **THREE OUTCOMES, THREE DIFFERENT SENTENCES, AND ONLY ONE OF THEM IS A PROBLEM.**
  *
  * - `settling` — we have not heard back yet. This is the state a client who closed the tab
- *   mid-payment is in, and the sentence has to say the thing they most need to know: their
+ *   mid-payment is in (a window closed with nothing paid is not listed at all, D-1187), and the sentence has to say the thing they most need to know: their
  *   credit lands on its own if the payment went through, WITHOUT this page. The browser is
  *   not what credits a wallet (`billing/payment_routes.py` — the signed webhook is), so
  *   "do not pay again" is a fact about our system rather than reassurance.

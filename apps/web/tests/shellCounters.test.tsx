@@ -237,7 +237,7 @@ const FEED = {
       source: "attention",
       kind: "lead_hot",
       title: "Ravi is interested",
-      detail: "Asked for a call back",
+      detail: "Asked for a call-back",
       href: "/leads/lead-1",
       link_label: null,
       occurred_at: "2026-10-24T05:00:00Z",

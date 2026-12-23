@@ -16,7 +16,10 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
+from apps.api.main import app
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.a2p_filing_test import _operator
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.engine import AgentSnapshot, EngineAgentRef
 
@@ -69,6 +72,42 @@ async def _pointed_version(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> int | N
             )
         ).first()
     return int(row[0]) if row else None
+
+
+async def test_an_operator_reads_the_words_of_any_version_and_only_that_agents() -> None:
+    """D-1187: the list named versions and showed none of their words, so going back to one was
+    a guess. Another client's agent and a version never written are both not found."""
+    tenant_id, agent_id = await _tenant()
+    other_tenant, _ = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        first = await prompts.write_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body="The first words of this script.",
+            notes=None,
+            created_by=None,
+        )
+        await prompts.write_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body="Other words written after them.",
+            notes=None,
+            created_by=None,
+        )
+    _, operator = await _operator()
+
+    def path(tenant: uuid.UUID, version: int) -> str:
+        return f"/v1/admin/tenants/{tenant}/agents/{agent_id}/prompt/versions/{version}"
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        read = await http.get(path(tenant_id, first), headers=operator)
+        unwritten = await http.get(path(tenant_id, 9_999), headers=operator)
+        elsewhere = await http.get(path(other_tenant, first), headers=operator)
+    assert read.status_code == 200, read.text
+    assert read.json() == {"version": first, "body": "The first words of this script."}
+    assert (unwritten.status_code, elsewhere.status_code) == (404, 404)
 
 
 async def test_writing_versions_increments_and_the_agent_points_at_the_newest() -> None:

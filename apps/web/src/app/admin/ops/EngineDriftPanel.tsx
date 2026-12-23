@@ -2,6 +2,7 @@
 
 import { NoticeBox, Skeleton, formatCount, formatIST } from "@/components/ui";
 
+import { DriftedAgents } from "./DriftedAgents";
 import type { EngineDriftState } from "./opsSurfaceState";
 
 /**
@@ -80,10 +81,10 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           >
             <p className="mt-1">
               Oldest since: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
-              Compare the agent with the voice platform.
             </p>
           </NoticeBox>
         )}
+        {read !== null && read.out_of_sync > 0 && <DriftedAgents />}
 
         {read !== null && swept && read.out_of_sync === 0 && (
           <NoticeBox

@@ -391,7 +391,7 @@ UNAVAILABLE_REASON: Final = NO_DEPLOYMENT_REASON
 #: and no internal em-dash so it completes both "Cannot be chosen — {…}" on the picker and
 #: "…is a model this platform supports, but {…}. Until it is, …" in the validator refusal.
 CLIENT_UNAVAILABLE_REASON: Final = (
-    "it isn't switched on for your account yet; ask your WHYB Voice team to enable it"
+    "it isn't switched on for your account yet; contact us to switch it on"
 )
 
 

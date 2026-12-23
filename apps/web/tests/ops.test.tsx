@@ -1682,9 +1682,8 @@ describe("what the voice platform is running", () => {
     // running something else" apart from "we could not read the answer" at the source, and
     // a console that added them would report a slow vendor as a fleet of agents speaking
     // unapproved scripts — a number an operator learns to ignore inside a week.
-    const { container } = renderAdminPage(
-      <OpsPage />,
-      routes(
+    const { container } = renderAdminPage(<OpsPage />, {
+      ...routes(
         platform({
           engine_drift: engineDrift({
             live_agents: 10,
@@ -1696,11 +1695,28 @@ describe("what the voice platform is running", () => {
         }),
         SUPERADMIN,
       ),
-    );
+      "/v1/ops/engine-drift/agents": [
+        {
+          tenant_id: "t1",
+          tenant_name: "Drift Clinic",
+          agent_id: "a1",
+          agent_name: "Anjali",
+          holder: "line",
+          holder_name: "Front desk",
+          truthful_answer_missing: true,
+          since: "2026-08-01T04:07:00Z",
+        },
+      ],
+    });
 
     await screen.findByText("2 of 10 engine agents are running something else");
     expect(container.textContent).toContain("Oldest since");
     expect(container.textContent).not.toContain("4 of 10");
+    // Which they are, and the page that says what differs (D-1187).
+    const differs = await screen.findByRole("link", { name: "See what differs on Anjali, Drift Clinic" });
+    expect(differs.getAttribute("href")).toBe("/admin/tenants/t1/agents/a1/prompt?section=told");
+    expect(screen.getByText(/Inbound line Front desk/)).toBeTruthy();
+    expect(screen.getByText("Calls out stopped")).toBeTruthy();
     // NO LEVER. Re-publishing over a drift overwrites whatever the vendor's console was
     // used to change, so the console must not offer that as one click from a summary.
     expect(screen.queryByRole("button", { name: /publish/i })).toBeNull();

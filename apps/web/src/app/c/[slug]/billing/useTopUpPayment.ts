@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { useConfirmTopUp, useTopUpIntent, type TopUpIntent } from "@/lib/api/billing";
+import { useConfirmTopUp, useTopUpIntent, useTopUpWindowClosed, type TopUpIntent } from "@/lib/api/billing";
 import type { ApiProblem, Session } from "@/lib/api/client";
 import { CREDIT_WAIT_MS, useCreditLanding, type AwaitedCredit } from "@/lib/api/wallet";
 import { usePaymentWindow } from "@/lib/usePaymentWindow";
@@ -44,7 +44,7 @@ function whileOpening(next: Stage): (current: Stage) => Stage {
  * - **paid**: the three fields go to `POST /v1/billing/topups/callback`, which verifies the
  *   signature SERVER-SIDE. No new balance is asserted: the webhook is the single writer.
  * - **dismissed**: not an error. The order stays live, so "Pay now" reopens it rather than
- *   minting a second one.
+ *   minting a second one. The server is told, and asks the provider whether anything was paid.
  * - **failed**: our sentence, never the vendor's string.
  * - **not verified**: money may have moved, so nothing here offers another payment. The wait
  *   goes on, because the webhook still credits a real payment without this page.
@@ -55,6 +55,9 @@ function whileOpening(next: Stage): (current: Stage) => Stage {
 export function useTopUpPayment(session: Session) {
   const intent = useTopUpIntent(session);
   const confirm = useConfirmTopUp(session);
+  const { mutate: windowClosed } = useTopUpWindowClosed(session);
+  /** The order the window last reported paid: it closes after that too, and that is no dismissal. */
+  const paidOrder = useRef<string | null>(null);
   // The panel itself says what a payment came to.
   useActionFeedback(confirm, { errorDisplay: "inline" });
   // Both outcomes are said in the drawer, so neither is toasted.
@@ -84,6 +87,7 @@ export function useTopUpPayment(session: Session) {
       notes: order.notes,
       onSuccess: (response) => {
         // Unconditional, and above the guards below on purpose: a payment exists.
+        paidOrder.current = order.provider_order_id;
         setStage({ at: "verifying" });
         const awaited = (paymentId: string): AwaitedCredit => ({
           receipt: order.receipt,
@@ -95,7 +99,10 @@ export function useTopUpPayment(session: Session) {
           onError: () => setStage({ at: "unverified", awaited: awaited(response.razorpay_payment_id) }),
         });
       },
-      onDismissed: () => setStage(whileOpen({ at: "idle" })),
+      onDismissed: () => {
+        setStage(whileOpen({ at: "idle" }));
+        if (paidOrder.current !== order.provider_order_id) windowClosed(order.receipt);
+      },
       onFailed: () => setStage(whileOpen({ at: "failed" })),
     })
       .then(() => setStage(whileOpening({ at: "open" })))

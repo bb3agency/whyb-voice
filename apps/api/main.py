@@ -300,6 +300,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
     from apps.api.ops.config_routes import router as ops_config_router
     from apps.api.ops.dashboard_data_use_routes import router as ops_data_use_router
+    from apps.api.ops.engine_drift_routes import router as ops_engine_drift_router
     from apps.api.ops.engine_health_routes import client_router as phone_service_router
     from apps.api.ops.engine_health_routes import router as ops_engine_health_router
     from apps.api.ops.engine_minute_routes import cost_router as ops_cost_attestations_router
@@ -732,6 +733,7 @@ def _mount_routers(application: FastAPI) -> None:
     # Whether the voice engine is answering: the operator panel, and the client read behind
     # the "calls are paused" banner and the paused test-call button.
     application.include_router(ops_engine_health_router)
+    application.include_router(ops_engine_drift_router)
     application.include_router(ops_engine_switch_router)
     application.include_router(ops_engine_setup_router)
     application.include_router(ops_balance_router)

@@ -118,6 +118,7 @@ BODIES: dict[str, dict[str, Any] | None] = {
     "GET /v1/admin/tenants/{tenant_id}/members": None,
     # The twelve named layers of an agent's prompt (D-882).
     "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/layers": None,
+    "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/versions/{version}": None,
     # Suggested changes to what a campaign or line notes (D-889, D-1029), and its list.
     "GET /v1/admin/tenants/{tenant_id}/campaigns/{campaign_id}/lead-suggestions": None,
     "POST /v1/admin/tenants/{tenant_id}/campaigns/{campaign_id}/lead-suggestions/check": None,
@@ -535,6 +536,8 @@ async def test_a_tenant_id_that_names_nothing_is_a_404_on_every_route(
                     if name == "flag"
                     else "0123456789abcdef"
                     if name == "suggestion_id"
+                    else "1"
+                    if name == "version"
                     else str(uuid.uuid4())
                 )
                 ids[name] = value

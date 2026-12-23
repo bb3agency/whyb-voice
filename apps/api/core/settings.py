@@ -716,8 +716,8 @@ def _unusable_hmac_key(
             "Nothing of yours has been changed or lost."
         ),
         remediation=(
-            "There is nothing for you to fix. Your WHYB Voice team has been alerted — "
-            "quote the reference on this message if you contact us."
+            "There is nothing for you to fix. We have been alerted. Quote the reference on "
+            "this message if you contact us."
         ),
     )
 

@@ -94,7 +94,7 @@ describe("the opening in the call flow", () => {
     expect(container.querySelector('path[data-link="@opening-a"]')).not.toBeNull();
     expect(container.querySelector('path[data-link="@opening-b"]')).toBeNull();
     expect(screen.getByText("Not now")).toBeTruthy();
-    expect(screen.getByText("Offer a call back")).toBeTruthy();
+    expect(screen.getByText("Offer a call-back")).toBeTruthy();
     fireEvent.click(node);
     expect(onSelect).toHaveBeenCalledWith(OPENING_KEY);
   });
@@ -128,7 +128,7 @@ describe("the opening in the call flow", () => {
     const opening = await screen.findByRole("region", { name: "First thing it says" });
     expect(opening.textContent).toContain(OPENING);
     expect(opening.textContent).toContain("Next: 1.1");
-    expect(opening.textContent).toContain("Not now: Offer a call back");
+    expect(opening.textContent).toContain("Not now: Offer a call-back");
   });
 });
 

@@ -2106,8 +2106,8 @@ _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ),
     ("client", NO_CREDENTIAL_REASON): (
         "The in-app assistant has not been switched on for your account yet. Your phone "
-        "agents are not affected and are running normally. Ask your WHYB Voice team to "
-        "enable it — there is nothing to change on your side."
+        "agents are not affected and are running normally. Contact us to switch it on; there "
+        "is nothing to change on your side."
     ),
     ("operator", NO_CREDENTIAL_REASON): (
         "No assist model can serve on this deployment. Gemini is the main one: install "
@@ -2119,8 +2119,8 @@ _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", TENANT_PROVIDER_UNSUPPORTED_REASON): (
         "The AI model you chose for your account runs your phone agents, but it cannot be "
         "used for the in-app assistant, and no other assistant is set up for your account "
-        "yet. Your agents are not affected. Ask your WHYB Voice team to enable the "
-        "assistant — there is nothing to change on your side."
+        "yet. Your agents are not affected. Contact us to switch the assistant on; "
+        "there is nothing to change on your side."
     ),
     ("operator", TENANT_PROVIDER_UNSUPPORTED_REASON): (
         # RUNG-NEUTRAL ON PURPOSE. It said "this account's CHOSEN model", which is false for
@@ -2150,8 +2150,8 @@ _PLATFORM_DEFAULT_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", TENANT_PROVIDER_UNSUPPORTED_REASON): (
         "The AI model on your account runs your phone agents, but it cannot be used for the "
         "in-app assistant, and no other assistant is set up for your account yet. Your "
-        "agents are not affected. Ask your WHYB Voice team to enable the assistant — there is "
-        "nothing to change on your side."
+        "agents are not affected. Contact us to switch the assistant on; there is nothing to "
+        "change on your side."
     ),
 }
 

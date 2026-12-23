@@ -166,6 +166,20 @@ export function useConfirmTopUp(session: Session) {
 }
 
 /**
+ * The payment window was closed. The server asks the provider whether anything was paid, and stops
+ * calling the payment unfinished when nothing was. Nothing waits on it and a failure costs only a
+ * stale word on the page, so it is not said to anybody.
+ */
+export function useTopUpWindowClosed(session: Session) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (receipt: string) =>
+      apiRequest<void>(session, "/v1/billing/topups/window-closed", { method: "POST", body: { receipt } }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: walletAttemptsKey(session.orgSlug) }),
+  });
+}
+
+/**
  * Keyed by account: the rates are the platform's, but `credit_expiry_months` is this
  * account's (D-900 — credit lapses only once its owner has accepted the Terms that say so),
  * so a slug-less key showed one account's lapse line on another after a switch or a view-as.

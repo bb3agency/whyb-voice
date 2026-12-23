@@ -114,7 +114,7 @@ function withAnUnavailableTier(): ClientLlmDefaults {
             ...option,
             is_available: false,
             unavailable_reason:
-              "it isn't switched on for your account yet; ask your WHYB Voice team to enable it",
+              "it isn't switched on for your account yet; contact us to switch it on",
           }
         : option,
     ),
@@ -289,7 +289,7 @@ describe("the account's default model tier", () => {
           type: "urn:whyb:validation/llm_tier_not_available",
           title: "That AI model tier is not switched on yet",
           detail: "Plus isn't switched on for your account yet.",
-          remediation: "Choose one of Standard for now, or ask your WHYB Voice team to enable Plus.",
+          remediation: "Choose one of Standard for now, or contact us to switch Plus on.",
           retryable: false,
         }),
       }),
@@ -325,7 +325,7 @@ describe("the account's default model tier", () => {
                   ...option,
                   is_available: false,
                   unavailable_reason:
-                    "it isn't switched on for your account yet; ask your WHYB Voice team to enable it",
+                    "it isn't switched on for your account yet; contact us to switch it on",
                 }
               : option,
           ),
@@ -352,7 +352,7 @@ describe("the account's default model tier", () => {
 
     await waitFor(() => expect(radio(/^Standard/).disabled).toBe(false));
     expect(radio(/^Plus/).disabled).toBe(true);
-    expect(container.textContent).toContain("ask your WHYB Voice team to enable it");
+    expect(container.textContent).toContain("contact us to switch it on");
     expect(container.textContent).not.toContain("deployment");
     expect(container.textContent).not.toContain("ops console");
     expect(container.textContent).toContain("+₹1.50 a minute");
@@ -613,7 +613,7 @@ describe("where one agent's model tier came from", () => {
 
     await waitFor(() => expect(radio(/^Standard/).disabled).toBe(false));
     expect(radio(/^Plus/).disabled).toBe(true);
-    expect(container.textContent).toContain("ask your WHYB Voice team to enable it");
+    expect(container.textContent).toContain("contact us to switch it on");
     expect(container.textContent).not.toContain("deployment");
   });
 
@@ -683,7 +683,7 @@ describe("each fact is said once", () => {
 
     const plus = await screen.findByRole("radio", { name: /^Plus/ });
     const row = plus.closest("label")?.textContent ?? "";
-    expect(row).toContain("It isn't switched on for your account yet; ask your WHYB Voice team to enable it.");
+    expect(row).toContain("It isn't switched on for your account yet; contact us to switch it on.");
     expect(row).not.toContain("₹");
     expect(row).not.toContain("No extra charge");
     expect(row).not.toContain("Unavailable");

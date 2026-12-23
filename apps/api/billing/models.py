@@ -1412,20 +1412,28 @@ class RefundIntent(PKMixin, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 
-#: The three states a self-serve top-up attempt can be in, and the CHECK the database
+#: The states a self-serve top-up attempt can be in, and the CHECK the database
 #: renders from them (`ck_topup_attempts_status_enum`, migration e9b24c73f105).
 #:
-#: There is deliberately no `pending` and no `cancelled`. "Pending" is `created` plus the
-#: passage of time, and a clock stored in a status column is a row that goes wrong
-#: whenever nothing has run recently — the screen decides how old is old. "Cancelled"
-#: would be the browser's word for closing a window, and the browser is not a source of
-#: truth about a payment (`billing/payment_routes.py`).
+#: There is deliberately no `pending`: that is `created` plus the passage of time, and a clock
+#: stored in a status column is a row that goes wrong whenever nothing has run recently — the
+#: screen decides how old is old.
+#:
+#: `closed` (D-1187, migration b8e4d2a6f713): the person closed the payment window and Razorpay,
+#: asked then, held no payment on the order. Never the browser's word alone, which is not a
+#: source of truth about a payment (`payment_routes.topup_window_closed`).
 #:
 #: `authorized` (D-699, migration e1a7c93b5d24): the bank approved the payment and
 #: Razorpay has not captured it yet. Auto-capture normally follows within moments, and a
 #: payment never captured within the capture window is refunded by Razorpay itself
 #: (`payments/payments/capture-settings.md`, read 9 Oct 2026). The client sees "verifying".
-TOPUP_ATTEMPT_STATUSES: tuple[str, ...] = ("created", "authorized", "captured", "failed")
+TOPUP_ATTEMPT_STATUSES: tuple[str, ...] = (
+    "created",
+    "authorized",
+    "captured",
+    "failed",
+    "closed",
+)
 
 
 class TopUpAttempt(PKMixin, TimestampMixin, Base):

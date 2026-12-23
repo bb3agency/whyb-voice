@@ -502,6 +502,9 @@ async def read_attempts(
     whose payment failed came back to a screen indistinguishable from one they had never
     touched. `outcome` is derived against the clock here rather than in the browser, so
     "how old is too old" has one definition (`PENDING_GRACE_HOURS`).
+
+    A window closed with nothing paid is left out: there is nothing to wait for and nothing to
+    put right, and "Don't pay again yet" over it was false.
     """
     at = now or datetime.now(UTC)
     rows = (
@@ -509,7 +512,8 @@ async def read_attempts(
             text(
                 "SELECT id, receipt, provider_order_id, provider_payment_id, amount_inr, "
                 "pack_id, status, created_at FROM topup_attempts "
-                "WHERE tenant_id = :tid ORDER BY created_at DESC, id DESC LIMIT :limit"
+                "WHERE tenant_id = :tid AND status <> 'closed' "
+                "ORDER BY created_at DESC, id DESC LIMIT :limit"
             ),
             {"tid": tenant_id, "limit": limit},
         )
@@ -568,8 +572,9 @@ async def record_attempt(
     idempotent on the receipt and replays a stored response, but a deployment can gain the
     API secret between two clicks in the same 15-minute window, and the second click is
     then the one that has an order id. Filling it in is right; overwriting a status is
-    not, so `status` is deliberately absent from the SET list — a captured payment stays
-    captured however many times the intent behind it is replayed.
+    not — a captured payment stays captured however many times the intent behind it is
+    replayed. The one exception is a window closed with nothing paid: asking again opens it
+    again, so its payment is awaited again.
 
     **THIS IS NOT MONEY AND MAY NOT REFUSE A PAYMENT.** It is called from the intent route
     after the order exists, and a failure to write it must never turn a live order into an
@@ -584,6 +589,8 @@ async def record_attempt(
             "ON CONFLICT (tenant_id, receipt) DO UPDATE SET "
             "provider_order_id = COALESCE(EXCLUDED.provider_order_id, "
             "topup_attempts.provider_order_id), "
+            "status = CASE WHEN topup_attempts.status = 'closed' THEN 'created' "
+            "ELSE topup_attempts.status END, "
             "updated_at = now()"
         ),
         {
@@ -634,6 +641,42 @@ async def settle_attempt(
             "order_id": order_id,
             "payment_id": payment_id,
             "status": status,
+        },
+    )
+
+
+async def open_order(session: AsyncSession, *, tenant_id: UUID, receipt: str) -> str | None:
+    """The provider order behind an attempt nothing has been heard of, or None."""
+    order_id = (
+        await session.execute(
+            text(
+                "SELECT provider_order_id FROM topup_attempts WHERE tenant_id = :tid "
+                "AND receipt = :receipt AND status IN ('created', 'closed')"
+            ),
+            {"tid": tenant_id, "receipt": receipt},
+        )
+    ).scalar()
+    return None if order_id is None else str(order_id)
+
+
+async def mark_window(
+    session: AsyncSession, *, tenant_id: UUID, order_id: str, paid_nothing: bool
+) -> None:
+    """The payment window of this order was closed: with nothing paid (`closed`), or with a
+    payment that may still land, which is waited for again (`created`).
+
+    Only between those two, so a webhook that spoke first is never overwritten; what it says
+    later still wins (`settle_attempt`)."""
+    await session.execute(
+        text(
+            "UPDATE topup_attempts SET status = :to, updated_at = now() "
+            "WHERE tenant_id = :tid AND provider_order_id = :order_id AND status = :was"
+        ),
+        {
+            "tid": tenant_id,
+            "order_id": order_id,
+            "to": "closed" if paid_nothing else "created",
+            "was": "created" if paid_nothing else "closed",
         },
     )
 

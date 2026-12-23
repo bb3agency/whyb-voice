@@ -1135,7 +1135,7 @@ async def _campaign_callers(
         lines.extend(
             _clean(
                 f"- {p['name'] or 'unnamed'} · {stage_name(p['status'], stages)}"
-                + (" · asked for a call back" if p["asked_back"] else "")
+                + (" · asked for a call-back" if p["asked_back"] else "")
                 + f" · {p['calls']} call(s) on this campaign"
                 + (" · first came in on the owner's own test call" if p["test_source"] else "")
             )
@@ -1143,7 +1143,7 @@ async def _campaign_callers(
             for p in people
         )
     else:
-        lines.append("Nobody on this campaign is a lead or asked for a call back yet.")
+        lines.append("Nobody on this campaign is a lead or asked for a call-back yet.")
     return lines
 
 

@@ -2,7 +2,7 @@
 
 import { EmptySketch } from "@/components/console/emptySketch";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -28,6 +28,8 @@ import {
 } from "@/lib/api/prompts";
 import type { PendingState } from "@/lib/api/publishing";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+
+import { VersionWords } from "./versionWords";
 
 /**
  * Whether a saved version waits for Apply, as the server decides it: only an agent that is
@@ -100,9 +102,10 @@ export function ScriptSection({
   });
   const valid = useFormValidation();
   const [confirming, setConfirming] = useState<PromptVersion | null>(null);
+  const editor = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
+    <div ref={editor} className="flex min-w-0 scroll-mt-4 flex-col gap-(--panel-gap,1.25rem)">
       <Section panel title="New version" headingLevel={3}>
         <form
           className="space-y-4"
@@ -137,16 +140,8 @@ export function ScriptSection({
             />
           </label>
           {valid.error("body") ?? (
-            // The history lists versions without their words, so the way to today's is said here.
             <p className={FIELD_HINT}>
-              This replaces the whole script. Copy today&apos;s words from{" "}
-              <Link
-                href={`/admin/tenants/${tenantId}/agents/${agentId}/prompt?section=told`}
-                className="font-emphasis text-brand-strong hover:underline"
-              >
-                What it is told
-              </Link>
-              .
+              This replaces the whole script. To keep today&apos;s words, start from a version below.
             </p>
           )}
           <label className="block">
@@ -232,7 +227,7 @@ export function ScriptSection({
               const canGoBack = !entry.active && !isLiveVersion(entry, pending);
               return (
               <li key={entry.id} className="flex items-start justify-between gap-x-3 py-2.5 last:pb-0">
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${canGoBack ? "min-h-8 touch:min-h-11" : ""}`}>
                     <span className="font-mono text-body font-semibold text-ink">v{entry.version}</span>
                     <VersionBadges entry={entry} pending={pending} />
@@ -241,6 +236,18 @@ export function ScriptSection({
                   {entry.notes && (
                     <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{entry.notes}</p>
                   )}
+                  <VersionWords
+                    tenantId={tenantId}
+                    agentId={agentId}
+                    version={entry.version}
+                    typed={body}
+                    canUse={write.allowed && !newVersion.isPending}
+                    onUse={(words) => {
+                      onBody(words);
+                      editor.current?.scrollIntoView?.({ block: "start" });
+                      editor.current?.querySelector("textarea")?.focus({ preventScroll: true });
+                    }}
+                  />
                 </div>
                 {canGoBack && (
                   <ActionButton

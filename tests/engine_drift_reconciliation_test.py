@@ -47,10 +47,13 @@ from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
+from apps.api.main import app
 from apps.workers import engine_reconciliation
 from apps.workers.engine_reconciliation import SWEEP_INTERVAL_S, sweep_engine_drift
 from arq import Retry
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.a2p_filing_test import _operator
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.engine import AgentConfig, AgentSnapshot, EngineAgentRef
 
@@ -662,6 +665,47 @@ async def test_the_ops_summary_counts_drift_undetermined_and_unswept_separately(
     ), "the parts do not sum to the total, so the panel contradicts itself"
     assert summary.oldest_drift_at is not None
     assert summary.oldest_checked_at is not None
+
+
+async def test_the_ops_screen_names_the_agents_behind_the_count() -> None:
+    """D-1187: 26 agents differed and the screen named none of them."""
+    engine = RecordingEngine()
+    older = await _published_agent(engine)
+    newer = await _published_agent(engine)
+    clean = await _published_agent(engine)
+    await _only(older[2], newer[2], clean[2])
+    await _stamp(older[2], "truthful_answer_missing")
+    await _stamp(newer[2], "not_applied")
+    await _stamp(clean[2], "applied")
+    async with tenant_session(older[0]) as session:
+        await session.execute(
+            text(
+                "UPDATE engine_agent_routes SET drift_detected_at = now() - interval '3 days' "
+                "WHERE engine_agent_ref = :r"
+            ),
+            {"r": older[2]},
+        )
+    admin_id, operator = await _operator()
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE admin_users SET role = 'superadmin' WHERE id = :id"), {"id": admin_id}
+        )
+    with _engine(engine):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+            answer = await http.get("/v1/ops/engine-drift/agents", headers=operator)
+            owner = await http.get(
+                "/v1/ops/engine-drift/agents",
+                headers={"Authorization": f"Bearer dev:client:{uuid.uuid4()}"},
+            )
+    assert answer.status_code == 200, answer.text
+    assert owner.status_code in (401, 403)
+    rows = answer.json()
+    assert [(r["tenant_id"], r["agent_id"], r["truthful_answer_missing"]) for r in rows] == [
+        (str(older[0]), str(older[1]), True),
+        (str(newer[0]), str(newer[1]), False),
+    ]
+    assert rows[0]["tenant_name"] == "Drift Clinic" and rows[0]["agent_name"]
+    assert rows[0]["since"] < rows[1]["since"]
 
 
 async def test_a_drift_that_persists_keeps_the_detection_time_it_was_first_given() -> None:

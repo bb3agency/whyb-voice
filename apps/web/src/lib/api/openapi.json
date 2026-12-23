@@ -29349,6 +29349,77 @@
         "title": "DrawdownOut",
         "type": "object"
       },
+      "DriftedAgentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "holder": {
+            "enum": [
+              "line",
+              "campaign",
+              "agent"
+            ],
+            "title": "Holder",
+            "type": "string"
+          },
+          "holder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Name"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "truthful_answer_missing": {
+            "title": "Truthful Answer Missing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "tenant_name",
+          "agent_id",
+          "agent_name",
+          "holder",
+          "holder_name",
+          "truthful_answer_missing",
+          "since"
+        ],
+        "title": "DriftedAgentOut",
+        "type": "object"
+      },
       "DropOffOut": {
         "additionalProperties": false,
         "properties": {
@@ -58395,6 +58466,25 @@
         "title": "PromptLayerOut",
         "type": "object"
       },
+      "PromptVersionBodyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "body"
+        ],
+        "title": "PromptVersionBodyOut",
+        "type": "object"
+      },
       "PromptVersionOut": {
         "additionalProperties": false,
         "properties": {
@@ -64022,6 +64112,17 @@
             ],
             "title": "Decided At"
           },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
           "decision": {
             "anyOf": [
               {
@@ -64062,6 +64163,7 @@
           "decision",
           "reason",
           "decided_at",
+          "decided_by",
           "calls_blocked",
           "talks_about_money"
         ],
@@ -79454,6 +79556,22 @@
           "lot"
         ],
         "title": "TopUpOut",
+        "type": "object"
+      },
+      "TopUpWindowClosedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Receipt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt"
+        ],
+        "title": "TopUpWindowClosedIn",
         "type": "object"
       },
       "TrainingIn": {
@@ -96068,6 +96186,67 @@
         "x-whyb-permission": "agents:write"
       }
     },
+    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/versions/{version}": {
+      "get": {
+        "operationId": "prompt_version_body_v1_admin_tenants__tenant_id__agents__agent_id__prompt_versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptVersionBodyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The words of one prompt version",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "agents:write"
+      }
+    },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/publish": {
       "post": {
         "description": "The tenant is named in the path because an admin principal has no tenant of its own, and a publish should record the account it acted on rather than the one a header happened to resolve. Sending `X-Impersonate-Org` alongside is accepted since D-587 and changes nothing about which agent is published \u2014 the path decides that \u2014 except that the audit row also names the view-as session.",
@@ -108863,6 +109042,38 @@
           "billing"
         ],
         "x-whyb-permission": "billing:read"
+      }
+    },
+    "/v1/billing/topups/window-closed": {
+      "post": {
+        "description": "The browser says only that the window closed. Whether anything was paid is asked of the payment provider, and while it cannot say, the payment stays awaited.",
+        "operationId": "topup_window_closed_v1_billing_topups_window_closed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpWindowClosedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The payment window was closed: stop waiting for a payment nobody made",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/billing/voice-tiers": {
@@ -131128,6 +131339,38 @@
           "ops"
         ],
         "x-whyb-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-drift/agents": {
+      "get": {
+        "operationId": "drifted_agents_v1_ops_engine_drift_agents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriftedAgentOut"
+                  },
+                  "title": "Response Drifted Agents V1 Ops Engine Drift Agents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The agents running something other than what we published, longest first",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
       }
     },
     "/v1/ops/engine-health": {

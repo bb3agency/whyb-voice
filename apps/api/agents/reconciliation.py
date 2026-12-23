@@ -436,17 +436,70 @@ async def read_engine_drift(session: AsyncSession, *, engines: Sequence[str]) ->
     )
 
 
+#: The most agents one read of the drifted ones names; the count beside it is never cut.
+DRIFTED_AGENTS_LIMIT: int = 50
+
+
+@dataclass(frozen=True, slots=True)
+class DriftedRoute:
+    """One engine agent proven to be running something else than we published."""
+
+    tenant_id: UUID
+    agent_id: UUID
+    inbound_line_id: UUID | None
+    campaign_id: UUID | None
+    #: The truthful answer is the part that is missing, which also stops the client's dialling.
+    truthful_answer_missing: bool
+    since: datetime | None
+
+
+async def read_drifted_routes(
+    session: AsyncSession, *, engines: Sequence[str]
+) -> list[DriftedRoute]:
+    """The rows behind `read_engine_drift`'s `out_of_sync`, the longest wrong first. Untenanted
+    for its reason, and ids only: the names are read in each client's own session."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT tenant_id, agent_id, inbound_line_id, campaign_id, drift_state, "
+                "drift_detected_at FROM engine_agent_routes "
+                "WHERE active AND engine = ANY(:engines) AND drift_state = ANY(:out_of_sync) "
+                "ORDER BY drift_detected_at NULLS LAST, engine_agent_ref LIMIT :limit"
+            ),
+            {
+                "engines": list(engines),
+                "out_of_sync": sorted(DRIFT_STATES_OUT_OF_SYNC),
+                "limit": DRIFTED_AGENTS_LIMIT,
+            },
+        )
+    ).all()
+    return [
+        DriftedRoute(
+            tenant_id=row[0],
+            agent_id=row[1],
+            inbound_line_id=row[2],
+            campaign_id=row[3],
+            truthful_answer_missing=row[4] == TRUTHFUL_ANSWER_MISSING,
+            since=row[5],
+        )
+        for row in rows
+    ]
+
+
 __all__ = [
+    "DRIFTED_AGENTS_LIMIT",
     "DRIFT_STATES",
     "DRIFT_STATES_OUT_OF_SYNC",
     "TRUTHFUL_ANSWER_MISSING",
     "TRUTHFUL_ANSWER_VERDICT_TTL_S",
     "DriftCandidate",
+    "DriftedRoute",
     "EngineDriftSummary",
     "HolderKind",
     "RouteHolder",
     "RouteHolderKind",
     "claim_drift_batch",
+    "read_drifted_routes",
     "read_engine_drift",
     "record_drift",
     "recorded_drift_state",

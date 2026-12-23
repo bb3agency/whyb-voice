@@ -228,6 +228,10 @@ async def scan_tenants(
                         )
                     )
                 continue
+            if status == "closed":
+                # Razorpay said nothing was paid when the window was closed: not an order a
+                # webhook owes us, and our own reading, so no proof that deliveries arrive.
+                continue
             if last_settlement is None or updated_at > last_settlement:
                 last_settlement = updated_at
     return SettlementScan(
