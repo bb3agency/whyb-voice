@@ -70,6 +70,24 @@ describe("a live row", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /new rows/ })).toBeNull());
   });
 
+  it("offers nothing for the rows Show more adds at the foot", () => {
+    let report: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { rerender } = render(table(rowsOf("a", "b", "c")));
+    act(() => report?.([{ isIntersecting: false }]));
+    rerender(table(rowsOf("a", "b", "c", "d", "e")));
+    expect(screen.queryByRole("button", { name: /new rows/ })).toBeNull();
+  });
+
   it("announces only what the screen says is worth announcing", () => {
     const { container, rerender } = render(
       table(rowsOf("a", "b"), {

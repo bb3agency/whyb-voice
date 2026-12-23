@@ -327,9 +327,7 @@
   :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="table"]:first-child {
     margin-top: -0.75rem;
   }
-  :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="table"]:last-child,
-  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child,
-  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:last-child > [data-slot="table"]:last-child {
+  :root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="table"] {
     margin-bottom: -0.75rem;
   }
 }
@@ -479,7 +477,7 @@
   content: "";
   position: absolute;
   inset: -0.75rem 0;
-  z-index: -1;
+  z-index: var(--z-below);
 }
 :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary h3 {
   font-size: var(--text-heading);
@@ -487,6 +485,15 @@
 }
 :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > div {
   padding: 0.75rem 0 0;
+}
+
+/* The step to do next is a band across its panel, its words in line with the steps above and below. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-checklist-row][data-next] {
+  margin-left: calc(-1 * var(--panel-x));
+  margin-right: calc(-1 * var(--panel-x));
+  border-radius: 0;
+  padding-left: var(--panel-x);
+  padding-right: var(--panel-x);
 }
 
 /* What opens under the pointer says so, on the whole of its row. */
