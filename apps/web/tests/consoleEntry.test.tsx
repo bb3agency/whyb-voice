@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,6 @@ import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { SignedOutToast } from "@/components/authn/signedOutToast";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
 import { forgetSession, hadSession, rememberSession } from "@/lib/authn/signedOutNotice";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { problem, stillLoading, stubApi } from "./harness";
 
@@ -259,8 +258,12 @@ describe("a sign-in form pressed or filled before the page's script is there", (
 
 describe("a session that ends under an open form", () => {
   function Form() {
-    useUnsavedGuard(true);
-    return <p>The form</p>;
+    return (
+      <label>
+        The form
+        <input />
+      </label>
+    );
   }
   const console_ = (
     <Providers>
@@ -280,13 +283,15 @@ describe("a session that ends under an open form", () => {
       "GET /v1/auth/client/session": () => (over ? SIGNED_OUT : LIVE),
       "POST /v1/auth/client/otp/request": SIGNED_OUT,
     });
-    expect(await screen.findByText("The form")).toBeTruthy();
+    const field = await screen.findByLabelText("The form");
+    fireEvent.focusIn(field);
+    fireEvent.change(field, { target: { value: "Lakshmi, 3BHK" } });
     over = true;
     await act(async () => void (await clientAuthn.requestEmailCode().catch(() => undefined)));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/auth/sign-in?next=%2Fc%2Fsri%2Fleads"));
     expect(screen.queryByText("The form")).toBeNull();
     render(<SignedOutToast realm="client" realmLabel="WHYB Voice" />);
-    expect(screen.getByText(/What you typed was not saved/)).toBeTruthy();
+    expect(screen.getByText(/^Anything typed and not saved is gone/)).toBeTruthy();
   });
 
   it("does not bring a console back with the Back button after signing out", async () => {

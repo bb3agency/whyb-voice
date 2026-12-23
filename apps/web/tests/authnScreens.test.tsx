@@ -904,6 +904,23 @@ describe("what a sign-in form refuses by itself", () => {
 });
 
 /** An operator setup link that was used, or is too old, cannot be used by pressing again. */
+describe("a sign-in that ended while it waited for its code", () => {
+  it("goes back to the password, with the address kept and a button that can be pressed", async () => {
+    await renderPage(<AdminSignInPage />, {
+      ...SIGNED_OUT,
+      "POST /v1/auth/admin/login": { status: "otp_required" },
+      "POST /v1/auth/admin/login/otp": SIGNED_OUT["GET /v1/auth/admin/session"],
+    });
+    fireEvent.change(await screen.findByLabelText("Email address"), { target: { value: "op@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough one" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
+    expect(await screen.findByText("This sign-in has ended")).toBeTruthy();
+    expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("op@example.com");
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-status")).toBe("idle");
+  });
+});
+
 describe("an answer that never arrived", () => {
   const ask = async (routes: Routes) => {
     await renderPage(<ClientForgotPasswordPage />, routes);

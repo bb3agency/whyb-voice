@@ -114,3 +114,37 @@ export function useDraftProbe(ask: () => boolean): void {
 export function hasOpenDrafts(): boolean {
   return openDrafts.size > 0 || [...draftProbes].some((typed) => typed());
 }
+
+export type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/** Kinds of input whose text is a person's own words, and so would be missed. */
+const WRITTEN = new Set(["text", "email", "tel", "url", "number", "password"]);
+
+export function isWritten(target: EventTarget | null): target is TextField {
+  if (target instanceof HTMLTextAreaElement) return !target.readOnly;
+  // A combobox's text is a search over a list, not an answer.
+  return (
+    target instanceof HTMLInputElement &&
+    WRITTEN.has(target.type) &&
+    !target.readOnly &&
+    target.getAttribute("role") !== "combobox"
+  );
+}
+
+/**
+ * Whether words were typed anywhere on the page since `watch` began, in a field that is still
+ * there. For the whole page going at once, where most forms have no guard of their own. It cannot
+ * tell a saved field from an unsaved one, so what is said from it must not claim either.
+ */
+export function watchTyping(): { typed: () => boolean; stop: () => void } {
+  const before = new Map<TextField, string>();
+  const reached = (event: FocusEvent) => {
+    for (const field of before.keys()) if (!field.isConnected) before.delete(field);
+    if (isWritten(event.target) && !before.has(event.target)) before.set(event.target, event.target.value);
+  };
+  document.addEventListener("focusin", reached);
+  return {
+    typed: () => [...before].some(([field, value]) => field.isConnected && field.value.trim() !== value.trim()),
+    stop: () => document.removeEventListener("focusin", reached),
+  };
+}

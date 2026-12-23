@@ -79,7 +79,7 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
         <p className="font-semibold text-ink">Your {realmLabel} session ended</p>
         <p className="mt-0.5 text-balance text-ink-muted">
           {typingLost
-            ? "What you typed was not saved. Sign in to go back."
+            ? "Anything typed and not saved is gone. Sign in to go back."
             : "Sign in again to pick up where you left off."}
         </p>
       </div>

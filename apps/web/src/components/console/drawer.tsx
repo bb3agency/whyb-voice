@@ -28,7 +28,13 @@ import { X } from "lucide-react";
 import { DANGER_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { SheetHandle, useSheetDrag } from "@/components/arc/bottom-sheet";
 import { tabbablesWithin, useFocusTrap, type InitialFocus } from "@/lib/focusTrap";
-import { UnsavedRegistry, useDraftProbe, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
+import {
+  isWritten,
+  UnsavedRegistry,
+  useDraftProbe,
+  type TextField,
+  type UnsavedRegistryValue,
+} from "@/lib/useUnsavedGuard";
 
 const WIDTHS = {
   sm: "sm:w-[min(24rem,calc(100vw-2rem))]",
@@ -347,22 +353,6 @@ function DrawerPanel({
         )}
       </div>
     </div>
-  );
-}
-
-type TextField = HTMLInputElement | HTMLTextAreaElement;
-
-/** Kinds of input whose text is a person's own words, and so would be missed. */
-const WRITTEN = new Set(["text", "email", "tel", "url", "number", "password"]);
-
-function isWritten(target: EventTarget): target is TextField {
-  if (target instanceof HTMLTextAreaElement) return !target.readOnly;
-  // A combobox's text is a search over a list, not an answer.
-  return (
-    target instanceof HTMLInputElement &&
-    WRITTEN.has(target.type) &&
-    !target.readOnly &&
-    target.getAttribute("role") !== "combobox"
   );
 }
 

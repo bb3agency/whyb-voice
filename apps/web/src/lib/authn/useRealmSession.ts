@@ -35,7 +35,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthnSession, RealmAuthn, RestoreAudience } from "./realm";
-import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
+import { hasOpenDrafts, watchTyping } from "@/lib/useUnsavedGuard";
 
 import { hadSession, noteTypingLost, rememberSession } from "./signedOutNotice";
 
@@ -165,8 +165,9 @@ export function useRealmSession(
   useEffect(() => {
     if (audience !== "session") return;
     let live = true;
+    const typing = watchTyping();
     const end = () => {
-      if (hasOpenDrafts()) noteTypingLost();
+      if (hasOpenDrafts() || typing.typed()) noteTypingLost();
       adopted.current = false;
       setSession(null);
       setStatus("signed-out");
@@ -194,6 +195,7 @@ export function useRealmSession(
     window.addEventListener("pageshow", kept);
     return () => {
       live = false;
+      typing.stop();
       unsubscribe();
       window.removeEventListener("pageshow", kept);
     };

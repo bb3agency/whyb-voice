@@ -162,6 +162,7 @@ export function SignInForm({
     setResent(false);
     setResendReadyAt(null);
     setEnded(true);
+    signIn.reset();
     setStep("credentials");
   };
 
