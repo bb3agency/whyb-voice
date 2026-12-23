@@ -153,11 +153,13 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           <Skeleton rows={3} />
         </Panel>
       ) : held.data.length === 0 ? (
+        <Panel>
         <EmptyState
           // No button here: the header already carries the one filled action.
           message="No numbers yet, so their phone cannot ring."
           illustration={<EmptySketch kind="numbers" />}
         />
+        </Panel>
       ) : (
         <Panel>
         <ul aria-label="Numbers" className="divide-y divide-line">

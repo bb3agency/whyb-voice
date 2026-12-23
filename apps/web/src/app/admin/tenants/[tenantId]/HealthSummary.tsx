@@ -381,7 +381,8 @@ function creditHint(tenant: TenantSummary, runwayDays: number | null): ReactNode
   const [first, ...rest] = tenant.minutes_left ?? [];
   const lines = [
     first
-      ? [first.label, ...rest.map((tier) => `${tier.label} ${formatCount(tier.minutes)} min`)].join(", ")
+      ? // The balance buys one or the other: "Clear, Studio 540 min" read as one voice's figure.
+        [`On ${first.label}`, ...rest.map((tier) => `or ${formatCount(tier.minutes)} min on ${tier.label}`)].join(", ")
       : null,
     tenant.credit_inr == null ? null : `${formatINRExact(tenant.credit_inr)} balance`,
     runwayDays == null ? null : `About ${formatCountOf(runwayDays, "day")} at the recent rate`,

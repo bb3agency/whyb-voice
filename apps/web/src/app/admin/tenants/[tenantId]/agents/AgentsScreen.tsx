@@ -68,6 +68,7 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
           <Skeleton rows={3} />
         </Panel>
       ) : agents.data.length === 0 ? (
+        <Panel>
         <EmptyState
           message="No agents yet. Nothing answers or dials for this client until one is built."
           illustration={
@@ -79,6 +80,7 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
             </Link>
           }
         />
+        </Panel>
       ) : (
         <Panel>
         <ul aria-label="Agents" className="@container -my-2 divide-y divide-line">
