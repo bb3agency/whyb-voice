@@ -1016,6 +1016,17 @@ describe("provisioning a lead source", () => {
     expect(document.activeElement).toBe(secret);
   });
 
+  it("cannot be sent again once the server has said this person may not", async () => {
+    await renderPage({
+      [SOURCES_PATH]: sourceList(),
+      [CREATE_PATH]: problem(403, { title: "Forbidden", detail: "Only an account owner can do this." }),
+    });
+    await openAdd();
+    fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
+    expect(await screen.findByText("Only an account owner can do this.")).toBeTruthy();
+    expect(screen.getAllByRole<HTMLButtonElement>("button").find((button) => button.type === "submit")?.disabled).toBe(true);
+  });
+
   it("sends only the field mappings the client filled in", async () => {
     const { calls } = await renderPage({
       [SOURCES_PATH]: sourceList(),

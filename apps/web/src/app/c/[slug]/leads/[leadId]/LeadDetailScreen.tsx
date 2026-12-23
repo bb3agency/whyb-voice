@@ -32,6 +32,7 @@ import { useStageLabels } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { stageResult } from "@/lib/resultTone";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
 
 import { RecordLoading } from "../../ClientPageTop";
@@ -241,7 +242,8 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const person = lead.data;
   /** Neither the lead nor its history arrived: one notice and one Try again for both. */
   const nothingRead = !person && lead.error != null && timeline.error != null && !timeline.data;
-  const savingStage = editLead.isPending ? editLead.variables.edit.status : undefined;
+  /** The stage on its way to the server is shown at once, as in the table. */
+  const stage = (editLead.isPending ? editLead.variables.edit.status : undefined) ?? person?.status ?? "new";
   const next = person ? leadNextStep(person) : null;
   const history = (
     <LeadTimeline
@@ -268,16 +270,17 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           person ? (
             // The stage is CHANGED here (ux-audit LD1): this page is where the decision is made,
             // with the same chip, options and mutation as the table.
-            // One width whatever it says, so a save never moves it to another line and the page with it.
-            <div className="flex flex-wrap items-center gap-2 max-sm:min-w-[80vw] sm:min-w-96">
+            // One width at every moment of a save (the words', and the tick that only a won lead's
+            // chip has), so no part of it moves to another line and the page with it.
+            <div className={`flex flex-wrap items-center gap-2 max-sm:min-w-[80vw] ${stageResult(stage).mark === "done" ? "" : "sm:pr-4.5"}`}>
               <StageChipSelect
-                value={savingStage ?? person.status}
+                value={stage}
                 labels={stageLabels}
                 label={`Stage for ${person.name ?? person.phone_e164}`}
                 disabled={!mayAssign.allowed || editLead.isPending}
                 onChange={(next) => editing.run({ leadId, edit: { status: next } })}
               />
-              <span role="status" className="text-meta text-ink-muted">
+              <span role="status" className="min-w-28 text-meta text-ink-muted">
                 {editingField === "status" && editing.status === "pending"
                   ? "Saving…"
                   : editingField === "status" && editing.status === "success"
