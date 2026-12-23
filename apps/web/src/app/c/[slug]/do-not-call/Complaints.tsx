@@ -16,6 +16,7 @@ import { type Session } from "@/lib/api/client";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 const STATUS: Record<string, { label: string; tone: NoticeTone }> = {
   open: { label: "Proof needed", tone: "warn" },
@@ -69,7 +70,7 @@ export function Complaints({ session }: { session: Session }) {
     >
       <ul aria-label="Complaints" className="divide-y divide-line">
         {complaints.data.map((c) => {
-          const status = lookup(STATUS, c.status) ?? { label: c.status, tone: "neutral" as const };
+          const status = lookup(STATUS, c.status) ?? { label: plainWords(c.status), tone: "neutral" as const };
           const due = formatISTDate(c.proof_due_at);
           return (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">

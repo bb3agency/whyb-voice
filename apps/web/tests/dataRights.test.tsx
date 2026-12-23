@@ -308,6 +308,18 @@ describe("data rights — filing an erasure", () => {
     expect(screen.queryByText(/All of it will be erased/)).toBeNull();
   });
 
+  it("asks for ERASE again once the number is changed", async () => {
+    await render({});
+    await task("Erase someone's data");
+    type(/Number to erase permanently/, PHONE);
+    type(/Type ERASE to confirm/, "ERASE");
+    const submit = screen.getByRole("button", { name: /Erase this person's data/ }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    type(/Number to erase permanently/, "+919000000042");
+    expect((screen.getByLabelText(/Type ERASE to confirm/) as HTMLInputElement).value).toBe("");
+    expect(submit.disabled).toBe(true);
+  });
+
   it("says so in words when the target check finds nothing — the strongest sign of a typo", async () => {
     await render({
       [EXPORT_PATH]: {

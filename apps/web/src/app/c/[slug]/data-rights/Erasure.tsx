@@ -136,6 +136,8 @@ export function Erasure({
             readOnly={file.isPending}
             onChange={(e) => {
               setPhone(e.target.value);
+              // The word was typed for the number before this one.
+              setConfirmation("");
               // A count fetched for the previous number, standing beside a changed
               // one, is the wrong person's record vouching for this one.
               preview.reset();

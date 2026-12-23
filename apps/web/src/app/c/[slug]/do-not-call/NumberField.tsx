@@ -110,7 +110,7 @@ export function NumberField({
   return (
     // The live-check line is the compliance notice (it binds a running campaign too), so it is
     // always in view, in its own words.
-    <Section panel title={COPY.fieldHeading} info={COPY.fieldTip} description={KEPT.liveCheck}>
+    <Section panel title={COPY.fieldHeading} info={COPY.fieldTip} description={KEPT.liveCheck} descriptionOnPhone>
       <div className="space-y-3">
         <div className="max-w-xl">
           <label htmlFor={fieldId} className={FIELD_LABEL}>
