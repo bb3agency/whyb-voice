@@ -78,7 +78,7 @@ export function LoopHome({
     setMovedTo(null);
   }, [movedTo, moving, places.data]);
   if (places.error !== null && !places.data) {
-    return <ProblemNotice error={places.error} onRetry={() => void places.refetch()} />;
+    return <ProblemNotice error={places.error} what="We could not load where calls go" onRetry={() => void places.refetch()} />;
   }
   if (!places.data) return <Skeleton rows={4} label="Reading where calls go" />;
   const held = places.data;

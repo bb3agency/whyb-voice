@@ -45,7 +45,7 @@ export function TryOneAgent({
         </p>
       </div>
       {here.error !== null && (
-        <ProblemNotice error={here.error} onRetry={() => void here.refetch()} />
+        <ProblemNotice error={here.error} what="We could not load the agents on it" onRetry={() => void here.refetch()} />
       )}
       {here.data && here.data.agents.length > 0 && (
         <Trying agents={here.data.agents} engine={engine} inUse={inUse} disabled={moving} />
@@ -119,7 +119,7 @@ function Trying({
       <p className="max-w-prose text-meta text-ink-muted">
         Saving or publishing one of these agents keeps it here. Only Move back returns it.
       </p>
-      {back.error !== null && <ProblemNotice error={back.error} />}
+      {back.error !== null && <ProblemNotice error={back.error} what="It was not moved back" />}
     </div>
   );
 }
@@ -135,7 +135,7 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
   });
   const [chosen, setChosen] = useState<string | null>(null);
   if (preview.error !== null) {
-    return <ProblemNotice error={preview.error} onRetry={() => void preview.refetch()} />;
+    return <ProblemNotice error={preview.error} what="We could not load the agents" onRetry={() => void preview.refetch()} />;
   }
   if (!preview.data) return <Skeleton rows={1} label="Reading the agents" />;
   if (preview.data.agents.length === 0) {
@@ -173,7 +173,7 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
         </ActionButton>
       </div>
       {agent && <WhatChanges agent={agent} />}
-      {move.error !== null && <ProblemNotice error={move.error} />}
+      {move.error !== null && <ProblemNotice error={move.error} what="It was not moved" />}
     </div>
   );
 }

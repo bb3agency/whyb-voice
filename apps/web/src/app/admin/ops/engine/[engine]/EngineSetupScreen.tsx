@@ -49,7 +49,7 @@ export function EngineSetupScreen({ name }: { name: string }) {
         <>
           {!current && (
             <Panel>
-              <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+              <ProblemNotice error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
             </Panel>
           )}
           <Setup engine={engine} state={state} current={current} />
@@ -59,7 +59,7 @@ export function EngineSetupScreen({ name }: { name: string }) {
           <PageTop back={BACK} />
           <Panel>
           {query.error !== null ? (
-            <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+            <ProblemNotice error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
           ) : query.isLoading ? (
             <Skeleton rows={5} label="Loading the set-up steps" />
           ) : (
@@ -96,7 +96,7 @@ function Setup({
   const moving = state.run?.status === "running" || state.run?.status === "paused";
   const inUse = state.engines.find((other) => other.selected);
   // The button that opened the switch goes with it; the page's own top then says "In use".
-  const { ref: top, arrive } = useArrivalFocus<HTMLDivElement>();
+  const { ref: top, arrive } = useArrivalFocus<HTMLParagraphElement>();
   const beside = (
     <>
       <Panel>
@@ -112,58 +112,56 @@ function Setup({
   );
   return (
     <>
-      <div
-        ref={top}
-        tabIndex={-1}
-        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
-      >
-        <PageTop
-          back={BACK}
-          title={engine.label}
-          status={
-            <>
-              {engine.selected && <StatusPill tone="ok">In use</StatusPill>}
-              {engine.ready && !engine.selected ? (
-                <StatusPill tone="ok">Ready</StatusPill>
-              ) : (
-                next && (
-                  <StatusPill tone={engine.selected ? "warn" : "neutral"}>
-                    {`${done} of ${engine.checks.length} done`}
-                  </StatusPill>
-                )
-              )}
-            </>
-          }
-          summary={
-            <>
-              {next && (
-                <>
-                  Next: <b>{next.label}</b>.{" "}
-                </>
-              )}
-              {engine.selected
-                ? "What this engine runs on. A change here reaches the next call."
-                : engine.agents > 0
-                  ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
-                  : "Nothing here changes a call until you switch to it."}
-            </>
-          }
-          actions={
-            !engine.selected && current && engine.ready ? (
-              <button type="button" className={PRIMARY_BUTTON} onClick={() => setSwitching(true)}>
-                Switch to {engineInSentence(engine.label)}
-              </button>
+      {/* Where the keyboard stands after the switch. Out of the flow: the page's top is drawn in the frame's own header. */}
+      <p ref={top} tabIndex={-1} className="sr-only">
+        {engine.selected ? `${engine.label}, in use` : engine.label}
+      </p>
+      <PageTop
+        back={BACK}
+        title={engine.label}
+        status={
+          <>
+            {engine.selected && <StatusPill tone="ok">In use</StatusPill>}
+            {engine.ready && !engine.selected ? (
+              <StatusPill tone="ok">Ready</StatusPill>
             ) : (
               next && (
-                <button type="button" className={PRIMARY_BUTTON} onClick={() => goTo(next.code)}>
-                  Go to the next step
-                </button>
+                <StatusPill tone={engine.selected ? "warn" : "neutral"}>
+                  {`${done} of ${engine.checks.length} done`}
+                </StatusPill>
               )
+            )}
+          </>
+        }
+        summary={
+          <>
+            {next && (
+              <>
+                Next: <b>{next.label}</b>.{" "}
+              </>
+            )}
+            {engine.selected
+              ? "What this engine runs on. A change here reaches the next call."
+              : engine.agents > 0
+                ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
+                : "Nothing here changes a call until you switch to it."}
+          </>
+        }
+        actions={
+          !engine.selected && current && engine.ready ? (
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => setSwitching(true)}>
+              Switch to {engineInSentence(engine.label)}
+            </button>
+          ) : (
+            next && (
+              <button type="button" className={PRIMARY_BUTTON} onClick={() => goTo(next.code)}>
+                Go to the next step
+              </button>
             )
-          }
-        />
+          )
+        }
+      />
 
-      </div>
 
       {engine.checks.length === 0 ? (
         // No steps to list: the cards beside them are the page.

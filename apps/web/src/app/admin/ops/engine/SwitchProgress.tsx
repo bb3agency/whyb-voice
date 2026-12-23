@@ -106,7 +106,7 @@ export function SwitchProgress({
           </ActionButton>
         )}
       </div>
-      {pause.error !== null && <ProblemNotice error={pause.error} />}
+      {pause.error !== null && <ProblemNotice error={pause.error} what={paused ? "The switch was not resumed" : "The switch was not paused"} />}
 
       {failures.length > 0 && <NotMoved failures={failures} />}
     </section>
@@ -137,7 +137,7 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
           </ActionButton>
         )}
       </div>
-      {retry.error !== null && <ProblemNotice error={retry.error} />}
+      {retry.error !== null && <ProblemNotice error={retry.error} what="It was not tried again" />}
       <ul className="divide-y divide-line">
         {failures.map((failure) => (
           <li

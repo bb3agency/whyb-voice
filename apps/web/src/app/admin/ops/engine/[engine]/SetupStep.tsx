@@ -142,7 +142,7 @@ function StepFields({
   const config = useOpsConfig();
   // Once read, a later failed read keeps the rows: one of them may be open and half typed.
   if (config.error !== null && !config.data) {
-    return <ProblemNotice error={config.error} onRetry={() => void config.refetch()} />;
+    return <ProblemNotice error={config.error} what="We could not load the settings" onRetry={() => void config.refetch()} />;
   }
   if (!config.data) return <Skeleton rows={Math.min(3, keys.length)} label="Reading the settings" />;
   const held = config.data.fields;
@@ -176,7 +176,7 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
     return <p className="max-w-prose text-body text-ink-muted">{access.reason}</p>;
   }
   if (held.error !== null && !held.data) {
-    return <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />;
+    return <ProblemNotice error={held.error} what="We could not load which keys are saved" onRetry={() => void held.refetch()} />;
   }
   if (!held.data) return <Skeleton rows={Math.min(3, keys.length)} label="Reading which keys are saved" />;
   const saved = held.data.secrets;
@@ -279,7 +279,7 @@ const BALANCE_PILL: Record<Balance["standing"], Pill> = {
 function CarrierBalance({ engine }: { engine: EngineName }) {
   const read = useCarrierBalance(engine);
   if (read.error !== null && !read.data) {
-    return <ProblemNotice error={read.error} onRetry={() => void read.refetch()} />;
+    return <ProblemNotice error={read.error} what="We could not load the balance" onRetry={() => void read.refetch()} />;
   }
   if (!read.data) return <Skeleton rows={1} label="Reading the balance" />;
   const held = read.data;

@@ -11,6 +11,7 @@
  * the audit log); WhatsApp Manager > Partner overview shows Meta's own.
  */
 
+import Link from "next/link";
 import { Fragment } from "react";
 
 import { sentenceCase } from "@/components/admin/kit";
@@ -143,7 +144,7 @@ export function WhatsAppAdminScreen() {
       : [],
   });
 
-  const rows: AccountRow[] = data?.clients.flatMap((client) => client.accounts.map((account) => ({ client: client.name, account }))) ?? [];
+  const rows: AccountRow[] = data?.clients.flatMap((client) => client.accounts.map((account) => ({ client, account }))) ?? [];
   // This deployment's own API host, as on Payments: a written-in production address is wrong anywhere else.
   const callback = data ? `${API_BASE}${data.callback_path}` : "";
 
@@ -281,7 +282,7 @@ function WeeklyLimit({ used, limit }: { used: number; limit: number }) {
   );
 }
 
-type AccountRow = { client: string; account: AdminWhatsApp["clients"][number]["accounts"][number] };
+type AccountRow = { client: AdminWhatsApp["clients"][number]; account: AdminWhatsApp["clients"][number]["accounts"][number] };
 
 const STATUS: Record<string, { text: string; tone: NoticeTone }> = {
   connected: { text: "Connected", tone: "ok" },
@@ -316,8 +317,17 @@ const COLUMNS: DataColumn<AccountRow>[] = [
       <div className="min-w-0">
         {/* One fact per line: joined with a separator, the narrow column wrapped right
             after it. */}
-        <p className="font-semibold text-ink [overflow-wrap:anywhere]">{client}</p>
-        <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{a.verified_name ?? "Name not approved yet"}</p>
+        <Link
+          href={`/admin/tenants/${client.tenant_id}`}
+          className="rounded-sm font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {client.name}
+        </Link>
+        {a.verified_name === client.name ? null : (
+          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+            {a.verified_name ? `Shown as ${a.verified_name}` : "Name not approved yet"}
+          </p>
+        )}
         <p className="text-meta text-ink-muted tabular-nums">{a.display_phone_number ?? "No number yet"}</p>
         {/* The three columns that have no room in a narrow table; a phone's card lists them itself. */}
         <p className="mt-0.5 hidden text-meta text-ink-muted sm:max-xl:block">

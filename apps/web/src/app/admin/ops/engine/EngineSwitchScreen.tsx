@@ -46,7 +46,7 @@ export function EngineSwitchScreen() {
       <PageTop summary="One engine places and answers every call. Calls in progress finish where they are." />
       {query.error !== null && (
         <Panel>
-          <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+          <ProblemNotice error={query.error} what="We could not load the engines" onRetry={() => void query.refetch()} />
         </Panel>
       )}
       {query.isLoading ? (
@@ -221,7 +221,7 @@ function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
   if (left.error !== null) {
     return (
       <Panel>
-        <ProblemNotice error={left.error} onRetry={() => void left.refetch()} />
+        <ProblemNotice error={left.error} what="We could not load the clients not on a new number" onRetry={() => void left.refetch()} />
       </Panel>
     );
   }
