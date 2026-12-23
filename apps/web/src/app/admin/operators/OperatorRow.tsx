@@ -6,6 +6,7 @@ import { Lock } from "lucide-react";
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
 import { TEXT_ACTION } from "@/components/console/section";
 import { formatIST } from "@/components/ui";
+import { WrapAddress } from "@/components/wrapAddress";
 import {
   ROLE_COPY,
   operatorLabel,
@@ -54,7 +55,7 @@ function Address({ email }: { email: string }) {
       className="flex max-w-full rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:py-3"
     >
       {whole || at < 1 ? (
-        <span className="[overflow-wrap:anywhere]">{email}</span>
+        <WrapAddress>{email}</WrapAddress>
       ) : (
         <>
           <span className="min-w-12 truncate">{email.slice(0, at)}</span>
