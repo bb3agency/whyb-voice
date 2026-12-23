@@ -55,7 +55,7 @@ export function OpsStatusStrip({
 
   return (
     <Panel>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-[repeat(5,auto)] lg:gap-x-4 xl:gap-x-6">
         <Fact id="outbound" label="Outbound calling" onJump={onJump} {...outbound} />
         <Fact id="slowdown" label="Slowdown" onJump={onJump} {...slowdown} />
         <Fact id="registration" label="Our registration" onJump={onJump} {...registration} />
