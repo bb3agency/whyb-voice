@@ -10,11 +10,14 @@ import { useRequestCampaignScript } from "@/lib/api/campaignWorkspace";
 import { useStartFirstWork, type FirstRun } from "@/lib/api/firstRun";
 import { useRequestLineScript } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
-import { FIRST_WORKS, jobCard, jobFromBrief, workHref, type FirstWork, type FirstWorkJob } from "@/lib/firstAgent";
+import { jobFromBrief, workHref, type FirstWork, type FirstWorkJob } from "@/lib/firstAgent";
 
-import { JobChoice } from "./JobChoice";
-import { WorkingStage } from "./LiveStage";
+import { AgentHead } from "./AgentSays";
+import { JOB_GROUP, JobChoices } from "./JobChoice";
+import { ReadingStage, WorkingStage } from "./LiveStage";
+import { MeetSheet } from "./MeetSheet";
 import { StepScreen } from "./shell";
+import { VoiceBars } from "./VoiceBars";
 import { FIRST } from "../../_ui/copy";
 
 /**
@@ -83,23 +86,14 @@ export function WorkStep({
       pendingLabel="Starting…"
       onSubmit={work?.ready ? onDone : suggested ? () => pick(suggested) : undefined}
     >
-      <fieldset className="@container">
+      <fieldset className={JOB_GROUP}>
         <legend className="sr-only">Its first work</legend>
-        <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
-        {FIRST_WORKS.map((job) => {
-          const card = jobCard(job);
-          return card ? (
-            <JobChoice
-              key={job}
-              name="work"
-              card={card}
-              checked={(chosen === job && work !== null) || suggested === job}
-              disabled={start.isPending}
-              onChange={() => pick(job)}
-            />
-          ) : null;
-        })}
-        </div>
+        <JobChoices
+          name="work"
+          chosen={work !== null ? chosen : suggested}
+          disabled={start.isPending}
+          onPick={pick}
+        />
       </fieldset>
       {suggested ? <p className="text-meta text-ink-muted">{FIRST.workSuggested}</p> : null}
 
@@ -128,10 +122,13 @@ export function WorkStep({
  *  that failed (unknown, which must not read as still writing). */
 export function WorkWriting({
   work,
+  brief = null,
   readError = null,
   onRetryRead,
 }: {
   work: FirstWork;
+  /** What the owner told it, shown as what Pip is writing from. */
+  brief?: string | null;
   readError?: Error | null;
   onRetryRead?: () => void;
 }) {
@@ -149,7 +146,11 @@ export function WorkWriting({
       </div>
     );
   if (work.failed) return <WritingFailed work={work} />;
-  return <WorkingStage title={FIRST.workWriting} />;
+  return brief ? (
+    <ReadingStage brief={brief} lang={null} title={FIRST.workWriting} hint="From what you told it:" />
+  ) : (
+    <WorkingStage title={FIRST.workWriting} />
+  );
 }
 
 /**
@@ -194,19 +195,35 @@ function WritingFailed({ work }: { work: FirstWork }) {
 export function WritingStep({
   agent,
   work,
+  brief,
   readError,
   onRetryRead,
   onBack,
 }: {
   agent: Agent;
   work: FirstWork;
+  brief: string | null;
   readError: Error | null;
   onRetryRead: () => void;
   onBack: () => void;
 }) {
   return (
-    <StepScreen title={`Hear ${agent.name} on your phone`} hint="It can ring you once its words are written." onBack={onBack}>
-      <WorkWriting work={work} readError={readError} onRetryRead={onRetryRead} />
-    </StepScreen>
+    <MeetSheet
+      title={`Hear ${agent.name} on your phone`}
+      hint="It can ring you once its words are written."
+      onBack={onBack}
+      sideLast
+      sideLabel={`${agent.name}, getting ready`}
+      side={
+        <>
+          <AgentHead agent={agent}>
+            <p className="text-meta text-ink-muted">Its first words land here.</p>
+          </AgentHead>
+          <VoiceBars live={!readError && !work.failed && !work.drafted} className="mt-5 h-12" />
+        </>
+      }
+    >
+      <WorkWriting work={work} brief={brief} readError={readError} onRetryRead={onRetryRead} />
+    </MeetSheet>
   );
 }

@@ -60,3 +60,10 @@ export function useBriefExamples(): readonly BriefExample[] {
   const callers = asked ? [{ id: "callers_ask", label: "What callers ask", text: `Callers often ask: ${asked}` }] : [];
   return [...(first ? [first] : []), ...callers, ...rest];
 }
+
+const NO_QUESTIONS: readonly string[] = [];
+
+/** What this business's callers may ask, from its own AI-written copy. Empty until that lands. */
+export function useExampleQuestions(): readonly string[] {
+  return useBusinessCopy(useClientSession()).data?.example_questions ?? NO_QUESTIONS;
+}

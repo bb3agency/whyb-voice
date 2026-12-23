@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { KIND_COPY } from "@/app/c/[slug]/attention/rows";
-import { HEARD_FAILURES } from "@/app/c/[slug]/agents/first/BriefStep";
+import { HEARD_FAILURES } from "@/app/c/[slug]/agents/first/BriefComposer";
 import { HONEST_WORDS } from "@/app/c/[slug]/agents/first/HearItStep";
 import { NUMBER_COPY, VERIFY_COPY, VERIFY_ITEMS } from "@/app/c/[slug]/go-live/GoLiveGuide";
 import { splitHint } from "@/app/c/[slug]/settings/business/SetupWizard";

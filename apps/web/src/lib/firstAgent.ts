@@ -12,20 +12,7 @@
  * progress, Nunes & Drèze 2006), because the account is real work the owner has finished.
  */
 
-import {
-  BadgeCheck,
-  ClipboardList,
-  Inbox,
-  ListChecks,
-  Megaphone,
-  MessagesSquare,
-  NotebookPen,
-  Phone,
-  PhoneIncoming,
-  PhoneOutgoing,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { Megaphone, PhoneIncoming, Zap, type LucideIcon } from "lucide-react";
 
 import { formatCallCap } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
@@ -174,20 +161,12 @@ export function jobToPost(held: FirstWorkJob | null, run: FirstRun, work: FirstW
   return job === null || (work !== null && kept === job) ? null : job;
 }
 
-/** One link of a job's three-link flow: what happens, with the icon that names it. */
-export interface JobLink {
-  icon: LucideIcon;
-  label: string;
-}
-
 /** What each job does, in the owner's words. */
 export interface JobCard {
   job: FirstRunJob;
   title: string;
   line: string;
   icon: LucideIcon;
-  /** The job as three things that happen, in order: what starts it, what it does, what you get. */
-  flow: readonly [JobLink, JobLink, JobLink];
   /** How the test call is introduced, with the business's name. */
   callIntro: (business: string) => string;
 }
@@ -198,11 +177,6 @@ export const JOBS: readonly JobCard[] = [
     title: "Answer my calls",
     line: "Picks up when people ring your number, day or night.",
     icon: PhoneIncoming,
-    flow: [
-      { icon: Phone, label: "Someone rings" },
-      { icon: MessagesSquare, label: "It answers" },
-      { icon: NotebookPen, label: "Notes what they need" },
-    ],
     callIntro: (business) => `It rings you and answers as if you had called ${business}.`,
   },
   {
@@ -210,11 +184,6 @@ export const JOBS: readonly JobCard[] = [
     title: "Call new leads instantly",
     line: "Rings each new enquiry within minutes, while they are still interested.",
     icon: Zap,
-    flow: [
-      { icon: Inbox, label: "An enquiry comes in" },
-      { icon: PhoneOutgoing, label: "It rings them" },
-      { icon: BadgeCheck, label: "Finds the serious ones" },
-    ],
     callIntro: () => "It rings you as if you had just sent an enquiry.",
   },
   {
@@ -223,11 +192,6 @@ export const JOBS: readonly JobCard[] = [
     title: "Call people",
     line: "Calls the people who asked to hear from you, one after another.",
     icon: Megaphone,
-    flow: [
-      { icon: ListChecks, label: "Your contact list" },
-      { icon: PhoneOutgoing, label: "Calls each one" },
-      { icon: ClipboardList, label: "Records every answer" },
-    ],
     callIntro: () => "It rings you as if you were the first person on your list.",
   },
 ];
