@@ -87,11 +87,12 @@ export function sinceWords(at: string, now: number = Date.now()): string {
   return formatIST(at);
 }
 
-/** "Today: 12 calls · 3 interested", IST; "No calls today" for an agent absent from the read. */
+/** "Today: 12 calls · 3 interested", IST; "No calls today" for an agent absent from the read. A
+ *  day without a call can still hold a new lead, and then both figures are said. */
 export function todayWords(row: AgentToday | undefined): string {
   const calls = row?.calls ?? 0;
   const interested = row?.interested ?? 0;
-  if (calls === 0) return "No calls today";
+  if (calls === 0 && interested === 0) return "No calls today";
   return `Today: ${formatCount(calls)} ${calls === 1 ? "call" : "calls"} · ${formatCount(interested)} interested`;
 }
 

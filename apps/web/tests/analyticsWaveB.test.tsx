@@ -87,9 +87,12 @@ describe("How fast we called", () => {
 });
 
 describe("agents today", () => {
-  it("words today's line and an agent with no call today as zero, from a read that arrived", () => {
+  it("words today's line, and an agent with nothing today in three words, from a read that arrived", () => {
     expect(todayWords({ agent_id: "a", calls: 12, answered: 9, interested: 3 })).toBe("Today: 12 calls · 3 interested");
-    expect(todayWords(undefined)).toBe("Today: 0 calls · 0 interested");
+    expect(todayWords(undefined)).toBe("No calls today");
+    expect(todayWords({ agent_id: "a", calls: 0, answered: 0, interested: 0 })).toBe("No calls today");
+    // A lead counted today without a call today (`AgentTodayOut`) is not swallowed.
+    expect(todayWords({ agent_id: "a", calls: 0, answered: 0, interested: 2 })).toBe("Today: 0 calls · 2 interested");
   });
 
   it("says how long ago the last call was", () => {
