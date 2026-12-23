@@ -30,6 +30,7 @@ import {
   type ServiceBalance,
   type ServiceSetup,
 } from "@/lib/api/balances";
+import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 const KIND_WORD: Record<BalanceEntryKind, string> = {
@@ -144,7 +145,7 @@ function Facts({ service: s, mayWrite }: { service: ServiceBalance; mayWrite: bo
       <p className="text-meta text-ink-muted">{s.known_how}</p>
       {s.typed ? (
         <p className="text-meta text-ink-muted">
-          Last typed: {KIND_WORD[s.typed.kind].toLowerCase()}
+          Last typed: {(lookup(KIND_WORD, s.typed.kind) ?? "a figure").toLowerCase()}
           {s.typed.amount_inr ? ` ${formatINRExact(s.typed.amount_inr)}` : ""}
           {s.typed.on ? `, ${formatISTDate(s.typed.on)}` : ""}
           {s.typed.by ? `, by ${s.typed.by}` : ""}.

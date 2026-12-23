@@ -443,6 +443,14 @@ describe("the commercials screen", () => {
     fireEvent.click(button);
     expect(screen.queryByRole("button", { name: /Record new terms/ })).toBeNull();
   });
+
+  it("asks for the calls at once instead of sending 10 for an emptied box", async () => {
+    const { calls } = await renderWithTerms();
+    fireEvent.change(await screen.findByLabelText("Most campaign calls at once"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record new terms" }));
+    expect(await screen.findByText("Enter 1 or more.")).toBeTruthy();
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
 });
 
 /**

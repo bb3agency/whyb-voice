@@ -77,7 +77,8 @@ export function ReadinessScreen({
   const rows = readiness.data?.rows ?? [];
   const ours = rows.filter((row) => row.actor === "whyb");
   const theirs = rows.filter((row) => row.actor === "client");
-  const outside = rows.filter((row) => row.actor === "outside");
+  // Everybody else, so a row whose owner this build does not know is still listed.
+  const outside = rows.filter((row) => row.actor !== "whyb" && row.actor !== "client");
   const groups: [ReadinessActor, ReadinessRow[]][] = [
     ["whyb", ours],
     ["client", theirs],

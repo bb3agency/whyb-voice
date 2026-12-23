@@ -89,6 +89,13 @@ function text(value: string): string | null {
 const COUNT_FIELDS = ["hard_cap_minutes", "concurrency_ceiling"] as const;
 type CountField = (typeof COUNT_FIELDS)[number];
 
+/** What is wrong with one of them. Only the ceilings may be left empty: an emptied "at once" box was
+ *  sent as 10, a figure nobody had typed. */
+function countProblem(key: CountField, value: string): string | null {
+  if (key === "concurrency_ceiling" && (value.trim() === "" || /^0+$/.test(value.trim()))) return "Enter 1 or more.";
+  return wholeNumberProblem(value);
+}
+
 function count(value: string): number | null {
   const trimmed = value.trim();
   return trimmed === "" ? null : Number(trimmed);
@@ -106,7 +113,7 @@ function toPayload(draft: Draft): CommercialTermsIn {
     llm_model_surcharge_inr: text(draft.llm_model_surcharge_inr),
     hard_cap_minutes: count(draft.hard_cap_minutes),
     hard_cap_spend_inr: text(draft.hard_cap_spend_inr),
-    concurrency_ceiling: Number(draft.concurrency_ceiling || "10"),
+    concurrency_ceiling: Number(draft.concurrency_ceiling),
     effective_from: istInputToInstant(draft.effective_from),
     effective_to: istInputToInstant(draft.effective_to),
   };
@@ -161,7 +168,7 @@ export function TermsForm({
   const loosened = loosenedCeilings(inEffect, payload);
   const countProblems: Partial<Record<CountField, string>> = {};
   for (const key of COUNT_FIELDS) {
-    const problem = wholeNumberProblem(draft[key]);
+    const problem = countProblem(key, draft[key]);
     if (attempted && problem !== null) countProblems[key] = problem;
   }
   const countProps = (key: CountField) => {
@@ -202,7 +209,7 @@ export function TermsForm({
         onSubmit={(event) => {
           event.preventDefault();
           setAttempted(true);
-          if (COUNT_FIELDS.some((key) => wholeNumberProblem(draft[key]) !== null)) return;
+          if (COUNT_FIELDS.some((key) => countProblem(key, draft[key]) !== null)) return;
           save.mutate(
             {
               terms: payload,

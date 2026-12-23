@@ -9,7 +9,6 @@ import { configHref } from "@/app/admin/ops/config/configSections";
 import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
-  FIELD_INLINE,
   NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
@@ -23,6 +22,7 @@ import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Why } from "@/components/why";
 import { Metric } from "@/components/console/metric";
+import { MonthField } from "@/components/monthField";
 import { PageTop } from "@/components/console/pageTop";
 import { planLabel } from "@/lib/api/admin";
 import { currentISTMonth } from "@/lib/api/invoice";
@@ -138,16 +138,7 @@ export function FleetSpendScreen() {
           </>
         }
         actions={
-          <input
-            type="month"
-            value={month}
-            // No future months: an empty 2027 board reads like a failure (ux-audit F-9a).
-            max={currentISTMonth()}
-            // Emptied, it keeps its month: the figures under it are always of one.
-            onChange={(event) => event.target.value && setMonth(event.target.value)}
-            className={FIELD_INLINE}
-            aria-label="Billing month"
-          />
+          <MonthField month={month} onChange={setMonth} />
         }
       />
 

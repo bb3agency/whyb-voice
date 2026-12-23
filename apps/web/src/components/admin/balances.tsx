@@ -25,6 +25,7 @@ import {
   type ServiceBalance,
 } from "@/lib/api/balances";
 import { useLastAnswer } from "@/lib/lastAnswer";
+import { lookup } from "@/lib/lookup";
 
 export const BALANCES_HREF = "/admin/balances";
 /** What `GET /v1/ops/balances` asks for. */
@@ -40,7 +41,8 @@ const STATES: Record<BalanceState, { tone: NoticeTone; word: string; dot?: strin
 };
 
 export function BalanceChip({ service }: { service: Pick<ServiceBalance, "state" | "why"> }) {
-  const { tone, word, dot } = STATES[service.state];
+  // A state a newer server names is not known here: better than losing the whole page.
+  const { tone, word, dot } = lookup(STATES, service.state) ?? STATES.not_known;
   return (
     <StatusPill tone={tone} dot={dot}>
       {service.state === "out" && service.why === "key_refused" ? "Key refused" : word}

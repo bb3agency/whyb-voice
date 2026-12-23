@@ -147,8 +147,8 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
             data.whatsapp.state === "ready" && !data.number_confirmed ? undefined : (
               <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                 {data.whatsapp.state === "ready" ? null : (
-                  <StatusPill tone={WHATSAPP_STATE[data.whatsapp.state].tone}>
-                    {WHATSAPP_STATE[data.whatsapp.state].word}
+                  <StatusPill tone={lookup(WHATSAPP_STATE, data.whatsapp.state)?.tone ?? "neutral"}>
+                    {lookup(WHATSAPP_STATE, data.whatsapp.state)?.word ?? "Not known"}
                   </StatusPill>
                 )}
                 {data.number_confirmed ? (
@@ -199,7 +199,7 @@ function Reached({ to, last }: { to: string; last: AdminWarnings["last_email"] }
       <span className="block [overflow-wrap:anywhere]">{to}</span>
       {last ? (
         <span className={`block ${last.state === "failed" ? "text-danger" : ""}`}>
-          Last warning {LAST_TOLD[last.state]}, {formatIST(last.at)}
+          Last warning {lookup(LAST_TOLD, last.state) ?? "sent"}, {formatIST(last.at)}
         </span>
       ) : null}
     </>
@@ -428,8 +428,8 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
         {own.messages.map((message) => (
           <ActionRow
             key={message.key}
-            title={MESSAGE_NAME[message.key]}
-            status={<StatusPill tone={MESSAGE_STATE[message.status].tone}>{MESSAGE_STATE[message.status].word}</StatusPill>}
+            title={lookup(MESSAGE_NAME, message.key) ?? message.key}
+            status={<StatusPill tone={(lookup(MESSAGE_STATE, message.status) ?? MESSAGE_STATE.unknown).tone}>{(lookup(MESSAGE_STATE, message.status) ?? MESSAGE_STATE.unknown).word}</StatusPill>}
             detail={<Preview message={message} />}
           />
         ))}

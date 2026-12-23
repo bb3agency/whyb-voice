@@ -9,7 +9,8 @@ import {
   STATUS_COPY,
 } from "@/components/forwarding/copy";
 import { Fact, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
-import { useAdminForwarding } from "@/lib/api/forwarding";
+import { useAdminForwarding, type ForwardedLine } from "@/lib/api/forwarding";
+import { lookup } from "@/lib/lookup";
 
 import { FoldedPanel } from "../FoldedPanel";
 
@@ -18,6 +19,11 @@ import { FoldedPanel } from "../FoldedPanel";
  * forwards, whether the last test found it working, and the two findings a test records.
  * Read-only; the client runs the test from their own account. So it is folded behind its verdict, and opens itself when the forward is broken or has gone quiet.
  */
+/** A line's state in words; one this page does not know reads as not checked rather than ending the page. */
+function statusOf(status: ForwardedLine["status"]) {
+  return lookup(STATUS_COPY, status) ?? { text: "Not known", tone: "neutral" as const };
+}
+
 /** Label over a short value, two to a row on a phone and four beside the page's side column. */
 const FACT_GRID = "grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0";
 
@@ -32,7 +38,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
       subtitle={
         first ? (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <StatusPill tone={STATUS_COPY[first.status].tone}>{STATUS_COPY[first.status].text}</StatusPill>
+            <StatusPill tone={statusOf(first.status).tone}>{statusOf(first.status).text}</StatusPill>
             {first.quiet_since ? <StatusPill tone="warn">No calls lately</StatusPill> : null}
             {lines.length > 1 ? `and ${lines.length - 1} more` : null}
           </span>
@@ -61,7 +67,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
             <p className="pb-3 text-body text-ink-muted">No existing number set up.</p>
           ) : (
             data.lines.map((line) => {
-              const status = STATUS_COPY[line.status];
+              const status = statusOf(line.status);
               return (
                 <dl key={line.id} className={FACT_GRID}>
                   <Fact label="Published number">

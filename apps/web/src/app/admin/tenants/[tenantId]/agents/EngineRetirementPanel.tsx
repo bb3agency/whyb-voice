@@ -136,7 +136,7 @@ function Outcomes({ run, nameOf }: { run: RetirementRun; nameOf: (agentId: strin
     </p>
     <ul aria-label={run.dry_run ? "What would move" : "What moved"} className={HAIRLINE_LIST}>
       {run.agents.map((agent) => {
-        const outcome = OUTCOME[agent.outcome];
+        const outcome = lookup(OUTCOME, agent.outcome) ?? { planned: "Not known", done: "Not known", tone: "neutral" as const };
         return (
           <li key={agent.agent_id} className="space-y-1 py-3 first:pt-0 last:pb-0">
             <p className="flex flex-wrap items-center gap-2">

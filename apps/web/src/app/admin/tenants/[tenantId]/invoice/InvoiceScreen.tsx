@@ -4,7 +4,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 
 import { InvoiceDocument } from "@/components/invoiceDocument";
-import { FIELD_INLINE, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { MonthField } from "@/components/monthField";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { currentISTMonth, useInvoice, type AdminInvoice } from "@/lib/api/invoice";
@@ -102,16 +103,7 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
         summary="This client's statement for a billing month."
         actions={
           <>
-            <input
-              type="month"
-              value={month}
-              // No future months: a blank 2027 statement reads like a failure (F-9a).
-              max={currentISTMonth()}
-              // Emptied, it keeps its month: the figures under it are always of one.
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className={FIELD_INLINE}
-              aria-label="Billing month"
-            />
+            <MonthField month={month} onChange={setMonth} />
             <button
               type="button"
               // Disabled until there is a statement: printing a skeleton or an error box

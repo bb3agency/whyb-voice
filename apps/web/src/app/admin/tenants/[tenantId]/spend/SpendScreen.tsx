@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { sentenceCase } from "@/components/admin/kit";
 import {
-  FIELD_INLINE,
   NoticeBox,
   ProblemNotice,
   Skeleton,
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
+import { MonthField } from "@/components/monthField";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
@@ -183,16 +183,7 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
           </>
         }
         actions={
-          <input
-            type="month"
-            value={month}
-            // No future months: an empty 2027 board reads like a failure (ux-audit F-9a).
-            max={currentISTMonth()}
-            // Emptied, it keeps its month: the figures under it are always of one.
-            onChange={(event) => event.target.value && setMonth(event.target.value)}
-            className={FIELD_INLINE}
-            aria-label="Billing month"
-          />
+          <MonthField month={month} onChange={setMonth} />
         }
       />
 
