@@ -292,7 +292,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
             {prompt.action === undefined ? ` It counts for ${REAUTH_WINDOW_MINUTES} minutes.` : null}
           </p>
 
-          <form className="space-y-3" onSubmit={submit} noValidate>
+          <form method="post" className="space-y-3" onSubmit={submit} noValidate>
             {!sent ? (
               <>
                 <AuthProblemNotice error={error} />

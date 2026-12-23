@@ -142,7 +142,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
       />
 
       {step === "typing" && (
-        <form
+        <form method="post"
           aria-label="Your mobile number"
           className="flex max-w-sm flex-col gap-4 pb-5"
           noValidate
