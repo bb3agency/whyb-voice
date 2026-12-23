@@ -2295,6 +2295,7 @@ const CLIENT_SCREENS: Screen[] = [
         },
       ],
       "/v1/agents": [AGENT],
+      "/v1/call-lines": { call_lines: 2, in_progress: 0, on_trial: false },
     },
   },
   {

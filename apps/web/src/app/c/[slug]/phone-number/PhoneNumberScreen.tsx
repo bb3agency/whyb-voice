@@ -73,8 +73,8 @@ export function PhoneNumberScreen() {
   );
 }
 
-/** How many numbers, how many are ready or stopped, and how many calls at once: from the same
- *  reads the panels below print, so nothing more is asked of the server. */
+/** How many numbers, how many are ready or stopped, and how many calls at once: the same on both
+ *  halves of the screen, so changing between them does not move the page. */
 function NumbersSentence() {
   const { session } = useClientRealm();
   const rows = useCampaignNumbers(session).data;
