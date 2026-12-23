@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
 import { SaveBar } from "@/components/console/saveBar";
 import { Section } from "@/components/console/section";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
   offCells,
@@ -20,6 +21,7 @@ import { useClientSession } from "@/lib/api/session";
 import { hourWords } from "@/lib/clock";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { withSaved } from "@/lib/withSaved";
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048): one table, rows = what happened, columns = where it arrives.
@@ -57,14 +59,15 @@ export function AlertTable() {
         </p>
       }
     >
-      {prefs.error != null ? (
+      {prefs.data ? <ReadAgainFailed className="mb-4" what="Your alerts did not load again." read={prefs} /> : null}
+      {!prefs.data && prefs.error != null ? (
         <ProblemNotice error={prefs.error} what="Your alerts did not load." onRetry={() => void prefs.refetch()} />
       ) : !prefs.data ? (
         <div className="max-sm:min-h-170">
           <Skeleton rows={14} label="Loading your alerts" />
         </div>
       ) : (
-        <AlertForm key={JSON.stringify(prefs.data)} prefs={prefs.data} save={save} feedback={feedback} />
+        <AlertForm prefs={prefs.data} save={save} feedback={feedback} />
       )}
     </Section>
   );
@@ -97,14 +100,29 @@ function AlertForm({
     until !== prefs.quiet_end_hour ||
     cap !== prefs.daily_cap;
   useUnsavedGuard(changed);
-  const undo = () => {
-    save.reset();
+  const takeSaved = () => {
     setOff(new Set(saved));
     setQuiet(prefs.quiet_enabled);
     setFrom(prefs.quiet_start_hour);
     setUntil(prefs.quiet_end_hour);
     setCap(prefs.daily_cap);
   };
+  const undo = () => {
+    save.reset();
+    takeSaved();
+  };
+  /* What is saved can change while the page is open: this save landing, or the owner on another
+     computer. The form follows it only while nothing in it is unsaved; ticks made meanwhile stay. */
+  const untouched = useRef(true);
+  const seen = useRef(prefs);
+  useEffect(() => {
+    if (seen.current !== prefs && untouched.current) takeSaved();
+    seen.current = prefs;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new answer is taken over
+  }, [prefs]);
+  useEffect(() => {
+    untouched.current = !changed;
+  }, [changed]);
 
   const label = (row: AlertKindRow) =>
     row.key === "hot_lead" ? `${words.hotLead.charAt(0).toUpperCase()}${words.hotLead.slice(1)}` : row.label;
@@ -201,7 +219,7 @@ function AlertForm({
             disabled={!account}
             onChange={(event) => setCap(Number(event.target.value))}
           >
-            {CAPS.map((n) => (
+            {withSaved(CAPS, cap).map((n) => (
               <option key={n} value={n}>
                 {n}, then one with the rest
               </option>

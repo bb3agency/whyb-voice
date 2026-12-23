@@ -2,7 +2,7 @@
 
 import { Lock, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
@@ -25,6 +25,7 @@ import type { LeadCalling, LeadCallingInput } from "@/lib/api/leadCalling";
 import { useClientRealm } from "@/lib/api/session";
 import { clockRange, clockWords } from "@/lib/clock";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { withSaved } from "@/lib/withSaved";
 
 import { CALLING_HOURS_ANCHOR, openCallingHours } from "./callingHours";
 
@@ -195,8 +196,16 @@ export function CallingPlan({
   const { session, href } = useClientRealm();
   const [draft, setDraft] = useState<Plan | null>(null);
 
+  /* The draft follows the saved plan only while nothing in it is unsaved. The plan's own read
+     changes for other reasons too (a Follow-up paused, a save made in another tab), and each of
+     them once put back the hours somebody was in the middle of changing. */
+  const seeded = useRef<string | null>(null);
   useEffect(() => {
-    if (plan.data) setDraft(toInput(plan.data));
+    if (!plan.data) return;
+    const next = toInput(plan.data);
+    const before = seeded.current;
+    seeded.current = JSON.stringify(next);
+    setDraft((now) => (now === null || JSON.stringify(now) === before ? next : now));
   }, [plan.data]);
 
   const saved = plan.data ? toInput(plan.data) : null;
@@ -414,7 +423,7 @@ export function CallingPlan({
               disabled={!canWrite}
               onChange={(event) => set({ callback_default_days: Number(event.target.value) })}
             >
-              {DEFAULT_DAY_CHOICES.map((days) => (
+              {withSaved(DEFAULT_DAY_CHOICES, draft.callback_default_days ?? 1).map((days) => (
                 <option key={days} value={days}>
                   {laterWords(days)}
                 </option>
@@ -430,7 +439,7 @@ export function CallingPlan({
               disabled={!canWrite}
               onChange={(event) => set({ callback_grace_minutes: Number(event.target.value) })}
             >
-              {GRACE_CHOICES.map((minutes) => (
+              {withSaved(GRACE_CHOICES, draft.callback_grace_minutes ?? 120).map((minutes) => (
                 <option key={minutes} value={minutes}>
                   {graceWords(minutes)}
                 </option>

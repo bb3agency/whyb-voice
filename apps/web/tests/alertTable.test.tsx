@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AlertsPage from "@/app/c/[slug]/settings/alerts/page";
@@ -77,6 +78,54 @@ describe("the alert table", () => {
     const body = JSON.parse(put?.body ?? "{}");
     expect(body.off).toEqual(["hot_lead:email"]);
     expect(body.daily_cap).toBe(12);
+  });
+
+  it("keeps what is ticked while a save, somebody else's change or a failed read goes past", async () => {
+    let answer: (saved: unknown) => void = () => undefined;
+    let read: () => unknown = () => alertPreferencesFixture();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    await renderClientPage(
+      <AlertsPage />,
+      routes({
+        "/v1/notifications/preferences": () => read(),
+        "PUT /v1/notifications/preferences": () => new Promise((resolve) => (answer = resolve)),
+      }),
+      "acme",
+      client,
+    );
+    const again = () => act(async () => void client.invalidateQueries());
+    const box = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    await screen.findAllByRole("checkbox", { name: /by Email/ });
+    const saved = alertPreferencesFixture();
+    saved.kinds[0]!.cells.email = "off";
+
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /by Email/ })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: /Save alerts/ }));
+    // Ticked while the first save is on its way.
+    fireEvent.click(box(/campaign finished by Bell/i));
+    await act(async () => answer(saved));
+    expect(box(/campaign finished by Bell/i).checked).toBe(false);
+    expect(box(/campaign finished by Email/i).checked).toBe(true);
+    expect(screen.getByRole("button", { name: /Save alerts/ })).toBeTruthy();
+
+    // The owner changes the limit on another computer.
+    read = () => ({ ...saved, daily_cap: 15 });
+    await again();
+    expect(box(/campaign finished by Bell/i).checked).toBe(false);
+
+    read = () => problem(503, { title: "Down", retryable: false });
+    await again();
+    expect(await screen.findByText("Your alerts did not load again.")).toBeTruthy();
+    expect(box(/campaign finished by Bell/i).checked).toBe(false);
+  });
+
+  it("shows a daily limit that is not one of the usual choices as what it is", async () => {
+    await renderClientPage(
+      <AlertsPage />,
+      routes({ "/v1/notifications/preferences": alertPreferencesFixture({ daily_cap: 15 }) }),
+    );
+    const cap = (await screen.findByLabelText("Most alert emails in a day")) as HTMLSelectElement;
+    expect(cap.selectedOptions[0]?.textContent).toBe("15, then one with the rest");
   });
 
   it("keeps the account cells read-only for someone who does not set them", async () => {
