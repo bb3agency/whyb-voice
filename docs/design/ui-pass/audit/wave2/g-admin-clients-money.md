@@ -41,3 +41,8 @@
 | 35 | C | People, an operator with few rights | Why the WhatsApp record cannot be made stood 4px over the next notice | T/WhatsAppAlertsPanel.tsx:104 | abec2672d |
 | 36 | C | Payments, 320 | The (i) of "Recent payments at Razorpay" alone on a third line; the logo and the line under it say Razorpay already | PaymentsScreen.tsx:396 | 1055b6ad2 |
 | 37 | C | Operator's home, a pinned chart, 320 | The pencil after "Calls this week" drops to a line of its own, level with nothing | components/copilot/PinnedCards.tsx | left to a-home-results-pip, who has the pinned charts |
+| 38 | C | Numbers, Existing number, 320 and a 640px window | The published number broke over two lines | T/numbers/ForwardingCard.tsx:27 | 4420a7dfc |
+
+Looked at with bent answers, 32 pages (Credits left out): names of 200 letters, one word of 60, Telugu, Hindi and emoji (320, 1440), 12,34,567 of everything (320), zero and one-of-many lists of 60 (1440), null in every field that may be null,
+unknown states, few rights (1440), 640, 768 and 1920. Each read of a page refused with a 500 in turn. Money and closing presses offline, with the reply lost, with a gateway page, and double-clicked: one request each.
+Not looked at: a 403 for each read in turn, 8 seconds slow, text only at 200%, forced colours.
