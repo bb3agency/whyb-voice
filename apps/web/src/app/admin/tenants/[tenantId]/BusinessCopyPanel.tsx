@@ -155,11 +155,13 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
           const chosen = lookup(data.capability_overrides ?? {}, key);
           const line = capabilityLine(judged, Boolean(data.generated_at));
           const reason = judged?.reason || undefined;
+          const setByUs = chosen === undefined ? undefined : "Set by us";
           return tenantWrite.allowed ? (
             <SettingRow
               key={key}
               label={label}
               info={reason}
+              hint={setByUs}
               control={
                 <CapabilityChoice
                   label={label}
@@ -173,7 +175,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
               }
             />
           ) : (
-            <SettingRow key={key} label={label} info={reason} value={chosen === undefined ? line : `${line}, set by us`} />
+            <SettingRow key={key} label={label} info={reason} hint={setByUs} value={line} />
           );
         })}
       </SettingRows>
