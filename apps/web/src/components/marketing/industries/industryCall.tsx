@@ -215,18 +215,18 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       {
         who: "Agent",
         said: founderLine("marketing.industry_call.15"),
-        en: "The counsellor will go through the fees. I have booked the demo for Friday at 5 PM.",
+        en: "The counsellor will go through the fees. I have noted the demo for Friday at 5 PM; our team will confirm it.",
       },
     ],
     captured: [
       ["Course", "NEET repeater"],
       ["Class / year", "Class 12"],
       ["Fee concern", "Yes"],
-      ["Demo booked", "Yes"],
+      ["Demo booked", "Not yet"],
     ],
     summary:
-      "Parent asking about the NEET repeater batch for a son who finished Class 12. Asked about fees; demo class booked for Friday.",
-    action: { label: "Demo: Friday", tone: "emerald" },
+      "Parent asking about the NEET repeater batch for a son who finished Class 12. Asked about fees; wants the demo class on Friday, to be confirmed.",
+    action: { label: "Wants Friday demo", tone: "emerald" },
   },
 };
 

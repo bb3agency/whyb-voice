@@ -136,7 +136,7 @@ export const INDUSTRIES: readonly Industry[] = [
       "Admission season is a month of calls in which the same four questions are asked " +
       "several hundred times",
     asks: "Which course, which year is the student in, and would you like to sit in on a class?",
-    result: ["NEET repeater", "Class 12", "Asked about fees", "Demo: Friday"],
+    result: ["NEET repeater", "Class 12", "Asked about fees", "Wants Friday demo"],
     advantage:
       "Your counsellor spends admission season on parents who have already asked for a demo.",
     typical: [
