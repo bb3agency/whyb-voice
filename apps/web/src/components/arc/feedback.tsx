@@ -62,6 +62,7 @@ import {
 } from "@/components/ui";
 
 import { TEXT_ACTION } from "@/components/console/section";
+import { lookup } from "@/lib/lookup";
 
 import { useToast, type ToastApi } from "./toast";
 
@@ -528,7 +529,7 @@ const DOING: Record<string, string> = {
 function doing(label: ReactNode): ReactNode {
   const words = Children.toArray(label).find((part) => typeof part === "string" && part.trim() !== "");
   const verb = typeof words === "string" ? (words.trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
-  const under = Object.hasOwn(DOING, verb) ? DOING[verb] : undefined;
+  const under = lookup(DOING, verb);
   return under === undefined ? label : `${under}…`;
 }
 

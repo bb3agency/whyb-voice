@@ -1038,7 +1038,7 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
 const SAYS_ONLY_THAT_IT_FAILED =
   /^(we could not (load|finish|complete|read) (this|that)|something went wrong( (at our end|on our side))?|something on our side stopped this from going through|please wait a moment|we are busy just now)\.?$/i;
 /** A sentence, rather than the bare name of what failed. */
-const SAYS_SOMETHING = /[.?!:]$|\b(not|no|nothing|could|failed|did|is|are|was|were|has|have)\b|n[’']t\b/i;
+const SAYS_SOMETHING = /[.?!:]$|\b(cannot|not|no|nothing|could|failed|did|is|are|was|were|has|have)\b|n[’']t\b/i;
 /** "Try again in a minute.", whatever follows it. */
 const TRY_AGAIN = /^((wait a few seconds, then )?try again( in a (minute|moment|few seconds))?|reload the page)\.?(\s+|$)/i;
 
@@ -1591,9 +1591,10 @@ export function ScrollRegion({
   children: ReactNode;
 }) {
   // A stop for Tab only while there is something to scroll: a table that fits is one more
-  // press with nothing to do.
+  // press with nothing to do. A stop until it is measured, so what the server drew can be
+  // scrolled from the keyboard before the page has woken up.
   const region = useRef<HTMLDivElement>(null);
-  const [scrolls, setScrolls] = useState(false);
+  const [scrolls, setScrolls] = useState(true);
   useEffect(() => {
     const element = region.current;
     if (!element || typeof ResizeObserver === "undefined") return;
