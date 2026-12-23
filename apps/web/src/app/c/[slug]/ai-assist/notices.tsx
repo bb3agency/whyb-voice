@@ -147,7 +147,7 @@ export function Row({
   muted?: boolean;
 }) {
   return (
-    <div className={`flex justify-between gap-4${muted ? " pl-3" : ""}`}>
+    <div className={`flex flex-wrap justify-between gap-x-4${muted ? " pl-3" : ""}`}>
       <dt className={muted ? "text-ink-faint" : "text-ink-muted"}>{label}</dt>
       <dd
         className={

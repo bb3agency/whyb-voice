@@ -93,7 +93,7 @@ export function ActivityHeatmap({
               {row.map((v, h) => (
                 <span
                   key={h}
-                  className="aspect-square rounded-[3px]"
+                  className="aspect-square rounded-[3px] forced-color-adjust-none"
                   style={{ background: fill(step(v)) }}
                   onPointerEnter={(e) => {
                     const box = e.currentTarget.getBoundingClientRect();
@@ -124,7 +124,7 @@ export function ActivityHeatmap({
         <div className="mt-3 flex items-center justify-end gap-1.5 text-[12px] text-ink-faint">
           <span>{fewerLabel}</span>
           {[0, 1, 2, 3, 4].map((s) => (
-            <span key={s} className="h-2.5 w-2.5 rounded-[2px]" style={{ background: fill(s) }} />
+            <span key={s} className="h-2.5 w-2.5 rounded-[2px] forced-color-adjust-none" style={{ background: fill(s) }} />
           ))}
           <span>{moreLabel}</span>
         </div>

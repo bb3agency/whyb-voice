@@ -68,7 +68,8 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
   return (
     // The header spans the window, over the sidebar too: the product's name stands over the
     // panel and the rest rides the same rail as the content below (`SHELL_RAIL_CLASS`).
-    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+    // With large text a phone cannot hold it all: Pip gives way first (the bar at the foot has it), then the live calls.
+    <header className={`@container sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
       <FrameGuard part="desktop alerts">
         <DesktopAlerts />
       </FrameGuard>
@@ -106,9 +107,11 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
             {look ? null : <ClientFind slug={slug} compact />}
             {/* Calls in progress now, from the existing 20-second call poll. Renders
                 nothing unless at least one call is live. */}
-            <FrameGuard part="live calls">
-              <LiveCallsPill slug={slug} compact />
-            </FrameGuard>
+            <span className="contents *:shrink-0 @max-[15rem]:hidden">
+              <FrameGuard part="live calls">
+                <LiveCallsPill slug={slug} compact />
+              </FrameGuard>
+            </span>
             {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
                 stands in for the credit chip: the trial is what the balance means then. */}
             <FrameGuard part="trial chip">
@@ -141,9 +144,11 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
                 button sat on top of whatever filled the bottom-right corner. Inside
                 \`ClientRealmProvider\` (it reads the realm session, view-as included); its panel opens
                 under this bar. */}
-            <FrameGuard part="Pip">
-              <ClientCopilotDock placement="header" />
-            </FrameGuard>
+            <span className="contents *:shrink-0 @max-[18rem]:hidden">
+              <FrameGuard part="Pip">
+                <ClientCopilotDock placement="header" />
+              </FrameGuard>
+            </span>
           </div>
         </div>
       </div>

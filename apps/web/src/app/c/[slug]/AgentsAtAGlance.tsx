@@ -116,7 +116,7 @@ function AgentLine({
         onCalls > 0 ? (
           <StatusPill tone="ok">{HOME.onCalls(onCalls)}</StatusPill>
         ) : (
-          <StatusPill tone={state.tone}>{state.label}</StatusPill>
+          <StatusPill wrap tone={state.tone}>{state.label}</StatusPill>
         )
       }
       detail={

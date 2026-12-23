@@ -9,7 +9,7 @@ import { NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
  * a one-line notice centres, a notice of several lines keeps its link at the top. Its action words
  * underline under the mouse (`group-hover/notice:underline`): a notice in a panel has no ground.
  */
-export const HOME_NOTICE_LINK = `group/notice ${NOTICE_BASE} ${NOTICE_BAR.warn} flex justify-between gap-3 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`;
+export const HOME_NOTICE_LINK = `group/notice ${NOTICE_BASE} ${NOTICE_BAR.warn} flex flex-wrap justify-between gap-x-3 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`;
 
 /**
  * One quiet line for a home-screen read that failed, with its way forward. Quiet rather

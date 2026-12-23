@@ -60,9 +60,9 @@ export function CostPerResultCard() {
               </p>
               <ul className="divide-y divide-line" aria-label={COST_TITLE}>
                 {rows.map((h) => (
-                  <li key={h.id} className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
-                    <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">{h.name}</span>
-                    <span className="shrink-0 text-right text-meta text-ink-muted tabular-nums">
+                  <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 first:pt-0 last:pb-0">
+                    <span className="min-w-0 flex-1 basis-24 text-body text-ink [overflow-wrap:anywhere]">{h.name}</span>
+                    <span className="ml-auto text-right text-meta text-ink-muted tabular-nums">
                       {h.cost_per_goal_inr === null ? (
                         <>{formatINR(h.spend_inr)} spent, no goal yet</>
                       ) : (

@@ -44,7 +44,7 @@ export function LineNotice({ session, href }: { session: Session; href: string }
       href={href}
       className={`${HOME_NOTICE_LINK} items-start`}
     >
-      <span className="flex min-w-0 items-start gap-2">
+      <span className="flex min-w-0 flex-1 basis-40 items-start gap-2">
         <span className="min-w-0">
           <span className="block font-emphasis">{first.headline}</span>
           <span className="block text-ink-muted">{first.what_we_did}</span>

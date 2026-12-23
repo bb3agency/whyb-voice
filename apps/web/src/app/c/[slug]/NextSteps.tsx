@@ -559,7 +559,7 @@ function ReadinessMeter({ score, fixesLeft, fixesHere }: { score: number; fixesL
         className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted"
       >
         <div
-          className={`h-full rounded-full ${band ? BAND_FILL[band.tone] : "bg-brand"} motion-safe:transition-[width] motion-safe:duration-(--duration-slow) motion-safe:ease-out`}
+          className={`h-full rounded-full forced-color-adjust-none ${band ? BAND_FILL[band.tone] : "bg-brand"} motion-safe:transition-[width] motion-safe:duration-(--duration-slow) motion-safe:ease-out`}
           style={{ width: `${value}%` }}
         />
       </div>

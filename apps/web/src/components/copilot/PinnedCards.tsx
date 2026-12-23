@@ -123,7 +123,7 @@ function PinnedCard({
       <Panel className={look ? "h-full" : "rounded-card border border-line bg-surface p-4"}>
         {/* While the name is a field it has the row to itself: beside its own Save and Cancel, a second
             cross removed the card. */}
-        <div className="group/name mb-3 flex min-h-8 items-center justify-between gap-2 touch:min-h-11">
+        <div className="group/name mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2 touch:min-h-11">
           {canEdit ? (
             <InlineEdit
               value={pin.title}

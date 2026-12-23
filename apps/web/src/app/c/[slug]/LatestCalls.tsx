@@ -114,7 +114,9 @@ export function LatestCalls({
  */
 const ROW =
   "relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.05] @xl:col-span-full @xl:grid-cols-subgrid @xl:gap-x-5 @xl:gap-y-0.5";
-const WHO = "col-start-1 row-start-1 min-w-0";
+// Below 14rem (large text on a phone) each part has a line of its own: beside the time a name stood one
+// letter to a line.
+const WHO = "col-start-1 row-start-1 min-w-0 @max-[14rem]:col-span-2";
 // No `block` anywhere here: a later `display: block` undoes the clamp's `-webkit-box` and the
 // summary runs on past its lines.
 const HEADLINE = "col-span-2 row-start-2 min-w-0 line-clamp-2 @xl:col-span-1 @xl:col-start-1 @xl:row-start-2 @xl:line-clamp-1";
@@ -122,11 +124,11 @@ const HEADLINE = "col-span-2 row-start-2 min-w-0 line-clamp-2 @xl:col-span-1 @xl
 const AGENT = "col-span-2 row-start-4 flex min-w-0 flex-wrap items-center gap-x-2 @xl:contents";
 const AGENT_NAME = "min-w-0 @xl:col-start-2 @xl:row-start-1";
 const DIRECTION = "@xl:col-start-2 @xl:row-start-2";
-const OUTCOME = "col-start-1 row-start-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @xl:contents";
+const OUTCOME = "col-start-1 row-start-3 @max-[14rem]:col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @xl:contents";
 const OUTCOME_WORDS = "@xl:col-start-3 @xl:row-start-1 @xl:justify-self-start";
 const MARKS = "@xl:col-start-3 @xl:row-start-2";
-const WHEN = "col-start-2 row-start-1 text-right @max-xl:self-start @xl:col-start-4";
-const MEASURES = "col-start-2 row-start-3 text-right @xl:col-start-4 @xl:row-start-2";
+const WHEN = "col-start-2 row-start-1 text-right @max-xl:self-start @max-[14rem]:col-start-1 @max-[14rem]:row-start-5 @max-[14rem]:text-left @xl:col-start-4";
+const MEASURES = "col-start-2 row-start-3 text-right @max-[14rem]:col-start-1 @max-[14rem]:row-start-6 @max-[14rem]:text-left @xl:col-start-4 @xl:row-start-2";
 
 function CallRow({
   call,

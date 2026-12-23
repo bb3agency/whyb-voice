@@ -23,7 +23,7 @@ type LimitRow = NonNullable<QaReport["known_limits"]>[number];
 export function VerdictPill({ report }: { report: QaReport }) {
   const clean = report.defects === 0;
   return (
-    <StatusPill tone={clean ? "ok" : "stop"}>
+    <StatusPill wrap tone={clean ? "ok" : "stop"}>
       {verdictLine(report.defects, report.scenarios_total)}
     </StatusPill>
   );

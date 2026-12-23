@@ -91,7 +91,7 @@ export function ProgressBar({
         {...measured}
         data-slot="progress"
         data-spent={spent || undefined}
-        className="mt-2 rounded-[4px] bg-ink/[0.06] p-[2px] shadow-[inset_0_1px_2px_rgba(28,25,23,0.1),inset_0_0_0_1px_rgba(28,25,23,0.06)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
+        className="mt-2 rounded-[4px] bg-ink/[0.06] p-[2px] forced-color-adjust-none shadow-[inset_0_1px_2px_rgba(28,25,23,0.1),inset_0_0_0_1px_rgba(28,25,23,0.06)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
       >
         <div className="relative h-[8px] overflow-hidden rounded-[2px]">
           <motion.span

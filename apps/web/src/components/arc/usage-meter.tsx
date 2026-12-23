@@ -118,7 +118,7 @@ export function UsageMeter({
           ))}
         </div>
       ) : (
-        <div className={clsx("h-full rounded-full", fill)} style={{ width: `${Math.min(1, share) * 100}%` }} />
+        <div className={clsx("h-full rounded-full forced-color-adjust-none", fill)} style={{ width: `${Math.min(1, share) * 100}%` }} />
       )}
     </div>
   );

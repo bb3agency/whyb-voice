@@ -47,7 +47,7 @@ export function LastHour({ session, range }: { session: Session; range: Analytic
         </p>
         <p className="text-meta text-ink-muted">{LAST_HOUR_COPY.hour(data.calls)}</p>
         {data.slots.length > 1 && data.slots.some((slot) => slot.calls > 0) ? (
-          <span className="flex items-center gap-2 text-meta text-ink-muted">
+          <span className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
             <Sparkline
               values={data.slots.map((slot) => slot.calls)}
               label={LAST_HOUR_COPY.line}
