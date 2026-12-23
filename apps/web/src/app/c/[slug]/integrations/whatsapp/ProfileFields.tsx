@@ -14,6 +14,8 @@ import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import type { WhatsAppProfileForm } from "@/lib/api/whatsapp";
 import { squarePicture } from "@/lib/squarePicture";
 
+import { roomLabel } from "../../agents/panels/openingLineFix";
+
 export type Draft = {
   business_name: string;
   category: string;
@@ -87,7 +89,7 @@ export function ProfileFields({
   const { limits, categories } = form;
   const set = (key: keyof Draft) => (event: { target: { value: string } }) =>
     onChange({ ...draft, [key]: event.target.value });
-  const left = limits.description - draft.description.length;
+  const room = roomLabel(draft.description, limits.description);
   const category = valid.field("category", "Pick a category.");
   const description = valid.field("description", "Write a line about your business.", hintId);
   const email = valid.field("email", "Enter an email address.");
@@ -128,8 +130,9 @@ export function ProfileFields({
         id={description.id}
         label="What you do"
         hint={
-          <span id={hintId} className={FIELD_HINT}>
-            {left} characters left
+          // What we filled in for them can be longer than Meta takes.
+          <span id={hintId} className={room.over ? "mt-1 block text-meta text-danger" : FIELD_HINT}>
+            {room.label}
           </span>
         }
       >

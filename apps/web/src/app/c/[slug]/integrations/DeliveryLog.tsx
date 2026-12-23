@@ -349,7 +349,7 @@ export function DeliveryLog({
           ) : (
             <p className="min-w-40 flex-1 text-meta text-ink-muted">Your destinations did not load.</p>
           )}
-          <label className="min-w-32 flex-1">
+          <label className="min-w-32 flex-1 max-sm:basis-full">
             <span className={FIELD_LABEL}>Result</span>
             <select
               className={FIELD}
@@ -367,7 +367,7 @@ export function DeliveryLog({
               ))}
             </select>
           </label>
-          <label className="min-w-40 flex-1">
+          <label className="min-w-40 flex-1 max-sm:basis-full">
             <span className={FIELD_LABEL}>What happened</span>
             <select
               className={FIELD}
