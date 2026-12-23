@@ -12,6 +12,7 @@ import {
   type StatusComponent,
   type StatusIncident,
 } from "@/lib/api/statusPage";
+import { hasKey } from "@/lib/lookup";
 
 const STATE_ICON = {
   operational: CircleCheck,
@@ -53,7 +54,8 @@ function useStatusReading() {
 /** The answer in one sentence, under the page's title. */
 export function StatusSummary() {
   const { data, checking, stale } = useStatusReading();
-  const allWell = data?.components.every((c) => c.state === "operational") ?? false;
+  // An empty list says nothing about anything, so it is not "everything".
+  const allWell = !!data?.components.length && data.components.every((c) => c.state === "operational");
   const mark: keyof typeof SUMMARY_MARK = checking
     ? "checking"
     : !data
@@ -71,9 +73,11 @@ export function StatusSummary() {
             ? "We could not load the current status."
             : stale
               ? `We could not check again just now. Last answer, from ${formatIST(data.updated_at)}:`
-              : allWell
-                ? "Everything is working normally."
-                : "Some parts of the service have problems. Details below."}
+              : data.components.length === 0
+                ? "We do not have the current status."
+                : allWell
+                  ? "Everything is working normally."
+                  : "Some parts of the service have problems. Details below."}
       </span>
     </span>
   );
@@ -108,16 +112,18 @@ export function StatusScreen() {
           <Section panel title={stale ? "At the last check" : "Right now"}>
             <ul className="divide-y divide-line">
               {data.components.map((component) => {
-                const Icon = STATE_ICON[component.state];
+                // A state this page has no words for yet is a doubt, never a page that stops.
+                const state = hasKey(STATE_ICON, component.state) ? component.state : null;
+                const Icon = state ? STATE_ICON[state] : CircleAlert;
                 return (
                   <li
                     key={component.key}
                     className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"
                   >
                     <span className="text-body font-semibold text-ink">{component.name}</span>
-                    <StatusPill tone={STATE_TONE[component.state]}>
+                    <StatusPill tone={state ? STATE_TONE[state] : "warn"}>
                       <Icon aria-hidden className="h-3.5 w-3.5" />
-                      {COMPONENT_STATE_WORDS[component.state]}
+                      {state ? COMPONENT_STATE_WORDS[state] : "Not known"}
                     </StatusPill>
                   </li>
                 );

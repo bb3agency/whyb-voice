@@ -87,3 +87,22 @@ describe("the public status page when the read fails", () => {
     }
   });
 });
+
+describe("the public status page when the answer is odd", () => {
+  it("shows a state it has no words for as not known, and never as all well", async () => {
+    stubApi({
+      [STATUS]: { ...ALL_WELL, components: [...ALL_WELL.components, { key: "sms", name: "Messages", state: "under_repair" }] },
+    });
+    await mount();
+    expect(await screen.findByText("Not known")).toBeTruthy();
+    expect(screen.getByText("Working normally")).toBeTruthy();
+    expect(screen.queryByText("Everything is working normally.")).toBeNull();
+  });
+
+  it("does not call an empty list everything", async () => {
+    stubApi({ [STATUS]: { ...ALL_WELL, components: [] } });
+    await mount();
+    expect(await screen.findByText("We do not have the current status.")).toBeTruthy();
+    expect(screen.queryByText("Everything is working normally.")).toBeNull();
+  });
+});
