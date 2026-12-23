@@ -1098,7 +1098,7 @@ describe("the operator's half", () => {
     await screen.findByText("Vasavi Dental");
     const text = container.textContent ?? "";
     expect(text).toContain("3 usage rows have no cost this month");
-    expect(text).toContain("costs above are floors and the margins are ceilings");
+    expect(text).toContain("real costs are higher and the real margins lower");
     expect(text).toContain("3 not priced");
   });
 
