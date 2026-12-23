@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ReadFailure } from "@/components/admin/readFailure";
 import { Checklist } from "@/components/console/checklist";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
@@ -47,7 +48,7 @@ export function EngineSwitchScreen() {
       <PageTop summary="One engine places and answers every call. Calls in progress finish where they are." />
       {query.error !== null && (
         <Panel>
-          <ProblemNotice error={query.error} what="We could not load the engines" onRetry={() => void query.refetch()} />
+          <ReadFailure error={query.error} what="We could not load the engines" onRetry={() => void query.refetch()} />
         </Panel>
       )}
       {query.isLoading ? (

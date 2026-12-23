@@ -4,12 +4,13 @@ import { useCallback, useState } from "react";
 
 import { PanelBoundary } from "@/app/admin/PanelBoundary";
 import { useAdminAccess } from "@/app/admin/access";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { KeepRoom } from "@/components/arc/waiting";
 import { FoldPanels } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { usePlatformState } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -276,9 +277,10 @@ export function OpsSurface() {
       <PageTop
         summary="Each switch here affects every client and needs a reason."
       />
-      {state.error && (
+      {/* An account that may not see them is told so below, where the switches would be. */}
+      {state.error && !mayManage.refused && (
         <Panel>
-          <ProblemNotice
+          <ReadFailure
             error={state.error}
             what="We could not load the platform's switches"
             onRetry={() => state.refetch()}

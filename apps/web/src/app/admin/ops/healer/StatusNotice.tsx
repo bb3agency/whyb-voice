@@ -48,10 +48,10 @@ export function StatusDialog({ incident, onClose }: { incident: HealerIncident |
     posted(changing ? "Status page notice changed" : "Posted on the status page"),
   );
   // Each opening mounts this afresh, so it starts from what the public reads now.
-  const problems = useHealerIncidents().data?.items ?? [];
+  const problems = useHealerIncidents().data?.items;
   useLanded(
     post.error,
-    problems.some(
+    problems !== undefined && problems.some(
       (one) => one.public && one.public_title === post.variables?.title && (incident === null || one.id === incident.id),
     ),
     onClose,

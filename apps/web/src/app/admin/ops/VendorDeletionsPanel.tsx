@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { Drawer } from "@/components/console/drawer";
 import { CopyButton } from "@/components/interior/copy-button";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   Disclosure,
   FIELD,
@@ -72,17 +73,13 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
         </p>
       }
     >
-      {board.error != null && (
-        <div className={board.data ? "mb-4" : undefined}>
-          <ProblemNotice
-            error={board.error}
-            what={board.data ? "The deletions did not refresh." : "We could not load the deletions to ask for"}
-            onRetry={() => void board.refetch()}
-          />
-        </div>
-      )}
+      {board.data && <ReadAgainFailed className="mb-4" what="The deletions did not load again." read={board} />}
       {!board.data ? (
-        board.error == null && <Skeleton rows={2} />
+        board.error ? (
+          <ProblemNotice error={board.error} what="We could not load the deletions to ask for" onRetry={() => void board.refetch()} />
+        ) : (
+          <Skeleton rows={2} />
+        )
       ) : (
         <div className="space-y-4">
           {waiting.length === 0 ? (

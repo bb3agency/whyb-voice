@@ -24,6 +24,7 @@ import { useClearCompany, type ClearCompany, type ClearCompanyKey } from "@/lib/
 import { lookup } from "@/lib/lookup";
 
 import { ReadFailure } from "@/components/admin/readFailure";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { agentVoiceHref } from "./HostedVoiceList";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
@@ -234,7 +235,7 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
     return () => window.clearTimeout(done);
   }, [settling]);
 
-  if (asked.error != null) {
+  if (asked.error != null && !asked.data) {
     return (
       <Section panel title={title}>
         <ReadFailure
@@ -274,6 +275,8 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
 
   return (
     <Panel as="section" className="space-y-4">
+      {/* The rest stays under it: the test accounts may be open, with a change half made. */}
+      <ReadAgainFailed what={`${title} did not load again.`} read={asked} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-heading text-ink">{title}</h2>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>

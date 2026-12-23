@@ -24,7 +24,8 @@ export function SettingForm({
   onSaved: () => void;
 }) {
   const config = useOpsConfig();
-  if (config.error != null) {
+  // A later read that fails leaves the form: every save is refused if the value has moved.
+  if (config.error != null && !config.data) {
     return (
       <ReadFailure error={config.error} what="The setting could not be read" onRetry={() => void config.refetch()} />
     );

@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { Refused } from "@/components/admin/readFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { useReview, type Review } from "@/lib/api/speaking";
 import { useSpokenStyle, type LanguageStyle } from "@/lib/api/spokenStyle";
 
@@ -52,7 +52,7 @@ export function ReviewScreen({
       ) : (
         <Panel>
           {error != null ? (
-            <ProblemNotice
+            <ReadFailure
               error={error}
               what="This review could not be read"
               onRetry={() => {

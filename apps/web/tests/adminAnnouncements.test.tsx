@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { Providers } from "@/app/providers";
 import { AnnouncementsScreen } from "@/app/admin/announcements/AnnouncementsScreen";
 import {
   AUDIENCE_OPTIONS,
@@ -12,7 +13,7 @@ import {
   EMPTY_DRAFT,
 } from "@/app/admin/announcements/announcementDraft";
 
-import { problem, renderAdminPage } from "./harness";
+import { noReply, problem, renderAdminPage } from "./harness";
 
 const ME = {
   user_id: "admin-1",
@@ -229,6 +230,31 @@ describe("announcements screen", () => {
     const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/admin/announcements");
     expect(JSON.parse(sent?.body ?? "{}")).toMatchObject({ message: "New voices are here.", audience: "all", tone: "info" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("closes on its own when it was published and only the answer was lost", async () => {
+    let published = false;
+    const message = "New voices are here.";
+    const { calls } = renderAdminPage(
+      <Providers>
+        <AnnouncementsScreen />
+      </Providers>,
+      {
+        "/v1/admin/me": ME,
+        "GET /v1/admin/announcements": () =>
+          published ? { items: [{ ...SHOWING, id: "a9", message }], total: 1 } : { items: [], total: 0 },
+        "POST /v1/admin/announcements": () => {
+          published = true;
+          return noReply();
+        },
+      },
+    );
+    const drawer = await openComposer();
+    fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: message } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 
   it("asks before ending one, then ends it", async () => {

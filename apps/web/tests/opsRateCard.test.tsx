@@ -1468,6 +1468,17 @@ describe("recording the next rate card", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Scheduled changes" }));
   });
 
+  it("refuses a price that is not written in figures, before anything is sent", async () => {
+    const { calls } = renderOps(routes({ [OPS_RATE_CARD_PATH]: fullCard() }));
+    fireEvent.click(await screen.findByRole("button", { name: /Record a new card/ }));
+    // The server's decimal reads this as fifty rupees.
+    fireEvent.change(screen.getByLabelText(/Clear, ₹ a minute/), { target: { value: "5e1" } });
+    fireEvent.change(screen.getByLabelText(/Type RECORD/), { target: { value: "RECORD" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Record card$/ }));
+    expect(await screen.findByText("Enter the price of a Clear minute, in figures like 4.50.")).toBeTruthy();
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
   it("shows what each rate moved by, against the card in force", async () => {
     renderOps(routes({ [OPS_RATE_CARD_PATH]: fullCard() }));
 

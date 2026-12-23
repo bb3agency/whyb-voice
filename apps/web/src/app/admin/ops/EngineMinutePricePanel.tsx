@@ -38,7 +38,7 @@ import { LockedReason } from "./opsLanguage";
 type Access = { allowed: boolean; reason: string | null };
 
 /** Rupees per minute: positive, at most six decimals. The server re-checks. */
-const RUPEES_PER_MIN = "^(?:0*[1-9]\\d{0,5}(?:\\.\\d{1,6})?|0*\\.\\d{0,5}[1-9]\\d{0,5})$";
+export const RUPEES_PER_MIN = "^(?:0*[1-9]\\d{0,5}(?:\\.\\d{1,6})?|0*\\.\\d{0,5}[1-9]\\d{0,5})$";
 
 /** Each rate key as one rung's minute: every engine runs on our own keys. */
 const KEY_LABELS: Record<string, string> = {

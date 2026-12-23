@@ -9,6 +9,7 @@ import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SettingsLayout, useActiveSection } from "@/components/console/settingsLayout";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useOpsConfig, type ConfigList } from "@/lib/api/opsConfig";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -82,14 +83,16 @@ function ReadableConfigScreen({ mayConfigure, maySecrets }: { mayConfigure: Acce
       mayConfigure={mayConfigure}
       maySecrets={maySecrets}
       problem={
-        query.error ? (
+        !query.error ? null : query.data ? (
+          <ReadAgainFailed what="The settings did not load again." read={query} />
+        ) : (
           <ProblemNotice
             error={query.error}
-            what={query.data ? "The settings did not refresh." : "We could not load the platform configuration"}
-            note={query.data ? undefined : "The settings in force are unaffected."}
+            what="We could not load the platform configuration"
+            note="The settings in force are unaffected."
             onRetry={() => query.refetch()}
           />
-        ) : null
+        )
       }
     />
   );

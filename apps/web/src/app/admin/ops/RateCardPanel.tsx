@@ -3,6 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { RUPEES_PER_MIN } from "@/app/admin/ops/EngineMinutePricePanel";
 import { FormFoot } from "@/app/admin/ops/FormFoot";
 import { LockedReason, fxSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { useInlineForm } from "@/app/admin/ops/useInlineForm";
@@ -923,8 +924,10 @@ function RecordCardForm({
               <label key={voice.voice_tier} className="block">
                 <span className={FIELD_LABEL}>{voice.tier_label}, ₹ a minute</span>
                 <input
-                  {...valid.field(voice.voice_tier, `Enter the price of a ${voice.tier_label} minute.`)}
+                  {...valid.field(voice.voice_tier, `Enter the price of a ${voice.tier_label} minute, in figures like 4.50.`)}
                   required
+                  // The server reads "5e1" as fifty rupees, and the email to every client goes out at once.
+                  pattern={RUPEES_PER_MIN}
                   value={typed}
                   onChange={(e) => setDraft((held) => ({ ...held, [voice.voice_tier]: e.target.value }))}
                   inputMode="decimal"

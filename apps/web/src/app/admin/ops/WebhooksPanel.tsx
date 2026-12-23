@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   ANY_LENGTH_LABEL,
   FIELD,
@@ -77,17 +78,13 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
       }
     >
       {/* A later read that fails leaves the rows: one may be open with a vendor's key typed into it. */}
-      {list.error != null && (
-        <div className={list.data ? "mb-4" : undefined}>
-          <ProblemNotice
-            error={list.error}
-            what={list.data ? "The webhooks did not refresh." : "We could not load the webhooks"}
-            onRetry={() => void list.refetch()}
-          />
-        </div>
-      )}
+      {list.data && <ReadAgainFailed className="mb-4" what="The webhooks did not load again." read={list} />}
       {!list.data ? (
-        list.error == null && <Skeleton rows={4} />
+        list.error ? (
+          <ProblemNotice error={list.error} what="We could not load the webhooks" onRetry={() => void list.refetch()} />
+        ) : (
+          <Skeleton rows={4} />
+        )
       ) : (
         <ul className="divide-y divide-line" aria-label="Webhooks">
           {rows.map((row) => {

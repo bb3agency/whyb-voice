@@ -7,6 +7,7 @@ import { ListPlus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useLanded } from "@/app/admin/useLanded";
+import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { MonoValue, dncSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -123,6 +124,7 @@ export function DncScreen() {
   // `entries.data`, never `?? []`: "the server said none" and "the server did not answer"
   // are opposite facts about our compliance posture.
   const rows = entries.data;
+  const barred = isForbidden(entries.error);
   // At the endpoint's ceiling the count stops being a total (it clamps, with no offset).
   const truncated = rows !== undefined && rows.length >= DNC_LIST_LIMIT;
   const digits = query.replace(/\D/g, "");
@@ -280,121 +282,124 @@ export function DncScreen() {
         }
       />
 
-      {!write.allowed && write.reason ? (
+      {write.reason !== null || barred ? (
         <Panel>
-          <Refused reason={write.reason} />
+          <Refused reason={write.reason ?? forbiddenReason(entries.error)} />
         </Panel>
       ) : null}
 
-      <Section
-        panel
-        title="Suppressed for every client"
-        action={
-          // The page's own line has the total; this says what the search or the ceiling left of it.
-          truncated ? (
-            <span>{`Showing the ${formatCount(DNC_LIST_LIMIT)} most recently added`}</span>
-          ) : rows && shown && digits ? (
-            <span>{`${formatCount(shown.length)} of ${formatCount(rows.length)}`}</span>
-          ) : undefined
-        }
-      >
-        {entries.error != null && (
-          // An operator who cannot see the list is the one most likely to assume it is empty.
-          <ProblemNotice
-            error={entries.error}
-            what="The platform-wide list could not be read"
-            note="This screen will not tell you what is suppressed, and it will not tell you nothing is. Suppressed numbers are still never called."
-            onRetry={() => void entries.refetch()}
-          />
-        )}
-
-        {entries.isLoading ? (
-          <Skeleton rows={5} label="Loading the platform-wide list" />
-        ) : !rows || !shown ? null : rows.length === 0 ? (
-          <div ref={next.empty} tabIndex={-1} className="outline-none">
-            <EmptyState
-              align="start"
-              message="No number is suppressed platform-wide."
-              hint="Clients' own do-not-call lists are separate and are not shown here."
+      {/* An account that may not read it has been told so above; there is no list to go under a title. */}
+      {barred ? null : (
+        <Section
+          panel
+          title="Suppressed for every client"
+          action={
+            // The page's own line has the total; this says what the search or the ceiling left of it.
+            truncated ? (
+              <span>{`Showing the ${formatCount(DNC_LIST_LIMIT)} most recently added`}</span>
+            ) : rows && shown && digits ? (
+              <span>{`${formatCount(shown.length)} of ${formatCount(rows.length)}`}</span>
+            ) : undefined
+          }
+        >
+          {entries.error != null && (
+            // An operator who cannot see the list is the one most likely to assume it is empty.
+            <ProblemNotice
+              error={entries.error}
+              what="The platform-wide list could not be read"
+              note="This screen will not tell you what is suppressed, and it will not tell you nothing is. Suppressed numbers are still never called."
+              onRetry={() => void entries.refetch()}
             />
-          </div>
-        ) : (
-          <>
-            <div className="pb-3">
-              <SearchField
-                ref={search.ref}
-                label="Find a number"
-                hideLabel
-                inputMode="tel"
-                autoComplete="off"
-                value={query}
-                onValueChange={changeQuery}
-                placeholder="Find a number"
-                className="max-w-xs"
+          )}
+
+          {entries.isLoading ? (
+            <Skeleton rows={5} label="Loading the platform-wide list" />
+          ) : !rows || !shown ? null : rows.length === 0 ? (
+            <div ref={next.empty} tabIndex={-1} className="outline-none">
+              <EmptyState
+                align="start"
+                message="No number is suppressed platform-wide."
+                hint="Clients' own do-not-call lists are separate and are not shown here."
               />
             </div>
-            {lookup.error ? (
+          ) : (
+            <>
               <div className="pb-3">
-                <ProblemNotice
-                  error={lookup.error}
-                  what="The whole list could not be searched"
-                  onRetry={() => lookup.mutate(query)}
+                <SearchField
+                  ref={search.ref}
+                  label="Find a number"
+                  hideLabel
+                  inputMode="tel"
+                  autoComplete="off"
+                  value={query}
+                  onValueChange={changeQuery}
+                  placeholder="Find a number"
+                  className="max-w-xs"
                 />
               </div>
-            ) : null}
-            {shown.length === 0 ? (
-              <div className="space-y-3">
-                {/* Present from the first miss, so the answer that replaces its words is read out. */}
-                <div ref={answer.ref} role="status" tabIndex={-1} className="outline-none">
-                  <p className="text-body font-semibold text-ink">{said.message}</p>
-                  {said.hint ? <p className="mt-1 text-meta text-ink-muted">{said.hint}</p> : null}
-                </div>
-                {found ? (
-                  <DataTable
-                    rows={[found]}
-                    columns={columns}
-                    getRowId={entryId}
-                    label="The number found"
-                    className="-mb-2"
+              {lookup.error ? (
+                <div className="pb-3">
+                  <ProblemNotice
+                    error={lookup.error}
+                    what="The whole list could not be searched"
+                    onRetry={() => lookup.mutate(query)}
                   />
-                ) : (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    {truncated && !whole && digits.length >= 10 && lookup.data === undefined ? (
-                      <ActionButton
-                        variant="secondary"
-                        status={lookupFeedback.status}
-                        pendingLabel="Searching…"
-                        onClick={() => lookup.mutate(query, { onSuccess: answer.arrive })}
-                      >
-                        Search every suppression
-                      </ActionButton>
-                    ) : null}
-                    <button
-                      type="button"
-                      className={TEXT_ACTION}
-                      onClick={() => {
-                        changeQuery("");
-                        search.arrive();
-                      }}
-                    >
-                      Clear search
-                    </button>
+                </div>
+              ) : null}
+              {shown.length === 0 ? (
+                <div className="space-y-3">
+                  {/* Present from the first miss, so the answer that replaces its words is read out. */}
+                  <div ref={answer.ref} role="status" tabIndex={-1} className="outline-none">
+                    <p className="text-body font-semibold text-ink">{said.message}</p>
+                    {said.hint ? <p className="mt-1 text-meta text-ink-muted">{said.hint}</p> : null}
                   </div>
-                )}
-              </div>
-            ) : (
-              <DataTable
-                rows={shown}
-                columns={columns}
-                getRowId={entryId}
-                label="Numbers suppressed for every client"
-                partialNote={truncated ? "Sorted within the most recently added only." : undefined}
-                className="-mb-2"
-              />
-            )}
-          </>
-        )}
-      </Section>
+                  {found ? (
+                    <DataTable
+                      rows={[found]}
+                      columns={columns}
+                      getRowId={entryId}
+                      label="The number found"
+                      className="-mb-2"
+                    />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      {truncated && !whole && digits.length >= 10 && lookup.data === undefined ? (
+                        <ActionButton
+                          variant="secondary"
+                          status={lookupFeedback.status}
+                          pendingLabel="Searching…"
+                          onClick={() => lookup.mutate(query, { onSuccess: answer.arrive })}
+                        >
+                          Search every suppression
+                        </ActionButton>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={TEXT_ACTION}
+                        onClick={() => {
+                          changeQuery("");
+                          search.arrive();
+                        }}
+                      >
+                        Clear search
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <DataTable
+                  rows={shown}
+                  columns={columns}
+                  getRowId={entryId}
+                  label="Numbers suppressed for every client"
+                  partialNote={truncated ? "Sorted within the most recently added only." : undefined}
+                  className="-mb-2"
+                />
+              )}
+            </>
+          )}
+        </Section>
+      )}
 
       <Drawer
         open={adding}

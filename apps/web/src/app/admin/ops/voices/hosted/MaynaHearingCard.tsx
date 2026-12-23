@@ -24,6 +24,7 @@ import { useMaynaHearing, type MaynaHearing } from "@/lib/api/opsHostedVoices";
 import { lookup } from "@/lib/lookup";
 
 import { ReadFailure } from "@/components/admin/readFailure";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { agentVoiceHref } from "./HostedVoiceList";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
@@ -132,7 +133,7 @@ export function MaynaHearingCard() {
     return () => window.clearTimeout(done);
   }, [settling]);
 
-  if (asked.error != null) {
+  if (asked.error != null && !asked.data) {
     return (
       <Section panel title={TITLE}>
         <ReadFailure
@@ -172,6 +173,8 @@ export function MaynaHearingCard() {
 
   return (
     <Panel as="section" className="space-y-4">
+      {/* The rest stays under it: a move may be open, with its reason typed. */}
+      <ReadAgainFailed what="Whether Mayna is ready did not load again." read={asked} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-heading text-ink">{TITLE}</h2>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>

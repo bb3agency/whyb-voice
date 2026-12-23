@@ -4,12 +4,12 @@ import { useState, type Ref } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
-import { Refused } from "@/components/admin/readFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { EmptyState } from "@/components/console/emptyState";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, Skeleton } from "@/components/ui";
 import { useMaintenanceBoard, type MaintenanceBoard } from "@/lib/api/maintenance";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
@@ -61,7 +61,7 @@ export default function MaintenancePage() {
         </Panel>
       ) : board.error !== null ? (
         <Panel>
-          <ProblemNotice
+          <ReadFailure
             error={board.error}
             what="The maintenance board could not be read"
             note="This is not an empty schedule. Do not book a window until it reads."

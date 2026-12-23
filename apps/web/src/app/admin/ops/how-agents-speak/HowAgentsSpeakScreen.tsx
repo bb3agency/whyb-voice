@@ -5,7 +5,7 @@ import { useIsFetching } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { Refused } from "@/components/admin/readFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -160,7 +160,7 @@ export function HowAgentsSpeakScreen() {
         </Panel>
       ) : list.error != null && !list.data ? (
         <Panel>
-          <ProblemNotice error={list.error} what="The languages could not be read" onRetry={() => void list.refetch()} />
+          <ReadFailure error={list.error} what="The languages could not be read" onRetry={() => void list.refetch()} />
         </Panel>
       ) : !list.data ? (
         <Panel>

@@ -16,10 +16,21 @@ export function Refused({ reason }: { reason: string | null }) {
  * A list or a page of figures that did not come back. A refusal for want of a permission is said
  * once, as a rule rather than a failure, and without a retry that could only be refused again.
  */
-export function ReadFailure({ error, what, onRetry }: { error: unknown; what: string; onRetry: () => void }) {
+export function ReadFailure({
+  error,
+  what,
+  note,
+  onRetry,
+}: {
+  error: unknown;
+  what: string;
+  /** What the failure does not mean; a refusal says nothing about the thing itself. */
+  note?: string;
+  onRetry: () => void;
+}) {
   return isForbidden(error) ? (
     <Refused reason={forbiddenReason(error)} />
   ) : (
-    <ProblemNotice error={error} what={what} onRetry={onRetry} />
+    <ProblemNotice error={error} what={what} note={note} onRetry={onRetry} />
   );
 }

@@ -49,8 +49,11 @@ import {
   type AnnouncementDraft,
 } from "./announcementDraft";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { ReadFailure } from "@/components/admin/readFailure";
+import { useToast } from "@/components/arc/toast";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
+import { useLanded } from "@/lib/useLanded";
 
 const STATE: Record<AdminAnnouncement["state"], { label: string; tone: NoticeTone }> = {
   showing: { label: "Showing now", tone: "ok" },
@@ -100,6 +103,17 @@ export function AnnouncementsScreen() {
   const [ending, setEnding] = useState<AdminAnnouncement | null>(null);
   const calledOff = ending?.state === "scheduled";
   const formId = useId();
+  const { toast } = useToast();
+  // Published though the answer was lost: pressed again it would show clients the same thing twice.
+  const beforeSending = useLanded(
+    create.error,
+    list.data?.items,
+    (row) => row.message === create.variables?.message,
+    () => {
+      close();
+      toast({ kind: "success", title: "Announcement published" });
+    },
+  );
 
   const open = (next: Editing) => {
     const start = next.mode === "edit" ? draftFrom(next.row) : EMPTY_DRAFT;
@@ -127,6 +141,7 @@ export function AnnouncementsScreen() {
     if (!valid) setAttempts((before) => before + 1);
     if (!valid || saving.status === "pending" || !editing) return;
     if (editing.mode === "create") {
+      beforeSending();
       create.mutate(createInput(draft), { onSuccess: close });
     } else if (change && !unchanged) {
       update.mutate({ id: editing.row.id, change }, { onSuccess: close });
@@ -191,7 +206,7 @@ export function AnnouncementsScreen() {
         />
 
         {list.error ? (
-          <ProblemNotice what="Announcements did not load." error={list.error} onRetry={() => void list.refetch()} />
+          <ReadFailure what="Announcements did not load." error={list.error} onRetry={() => void list.refetch()} />
         ) : !rows ? (
           <Skeleton rows={3} label="Loading announcements…" />
         ) : rows.length === 0 ? (

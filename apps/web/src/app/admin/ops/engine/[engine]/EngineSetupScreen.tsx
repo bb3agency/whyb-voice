@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
@@ -49,7 +50,7 @@ export function EngineSetupScreen({ name }: { name: string }) {
         <>
           {!current && (
             <Panel>
-              <ProblemNotice error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
+              <ReadFailure error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
             </Panel>
           )}
           <Setup engine={engine} state={state} current={current} />
@@ -59,7 +60,7 @@ export function EngineSetupScreen({ name }: { name: string }) {
           <PageTop back={BACK} />
           <Panel>
           {query.error !== null ? (
-            <ProblemNotice error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
+            <ReadFailure error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
           ) : query.isLoading ? (
             <Skeleton rows={5} label="Loading the set-up steps" />
           ) : (

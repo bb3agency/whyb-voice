@@ -8,6 +8,7 @@ import { SearchField } from "@/components/arc/search-field";
 import { StatusPill } from "@/components/console/statusPill";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   FIELD,
   FIELD_HINT,
@@ -81,21 +82,13 @@ export function PipecatCloudPanel({
         )
       }
     >
-      {overview.error != null && (
-        <div className={overview.data ? "mb-4" : undefined}>
-          <ProblemNotice
-            error={overview.error}
-            what={
-              overview.data
-                ? "The call loop did not refresh."
-                : "We could not read our call loop on Pipecat Cloud"
-            }
-            onRetry={() => void overview.refetch()}
-          />
-        </div>
-      )}
+      {overview.data && <ReadAgainFailed className="mb-4" what="The call loop did not load again." read={overview} />}
       {!overview.data ? (
-        overview.error == null && <Skeleton rows={3} />
+        overview.error ? (
+          <ProblemNotice error={overview.error} what="We could not read our call loop on Pipecat Cloud" onRetry={() => void overview.refetch()} />
+        ) : (
+          <Skeleton rows={3} />
+        )
       ) : !hostedHere ? (
         <p className="text-body text-ink-muted">
           The call loop runs on our own server. Nothing here asks Pipecat Cloud.
