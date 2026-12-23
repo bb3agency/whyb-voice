@@ -282,7 +282,7 @@ export function TestCallForm({
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <label className={`min-w-[min(12rem,100%)] flex-1 max-sm:basis-full ${look ? "" : "text-meta font-emphasis text-ink"}`}>
+        <label className={`min-w-0 grow basis-48 max-sm:basis-full ${look ? "" : "text-meta font-emphasis text-ink"}`}>
           <span className={look ? FIELD_LABEL : undefined}>{numbers.length > 0 ? "Number to call" : "Your number"}</span>
           <input
             type="tel"
