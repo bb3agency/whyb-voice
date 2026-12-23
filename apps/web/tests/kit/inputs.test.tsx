@@ -225,6 +225,32 @@ describe("search field", () => {
     expect(box.value).toBe("");
     expect(onSearch).toHaveBeenLastCalledWith("");
   });
+
+  it("deferred, it shows every letter while the screen is behind, and takes what the screen puts in", async () => {
+    let screenHas = "";
+    function Box() {
+      const [value, setValue] = useState("");
+      screenHas = value;
+      return (
+        <>
+          <SearchField label="Search leads" deferred value={value} onValueChange={setValue} />
+          <button onClick={() => setValue("")}>Clear all filters</button>
+        </>
+      );
+    }
+    render(<Box />);
+    const box = screen.getByRole("searchbox", { name: "Search leads" }) as HTMLInputElement;
+    for (const typed of ["r", "ra", "rav", "ravi"]) {
+      fireEvent.change(box, { target: { value: typed } });
+      expect(box.value).toBe(typed);
+    }
+    await waitFor(() => expect(screenHas).toBe("ravi"));
+    expect(box.value).toBe("ravi");
+    fireEvent.click(screen.getByText("Clear all filters"));
+    expect(box.value).toBe("");
+    fireEvent.change(box, { target: { value: "s" } });
+    expect(box.value).toBe("s");
+  });
 });
 
 describe("combobox", () => {

@@ -16,7 +16,7 @@
  * toolbar that has no room for an always-open box; from `sm` up it is the plain field.
  */
 
-import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type InputHTMLAttributes } from "react";
+import { forwardRef, startTransition, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import { Search, X } from "lucide-react";
 import { useLook } from "@/lib/look";
 import clsx from "clsx";
@@ -34,6 +34,12 @@ export type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type
   onSearch?: (query: string) => void;
   debounceMs?: number;
   clearLabel?: string;
+  /**
+   * For a box over a long table that its own screen draws: the letter shows at once and the screen
+   * follows when it has time, a later letter overtaking it. Not where Enter reads `value`, which
+   * can still be a letter behind.
+   */
+  deferred?: boolean;
   /** Pressing "/" anywhere outside a field focuses this box. One per screen. */
   slashToFocus?: boolean;
   /** Extra classes for the wrapper (its width). */
@@ -44,8 +50,9 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
   {
     label,
     hideLabel = false,
-    value,
-    onValueChange,
+    value: screenValue,
+    onValueChange: tellScreen,
+    deferred = false,
     onSearch,
     debounceMs = 300,
     clearLabel = "Clear search",
@@ -62,6 +69,22 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
   const look = useLook();
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
+  const [typed, setTyped] = useState(screenValue);
+  const told = useRef(screenValue);
+  // A layout effect, so it runs before the next letter: what differs then came from elsewhere
+  // (filters cleared, a saved view), never from a letter on its way.
+  useLayoutEffect(() => {
+    if (screenValue === told.current) return;
+    told.current = screenValue;
+    setTyped(screenValue);
+  }, [screenValue]);
+  const value = deferred ? typed : screenValue;
+  const onValueChange = (next: string) => {
+    if (!deferred) return tellScreen(next);
+    setTyped(next);
+    told.current = next;
+    startTransition(() => tellScreen(next));
+  };
   const searchRef = useRef(onSearch);
   searchRef.current = onSearch;
   const lastSent = useRef(value);

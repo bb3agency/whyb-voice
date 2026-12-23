@@ -124,6 +124,7 @@ export function LeadsToolbar({
           maxLength={60}
           placeholder="Name or last digits"
           slashToFocus
+          deferred
         />
       </div>
 

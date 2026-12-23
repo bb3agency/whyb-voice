@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -62,8 +62,11 @@ const PLAIN_ROWS = [
  * WHERE A NUMBER MAY GO, which D-436 changed in one direction only. The list renders
  * numbers IN FULL — a client checking "did we suppress the person shouting at me?"
  * cannot do it against dots. What has NOT changed is the URL rule (hard rule 6).
+ *
+ * In a `memo` because the numbers box above it is typed into: without one each letter drew all
+ * 500 rows again.
  */
-export function SuppressedList({
+export const SuppressedList = memo(function SuppressedList({
   session,
   canSuppress,
   onTakenOff,
@@ -286,7 +289,7 @@ export function SuppressedList({
       )}
     </>
   );
-}
+});
 
 function RowAction({
   entry,
