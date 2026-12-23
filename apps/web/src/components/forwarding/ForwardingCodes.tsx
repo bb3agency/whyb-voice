@@ -88,8 +88,10 @@ function CodeList({
 
 /** The codes that switch off what the chosen mode switched on. */
 function switchingOff(codes: ForwardingCode[], mode: ForwardingMode): ForwardingCode[] {
-  return codes.filter((code) =>
-    mode === "all_calls" ? code.condition === "all_calls" || code.condition === "everything" : code.condition !== "all_calls",
+  return codes.filter(
+    (code) =>
+      code.deactivate != null &&
+      (mode === "all_calls" ? code.condition === "all_calls" || code.condition === "everything" : code.condition !== "all_calls"),
   );
 }
 
@@ -178,7 +180,21 @@ export function ForwardingCodes({
     );
   }
 
-  const sources = new Set(guide.codes.map((code) => code.evidence));
+  const sourcesOf = (codes: ForwardingCode[]) =>
+    [...new Set(codes.map((code) => EVIDENCE_LABEL[code.evidence]))].join(", and from ");
+  const onSources = sourcesOf(activating(guide.codes, mode));
+  // The one code from the standard covers what the others do, so its source is not worth a word.
+  const offSources = sourcesOf(switchingOff(guide.codes, mode).filter((code) => code.condition !== "all_conditional"));
+  // Only what the chosen mode needs: a set with nothing for it is not shown.
+  const unconfirmed = guide.unconfirmed
+    .map((set) => ({
+      ...set,
+      codes:
+        set.label === "Standard codes"
+          ? activating(set.codes, mode)
+          : set.codes.filter((c) => c.activate && (c.condition === "all_calls") === (mode === "all_calls")),
+    }))
+    .filter((set) => set.codes.length > 0);
   return (
     <div className="space-y-4">
       {guide.method === "app" ? (
@@ -198,8 +214,9 @@ export function ForwardingCodes({
               {mode === "all_calls" ? "Dial this once" : "Dial these once, one after the other"}
             </p>
             <InfoTip label="Where these codes come from">
-              They come from {[...sources].map((source) => EVIDENCE_LABEL[source]).join(", and from ")}.
-              They stay on until you switch them off.
+              They come from {onSources}
+              {offSources === onSources ? "" : `, and the ones that switch it off from ${offSources}`}. They stay on
+              until you switch them off.
             </InfoTip>
           </div>
           <p className="text-meta text-ink-muted">
@@ -213,7 +230,7 @@ export function ForwardingCodes({
         </div>
       )}
 
-      {guide.unconfirmed.length > 0 && (
+      {unconfirmed.length > 0 && (
         <Disclosure
           title="Codes other sites give"
           subtitle="Not from the provider. Check in its app first."
@@ -221,11 +238,11 @@ export function ForwardingCodes({
           headingLevel={headingLevel === 2 ? 3 : 4}
         >
           <div className="space-y-3">
-            {guide.unconfirmed.map((set) => (
+            {unconfirmed.map((set) => (
               <div key={set.label}>
                 <p className="text-meta font-semibold text-ink">{set.label}</p>
                 <CodeList
-                  codes={set.label === "Standard codes" ? activating(set.codes, mode) : set.codes.filter((c) => c.activate)}
+                  codes={set.codes}
                   numberE164={whybNumber}
                   seconds={seconds}
                 />

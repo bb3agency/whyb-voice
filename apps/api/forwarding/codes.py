@@ -21,18 +21,20 @@ Not verified anywhere, and therefore left to the self-test rather than stated: t
 switched-off or flight-mode phone forwards at once on Indian networks, that Wi-Fi calling
 keeps a flight-mode phone reachable, and whether each carrier honours the ring time.
 
-REPORTED ONLY, so no code's evidence class rests on it. A web search on 23 Dec 2026 returned
-summaries of pages this machine's network refuses to open; whoever opens one updates its codes'
-class, source and `READ_ON`:
+WHAT AIRTEL PRINTS (its own pages, read 23 Dec 2026). The four stop codes and `##002#` are
+printed exactly as ours. The switch-on codes are not: one page has "21*SecondaryNumber#", with
+67, 61 and 62 alike, another "Dial *21 followed by the number", so the leading `**` still rests on
+the secondary guides. The no-answer code is printed with no ring time. Both the Airtel Thanks app
+and the phone's own settings are given as other ways to set it, for every condition.
 
-* Airtel: airtel.in/blog/airtel-app/call-forwarding-in-airtel/ gives 21, 67, 61 and 62 with
-  `##21#`, `##67#`, `##61#` and `##62#` to stop each; airtel.in/ir-terms/ gives `##002#`.
-* BSNL: bsnl.co.in/opencms/bsnl/BSNL/services/mobile/mobile_cf.html gives the same codes, with
-  +91 before a mobile number.
-* The Department of Telecommunications told operators on 28 Mar 2024 to stop USSD call
-  forwarding from 15 Apr 2024, naming *401# (press reports; the order itself was not found).
-  Whether that reaches the standard codes here, or is still in force, no result says, so every
-  codes note names the phone's own settings as the way round a code that does not work.
+REPORTED ONLY: search summaries of pages that could not be opened on 23 Dec 2026, so no code's
+class rests on them.
+
+* BSNL's own page, bsnl.co.in/opencms/bsnl/BSNL/services/mobile/mobile_cf.html (it resets the
+  connection), gives the same codes, with +91 before a mobile number.
+* The government's release of 11 Jan 2024 (PIB 1995304) warns of callers who ask people to dial
+  *401# and a number, which sends every call to them; the press says operators were told to stop
+  USSD call forwarding from 15 Apr 2024. Nothing found says the standard codes are covered.
 
 tel: links are not offered: iOS does not dial a link containing `*` or `#` ("the Phone app
 does not attempt to dial", developer.apple.com PhoneLinks reference, read 11 Oct 2026), so
@@ -49,21 +51,24 @@ EvidenceClass = Literal["carrier_own", "standards_body", "web_secondary"]
 _TS_22082: Final = "https://whatthespec.net/friendlyspec/spec/22.082/19.0.0"
 _TS_22030_DRAFT: Final = "https://3gpp.org/FTP/tsg_sa/WG1_Serv/TSGS1_08_Beijing/Docs/S1-000154.doc"
 _VI: Final = "https://www.myvi.in/blog/how-to-activate-and-deactivate-call-forwarding-code-on-vi"
-_AIRTEL: Final = "https://www.airtel.in/blog/airtel-app/divert-calls-in-airtel/"
+_AIRTEL: Final = "https://www.airtel.in/blog/airtel-app/call-forwarding-in-airtel/"
+_AIRTEL_ROAMING: Final = "https://www.airtel.in/ir-terms/"
 _JIO: Final = "https://www.jio.com/help/faq/mobile/services/hd-voice/how-can-i-activate-call-forwarding-service"
 _TELECOMTALK: Final = "https://telecomtalk.info/how-to-start-and-stop-call-forwarding/493353/"
+#: The oldest reading a code here rests on. Airtel's pages were read later, on 23 Dec 2026.
 READ_ON: Final = "2026-10-11"
 
 
 @dataclass(frozen=True, slots=True)
 class Code:
-    """One thing to dial, and how to undo it."""
+    """What one page gives for one condition: the code that switches it on, the one that
+    switches it off, or both. A carrier may print one of the two, and each has its own source."""
 
     #: `no_answer`, `busy`, `unreachable`, `all_calls`, `all_conditional`, `everything`, or
     #: `disputed` for a code whose meaning the sources disagree on.
     condition: str
     activate: str | None
-    #: None when no source gives one for this condition alone.
+    #: None when this source gives no stop code for this condition alone.
     deactivate: str | None
     evidence: EvidenceClass
     source: str
@@ -84,19 +89,34 @@ class CarrierGuide:
     note: str | None = None
 
 
-def _gsm(stars: str, evidence: EvidenceClass, source: str) -> tuple[Code, ...]:
+#: The evidence class of a code and the page it was read on.
+_Read = tuple[EvidenceClass, str]
+
+
+def _gsm(
+    stars: str, on: _Read, *, off: _Read | None = None, everything: _Read | None = None
+) -> tuple[Code, ...]:
     """The standard GSM set. `stars` is `**` (register and activate) or the single `*` Vi
-    prints on its own page."""
+    prints on its own page. `off` and `everything` are where the stop codes were read, when
+    that is not where the switch-on codes were."""
+    off = off or on
     return (
-        Code("no_answer", f"{stars}61*{{number}}**{{seconds}}#", "##61#", evidence, source),
-        Code("busy", f"{stars}67*{{number}}#", "##67#", evidence, source),
-        Code("unreachable", f"{stars}62*{{number}}#", "##62#", evidence, source),
-        Code("all_calls", f"{stars}21*{{number}}#", "##21#", evidence, source),
+        Code("no_answer", f"{stars}61*{{number}}**{{seconds}}#", None, *on),
+        Code("busy", f"{stars}67*{{number}}#", None, *on),
+        Code("unreachable", f"{stars}62*{{number}}#", None, *on),
+        Code("all_calls", f"{stars}21*{{number}}#", None, *on),
+        Code("no_answer", None, "##61#", *off),
+        Code("busy", None, "##67#", *off),
+        Code("unreachable", None, "##62#", *off),
+        Code("all_calls", None, "##21#", *off),
         # TS 22.030 Annex B: 004 = all conditional forwards, 002 = every forward. Read in a
         # 2000 SA1 draft of that table, not the current text: standards body, draft.
         Code("all_conditional", None, "##004#", "standards_body", _TS_22030_DRAFT),
-        Code("everything", None, "##002#", evidence, source),
+        Code("everything", None, "##002#", *(everything or off)),
     )
+
+
+_GUIDES_SAY: Final[_Read] = ("web_secondary", _TELECOMTALK)
 
 
 #: The ring-time clause of the no-answer code is the standard's, whatever the carrier.
@@ -106,9 +126,12 @@ GUIDES: Final[dict[str, CarrierGuide]] = {
     "airtel": CarrierGuide(
         carrier="airtel",
         method="codes",
-        # Airtel's own page (`AIRTEL_SOURCE`, read 11 Oct 2026) gave the all-calls divert and
-        # the Thanks app; the conditional codes are from secondary guides.
-        codes=_gsm("**", "web_secondary", _TELECOMTALK),
+        codes=_gsm(
+            "**",
+            _GUIDES_SAY,
+            off=("carrier_own", _AIRTEL),
+            everything=("carrier_own", _AIRTEL_ROAMING),
+        ),
         app_path="Airtel Thanks app, or your phone's Settings > Phone > Call forwarding",
         note=(
             "If a code does not work, change call forwarding in the Airtel Thanks app or your "
@@ -118,7 +141,7 @@ GUIDES: Final[dict[str, CarrierGuide]] = {
     "vi": CarrierGuide(
         carrier="vi",
         method="codes",
-        codes=_gsm("*", "carrier_own", _VI),
+        codes=_gsm("*", ("carrier_own", _VI)),
         note=(
             "If a code does not work, change call forwarding in your phone's call settings, or ask "
             "Vi to do it."
@@ -127,7 +150,7 @@ GUIDES: Final[dict[str, CarrierGuide]] = {
     "bsnl": CarrierGuide(
         carrier="bsnl",
         method="codes",
-        codes=_gsm("**", "web_secondary", _TELECOMTALK),
+        codes=_gsm("**", _GUIDES_SAY),
         note=(
             "If a code does not work, change call forwarding in your phone's call settings, or ask "
             "BSNL to do it."
@@ -142,13 +165,14 @@ GUIDES: Final[dict[str, CarrierGuide]] = {
             "Or on your phone: Settings > Call > Advanced settings > Call forwarding."
         ),
         unconfirmed=(
-            ("Standard codes", _gsm("**", "web_secondary", _TELECOMTALK)),
+            ("Standard codes", _gsm("**", _GUIDES_SAY)),
             (
                 "Jio-style codes",
-                # Sites disagree on whether *403 and *409 are no-answer or unreachable, and
-                # some say *401 no longer works; no source gives a per-condition stop code.
+                # Sites disagree on whether *403 and *409 are no-answer or unreachable; no
+                # source gives a per-condition stop code. The all-calls code they give, *401, is
+                # left out: it is the one fraudsters talk people into dialling (module
+                # docstring), and no Jio page read for this gives it for a mobile number.
                 (
-                    Code("all_calls", "*401*{number}", None, "web_secondary", _TELECOMTALK),
                     Code("busy", "*405*{number}", None, "web_secondary", _TELECOMTALK),
                     Code("disputed", "*403*{number}", None, "web_secondary", _TELECOMTALK),
                     Code("disputed", "*409*{number}", None, "web_secondary", _TELECOMTALK),

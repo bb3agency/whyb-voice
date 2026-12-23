@@ -369,6 +369,30 @@ def test_every_code_carries_its_evidence_and_the_timer_is_the_standards() -> Non
     assert codes.dialled_form("+919812345678") == "09812345678"
 
 
+def test_a_code_is_the_carriers_own_only_where_its_page_prints_it() -> None:
+    """Airtel's pages print the stop codes as we give them and the switch-on codes without
+    their leading stars, so only the stop codes are its own."""
+    airtel = codes.GUIDES["airtel"].codes
+    on = {code.activate: code.evidence for code in airtel if code.activate}
+    off = {code.deactivate: (code.evidence, code.source) for code in airtel if code.deactivate}
+    assert set(on.values()) == {"web_secondary"}
+    for stop in ("##21#", "##67#", "##61#", "##62#"):
+        assert off[stop] == ("carrier_own", codes.AIRTEL_SOURCE[0])
+    assert off["##002#"] == ("carrier_own", "https://www.airtel.in/ir-terms/")
+    assert off["##004#"][0] == "standards_body"
+
+
+def test_the_code_fraudsters_ask_people_to_dial_is_never_shown() -> None:
+    shown = [
+        text
+        for guide in codes.GUIDES.values()
+        for code in (*guide.codes, *(c for _label, given in guide.unconfirmed for c in given))
+        for text in (code.activate, code.deactivate)
+        if text
+    ]
+    assert shown and not any("401" in text for text in shown)
+
+
 def test_every_note_tells_the_owner_what_to_do_when_a_code_does_not_work() -> None:
     """It is read beside the codes by somebody about to dial: where to turn forwarding on
     instead, never where we found the codes."""

@@ -169,6 +169,11 @@ describe("Phone numbers > Your existing number", () => {
     await screen.findByText("**61*08012345678**20#");
     expect(screen.getByText("Type each code like a phone number, then press call.")).toBeTruthy();
     expect(screen.getByText(/If a code does not work, change call forwarding in the Airtel Thanks app/)).toBeTruthy();
+    // The two halves have their own sources, and each is said for what it is.
+    fireEvent.click(screen.getByRole("button", { name: /Where these codes come from/ }));
+    expect((await screen.findByText(/They come from/)).textContent).toBe(
+      "They come from call forwarding guides, not your provider, and the ones that switch it off from your provider's own page. They stay on until you switch them off.",
+    );
   });
 
   it("switches to the all-calls code when 0 seconds is chosen", async () => {
@@ -189,6 +194,18 @@ describe("Phone numbers > Your existing number", () => {
     );
     expect(await screen.findByText(/MyJio app: Profile/)).toBeTruthy();
     expect(screen.getByText("Codes other sites give")).toBeTruthy();
+    expect(screen.getByText("*405*08012345678")).toBeTruthy();
+  });
+
+  it("gives a Jio user who sends every call only the codes that do that", async () => {
+    const jio = { ...LINE, carrier: "jio", mode: "all_calls", ring_seconds: 0 } as const;
+    await renderClientPage(
+      <PhoneNumbersSettingsPage />,
+      settingsRoutes({ "/v1/forwarding": { ...WITH_LINE, lines: [jio] } }),
+    );
+    expect(await screen.findByText("**21*08012345678#")).toBeTruthy();
+    expect(screen.queryByText("Jio-style codes")).toBeNull();
+    expect(screen.queryByText("*405*08012345678")).toBeNull();
   });
 
   it("asks a landline to have its provider enable call divert", async () => {
