@@ -181,4 +181,18 @@ describe("the leads table comes back as it was left", () => {
     expect(await screen.findByLabelText("Search leads")).toHaveProperty("value", "98480");
     expect(searches(back.calls).every((c) => lensOf(c).search === "98480")).toBe(true);
   });
+
+  it("finds the question again after Back and does not ask it again", async () => {
+    const first = await renderClientPage(<LeadsPage />, leadRoutes());
+    await screen.findByText("Person 1");
+    const box = await screen.findByLabelText("Find leads by what they asked for");
+    fireEvent.change(box, { target: { value: "wanted a home visit" } });
+    first.unmount();
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("home visit");
+
+    const back = await renderClientPage(<LeadsPage />, leadRoutes());
+    await screen.findByText("Person 1");
+    expect(await screen.findByLabelText("Find leads by what they asked for")).toHaveProperty("value", "wanted a home visit");
+    expect(searches(back.calls).some((c) => lensOf(c).ask !== undefined)).toBe(false);
+  });
 });

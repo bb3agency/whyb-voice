@@ -26,7 +26,7 @@ type Outcome = NonNullable<SavedViewFilters["last_outcome"]>;
 /**
  * The lens as `lib/screenMemory` keeps it between visits in one tab. NOT the search box or
  * the question: a search can be a phone number, which does not go into the browser's storage.
- * The search is kept in memory instead (`lib/pageMemory`), so Back from a person finds it.
+ * Both are kept in memory instead (`lib/pageMemory`), so Back from a person finds them.
  */
 interface LensMemory {
   status?: string;
@@ -129,7 +129,12 @@ export function useLeadsLens(
    * against the account's AI ceiling, so it fires when the person says so. `ask` is the
    * box, `askTerm` what the server was told.
    */
-  const [ask, setAsk] = useState("");
+  const askKey = initial.memoryKey ? `${initial.memoryKey}:ask` : null;
+  // Back from a person finds the words again, and sends nothing: asking again is one press.
+  const [ask, setAsk] = useState(() => (askKey && !linked ? (pageMemory.getItem(askKey) ?? "") : ""));
+  useEffect(() => {
+    if (askKey) pageMemory.setItem(askKey, ask);
+  }, [askKey, ask]);
   const [askTerm, setAskTerm] = useState("");
   /** "Assigned to me" — a member id sent to the server, never a slice of the page. */
   const [assignedTo, setAssignedTo] = useState<string | undefined>(kept.assignedTo);
