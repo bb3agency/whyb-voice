@@ -300,7 +300,7 @@ export function SettingsLayout({
                       </span>
                       {section.badge !== undefined && (
                         <span
-                          className={`text-[12px] tabular-nums ${on ? (row ? "text-surface/80" : "text-surface/80 lg:text-ink-faint") : "text-ink-faint"}`}
+                          className={`text-[12px] tabular-nums ${on ? (row ? "text-current" : "text-current lg:text-ink-faint") : "text-ink-faint"}`}
                         >
                           {section.badge}
                         </span>
