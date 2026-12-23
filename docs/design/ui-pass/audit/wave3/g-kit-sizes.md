@@ -29,7 +29,7 @@ icon size of each panel, chip, button, tab, field, heading, table head, fold and
 | 20 | C | An agent's prompt page | The chosen copy was grey, not the selected green | a/tenants/[tenantId]/agents/[agentId]/prompt/sections/told.tsx | fixed |
 | 21 | C | Leads, 375, text at 200% | The stage picker showed nothing but its arrow | s/leads/LeadsScreen.tsx, on one line with List and Desk | fixed: it has its own line |
 | 22 | C | Both bars | 12 and 16px between the operator's controls, 6 to 12 between the client's | a/layout.tsx | fixed 002a3aee8 |
-| 23 | C | 375, text at 200% | Some pages still slide by 2 to 25px, and a long word in a row with a button still breaks | rows laid out per screen | left: it takes a change on each screen, for a size few use; everything can be read and pressed |
+| 23 | C | 375, text at 200% | Some pages still slide by 2 to 25px, and a long word in a row with a button still breaks | rows laid out per screen | fixed 23 Dec: 34 of 123 console pages had something, now none; one rule in `globals.css` for screens under 18rem, and eight small ones where a row needed its own |
 | 24 | C | Spending, What each result cost, 1440 | The title stands 4px lower than in the panels round it, because the switch beside it is 40px tall | k/console/section.tsx | fixed 23 Dec: every title at 23px, beside a switch too; nothing laps at 375 to 1440 |
 | 25 | C | Wrapped button with an icon, 320 | The icon stands at the left edge and the words in the middle | a wrapped line takes the whole width in CSS | fixed 23 Dec: that button drops its icon on a phone |
 
