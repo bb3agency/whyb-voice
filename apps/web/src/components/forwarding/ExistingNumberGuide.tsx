@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -9,7 +9,8 @@ import { StepFlow } from "@/components/console/stepFlow";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, FIELD_NOTE, ProblemNotice, SECONDARY_BUTTON, formatPhone } from "@/components/ui";
 import { Why } from "@/components/why";
-import type { Session } from "@/lib/api/client";
+import { leavesDoubt } from "@/lib/api/afterWrite";
+import { ApiProblem, type Session } from "@/lib/api/client";
 import {
   DEFAULT_RING_SECONDS,
   useAddLine,
@@ -39,7 +40,11 @@ const WRONG_NUMBER = "Enter 10 digits, or 0 and the area code for a landline.";
 
 /** What was typed, in the form every other number on the screen is written in. */
 function typedNumber(raw: string): string {
-  return formatPhone(`+91${asciiDigits(raw).slice(-10)}`);
+  return formatPhone(typedE164(raw));
+}
+
+function typedE164(raw: string): string {
+  return `+91${asciiDigits(raw).slice(-10)}`;
 }
 
 /**
@@ -51,6 +56,7 @@ function typedNumber(raw: string): string {
 export function ExistingNumberGuide({
   session,
   whybNumbers,
+  lines,
   allowed,
   testingAvailable,
   onSkip,
@@ -59,6 +65,8 @@ export function ExistingNumberGuide({
   session: Session;
   /** The numbers it can forward to, at least one. */
   whybNumbers: Forwarding["whyb_numbers"];
+  /** The numbers set up so far, read again after a save whose answer was lost. */
+  lines: ForwardedLine[];
   allowed: boolean;
   testingAvailable: boolean;
   onSkip?: () => void;
@@ -84,6 +92,13 @@ export function ExistingNumberGuide({
   // The codes take the form's place, and the pressed button goes with it.
   const { ref: codesHeading, arrive } = useArrivalFocus<HTMLSpanElement>();
   useUnsavedGuard(saved === null && number.trim() !== "");
+  // Saved, and only the answer was lost: on to its codes, since a second Save would be refused as
+  // a number that is there already. A 409 is that refusal, of a number set up before.
+  const lost = leavesDoubt(add.error) && !(add.error instanceof ApiProblem && add.error.status === 409);
+  const landed = lost ? lines.find((line) => line.e164 === typedE164(number)) : undefined;
+  useEffect(() => {
+    if (landed) setSaved(landed);
+  }, [landed]);
 
   if (saved) {
     const target = saved.whyb_number_e164 ?? whybNumber;

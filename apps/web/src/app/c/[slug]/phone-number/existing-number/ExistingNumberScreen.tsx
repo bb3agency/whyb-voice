@@ -8,6 +8,7 @@ import { ExistingNumberGuide } from "@/components/forwarding/ExistingNumberGuide
 import { dismissExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section } from "@/components/console/section";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
 import { useForwarding } from "@/lib/api/forwarding";
@@ -55,7 +56,7 @@ export function ExistingNumberScreen() {
         <Skeleton rows={4} label="Loading your numbers" />
       </Panel>
     );
-  } else if (forwarding.error || !data) {
+  } else if (!data) {
     body = (
       <Panel>
         <ProblemNotice what="Your numbers did not load." error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
@@ -104,6 +105,7 @@ export function ExistingNumberScreen() {
         <ExistingNumberGuide
           session={session}
           whybNumbers={data.whyb_numbers}
+          lines={data.lines}
           allowed={write.allowed}
           testingAvailable={data.testing_available}
           onSkip={leave}
@@ -120,6 +122,12 @@ export function ExistingNumberScreen() {
         back={{ href: settings, label: "Phone numbers" }}
         summary={SETUP.existingHint}
       />
+      {data && forwarding.error ? (
+        // The steps stay: a code half dialled, or a number just typed, is in them.
+        <Panel>
+          <ReadAgainFailed what="Your numbers did not load again." read={forwarding} />
+        </Panel>
+      ) : null}
       {body}
     </PageStack>
   );
