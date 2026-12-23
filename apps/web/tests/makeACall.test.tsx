@@ -365,9 +365,12 @@ describe("arriving from a lead or a call", () => {
     );
     expect(await screen.findByText("Lakshmi")).toBeTruthy();
     expect(screen.queryByLabelText("Phone number")).toBeNull();
+    const back = () => screen.getByRole("link", { name: "Back to the lead" }).getAttribute("href");
+    expect(back()).toBe("/c/acme/leads/lead-a");
     fireEvent.change(screen.getByLabelText("Why are you calling?"), { target: { value: "Your seeds are in" } });
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
     await screen.findByRole("region", { name: /^Calling / });
+    expect(back()).toBe("/c/acme/leads/lead-a");
     expect(sent(calls)).toEqual([
       { lead_id: "lead-a", agent_id: "agent-out", reason: "Your seeds are in", details: null },
     ]);

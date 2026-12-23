@@ -35,6 +35,7 @@ import {
   ANY_LENGTH_LABEL,
   FIELD,
   FIELD_LABEL,
+  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -73,6 +74,7 @@ import { todayOf, useInboundToday } from "@/lib/api/inboundToday";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
 import { clockRange } from "@/lib/clock";
@@ -167,7 +169,9 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
   const awaitsPutLive = refusedHere || line.data?.awaits_put_live === true;
   const from = useSearchParams().get("from");
   const list = { href: href(`/c/${slug}/inbound`), label: "All Inbound lines" };
-  const back = jobBack({
+  // The go-live guide sends the owner here to put the line live or give it a number.
+  const wayBack = useWayBack();
+  const back = wayBack ?? jobBack({
     from,
     agentId: line.data?.agent_id,
     agentName: line.data?.agent_name,
@@ -252,6 +256,10 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
               >
                 Put it live
               </ActionButton>
+            ) : wayBack && data.live ? (
+              <Link href={wayBack.href} className={PRIMARY_BUTTON}>
+                {wayBack.onward}
+              </Link>
             ) : null}
           </>
         }
@@ -825,6 +833,7 @@ function NumbersSection({
   puttingLive,
 }: Props & { putLive: () => void; puttingLive: boolean }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const numbers = useCampaignNumbers(session);
   const lines = useInboundLines(session);
   // A live line's numbers are answered only while its voice is taking calls
@@ -901,7 +910,7 @@ function NumbersSection({
         {someUnreached && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-body text-ink-muted">Some calls do not reach this line yet.</p>
-            <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
+            <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={SECONDARY_BUTTON_SM}>
               Check your numbers
             </Link>
           </div>
@@ -1022,7 +1031,7 @@ function NumbersSection({
             </div>
             {feedback.error != null && <ProblemNotice error={feedback.error} />}
             {feedback.error instanceof ApiProblem && feedback.error.code === NOT_ACTIVATED_CODE && (
-              <Link href={href(`/c/${session.orgSlug}/verify-business`)} className={SECONDARY_BUTTON_SM}>
+              <Link href={from(href(`/c/${session.orgSlug}/verify-business`))} className={SECONDARY_BUTTON_SM}>
                 Verify your business
               </Link>
             )}

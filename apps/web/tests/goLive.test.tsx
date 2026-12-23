@@ -2,12 +2,11 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { goLiveOffered } from "@/app/c/[slug]/NextSteps";
 import { stageOf } from "@/app/c/[slug]/go-live/GoLiveGuide";
 import { GO_LIVE_STEPS } from "@/lib/goLiveSteps";
 import GoLivePage from "@/app/c/[slug]/go-live/page";
 import type { GoLive } from "@/lib/api/goLive";
-import { pollMs } from "@/lib/api/goLive";
+import { goLiveOffered, pollMs } from "@/lib/api/goLive";
 
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
 import { problem, renderClientPage } from "./harness";
@@ -150,9 +149,9 @@ describe("the guide", () => {
   });
 
   it.each([
-    ["add_credit", "Opens once you add credit.", "Add credit", "/c/acme/billing?tab=credits"],
-    ["ask", "Ask for one. We get it in your business's name.", "Ask for a number", "/c/acme/phone-number"],
-    ["send_certificate", "Send it, and we go on getting your number.", "Send the certificate", "/c/acme/phone-number"],
+    ["add_credit", "Opens once you add credit.", "Add credit", "/c/acme/billing?tab=credits&from=go-live"],
+    ["ask", "Ask for one. We get it in your business's name.", "Ask for a number", "/c/acme/phone-number?from=go-live"],
+    ["send_certificate", "Send it, and we go on getting your number.", "Send the certificate", "/c/acme/phone-number?from=go-live"],
   ] as const)("a verified business held by %s is told its real reason", async (number, hint, action, to) => {
     await renderClientPage(
       page,
@@ -271,7 +270,7 @@ describe("the guide", () => {
     );
     expect(await screen.findByText("Your number is not on a line yet")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Add it to a line" }).getAttribute("href")).toBe(
-      "/c/acme/inbound/l1#line-numbers",
+      "/c/acme/inbound/l1?from=go-live#line-numbers",
     );
   });
 

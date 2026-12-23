@@ -21,6 +21,7 @@ import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import {
   useCall,
   useCallbackEligibility,
@@ -188,6 +189,7 @@ export function CallDetailScreen({
 }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href, viewAsRequested } = useClientRealm();
+  const from = useFromHere();
   const call = useCall(session, callId);
   const eligibility = useCallbackEligibility(session, callId);
   /**
@@ -615,7 +617,7 @@ export function CallDetailScreen({
               ) : null
             ) : (
               <CallBackAction
-                fix={fixDestination(eligibility.data?.rule ?? "", (path) => href(`/c/${slug}${path}`), detail.agent_id)}
+                fix={fixDestination(eligibility.data?.rule ?? "", (path) => from(href(`/c/${slug}${path}`)), detail.agent_id)}
                 eligibility={eligibility}
                 callHref={callHref}
                 buttonAbove={buttonAbove}

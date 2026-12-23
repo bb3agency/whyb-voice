@@ -14,6 +14,7 @@ import { useCallingNumbers, useDeclareCallingNumbers, type CallingNumberDeclarat
 import { queryKeys } from "@/lib/api/hooks";
 import { useMembers } from "@/lib/api/members";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { trialPanelKey } from "@/lib/api/trialCalls";
 import { useAcceptPledge, useOutboundPledge } from "@/lib/api/verifyBusiness";
 
@@ -80,6 +81,7 @@ export function PaperworkDialog({
   onClose: () => void;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const client = useQueryClient();
   const wants = new Set(kinds);
   const readiness = useAgreementsReadiness(session);
@@ -220,7 +222,7 @@ export function PaperworkDialog({
         {blockedNumbers ? (
           <div className="space-y-2">
             <p className="text-body text-ink">Get a phone number first. Then confirm it.</p>
-            <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON} onClick={onClose}>
+            <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={SECONDARY_BUTTON} onClick={onClose}>
               Get a number
             </Link>
           </div>

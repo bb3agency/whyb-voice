@@ -43,7 +43,7 @@ export function PutLineLive({
   });
   const client = useQueryClient();
   const state = lineState(line);
-  const lineHref = href(`/c/${session.orgSlug}/inbound/${line.id}`);
+  const lineHref = href(`/c/${session.orgSlug}/inbound/${line.id}${guide ? "?from=go-live" : ""}`);
   if (state === "live") return null;
   return (
     <div className="space-y-2">

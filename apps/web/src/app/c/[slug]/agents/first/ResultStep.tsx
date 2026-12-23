@@ -396,7 +396,7 @@ function GoLiveCard({
   const step = steps.find((entry) => entry.state !== "done" && entry.state !== "waiting") ?? null;
   const needsCredit = guide.data?.number === "add_credit" || (guide.data !== undefined && !guide.data.owed_at);
   const credit = step?.id === "number" && needsCredit;
-  const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits` : `/c/${session.orgSlug}/go-live`);
+  const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits&from=go-live` : `/c/${session.orgSlug}/go-live`);
   // The guide has the step's own button, so this one says only that it leads there.
   const label = credit ? "Add credit" : "See your steps";
   return (

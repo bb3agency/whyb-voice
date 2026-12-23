@@ -9,9 +9,9 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 /** The page the button opens is closed to staff, so they are told who can act instead. */
-const ASK_OWNER = "Ask the account owner to add credit.";
+export const ASK_OWNER = "Ask the account owner to add credit.";
 
-function useCanAddCredit(): boolean {
+export function useCanAddCredit(): boolean {
   return useWriteAccess(useClientRealm().session, "org:manage", "add credit").allowed;
 }
 

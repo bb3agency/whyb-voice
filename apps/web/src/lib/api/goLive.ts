@@ -36,11 +36,22 @@ export function pollMs(guide: GoLive | undefined): number | false {
   return false;
 }
 
+/** The guide is offered from the first payment until the owner finishes it; putting it aside keeps
+ *  it on the dashboard (D-859). */
+export function goLiveOffered(guide: GoLive | undefined): boolean {
+  return (
+    guide !== undefined && guide.owed_at !== null && (guide.finished_at ?? null) === null && guide.current !== "done"
+  );
+}
+
 export function useGoLive(session: Session, enabled = true): UseQueryResult<GoLive> {
   return useQuery({
     queryKey: goLiveKey(session.orgSlug),
     queryFn: () => apiRequest<GoLive>(session, GO_LIVE_PATH),
     enabled,
+    // Where the owner stands moves on other pages (a line put live, an agent switched on, credit
+    // added), and no live note names it, so each page that shows it asks again.
+    staleTime: 0,
     refetchInterval: untilRefused((query) => pollMs(query.state.data)),
   });
 }

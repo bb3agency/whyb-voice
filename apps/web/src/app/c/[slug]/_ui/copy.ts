@@ -181,7 +181,6 @@ export const GO_LIVE = {
   linesTitle: "Your number answers with",
   liveTitle: "You're live",
   liveHint: "Your agent is taking calls.",
-  onward: "Continue going live",
   dashboard: "Go to Dashboard",
   noAgent: "No agent to switch on yet",
   makeAgent: "New agent",

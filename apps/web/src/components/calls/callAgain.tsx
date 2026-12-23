@@ -10,6 +10,7 @@ import { usePlaceCallAgain } from "@/lib/api/cutShort";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { useMarkCallFollowUp } from "@/lib/api/swipe";
 
 /** A row's title as a link, beside buttons of its own. */
@@ -38,7 +39,8 @@ export function useCallAgain(callId: string, who: string): { buttons: ReactNode;
   });
 
   const blocked = place.data?.status === "blocked" ? place.data : null;
-  const at = (path: string) => href(`/c/${session.orgSlug}${path}`);
+  const from = useFromHere();
+  const at = (path: string) => from(href(`/c/${session.orgSlug}${path}`));
   const fix =
     blocked?.blocked_rule === "calling_hours"
       ? { href: href(makeCallHref(session.orgSlug, { call: callId, later: true })), label: "Pick a time" }

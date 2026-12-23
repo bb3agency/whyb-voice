@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
 import { AgentMark } from "@/components/console/agentMark";
@@ -15,9 +16,11 @@ import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
 import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
 import { useCallerMessages } from "@/lib/api/callerMessages";
+import { useInboundLines } from "@/lib/api/inboundLines";
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { EXISTING_SECTION, FROM_WHYB_SECTION } from "@/lib/phoneNumbersSection";
 
 import { ConfirmCallingNumber } from "./CallingNumberConfirm";
@@ -41,16 +44,24 @@ import { StatusPill } from "@/components/console/statusPill";
  * right half.
  */
 export function PhoneNumberScreen() {
-  const { session, href } = useClientRealm();
+  const { session } = useClientRealm();
   const router = useRouter();
   const params = useSearchParams();
   const section = params.get("section") === EXISTING_SECTION ? EXISTING_SECTION : FROM_WHYB_SECTION;
-  const sectionHref = (to: string) =>
-    href(`/c/${session.orgSlug}/phone-number${to === FROM_WHYB_SECTION ? "" : `?section=${to}`}`);
+  const wayBack = useWayBack();
+  const sectionHref = (to: string) => {
+    // The rest of the address stays: where the owner came from, above all.
+    const next = new URLSearchParams(params);
+    if (to === FROM_WHYB_SECTION) next.delete("section");
+    else next.set("section", to);
+    const query = next.toString();
+    return `/c/${session.orgSlug}/phone-number${query ? `?${query}` : ""}`;
+  };
 
   return (
     <PageStack>
       <PageTop
+        back={wayBack}
         summary={
           <>
             The numbers your agents answer and call from.
@@ -81,14 +92,13 @@ function NumbersSentence() {
   const rows = useCampaignNumbers(session).data;
   const agents = useAgents(session).data;
   const lines = useMyCallLines(session).data;
+  const waiting = useWaitingLines(rows);
   if (!rows || rows.length === 0 || !agents) return null;
-  const ready = rows.filter(
-    (number) => numberState(number, agents.find((agent) => agent.id === number.agent_id), false).tone === "ok",
-  ).length;
+  const stateOf = (number: CampaignNumber) =>
+    numberState(number, agents.find((agent) => agent.id === number.agent_id), false, waiting);
+  const ready = rows.filter((number) => stateOf(number).tone === "ok").length;
   const stopped = rows.filter((number) => number.held).length;
-  const idle = rows.filter(
-    (number) => numberState(number, agents.find((agent) => agent.id === number.agent_id), false) === NO_AGENT_YET,
-  ).length;
+  const idle = rows.filter((number) => stateOf(number) === NO_AGENT_YET).length;
   return (
     <>
       {" "}
@@ -109,6 +119,7 @@ function WhybNumbers() {
   const numbers = useCampaignNumbers(session);
   const agents = useAgents(session);
   const rows = numbers.data;
+  const waiting = useWaitingLines(rows);
   const none = rows !== undefined && rows.length === 0;
   // Where numbers are sold on this screen (D-1097, D-1134), one way: the journey. Elsewhere we add
   // a number when the business asks.
@@ -127,6 +138,13 @@ function WhybNumbers() {
   // Its numbers are where calls no longer run, so the next one is its own new one, not one more.
   const old = newNumber.data?.old_numbers ?? [];
   const left = newNumber.data?.step === "not_started" && old.length > 0;
+  // Getting a number comes first while there is none or the new one is on its way, and stays where
+  // it is once it is bought: moved below the list it was drawn afresh, and "is yours", with what was
+  // charged and the line to put live, was gone as it appeared.
+  const getsFirst = none || buying;
+  const [gettingFirst, setGettingFirst] = useState(false);
+  if (getsFirst && !gettingFirst) setGettingFirst(true);
+  const getFirst = getsFirst || gettingFirst;
   const getNumber = moving ? null : own.isLoading || newNumber.isLoading ? (
     <Panel>
       <Skeleton rows={3} label="Loading how to get a number" />
@@ -188,9 +206,7 @@ function WhybNumbers() {
         </Panel>
       )}
       {moving && newNumber.data && <NewNumberTask task={newNumber.data} />}
-      {/* With no number yet, or on the way to its new one, getting one IS the job, so it comes
-          first. */}
-      {(none || buying) && getNumber}
+      {getFirst && getNumber}
 
       {numbers.error && (
         <Panel>
@@ -227,6 +243,7 @@ function WhybNumbers() {
                 old={!ownNumbers && old.includes(number.e164)}
                 anotherCalls={moving || buying || rows.some((other) => other.places_calls)}
                 agent={agents.data.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
+                waiting={waiting}
                 releasable={ownNumbers && number.releasable === true}
               />
             ))}
@@ -234,7 +251,7 @@ function WhybNumbers() {
         </Section>
       )}
 
-      {!none && !buying && getNumber}
+      {!getFirst && getNumber}
     </PageColumns>
   );
 }
@@ -263,15 +280,25 @@ const SECTIONS: SegmentedOption[] = [
 
 const NO_AGENT_YET = { text: "No agent yet", tone: "neutral" } as const;
 
+/** The Inbound lines that answer one of these numbers and are not live. A number the first line took
+ *  as it was bought is on a draft: "Ready" over it would contradict the notice that says so. */
+function useWaitingLines(rows: CampaignNumber[] | undefined): ReadonlySet<string> {
+  const { session } = useClientRealm();
+  const lines = useInboundLines(session, rows?.some((number) => number.inbound_line_id) ?? false);
+  return new Set(lines.data?.filter((line) => !line.live).map((line) => line.id));
+}
+
 /** A number's state in a word. `old`: calls no longer run where it is, so it waits for the new
  *  number and not for us. */
 function numberState(
   number: CampaignNumber,
   agent: Agent | undefined,
   old: boolean,
+  waiting: ReadonlySet<string>,
 ): { text: string; tone: "ok" | "warn" | "stop" | "neutral" } {
   if (number.held) return { text: "Calls stopped", tone: "stop" };
   if (!number.supplied_by_us && number.dlt_status !== "registered") return { text: "Registration in progress", tone: "neutral" };
+  if (number.inbound_line_id && waiting.has(number.inbound_line_id)) return { text: "Line not live yet", tone: "warn" };
   if (agent === undefined || agent.status === "archived") return NO_AGENT_YET;
   // Only a switched-on agent answers or calls (`engine_numbers.wanted_attachment` needs
   // `live`). An answering number is Ready only once the platform routes it (`answerable`);
@@ -294,6 +321,7 @@ function NumberCard({
   old,
   anotherCalls,
   agent,
+  waiting,
   releasable,
 }: {
   number: CampaignNumber;
@@ -304,12 +332,15 @@ function NumberCard({
   anotherCalls: boolean;
   /** The number's agent, when it has one that is not deleted. */
   agent: Agent | undefined;
+  /** The lines that are not live. */
+  waiting: ReadonlySet<string>;
   releasable: boolean;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const answers = agent !== undefined && agent.direction !== "outbound";
   const receivesOnly = receivesOnlyOf(number);
-  const status = numberState(number, agent, old);
+  const status = numberState(number, agent, old, waiting);
   // A number on an Inbound line answers with the line (`NumberAssignment` says which), so
   // naming its agent here would describe the agent-centred model the line replaced.
   const doing = number.inbound_line_id
@@ -349,14 +380,16 @@ function NumberCard({
       {receivesOnly && !anotherCalls && (
         <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
-      <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />
+      <HeldNumberLine number={number} topUpHref={from(href(`/c/${session.orgSlug}/billing?tab=credits`))} />
       {/* One notice at a time, the worst first: a held number loses its calls whatever is confirmed. */}
       {!number.held && <ConfirmCallingNumber e164={number.e164} />}
       <NumberAssignment
         numberId={number.id}
         currentAgentId={number.agent_id ?? null}
         line={
-          number.inbound_line_id ? { id: number.inbound_line_id, name: number.inbound_line_name ?? "" } : null
+          number.inbound_line_id
+            ? { id: number.inbound_line_id, name: number.inbound_line_name ?? "", waiting: waiting.has(number.inbound_line_id) }
+            : null
         }
       />
       {releasable && <ReleaseOwnNumber numberId={number.id} e164={number.e164} />}

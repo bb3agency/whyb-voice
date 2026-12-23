@@ -25,7 +25,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
-import { FROM_GO_LIVE } from "@/lib/useBackToGoLive";
+import { useFromHere } from "@/lib/useWayBack";
 
 import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
 import { lookup } from "@/lib/lookup";
@@ -83,7 +83,8 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   const live = stage === "switch_on" && guide.data?.switch_on === "done";
   const step = live ? GO_LIVE_STEPS.length : stage === null ? 0 : GO_LIVE_STEPS.findIndex((entry) => entry.id === stage);
   const go = (to: Stage) => setStage(to);
-  const to = (path: string) => href(`/c/${slug}${path}`);
+  const from = useFromHere();
+  const to = (path: string) => from(href(`/c/${slug}${path}`));
 
   let body: React.ReactNode;
   // A later read that fails must not take the step away.
@@ -104,7 +105,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
           <SwitchOnStep
             guide={data}
             agentHref={(id) => to(`/agents/${id}`)}
-            lineHref={(id) => (id === null ? to("/inbound") : `${to(`/inbound/${id}`)}#line-numbers`)}
+            lineHref={(id) => to(id === null ? "/inbound" : `/inbound/${id}?from=go-live#line-numbers`)}
             newAgentHref={to("/agents/new")}
             onBack={() => go("number")}
             onFinished={() => router.push(to(""))}
@@ -236,9 +237,9 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
         : check;
   // Each opens a page that leads back here.
   const doors = {
-    business: { href: to(`/verify-business?${FROM_GO_LIVE}`), label: check.action ?? GO_LIVE.seeSent },
-    agreements: { href: to(`/agreements?${FROM_GO_LIVE}`), label: VERIFY_ITEMS.agreements.action },
-    pledge: { href: to(`/verify-business?${FROM_GO_LIVE}#step-pledge`), label: VERIFY_ITEMS.pledge.action },
+    business: { href: to("/verify-business"), label: check.action ?? GO_LIVE.seeSent },
+    agreements: { href: to("/agreements"), label: VERIFY_ITEMS.agreements.action },
+    pledge: { href: to("/verify-business#step-pledge"), label: VERIFY_ITEMS.pledge.action },
   };
   // The row the main button already serves carries no second button for it.
   const door = (id: keyof typeof doors) => (id === next ? null : doors[id]);

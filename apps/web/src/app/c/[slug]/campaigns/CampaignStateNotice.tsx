@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/campaigns";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { lookup } from "@/lib/lookup";
 
 import { Why } from "@/components/why";
@@ -48,7 +49,8 @@ export function CampaignStateNotice({
 }) {
   const { href, session } = useClientRealm();
   const phoneServiceDown = usePhoneServiceDown(session);
-  const at = (path: string) => href(`/c/${slug}${path}`);
+  const from = useFromHere();
+  const at = (path: string) => from(href(`/c/${slug}${path}`));
 
   if (progress.status === "paused" && progress.pause_reason) {
     const copy = lookup(PAUSE_COPY, progress.pause_reason);

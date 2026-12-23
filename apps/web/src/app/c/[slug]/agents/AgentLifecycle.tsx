@@ -46,6 +46,7 @@ import {
 } from "@/components/ui";
 import type { LifecycleMove } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { ApiProblem } from "@/lib/api/client";
 import { ProfileBlockers, blockersFromProblem } from "@/components/businessProfile/ProfileBlockers";
 import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
@@ -135,13 +136,14 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
  */
 export function LifecycleError({ error }: { error: Error | null }) {
   const { session, href: realmHref } = useClientRealm();
+  const from = useFromHere();
   if (!error) return null;
   const blockers = error instanceof ApiProblem ? blockersFromProblem(error.code, error.fields) : [];
   if (blockers.length === 0) {
     const paperwork = error instanceof ApiProblem && paperworkKinds(error).length > 0;
     const fix =
       error instanceof ApiProblem && error.code && !paperwork
-        ? fixDestination(error.code, (path) => realmHref(`/c/${session.orgSlug}${path}`))
+        ? fixDestination(error.code, (path) => from(realmHref(`/c/${session.orgSlug}${path}`)))
         : undefined;
     return (
       <div className="space-y-2">

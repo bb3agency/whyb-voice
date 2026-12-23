@@ -28,6 +28,7 @@ import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill, type CopilotFact } from "@/lib/copilot/types";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
@@ -166,13 +167,14 @@ function DeclarationBody({
  * cannot succeed. Incoming calls are never gated. */
 function NoNumberYet({ session }: { session: Session }) {
   const { href } = useClientRealm();
+  const from = useFromHere();
   // The card under this one leads to the same page (`PhoneNumbersNext`), and says what comes first.
   const led = useOwnNumbersStatus(session).data?.available === true;
   return (
     <div className="space-y-3">
       <p className="text-body text-ink">No calling number yet. Confirm it here once you have one.</p>
       {led ? null : (
-        <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
+        <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={SECONDARY_BUTTON_SM}>
           Get a number
         </Link>
       )}

@@ -745,7 +745,7 @@ describe("a number on an Inbound line (D-1008)", () => {
       }),
     );
     expect(await screen.findByText("Answers with your Inbound line “Front desk”.")).toBeTruthy();
-    const change = screen.getByRole("link", { name: "Change in Inbound" });
+    const change = screen.getByRole("link", { name: "Change in Inbound: Front desk" });
     expect(change.getAttribute("href")).toBe("/c/acme/inbound/line-1");
     expect(screen.queryByLabelText("Agent")).toBeNull();
     // The line decides who answers, so the card does not also say the agent does.

@@ -40,6 +40,8 @@ import {
   type OneCallResult,
 } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useFromHere } from "@/lib/useWayBack";
 import { normalizePhone } from "@/lib/phoneNumber";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -87,6 +89,7 @@ export function MakeCallScreen({
 }) {
   const { session, href } = useClientRealm();
   const agents = useAgents(session);
+  const nouns = useLeadNouns();
   const lead = useLead(session, callId ? "" : (leadId ?? ""));
   const call = useCall(session, callId ?? "");
   const eligibility = useCallbackEligibility(session, callId ?? "");
@@ -234,7 +237,17 @@ export function MakeCallScreen({
 
   return (
     <PageStack>
-      <PageTop summary="Have an agent call one person, now or at a time you pick." />
+      <PageTop
+        // Opened from one person's page, most often to go down a list of them.
+        back={
+          fromCall
+            ? { href: href(`/c/${session.orgSlug}/calls/${callId}`), label: "Back to the call" }
+            : fromLead
+              ? { href: href(`/c/${session.orgSlug}/leads/${leadId}`), label: `Back to the ${nouns.lead}` }
+              : undefined
+        }
+        summary="Have an agent call one person, now or at a time you pick."
+      />
       <AnswersOnlyNotice />
       {/* On a phone: the form, what is booked, the history. */}
       <PageColumns
@@ -536,10 +549,11 @@ function Refusal({
   onBookAt: (at: string) => void;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const paperwork = paperworkKinds(result).length > 0;
   const fix =
     result.blocked_rule && !paperwork
-      ? fixDestination(result.blocked_rule, (path) => href(`/c/${session.orgSlug}${path}`), agentId)
+      ? fixDestination(result.blocked_rule, (path) => from(href(`/c/${session.orgSlug}${path}`)), agentId)
       : undefined;
   return (
     <NoticeBox tone="warn" role="status">
