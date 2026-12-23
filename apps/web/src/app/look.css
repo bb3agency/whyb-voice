@@ -327,7 +327,7 @@
   :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="table"]:first-child {
     margin-top: -0.75rem;
   }
-  :root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="table"] {
+  :root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="table"]:last-child {
     margin-bottom: -0.75rem;
   }
 }

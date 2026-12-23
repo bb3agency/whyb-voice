@@ -112,7 +112,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
         />
       ) : !data ? (
         <Skeleton rows={4} label={COPY.loadingFigures} />
-      ) : data.calls === 0 && data.leads === 0 && Number(data.spent_inr ?? 0) === 0 ? (
+      ) : data.rows.length === 0 || (data.calls === 0 && data.leads === 0 && Number(data.spent_inr ?? 0) === 0) ? (
         <p className="text-body text-ink-muted">{COPY.periodEmpty}</p>
       ) : (
         <div className="space-y-3">
@@ -299,6 +299,10 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
           />
         ) : !data ? (
           <Skeleton rows={4} label={COPY.groupsLoading} />
+        ) : data.calls === 0 ? (
+          <p aria-live="polite" className="text-body text-ink-muted">
+            {COPY.groupsNone}
+          </p>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -308,7 +312,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
               {download ? <span className="sm:hidden">{download}</span> : null}
             </div>
             {data.groups.length === 0 ? (
-              <p className="text-body text-ink-muted">{data.calls === 0 ? COPY.groupsNone : COPY.groupsNoRepeat}</p>
+              <p className="text-body text-ink-muted">{COPY.groupsNoRepeat}</p>
             ) : (
               <DataTable
                 rows={data.groups}
