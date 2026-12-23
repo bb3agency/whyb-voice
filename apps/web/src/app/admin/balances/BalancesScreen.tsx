@@ -14,7 +14,7 @@ import { ExternalLink } from "lucide-react";
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { BALANCES_READ, BalanceChip } from "@/components/admin/balances";
-import { WaitingTable } from "@/components/arc/waiting";
+import { KeepRoom, WaitingTable } from "@/components/arc/waiting";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -104,49 +104,53 @@ export function BalancesScreen() {
       <RestrictionNote
         reason={access.refused ? (warn.refused ? both.reason : access.reason) : warn.refused ? warn.reason : null}
       />
-      {access.refused ? null : balances.isPending ? (
-        <Panel>
-          <WaitingTable rows={10} label="Reading what is left at each service" />
-        </Panel>
-      ) : !data ? (
-        <Panel>
-          <ProblemNotice
-            error={balances.error}
-            what="Balances could not be read."
-            note="This does not mean they are fine."
-            onRetry={() => void balances.refetch()}
-          />
-        </Panel>
-      ) : (
-        <>
-          {data.calls_stopped ? (
+      {access.refused ? null : (
+        <KeepRoom name="balances.services" className="gap-(--panel-gap,1.25rem)">
+          {balances.isPending ? (
             <Panel>
-              <NoticeBox tone="stop" role="alert" title={`No calls since ${formatIST(data.calls_stopped.since)}`}>
-                They start again by themselves once {stoppedBy(data)} put right.
-              </NoticeBox>
+              <WaitingTable rows={4} label="Reading what is left at each service" />
             </Panel>
-          ) : null}
-          <Panel>
-            {used.length === 0 ? (
-              <EmptyState
-                message="Services appear here once their keys are saved."
-                action={
-                  <Link href={configHref("credentials")} className={SECONDARY_BUTTON_SM}>
-                    Save a key
-                  </Link>
-                }
+          ) : !data ? (
+            <Panel>
+              <ProblemNotice
+                error={balances.error}
+                what="Balances could not be read."
+                note="This does not mean they are fine."
+                onRetry={() => void balances.refetch()}
               />
-            ) : (
-              <ServiceTable label="Outside services" services={used} onOpen={setOpenKey} />
-            )}
-          </Panel>
-          {unused.length > 0 ? (
-            <FoldPanel title="Not in use" aside={String(unused.length)} defaultOpen={false}>
-              <ServiceTable label="Services not in use" services={unused} onOpen={setOpenKey} />
-            </FoldPanel>
-          ) : null}
-          {opened ? <ServiceDrawer key={opened.key} service={opened} onClose={() => setOpenKey(null)} /> : null}
-        </>
+            </Panel>
+          ) : (
+            <>
+              {data.calls_stopped ? (
+                <Panel>
+                  <NoticeBox tone="stop" role="alert" title={`No calls since ${formatIST(data.calls_stopped.since)}`}>
+                    They start again by themselves once {stoppedBy(data)} put right.
+                  </NoticeBox>
+                </Panel>
+              ) : null}
+              <Panel>
+                {used.length === 0 ? (
+                  <EmptyState
+                    message="Services appear here once their keys are saved."
+                    action={
+                      <Link href={configHref("credentials")} className={SECONDARY_BUTTON_SM}>
+                        Save a key
+                      </Link>
+                    }
+                  />
+                ) : (
+                  <ServiceTable label="Outside services" services={used} onOpen={setOpenKey} />
+                )}
+              </Panel>
+              {unused.length > 0 ? (
+                <FoldPanel title="Not in use" aside={String(unused.length)} defaultOpen={false}>
+                  <ServiceTable label="Services not in use" services={unused} onOpen={setOpenKey} />
+                </FoldPanel>
+              ) : null}
+              {opened ? <ServiceDrawer key={opened.key} service={opened} onClose={() => setOpenKey(null)} /> : null}
+            </>
+          )}
+        </KeepRoom>
       )}
       {identityLoading ? null : <WarningsPanels />}
     </PageStack>

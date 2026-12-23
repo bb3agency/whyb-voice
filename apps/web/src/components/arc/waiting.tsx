@@ -1,3 +1,6 @@
+"use client";
+
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import clsx from "clsx";
 
 const BAR = "block rounded bg-ink/[0.06] animate-pulse motion-reduce:animate-none dark:bg-white/10";
@@ -34,7 +37,7 @@ export function WaitingTable({
   label?: string;
 }) {
   return (
-    <div>
+    <div data-waiting>
       <Announce label={label} />
       <div aria-hidden className="divide-y divide-line">
         {head ? (
@@ -69,7 +72,7 @@ export function WaitingTable({
 /** A row of figures on its way, two to a line on a phone as `MetricRow` stands them. */
 export function WaitingFigures({ count = 4, label }: { count?: number; label?: string }) {
   return (
-    <div>
+    <div data-waiting>
       <Announce label={label} />
       <div aria-hidden className="grid grid-cols-2 gap-x-6 gap-y-5 sm:flex">
         {Array.from({ length: count }, (_, figure) => (
@@ -80,6 +83,55 @@ export function WaitingFigures({ count = 4, label }: { count?: number; label?: s
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Holds, while what is in it loads, the height it had the last time it was read in this browser, so
+ * a list of unknown length does not push the page down when it arrives. It loads as long as a
+ * `Skeleton`, `WaitingTable` or `WaitingFigures` stands in it. The first visit has only their shape.
+ *
+ * `name` is one per place, not per record. Stops measuring once the reader has pressed something
+ * inside: a fold they opened is not the height the next visit starts with.
+ */
+export function KeepRoom({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const key = () => `whyb.room.${name}.${window.innerWidth < 640 ? "phone" : window.innerWidth < 1024 ? "tablet" : "desk"}`;
+    const look = () => {
+      try {
+        if (el.querySelector("[data-waiting]")) {
+          el.style.minHeight = `${Number(window.localStorage.getItem(key())) || 0}px`;
+        } else {
+          el.style.minHeight = "";
+          window.localStorage.setItem(key(), String(el.offsetHeight));
+        }
+      } catch {
+        // Storage refused: the shape's own height stands.
+      }
+    };
+    look();
+    const size = new ResizeObserver(look);
+    size.observe(el);
+    const content = new MutationObserver(look);
+    content.observe(el, { childList: true, subtree: true });
+    const stop = () => {
+      size.disconnect();
+      content.disconnect();
+      el.style.minHeight = "";
+    };
+    el.addEventListener("click", stop, { once: true });
+    return () => {
+      stop();
+      el.removeEventListener("click", stop);
+    };
+  }, [name]);
+  return (
+    <div ref={box} className={clsx("grid grid-cols-[minmax(0,1fr)] empty:hidden", className)}>
+      {children}
     </div>
   );
 }

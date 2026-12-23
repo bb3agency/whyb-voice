@@ -278,9 +278,9 @@ function ServiceRow({
 }) {
   const session = useClientSession();
   const change = useChangeProfileList(session);
-  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: "Saved" });
+  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: () => `Saved: ${item.name}` });
   const remove = useChangeProfileList(session);
-  const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Removed" });
+  const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: () => `Removed: ${item.name}` });
   const [editing, setEditing] = useState(false);
   return (
     <RowShell
@@ -337,9 +337,9 @@ function ServiceRow({
 function FaqRow({ item, canWrite }: { item: FaqItem; canWrite: boolean }) {
   const session = useClientSession();
   const change = useChangeProfileList(session);
-  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: "Saved" });
+  const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: () => `Saved: ${item.question}` });
   const remove = useChangeProfileList(session);
-  const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Removed" });
+  const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: () => `Removed: ${item.question}` });
   const [editing, setEditing] = useState(false);
   return (
     <RowShell

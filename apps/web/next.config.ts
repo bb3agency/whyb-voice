@@ -177,6 +177,16 @@ const MOVED: Record<string, string> = {
   "settings/phone-numbers": "phone-number?section=existing",
   "setup/existing-number": "phone-number/existing-number",
   setup: "settings/business?mode=steps",
+  "settings/call-handling": "agents?open=call-handling",
+  "agents/:agentId/script": "agents/:agentId?section=overview",
+  "agents/:agentId/test": "agents/:agentId?section=training",
+};
+
+/** The same for the operator console. */
+const MOVED_ADMIN: Record<string, string> = {
+  "ops/call-lines": "ops/how-agents-speak#lines",
+  "ops/call-words": "ops/how-agents-speak#listening",
+  "ops/spoken-style": "ops/how-agents-speak#words",
 };
 
 const nextConfig: NextConfig = {
@@ -196,11 +206,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_BUILT_AT: new Date().toISOString(),
   },
   async redirects() {
-    return Object.entries(MOVED).map(([from, to]) => ({
-      source: `/c/:slug/${from}`,
-      destination: `/c/:slug/${to}`,
-      permanent: false,
-    }));
+    const under = (root: string, moved: Record<string, string>) =>
+      Object.entries(moved).map(([from, to]) => ({
+        source: `${root}/${from}`,
+        destination: `${root}/${to}`,
+        permanent: false,
+      }));
+    return [...under("/c/:slug", MOVED), ...under("/admin", MOVED_ADMIN)];
   },
   async headers() {
     // The HTML and the version file are never served from a cache unchecked, so a reload always

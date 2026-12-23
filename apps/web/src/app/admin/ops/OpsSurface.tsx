@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { KeepRoom } from "@/components/arc/waiting";
 import { FoldPanels } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
@@ -293,47 +294,66 @@ export function OpsSurface() {
           <>
             <InOrder place={3}>
               <div id="engine-health" className="scroll-mt-4">
-                <EngineHealthPanel />
+                <KeepRoom name="ops.health">
+                  <EngineHealthPanel />
+                </KeepRoom>
               </div>
             </InOrder>
             {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
                 the agent's own screen (D-121/D-123). */}
             <InOrder place={4}>
               <div id="drift" className="scroll-mt-4">
-                <Section
-                  panel
-                  title="What the voice platform is running"
-                  info={
-                    <p>
-                      Every half hour we read each agent back from the voice platform (one for each live
-                      line, running campaign, test copy and script test) and compare it with what we
-                      published. The check only reads; it changes nothing.
-                    </p>
-                  }
-                >
-                  <EngineDriftPanel drift={engineDrift} />
-                </Section>
+                <KeepRoom name="ops.drift">
+                  <Section
+                    panel
+                    title="What the voice platform is running"
+                    info={
+                      <p>
+                        Every half hour we read each agent back from the voice platform (one for each live
+                        line, running campaign, test copy and script test) and compare it with what we
+                        published. The check only reads; it changes nothing.
+                      </p>
+                    }
+                  >
+                    <EngineDriftPanel drift={engineDrift} />
+                  </Section>
+                </KeepRoom>
               </div>
             </InOrder>
           </>
         }
       >
         {state.isLoading ? (
-          <InOrder place={1}>
-            <Panel>
-              <Skeleton rows={4} />
-            </Panel>
-          </InOrder>
+          <>
+            <InOrder place={1}>
+              <KeepRoom name="ops.outbound">
+                <Panel>
+                  <Skeleton rows={3} />
+                </Panel>
+              </KeepRoom>
+            </InOrder>
+            <InOrder place={2}>
+              <KeepRoom name="ops.slowdown">
+                <Panel>
+                  <Skeleton rows={3} />
+                </Panel>
+              </KeepRoom>
+            </InOrder>
+          </>
         ) : platform ? (
           <>
             <InOrder place={1}>
               <div id="outbound" className="scroll-mt-4">
-                <OutboundHaltPanel state={platform} access={access} />
+                <KeepRoom name="ops.outbound">
+                  <OutboundHaltPanel state={platform} access={access} />
+                </KeepRoom>
               </div>
             </InOrder>
             <InOrder place={2}>
               <div id="slowdown" className="scroll-mt-4">
-                <LoadShedPanel state={platform} access={access} />
+                <KeepRoom name="ops.slowdown">
+                  <LoadShedPanel state={platform} access={access} />
+                </KeepRoom>
               </div>
             </InOrder>
           </>

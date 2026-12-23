@@ -104,7 +104,10 @@ export function TeamScreen() {
   // in a toast; a refusal is said under the row that was pressed.
   const changeRoleFeedback = useActionFeedback(changeRole, {
     errorDisplay: "inline",
-    successToast: (_data, vars) => `Role changed to ${ROLE_COPY[vars.role].label}`,
+    successToast: (_data, vars) => {
+      const person = members.data?.find((member) => member.id === vars.userId);
+      return `${person?.name ?? "Their role"} is now ${ROLE_COPY[vars.role].label}`;
+    },
   });
   const remove = useRemoveMember(session);
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
@@ -139,7 +142,10 @@ export function TeamScreen() {
   // A cancelled invitation leaves the table, so its outcome is said in a toast.
   const revokeFeedback = useActionFeedback(revoke, {
     errorDisplay: "inline",
-    successToast: "Invite cancelled",
+    successToast: (_data, id) => {
+      const invite = Array.isArray(invitations.data) ? invitations.data.find((one) => one.id === id) : undefined;
+      return invite ? `Invite to ${invite.email} cancelled` : "Invite cancelled";
+    },
   });
   const resend = useResendInvitation(session);
   const resendFeedback = useActionFeedback(resend, { errorDisplay: "inline" });

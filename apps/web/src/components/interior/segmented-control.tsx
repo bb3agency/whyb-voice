@@ -13,7 +13,7 @@
 // overflowing; repo tokens and touch sizing; a long row is `LongRow`.
 
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 
 import { useInPanel } from "@/components/console/panel";
@@ -105,7 +105,7 @@ function useRoving({ options, value, onValueChange }: Pick<SegmentedControlProps
 }
 
 const LABEL_FACE = {
-  chosen: "border-transparent bg-brand-soft font-semibold text-brand-strong",
+  chosen: "max-sm:bg-surface max-sm:shadow-card max-sm:ring-1 max-sm:ring-ink/[0.06] max-[22.5rem]:px-2",
   other: "border-line bg-surface text-ink-muted hover:bg-ink/[0.04] hover:text-ink",
   disabled: "cursor-not-allowed border-line text-ink-faint/60",
 } as const;
@@ -206,6 +206,17 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
   );
 }
 
+/**
+ * On a phone each option is as wide as its own words: cells as wide as the longest one
+ * ran past the edge there. The sliding thumb needs equal cells, so the chosen option wears its face.
+ */
+const NARROW = {
+  track: "max-sm:grid-cols-[repeat(var(--count),auto)]",
+  thumb: "max-sm:hidden",
+  chosen: "max-sm:bg-surface max-sm:shadow-card max-sm:ring-1 max-sm:ring-ink/[0.06] max-[22.5rem]:px-2",
+  other: "max-[22.5rem]:px-2",
+} as const;
+
 function Track({
   options,
   label,
@@ -240,12 +251,18 @@ function Track({
       <div
         role="radiogroup"
         aria-label={label}
-        className={`relative inline-grid ${wrap ? "w-full sm:w-max" : fill ? "w-full min-w-max sm:w-max" : "w-max"} select-none rounded-md bg-ink/[0.05] p-[3px] shadow-[inset_0_0_0_1px_var(--line)]`}
-        style={{ gridTemplateColumns: `repeat(${count}, ${wrap ? "minmax(0, 1fr)" : "1fr"})`, touchAction: "manipulation" }}
+        className={`relative inline-grid ${wrap ? "w-full sm:w-max" : fill ? "w-full min-w-max sm:w-max" : "w-max"} select-none grid-cols-(--cells) rounded-md bg-ink/[0.05] p-[3px] shadow-[inset_0_0_0_1px_var(--line)] ${wrap ? "" : NARROW.track}`}
+        style={
+          {
+            "--cells": `repeat(${count}, ${wrap ? "minmax(0, 1fr)" : "1fr"})`,
+            "--count": count,
+            touchAction: "manipulation",
+          } as CSSProperties
+        }
       >
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute bottom-[3px] left-[3px] top-[3px] rounded-[7px] bg-surface shadow-card ring-1 ring-ink/[0.06]"
+          className={`pointer-events-none absolute bottom-[3px] left-[3px] top-[3px] rounded-[7px] bg-surface shadow-card ring-1 ring-ink/[0.06] ${wrap ? "" : NARROW.thumb}`}
           style={{
             width: `calc((100% - 6px) / ${count})`,
             x: thumbX,
@@ -270,7 +287,7 @@ function Track({
                 onValueChange(option.value);
               }}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className={`relative z-raised flex items-center justify-center gap-1.5 ${wrap ? "text-center max-sm:whitespace-normal sm:whitespace-nowrap" : "whitespace-nowrap"} rounded-[7px] px-3 py-1.5 text-meta leading-[18px] transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
+              className={`relative z-raised flex items-center justify-center gap-1.5 ${wrap ? "text-center max-sm:whitespace-normal sm:whitespace-nowrap" : "whitespace-nowrap"} rounded-[7px] px-3 py-1.5 text-meta leading-[18px] transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${wrap ? "" : checked ? NARROW.chosen : NARROW.other} ${
                 option.disabled
                   ? "cursor-not-allowed text-ink-faint/60"
                   : checked

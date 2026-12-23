@@ -111,7 +111,7 @@ export function FieldsDrawer({
       if (basis !== savedBasis) await saveBasis.mutateAsync({ webhookId: source.id, consentBasis: basis });
       onClose();
     },
-    { errorDisplay: "inline", successToast: "Saved" },
+    { errorDisplay: "inline", successToast: `Saved: fields of ${rowName(source)}` },
   );
 
   const field = (label: string, value: string, onChange: (next: string) => void, hint: string, placeholder: string) => {

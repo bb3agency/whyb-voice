@@ -117,6 +117,12 @@ function Draft({ notice }: { notice: CallerNotice }) {
     errorTitle: COPY.notDownloaded,
   });
 
+  // Picked from a menu that closes, so a toast says it is done.
+  const downloadMd = useAsyncAction(() => downloadText(filled, "privacy-notice-draft.md", "text/markdown"), {
+    errorTitle: COPY.notDownloaded,
+    successToast: COPY.downloaded,
+  });
+
   const clearTyped = () => {
     const before = values;
     clear();
@@ -177,7 +183,7 @@ function Draft({ notice }: { notice: CallerNotice }) {
                 <RowMenu
                   label="the draft"
                   items={[
-                    { id: "md", label: COPY.downloadMd, onSelect: () => downloadText(filled, "privacy-notice-draft.md", "text/markdown") },
+                    { id: "md", label: COPY.downloadMd, onSelect: () => downloadMd.run() },
                   ]}
                 />
                 <button type="button" onClick={print} className={PRIMARY_BUTTON_SM}>

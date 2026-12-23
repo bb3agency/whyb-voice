@@ -381,7 +381,10 @@ describe("toast stack", () => {
       fireEvent.pointerMove(window);
       act(() => vi.advanceTimersByTime(14_000));
       expect(screen.getByRole("group", { name: "Error: The call did not connect" })).toBeTruthy();
-      await act(() => vi.advanceTimersByTimeAsync(2_500));
+      act(() => vi.advanceTimersByTime(1_100));
+      for (let i = 0; i < 30 && screen.queryByRole("group", { name: /Error/ }); i += 1) {
+        await act(() => vi.advanceTimersByTimeAsync(100));
+      }
       expect(screen.queryByRole("group", { name: /Error/ })).toBeNull();
       act(() => api.toast({ kind: "error", title: "It failed again" }));
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { KeepRoom } from "@/components/arc/waiting";
 import { PipMark } from "@/components/illustration/pip";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { Section } from "@/components/console/section";
@@ -99,13 +100,19 @@ export function HealerScreen() {
             side={
               <>
                 {overview.data && <SetUpNotices data={overview.data} />}
-                <Checks query={results} />
+                <KeepRoom name="healer.checks">
+                  <Checks query={results} />
+                </KeepRoom>
                 <StatusPost />
               </>
             }
           >
-            <Problems />
-            <Results query={results} />
+            <KeepRoom name="healer.problems" className="gap-(--panel-gap,1.25rem)">
+              <Problems />
+            </KeepRoom>
+            <KeepRoom name="healer.results">
+              <Results query={results} />
+            </KeepRoom>
           </PageColumns>
           {overview.data && <Playbooks data={overview.data} />}
         </>

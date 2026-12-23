@@ -486,6 +486,10 @@ const IDLE: Attempt = { status: "idle", error: null };
  */
 export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: readonly EntryKind[] }) {
   // Removing has its own mutation, so only its message offers Undo.
+  const wordsOf = ({ kind, key, value }: { kind: EntryKind; key?: string | null; value?: StyleValue | null }) => {
+    const entry = view.entries.find((one) => one.kind === kind && one.key === key);
+    return entrySummary(kind, value ?? entry?.value ?? entry?.published_value);
+  };
   const change = useChangeEntry(view.language);
   const remove = useChangeEntry(view.language);
   const back = useBringBack(view.language);
@@ -493,12 +497,12 @@ export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: read
   // saved form closes, so the button cannot carry the result.
   const changed = useActionFeedback(change, {
     errorDisplay: "inline",
-    successToast: (_data, vars) => (vars.action === "retire" ? null : CHANGE_DONE[vars.action]),
+    successToast: (_data, vars) => (vars.action === "retire" ? null : `${CHANGE_DONE[vars.action]}: ${wordsOf(vars)}`),
   });
-  const brought = useActionFeedback(back, { errorDisplay: "inline", successToast: "Back in the list" });
+  const brought = useActionFeedback(back, { errorDisplay: "inline", successToast: (_data, vars) => `Back in the list: ${wordsOf(vars)}` });
   const removed = useActionFeedback(remove, {
     errorDisplay: "inline",
-    successToast: "Removed",
+    successToast: (_data, vars) => `Removed: ${wordsOf(vars)}`,
     undo: (_data, vars) => back.mutate({ kind: vars.kind, key: vars.key ?? "" }),
   });
   const open = useOpenRows();

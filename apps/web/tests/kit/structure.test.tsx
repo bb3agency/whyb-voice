@@ -8,7 +8,7 @@ import { FilterSelect, FilterToolbar, SelectionBar } from "@/components/arc/filt
 import { HoverCard } from "@/components/arc/hover-card";
 import { NotificationCenter } from "@/components/arc/notification-center";
 import { SwipeActions } from "@/components/arc/swipe-actions";
-import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
+import { KeepRoom, WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -549,5 +549,25 @@ describe("WaitingTable and WaitingFigures", () => {
       </>,
     );
     expect(screen.getAllByRole("status").map((said) => said.textContent)).toEqual(["Loading the report"]);
+  });
+});
+
+describe("KeepRoom", () => {
+  it("waits at the height its place had the last time, and gives it up once the answer is in", () => {
+    window.localStorage.setItem("whyb.room.list.desk", "412");
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(530);
+    const { container, rerender } = render(<KeepRoom name="list"><WaitingTable /></KeepRoom>);
+    const box = container.firstElementChild as HTMLElement;
+    expect(box.style.minHeight).toBe("412px");
+    rerender(<KeepRoom name="list" className="done"><p>Rows</p></KeepRoom>);
+    return waitFor(() => {
+      expect(box.style.minHeight).toBe("");
+      expect(window.localStorage.getItem("whyb.room.list.desk")).toBe("530");
+    }).finally(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      window.localStorage.clear();
+    });
   });
 });

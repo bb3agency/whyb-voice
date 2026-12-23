@@ -135,6 +135,8 @@ function Wizard({
   const setup = useSetupAction(session);
   // Both show their failure in the ProblemNotice under the step, so neither toasts.
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
+  // Kept apart from the save, which the next step clears as it opens.
+  const [savedAt, setSavedAt] = useState(0);
   const setupFeedback = useActionFeedback(setup, { errorDisplay: "inline" });
   // `setup` also records the wizard being opened; only a skip belongs on the Skip button.
   const skipStatus = setup.variables?.action === "skip" ? setupFeedback.status : "idle";
@@ -203,6 +205,7 @@ function Wizard({
     setup.reset();
     save.mutate(toPatch(draft, step.id), {
       onSuccess: (saved) => {
+        setSavedAt(Date.now());
         setDraft((current) => takeSavedStep(current, draftFromProfile(saved), step.id));
         go(index + 1);
       },
@@ -256,7 +259,7 @@ function Wizard({
           <p className="flex flex-wrap items-center gap-x-3 text-meta tabular-nums text-ink-muted">
             {SETUP.stepOf(index + 1, steps.length)}
             {/* The list of steps ticks it on a wide screen; here the next question replaces the last. */}
-            <SavedTick at={save.isSuccess ? save.submittedAt : 0} />
+            <SavedTick at={savedAt} />
           </p>
           <div aria-hidden className="flex gap-1">
             {steps.map((item, at) => (
