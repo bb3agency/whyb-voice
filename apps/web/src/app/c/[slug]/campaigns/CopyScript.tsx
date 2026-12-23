@@ -58,15 +58,7 @@ export function CopyScript({
       >
         Paste a script
       </button>
-      {script && (
-        // The height, size and ink of the two buttons it stands beside.
-        <CopyButton
-          variant="text"
-          label="Copy this script"
-          value={JSON.stringify(script)}
-          className="h-auto! py-1.5 leading-4 text-(length:--button-sm)! font-(--button-weight)! text-ink!"
-        />
-      )}
+      {script && <CopyButton variant="text" label="Copy this script" value={JSON.stringify(script)} />}
       {open === "copy" && <PickSource campaignId={campaignId} onClose={() => setOpen(null)} />}
       {open === "paste" && <PasteDialog campaignId={campaignId} onClose={() => setOpen(null)} />}
     </div>

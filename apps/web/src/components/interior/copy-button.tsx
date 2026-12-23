@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { useToast } from "@/components/arc/toast";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 const FADE = { duration: 0.16, ease: EASE } as const;
@@ -169,7 +170,7 @@ export function CopyButton({
         className={
           variant === "icon"
             ? `press inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 touch:h-11 touch:w-11 ${className}`
-            : `press button-words inline-flex h-8 shrink-0 items-center whitespace-nowrap justify-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-emphasis text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 touch:min-h-11 [:root:has([data-look=whyb])_&]:font-semibold [:root:has([data-look=whyb])_&]:text-ink ${className}`
+            : `${SECONDARY_BUTTON_SM} shrink-0 whitespace-nowrap ${className}`
         }
       >
         {glyph}
