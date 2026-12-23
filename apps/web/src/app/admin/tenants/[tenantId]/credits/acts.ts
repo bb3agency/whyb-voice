@@ -19,5 +19,5 @@ export const ACT_TITLE: Record<Act["kind"], string> = {
   restate: "A payment was for more than we recorded",
   refund: "Refund a payment",
   grant: "Give this client credit",
-  reprice: "Change the price of a lot",
+  reprice: "Sell a lot at another pack's rates",
 };

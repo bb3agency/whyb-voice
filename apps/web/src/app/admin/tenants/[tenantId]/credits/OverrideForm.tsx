@@ -11,7 +11,6 @@ import {
   RestrictionNote,
   formatINRExact,
   formatIST,
-  formatISTDate,
   formatRupeeRateExact,
 } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
@@ -25,34 +24,21 @@ import {
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
- * CHANGE THE PRICE OF ONE LOT — the founding-client promotion, and every negotiated deal
- * after it (plan §0 Q6).
+ * SELL THIS LOT AT ANOTHER PACK'S RATES — the founding-client promotion, and every
+ * negotiated deal after it (plan §0 Q6).
  *
  * A control rather than a manual grant because a grant can only give more CREDIT, and what
- * is promised here is the price of a MINUTE.
+ * is promised is a cheaper MINUTE: a bigger grant on the list rate still bills at the list
+ * rate.
  *
  * - **The lot is chosen, never typed**, so the rates it carries are visible when choosing.
- * - **The price is chosen from the SERVER's list.** Every pack carries the same price
- *   (D-1182), so each price is offered once, whichever packs carry it; the write still names
- *   a pack, because that is what the server takes. This console quotes no rate it was not sent.
+ * - **The pack is chosen from the SERVER's ladder**, with the rates it would freeze beside
+ *   it. This console does no arithmetic and quotes no rate it was not sent.
  * - **The confirmation is the LOT's own id and goes on the wire**, bound to that lot, so a
  *   confirmation captured for one purchase cannot re-price another.
  * - **A reason is required**: this is the one act that makes the wallet disagree with the
  *   card the money was taken under, and the audit row is the only place that is explained.
  */
-
-/** One entry for each different price on the list, in the list's order. */
-function prices(packs: readonly OverridePack[]): OverridePack[] {
-  const seen = new Set<string>();
-  return packs.filter((pack) => {
-    const price = `${pack.clear_inr_per_min}/${pack.studio_inr_per_min}`;
-    return seen.has(price) ? false : seen.add(price);
-  });
-}
-
-function priceOf(pack: OverridePack): string {
-  return `Clear ${formatRupeeRateExact(pack.clear_inr_per_min)}, Studio ${formatRupeeRateExact(pack.studio_inr_per_min)}`;
-}
 
 interface OverrideDraft {
   lotId: string;
@@ -63,12 +49,13 @@ interface OverrideDraft {
 
 const NO_OVERRIDE: OverrideDraft = { lotId: "", packId: "", confirm: "", reason: "" };
 
-/** Said wherever the re-price control is withheld for want of a price list. */
+/** Said wherever the re-price control is withheld for want of a pack ladder. */
 export function NoPackLadder() {
   return (
     <p className="text-meta text-ink-muted">
-      The price of a lot cannot be changed here: no price list came with this wallet, and
-      choosing a price it could not show you would be re-pricing a client&apos;s minutes blind.
+      Re-pricing a lot at another pack&apos;s rates is not offered here: this deployment
+      sent no pack ladder, and a control that let you choose a pack whose rates it could
+      not show you would be re-pricing a client&apos;s minutes blind.
     </p>
   );
 }
@@ -94,31 +81,27 @@ export function OverrideForm({
     ...NO_OVERRIDE,
     lotId: initialLotId ?? "",
   }));
-  const list = prices(packs);
-  const onlyPrice = list.length === 1 ? (list[0] ?? null) : null;
   useUnsavedGuard(`${draft.reason}${draft.confirm}`.trim() !== "");
   const apply = useApplyLotOverride(tenantId);
   // `WriteFailure` above the form owns the refusal, which may be a step-up answer.
   const applyFeedback = useActionFeedback(apply, { errorDisplay: "inline" });
-  // What the last write changed, for its receipt: the server answers it without a body.
-  const [repriced, setRepriced] = useState<{ lot: CreditLot; pack: OverridePack } | null>(null);
   const chosen = lots.find((lot) => lot.lot_id === draft.lotId) ?? null;
-  const pack = onlyPrice ?? list.find((row) => row.pack_id === draft.packId) ?? null;
+  const pack = packs.find((row) => row.pack_id === draft.packId) ?? null;
   const ready =
     chosen !== null &&
     pack !== null &&
     draft.reason.trim().length >= 3 &&
     draft.confirm.trim() === chosen.lot_id;
 
-  if (apply.isSuccess && repriced) {
-    const { lot, pack: sold } = repriced;
+  if (apply.isSuccess) {
     return (
-      <WriteReceipt againLabel="Change another lot" onAgain={() => apply.reset()} onClose={onClose}>
+      <WriteReceipt againLabel="Re-price another lot" onAgain={() => apply.reset()} onClose={onClose}>
         <NoticeBox
           tone="ok"
-          title={`Lot of ${formatISTDate(lot.opened_at)} now ${formatRupeeRateExact(sold.clear_inr_per_min)}/min ${lot.clear_label}, ${formatRupeeRateExact(sold.studio_inr_per_min)}/min ${lot.studio_label}`}
+          title="Re-priced. The lot now carries that pack's rates"
         >
-          Credit did not move. Only what a minute drawn from this lot costs has changed.
+          The lot list has been re-read. Credit did not move; only what a minute drawn from that
+          lot costs.
         </NoticeBox>
       </WriteReceipt>
     );
@@ -132,8 +115,8 @@ export function OverrideForm({
     <div className="space-y-4">
       <p className="text-meta text-ink-muted">
         For a promotion or a negotiated deal: {clientName}&apos;s credit stays exactly as
-        it is, and its minutes are charged at the new price. It changes a term this client
-        was sold, so it needs a reason and cannot be undone, only re-priced again.
+        it is, and the minutes it buys become cheaper. It changes a term this client was
+        sold, so it needs a reason and cannot be undone, only re-priced again.
       </p>
 
       <label className="block">
@@ -157,29 +140,26 @@ export function OverrideForm({
           ))}
         </select>
         <span className={FIELD_HINT}>
-          Only this lot is re-priced. Credit already spent is not re-billed: a call is
+          Only this lot is re-priced. Credit already spent is not re-billed — a call is
           charged when it ends, at the rate the lot carried then.
         </span>
       </label>
 
       <label className="block">
-        <span className={FIELD_LABEL}>New price a minute</span>
-        {onlyPrice ? (
-          <output className="block text-body font-semibold tabular-nums text-ink">{priceOf(onlyPrice)}</output>
-        ) : (
-          <select
-            value={draft.packId}
-            onChange={(e) => setDraft((was) => ({ ...was, packId: e.target.value }))}
-            className={FIELD}
-          >
-            <option value="">Choose a price…</option>
-            {list.map((row) => (
-              <option key={row.pack_id} value={row.pack_id}>
-                {priceOf(row)}
-              </option>
-            ))}
-          </select>
-        )}
+        <span className={FIELD_LABEL}>Sell it at</span>
+        <select
+          value={draft.packId}
+          onChange={(e) => setDraft((was) => ({ ...was, packId: e.target.value }))}
+          className={FIELD}
+        >
+          <option value="">Choose a pack…</option>
+          {packs.map((row) => (
+            <option key={row.pack_id} value={row.pack_id}>
+              {row.pack_id} ({formatINRExact(row.amount_inr)}) · Clear {formatRupeeRateExact(row.clear_inr_per_min)} ·
+              Studio {formatRupeeRateExact(row.studio_inr_per_min)}
+            </option>
+          ))}
+        </select>
         {pack && chosen && (
           <span className={FIELD_HINT}>
             This lot goes from Clear {formatRupeeRateExact(chosen.clear_inr_per_min)} / Studio{" "}
@@ -197,10 +177,11 @@ export function OverrideForm({
           onChange={(e) => setDraft((was) => ({ ...was, reason: e.target.value }))}
           minLength={3}
           maxLength={500}
+          placeholder="e.g. founding-client promotion, approved 7 Sep"
           className={FIELD}
         />
         <span className={FIELD_HINT}>
-          Such as a founding-client promotion, and who approved it. Kept on the lot.
+          Kept beside the pack this lot now borrows its rates from.
         </span>
       </label>
 
@@ -210,27 +191,19 @@ export function OverrideForm({
         phrase={chosen?.lot_id ?? ""}
         value={draft.confirm}
         onChange={(next) => setDraft((was) => ({ ...was, confirm: next }))}
-        placeholder=""
+        placeholder={chosen ? chosen.lot_id : "choose a lot first"}
         disabled={chosen === null}
-        hint={
-          chosen ? (
-            <>
-              Type <span className="break-all font-mono text-ink">{chosen.lot_id}</span>
-            </>
-          ) : (
-            undefined
-          )
-        }
+        hint="Type the lot's id from above."
       />
 
       <FormEnd
         error={apply.error}
-        failure={<WriteFailure error={apply.error} actionLabel="Change the price" />}
+        failure={<WriteFailure error={apply.error} actionLabel="Re-price this lot" />}
       >
         <ActionButton
           status={applyFeedback.status}
-          pendingLabel="Changing…"
-          successLabel="Changed"
+          pendingLabel="Re-pricing…"
+          successLabel="Re-priced"
           disabled={!ready || !write.allowed}
           waitingFor={
             !write.allowed
@@ -238,7 +211,7 @@ export function OverrideForm({
               : chosen === null
                 ? "Choose the lot first."
                 : pack === null
-                  ? "Choose the new price."
+                  ? "Choose the pack whose rates it takes."
                   : draft.reason.trim().length < 3
                     ? "Say why."
                     : draft.confirm.trim() !== chosen.lot_id
@@ -246,19 +219,13 @@ export function OverrideForm({
                       : null
           }
           onClick={() => {
-            if (chosen === null || pack === null) return;
             apply.mutate(
-              { lotId: draft.lotId, packId: pack.pack_id, reason: draft.reason.trim() },
-              {
-                onSuccess: () => {
-                  setRepriced({ lot: chosen, pack });
-                  setDraft(NO_OVERRIDE);
-                },
-              },
+              { lotId: draft.lotId, packId: draft.packId, reason: draft.reason.trim() },
+              { onSuccess: () => setDraft(NO_OVERRIDE) },
             );
           }}
         >
-          Change the price
+          Re-price this lot
         </ActionButton>
         {!write.allowed && <RestrictionNote reason={write.reason} />}
       </FormEnd>

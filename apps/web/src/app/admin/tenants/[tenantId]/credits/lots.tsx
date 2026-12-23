@@ -90,13 +90,17 @@ export function LotOrigin({ lot }: { lot: CreditLot }) {
   return (
     <>
       {formatIST(lot.opened_at, { year: true })}, {lookup(LOT_SOURCE, lot.source) ?? lot.source}
-      {lot.override_of_pack_id ? ", price changed by us" : ""}{" "}
+      {lot.override_of_pack_id ? (
+        <>
+          , sold at <span className="break-all font-mono">{lot.override_of_pack_id}</span>&apos;s rates by an operator
+        </>
+      ) : null}{" "}
       <InfoTip label="this lot's ids">
         <dl className="space-y-1">
           <LotId label="Lot" value={lot.lot_id} />
           {lot.pack_id ? <LotId label="Pack" value={lot.pack_id} /> : null}
           {lot.override_of_pack_id ? (
-            <LotId label="Price taken from" value={lot.override_of_pack_id} />
+            <LotId label="Sold at the rates of pack" value={lot.override_of_pack_id} />
           ) : null}
         </dl>
       </InfoTip>
