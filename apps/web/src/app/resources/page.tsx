@@ -181,13 +181,13 @@ const glossary = (term: string): readonly Entry[] => [
     term: "Calling check",
     detail:
       // The refusals named here are `compliance/service.check_dispatch`'s own items,
-      // including 2c (`compliance/kyc.py`, `compliance/outbound_pledge.py`). A glossary
+      // including 2c (`compliance/kyc.py`, `compliance/outbound_pledge.py`) and `compliance/autodialer.py`. A glossary
       // entry that lists some of them reads as the whole list.
       "The check that runs before a campaign may start and before every dial. It is what " +
       "refuses a call outside 9am–9pm, a number on your do-not-call list, an account " +
-      "whose business identity we have not verified, and an account whose owner has not " +
-      "accepted the current no-cold-calls pledge. It is not a warning; the dial does not " +
-      "happen.",
+      "whose business identity we have not verified, an account whose owner has not " +
+      "accepted the current no-cold-calls pledge, and a number the owner has not confirmed " +
+      "as one your agents call from. It is not a warning; the dial does not happen.",
   },
   {
     term: "Do-not-call list",
@@ -203,7 +203,8 @@ const glossary = (term: string): readonly Entry[] => [
       "The register of commercial callers that India’s telecom access providers run, for " +
       "businesses and for the telemarketers who place calls for them. The product does " +
       "not ask for a DLT registration before your agent calls out: it asks for a " +
-      "verified business identity and an accepted no-cold-calls pledge. Inbound " +
+      "verified business identity, an accepted no-cold-calls pledge and your confirmation of " +
+      "the numbers your agents call from. Inbound " +
       "answering is not affected. What the obligation itself is belongs in the terms " +
       "rather than in a paragraph here.",
   },

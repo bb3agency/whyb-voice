@@ -70,7 +70,7 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
     span: "col-span-1 sm:col-span-1 lg:col-span-2",
     title: "Nothing to train, and nothing resigns",
     body:
-      "No six-week ramp, no re-hiring in four months, no re-teaching the price list to " +
+      "No weeks of training, no hiring again when somebody leaves, no re-teaching the price list to " +
       "somebody new. It is doing the job the day you switch it on and the same job a year " +
       "later.",
   },

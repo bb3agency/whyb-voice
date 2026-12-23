@@ -105,7 +105,7 @@ export const page: ContentPageCopy = {
           kind: "list",
           items: [
             "To answer incoming calls, you need no DLT papers with us.",
-            "To make outgoing calls, we check your business's identity and the owner accepts a no-cold-calls pledge. We do not ask for a DLT ID.",
+            "To make outgoing calls, we check your business's identity, and the owner accepts a no-cold-calls pledge and confirms the numbers your agents call from. We do not ask for a DLT ID.",
             "We are not a registered telemarketer, and we do not register you with a phone company.",
             "A promotional campaign stays on hold until a same-day check of its list against the national preference register is on record. That check runs through a registered telemarketer, so today you should not plan on using our agents for promotion.",
           ],

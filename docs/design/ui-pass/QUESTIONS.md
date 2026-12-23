@@ -32,9 +32,9 @@ Rows of `audit/TRACKER.md` in brackets.
 
 | # | Question | Recommendation | Answer |
 |---|---|---|---|
-| W3-1 | Home, closing panel: "We build the agent with you" stands above a button where owners build it themselves | Say that they build it in the dashboard and we help when asked | open |
-| W3-2 | "No six-week ramp, no re-hiring in four months" (home, Why WHYB Voice) has no source | "No training weeks, no re-hiring" without numbers | open |
-| W3-3 | /security draws an audit log; the entries are written, but clients have no screen that shows them | Keep the sentence, take the picture off until there is a screen | open |
-| W3-4 | Three pages name two things before the first outgoing call; since 17 Nov owners also confirm their calling numbers (`a2p_declaration_enforced_from`, live value not checked) | Name all three | open |
-| W3-5 | One sentence on where data is processed (home, /security) is hard to follow; legal wording | Rewrite in plain words, the founder reads it before it goes live | open |
+| W3-1 | Home, closing panel: "We build the agent with you" stands above a button where owners build it themselves | Say that they build it in the dashboard and we help when asked | 23 Dec: as recommended |
+| W3-2 | "No six-week ramp, no re-hiring in four months" (home, Why WHYB Voice) has no source | "No training weeks, no re-hiring" without numbers | 23 Dec: as recommended |
+| W3-3 | /security draws an audit log; the entries are written, but clients have no screen that shows them | Keep the sentence, take the picture off until there is a screen | 23 Dec: as recommended |
+| W3-4 | Three pages name two things before the first outgoing call; since 17 Nov owners also confirm their calling numbers (`a2p_declaration_enforced_from`, live value not checked) | Name all three | 23 Dec: as recommended |
+| W3-5 | One sentence on where data is processed (home, /security) is hard to follow; legal wording | Rewrite in plain words, the founder reads it before it goes live | 23 Dec: yes to a plainer sentence; the wording is with the founder |
 | W3-6 | A partner's code is lost after a cancelled Google sign-up | Keep it on the server with the sign-up, nothing new in the browser | open |

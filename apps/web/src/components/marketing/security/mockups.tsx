@@ -79,39 +79,6 @@ export function RedactedTranscriptMock() {
 }
 
 /**
- * Audit entries for the reads that write one: the full transcript, a recording and the
- * contact-list download (`apps/api/crm/routes.py` audits all three). Plain words rather than
- * the stored action names, which are identifiers rather than copy.
- */
-export function AuditLogMock() {
-  const rows = [
-    { when: "Today, 10:47 am", who: "Lakshmi Reddy", role: "Owner", what: "Opened the full transcript" },
-    { when: "Today, 9:12 am", who: "Lakshmi Reddy", role: "Owner", what: "Downloaded the contact list" },
-    { when: "Yesterday, 6:30 pm", who: "Lakshmi Reddy", role: "Owner", what: "Played a call recording" },
-  ] as const;
-  return (
-    <Panel className="flex flex-col overflow-hidden">
-      <span className="flex items-center justify-between gap-2 border-b border-line bg-app/70 px-4 py-2.5">
-        <span className="text-[13px] font-semibold text-ink">Audit log</span>
-      </span>
-      {rows.map(({ when, who, role, what }, i) => (
-        <span
-          key={when}
-          className={`mk-rise mk-s${i + 1} flex flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0`}
-        >
-          <span className="text-[12px] font-semibold text-ink">{what}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
-            <span className="font-emphasis text-ink">{who}</span>
-            <Tag tone="brand">{role}</Tag>
-            <span className="font-mono">{when}</span>
-          </span>
-        </span>
-      ))}
-    </Panel>
-  );
-}
-
-/**
  * The calling hours of a campaign (`campaigns/NewCampaignSteps.tsx`): the platform's
  * 9am–9pm bound drawn on a day, and the narrower window inside it, with the form's own "When
  * it may call" on "Set hours" and its caption.

@@ -62,9 +62,9 @@ export function Closing({ devSlug }: { devSlug?: string }) {
           </h2>
           <p className="mt-6 max-w-2xl text-lg text-pretty text-ink-muted sm:text-xl">
             Tell us what your callers ring about and what you need written down about each
-            one. We build the agent with you, in your language, on your own price list and
-            timings. You approve the agent before it goes live, and nothing calls a customer
-            until you launch it.
+            one. You build the agent in your dashboard, in your language, on your own price
+            list and timings, and we help when you ask. Nothing calls a customer until you
+            launch it.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-3">
             <AppHostLink href="/signup" className={CTA_PRIMARY}>

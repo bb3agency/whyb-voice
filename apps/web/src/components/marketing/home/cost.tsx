@@ -67,7 +67,7 @@ const BEYOND: readonly { title: string; body: string }[] = [
   {
     title: "Nothing to train, and nothing resigns",
     body:
-      "No six-week ramp, no re-hiring in four months. It is doing the job the day you " +
+      "No weeks of training, no hiring again when somebody leaves. It is doing the job the day you " +
       "switch it on, and the same job a year later.",
   },
   {

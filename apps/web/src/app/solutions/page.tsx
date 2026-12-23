@@ -181,9 +181,9 @@ const SOLUTIONS: readonly Solution[] = [
     ],
     yours: [
       "The list, and when it may run — inside the platform’s own 9am–9pm window, never outside it.",
-      // `check_dispatch` item 2c (D-692, D-762): what the product refuses without, not
+      // `check_dispatch` item 2c (D-692, D-762) and the declared numbers (D-941): what the product refuses without, not
       // what the law requires.
-      "Verifying your business, and accepting the no-cold-calls pledge with our disclosure of how automated calls are placed. No outbound call goes out until both are in place.",
+      "Verifying your business, accepting the no-cold-calls pledge with our disclosure of how automated calls are placed, and confirming the numbers your agents call from. No outbound call goes out until all three are in place.",
     ],
     never: [
       "It does not dial outside 9am–9pm, and that is not a setting you can raise.",
