@@ -118,6 +118,7 @@ export function ScriptVersions({
           }
         >
           {list && own ? <div className="mt-3">{putBack}</div> : null}
+          {list && held ? <p className="mt-3 text-meta text-ink-muted">{PUT_BACK_HELD[held]}</p> : null}
           <ul className="mt-3 divide-y divide-line">
             {versions.versions.map((version, index) => (
               <li key={version.id} className="flex items-center justify-between gap-3 py-2">

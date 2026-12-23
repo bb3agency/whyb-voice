@@ -160,7 +160,7 @@ export function ConnectedAccounts({
     SIGN_IN_KINDS.includes(c.kind) &&
     !(complete.isSuccess && complete.variables?.replaces === c.id);
 
-  const broken = creds.data?.some(needsReconnect) ?? false;
+  const broken = creds.data !== undefined && creds.data.some(needsReconnect);
   useEffect(() => onBroken?.(broken), [broken, onBroken]);
 
   /**

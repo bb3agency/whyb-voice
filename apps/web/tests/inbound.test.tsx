@@ -295,7 +295,7 @@ describe("one inbound line", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PATCH", `/v1/inbound-lines/${LINE_ID}`)).toEqual({ main_task: "Book visits." });
     // The box closes on success: a toast says it was kept, and the keyboard goes on to Edit.
-    expect(await screen.findByText("Main task saved")).toBeTruthy();
+    expect(await screen.findByText("Purpose saved")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" })));
     // Phone numbers names each number's line, so a change to the line reads that list again.
     const numberReads = () => rendered.calls.filter((c) => c.path === "/v1/campaigns/numbers").length;
@@ -723,5 +723,37 @@ describe("the inbound screens speak in short lines", () => {
 
   it(`keeps every default line to about ${SHORT_LINE} characters`, () => {
     expect(longLines(copy)).toEqual([]);
+  });
+});
+
+describe("the saved versions of a line's script", () => {
+  const SCRIPTED = line({ script: SCRIPT, version: 3, main_task: "Book visits.", published_at: "2026-11-20T04:00:00Z" });
+  const VERSIONS = `/v1/inbound-lines/${LINE_ID}/script/versions`;
+
+  it("says why there is nothing to put back, inside the list", async () => {
+    const [first] = scriptVersionsFixture().versions;
+    await renderClientPage(
+      linePage(),
+      lineRoutes(SCRIPTED, {
+        [VERSIONS]: scriptVersionsFixture({ versions: [first, { ...first, id: "0192f0aa-9999-7000-8000-000000000002" }] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Versions" }));
+    expect(within(await screen.findByRole("dialog", { name: "Versions" })).getByText("This is already your version.")).toBeTruthy();
+  });
+
+  it("says so when they did not load, instead of leaving Versions out in silence", async () => {
+    await renderClientPage(
+      linePage(),
+      lineRoutes(SCRIPTED, {
+        [VERSIONS]: problem(503, {
+          type: "urn:whyb:internal/unavailable",
+          title: "Unavailable",
+          detail: "Unavailable",
+          kind: "internal",
+        }),
+      }),
+    );
+    expect(await screen.findByText("The saved versions did not load.")).toBeTruthy();
   });
 });

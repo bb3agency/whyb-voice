@@ -350,7 +350,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const placeholder = `For example: ${useVerticalExamples().callGoal}`;
   const { editing, setEditing, text, setText, reset } = useTaskBox(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
-  useActionFeedback(save, { errorDisplay: "inline", successToast: "Main task saved" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Purpose saved" });
   const editButton = useRef<HTMLButtonElement>(null);
   const dirty = text.trim() !== line.main_task.trim();
   useUnsavedGuard(editing && dirty);
@@ -699,7 +699,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                   canWrite={canWrite}
                   refusal={refusal}
                   onFix={(instruction) => askFeedback.run({ instruction })}
-                  phoneMenu={(versions.data?.versions.length ?? 0) > 1 ? [{ id: "versions", label: "Versions", onSelect: () => setVersionsOpen(true) }] : []}
+                  phoneMenu={versions.data !== undefined && versions.data.versions.length > 1 ? [{ id: "versions", label: "Versions", onSelect: () => setVersionsOpen(true) }] : []}
                 />
                 <ScriptVersions
                   versions={versions.data}
@@ -714,6 +714,11 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                   <span className="text-meta text-ink-muted">Live since {formatIST(line.published_at)}</span>
                 )}
               </div>
+              {versions.isError && versions.data === undefined && (
+                <div className="mt-3">
+                  <ProblemNotice what="The saved versions did not load." error={versions.error} onRetry={() => void versions.refetch()} />
+                </div>
+              )}
             </>
           ) : hasTask ? (
             <p className="text-body text-ink-muted">{`No script yet. Press ${GENERATE_LABEL} above.`}</p>

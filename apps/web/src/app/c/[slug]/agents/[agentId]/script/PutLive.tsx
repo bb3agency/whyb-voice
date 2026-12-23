@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ModalDialog } from "@/components/modalDialog";
-import { formatIST, ProblemNotice } from "@/components/ui";
+import { formatIST, ProblemNotice, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import type { PendingChange } from "@/lib/api/publishing";
 import { useApplyScript, type ScriptOut } from "@/lib/api/script";
@@ -45,6 +45,7 @@ export function PutLiveDialog({
   agentOn,
   voiceLine,
   changes,
+  changesUnread,
   pending,
   status,
   error,
@@ -56,8 +57,10 @@ export function PutLiveDialog({
   agentOn: boolean;
   /** The voice tier callers hear it in ("Clear voice, ₹2.50 a minute"), when known. */
   voiceLine?: string | null;
-  /** What is waiting, in the server's words. */
-  changes: readonly PendingChange[];
+  /** What is waiting, in the server's words; undefined until that read arrives. */
+  changes: readonly PendingChange[] | undefined;
+  /** Said in its place when the read failed, so nobody puts live what they could not see. */
+  changesUnread?: ReactNode;
   pending: boolean;
   /** The put-live action's state (`usePutLive().status`); `pending` alone is read as busy. */
   status?: FeedbackStatus;
@@ -92,7 +95,10 @@ export function PutLiveDialog({
         </>
       }
     >
-      {changes.length > 0 && (
+      {changes === undefined && (
+        <div className="mt-3">{changesUnread ?? <Skeleton rows={1} label="Loading what is waiting" />}</div>
+      )}
+      {changes !== undefined && changes.length > 0 && (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {changes.map((change) => (
             <li key={change.field} className="py-2.5">

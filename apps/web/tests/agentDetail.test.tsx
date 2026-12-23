@@ -1197,6 +1197,31 @@ describe("putting a waiting script live from the header", () => {
     expect(await screen.findByRole("button", { name: "Put it live" })).toBeTruthy();
   });
 
+  it("says in the question that what is waiting could not be read, never an empty list", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1/pending": problem(503, {
+          type: "urn:whyb:internal/unavailable",
+          title: "Unavailable",
+          detail: "Unavailable",
+          kind: "internal",
+        }),
+        "/v1/agents/agent-1/script": {
+          script: { ...EMPTY_SCRIPT, opening_line: "Namaskaram." },
+          version: 9,
+          is_freeform: false,
+          has_pending: true,
+          standard_variables: [],
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Put it live" }));
+    const dialog = await screen.findByRole("dialog", { name: "Put the waiting changes live?" });
+    expect(await within(dialog).findByText("What is waiting did not load.")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
   it("offers no Put it live when nothing is waiting", async () => {
     await renderClientPage(page, routes());
     await screen.findByText("Reception");

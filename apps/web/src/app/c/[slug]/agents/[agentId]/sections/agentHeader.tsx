@@ -271,7 +271,12 @@ export function AgentHeader({
                   canWrite={write.allowed}
                   reason={write.reason}
                   voiceLine={voiceLine}
-                  changes={pending.data?.pending ?? []}
+                  changes={pending.data?.pending}
+                  changesUnread={
+                    pending.isError && pending.data === undefined ? (
+                      <ProblemNotice what="What is waiting did not load." error={pending.error} onRetry={() => void pending.refetch()} />
+                    ) : null
+                  }
                   {...puttingLive}
                 />
               </>
@@ -430,6 +435,7 @@ function PutLiveButton({
   reason,
   voiceLine,
   changes,
+  changesUnread,
   asking,
   setAsking,
 }: {
@@ -437,15 +443,18 @@ function PutLiveButton({
   canWrite: boolean;
   reason: string | null;
   voiceLine: string | null;
-  /** What is waiting, as the server words it; its script is the part this puts live. */
-  changes: readonly PendingChange[];
+  /** What is waiting, as the server words it; its script is the part this puts live. Undefined
+   *  until the read arrives. */
+  changes: readonly PendingChange[] | undefined;
+  /** The notice for that read when it failed. */
+  changesUnread: ReactNode;
 } & PuttingLive) {
   const session = useClientSession();
   const script = useScript(session, agent.id);
   const putLive = usePutLive(session, agent.id);
   const { toast } = useToast();
   const [done, setDone] = useState<string | null>(null);
-  const waiting = changes.some((change) => change.field === SCRIPT_FIELD);
+  const waiting = changes !== undefined && changes.some((change) => change.field === SCRIPT_FIELD);
   if (!script.data) {
     // The notice on the first tab says a change is waiting, so a failed read here is said too.
     if (!script.error || !waiting) return null;
@@ -483,6 +492,7 @@ function PutLiveButton({
           agentOn={agent.published && agent.status === "live"}
           voiceLine={voiceLine}
           changes={changes}
+          changesUnread={changesUnread}
           promo={<PromoWarning session={session} agentId={agent.id} agentName={agent.name} />}
           pending={putLive.pending}
           status={putLive.status}

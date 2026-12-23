@@ -92,7 +92,7 @@ export function EndpointList({
 }) {
   const row = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<string | null>(null);
-  const here = fresh !== null && (endpoints.data?.some((e) => e.id === fresh) ?? false);
+  const here = fresh !== null && endpoints.data !== undefined && endpoints.data.some((e) => e.id === fresh);
   useEffect(() => {
     if (!here) return undefined;
     setLit(fresh);

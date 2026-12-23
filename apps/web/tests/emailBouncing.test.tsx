@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { EmailBouncing } from "@/app/c/[slug]/settings/alerts/EmailBouncing";
 
-import { renderClientPage, type ApiCall } from "./harness";
+import { problem, renderClientPage, type ApiCall } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
 
 /**
@@ -24,6 +24,19 @@ describe("emails that bounce", () => {
     });
     await waitFor(() => expect(calls.some((c) => c.path.includes("email-health"))).toBe(true));
     expect(screen.queryByText(/are bouncing/)).toBeNull();
+  });
+
+  it("says so when it could not check, since silence means every address is fine", async () => {
+    await renderClientPage(<EmailBouncing canWrite reason={null} />, {
+      "/v1/me": OWNER_ME,
+      "/v1/notifications/email-health": problem(503, {
+        type: "urn:whyb:internal/unavailable",
+        title: "Unavailable",
+        detail: "Unavailable",
+        kind: "internal",
+      }),
+    });
+    expect(await screen.findByText("We could not check your email addresses.")).toBeTruthy();
   });
 
   it("names the address, says why in the open, and tries again on one press", async () => {

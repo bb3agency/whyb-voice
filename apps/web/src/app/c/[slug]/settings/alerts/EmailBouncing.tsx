@@ -15,15 +15,18 @@ const WHY: Record<BouncingAddress["reason"], string> = {
 
 /**
  * The addresses of this account that our email service stopped delivering to (D-1130), in one
- * notice, each with one button: try again once the mailbox works. Nothing while none bounce, and
- * nothing while the read is loading or failed: this is a warning, not the page's content.
+ * notice, each with one button: try again once the mailbox works. Nothing while none bounce or
+ * the read is loading; a failed read says so, because silence here means every address is fine.
  */
 export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason: string | null }) {
   const session = useClientSession();
   const health = useEmailHealth(session);
-  const bouncing = health.data?.bouncing ?? [];
+  if (health.isError && !health.data) {
+    return <ProblemNotice what="We could not check your email addresses." error={health.error} onRetry={() => void health.refetch()} />;
+  }
+  if (!health.data || health.data.bouncing.length === 0) return null;
+  const { bouncing } = health.data;
   const only = bouncing.length === 1 ? bouncing[0] : undefined;
-  if (bouncing.length === 0) return null;
   return (
     <NoticeBox
       tone="warn"
