@@ -236,6 +236,33 @@ describe("a step-up refusal becomes a prompt", () => {
     });
   });
 
+  it("a sign-out that fails stays open, says so, and tries again", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    let answer: unknown = problem(503, {
+      type: "urn:whyb:internal/unavailable",
+      title: "Unavailable",
+      detail: "Unavailable",
+      kind: "internal",
+    });
+    mountPrompt({
+      [`POST ${WRITE_PATH}`]: reauthRequired(),
+      "POST /v1/auth/admin/logout": () => answer,
+    });
+    const settled = confirmedWrite().catch(() => "declined");
+    const dialog = await screen.findByRole("alertdialog");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("You may still be signed in")).toBeTruthy();
+    expect(dialog.isConnected).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+
+    answer = { revoked: 1 };
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/auth/admin/sign-in"));
+    expect(await settled).toBe("declined");
+  });
+
   it("asks ONCE when six writes are refused together", async () => {
     let refuse = true;
     const calls = mountPrompt({

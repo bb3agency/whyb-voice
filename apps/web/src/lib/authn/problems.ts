@@ -119,6 +119,12 @@ export function isSessionGone(error: unknown): boolean {
   return codeOf(error) === AUTHN_CODES.unauthorized;
 }
 
+/** A sign-out whose request failed: the server may still hold the session, so say so. */
+export const NOT_SIGNED_OUT = {
+  title: "You may still be signed in",
+  detail: "The sign-out did not go through.",
+} as const;
+
 /** The half-authenticated admin session: alive, and able to reach exactly one route. */
 export function needsSecondFactor(error: unknown): boolean {
   return codeOf(error) === AUTHN_CODES.secondFactorRequired;

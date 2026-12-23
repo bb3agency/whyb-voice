@@ -35,13 +35,8 @@ import { useToast } from "@/components/arc/toast";
 import { SIDEBAR_STRIP_BUTTON_CLASS } from "@/components/sidebarCollapse";
 import { TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
-import { isSessionGone } from "@/lib/authn/problems";
+import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
-
-const NOT_SIGNED_OUT = {
-  title: "You may still be signed in",
-  detail: "The sign-out did not go through.",
-} as const;
 
 export interface SidebarSignOutProps {
   /** The realm's session object. Only `signOut` is used; the realm is never named here. */

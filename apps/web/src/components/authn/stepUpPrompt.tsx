@@ -39,9 +39,9 @@ import { KeyRound, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { ApiProblem } from "@/lib/api/client";
-import { codeWasJustSent, codeWasRefused } from "@/lib/authn/problems";
+import { codeWasJustSent, codeWasRefused, isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { ActionButton } from "@/components/arc/feedback";
-import { MODAL_PANEL, MODAL_SCRIM, SECONDARY_BUTTON } from "@/components/ui";
+import { MODAL_PANEL, MODAL_SCRIM, NoticeBox } from "@/components/ui";
 import {
   ADMIN_SIGN_IN_PATH,
   adminAuthn,
@@ -130,6 +130,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
   }, [entry]);
 
   const [leaving, setLeaving] = useState(false);
+  const [notSignedOut, setNotSignedOut] = useState(false);
 
   /**
    * THE ONLY WAY OUT OF THIS PANEL THAT IS NOT PROVING THE FACTOR (D-473).
@@ -142,10 +143,10 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
    * who can, or somebody at their unattended keyboard, who cannot and should not be left
    * with the console open. Founder's call, and it is the stricter of the two.
    *
-   * `dismissStepUpPrompt()` still runs, FIRST and unconditionally. Every caller awaiting
-   * `requireStepUp` must be settled `false` or it waits on a prompt that is being torn
-   * down — and the sign-out network call may fail, so settling cannot be made to depend on
-   * it. Same reason the unmount effect below settles too.
+   * The prompt closes only once the session has ended. A request that failed leaves the
+   * server's session alive, and going to the sign-in page then looks like a sign-out to a
+   * person about to walk away, so the prompt stays and says so. Whatever waits on
+   * `requireStepUp` goes on waiting with it, as for any open prompt.
    *
    * `markSignedOut` is what makes the sign-in page say "you have been signed out" instead
    * of appearing for no reason; it returns false for a session that never existed, so a
@@ -154,27 +155,26 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
   const signOutAndLeave = useCallback(() => {
     if (leaving) return;
     setLeaving(true);
-    reset();
-    dismissStepUpPrompt();
-    markSignedOut(realm);
+    setError(null);
     // `window.location.assign`, not the router: the session cookie is gone, so every
     // client-side cache in this tree is about to describe a session that no longer
     // exists. A full document load is the same exit `adminIdleTimeoutModal` takes, for
     // the same reason.
-    //
-    // `.catch()` BEFORE `.finally()`, and the order is the point: `finally` passes a
-    // rejection through, so `signOut().finally(leave)` leaves AND raises an unhandled
-    // rejection when the logout request fails — which is precisely the case this path
-    // exists for, an operator abandoning a console whose network may be the reason they
-    // are stuck. The local session state is already cleared by `signOut`'s own `finally`
-    // (`lib/authn/realm.ts`), so there is nothing here to report and nothing to retry:
-    // the browser must stop believing it holds a session either way.
-    void side.authn
-      .signOut()
-      .catch(() => undefined)
-      .finally(() => {
-        if (typeof window !== "undefined") window.location.assign(side.signInPath);
-      });
+    const leave = () => {
+      reset();
+      dismissStepUpPrompt();
+      markSignedOut(realm);
+      window.location.assign(side.signInPath);
+    };
+    void side.authn.signOut().then(leave, (refused: unknown) => {
+      // No session to end is the sign-out already done.
+      if (isSessionGone(refused)) {
+        leave();
+        return;
+      }
+      setNotSignedOut(true);
+      setLeaving(false);
+    });
   }, [leaving, reset, realm, side]);
 
   const send = useCallback(() => {
@@ -206,7 +206,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
   const checkingRef = useRef(false);
   const submitCode = useCallback(
     (value: string) => {
-      if (checkingRef.current || !entry.isWhole(value)) return;
+      if (checkingRef.current || leaving || !entry.isWhole(value)) return;
       checkingRef.current = true;
       setChecking(true);
       setError(null);
@@ -217,6 +217,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
           // re-render this tree, and leaving a spent code in state would show it again the
           // next time the prompt opens.
           reset();
+          setNotSignedOut(false);
           completeStepUpPrompt();
         })
         // NOT a dismissal. A wrong code, a 429 and a dropped connection all leave the
@@ -231,7 +232,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
           setChecking(false);
         });
     },
-    [entry, reset, side, prompt],
+    [entry, leaving, reset, side, prompt],
   );
 
   const submit = useCallback(
@@ -329,16 +330,23 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
               destructive); a secondary button understates it against the primary, which
               is correct: proving the factor is what this panel is for. */}
           <div className="border-t border-line pt-3">
-            <button
-              type="button"
-              className={SECONDARY_BUTTON}
-              disabled={leaving}
+            {notSignedOut && (
+              <NoticeBox tone="stop" role="alert" title={NOT_SIGNED_OUT.title} className="mb-3">
+                <p className="mt-1">{NOT_SIGNED_OUT.detail}</p>
+              </NoticeBox>
+            )}
+            <ActionButton
+              variant="secondary"
+              status={leaving ? "pending" : "idle"}
+              pendingLabel="Signing out…"
               onClick={signOutAndLeave}
             >
               <LogOut aria-hidden className="h-4 w-4" />
-              {leaving ? "Signing out…" : "Sign out"}
-            </button>
-            <p className="mt-2 text-meta text-ink-muted">Not you? Sign out. Nothing was changed.</p>
+              {notSignedOut ? "Try again" : "Sign out"}
+            </ActionButton>
+            {!notSignedOut && (
+              <p className="mt-2 text-meta text-ink-muted">Not you? Sign out. Nothing was changed.</p>
+            )}
           </div>
         </div>
       </div>

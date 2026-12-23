@@ -32,17 +32,25 @@
  *
  * The same read runs once a minute while the operator is active (`onActive`), so the
  * server's idle clock follows the person and not the polling; see `useIdleTimeout.ts`.
+ *
+ * ## Once a sign-out starts, the page stays covered
+ *
+ * By the button or by the clock, the console is covered whole until the sign-in page replaces
+ * it. A sign-out whose request failed leaves the server's session alive, and the sign-in page
+ * would send that session straight back into the console, on a screen nobody is watching.
  */
 
 import { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { LogOut, Timer } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { BrandWordmark } from "@/components/brand";
 import { MODAL_ACTIONS, MODAL_PANEL, MODAL_SCRIM, NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
-import { isSessionGone, isUnreachable } from "@/lib/authn/problems";
+import { isSessionGone, isUnreachable, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { markSignedOut } from "@/lib/authn/signedOutNotice";
 import { useCountdown } from "@/lib/authn/useCountdown";
 import type { AuthnSession } from "@/lib/authn/realm";
@@ -88,6 +96,58 @@ function timeLeftSaid(remaining: number): string {
   return `${minutes} ${minutes === 1 ? "minute" : "minutes"} left.`;
 }
 
+/** A sign-out under way: whether one has failed already, and whether one is running now. */
+interface Ending {
+  failed: boolean;
+  pending: boolean;
+}
+
+/**
+ * The whole page, covered and opaque, from the moment a sign-out starts. On the body and on
+ * the top layer, or an open menu or a toast with a caller's name would stand above it.
+ */
+function SignOutCover({ ending, onRetry }: { ending: Ending; onRetry: () => void }) {
+  const cover = useRef<HTMLDivElement>(null);
+  useFocusTrap(cover, true, () => {}, "container");
+  return createPortal(
+    <div
+      ref={cover}
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="sign-out-cover-title"
+      tabIndex={-1}
+      className="pointer-events-auto fixed inset-0 z-toast flex flex-col items-center overflow-y-auto bg-app p-4 outline-none"
+    >
+      <div className="my-auto w-full max-w-sm">
+        <BrandWordmark height={36} className="mb-6" />
+        {ending.failed ? (
+          <div className="rounded-card border border-line bg-surface p-5">
+            <div role="alert">
+              <h2 id="sign-out-cover-title" className="text-heading text-ink">
+                {NOT_SIGNED_OUT.title}
+              </h2>
+              <p className="mt-2 text-body text-ink-muted">{NOT_SIGNED_OUT.detail}</p>
+            </div>
+            <ActionButton
+              className="mt-5"
+              status={ending.pending ? "pending" : "idle"}
+              pendingLabel="Trying again…"
+              onClick={onRetry}
+            >
+              Try again
+            </ActionButton>
+          </div>
+        ) : (
+          <h2 id="sign-out-cover-title" role="status" className="text-body text-ink-muted">
+            Signing you out…
+          </h2>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /**
  * `session` is the realm's restored `SessionOut`, or `null` when there is none — then no
  * listeners and no timers run, and the idle bound is never read.
@@ -115,24 +175,31 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
    * was not asking.
    */
   const [failure, setFailure] = useState<unknown>(null);
+  const [ending, setEnding] = useState<Ending | null>(null);
+  const endingNow = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const remaining = useCountdown(deadline);
 
   const endSession = useCallback(() => {
+    if (endingNow.current) return;
+    endingNow.current = true;
     setDeadline(null);
-    // The door explains itself. `markSignedOut` returns false for a session that never
-    // existed, so a fresh tab is not told it lost something; here there was always one.
-    markSignedOut("admin");
-    // `.catch()` BEFORE `.finally()`: `finally` passes a rejection through, so a failed
-    // logout would leave AND raise an unhandled rejection — and a failed logout is
-    // exactly what happens on the path this modal exists for, a console whose network or
-    // whose session has already gone. `signOut` clears local state in its own `finally`.
-    void adminAuthn
-      .signOut()
-      .catch(() => undefined)
-      .finally(() => {
-        if (typeof window !== "undefined") window.location.assign(ADMIN_SIGN_IN_PATH);
-      });
+    setEnding((before) => ({ failed: before !== null, pending: true }));
+    const leave = () => {
+      // The door explains itself. `markSignedOut` returns false for a session that never
+      // existed, so a fresh tab is not told it lost something; here there was always one.
+      markSignedOut("admin");
+      window.location.assign(ADMIN_SIGN_IN_PATH);
+    };
+    void adminAuthn.signOut().then(leave, (error: unknown) => {
+      // No session to end is the sign-out already done.
+      if (isSessionGone(error)) {
+        leave();
+        return;
+      }
+      endingNow.current = false;
+      setEnding({ failed: true, pending: false });
+    });
   }, []);
 
   const { resume } = useIdleTimeout({
@@ -143,7 +210,9 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
       setDeadline(Date.now() + ADMIN_IDLE_LOGOUT_MS);
     },
     onLogout: endSession,
-    enabled,
+    // Under the cover a moving pointer is not the operator at work, and must not tell the
+    // server so.
+    enabled: enabled && ending === null,
     crossTabKey: ADMIN_IDLE_ACTIVITY_KEY,
     onActiveElsewhere: () => {
       setFailure(null);
@@ -200,6 +269,7 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
   // only exits, which is what an `alertdialog` is for.
   useFocusTrap(panel, visible, () => {}, "container");
 
+  if (ending) return <SignOutCover ending={ending} onRetry={endSession} />;
   if (!visible) return null;
 
   const minutes = Math.floor(remaining / 60);

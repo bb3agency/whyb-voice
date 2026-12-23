@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +23,7 @@ import {
 import { RESTORE_DEADLINE_MS } from "@/lib/authn/realm";
 import { useRealmSession } from "@/lib/authn/useRealmSession";
 
-import { problem, stubApi, stillLoading, type Routes } from "./harness";
+import { problem, stubApi, stillLoading, type ApiCall, type Routes } from "./harness";
 
 /**
  * The guard/gate/provider quartet, the generation counter, and the idle modal (D-174).
@@ -399,6 +400,97 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
 
     expect(calls.some((c) => c.path.endsWith("/logout"))).toBe(true);
     expect(view.container.textContent).not.toContain("did not reach WHYB Voice");
+  });
+
+  describe("a sign-out whose request fails", () => {
+    const assign = vi.fn();
+    beforeEach(() => vi.stubGlobal("location", { ...window.location, assign }));
+    afterEach(() => assign.mockReset());
+
+    const unavailable = problem(503, {
+      type: "urn:whyb:internal/unavailable",
+      title: "Unavailable",
+      detail: "Unavailable",
+      kind: "internal",
+    });
+    const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    const press = async (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+      await settle();
+      await settle();
+    };
+    const logouts = (calls: ApiCall[]) => calls.filter((c) => c.path.endsWith("/logout")).length;
+    /** The cover: opaque, over the whole window, and the only thing to press is the retry. */
+    const expectCovered = () => {
+      const cover = screen.getByRole("alertdialog");
+      expect(cover.className).toMatch(/\bfixed inset-0 z-toast\b.*\bbg-app\b/);
+      expect(cover.textContent).toContain("You may still be signed in");
+      expect(within(cover).getAllByRole("button")).toHaveLength(1);
+      expect(cover.contains(document.activeElement)).toBe(true);
+      expect(assign).not.toHaveBeenCalled();
+    };
+
+    it("covers the page, says so, and tries again: pressed by hand", async () => {
+      vi.useFakeTimers();
+      let answer: unknown = unavailable;
+      const calls = stubApi({ "POST /v1/auth/admin/logout": () => answer });
+      render(<AdminIdleTimeoutModal session={ADMIN_SESSION} />);
+      await warn();
+      await press("Sign out now");
+      expectCovered();
+
+      // Still failing: still covered.
+      await press("Try again");
+      expectCovered();
+      expect(logouts(calls)).toBe(2);
+
+      answer = { revoked: 1 };
+      await press("Try again");
+      expect(assign).toHaveBeenCalledWith("/auth/admin/sign-in");
+    });
+
+    it("does the same when the clock signs out and nobody is there", async () => {
+      vi.useFakeTimers();
+      const calls = stubApi({
+        "POST /v1/auth/admin/logout": unavailable,
+        "GET /v1/auth/admin/session": ADMIN_SESSION,
+      });
+      render(<AdminIdleTimeoutModal session={ADMIN_SESSION} />);
+      await warn();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ADMIN_IDLE_LOGOUT_MS + 10);
+      });
+      await settle();
+      expectCovered();
+
+      // A hand on the mouse neither uncovers it nor tells the server the operator is back.
+      fireEvent.mouseMove(window);
+      fireEvent.keyDown(window, { key: "Escape" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+      fireEvent.mouseMove(window);
+      await settle();
+      expectCovered();
+      expect(calls.some((c) => c.path.endsWith("/v1/auth/admin/session"))).toBe(false);
+    });
+
+    it("goes to sign-in when the session was already over", async () => {
+      vi.useFakeTimers();
+      stubApi({
+        "POST /v1/auth/admin/logout": problem(401, {
+          type: "https://whybvoice.com/problems/unauthorized",
+          title: "Sign in to continue",
+          detail: "This session has ended.",
+          kind: "auth",
+        }),
+      });
+      render(<AdminIdleTimeoutModal session={ADMIN_SESSION} />);
+      await warn();
+      await press("Sign out now");
+      expect(assign).toHaveBeenCalledWith("/auth/admin/sign-in");
+      expect(document.body.textContent).not.toContain("You may still be signed in");
+    });
   });
 
   /**
