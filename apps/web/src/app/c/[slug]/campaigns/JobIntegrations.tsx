@@ -251,7 +251,7 @@ function DuringRow({
             <ActionButton
               variant="text"
               // Its press area reaches over the lines beside it, so the row is no taller for it.
-              className="-mx-2 min-h-8 text-meta touch:-my-2.5"
+              className={`-mx-2 min-h-8 text-left text-meta touch:-my-2.5 ${ANY_LENGTH_LABEL}`}
               disabled={!allowed}
               aria-label={`Use the shared settings for ${title}`}
               onClick={() => {
