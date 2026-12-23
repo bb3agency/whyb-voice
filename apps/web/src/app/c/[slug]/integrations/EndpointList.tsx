@@ -1,7 +1,6 @@
 "use client";
 
 import { Webhook } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
@@ -16,6 +15,7 @@ import { SheetLink } from "@/components/spreadsheetField";
 import { WrapAddress } from "@/components/wrapAddress";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
+import { useFreshRow } from "@/lib/useFreshRow";
 import {
   LEADSQUARED_KIND,
   SHEET_KIND,
@@ -101,23 +101,7 @@ export function EndpointList({
   /** The failed read's retry; defaults to asking for the destinations again. */
   onRetry?: () => void;
 }) {
-  const row = useRef<HTMLDivElement>(null);
-  const [lit, setLit] = useState<string | null>(null);
-  const here = fresh !== null && endpoints.data !== undefined && endpoints.data.some((e) => e.id === fresh);
-  useEffect(() => {
-    if (!here) return undefined;
-    setLit(fresh);
-    // After the closing drawer has put focus back on the button that opened it.
-    const show = window.setTimeout(() => {
-      row.current?.scrollIntoView?.({ block: "center" });
-      row.current?.focus({ preventScroll: true });
-    }, 0);
-    const dim = window.setTimeout(() => setLit(null), 4_000);
-    return () => {
-      window.clearTimeout(show);
-      window.clearTimeout(dim);
-    };
-  }, [fresh, here]);
+  const { rowRef, lit } = useFreshRow(fresh, endpoints.data);
   /** `someMenu`: a row in the list has a menu, so rows without one keep its width and every row's
    *  buttons share their edges. */
   const columnsFor = (someMenu: boolean): DataColumn<Endpoint>[] => [
@@ -126,7 +110,7 @@ export function EndpointList({
       header: "Destination",
       cell: (endpoint) => (
         <div
-          ref={endpoint.id === fresh ? row : undefined}
+          ref={endpoint.id === fresh ? rowRef : undefined}
           tabIndex={endpoint.id === fresh ? -1 : undefined}
           className="flex min-w-0 items-start gap-3 sm:min-w-60"
         >

@@ -1077,6 +1077,22 @@ describe("provisioning a lead source", () => {
     expect(container.textContent).not.toContain(CREATED.secret);
   });
 
+  it("leads on to the new source's row once its secret is saved, where a test lead is sent", async () => {
+    let made = false;
+    await renderPage({
+      [SOURCES_PATH]: () => (made ? sourceList(leadSource({ id: FORM_SOURCE_ID, source: "website_form" })) : sourceList()),
+      [CREATE_PATH]: () => {
+        made = true;
+        return { ...CREATED, id: FORM_SOURCE_ID };
+      },
+    });
+    await openAdd();
+    fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
+    fireEvent.click(await screen.findByRole("button", { name: "I\u2019ve saved it" }));
+    const row = (await screen.findByRole("button", { name: /^Send test lead to / })).closest("tr");
+    await waitFor(() => expect(row?.contains(document.activeElement)).toBe(true));
+  });
+
   it("reads a Meta form by Meta's own field names, and asks for the consent question openly", async () => {
     // Told to read "phone", a Meta source refuses every lead: Meta sends "phone_number".
     const { calls } = await renderPage({

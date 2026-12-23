@@ -68,7 +68,8 @@ export function AddSourceDrawer({
   onFinishMeta,
 }: {
   open: boolean;
-  onClose: () => void;
+  /** `addedId`: the source this visit to the drawer made, if it made one. */
+  onClose: (addedId?: string) => void;
   create: ReturnType<typeof useCreateLeadSource>;
   /** The add's state from the screen's `useActionFeedback`. */
   createStatus: FeedbackStatus;
@@ -87,6 +88,7 @@ export function AddSourceDrawer({
   const [consentField, setConsentField] = useState("");
   const [appSecret, setAppSecret] = useState("");
   const [issued, setIssued] = useState<IssuedSecret | null>(null);
+  const [addedId, setAddedId] = useState<string | undefined>(undefined);
   const valid = useFormValidation();
   const appSecretTrack = valid.track("appSecret", "Paste your Meta App Secret.");
   const appSecretErrorId = `${useId()}-app-secret-error`;
@@ -96,7 +98,8 @@ export function AddSourceDrawer({
   const phoneField = phoneTyped ?? usual.phone;
   const nameField = nameTyped ?? usual.name;
 
-  const close = () => {
+  // Its set-up opens over the list next, so the new row does not take the focus.
+  const close = (toMetaSetup = false) => {
     setIssued(null);
     // The next source is another form, with its own names for its fields.
     setKind("webhook");
@@ -105,10 +108,11 @@ export function AddSourceDrawer({
     setConsentField("");
     setAppSecret("");
     create.reset();
-    onClose();
+    setAddedId(undefined);
+    onClose(toMetaSetup ? undefined : addedId);
   };
-  const issuedClose = useIssuedClose(issued, close, (sourceId) => {
-    close();
+  const issuedClose = useIssuedClose(issued, () => close(), (sourceId) => {
+    close(true);
     onFinishMeta(sourceId);
   });
 
@@ -128,6 +132,7 @@ export function AddSourceDrawer({
       },
       {
         onSuccess: (made) => {
+          setAddedId(made.id);
           setIssued({
             secret: made.secret,
             header: made.secret_header,
@@ -166,7 +171,7 @@ export function AddSourceDrawer({
                 </SecretNeverSeen>
               </div>
             )}
-            <ActionButton variant="secondary" onClick={close} disabled={create.isPending}>
+            <ActionButton variant="secondary" onClick={() => close()} disabled={create.isPending}>
               Cancel
             </ActionButton>
             <ActionButton
