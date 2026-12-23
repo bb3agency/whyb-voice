@@ -35,6 +35,10 @@ are under "Page frame and lists" below; how a screen was moved onto it is in `do
   screens there is no such net.
 - **Touch.** Under a coarse pointer every target is at least 44px (`touch:min-h-11`,
   `touch:h-11 touch:w-11`); text inputs are 16px there so iOS does not zoom.
+- **Icons in a button.** 16px (`h-4 w-4`) in a full button, 14px (`h-3.5 w-3.5`) in a small one and in a text action. The gap is the button's own.
+- **Text sizes** are a step of the scale, or `rem` (`text-[0.75rem]`), never px: px does not grow when a reader sets their browser's text larger.
+- **Large text on a phone.** Under 18rem of width (375px with the text at 134% or more) `globals.css` holds margins, gaps and icons at their usual size, lets
+  only the words grow, and lets every label wrap. Look at a new screen that way too: a browser set to a 32px font at 375px.
 - **Layers.** Only the `z-*` utilities (`tests/zIndex.test.ts`). Floating panels anchored to
   a trigger (popover, menu, tooltip, hover card) are portalled on **`z-popover`**, above
   dialogs and drawers, so a menu opened inside a drawer is never painted under it. In-flow
@@ -411,6 +415,7 @@ The head of the campaign screens only. Every other page uses `PageTop`.
 
 THE table: `rows`, `columns`, `getRowId`, `label`, `sort` / `defaultSort` / `onSortChange`, `partialNote?` (said beside a sort that orders only the
 rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArrivals?`, `empty?` (an `EmptyState`). On a phone each row is a card, with the order chosen from a list above.
+- A table that cannot be a `DataTable` takes `CARD` (its phone cards) and `CARD.headRow` (the size and grey of its column names) from the same file.
 - A column: `id`, `header`, `cell(row)`, `sort?`, `align?`, `width?` (`grow` takes the room left and wraps, `fit` never wraps), `hideBelow?`, `pin?` (`left-0`, `left-12`, `right-0`: stays in view while the table slides), `card?` (how it stands in a phone's card: `field`, `block`, `half`, `corner` for the row's menu, `none`), `flash?` (marks a polled value that changed).
 - `selection?: { selected, onChange, rowLabel, canSelect?, allLabel? }` — a tick column whose head shows the mixed state. Pair with `SelectionBar`. The ticks are one stop for Tab, moved with the arrows.
 - `NewItemsPill` (`count`, `onJump`, `anchor?`) offers rows that came while the reader was further down; `Pagination` (`count`, `page`, `onPageChange`) is a list of pages, one choice on a phone; `LoadMore` (`onLoad`, `hasMore`) adds to the end.
