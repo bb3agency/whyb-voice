@@ -24,7 +24,7 @@ the price list in use, every step of signing up, signing in, resetting, inviting
 | i-17 | B | /industries, Coaching (tracker 22-16) | The example call says a demo class is booked; the coaching page says agents do not book them | founderLines.json, industryCall.tsx, industries.ts | 1990dd3a7, founder 23 Dec |
 | i-18 | C | /auth/sign-in, "Get started" | Drops the partner's code of somebody who came from /signup | app/(auth)/auth/sign-in/page.tsx | not ours: fix/console-entry |
 | i-19 | C | /auth/google/callback, cancelled | Somebody who was signing up is offered "Back to sign-in" only | app/(auth)/auth/google/callback/page.tsx | not ours: fix/console-entry |
-| i-20 | B | The live site, about one request in 25 on 23 Dec, 05:20 to 06:10 | Error 522 from the edge: /auth/sign-in once, app.whybvoice.com/version.json once, one script of /status once, which left that page without its status. The next try worked | between Cloudflare and the server | not ours: the server; three times is too few to say why |
+| i-20 | B | The live site, three times in the first hour on 23 Dec | Error 522 from the edge: /auth/sign-in once, app.whybvoice.com/version.json once, one script of /status once, which left that page without its status. The next try worked each time, and 80 later requests all did | between Cloudflare and the server | not ours: the server. One came minutes after a release; why is unknown |
 | i-21 | C | /pricing | "supplier's" has a straight apostrophe | the server's `registered_buyer_note` | not ours: wording about GST |
 
 Telugu lines and what is drawn beside them that still say a demo class is booked, left as they are: see the report to the lead (tracker 22-16).
