@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import MessagingConsentPage from "@/app/c/[slug]/messaging-consent/page";
@@ -294,6 +294,19 @@ describe("recording an answer", () => {
     expect(screen.getByText("Enter their number first, then choose the call here.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Their number"), { target: { value: RAW_PHONE } });
     expect(await screen.findByText("No calls with this number.")).toBeTruthy();
+  });
+
+  it("records against the number just checked, never one left from an earlier look", async () => {
+    await lookUp(consent({ status: "none" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record their answer" }));
+    expect((screen.getByLabelText("Their number") as HTMLInputElement).value).toBe(RAW_PHONE);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+
+    const other = "9000000042";
+    fireEvent.change(screen.getByLabelText("Phone number to check"), { target: { value: other } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record their answer" }));
+    expect((screen.getByLabelText("Their number") as HTMLInputElement).value).toBe(other);
   });
 
   it("never offers a staff-recorded source as a way to say yes", async () => {
