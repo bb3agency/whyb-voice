@@ -15,10 +15,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ConsoleOpening } from "@/app/c/ConsoleOpening";
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON, AuthProblemNotice } from "@/components/authn/fields";
-import { NoticeBox, PRIMARY_BUTTON, Skeleton } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
 import {
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
@@ -60,21 +61,24 @@ export default function GoogleCallbackPage() {
           setView({ kind: "mismatch", destination });
           return;
         }
-        window.location.replace(destination);
+        // A new account has no business yet, so it goes to name one, not through a console it lacks.
+        window.location.replace(done.account_created && !done.joined_slug ? "/signup" : destination);
       })
       .catch((error: unknown) => setView({ kind: "failed", error }));
   }, []);
 
+  // The same screen as every other way into the console, so signing in is one wait.
+  if (view.kind === "working") {
+    return (
+      <Providers>
+        <ConsoleOpening />
+      </Providers>
+    );
+  }
   return (
     <Providers>
       <AuthPageFrame realmLabel="Client console">
         <AuthCard>
-          {view.kind === "working" && (
-            <>
-              <AuthHeading title="Signing you in" lead="Finishing your Google sign-in…" />
-              <Skeleton rows={2} label="Finishing your Google sign-in…" />
-            </>
-          )}
           {view.kind === "cancelled" && (
             <>
               <AuthHeading

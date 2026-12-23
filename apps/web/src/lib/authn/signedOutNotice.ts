@@ -74,6 +74,17 @@ export function markSignedOut(realm: string): boolean {
   return had;
 }
 
+/** Whether this tab last held a live session in `realm`. False on the server. */
+export function hadSession(realm: string): boolean {
+  return typeof window !== "undefined" && read(KEY(realm)) === "1";
+}
+
+/** The person signed out themselves: nothing ended on them, so the door says nothing. */
+export function forgetSession(realm: string): void {
+  if (typeof window === "undefined") return;
+  write(KEY(realm), null);
+}
+
 /** Read-and-clear. `true` means: tell this person their session ended. */
 export function takeSignedOut(realm: string): boolean {
   if (typeof window === "undefined") return false;

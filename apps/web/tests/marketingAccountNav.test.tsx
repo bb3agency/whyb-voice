@@ -51,7 +51,7 @@ describe("the marketing header's account slot", () => {
   it("swaps to the console link in place once the session is confirmed", async () => {
     stubApi({});
     const { container } = render(NAV);
-    expect(await screen.findByRole("link", { name: /Go to your console/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Open dashboard" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
     const { out, in: signedIn } = layers(container);
     expect(out.hasAttribute("inert")).toBe(true);
@@ -82,7 +82,7 @@ describe("the signed-in account links, on the apex", () => {
         <nav.MarketingAccountMenuItem className="" />
       </nav.MarketingAccountProvider>,
     );
-    await screen.findByRole("link", { name: /Go to your console/ });
+    await screen.findByRole("link", { name: "Open dashboard" });
     const account = screen.getAllByRole("link", { name: "Your account" });
     expect(account).toHaveLength(2);
     for (const link of account) {
@@ -115,7 +115,7 @@ describe("asking whether the visitor is signed in", () => {
   it("leaves the same tab mark a restore did, as the cookie notice says", async () => {
     stubApi({ "GET /v1/auth/client/session/status": { signed_in: true } });
     render(NAV);
-    await screen.findByRole("link", { name: /Go to your console/ });
+    await screen.findByRole("link", { name: "Open dashboard" });
     expect(sessionStorage.getItem("whyb.authn.had-session.client")).toBe("1");
   });
 });

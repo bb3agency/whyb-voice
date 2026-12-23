@@ -95,6 +95,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   licence, and its calls open (D-1181).
 - **One price for every pack.** A minute costs the same whatever amount is bought. In Operations a
   price change is one Clear price and one Studio price, and the server refuses anything else (D-1182).
+- **Into the console in one step.** Signing in, returning from Google and "Open dashboard" show the
+  dashboard's own outline at once and fill it in, with no page in between. Signing out lands straight on
+  the sign-in form, and creating an account goes on to the business form without a reload.
 
 ## 0.12.0 — 11-Dec-2026
 

@@ -16,7 +16,9 @@
  * decides where a signed-in person belongs (`app/c/page.tsx`).
  */
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useEffect } from "react";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/authPage";
@@ -34,17 +36,29 @@ import {
 import { ClientGuestOnly } from "@/lib/authn/clientSession";
 import { nextFromLocation } from "@/lib/authn/nextPath";
 
+const loadOpening = () => import("@/app/c/ConsoleOpening");
+/** Apart from the page's own code, so the form is not held up by the console's frame. */
+const ConsoleOpening = dynamic(() => loadOpening().then((module) => module.ConsoleOpening), { ssr: false });
+
+/** The console opening, in the shape of the page this person was sent here from. */
+function Opening() {
+  return <ConsoleOpening over at={nextFromLocation(CLIENT_CONSOLE_PATH)} />;
+}
+
 export default function ClientSignInPage() {
+  // Fetched while the form is being filled in, so it stands the moment they are in.
+  useEffect(() => void loadOpening(), []);
   return (
     <Providers>
       <AuthPageFrame realmLabel="Client console" aside={<AuthShowcase />}>
         <SignedOutToast realm="client" realmLabel="WHYB Voice" />
         <AuthCard>
-          <ClientGuestOnly>
+          <ClientGuestOnly opening={<Opening />}>
             <SignInForm
               authn={clientAuthn}
               forgotPath={CLIENT_FORGOT_PATH}
               heading={<SignInHeading />}
+              openingScreen={<Opening />}
               alternatives={<GoogleSignIn next={nextFromLocation(CLIENT_CONSOLE_PATH)} />}
               onSignedIn={() => {
                 // Through `clientConsoleUrl` (inside the destination helper) because this

@@ -83,6 +83,12 @@ export interface SessionGateProps {
    * jsdom sweep reports inapplicable.
    */
   landmark?: boolean;
+  /**
+   * Drawn whole in place of this gate's own bars while it waits: at the restore, and at the one
+   * paint before a signed-out person reaches the sign-in page. The console passes its frame, so a
+   * session that ends does not empty the window first.
+   */
+  waiting?: ReactNode;
 }
 
 export function SessionGate({
@@ -93,6 +99,7 @@ export function SessionGate({
   onRetry,
   secondFactor,
   landmark = false,
+  waiting: drawn,
 }: SessionGateProps) {
   /**
    * The document's one `main`, when this gate is the document.
@@ -118,7 +125,7 @@ export function SessionGate({
     );
 
   if (status === "restoring") {
-    return frame(<SessionWaitSkeleton label={`Checking your ${realmLabel} session…`} />, true);
+    return drawn ?? frame(<SessionWaitSkeleton label={`Checking your ${realmLabel} session…`} />, true);
   }
 
   if (status === "partial") {
@@ -191,7 +198,7 @@ export function SessionGate({
   // console URL: they are not "signed out", they are simply not signed in, and telling
   // them their session ended would be inventing an event. See `signedOutNotice`.
   return (
-    <SignedOutRedirect realm={realm} signInPath={signInPath} frame={frame} />
+    <SignedOutRedirect realm={realm} signInPath={signInPath} frame={frame} waiting={drawn} />
   );
 }
 
@@ -199,9 +206,11 @@ function SignedOutRedirect({
   realm,
   signInPath,
   frame,
+  waiting,
 }: {
   realm: string;
   signInPath: string;
+  waiting?: ReactNode;
   frame: (body: ReactNode, waiting?: boolean) => ReactNode;
 }) {
   const router = useRouter();
@@ -239,6 +248,6 @@ function SignedOutRedirect({
   // The redirect is an effect, so one paint happens first. It gets the waiting copy
   // rather than a blank — and `role="status"` so a screen reader is not left on silence
   // during a navigation it did not ask for.
-  return frame(<SessionWaitSkeleton label="Taking you to sign in…" />, true);
+  return waiting ?? frame(<SessionWaitSkeleton label="Taking you to sign in…" />, true);
 }
 
