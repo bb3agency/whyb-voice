@@ -32,10 +32,14 @@ export function ApprovalsInbox({ session }: { session: Session }) {
   // A decided row's place holds what the decision did, in the server's words, where the person's
   // hand is; the row itself leaves the server's list.
   const [decided, setDecided] = useState<Decided[]>([]);
-  const items: (CopilotActionOut | Decided)[] = (approvals.data?.actions ?? []).filter(
-    (row) => !decided.some((one) => one.row.id === row.id),
-  );
-  for (const one of decided) items.splice(Math.min(one.at, items.length), 0, one);
+  // The rows opened here. One that leaves the list with no decision of ours on it was decided on another
+  // device, ran out, or was decided here and the answer never came back: said, rather than just gone.
+  const [opened, setOpened] = useState<Decided[]>([]);
+  const waiting = approvals.data?.actions ?? [];
+  const isDecided = (id: string) => decided.some((one) => one.row.id === id);
+  const items: (CopilotActionOut | Decided)[] = waiting.filter((row) => !isDecided(row.id));
+  const left = opened.filter((one) => !isDecided(one.row.id) && !waiting.some((row) => row.id === one.row.id));
+  for (const one of [...decided, ...left]) items.splice(Math.min(one.at, items.length), 0, one);
 
   if (approvals.error != null && approvals.data === undefined) {
     return <ProblemNotice what="What waits for you did not load." error={approvals.error} onRetry={() => void approvals.refetch()} />;
@@ -60,6 +64,11 @@ export function ApprovalsInbox({ session }: { session: Session }) {
             key={item.id}
             session={session}
             row={item}
+            onOpened={() =>
+              setOpened((before) =>
+                before.some((one) => one.row.id === item.id) ? before : [...before, { row: item, at, sentence: NO_LONGER_WAITS }],
+              )
+            }
             onResult={(sentence) => setDecided((before) => [...before, { row: item, at, sentence }])}
           />
         ),
@@ -68,12 +77,17 @@ export function ApprovalsInbox({ session }: { session: Session }) {
   );
 }
 
+const NO_LONGER_WAITS = "This no longer waits for you. See under Activity what became of it.";
+
 type Decided = { row: CopilotActionOut; at: number; sentence: string };
 
 /** The button that was pressed goes with its row, so this takes the keyboard's place there. */
 function DecidedRow({ decided }: { decided: Decided }) {
   const line = useRef<HTMLLIElement>(null);
-  useEffect(() => line.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    // Not out of a field on the page: a row can also leave by itself.
+    if (document.activeElement === null || document.activeElement === document.body) line.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <li ref={line} tabIndex={-1} className="py-3.5 focus-visible:outline-none">
       <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
@@ -89,10 +103,12 @@ function DecidedRow({ decided }: { decided: Decided }) {
 function ApprovalRow({
   session,
   row,
+  onOpened,
   onResult,
 }: {
   session: Session;
   row: CopilotActionOut;
+  onOpened: () => void;
   onResult: (sentence: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -113,7 +129,10 @@ function ApprovalRow({
         type="button"
         aria-expanded={open}
         aria-controls={detailsId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          onOpened();
+          setOpen((value) => !value);
+        }}
         className="press -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-start gap-3 rounded-md px-2 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="min-w-0 flex-1">

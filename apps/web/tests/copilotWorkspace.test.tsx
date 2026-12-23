@@ -403,6 +403,36 @@ describe("the activity log", () => {
   });
 });
 
+describe("an approval whose answer was lost", () => {
+  it("says it no longer waits once it has left the list, instead of only going", async () => {
+    const table: Record<string, unknown> = {
+      ...workspaceRoutes(),
+      [`/v1/copilot/approvals/${PENDING_APPROVAL.id}/preview`]: PREVIEW,
+      [`POST /v1/copilot/approvals/${PENDING_APPROVAL.id}/approve`]: new NoReply(),
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = await renderClientPage(
+      <WithSession>{(session) => <ApprovalsInbox session={session} />}</WithSession>,
+      table,
+      "acme",
+      client,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Review/ }));
+    await screen.findByText(PREVIEW.summary as string);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Approve" })));
+    expect(await screen.findByText("We could not confirm that went through.")).toBeTruthy();
+
+    table["/v1/copilot/approvals"] = { actions: [], has_more: false };
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    expect(await screen.findByText(/This no longer waits for you/)).toBeTruthy();
+    expect(screen.getByText(PENDING_APPROVAL.summary as string)).toBeTruthy();
+    expect(screen.queryByText("Nothing is waiting for you.")).toBeNull();
+    expect(posted(view.calls, `/v1/copilot/approvals/${PENDING_APPROVAL.id}/approve`)).toHaveLength(1);
+  });
+});
+
 describe("the activity log with older pages open", () => {
   it("keeps the rows a new entry pushes off the first page", async () => {
     const row = (n: number) => ({ ...DONE_ACTION, id: `row-${n}`, summary: `Change ${n}`, created_at: `2026-11-09T06:0${n}:00Z` });
