@@ -1266,7 +1266,7 @@ body {
   :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *):has(> .min-w-0) {
     flex-wrap: wrap;
   }
-  :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *) > .min-w-0:not(select, input, textarea, :has(select, svg[width], table, [class*="overflow-x"])) {
+  :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *) > .min-w-0:not(select, input, textarea, [class*="overflow-x"], :has(select, svg[width], table, [class*="overflow-x"])) {
     min-width: min-content;
     max-width: 100%;
   }

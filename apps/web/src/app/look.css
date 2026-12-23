@@ -601,7 +601,7 @@
    `InfoTip` already lets it hang out above and below. */
 @media (pointer: coarse) {
   :root:has([data-look="whyb"]) [data-slot="info-tip"] {
-    margin-inline: -0.625rem;
+    margin-inline: calc(var(--spacing) * -2.5);
   }
 }
 

@@ -54,7 +54,7 @@ export function ExportLeads({
         successLabel="Downloaded"
         disabled={!mayExport || ranked}
         onClick={onExport}
-        className="max-sm:flex-1"
+        className="max-sm:flex-1 max-[18rem]:basis-full"
         title={refusal ?? (mayExport ? "Downloads these leads with full phone numbers." : "Checking you can export…")}
       >
         <Download aria-hidden className="h-4 w-4" />

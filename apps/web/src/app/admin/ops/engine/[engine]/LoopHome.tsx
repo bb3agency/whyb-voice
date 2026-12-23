@@ -450,7 +450,7 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
           </tbody>
         </table>
         <p className="max-w-prose text-meta text-ink-muted">{cheaper(hosting.breakeven_minutes)}</p>
-        <Link href={RATES} className={`${TEXT_ACTION} -mb-[5px] touch:-mb-[11px]`}>
+        <Link href={RATES} className={`${TEXT_ACTION} -mb-[5px] touch:-mb-[11px] max-[18rem]:mb-0!`}>
           Per-minute rates
         </Link>
       </div>

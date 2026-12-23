@@ -503,7 +503,7 @@ function NewClientForm({ asked }: { asked: string | null }) {
                 <>
                   {/* Names alone: a line of help on each of fourteen made the list the longest thing
                       on the page. The chosen one says what it asks for, under the list. */}
-                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 xl:grid-cols-3">
+                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 max-[18rem]:grid-cols-1 xl:grid-cols-3">
                     {typeChoices.map((option, at) => (
                       <label
                         key={option.value}

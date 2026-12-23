@@ -62,7 +62,7 @@ export function SetupStep({
           Calls work without this. Agents then search by words alone.
         </p>
         <EmbeddingPrices access={settings} missingOnly />
-        <p className="-mb-[5px] flex flex-wrap gap-x-5 gap-y-2 touch:-mb-[11px]">
+        <p className="-mb-[5px] flex flex-wrap gap-x-5 gap-y-2 touch:-mb-[11px] max-[18rem]:mb-0!">
           <Link href={configHref("language-models", { panel: "model_pricing" })} className={TEXT_ACTION}>
             Every price
           </Link>

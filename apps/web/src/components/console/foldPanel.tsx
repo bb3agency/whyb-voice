@@ -173,7 +173,7 @@ export function FoldPanel({
             folds, while a link in the hint and the ⓘ stay their own controls above it. */}
         <div className="relative flex items-baseline gap-x-3 gap-y-0.5 max-sm:flex-wrap">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 max-sm:contents">
-            <div className="min-w-0 text-heading max-sm:flex-1">
+            <div className="min-w-0 text-heading max-sm:flex-1 max-[18rem]:min-w-min">
               <Heading className="inline">
                 {/* A `button` is laid out as one box however it is styled, so after a name of two
                     lines the ⓘ fell to a third. This one is words, which wrap with it. */}
