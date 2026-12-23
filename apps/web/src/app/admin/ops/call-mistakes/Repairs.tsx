@@ -241,7 +241,8 @@ function AskRow({
           note={replayLine(proposal)}
         />
       ) : null}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {/* While the box below is closed this is the ask's last line, so it takes no gap for it. */}
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${showTries ? "" : "mb-0!"}`}>
         <div className="flex flex-wrap items-center gap-2">
           {proposal ? (
             <button
