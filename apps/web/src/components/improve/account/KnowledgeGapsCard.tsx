@@ -64,8 +64,11 @@ export function KnowledgeGapsCard({ slug }: AccountCardProps) {
           ))}
         </ActionRows>
       )}
-      <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION_SM} -mx-2 -mb-1.5 mt-2 touch:-mb-3`}>
-        What your agents know
+      <Link
+        href={href(asked.length > SHOWN ? knowledgeQuestionsHref(slug) : `/c/${slug}/knowledge`)}
+        className={`${TEXT_ACTION_SM} -mx-2 -mb-1.5 mt-2 touch:-mb-3`}
+      >
+        {asked.length > SHOWN ? `See all ${formatCount(asked.length)} questions` : "What your agents know"}
       </Link>
     </ImproveCard>
   );

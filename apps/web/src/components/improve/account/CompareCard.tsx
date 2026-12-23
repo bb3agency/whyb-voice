@@ -47,7 +47,7 @@ export function CompareCard({ slug }: AccountCardProps) {
       headingLevel={2}
       title={COMPARE_TITLE}
       hint="Your campaigns and lines side by side, and what the best one does differently."
-      info="Each figure needs enough calls first. A dash means too few to say."
+      info="Stopped early: the call ended before the last step of the script. A dash: too few calls to say."
     >
       <WithAccountImprove label="Comparing your campaigns">
         {(data) => <CompareBody slug={slug} data={data} />}
@@ -87,9 +87,9 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
       ),
     },
     { id: "answered", header: "Answered", align: "right", cell: (h) => (h.kind === "campaign" ? rate(h.answer_rate) : "—") },
-    { id: "stop", header: "Stop early", align: "right", cell: (h) => rate(h.drop_off_share) },
+    { id: "stop", header: "Stopped early", align: "right", cell: (h) => rate(h.drop_off_share) },
     { id: "goal", header: "Goal reached", align: "right", cell: (h) => rate(h.goal_rate) },
-    { id: "early", header: `Hang up in ${compare.early_seconds} seconds`, align: "right", cell: (h) => rate(h.early_rate) },
+    { id: "early", header: `Hung up in ${compare.early_seconds} seconds`, align: "right", cell: (h) => rate(h.early_rate) },
     {
       id: "per-goal",
       header: "Per goal",

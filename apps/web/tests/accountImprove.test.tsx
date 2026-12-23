@@ -181,7 +181,7 @@ describe("Compare your campaigns", () => {
     expect(screen.getByText(/reaching its goal on 50% of/)).toBeTruthy();
     expect(screen.getByText(/8 words; the others 30 words/)).toBeTruthy();
     expect(screen.getByText(/10am to 1pm; the others all day/)).toBeTruthy();
-    expect(within(table).getByRole("columnheader", { name: "Hang up in 20 seconds" })).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: "Hung up in 20 seconds" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Change the calling hours on Renewals" })).toBeTruthy();
     await expectNoA11yViolations(container, "CompareCard");
 
