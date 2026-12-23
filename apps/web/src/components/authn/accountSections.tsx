@@ -24,6 +24,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import type { RealmAuthn } from "@/lib/authn/realm";
 import { SEND_NOW } from "@/lib/authn/sendNow";
+import { forgetSession } from "@/lib/authn/signedOutNotice";
 
 /** An address that breaks after its "@" or a "." on a narrow screen, before any letter. */
 function EmailAddress({ address }: { address: string }) {
@@ -159,8 +160,9 @@ export function SessionsSection({
   const [confirming, setConfirming] = useState(false);
 
   const leave = useCallback(() => {
+    forgetSession(authn.realm);
     window.location.assign(signInPath);
-  }, [signInPath]);
+  }, [authn.realm, signInPath]);
 
   const signOut = useMutation({
     ...SEND_NOW,

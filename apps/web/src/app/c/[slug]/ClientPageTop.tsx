@@ -84,8 +84,9 @@ export function opensRecord(pathname: string): boolean {
 }
 
 /** Any page of the console while its code arrives, in its own shape. Reads no session. */
-export function PageLoading({ label = "Opening…" }: { label?: string }) {
-  const [, , slug = "", ...words] = addressWords(usePathname());
+export function PageLoading({ label = "Opening…", at }: { label?: string; at?: string }) {
+  const here = usePathname();
+  const [, , slug = "", ...words] = addressWords(at ?? here);
   const list = recordList(words);
   if (list) return <RecordOpening list={list} slug={slug} nouns={leadNouns(false)} href={(path) => path} />;
   return <Opening label={label} shape={shapeOf(words)} />;

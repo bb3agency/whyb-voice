@@ -37,10 +37,11 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
 import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
+import { forgetSession } from "@/lib/authn/signedOutNotice";
 
 export interface SidebarSignOutProps {
-  /** The realm's session object. Only `signOut` is used; the realm is never named here. */
-  readonly authn: { signOut(): Promise<number> };
+  /** The realm's session object: how to sign out, and which realm's tab mark goes with it. */
+  readonly authn: { readonly realm: string; signOut(): Promise<number> };
   /** Where this realm's people sign in — `ADMIN_SIGN_IN_PATH` or `CLIENT_SIGN_IN_PATH`. */
   readonly signInPath: string;
   /** On the collapsed rail the buttons stand under the avatar instead of beside the name. */
@@ -55,7 +56,10 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
   // `assign`, not the router: the whole point is to discard every cache and provider this
   // console built while signed in. A client-side navigation would keep the React tree, and
   // its TanStack cache of another account's data, alive across the change.
-  const leave = () => window.location.assign(signInPath);
+  const leave = () => {
+    forgetSession(authn.realm);
+    window.location.assign(signInPath);
+  };
 
   const button = useRef<HTMLButtonElement>(null);
   const toasts = useToast();

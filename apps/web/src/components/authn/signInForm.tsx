@@ -81,6 +81,8 @@ export interface SignInFormProps {
   footer?: ReactNode;
   /** Other ways in, shown above the email field: the client realm's Google button. */
   alternatives?: ReactNode;
+  /** Drawn in the form's place once signed in, until the console's own page arrives. */
+  openingScreen?: ReactNode;
 }
 
 type Step = "credentials" | "code";
@@ -92,6 +94,7 @@ export function SignInForm({
   heading,
   footer,
   alternatives,
+  openingScreen,
 }: SignInFormProps) {
   const [step, setStep] = useState<Step>("credentials");
   const [email, setEmail] = useState("");
@@ -118,7 +121,15 @@ export function SignInForm({
   useEffect(() => {
     if (!opening) return undefined;
     const timer = window.setTimeout(() => setOpening(false), OPENING_MS);
-    return () => window.clearTimeout(timer);
+    // Back from the console, on a page the browser had kept whole.
+    const kept = (event: PageTransitionEvent) => {
+      if (event.persisted) setOpening(false);
+    };
+    window.addEventListener("pageshow", kept);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", kept);
+    };
   }, [opening]);
   const open = (session: AuthnSession | null) => {
     setOpening(true);
@@ -227,6 +238,8 @@ export function SignInForm({
     event.preventDefault();
     if (!opening) submitOnce(entry.code);
   };
+
+  if (opening && openingScreen) return <>{openingScreen}</>;
 
   if (step === "code") {
     return (

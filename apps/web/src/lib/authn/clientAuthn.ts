@@ -141,6 +141,7 @@ export async function completeEmailSignup(input: {
     body: input,
   });
   clientAuthn.reset();
+  rememberSession(clientAuthn.realm);
 }
 
 /** Where Google sends the person back (`google_signin_redirect_uri` points here). */
@@ -198,6 +199,7 @@ export async function completeGoogleSignIn(input: {
     body: { ...input, invitation_token: invitationToken },
   });
   clientAuthn.reset();
+  rememberSession(clientAuthn.realm);
   return done;
 }
 

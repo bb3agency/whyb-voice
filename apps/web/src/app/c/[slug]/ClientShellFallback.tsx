@@ -31,8 +31,16 @@ const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
  * once. Its rows are plain text, not links: until the session is known there is no view-as
  * parameter to carry, and the real sidebar replaces this one a moment later.
  */
-export function ClientShellFallback({ slug }: { slug: string }) {
-  const pathname = usePathname();
+export function ClientShellFallback({
+  slug,
+  at,
+}: {
+  slug: string;
+  /** The page being opened, when the address is not there yet (`ConsoleOpening`). */
+  at?: string;
+}) {
+  const here = usePathname();
+  const pathname = at ?? here;
   const groups = clientNavigation(slug);
   const current = currentItem(groups, pathname);
   const look = useLook();
@@ -122,10 +130,10 @@ export function ClientShellFallback({ slug }: { slug: string }) {
             <div className={SHELL_RAIL_CLASS}>
               {/* The shape `loading.tsx` draws next, so one wait does not look like two. */}
               {look && opensRecord(pathname) ? (
-                <PageLoading />
+                <PageLoading at={at} />
               ) : (
                 <PageTopFrame on={look !== undefined} title={title}>
-                  <PageLoading />
+                  <PageLoading at={at} />
                 </PageTopFrame>
               )}
             </div>

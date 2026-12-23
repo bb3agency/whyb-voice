@@ -26,7 +26,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 import { SessionGate } from "@/components/authn/sessionGate";
-import { Skeleton } from "@/components/ui";
 
 import {
   clientSignedInDestination,
@@ -100,8 +99,8 @@ export function ClientSessionGate({
    * default) from `/auth/account`, which renders it inside `AuthPageFrame`'s `<main>`.
    */
   landmark = false,
-  /** Drawn while the session is still being restored, in place of the gate's own skeleton:
-   *  the console passes its frame so the sidebar and top bar show while it checks. */
+  /** Drawn while the gate waits, in place of its own skeleton (`SessionGate.waiting`): the console
+   *  passes its frame so the sidebar and top bar show meanwhile. */
   pending,
 }: {
   children: ReactNode;
@@ -110,7 +109,6 @@ export function ClientSessionGate({
 }) {
   const { status, retry } = useClientSession();
   if (status === "ready") return <>{children}</>;
-  if (status === "restoring" && pending) return <>{pending}</>;
   return (
     <SessionGate
       status={status}
@@ -119,12 +117,27 @@ export function ClientSessionGate({
       signInPath={CLIENT_SIGN_IN_PATH}
       onRetry={retry}
       landmark={landmark}
+      waiting={pending}
     />
   );
 }
 
-/** Bounces an already-signed-in user off a guest page. Its own audience — see §5.4. */
-export function ClientGuestOnly({ children }: { children: ReactNode }) {
+/**
+ * Sends a person who is already signed in on to the console. Its own audience — see §5.4.
+ *
+ * THE FORM IS DRAWN WHILE WE ASK. Almost everyone here is signed out, and the commonest way in is
+ * having just signed out; grey bars first made both wait for an answer they already knew. Someone
+ * who is signed in sees the console opening the moment the answer comes, and a sign-in pressed
+ * meanwhile is safe: it moves the realm's generation, which drops the older answer.
+ */
+export function ClientGuestOnly({
+  children,
+  opening,
+}: {
+  children: ReactNode;
+  /** The console opening (`app/c/ConsoleOpening`), for a person who is in already. */
+  opening: ReactNode;
+}) {
   const { status, session } = useRealmSession(clientAuthn, "guest");
   const alreadyIn = status === "ready" && session !== null;
 
@@ -143,9 +156,7 @@ export function ClientGuestOnly({ children }: { children: ReactNode }) {
     window.location.assign(clientSignedInDestination());
   }, [alreadyIn]);
 
-  if (status === "restoring" || alreadyIn)
-    return <Skeleton rows={4} label="Checking…" />;
-  return <>{children}</>;
+  return <>{alreadyIn ? opening : children}</>;
 }
 
 export function useClientSessionRow(): AuthnSession | null {
