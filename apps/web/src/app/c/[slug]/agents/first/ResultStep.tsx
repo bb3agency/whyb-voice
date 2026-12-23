@@ -24,6 +24,7 @@ import type { FirstRun } from "@/lib/api/firstRun";
 import { useFinishFirstRun } from "@/lib/api/firstRun";
 import { useGoLive, type GoLive } from "@/lib/api/goLive";
 import { useCall } from "@/lib/api/hooks";
+import { useCheckNeedsCredit } from "@/lib/api/kyc";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
 import { callsLeft, jobOf, jobsTitle, workHref, type FirstWork } from "@/lib/firstAgent";
@@ -395,7 +396,8 @@ function GoLiveCard({
   const steps = goLiveSteps(guide.data);
   const step = steps.find((entry) => entry.state !== "done" && entry.state !== "waiting") ?? null;
   const needsCredit = guide.data?.number === "add_credit" || (guide.data !== undefined && !guide.data.owed_at);
-  const credit = step?.id === "number" && needsCredit;
+  const checkNeedsCredit = useCheckNeedsCredit(session, guide.data?.verify === "todo");
+  const credit = (step?.id === "number" && needsCredit) || (step?.id === "verify" && checkNeedsCredit);
   const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits&from=go-live` : `/c/${session.orgSlug}/go-live`);
   // The guide has the step's own button, so this one says only that it leads there.
   const label = credit ? "Add credit" : "See your steps";
@@ -415,7 +417,8 @@ function GoLiveCard({
                 <span className={`min-w-0 flex-1 text-body ${entry.state === "waiting" ? "text-ink-muted" : "text-ink"}`}>
                   {entry.label}
                   {STEP_NOTE[entry.state] ? <span className="text-ink-muted"> · {STEP_NOTE[entry.state]}</span> : null}
-                  {entry.id === "number" && entry.state !== "done" && needsCredit ? (
+                  {(entry.id === "number" && entry.state !== "done" && needsCredit) ||
+                  (entry.id === "verify" && entry.state === "current" && checkNeedsCredit) ? (
                     <span className="text-ink-muted"> · Needs credit</span>
                   ) : null}
                 </span>

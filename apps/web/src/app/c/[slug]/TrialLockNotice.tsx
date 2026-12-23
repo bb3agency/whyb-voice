@@ -4,6 +4,7 @@ import { RowLink } from "@/components/console/checklist";
 import { NoticeBox } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { useShellWallet } from "@/lib/api/wallet";
+import { useFromHere } from "@/lib/useWayBack";
 
 /** What a free-trial account cannot use yet, in the client's words (D-697). */
 export const TRIAL_LOCK_COPY = {
@@ -41,6 +42,7 @@ export type TrialLock = keyof typeof TRIAL_LOCK_COPY;
  */
 export function TrialLockNotice({ lock, body }: { lock: TrialLock; body?: string }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const wallet = useShellWallet(session);
   if (wallet === undefined || wallet.trial?.test_calls_only !== true) return null;
   const copy = TRIAL_LOCK_COPY[lock];
@@ -49,7 +51,7 @@ export function TrialLockNotice({ lock, body }: { lock: TrialLock; body?: string
       tone="neutral"
       title={copy.title}
       info={copy.info}
-      action={<RowLink href={href(`/c/${session.orgSlug}/billing?tab=credits`)}>Add credit to go live</RowLink>}
+      action={<RowLink href={from(href(`/c/${session.orgSlug}/billing?tab=credits`))}>Add credit to go live</RowLink>}
     >
       {body ?? copy.body}
     </NoticeBox>

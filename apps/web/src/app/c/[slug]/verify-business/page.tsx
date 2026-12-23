@@ -10,8 +10,7 @@ import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/com
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { useActAccess, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
-import { useShellWallet } from "@/lib/api/wallet";
-import { useKycRecord, type KycRecord } from "@/lib/api/kyc";
+import { useCheckNeedsCredit, useKycRecord, type KycRecord } from "@/lib/api/kyc";
 import { useClientSession } from "@/lib/api/session";
 import { outboundSteps, useOutboundPledge, type OutboundPledge } from "@/lib/api/verifyBusiness";
 import { useScrollToHash } from "@/lib/scrollToHash";
@@ -73,13 +72,9 @@ export default function VerifyBusinessPage() {
   const pledge = useOutboundPledge(session);
   const wayBack = useWayBack();
   const dlt = usePeRegistration(session);
-  // A free trial may accept the pledge; verification opens on a trial only once
-  // self-serve verification is live (W1.6, `trial_access.kyc_open_on_trial`, read here
-  // through the same selector as `self_verification_available`). Otherwise every write is
-  // refused (`trial_kyc_unavailable`), so the forms are shut rather than offered and then
-  // refused. A number still waits for the first payment either way.
-  const onTrial = useShellWallet(session)?.trial?.test_calls_only === true;
-  const trialLocked = onTrial && kyc.data?.self_verification_available !== true;
+  // A free trial may accept the pledge. Where its business check waits for credit every write is
+  // refused (`trial_kyc_unavailable`), so the forms are shut rather than offered and then refused.
+  const trialLocked = useCheckNeedsCredit(session);
   const write = useWriteAccess(session, "org:manage", "verify the business");
   const upload = useActAccess(session, "org:manage", "compliance.kyc_documents", "upload verification documents");
   const access: Access = {

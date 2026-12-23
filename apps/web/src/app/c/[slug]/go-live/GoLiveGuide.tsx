@@ -23,6 +23,7 @@ import {
   type GoLiveStep,
 } from "@/lib/api/goLive";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { useCheckNeedsCredit } from "@/lib/api/kyc";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
@@ -34,6 +35,8 @@ import { GuideTop, StepRail, StepScreen } from "../agents/first/shell";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { GO_LIVE } from "../_ui/copy";
 import { Why } from "@/components/why";
+
+const ADD_CREDIT_PATH = "/billing?tab=credits";
 
 /** The owner's steps. */
 type Stage = GoLiveStepId;
@@ -197,6 +200,13 @@ export const VERIFY_COPY: Record<GoLive["verify"], StepCopy & { action: string |
   },
 };
 
+/** A free trial whose business check opens with the first payment: that page would only say so. */
+const VERIFY_NEEDS_CREDIT: StepCopy & { action: string } = {
+  title: "Verify your business",
+  hint: "Opens once you add credit.",
+  action: "Add credit",
+};
+
 /** The three things the first step holds, as the rows the owner ticks off. */
 export const VERIFY_ITEMS = {
   business: {
@@ -218,6 +228,8 @@ export const VERIFY_ITEMS = {
 
 function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) => string; onNext: () => void }) {
   const router = useRouter();
+  const { session } = useClientRealm();
+  const needsCredit = useCheckNeedsCredit(session, guide.verify === "todo") && guide.verify === "todo";
   const kycDone = guide.verify === "done";
   const agreementsDone = guide.agreements === "done";
   const done = kycDone && agreementsDone;
@@ -227,7 +239,7 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
   const next: "business" | "agreements" | "pledge" | null =
     !kycDone && !inReview ? "business" : !agreementsDone ? "agreements" : inReview && guide.pledge !== "done" ? "pledge" : null;
   // A state this page was built before leads to the page that knows it.
-  const check = lookup(VERIFY_COPY, guide.verify) ?? VERIFY_COPY.todo;
+  const check = needsCredit ? VERIFY_NEEDS_CREDIT : (lookup(VERIFY_COPY, guide.verify) ?? VERIFY_COPY.todo);
   const copy: StepCopy = done
     ? VERIFY_COPY.done
     : kycDone
@@ -237,7 +249,7 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
         : check;
   // Each opens a page that leads back here.
   const doors = {
-    business: { href: to("/verify-business"), label: check.action ?? GO_LIVE.seeSent },
+    business: { href: to(needsCredit ? ADD_CREDIT_PATH : "/verify-business"), label: check.action ?? GO_LIVE.seeSent },
     agreements: { href: to("/agreements"), label: VERIFY_ITEMS.agreements.action },
     pledge: { href: to("/verify-business#step-pledge"), label: VERIFY_ITEMS.pledge.action },
   };
@@ -357,7 +369,7 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
     hint: "Opens once you add credit.",
     why: "Numbers are for paying accounts. Your free trial uses our shared test line.",
     action: "Add credit",
-    path: "/billing?tab=credits",
+    path: ADD_CREDIT_PATH,
   },
   ask: {
     title: "Get your number",

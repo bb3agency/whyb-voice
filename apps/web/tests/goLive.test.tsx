@@ -6,6 +6,7 @@ import { stageOf } from "@/app/c/[slug]/go-live/GoLiveGuide";
 import { GO_LIVE_STEPS } from "@/lib/goLiveSteps";
 import GoLivePage from "@/app/c/[slug]/go-live/page";
 import type { GoLive } from "@/lib/api/goLive";
+import { walletKey } from "@/lib/api/wallet";
 import { goLiveOffered, pollMs } from "@/lib/api/goLive";
 
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
@@ -162,6 +163,20 @@ describe("the guide", () => {
     expect(screen.queryByRole("button", { name: "Verify business first" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: action }));
     await waitFor(() => expect(nav.pushed).toContain(to));
+  });
+
+  it("offers a free trial the credit its business check waits for, not a page that says so", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(walletKey("acme"), { prepaid: true, trial: { test_calls_only: true } });
+    await renderClientPage(
+      page,
+      routes({ "/v1/go-live": guide({ owed_at: null }), "/v1/compliance/kyc": { self_verification_available: false } }),
+      "acme",
+      client,
+    );
+    expect(await screen.findByText("Opens once you add credit.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add credit" }));
+    await waitFor(() => expect(nav.pushed).toContain("/c/acme/billing?tab=credits&from=go-live"));
   });
 
   it("keeps the step, and says so, when a later read of it fails", async () => {
