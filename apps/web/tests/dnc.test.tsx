@@ -556,6 +556,12 @@ describe("adding numbers", () => {
     expect(container.textContent).not.toContain("9876543211");
   });
 
+  it("does not open with \"0 numbers added\" when every number was already there", async () => {
+    const { container } = await addTwo({ added: 0, already_suppressed: 2, malformed: 0 });
+    await screen.findByText("2 already on the list.");
+    expect(container.textContent).not.toContain("0 numbers added.");
+  });
+
   it("clears the last add's counts once the next number is typed, so they never sit under it", async () => {
     const { container, box } = await addTwo({ added: 2, already_suppressed: 0, malformed: 0 });
     await waitFor(() => expect(container.textContent).toContain("2 numbers added."));
@@ -702,6 +708,8 @@ describe("checking a number", () => {
     expect(container.textContent).not.toContain(
       "It was added to your account's list.",
     );
+    // Already listed, so there is nothing to add.
+    expect(screen.queryByRole("button", { name: "Add 1 number" })).toBeNull();
   });
 });
 

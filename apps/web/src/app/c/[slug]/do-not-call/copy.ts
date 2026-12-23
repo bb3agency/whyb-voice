@@ -90,7 +90,9 @@ export const DNC_KEPT = {
 
 /** What an add did, a line for each thing that happened and none for what did not. */
 export const addedLines = (result: { added: number; already_suppressed: number; malformed: number }, count: (n: number) => string): string[] => [
-  `${entriesLabel(result.added, count(result.added))} added.`,
+  ...(result.added > 0 || result.already_suppressed + result.malformed === 0
+    ? [`${entriesLabel(result.added, count(result.added))} added.`]
+    : []),
   ...(result.already_suppressed > 0 ? [`${count(result.already_suppressed)} already on the list.`] : []),
   ...(result.malformed > 0 ? [`${count(result.malformed)} skipped, not a phone number.`] : []),
 ];

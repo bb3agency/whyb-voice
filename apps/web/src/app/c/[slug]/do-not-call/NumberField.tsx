@@ -12,6 +12,7 @@ import {
   type NoticeTone,
 } from "@/components/ui";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { FieldMessage } from "@/components/formValidation";
 import { InfoTip } from "@/components/console/infoTip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -68,15 +69,19 @@ export function NumberField({
   const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
   const fieldId = useId();
   const addButton = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const [empty, setEmpty] = useState(false);
   const many = parsed.length > 1;
+  // A number the check found on the list has nothing to add.
+  const listed = check.data?.suppressed === true;
   const tooMany = parsed.length > MAX_NUMBERS_PER_ADD;
 
   const runCheck = () => {
     if (parsed.length !== 1) {
       setEmpty(parsed.length === 0);
       // Several numbers cannot be checked at once; adding them is what is left to press.
-      addButton.current?.focus();
+      if (parsed.length === 0) box.current?.focus();
+      else addButton.current?.focus();
       return;
     }
     add.reset();
@@ -97,6 +102,7 @@ export function NumberField({
             {COPY.fieldLabel}
           </label>
           <textarea
+            ref={box}
             id={fieldId}
             value={value}
             rows={1}
@@ -104,7 +110,8 @@ export function NumberField({
             autoComplete="off"
             inputMode="tel"
             placeholder={COPY.fieldExample}
-            aria-describedby={`${fieldId}-hint`}
+            aria-invalid={empty || undefined}
+            aria-describedby={empty ? `${fieldId}-hint ${fieldId}-error` : `${fieldId}-hint`}
             onChange={(event) => {
               onChange(event.target.value);
               setEmpty(false);
@@ -123,14 +130,10 @@ export function NumberField({
           <p id={`${fieldId}-hint`} className={FIELD_HINT}>
             {many ? manyNumbers(formatCount(parsed.length)) : COPY.fieldHint}
           </p>
-          {empty && (
-            <p role="alert" className="mt-1 text-meta font-semibold text-danger">
-              {COPY.enterNumber}
-            </p>
-          )}
+          {empty && <FieldMessage id={`${fieldId}-error`}>{COPY.enterNumber}</FieldMessage>}
         </div>
 
-        {canAdd && parsed.length > 0 && (
+        {canAdd && parsed.length > 0 && !listed && (
           <div className="max-w-xl">
             <label htmlFor="dnc-source" className={FIELD_LABEL}>
               {COPY.reason}
@@ -166,7 +169,7 @@ export function NumberField({
               {COPY.check}
             </ActionButton>
           )}
-          {canAdd && parsed.length > 0 && (
+          {canAdd && parsed.length > 0 && !listed && (
             <ActionButton
               ref={addButton}
               onClick={runAdd}
