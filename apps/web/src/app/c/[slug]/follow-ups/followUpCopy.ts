@@ -10,6 +10,7 @@ import type {
   FollowUpStep,
   FollowUpTrigger,
 } from "@/lib/api/followUps";
+import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
@@ -280,5 +281,5 @@ export function currentWait(step: FollowUpStep): { amount: number; unit: WaitUni
  */
 export const NEED_FIXES: Record<FollowUpStarterNeed, { label: string; path: string }> = {
   outbound_agent: { label: "Set up an agent that calls", path: "agents/new" },
-  whatsapp_template: { label: "Connect WhatsApp", path: "integrations" },
+  whatsapp_template: { label: "Connect WhatsApp", path: `integrations#${WHATSAPP_ANCHOR}` },
 };

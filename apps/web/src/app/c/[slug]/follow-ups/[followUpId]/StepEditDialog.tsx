@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { ModalDialog } from "@/components/modalDialog";
-import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
+import { FIELD, ProblemNotice, Skeleton } from "@/components/ui";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { canDialOut } from "@/lib/agentState";
 import { ApiProblem } from "@/lib/api/client";
@@ -15,6 +15,7 @@ import { asciiDigits } from "@/lib/phoneNumber";
 import type { FollowUpStep, FollowUpStepEditIn, FollowUpWaitIn } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
 import { WHATSAPP_ANCHOR, useWhatsAppTemplates } from "@/lib/api/whatsapp";
+import { languageName } from "@/lib/callReview";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { currentWait, type WaitUnit } from "../followUpCopy";
@@ -64,9 +65,13 @@ export function StepEditDialog({
 }) {
   const [value, setValue] = useState<FollowUpStepEditIn | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
+  /** Nothing is chosen, so there is nothing to save. Closing anyway would read as saved. */
+  const [missing, setMissing] = useState(false);
+  const [tried, setTried] = useState(false);
 
   const save = () => {
-    if (invalid) return;
+    setTried(true);
+    if (invalid || missing) return;
     if (value) onSave(value);
     else onClose();
   };
@@ -103,9 +108,9 @@ export function StepEditDialog({
         {mode === "wait" ? (
           <WaitFields step={step} dayLimit={dayLimit} invalid={invalid} onChange={setValue} onInvalid={setInvalid} />
         ) : mode === "template" ? (
-          <TemplateField step={step} onChange={setValue} />
+          <TemplateField step={step} onChange={setValue} onMissing={setMissing} tried={tried} />
         ) : (
-          <AgentField step={step} onChange={setValue} />
+          <AgentField step={step} onChange={setValue} onMissing={setMissing} tried={tried} />
         )}
         <ProblemNotice error={error} />
         {error instanceof ApiProblem && error.code === "follow_up_edit_invalid" && (
@@ -189,13 +194,21 @@ function WaitFields({
 function TemplateField({
   step,
   onChange,
+  onMissing,
+  tried,
 }: {
   step: FollowUpStep;
   onChange: (edit: FollowUpStepEditIn) => void;
+  /** True while no approved message is chosen: the step's own can have been taken away. */
+  onMissing: (missing: boolean) => void;
+  tried: boolean;
 }) {
   const { session, href } = useClientRealm();
   const templates = useWhatsAppTemplates(session);
   const [chosen, setChosen] = useState(step.kind === "whatsapp" ? step.template_id : "");
+  const current = templates.data?.find((template) => template.status === "approved" && template.id === chosen);
+  const missing = current === undefined;
+  useEffect(() => onMissing(missing), [missing, onMissing]);
   if (templates.isPending) return <Skeleton rows={1} label="Loading your approved messages" />;
   if (templates.error || !templates.data) {
     return <ProblemNotice what="Your messages did not load." error={templates.error} onRetry={() => void templates.refetch()} />;
@@ -212,39 +225,58 @@ function TemplateField({
     );
   }
   return (
-    <label className="block">
-      <span className={FIELD_LABEL}>Message</span>
-      <select
-        className={FIELD}
-        value={chosen}
-        onChange={(event) => {
-          setChosen(event.target.value);
-          if (event.target.value) onChange({ step_id: step.id, remove: false, template_id: event.target.value });
-        }}
-      >
-        {!approved.some((template) => template.id === chosen) && <option value="">Choose a message</option>}
-        {approved.map((template) => (
-          <option key={template.id} value={template.id}>
-            {template.name.replaceAll("_", " ")} · {template.language}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <Field label="Message" error={tried && missing ? "Choose a message." : null}>
+        {(control) => (
+          <select
+            {...control}
+            className={FIELD}
+            value={current?.id ?? ""}
+            onChange={(event) => {
+              setChosen(event.target.value);
+              if (event.target.value) onChange({ step_id: step.id, remove: false, template_id: event.target.value });
+            }}
+          >
+            {missing && <option value="">Choose a message</option>}
+            {approved.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name.replaceAll("_", " ")} · {languageName(template.language) ?? template.language}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {current?.body ? (
+        <div>
+          <p className="text-meta text-ink-muted">What they receive</p>
+          <p className="mt-1 whitespace-pre-line rounded-md bg-ink/[0.03] px-3 py-2 text-body text-ink [overflow-wrap:anywhere]">
+            {current.body}
+          </p>
+        </div>
+      ) : null}
+    </>
   );
 }
 
 function AgentField({
   step,
   onChange,
+  onMissing,
+  tried,
 }: {
   step: FollowUpStep;
   onChange: (edit: FollowUpStepEditIn | null) => void;
+  /** True while the step's own agent is gone and no other is chosen. */
+  onMissing: (missing: boolean) => void;
+  tried: boolean;
 }) {
   const { session } = useClientRealm();
   const agents = useAgents(session);
   // No agent of its own (null) means the lead's own agent calls: the agent that took the lead.
   const current = step.kind === "call" ? (step.agent_id ?? null) : null;
   const [chosen, setChosen] = useState(current ?? "");
+  const missing = current !== null && !agents.data?.some((agent) => agent.id === chosen);
+  useEffect(() => onMissing(missing), [missing, onMissing]);
   if (agents.isPending) return <Skeleton rows={1} label="Loading your agents" />;
   if (agents.error || !agents.data) {
     return <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />;
@@ -255,27 +287,25 @@ function AgentField({
     return <p className="text-body text-ink-muted">No agent can make calls yet.</p>;
   }
   return (
-    <label className="block">
-      <span className={FIELD_LABEL}>Agent</span>
-      <select
-        className={FIELD}
-        value={chosen}
-        onChange={(event) => {
-          setChosen(event.target.value);
-          onChange(event.target.value ? { step_id: step.id, remove: false, agent_id: event.target.value } : null);
-        }}
-      >
-        {current === null ? (
-          <option value="">The lead’s own agent</option>
-        ) : (
-          !callers.some((agent) => agent.id === chosen) && <option value="">Choose an agent</option>
-        )}
-        {callers.map((agent) => (
-          <option key={agent.id} value={agent.id}>
-            {agent.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label="Agent" error={tried && missing ? "Choose an agent." : null}>
+      {(control) => (
+        <select
+          {...control}
+          className={FIELD}
+          value={missing ? "" : chosen}
+          onChange={(event) => {
+            setChosen(event.target.value);
+            onChange(event.target.value ? { step_id: step.id, remove: false, agent_id: event.target.value } : null);
+          }}
+        >
+          {current === null ? <option value="">The lead’s own agent</option> : missing && <option value="">Choose an agent</option>}
+          {callers.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }

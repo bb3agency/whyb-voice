@@ -402,7 +402,7 @@ describe("the Follow-ups list", () => {
     expect(await screen.findByText("Visit reminder")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use ready-made: Visit reminder" })).toBeNull();
     const fix = screen.getByRole("link", { name: "Connect WhatsApp" });
-    expect(fix.getAttribute("href")).toBe("/c/acme/integrations");
+    expect(fix.getAttribute("href")).toBe("/c/acme/integrations#whatsapp");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
@@ -485,6 +485,17 @@ describe("one Follow-up's steps", () => {
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toEqual({
       step_edits: [{ step_id: "s5", remove: false, template_id: "t2" }],
     });
+  });
+
+  it("asks for a message when the step's own is no longer approved, rather than closing as if saved", async () => {
+    const { calls } = await detail({ "/v1/whatsapp/templates": TEMPLATES.filter((each) => each.id !== "t1") });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Send “we tried to reach you”" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change the message" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the message" });
+    await within(dialog).findByLabelText("Message");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText("Choose a message.")).toBeTruthy();
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
   it("removes a step at once and sends the removal", async () => {
