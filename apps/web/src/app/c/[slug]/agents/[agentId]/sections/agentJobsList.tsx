@@ -177,7 +177,7 @@ function JobRow({
           {state}
         </div>
         {failed ? (
-          <p className="text-meta text-ink-muted">Couldn&apos;t read its first words.</p>
+          <p className="text-meta text-ink-muted">Could not read its first words.</p>
         ) : opening === null ? (
           <Skeleton rows={1} label="Reading its first words" />
         ) : opening ? (

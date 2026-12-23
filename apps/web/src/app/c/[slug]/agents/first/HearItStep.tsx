@@ -439,7 +439,7 @@ function CallYou({
       primary={
         <>
           <PhoneCall aria-hidden className="h-4 w-4" />
-          Call me now
+          Call me
         </>
       }
       pending={busy}
@@ -584,7 +584,7 @@ const ENDED_HOLD_MS = 1600;
 
 /** A call that ended without a conversation, in the owner's words. */
 const NOT_CONNECTED: Record<string, string> = {
-  no_answer: "You didn't pick up, so it couldn't talk to you.",
+  no_answer: "You didn't pick up, so it could not talk to you.",
   busy: "Your line was busy.",
   failed: "The call didn't connect. Check your phone has signal.",
   voicemail: "It reached your voicemail.",

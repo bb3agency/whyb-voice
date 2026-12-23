@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -189,6 +190,7 @@ export function IntegrationsScreen() {
             title={write.reason ?? undefined}
             className={broken || signedOut ? SECONDARY_BUTTON : PRIMARY_BUTTON}
           >
+            <Plus aria-hidden className="h-4 w-4" />
             Add destination
           </button>
         }
@@ -234,7 +236,7 @@ export function IntegrationsScreen() {
           {!options.isLoading && (options.error || !options.data) && !endpoints.error && (
             <ProblemNotice
               what="What a destination can be sent did not load."
-              error={options.error ?? new Error("We could not load the list of events you can subscribe to.")}
+              error={options.error ?? new Error("The list of events did not load.")}
               onRetry={() => void options.refetch()}
             />
           )}

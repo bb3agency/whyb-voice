@@ -173,7 +173,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
     return (
       <div className="min-w-0 space-y-1">
         <h3 className="text-[13px] font-emphasis text-ink-muted">On a call now</h3>
-        <p className="text-meta text-ink-muted">{now.error ? "Couldn't load who is on a call." : "Connecting…"}</p>
+        <p className="text-meta text-ink-muted">{now.error ? "Who is on a call did not load." : "Connecting…"}</p>
       </div>
     );
   }
@@ -190,7 +190,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
         <p className="text-meta text-ink-muted">and {formatCount(count - people.length)} more</p>
       ) : null}
       {/* A poll that failed after the list arrived keeps the people it had, and says so. */}
-      {now.error ? <p className="text-meta text-ink-muted">Couldn&apos;t refresh who is on a call.</p> : null}
+      {now.error ? <p className="text-meta text-ink-muted">Who is on a call did not refresh.</p> : null}
     </div>
   );
 }
@@ -216,7 +216,7 @@ function OnACallRow({ person }: { person: ContactResult }) {
           aria-label={`Open the call with ${who}`}
         >
           <PhoneCall aria-hidden className="h-3.5 w-3.5" />
-          Open call
+          Open the call
         </Link>
       ) : null}
     </li>

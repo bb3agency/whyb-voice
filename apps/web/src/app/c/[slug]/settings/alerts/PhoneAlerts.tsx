@@ -88,7 +88,7 @@ function TurnOn({ publicKey }: { publicKey: string }) {
   const session = useClientSession();
   const turnOn = useTurnOnPhoneAlerts(session);
   const feedback = useActionFeedback(turnOn, {
-    errorTitle: "Could not turn on phone alerts",
+    errorTitle: "Could not switch on phone alerts",
     successToast: (result) =>
       result.state === "on"
         ? "Phone alerts are on for this device"
@@ -105,7 +105,7 @@ function TurnOn({ publicKey }: { publicKey: string }) {
       // The permission prompt starts inside the tap itself (Safari's rule); the rest follows.
       onClick={() => feedback.run({ permission: askNotificationPermission(), publicKey })}
     >
-      Turn on phone alerts
+      Switch on phone alerts
     </ActionButton>
   );
 }
@@ -125,7 +125,7 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
   const held = test.data !== undefined && !test.data.queued;
   const remove = useRemovePhoneDevice(session);
   const removeFeedback = useActionFeedback(remove, {
-    errorTitle: "Could not turn off phone alerts",
+    errorTitle: "Could not switch off phone alerts",
     successToast: "Phone alerts are off for this device",
   });
   const [chosen, setChosen] = useState<PauseFor | null>(null);
@@ -165,7 +165,7 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
           </span>
         ) : null}
         <ActionButton variant="text" status={removeFeedback.status} successLabel="Off" onClick={() => removeFeedback.run(device.id)}>
-          Turn off
+          Switch off
         </ActionButton>
     </DeviceRow>
   );

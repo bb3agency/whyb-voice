@@ -302,7 +302,7 @@ export function ContactEditor({
           <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
             <span className="text-heading text-ink">{formatCount(checked.counts.ready)} ready</span>
             {checked.counts.invalid > 0 && (
-              <span className="text-meta text-danger">{formatCount(checked.counts.invalid)} can&apos;t be called</span>
+              <span className="text-meta text-danger">{formatCount(checked.counts.invalid)} cannot be called</span>
             )}
             {checked.counts.duplicate > 0 && (
               <span className="text-meta text-ink-muted">

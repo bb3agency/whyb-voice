@@ -446,7 +446,7 @@ export function trialMinutesLine(trial: {
  */
 export function documentLine(document: FirstRunDocument): string {
   if (document.state === "reading") return "Reading it…";
-  if (document.state === "failed") return "Couldn't read this file.";
+  if (document.state === "failed") return "Could not read this file.";
   return document.reaches_agents ? "Read. Your agent uses it." : "Read. Not used on calls yet.";
 }
 

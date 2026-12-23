@@ -184,7 +184,7 @@ function ComplaintReview({
                   <>
                     {" · "}
                     <Link href={href(`/c/${slug}/calls/${item.call_id}`)} className="underline underline-offset-2">
-                      Open call
+                      Open the call
                     </Link>
                   </>
                 )}

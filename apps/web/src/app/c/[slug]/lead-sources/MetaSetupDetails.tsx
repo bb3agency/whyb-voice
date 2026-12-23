@@ -54,7 +54,7 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
             Lead answers are not collected yet.
           </p>
           <p className="mt-1 flex items-center gap-1">
-            <span>Talk to us before running ads. Nothing is lost.</span>
+            <span>Contact us before running ads. Nothing is lost.</span>
             <InfoTip label="why answers are not collected">
               <p>
                 Every delivery is verified and kept below. Reading the answers needs this

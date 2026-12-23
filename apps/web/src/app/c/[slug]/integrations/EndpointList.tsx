@@ -244,7 +244,7 @@ export function EndpointList({
       ) : endpoints.error || !endpoints.data ? (
         <ProblemNotice
           what="Your destinations did not load."
-          error={endpoints.error ?? new Error("Your destinations could not be loaded.")}
+          error={endpoints.error ?? new Error("Your destinations did not load.")}
           onRetry={onRetry ?? (() => void endpoints.refetch())}
         />
       ) : endpoints.data.length ? (

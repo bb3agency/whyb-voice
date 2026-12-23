@@ -288,7 +288,7 @@ describe("changing a message", () => {
   it.each([
     [{ status: "pending" }, "Meta is checking this message. Change it after that."],
     [{ status: "approved", edit_from: "2026-12-21T06:00:00Z" }, /Meta allows one change a day/],
-    [{ status: "disabled" }, "Meta turned this message off. Write a new one instead."],
+    [{ status: "disabled" }, "Meta switched this message off. Write a new one instead."],
   ] as const)("shows the words and says why they cannot change now: %o", async (over, said) => {
     const { drawer } = await editor([{ ...VISIT, ...over }]);
     expect(within(drawer).getByText(said)).toBeTruthy();

@@ -23,7 +23,7 @@ export default function HelpTopicPage({ params }: { params: Promise<{ slug: stri
   if (!page) {
     return (
       <>
-        <PageTop back={back} title="That page is not here" summary="Pick one of these." />
+        <PageTop back={back} title="Page not found" summary="Pick one of these." />
         <Panel>
           <TopicList slug={slug} />
         </Panel>

@@ -428,7 +428,7 @@ export function NoAgentYet() {
     <div className="space-y-3 rounded-card border border-dashed border-line p-4">
       <p className="text-body text-ink">No agent is set up yet.</p>
       <Link href={href(`/c/${session.orgSlug}/agents`)} className={SECONDARY_BUTTON_SM}>
-        Create an agent
+        New agent
       </Link>
     </div>
   );
@@ -575,7 +575,7 @@ function PaceChoice({
   const limit = cap ?? campaignMax;
   const hint =
     cap === undefined
-      ? "We couldn't check your account's limit. It still applies."
+      ? "We could not check your account's limit. It still applies."
       : `Up to ${cap} at once on your account. Need more? Ask us.`;
   if (limit <= 6) {
     return (

@@ -350,12 +350,12 @@ export function TestCallForm({
       <RingsFromNote from={from.data} />
       {saveNumbers?.error != null && (
         <p role="alert" className="mt-2 text-meta text-danger">
-          {errorText(saveNumbers.error, "The number did not save")}
+          {errorText(saveNumbers.error, "Could not save the number")}
         </p>
       )}
       {call.error != null && !errorIsPause && (
         <p role="alert" className="mt-2 text-meta text-danger">
-          {errorText(call.error, "The test call did not start")}
+          {errorText(call.error, "Could not start the test call")}
         </p>
       )}
       {result?.status === "queued" && (
@@ -443,7 +443,7 @@ export function WhatsAppFollowUp({ slug, campaignId, canWrite, refusal }: Omit<C
         <p>
           Pip writes the message from what this campaign is for and its
           knowledge, and WhatsApp checks it before it can be sent. Nothing is
-          sent until you turn it on.
+          sent until you switch it on.
         </p>
       }
     >
@@ -569,7 +569,7 @@ function MadeFollowUp({
             ? shown
               ? "This message goes out after this campaign's calls."
               : "Off: nothing is sent."
-            : "Can be turned on once WhatsApp approves the message."
+            : "Can be switched on once WhatsApp approves the message."
         }
         checked={on}
         disabled={!canWrite || (!on && !approved)}
@@ -595,9 +595,9 @@ function MadeFollowUp({
 
       {confirmOff && (
         <ConfirmDialog
-          title="Turn off the WhatsApp follow-up?"
-          confirmLabel="Turn it off"
-          pendingLabel="Turning off…"
+          title="Switch off the WhatsApp follow-up?"
+          confirmLabel="Switch it off"
+          pendingLabel="Switching off…"
           cancelLabel="Keep it on"
           status={flipFeedback.status}
           error={flip.error}

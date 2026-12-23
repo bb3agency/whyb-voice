@@ -113,7 +113,7 @@ export const KYC_STATUS_COPY: Record<KycStatus, KycStatusCopy> = {
   },
   rejected: {
     label: "Rejected",
-    headline: "We couldn't verify your business.",
+    headline: "We could not verify your business.",
     next: "Fix what our note says below, then send again.",
     tone: "stop",
     operator: "Rejected: refused, must say why",

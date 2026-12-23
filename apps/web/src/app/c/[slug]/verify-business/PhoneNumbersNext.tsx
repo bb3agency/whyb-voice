@@ -32,7 +32,7 @@ export function PhoneNumbersNext() {
     <Section panel title="Phone numbers in your business's name">
       <p className="text-body text-ink">{sentence}</p>
       <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={`mt-3 ${SECONDARY_BUTTON_SM}`}>
-        Go to phone numbers
+        Open Phone numbers
       </Link>
     </Section>
   );

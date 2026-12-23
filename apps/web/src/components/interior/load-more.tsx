@@ -231,7 +231,7 @@ export type LoadMoreLabels = Record<LoadMoreStatus, string>;
 const DEFAULT_LABELS: LoadMoreLabels = {
   idle: "Load more",
   loading: "Loading",
-  error: "Couldn’t load. Try again",
+  error: "This did not load. Try again",
   end: "You’re all caught up",
 };
 

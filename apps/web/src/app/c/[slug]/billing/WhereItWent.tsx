@@ -58,7 +58,7 @@ export function WhereItWent({ session }: { session: Session }) {
         !hasNonZeroDigit(figures.expired_inr) ? (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
-          message={period === "month" ? "Nothing has moved on your credit this month" : "Nothing has moved on your credit yet"}
+          message={period === "month" ? "Nothing has moved on your credit this month." : "Nothing has moved on your credit yet."}
           hint="What each part costs will show here."
         />
       ) : (

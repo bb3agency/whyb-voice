@@ -197,7 +197,7 @@ export function WhatsAppSection({
               <CopyButton value={pin} label="Copy the PIN" />
             </span>
             <span className="block">
-              Keep it safe. We can&rsquo;t show it again.
+              Keep it safe. We cannot show it again.
             </span>
           </NoticeBox>
           </div>
@@ -539,7 +539,7 @@ function ConnectSteps({
       )}
 
       <p className="text-meta text-ink-muted">
-        You pay Meta for WhatsApp. WHYB credits pay for calls.{" "}
+        You pay Meta for WhatsApp. Your credit pays for calls.{" "}
         <a href={pricingUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
           See Meta&rsquo;s prices
         </a>
@@ -639,7 +639,7 @@ function Problems({
   }
   if (account.send_block_code && account.payment !== "problem" && !alert && !expired && !account.setup_error) {
     notices.push(
-      <NoticeBox key="block" tone="warn" title="Meta says this number can't send yet" action={manager}>
+      <NoticeBox key="block" tone="warn" title="Meta says this number cannot send yet" action={manager}>
         {sendErrorWords(account.send_block_code) === sendErrorWords(null)
           ? "WhatsApp Manager shows what Meta needs."
           : sendErrorWords(account.send_block_code)}

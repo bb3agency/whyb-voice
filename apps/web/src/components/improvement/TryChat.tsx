@@ -146,7 +146,7 @@ export function TryChat({
               send.reset();
             }}
           >
-            Start over
+            Start again
           </ActionButton>
         ) : undefined
       }

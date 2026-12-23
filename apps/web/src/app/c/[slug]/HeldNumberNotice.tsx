@@ -59,7 +59,7 @@ export function HeldNumberNotice({
       <p>Nobody answers {plural ? "them" : "it"}, and no rent is charged.</p>
       {canAddCredit ? null : <p>{ASK_OWNER}</p>}
       {/* Kept on screen, not behind a tap: a released number is lost for good. */}
-      <p>Once released, we can&apos;t get it back.</p>
+      <p>Once released, we cannot get it back.</p>
     </NoticeBox>
   );
 }

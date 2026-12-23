@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { DAYS, DAY_LABELS, type BusinessProfile } from "@/lib/api/businessProfile";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
+import { clockRange } from "@/lib/clock";
 
 import { Group } from "./KnowledgeGroup";
 
@@ -27,7 +28,7 @@ export function profileBasics(profile: BusinessProfile): Basic[] {
   const week = DAYS.flatMap((day) => {
     const hours = profile.hours.find((h) => h.day === day);
     if (!hours) return [];
-    const time = hours.closed || !hours.opens || !hours.closes ? "Closed" : `${hours.opens} to ${hours.closes}`;
+    const time = hours.closed || !hours.opens || !hours.closes ? "Closed" : clockRange(hours.opens, hours.closes);
     return [`${DAY_LABELS[day]} ${time}`];
   });
   if (week.length > 0) basics.push({ label: "Hours", value: week.join("\n") });
@@ -64,12 +65,12 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
       title="About your business"
       count={basicsCount(profile)}
       hidden={q !== "" && shown.length === 0}
-      info={<p>From your business details. Every agent is told these.</p>}
+      info={<p>From your business profile. Every agent is told these.</p>}
       status={
         <Link
           href={href(`/c/${session.orgSlug}/settings/business`)}
           className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
-          aria-label="Edit in Business details"
+          aria-label="Edit in Business profile"
         >
           Edit
         </Link>

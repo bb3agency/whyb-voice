@@ -24,6 +24,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
@@ -355,7 +356,7 @@ export function CallsScreen({ slug }: { slug: string }) {
     // "None of your agents places calls" only once the list has arrived and says so.
     noDialerReason:
       agents.error != null
-        ? "Couldn't load your agents. Reload to call."
+        ? "Your agents did not load. Reload to call."
         : !agents.data
           ? "Checking your agents…"
           : undefined,
@@ -692,6 +693,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                 successLabel="Downloaded"
                 onClick={() => exporting.run(filters)}
               >
+                <Download aria-hidden className="h-4 w-4" />
                 Export CSV
               </ActionButton>
             )}
@@ -750,7 +752,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                     onChange={(e) => setSource(sourceOf(e.target.value))}
                     className={`${FIELD} mt-0 w-full max-w-full sm:w-auto`}
                   >
-                    <option value="">Any line or campaign</option>
+                    <option value="">Any campaign or line</option>
                     {lineChoices.length > 0 || inboundLineId ? (
                       <optgroup label="Inbound lines">
                         {lineChoices.map((l) => (
@@ -794,7 +796,16 @@ export function CallsScreen({ slug }: { slug: string }) {
                 </select>
               </label>
               {sourcesUnread ? (
-                <p className="text-meta text-ink-muted max-sm:col-span-2">We could not list your lines and campaigns.</p>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted max-sm:col-span-2">
+                  Your lines and campaigns did not load.
+                  <button
+                    type="button"
+                    className={SECONDARY_BUTTON_SM}
+                    onClick={() => [campaigns, lines].forEach((list) => list.isError && void list.refetch())}
+                  >
+                    Try again
+                  </button>
+                </p>
               ) : null}
               <label className="block">
                 <span className="sr-only">Marked done</span>
@@ -899,7 +910,7 @@ export function CallsScreen({ slug }: { slug: string }) {
               hint="Calls show here as they happen."
               action={
                 <Link href={href(`/c/${slug}/agents`)} className={SECONDARY_BUTTON_SM}>
-                  Go to Agents
+                  Open Agents
                 </Link>
               }
             />

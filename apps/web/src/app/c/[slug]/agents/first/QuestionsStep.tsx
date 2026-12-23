@@ -488,7 +488,7 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
                 id={`${base}-name-${index}`}
                 value={row.name}
                 maxLength={120}
-                placeholder={index === 0 ? (offerExample ? `e.g. ${offerExample}` : "What callers ask about") : "Another one"}
+                placeholder={index === 0 ? (offerExample ? offerExample : "What callers ask about") : "Another one"}
                 onChange={(event) => set(index, { ...row, name: event.target.value })}
                 className={`${FIELD_INLINE} w-full text-[16px]`}
               />

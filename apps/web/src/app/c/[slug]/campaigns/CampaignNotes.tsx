@@ -257,7 +257,7 @@ function ImportMenu({
         {
           id: "none",
           label: others.failed
-            ? `Could not load your ${noun}s. Reload the page to try again.`
+            ? `Your ${noun}s did not load. Reload the page to try again.`
             : others.loading || !wanted
               ? `Loading ${noun}s…`
               : `No other active ${noun}s`,

@@ -98,7 +98,7 @@ const CANVAS_PARTS: readonly PartKey[] = ["opening_line", "outbound_opening_line
 export const MAIN_TASK_HINT = "What should this campaign achieve?";
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
 export const SCRIPT_HINT = "What the agent says on each call.";
-const SCRIPT_LOCKED = "You can't change this campaign's script.";
+const SCRIPT_LOCKED = "You cannot change this campaign's script.";
 export const SCRIPT_INFO =
   "Pip writes it from what this campaign is for and its files and notes; change anything, any time. Only this campaign's calls say it; your agent's own script stays as it is.";
 /** The first section's name, in the owner's words (redesign plan §6). */

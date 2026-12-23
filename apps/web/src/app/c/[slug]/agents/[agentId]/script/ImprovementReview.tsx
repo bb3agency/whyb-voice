@@ -167,7 +167,7 @@ export function ImprovementReview({
               </Link>
             ) : improvement.script_fixes === "no_holder" ? (
               <Link href={href(`/c/${slug}/inbound`)} className={PRIMARY_BUTTON_SM}>
-                Set up a line
+                Open Inbound
               </Link>
             ) : undefined
           }

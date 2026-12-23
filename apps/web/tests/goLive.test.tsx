@@ -208,7 +208,7 @@ describe("the guide", () => {
       }),
     );
     expect(await screen.findByText("No agent to switch on yet")).toBeTruthy();
-    const make = screen.getByRole("link", { name: "Make an agent" });
+    const make = screen.getByRole("link", { name: "New agent" });
     expect(make.getAttribute("href")).toBe("/c/acme/agents/new");
   });
 

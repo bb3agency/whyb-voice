@@ -115,7 +115,7 @@ export function ScheduleCards({
         {refused && (
           <Warning>
             <span className="block text-ink">
-              {notReady ? START_NOT_READY : <>Couldn&rsquo;t start. Fix the items on Checks.</>}
+              {notReady ? START_NOT_READY : <>It could not start. Fix the items on Checks.</>}
             </span>
             <span className="block">{notReady ? START_RETRYING : "Once fixed, it starts on the next attempt."}</span>
             {!notReady && openChecks}
@@ -157,7 +157,7 @@ export function ScheduleCards({
           {refused && (
             <Warning>
               <span className="block text-ink">
-                {notReady ? START_NOT_READY : <>Couldn&rsquo;t start. Fix the items on Checks.</>}
+                {notReady ? START_NOT_READY : <>It could not start. Fix the items on Checks.</>}
               </span>
               {notReady && <span className="block">{START_RETRYING}</span>}
               <span className="block">{START_GIVES_UP}</span>

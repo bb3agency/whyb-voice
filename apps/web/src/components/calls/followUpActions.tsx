@@ -775,7 +775,7 @@ function WhatsAppDialog({
         {body}
         {answered ? (
           <NoticeBox tone="warn" role="status">
-            {result?.reason ?? "The message was not sent."}
+            {result?.reason ?? "Could not send the message."}
           </NoticeBox>
         ) : null}
         <ProblemNotice error={error} />

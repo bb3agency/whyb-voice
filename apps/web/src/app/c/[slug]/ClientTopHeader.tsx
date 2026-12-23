@@ -131,7 +131,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
               fallback={(retry) => (
                 <NotificationCenter
                   heading="Notifications"
-                  label="Notifications: we couldn't check for new items. Open to try again."
+                  label="Notifications: we could not check for new items. Open to try again."
                   state="error"
                   onRetry={retry}
                   items={[]}
@@ -197,12 +197,12 @@ function NotificationBell({ slug }: { slug: string }) {
       heading="Notifications"
       label={
         feed.error != null
-          ? "Notifications: we couldn't check for new items. Open to try again."
+          ? "Notifications: we could not check for new items. Open to try again."
           : unread !== undefined && unread > 0
             ? `Notifications: ${formatCount(unread)} unread`
             : "Notifications"
       }
-      title={feed.error != null ? "We couldn't check for new items. Open to try again." : undefined}
+      title={feed.error != null ? "We could not check for new items. Open to try again." : undefined}
       state={feed.error != null && !data ? "error" : data ? "ready" : "loading"}
       partial={feed.error != null && data !== undefined}
       count={unread}

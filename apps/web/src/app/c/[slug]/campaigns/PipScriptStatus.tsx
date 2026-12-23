@@ -29,8 +29,8 @@ const TITLES: Record<string, string> = {
   provider_unavailable: "Pip's AI did not answer",
   crashed: "Pip stopped before it finished",
   stale: "Pip stopped before it finished",
-  ai_quota_exceeded: "Your AI allowance is used up",
-  ai_quota_exhausted: "Your AI allowance is used up",
+  ai_quota_exceeded: "This month's AI help is used up",
+  ai_quota_exhausted: "This month's AI help is used up",
   ai_paused_platform_wide: "AI help is paused for now",
 };
 
@@ -52,7 +52,7 @@ export function PipAskRefused({ error, onRetry }: { error: unknown; onRetry: () 
   if (error instanceof ApiProblem && ALLOWANCE_REASONS.has(error.code)) {
     return (
       <NoticeBox tone="warn" role="alert" title={failedTitle(error.code)}>
-        <p className="mt-1 max-w-prose text-meta text-ink">Pip needs AI allowance to write the script.</p>
+        <p className="mt-1 max-w-prose text-meta text-ink">Pip needs AI help left to write the script.</p>
         <Link className={`${PRIMARY_BUTTON_SM} mt-3`} href={href(`/c/${session.orgSlug}/ai-assist`)}>
           See AI usage
         </Link>
@@ -128,7 +128,7 @@ export function PipFailed({
   return (
     <NoticeBox tone="warn" role="alert" title={failedTitle(proposal.reason, what)}>
       <p className="mt-1 max-w-prose text-meta text-ink">
-        {proposal.note || (again ? "Nothing was changed. Try again." : "Pip needs AI allowance for this.")}
+        {proposal.note || (again ? "Nothing was changed. Try again." : "Pip needs AI help left for this.")}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {again ? (

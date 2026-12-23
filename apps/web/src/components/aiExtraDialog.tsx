@@ -110,7 +110,7 @@ export function AcceptChargeDialog({
 export function extraUnavailableSentence(quota: AiQuota): string {
   switch (quota.extra_unavailable_reason) {
     case "not_prepaid":
-      return "More AI help is not available for this account yet. Talk to us.";
+      return "More AI help is not available for this account yet. Contact us.";
     case "already_purchased":
       return "You have already added extra AI help this month.";
     case "not_at_ceiling":
@@ -121,6 +121,6 @@ export function extraUnavailableSentence(quota: AiQuota): string {
     case "month_ending":
       return "This month is nearly over. Your AI help comes back within the hour.";
     default:
-      return "More AI help cannot be added right now. Talk to us.";
+      return "More AI help cannot be added right now. Contact us.";
   }
 }

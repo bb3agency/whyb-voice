@@ -78,7 +78,7 @@ function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source
     );
   }
   const line = source.active ? "Leads arrive but nobody calls them" : "Leads turned away";
-  const action = !caller.called ? "Turn on calling" : caller.agent_name ? "Change" : "Choose an agent";
+  const action = !caller.called ? "Switch on calling" : caller.agent_name ? "Change" : "Choose an agent";
   return (
     <div className="min-w-0">
       {caller.called && caller.agent_name ? (

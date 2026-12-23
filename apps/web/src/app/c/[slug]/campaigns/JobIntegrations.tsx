@@ -281,7 +281,7 @@ function DuringRow({
                 }
               >
                 <p>This {noun} goes back to the settings it shares with your other calls.</p>
-                <p>What you changed for this {noun} is thrown away.</p>
+                <p>What you changed for this {noun} is lost.</p>
               </ConfirmDialog>
             ) : null}
           </>

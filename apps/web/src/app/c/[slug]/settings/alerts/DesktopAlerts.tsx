@@ -37,11 +37,11 @@ export function DesktopAlerts() {
       >
         {state === "off" ? (
           <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void turnOnDesktopAlerts(session.orgSlug)}>
-            Turn on desktop alerts
+            Switch on desktop alerts
           </button>
         ) : state === "on" ? (
           <button type="button" className={`${TEXT_ACTION} mx-0`} onClick={() => turnOffDesktopAlerts(session.orgSlug)}>
-            Turn off
+            Switch off
           </button>
         ) : null}
       </DeviceRow>

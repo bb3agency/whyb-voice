@@ -175,7 +175,7 @@ export function StartedNotice({
       }
     >
       Started “{followUp.name}” for {formatCount(result.started)}
-      {result.skipped > 0 ? ` · ${formatCount(result.skipped)} already in it or can’t start` : ""}
+      {result.skipped > 0 ? ` · ${formatCount(result.skipped)} already in it or cannot start` : ""}
     </NoticeBox>
   );
 }

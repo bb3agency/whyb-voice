@@ -72,7 +72,7 @@ describe("the campaign list", () => {
     expect(link.getAttribute("href")).toBe(`/c/acme/campaigns/${CAMPAIGN_ID}?from=list`);
     const list = screen.getByRole("list", { name: "Your campaigns" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(container.textContent).toContain("Can't be launched");
+    expect(container.textContent).toContain("Cannot be launched");
     expect(container.textContent).not.toContain("consent_source_refused");
     // The row's fix names what it fixes: a bare "Correct" or "Answer" asked no visible question.
     expect(screen.getByRole("link", { name: "Fix list source: Bought list pilot" }).getAttribute("href")).toBe(
@@ -325,10 +325,10 @@ describe("the first visit", () => {
       [LIST_PATH]: pageFixture([]),
     });
     await screen.findByRole("heading", { name: "No campaigns yet" });
-    expect(screen.getByRole("link", { name: "Start a campaign" }).getAttribute("href")).toBe(
+    // One link by that name on the page: the toolbar's own waits for a first campaign.
+    expect(screen.getByRole("link", { name: "New campaign" }).getAttribute("href")).toBe(
       "/c/acme/campaigns/new",
     );
-    expect(screen.queryByRole("link", { name: "New campaign" })).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(container.querySelectorAll("ol li")).toHaveLength(3);
@@ -341,7 +341,7 @@ describe("the first visit", () => {
       [LIST_PATH]: pageFixture([]),
     });
     await screen.findByRole("heading", { name: "No campaigns yet" });
-    expect(screen.queryByRole("link", { name: "Start a campaign" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "New campaign" })).toBeNull();
   });
 });
 

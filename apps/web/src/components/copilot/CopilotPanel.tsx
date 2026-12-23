@@ -667,7 +667,7 @@ export function CopilotPanel({
               status about the panel, not an answer, and the live region is for answers. */}
           {conversation.historyUnavailable && !conversation.loading && (
             <p className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
-              Your earlier messages could not be loaded. They are not lost.
+              Your earlier messages did not load. They are not lost.
               <button
                 type="button"
                 onClick={conversation.reloadHistory}

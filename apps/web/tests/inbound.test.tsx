@@ -179,7 +179,7 @@ describe("the inbound list", () => {
         ],
       },
     });
-    const list = await screen.findByRole("list", { name: "Your inbound lines" });
+    const list = await screen.findByRole("list", { name: "Your Inbound lines" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText("Live")).toBeTruthy();
@@ -194,7 +194,7 @@ describe("the inbound list", () => {
 
   it("says there are none with one button when the account has no line", async () => {
     await renderClientPage(listPage(), { "/v1/me": ME, "/v1/inbound-lines": { lines: [] } });
-    expect(await screen.findByText("No inbound lines yet.")).toBeTruthy();
+    expect(await screen.findByText("No Inbound lines yet.")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "New line" })).toHaveLength(1);
   });
 
@@ -206,7 +206,7 @@ describe("the inbound list", () => {
       "/v1/agents": AGENTS,
       "POST /v1/inbound-lines": created,
     });
-    await screen.findByText("No inbound lines yet.");
+    await screen.findByText("No Inbound lines yet.");
     fireEvent.click(screen.getByRole("button", { name: "New line" }));
     fireEvent.change(await screen.findByLabelText("Whose voice answers?"), { target: { value: OTHER_AGENT_ID } });
     fireEvent.click(screen.getByRole("button", { name: "Start the line" }));
@@ -221,7 +221,7 @@ describe("the inbound list", () => {
       "/v1/agents": AGENTS,
       "POST /v1/inbound-lines": line(),
     });
-    await screen.findByText("No inbound lines yet.");
+    await screen.findByText("No Inbound lines yet.");
     fireEvent.click(screen.getByRole("button", { name: "New line" }));
     await screen.findByLabelText("Whose voice answers?");
     const start = screen.getByRole("button", { name: "Start the line" });
@@ -722,12 +722,18 @@ describe("one inbound line", () => {
       linePage(),
       lineRoutes(line(), {
         [`/v1/inbound-lines/${LINE_ID}/calls`]: {
-          calls: [{ id: "call-1", started_at: "2026-11-16T05:00:00Z", duration_s: 64, status: "completed", outcome_tag: "answered" }],
+          calls: [
+            { id: "call-1", started_at: "2026-11-16T05:00:00Z", duration_s: 64, status: "completed", outcome_tag: "answered" },
+            { id: "call-2", started_at: "2026-11-16T04:00:00Z", duration_s: 0, status: "no_answer", outcome_tag: "missed" },
+          ],
         },
       }),
     );
     const fold = (await screen.findByRole("heading", { name: "Calls taken" })).closest("section") as HTMLElement;
     const all = await within(fold).findByRole("link", { name: "All its calls" });
+    // A call nobody answered has no length, here as in the call log.
+    expect(within(fold).getByText("1:04")).toBeTruthy();
+    expect(within(fold).getByText("—")).toBeTruthy();
     expect(all.getAttribute("href")).toBe(`/c/acme/calls?inbound_line_id=${LINE_ID}`);
   });
 });

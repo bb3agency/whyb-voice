@@ -43,7 +43,7 @@ import { Why } from "@/components/why";
 
 /** A call that did not connect has nothing to show; it is called again instead. */
 const NOT_CONNECTED: Record<string, string> = {
-  no_answer: "You didn't pick up, so it couldn't talk to you.",
+  no_answer: "You didn't pick up, so it could not talk to you.",
   busy: "Your line was busy.",
   failed: "The call didn't connect.",
   voicemail: "It reached your voicemail.",
@@ -220,7 +220,7 @@ function ChangeIt({ scriptHref, speakHref, callHref }: { scriptHref: string; spe
           </li>
           <li>
             <Link href={callHref} className={TEXT_ACTION}>
-              Open this call
+              Open the call
             </Link>
             <p className="text-meta text-ink-muted">Everything we kept from it.</p>
           </li>
@@ -340,7 +340,7 @@ export function TeamStep({
           successLabel="Opening"
           onClick={() => finishThen(homeHref)}
         >
-          Go to my dashboard
+          Go to Dashboard
           <ArrowRight aria-hidden className="h-4 w-4" />
         </ActionButton>
       </div>

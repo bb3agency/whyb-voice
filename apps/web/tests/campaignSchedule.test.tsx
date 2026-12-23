@@ -279,7 +279,7 @@ describe("a campaign waiting for its start", () => {
       "Scheduled",
     );
     expect(container.textContent).toContain(
-      "Couldn’t start. Fix the items on Checks.",
+      "It could not start. Fix the items on Checks.",
     );
     expect(container.textContent).toContain("goes back to draft");
     // The rule NAME is the gate's vocabulary, never the client's reading.
@@ -301,7 +301,7 @@ describe("a campaign waiting for its start", () => {
       },
       "Scheduled",
     );
-    expect(container.textContent).toContain("Couldn’t get ready to call.");
+    expect(container.textContent).toContain("Could not get ready to call.");
     expect(container.textContent).toContain("We’re trying again every few minutes.");
     expect(container.textContent).toContain("goes back to draft");
     expect(container.textContent).not.toContain("Fix the items on Checks");
@@ -556,7 +556,7 @@ describe("cancelling a schedule that has since acquired a blocker", () => {
     expect((cancel as HTMLButtonElement).disabled).toBe(false);
     // …and the reason it is not going to start is still on the screen beside it.
     expect(container.textContent).toContain(
-      "Couldn’t start. Fix the items on Checks.",
+      "It could not start. Fix the items on Checks.",
     );
     await screen.findByText("We handle this", {}, { timeout: 5000 });
     expect(container.textContent).toMatch(/national do-not-disturb check/);
@@ -638,7 +638,7 @@ describe("an armed schedule the gate would refuse today", () => {
     // Not the server's record — nothing has been attempted yet, and claiming otherwise
     // would be inventing an event.
     expect(container.textContent).not.toContain(
-      "Couldn’t start. Fix the items on Checks.",
+      "It could not start. Fix the items on Checks.",
     );
     // The start itself, and the way out of it, are both still there.
     expect(container.textContent).toContain("10:00");
@@ -666,7 +666,7 @@ describe("an armed schedule the gate would refuse today", () => {
     );
 
     expect(container.textContent).toContain(
-      "Couldn’t start. Fix the items on Checks.",
+      "It could not start. Fix the items on Checks.",
     );
     expect(container.textContent).not.toContain(
       "items on Checks are fixed.",

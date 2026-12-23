@@ -95,7 +95,7 @@ export function WithdrawControl({
         Stop sending me WhatsApp alerts
       </ActionButton>
       <p className="text-meta text-ink-muted">
-        Email alerts continue. Turn back on any time.
+        Email alerts continue. Switch back on any time.
       </p>
     </div>
   );

@@ -24,7 +24,7 @@ export const STATUS_WORDS: Record<FollowUpStatus, string> = {
 export const STATUS_TONES: Record<FollowUpStatus, NoticeTone> = {
   draft: "neutral",
   live: "ok",
-  paused: "neutral",
+  paused: "warn",
   off: "neutral",
 };
 
@@ -91,7 +91,7 @@ const RESULT_WORDS: Record<string, string> = {
   waiting: "Waiting",
   waited: "Waited",
   started: "Started",
-  assigned: "Given to a teammate",
+  assigned: "Given to a colleague",
   unchanged: "No change needed",
   end: "Finished",
   "blocked:dnc": "On do-not-call",
@@ -106,7 +106,7 @@ const RESULT_WORDS: Record<string, string> = {
   lead_lost: "Lead marked lost",
   max_days: "Ran out of days",
   stopped_by_client: "Stopped by you",
-  follow_up_off: "Follow-up turned off",
+  follow_up_off: "Follow-up switched off",
   lead_erased: "Lead erased",
   step_failed: "A step kept failing",
   // What started a run (the start event's result: the trigger, without its id).
@@ -131,7 +131,7 @@ const RESULT_WORDS: Record<string, string> = {
   already_told: "Team already told",
   date_passed: "That date has passed",
   no_date: "No date on file",
-  "failed:action_off": "The action is turned off",
+  "failed:action_off": "The action is switched off",
   // An outside action that may have run before a restart is never repeated.
   "failed:unconfirmed": "Not repeated: it may already be done",
 };

@@ -75,6 +75,7 @@ import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVer
 import { useClientRealm } from "@/lib/api/session";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
+import { clockRange } from "@/lib/clock";
 import { callResult } from "@/lib/resultTone";
 
 import { RecordLoading } from "../ClientPageTop";
@@ -143,7 +144,7 @@ export const VOICE_INFO = "The agent gives the line its voice. Changing it updat
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
 export const SOURCES_INFO = "Pick from What your agents know. Pip reads them when it writes the script.";
 export const SCRIPT_INFO = "Pip writes it from what this line is for and its files and notes. Saving puts it live on this line.";
-const SCRIPT_LOCKED = "You can't change this line's script.";
+const SCRIPT_LOCKED = "You cannot change this line's script.";
 export const NUMBERS_INFO = "A number answers with one line. Adding it here moves it from its old line.";
 export const ARCHIVE_INFO = "A line that still answers a number cannot be archived. Move its numbers first.";
 const ARCHIVE_BLOCKED = "Move its numbers to another line first.";
@@ -154,7 +155,7 @@ type Props = { line: InboundLine; canWrite: boolean; refusal?: string };
 export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: string }) {
   const { session, href } = useClientRealm();
   const line = useInboundLine(session, lineId);
-  const write = useWriteAccess(session, "org:manage", "change inbound lines");
+  const write = useWriteAccess(session, "org:manage", "change Inbound lines");
   // A test call rings a phone, the campaign test call's permission.
   const canTest = useWriteAccess(session, "leads:dispatch", "place test calls");
   const refusal = write.allowed ? undefined : (write.reason ?? undefined);
@@ -165,7 +166,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
   const refusedHere = useLineAwaitsPutLive(session, lineId);
   const awaitsPutLive = refusedHere || line.data?.awaits_put_live === true;
   const from = useSearchParams().get("from");
-  const list = { href: href(`/c/${slug}/inbound`), label: "All inbound lines" };
+  const list = { href: href(`/c/${slug}/inbound`), label: "All Inbound lines" };
   const back = jobBack({
     from,
     agentId: line.data?.agent_id,
@@ -225,7 +226,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             wrap
             disabled={!write.allowed}
             status={renameFeedback.status}
-            errorMessage={problemToast(rename.error, "That name did not save").description}
+            errorMessage={problemToast(rename.error, "Could not save that name").description}
             validate={(next) => (next.trim() ? null : "Give the line a name.")}
             onSave={(name) => renameFeedback.run({ name })}
           />
@@ -785,7 +786,7 @@ function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string })
             <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
               {DAYS.filter((day) => byDay.has(day)).map((day) => {
                 const entry = byDay.get(day);
-                const text = entry?.closed ? "Closed" : `${entry?.opens ?? "?"} to ${entry?.closes ?? "?"}`;
+                const text = entry?.closed ? "Closed" : clockRange(entry?.opens ?? "?", entry?.closes ?? "?");
                 return (
                   <div key={day} className="contents">
                     <dt className="text-ink-muted">{DAY_LABELS[day]}</dt>
@@ -1090,7 +1091,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
                 >
                   {call.started_at ? formatIST(call.started_at) : "Not started"}
                 </Link>
-                <span className="text-meta tabular-nums text-ink-muted sm:order-last">{formatDuration(call.duration_s)}</span>
+                <span className="text-meta tabular-nums text-ink-muted sm:order-last">{formatDuration(call.duration_s || null)}</span>
                 {/* Coloured by what the server sends here: the tag and the status, not the business's
                   own outcome, which this list does not carry. */}
                 <span className="flex items-center justify-self-start max-sm:col-span-2">

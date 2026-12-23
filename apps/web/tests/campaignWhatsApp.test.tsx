@@ -161,10 +161,10 @@ describe("the campaign's WhatsApp follow-up card", () => {
     await act(async () => {
       fireEvent.click(toggle);
     });
-    const dialog = await screen.findByRole("dialog", { name: "Turn off the WhatsApp follow-up?" });
+    const dialog = await screen.findByRole("dialog", { name: "Switch off the WhatsApp follow-up?" });
     expect(calls.filter((c) => c.path === `${PATH}/switch`)).toHaveLength(0);
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Turn it off" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Switch it off" }));
     });
     const sent = calls.filter((c) => c.path === `${PATH}/switch`);
     expect(sent).toHaveLength(1);

@@ -299,7 +299,7 @@ describe("the column chooser reaches the table AND the file", () => {
       name: /Columns/,
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.title).toContain("Couldn't load columns");
+    expect(button.title).toContain("The columns did not load");
   });
 });
 

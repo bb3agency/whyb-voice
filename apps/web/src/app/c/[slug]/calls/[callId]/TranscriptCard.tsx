@@ -347,7 +347,7 @@ function EnglishUnavailable({
     <div className="space-y-3 rounded-md border border-line px-4 py-4">
       <p className="text-body text-ink">
         {state === "failed"
-          ? "Couldn't prepare the English."
+          ? "Could not prepare the English."
           : "English is not available for older calls."}
       </p>
       <p className="text-meta text-ink-muted">

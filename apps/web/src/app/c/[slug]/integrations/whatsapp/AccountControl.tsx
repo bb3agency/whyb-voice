@@ -112,7 +112,7 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
     return {
       pill: "Not known now",
       tone: "neutral",
-      line: "We can't see this until you reconnect.",
+      line: "We cannot see this until you reconnect.",
       button: "Open payment in Meta",
     };
   }

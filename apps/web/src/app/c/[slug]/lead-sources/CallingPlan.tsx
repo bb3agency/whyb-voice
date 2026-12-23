@@ -264,7 +264,7 @@ export function CallingPlan({
             title={`${newLeads.name} is ${newLeads.status === "paused" ? "paused" : "off"}`}
             action={
               <Link href={href(`/c/${session.orgSlug}/follow-ups/${newLeads.id}`)} className={SECONDARY_BUTTON_SM}>
-                Turn it back on
+                Switch it back on
               </Link>
             }
           >
@@ -432,7 +432,7 @@ export function CallingPlan({
             <span className={FIELD_HINT}>At the hour they answered, inside your hours.</span>
           </label>
           <label className="block">
-            <span className={FIELD_LABEL}>If a call-back can&rsquo;t go out on time, keep trying for</span>
+            <span className={FIELD_LABEL}>If a call-back cannot go out on time, keep trying for</span>
             <select
               className={`${FIELD_INLINE} mt-1 block`}
               value={draft.callback_grace_minutes ?? 120}
@@ -464,7 +464,7 @@ export function CallingPlan({
           headingLevel={3}
           title="Always applied"
           // Beside the title: the state goes under it on a phone, and a lock alone there says nothing.
-          subtitle={<Lock role="img" aria-label="Can't be changed" className="inline h-3.5 w-3.5 align-[-0.125em]" />}
+          subtitle={<Lock role="img" aria-label="Cannot be changed" className="inline h-3.5 w-3.5 align-[-0.125em]" />}
         >
           <ul className="list-disc space-y-0.5 pl-5 text-meta text-ink-muted">
             {plan.data.always_applied.map((rule) => (
@@ -487,7 +487,7 @@ export function CallingPlan({
           </ActionButton>
           {dirty && saveStatus !== "pending" ? (
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setDraft(toInput(plan.data!))}>
-              Undo changes
+              Discard changes
             </button>
           ) : null}
           {problem ? (

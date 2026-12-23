@@ -146,7 +146,7 @@ export function ContactResults({
         aria-label={`Open the call with ${who}`}
       >
         <PhoneCall aria-hidden className="h-3.5 w-3.5" />
-        <span className="max-sm:sr-only">Open call</span>
+        <span className="max-sm:sr-only">Open the call</span>
       </Link>
     ) : null;
 

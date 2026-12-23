@@ -95,7 +95,7 @@ export function JobSheetDrawer({
         }
       >
         <p className="text-body font-semibold text-ink">Google Sheets is not available on your account yet.</p>
-        <p className="mt-1 text-body text-ink-muted">Ask your WHYB Voice team to switch it on.</p>
+        <p className="mt-1 text-body text-ink-muted">Ask us to switch it on.</p>
       </Drawer>
     );
   }

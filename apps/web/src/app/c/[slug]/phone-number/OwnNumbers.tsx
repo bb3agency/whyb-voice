@@ -192,7 +192,7 @@ const KYC_COPY: Record<string, string> = {
 const DETAILS_COPY: Record<string, string> = {
   none: "We send them for approval. Nothing for you to do.",
   submitted: "Being checked.",
-  needs_gst: "Needs your GST registration. Please contact us.",
+  needs_gst: "Needs your GST registration. Contact us.",
   unknown: "Status unclear. We keep checking.",
 };
 
@@ -223,7 +223,7 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
   const kycInReview = status.kyc_status === "submitted" || status.kyc_status === "in_review";
   const lead =
     stage === "trial"
-      ? "Trial calls use a shared number. Add credit for yours."
+      ? "Test calls use a shared number. Add credit for yours."
       : status.trial === "ended"
         ? "Your trial has ended."
         : null;
@@ -687,7 +687,7 @@ function BuyOwnNumber({
           <OwnNumberProblem error={purchase.error} />
           {codeOf(purchase.error) === "number_insufficient_credit" && (
             <Link href={creditsHref} className={SECONDARY_BUTTON_SM}>
-              Top up credit
+              Add credit
             </Link>
           )}
           {/* A changed price is refused on the price this dialog sent, so pressing Buy
@@ -743,9 +743,9 @@ function BoughtNumberLine({ lineId }: { lineId: string | null }) {
   if (lineId === null) {
     return (
       <div className="mt-2 space-y-2">
-        <p>No inbound line answers it yet, so callers hear nothing.</p>
+        <p>No Inbound line answers it yet, so callers hear nothing.</p>
         <Link href={href(`/c/${session.orgSlug}/inbound`)} className={SECONDARY_BUTTON_SM}>
-          Make a line
+          New line
         </Link>
       </div>
     );

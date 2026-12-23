@@ -62,7 +62,7 @@ type Trouble = { tone: NoticeTone; words: string; action: "connect" | "reconnect
 const ACCOUNT_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
   not_connected: { tone: "neutral", words: "Connect your WhatsApp to switch these on.", action: "connect", button: "Connect WhatsApp" },
   reconnect: { tone: "stop", words: "Your WhatsApp has to be connected again.", action: "reconnect", button: "Reconnect WhatsApp" },
-  account_problem: { tone: "warn", words: "Your WhatsApp number can't send yet.", action: "section", button: "See what's wrong" },
+  account_problem: { tone: "warn", words: "Your WhatsApp number cannot send yet.", action: "section", button: "See what's wrong" },
   payment: { tone: "stop", words: "Meta could not take payment.", action: "meta", button: "Fix payment in Meta" },
 };
 
@@ -102,7 +102,7 @@ function useWords(session: Session): Record<CallerMessageName, { title: string; 
     missed_call: { title: "Missed your call", hint: "After a campaign's last try, if nobody answered." },
     save_number: {
       title: "Save our number",
-      hint: offer ? `Once to each caller, after ${offer} or a call back.` : "Once to each caller, after a call back.",
+      hint: offer ? `Once to each caller, after ${offer} or a call-back.` : "Once to each caller, after a call-back.",
     },
   };
 }

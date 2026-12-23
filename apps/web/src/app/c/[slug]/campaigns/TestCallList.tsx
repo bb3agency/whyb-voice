@@ -229,7 +229,7 @@ function RemoveTestCall({
   // Every row watches the one shared mutation, so only the row whose call was removed says so.
   const removeFeedback = useActionFeedback(remove, {
     errorDisplay: "inline",
-    successToast: (_data, id) => (id === call.call_id ? "Test call removed" : null),
+    successToast: (_data, id) => (id === call.call_id ? "Test call deleted" : null),
   });
   const [confirming, setConfirming] = useState(false);
   return (

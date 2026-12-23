@@ -113,9 +113,9 @@ describe("a test call waits for the one still ringing", () => {
 
   it("is greyed while the last test call is ringing, and places nothing on a press", async () => {
     const page = await renderWith(call({ status: "ringing" }));
-    await waitFor(() => expect(waitingReason(button("Make a test call"))).toBe("Wait for this call to end"));
+    await waitFor(() => expect(waitingReason(button("Call me"))).toBe("Wait for this call to end"));
     await act(async () => {
-      fireEvent.click(button("Make a test call"));
+      fireEvent.click(button("Call me"));
     });
     expect(page.calls.some((c) => c.method === "POST" && c.path === "/v1/trial/calls")).toBe(false);
   });
@@ -123,13 +123,13 @@ describe("a test call waits for the one still ringing", () => {
   it("is ready once that call has ended", async () => {
     await renderWith(call({ status: "completed", duration_s: 40 }));
     await screen.findByText("Ended");
-    expect(waitingReason(button("Make a test call"))).toBeNull();
+    expect(waitingReason(button("Call me"))).toBeNull();
   });
 
   it("never stays grey for a call the engine left open past the follow window", async () => {
     await renderWith(call({ status: "ringing", placed_at: new Date(Date.now() - 3 * 3_600_000).toISOString() }));
     await screen.findByText("Ringing");
-    expect(waitingReason(button("Make a test call"))).toBeNull();
+    expect(waitingReason(button("Call me"))).toBeNull();
   });
 
   it("says what is missing before a number is typed", () => {

@@ -47,7 +47,7 @@ export function InboundListScreen({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const lines = useInboundLines(session);
   const today = useInboundToday(session, Boolean(lines.data?.length));
-  const write = useWriteAccess(session, "org:manage", "set up inbound lines");
+  const write = useWriteAccess(session, "org:manage", "set up Inbound lines");
   const refusal = write.allowed ? undefined : (write.reason ?? undefined);
   const [adding, setAdding] = useState(false);
 
@@ -87,23 +87,23 @@ export function InboundListScreen({ slug }: { slug: string }) {
 
       {lines.isLoading ? (
         <Panel>
-          <Skeleton rows={3} label="Loading your inbound lines" />
+          <Skeleton rows={3} label="Loading your Inbound lines" />
         </Panel>
       ) : !lines.data ? (
         <Panel>
           <ProblemNotice
-            what="Your inbound lines did not load."
-            error={lines.error ?? new Error("Your inbound lines did not load.")}
+            what="Your Inbound lines did not load."
+            error={lines.error ?? new Error("Your Inbound lines did not load.")}
             onRetry={() => void lines.refetch()}
           />
         </Panel>
       ) : empty ? (
         adding ? null : (
-          <EmptyState message="No inbound lines yet." action={write.allowed ? newButton : undefined} />
+          <EmptyState message="No Inbound lines yet." action={write.allowed ? newButton : undefined} />
         )
       ) : (
         <Panel>
-          <ul aria-label="Your inbound lines" className="divide-y divide-line">
+          <ul aria-label="Your Inbound lines" className="divide-y divide-line">
             {lines.data.map((line) => (
               <LineRow
                 key={line.id}
@@ -132,7 +132,7 @@ function DaySentence({ today }: { today: InboundToday }) {
     <>
       {" "}
       Today: <b>{formatCountOf(answered, "call")}</b> answered
-      {asked > 0 ? <>, {formatCount(asked)} {asked === 1 ? "wants" : "want"} a call back</> : null}
+      {asked > 0 ? <>, {formatCount(asked)} {asked === 1 ? "wants" : "want"} a call-back</> : null}
       {missed > 0 ? <>, {formatCount(missed)} missed</> : null}.
     </>
   );
@@ -220,7 +220,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
   const chosen = agentId || offered[0].id;
   return (
     <form
-      aria-label="New inbound line"
+      aria-label="New Inbound line"
       noValidate
       className="space-y-3"
       onSubmit={(event) => {

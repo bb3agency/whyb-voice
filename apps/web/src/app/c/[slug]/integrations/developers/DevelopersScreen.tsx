@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { Fragment, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -119,6 +120,7 @@ export function DevelopersScreen() {
       actions={
         write.allowed ? (
           <button type="button" onClick={() => setMaking(true)} className={PRIMARY_BUTTON}>
+            <Plus aria-hidden className="h-4 w-4" />
             Make a key
           </button>
         ) : undefined
@@ -196,7 +198,7 @@ export function DevelopersScreen() {
           ) : keys.error || !list ? (
             <ProblemNotice
               what="Your API keys did not load."
-              error={keys.error ?? new Error("Your API keys could not be loaded.")}
+              error={keys.error ?? new Error("Your API keys did not load.")}
               onRetry={() => void keys.refetch()}
             />
           ) : list.length === 0 ? (
@@ -290,7 +292,7 @@ export function DevelopersScreen() {
           ) : activity.error || !activity.data ? (
             <ProblemNotice
               what="Recent requests did not load."
-              error={activity.error ?? new Error("Recent requests could not be loaded.")}
+              error={activity.error ?? new Error("Recent requests did not load.")}
               onRetry={() => void activity.refetch()}
             />
           ) : activity.data.requests.length === 0 ? (
@@ -475,7 +477,7 @@ function MakeKeyDrawer({
         ) : agents.error || !agents.data ? (
           <ProblemNotice
             what="Your agents did not load."
-            error={agents.error ?? new Error("Your agents could not be loaded.")}
+            error={agents.error ?? new Error("Your agents did not load.")}
             onRetry={() => void agents.refetch()}
           />
         ) : agents.data.length > 1 && (

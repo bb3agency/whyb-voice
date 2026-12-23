@@ -94,7 +94,7 @@ export function OpeningTestCard({
               Undo
             </ActionButton>
           )}
-          <MoveError error={undo.error} fallback="The old opening was not put back" />
+          <MoveError error={undo.error} fallback="Could not put back the old opening" />
         </div>
       )}
       <label className="block text-meta font-emphasis text-ink" htmlFor={`${campaignId}-opening-b`}>
@@ -149,8 +149,8 @@ export function OpeningTestCard({
           </ActionButton>
         )}
       </div>
-      <MoveError error={save.error} fallback="That did not save" />
-      <MoveError error={practice.error} fallback="The comparison did not run" />
+      <MoveError error={save.error} fallback="Could not save that" />
+      <MoveError error={practice.error} fallback="Could not run the comparison" />
       {practice.data && !running && <PracticeResult result={practice.data} />}
       {running && <Measuring data={data} />}
     </ImproveCard>

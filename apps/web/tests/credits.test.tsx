@@ -554,11 +554,11 @@ describe("the credit itself: what is left, and at which rates", () => {
     // carries the marker.
     expect(within(rows[1]).getByText("₹3,200")).toBeTruthy();
     expect(within(rows[1]).getByText("Spent first")).toBeTruthy();
-    expect(within(rows[1]).getByText("₹4.70/min")).toBeTruthy();
-    expect(within(rows[1]).getByText("₹6.50/min")).toBeTruthy();
+    expect(within(rows[1]).getByText("₹4.70 a minute")).toBeTruthy();
+    expect(within(rows[1]).getByText("₹6.50 a minute")).toBeTruthy();
     expect(within(rows[2]).getByText("₹2,000")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹5.00/min")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹8.00/min")).toBeTruthy();
+    expect(within(rows[2]).getByText("₹5.00 a minute")).toBeTruthy();
+    expect(within(rows[2]).getByText("₹8.00 a minute")).toBeTruthy();
     expect(within(rows[2]).queryByText("Spent first")).toBeNull();
     // The columns are named by the SERVER's words for the two qualities, never the
     // vendors' — which company synthesises a voice is not a product tier a client reads.
@@ -692,7 +692,7 @@ describe("the credit itself: what is left, and at which rates", () => {
     expect(
       screen.queryByRole("table", { name: /in the order it will be spent/i }),
     ).toBeNull();
-    expect(container.textContent).not.toContain("/min");
+    expect(container.textContent).not.toContain("a minute");
   });
 
   it("takes the RATE COLUMNS from the server's own tier order, not from a constant here", async () => {
@@ -728,8 +728,8 @@ describe("the credit itself: what is left, and at which rates", () => {
     const cells = within(within(table).getAllByRole("row")[1] as HTMLElement)
       .getAllByRole("cell")
       .map((td) => td.textContent);
-    expect(cells[0]).toBe("₹6.50/min");
-    expect(cells[1]).toBe("₹4.70/min");
+    expect(cells[0]).toBe("₹6.50 a minute");
+    expect(cells[1]).toBe("₹4.70 a minute");
   });
 
   it("prints no rate at all in a column for a quality it cannot price", async () => {
@@ -758,7 +758,7 @@ describe("the credit itself: what is left, and at which rates", () => {
     const cells = within(within(table).getAllByRole("row")[1] as HTMLElement)
       .getAllByRole("cell")
       .map((td) => td.textContent);
-    expect(cells[0]).toBe("₹4.70/min");
+    expect(cells[0]).toBe("₹4.70 a minute");
     expect(cells[1]).toBe("");
   });
 
@@ -940,7 +940,7 @@ describe("where the money went", () => {
     await within(await card()).findByText(/Nothing has moved on your credit this month/);
     fireEvent.click(await screen.findByRole("radio", { name: "Transactions" }));
     await screen.findByText("Payments and calls will show here.");
-    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
   });
 
   it("is the owner's: a session without billing access is not sent the read", async () => {
@@ -1081,14 +1081,14 @@ describe("the ledger and its receipts", () => {
     );
     expect(detail?.textContent).toContain("₹47");
     expect(detail?.textContent).toContain(
-      "10 min at ₹4.70/min on Clear",
+      "10 min at ₹4.70 a minute on Clear",
     );
-    expect(detail?.textContent).toContain("2.6 min at ₹5.00/min on Clear");
+    expect(detail?.textContent).toContain("2.6 min at ₹5.00 a minute on Clear");
     const ranOut = within(table).getByRole("button", {
       name: /Calls \(1 purchase, then no credit left\)/,
     });
     expect(document.getElementById(ranOut.getAttribute("aria-controls") ?? "")?.textContent).toContain(
-      "owed until the next top-up",
+      "owed until you add credit",
     );
     // NOTHING IS SUMMED HERE: the row's own -₹60 is the server's, and the splits are
     // shown beside it rather than added up to check it.
@@ -1108,7 +1108,7 @@ describe("the ledger and its receipts", () => {
     await waitFor(() =>
       expect(assistDetail?.textContent).toContain("₹12 of extra AI help"),
     );
-    expect(assistDetail?.textContent).not.toContain("/min");
+    expect(assistDetail?.textContent).not.toContain("a minute");
   });
 
   it("names a rental debit by the server's label, never as calls or AI help (D-665)", async () => {
@@ -1283,7 +1283,7 @@ describe("payments that did not finish", () => {
     );
 
     await screen.findByText("Never finished");
-    await screen.findByText("We couldn't confirm this payment.");
+    await screen.findByText("We could not confirm this payment.");
     expect(screen.queryByText("Nothing was charged.")).toBeNull();
   });
 

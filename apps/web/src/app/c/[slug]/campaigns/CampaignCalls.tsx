@@ -79,7 +79,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta tabular-nums text-ink-muted page-lg:flex-none page-lg:flex-nowrap">
                 <span className="[overflow-wrap:anywhere] page-lg:w-32">{ending(call)}</span>
-                <span className="page-lg:w-12 page-lg:text-right">{formatDuration(call.duration_s)}</span>
+                <span className="page-lg:w-12 page-lg:text-right">{formatDuration(call.duration_s || null)}</span>
                 <span className="whitespace-nowrap text-ink-faint page-lg:w-30">{formatIST(call.started_at ?? call.created_at)}</span>
               </div>
               <button

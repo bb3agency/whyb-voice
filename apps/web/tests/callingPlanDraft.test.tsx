@@ -47,6 +47,6 @@ describe("the calling plan being changed", () => {
     await act(async () => void client.invalidateQueries());
     expect(await screen.findByText("Call new leads is paused")).toBeTruthy();
     expect(start.value).toBe("10:00");
-    expect(screen.getByRole("button", { name: "Undo changes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Discard changes" })).toBeTruthy();
   });
 });

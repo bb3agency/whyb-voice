@@ -437,7 +437,7 @@ function FirstRun({ canWrite, newHref }: { canWrite: boolean; newHref: string })
         {canWrite && (
           <Link href={newHref} className={`${PRIMARY_BUTTON_LG} mt-6 justify-center max-sm:w-full`}>
             <Plus aria-hidden className="h-4 w-4" />
-            Start a campaign
+            New campaign
           </Link>
         )}
         <HowItWorks

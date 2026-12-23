@@ -30,7 +30,7 @@ export function AssistCard({ session }: { session: Session }) {
     <Disclosure variant="inline" title="A second reading of this call" className={look ? "-my-2" : "border-t border-line"}>
       <div className={look ? "space-y-3" : "space-y-3 pb-3"}>
         <p className="text-meta text-ink-muted">
-          A fresh summary, numbers hidden. Uses AI allowance.
+          A fresh summary, numbers hidden. Uses a little AI help.
         </p>
         <RestrictionNote reason={write.reason} />
         <AskAssistant

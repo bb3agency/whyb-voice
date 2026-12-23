@@ -34,7 +34,7 @@ export function DestinationAdded({
       <NoticeBox tone="ok" title={added.title} role="status">
         {added.now}
       </NoticeBox>
-      {test.error ? <ProblemNotice error={test.error} what="The test was not sent." /> : null}
+      {test.error ? <ProblemNotice error={test.error} what="Could not send the test." /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={PRIMARY_BUTTON} onClick={onDone}>
           Done

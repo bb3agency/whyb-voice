@@ -116,7 +116,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
     noDialerReason:
       agents.error != null
-        ? "Couldn't load your agents. Reload to call."
+        ? "Your agents did not load. Reload to call."
         : !agents.data
           ? "Checking your agents…"
           : undefined,
@@ -287,7 +287,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               wrap
               disabled={!mayAssign.allowed}
               status={renaming.status}
-              errorMessage={problemToast(rename.error, "That name did not save").description}
+              errorMessage={problemToast(rename.error, "Could not save that name").description}
               onSave={(name) => renaming.run({ leadId, edit: { name } })}
             />
           ) : undefined
@@ -406,7 +406,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           // having none.
           <NoticeBox
             tone="neutral"
-            title="Couldn't load this lead"
+            title="This lead did not load"
             action={
               <span className="flex flex-wrap gap-2">
                 <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void lead.refetch()}>
@@ -452,7 +452,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                         members={members.data}
                         unavailableReason={
                           members.error
-                            ? "Couldn't load your team. Reload to change owner."
+                            ? "Your team did not load. Reload to change owner."
                             : mayAssign.reason
                         }
                         disabled={!mayAssign.allowed || editLead.isPending}

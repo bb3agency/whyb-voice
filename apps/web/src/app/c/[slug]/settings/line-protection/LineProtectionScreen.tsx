@@ -302,7 +302,7 @@ function Problems({
           disabled={!allowed || restore.isPending}
           onClick={() => setConfirming(item)}
         >
-          Turn line back on
+          Switch line back on
         </ActionButton>
       )}
     </li>
@@ -335,10 +335,10 @@ function Problems({
       )}
       {asking && (
         <ConfirmDialog
-          title="Turn the line back on?"
-          confirmLabel="Turn it back on"
+          title="Switch the line back on?"
+          confirmLabel="Switch it back on"
           tone="primary"
-          pendingLabel="Turning it on…"
+          pendingLabel="Switching it on…"
           status={restoreFeedback.status}
           error={restore.error}
           onCancel={() => {

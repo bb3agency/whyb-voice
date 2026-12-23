@@ -160,7 +160,7 @@ export function CallHandlingSection({
             ) : !pending.data ? (
               <ProblemNotice
                 what="The longest call and its cost did not load."
-                error={pending.error ?? new Error("Couldn't load its call limit.")}
+                error={pending.error ?? new Error("Its longest call did not load.")}
                 onRetry={() => void pending.refetch()}
               />
             ) : (

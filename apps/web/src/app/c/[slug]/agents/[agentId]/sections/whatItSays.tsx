@@ -183,7 +183,7 @@ function unknown(id: string, label: string, read: Pick<Read<unknown>, "refetch">
     id,
     label,
     state: "waiting",
-    detail: "Couldn't check this.",
+    detail: "Could not check this.",
     action: (
       <button type="button" className={TEXT_ACTION} onClick={() => void read.refetch()}>
         <RotateCw aria-hidden className="h-4 w-4" />
@@ -311,7 +311,7 @@ function SetupChecklist({
           : trial !== null
             ? `Free until ${trialEndsAt(trial)}`
             : `${formatINR(wallet.data.balance_inr)} left`,
-        link: stopped ? { href: href(`/c/${slug}/billing`), label: "Top up" } : undefined,
+        link: stopped ? { href: href(`/c/${slug}/billing`), label: "Add credit" } : undefined,
       });
     }
   } else {

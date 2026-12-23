@@ -270,7 +270,7 @@ const PAGES: Page[] = [
     id: "details",
     title: "Check your details",
     todo: ["Check your name and email.", "Choose a category. Scroll down and choose India.", "Press Next."],
-    note: "Currency: choose Indian rupee. It can't be changed later.",
+    note: "Currency: choose Indian rupee. It cannot be changed later.",
     draw: ({ name, email, website }) => (
       <Screen title="Enter business information for new assets" at={2} press="Next" mark={3} scrolls>
         <div className="space-y-2">

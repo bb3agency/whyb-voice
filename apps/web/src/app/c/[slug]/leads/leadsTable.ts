@@ -101,7 +101,7 @@ export function exportRefusal(
 ): string | null {
   if (askTerm) {
     // A question ranks the best matches rather than selecting a complete set.
-    return "A question can't be exported. Clear it first.";
+    return "A question cannot be exported. Clear it first.";
   }
   if (!mayExport) return exportReason;
   return null;

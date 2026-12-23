@@ -168,7 +168,7 @@ export function FieldEditorRow({
               value={row.label}
               disabled={disabled}
               onChange={(event) => onChange({ label: event.target.value })}
-              placeholder={`e.g. ${eg.extractionLabel}`}
+              placeholder={eg.extractionLabel}
               className={FIELD}
             />
           </label>
@@ -202,7 +202,7 @@ export function FieldEditorRow({
             value={row.enumText}
             disabled={disabled}
             onChange={(event) => onChange({ enumText: event.target.value })}
-            placeholder={`One per line, or separated by commas\ne.g. ${eg.extractionOptions}`}
+            placeholder={`One per line, or separated by commas\nFor example: ${eg.extractionOptions}`}
             className={`${FIELD} py-2`}
           />
           <span className={FIELD_HINT}>The agent must pick one of these for the column.</span>
@@ -216,7 +216,7 @@ export function FieldEditorRow({
           value={row.reason}
           disabled={disabled}
           onChange={(event) => onChange({ reason: event.target.value })}
-          placeholder={`e.g. ${eg.extractionReason}`}
+          placeholder={eg.extractionReason}
           className={FIELD}
         />
       </label>

@@ -16,7 +16,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { ProblemNotice, QUIET_ICON_BUTTON, formatISTStamp } from "@/components/ui";
+import { ProblemNotice, QUIET_ICON_BUTTON, formatIST } from "@/components/ui";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { useLook } from "@/lib/look";
 import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
@@ -24,7 +24,7 @@ import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestio
 const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
   purpose: "What it's for",
   script: "Script",
-  business: "Business details",
+  business: "Business profile",
   facts: "Quick facts",
   calls: "Recent calls",
 };
@@ -86,7 +86,7 @@ export function LeadSuggestions({
   // look "Accept all" is bordered. Campaigns keep the old look, filled.
   const look = useLook();
   const { query, accept, acceptAll, undo, dismiss, check } = api;
-  useActionFeedback(undo, { errorTitle: "It was not put back", successToast: "Put back" });
+  useActionFeedback(undo, { errorTitle: "Could not put it back", successToast: "Put back" });
   const accepting = useActionFeedback(accept, {
     errorDisplay: "inline",
     successToast: (out) => accepted(out.answered),
@@ -314,7 +314,7 @@ function Status({
   if (state === "none") return <>Not checked yet.</>;
   if (state === "failed") return <>The last check could not finish.</>;
   if (state === "skipped") {
-    return <>Not checked: {audience === "client" ? "this month's" : "the client's"} AI allowance is used up.</>;
+    return <>Not checked: {audience === "client" ? "this month's" : "the client's"} AI help is used up.</>;
   }
-  return <>Nothing to change{checkedAt ? `, checked ${formatISTStamp(checkedAt)}` : ""}.</>;
+  return <>Nothing to change{checkedAt ? `, checked ${formatIST(checkedAt)}` : ""}.</>;
 }

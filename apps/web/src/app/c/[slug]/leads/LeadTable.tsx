@@ -90,7 +90,7 @@ export function LeadTable({
             label={lead.name ?? formatPhone(lead.phone_e164)}
             items={[
               ...followUp.menuItems(targetOf(lead)).filter((item) => !(canCall && item.id === "call")),
-              { id: "open", label: "Open lead", icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
+              { id: "open", label: "Open the lead", icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
               ...(lead.last_call_id
                 ? [
                     {
@@ -154,7 +154,7 @@ export function LeadTable({
           variant="filtered"
           message={askTerm ? "No answers match that question." : "No people match these filters."}
           onClear={filtered ? onClearFilters : undefined}
-          clearLabel="Clear the filters"
+          clearLabel="Clear filters"
         />
       ) : (
         <EmptyState

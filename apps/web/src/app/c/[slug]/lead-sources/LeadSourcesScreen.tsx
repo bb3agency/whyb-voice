@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -141,7 +142,7 @@ export function LeadSourcesScreen() {
     try {
       payload = JSON.parse(text);
     } catch {
-      setJsonError("This sample can’t be read. Check the quotes and commas.");
+      setJsonError("This sample cannot be read. Check the quotes and commas.");
       return;
     }
     if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
@@ -215,6 +216,7 @@ export function LeadSourcesScreen() {
               title={write.reason ?? undefined}
               className={PRIMARY_BUTTON}
             >
+              <Plus aria-hidden className="h-4 w-4" />
               Add source
             </button>
           </>

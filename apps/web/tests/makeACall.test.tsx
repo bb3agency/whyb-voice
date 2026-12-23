@@ -136,7 +136,7 @@ describe("making a call by number", () => {
     await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
     // The status line (the step track names "Ringing" too).
     await waitFor(() => expect(within(card).getAllByText("Ringing")).toHaveLength(2));
-    expect(within(card).getByRole("link", { name: "See the call" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
+    expect(within(card).getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
   });
 
   it("says how the call ended, links to it, and offers the next call", async () => {
@@ -257,7 +257,7 @@ describe("a refusal is the gate's answer", () => {
 
   it.each([
     ["kyc_not_verified", "Verify your business", "/c/acme/verify-business"],
-    ["platform_fee_overdue", "Pay in Billing", "/c/acme/billing"],
+    ["platform_fee_overdue", "Pay the fee", "/c/acme/billing"],
     ["truthful_answer_drift", "Open the agent", "/c/acme/agents/agent-out"],
   ])("gives a %s refusal the button that fixes it", async (rule, label, target) => {
     await renderClientPage(

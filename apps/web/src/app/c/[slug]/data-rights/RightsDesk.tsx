@@ -68,7 +68,7 @@ const OUTCOMES: Record<Outcome, string> = {
   corrected: "Corrected it",
   nominated: "Recorded who acts for them",
   explained: "Replied to them",
-  identity_not_confirmed: "Can't confirm who they are",
+  identity_not_confirmed: "Cannot confirm who they are",
   not_held: "We hold nothing for them",
 };
 

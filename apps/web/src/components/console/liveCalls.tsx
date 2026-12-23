@@ -54,15 +54,15 @@ export function LiveCallsPill({ slug, compact = false }: { slug: string; compact
     return (
       <Link
         href={href(`/c/${slug}/calls`)}
-        aria-label="Live calls: couldn't check. Open the call log to try again."
-        title="We couldn't check for calls in progress. Open the call log to try again."
+        aria-label="Live calls: could not check. Open Call logs to try again."
+        title="We could not check for calls in progress. Open Call logs to try again."
         className={`${BAR_STATUS} text-ink-muted`}
       >
         <span aria-hidden className="h-2 w-2 rounded-full bg-ink-faint" />
         {/* On a phone a grey dot and a dash stand where the count would be, as the live
             pill does: the sentence took the whole bar from the page title. */}
         <span className="max-sm:sr-only">
-          <span className="text-ink-muted">Live calls:</span> {"couldn't check"}
+          <span className="text-ink-muted">Live calls:</span> {"could not check"}
         </span>
         <span aria-hidden className="sm:hidden">
           —

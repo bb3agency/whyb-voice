@@ -38,7 +38,7 @@ export const OUTCOME_ORDER: readonly CallOutcome[] = [
 const OUTCOME_WORDS: Record<CallOutcome, { label: string; reason: string }> = {
   needs_you: {
     label: "Needs you",
-    reason: "The agent couldn't finish this. Someone should follow up.",
+    reason: "The agent could not finish this. Someone should follow up.",
   },
   call_back_booked: {
     label: "Call-back booked",
@@ -167,7 +167,7 @@ export function outcomeReason(
   },
 ): string {
   if (call.outcome_tag === "needs_you" && call.callback_requested && !call.callback) {
-    return "They asked for a call back. None is booked.";
+    return "They asked for a call-back. None is booked.";
   }
   // A next step is the reason the call needs a person whenever it is the business's to
   // take (D-887). One that waits on the caller is not why the call needs you, and pointing
@@ -178,15 +178,15 @@ export function outcomeReason(
   // "The agent booked it" is the in-call booking; one made after the call, or by a person,
   // was not the agent's, and saying so is what tells the owner the time may be ours.
   if (call.outcome_tag === "call_back_booked" && call.callback?.booked_by === "after_call") {
-    return "They asked to talk again later, so a call back is booked.";
+    return "They asked to talk again later, so a call-back is booked.";
   }
   if (call.outcome_tag === "call_back_booked" && call.callback?.booked_by === "person") {
-    return "Someone on your team booked a call back.";
+    return "Someone on your team booked a call-back.";
   }
   // Cancelled from its call or list: "nothing more was asked of you" would not be true.
   if (call.outcome_tag === "answered" && call.callback?.status === "cancelled") {
     return call.callback.booked_by === "person"
-      ? "Your team booked a call back. It was cancelled."
+      ? "Your team booked a call-back. It was cancelled."
       : "They asked to talk later. That call-back was cancelled.";
   }
   const words = lookup(OUTCOME_WORDS, call.outcome_tag);

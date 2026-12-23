@@ -36,7 +36,7 @@ type LedgerKind = "all" | "topups" | "calls" | "corrections";
 /** The chips above the ledger, each the server reasons it shows. */
 const LEDGER_KINDS: Record<LedgerKind, { label: string; reasons: readonly string[] }> = {
   all: { label: "All", reasons: [] },
-  topups: { label: "Top-ups", reasons: ["topup"] },
+  topups: { label: "Credit added", reasons: ["topup"] },
   calls: { label: "Calls and rentals", reasons: ["usage"] },
   corrections: { label: "Corrections and refunds", reasons: ["adjustment", "refund"] },
 };
@@ -105,7 +105,7 @@ export function WalletLedgerPanel({
              designed rather than defaulted: it says what will appear here and why the
              table is empty, instead of showing headers over nothing. */
           <EmptyState illustration={<EmptySketch kind="deliveries" />}
-            message="Nothing has moved on your credit yet"
+            message="Nothing has moved on your credit yet."
             hint="Payments and calls will show here."
           />
         ) : (
@@ -317,7 +317,7 @@ function splitSentence(
   // A phone number rental draws rupees the way an AI block does, so its splits are
   // `ai_assist` on the wire; the entry's own label is what tells the two apart (D-665).
   if (split.kind === "ai_assist" && split.lot_id === undefined) {
-    return `${formatINR(split.credits)} with no credit left, owed until the next top-up`;
+    return `${formatINR(split.credits)} with no credit left, owed until you add credit`;
   }
   if (split.kind === "ai_assist" && labelled) {
     return `${formatINR(split.credits)} from credit bought earlier`;
@@ -328,5 +328,5 @@ function splitSentence(
   const quality = labels ? ` on ${labels[split.voice_tier]}` : "";
   return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINRExact(
     split.inr_per_min,
-  )}/min${quality}${split.lot_id === undefined ? ", with no credit left, owed until the next top-up" : ""}`;
+  )} a minute${quality}${split.lot_id === undefined ? ", with no credit left, owed until you add credit" : ""}`;
 }

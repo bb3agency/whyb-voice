@@ -181,7 +181,7 @@ export function LeadsToolbar({
               onChange={onColumns}
               unavailableReason={
                 leads.error
-                  ? "Couldn't load columns. Reload to try again."
+                  ? "The columns did not load. Reload to try again."
                   : null
               }
             />

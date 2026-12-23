@@ -40,7 +40,7 @@ type Show = "missed" | "asked" | "message";
 
 const SHOW_CHIPS: { value: Show; label: string }[] = [
   { value: "missed", label: "Missed" },
-  { value: "asked", label: "Asked for a call back" },
+  { value: "asked", label: "Asked for a call-back" },
   { value: "message", label: "Left a message" },
 ];
 
@@ -132,7 +132,7 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
           />
         </Panel>
       ) : all.length === 0 ? (
-        <EmptyState message="Nobody is waiting for a call back." />
+        <EmptyState message="Nobody is waiting for a call-back." />
       ) : (
         <Panel className="space-y-4">
           <ChipGroup

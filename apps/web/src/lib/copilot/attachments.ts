@@ -178,7 +178,7 @@ export function refusalFor(file: File): string | null {
     return `${file.name} is an older Office file. Save it as .docx, .xlsx or .pptx and attach that.`;
   }
   if (lookup(SOURCES, ext) === undefined) {
-    return `${file.name} can't be attached. ${ASSISTANT_NAME} reads pictures, PDFs, text, Markdown and CSV files, and Word, Excel and PowerPoint files.`;
+    return `${file.name} cannot be attached. ${ASSISTANT_NAME} reads pictures, PDFs, text, Markdown and CSV files, and Word, Excel and PowerPoint files.`;
   }
   if (ext === "pdf" && file.size > MAX_PDF_BYTES) return `${file.name} is larger than 14 MB, the most a PDF can be.`;
   if (file.size > MAX_FILE_BYTES) return `${file.name} is larger than 20 MB.`;
@@ -210,8 +210,8 @@ async function decodeImage(file: File): Promise<ImageBitmap> {
     const ext = extensionOf(file.name);
     throw new AttachmentError(
       ext === "heic" || ext === "heif"
-        ? `This browser can't open HEIC photos. Take a screenshot of ${file.name}, or share it as JPEG, and attach that.`
-        : `${file.name} couldn't be opened as a picture.`,
+        ? `This browser cannot open HEIC photos. Take a screenshot of ${file.name}, or share it as JPEG, and attach that.`
+        : `${file.name} could not be opened as a picture.`,
     );
   }
 }
@@ -222,7 +222,7 @@ function draw(bitmap: ImageBitmap, edge: number): HTMLCanvasElement {
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext("2d");
-  if (context === null) throw new AttachmentError("This browser couldn't prepare the picture.");
+  if (context === null) throw new AttachmentError("This browser could not prepare the picture.");
   // White under transparency: a screenshot of a page with a clear background reads as one.
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -233,7 +233,7 @@ function draw(bitmap: ImageBitmap, edge: number): HTMLCanvasElement {
 function toJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new AttachmentError("The picture couldn't be prepared."))),
+      (blob) => (blob ? resolve(blob) : reject(new AttachmentError("The picture could not be prepared."))),
       "image/jpeg",
       quality,
     );
@@ -270,7 +270,7 @@ async function prepareDocument(file: File, source: Exclude<Source, "image" | "pd
       text = await officeText(bytes, source);
     } catch (error) {
       if (error instanceof OfficeTextError) throw new AttachmentError(`${file.name}: ${error.message}`);
-      throw new AttachmentError(`${file.name} couldn't be opened.`);
+      throw new AttachmentError(`${file.name} could not be opened.`);
     }
   }
   if (text.trim() === "") throw new AttachmentError(`${file.name} has no text in it.`);
@@ -285,7 +285,7 @@ export async function prepareFile(file: File): Promise<PreparedFile> {
   const refusal = refusalFor(file);
   if (refusal !== null) throw new AttachmentError(refusal);
   const source = lookup(SOURCES, extensionOf(file.name));
-  if (source === undefined) throw new AttachmentError(`${file.name} can't be attached.`);
+  if (source === undefined) throw new AttachmentError(`${file.name} cannot be attached.`);
   if (source === "image") return preparePicture(file);
   return source === "pdf" ? preparePdf(file) : prepareDocument(file, source);
 }

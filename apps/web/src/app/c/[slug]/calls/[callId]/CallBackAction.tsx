@@ -72,7 +72,7 @@ export function CallBackAction({
     return (
       <div className="space-y-3">
         <ProblemNotice
-          what="We can’t tell yet if they can be called back."
+          what="We cannot tell yet if they can be called back."
           error={eligibility.error}
           onRetry={() => void eligibility.refetch()}
         />

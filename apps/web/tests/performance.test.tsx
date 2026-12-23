@@ -256,7 +256,7 @@ describe("the performance report", () => {
         [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
       }),
     );
-    const toggle = await screen.findByRole("switch", { name: "Include my test calls" });
+    const toggle = await screen.findByRole("switch", { name: "Include test calls" });
     expect((toggle as HTMLInputElement).checked).toBe(false);
     await act(async () => fireEvent.click(toggle));
     await waitFor(() => expect(calls.some((call) => call.path === `/v1/analytics/stats?${including}`)).toBe(true));
@@ -287,7 +287,7 @@ describe("the performance report", () => {
       }),
     );
     expect((await screen.findByRole("table", { name: "How calls ended" })).textContent).toContain("Appointment booked");
-    await act(async () => fireEvent.click(screen.getByRole("switch", { name: "Include my test calls" })));
+    await act(async () => fireEvent.click(screen.getByRole("switch", { name: "Include test calls" })));
     await waitFor(() => expect(screen.queryByRole("table", { name: "How calls ended" })).toBeNull());
   });
 
@@ -301,7 +301,7 @@ describe("the performance report", () => {
       "/v1/campaigns": [],
       "/v1/inbound-lines": { lines: [] },
     });
-    await screen.findByText(/We could not list your agents/);
+    await screen.findByText(/Your agents, lines and campaigns did not load/);
     const shown = (name: string) => (screen.getByRole("combobox", { name }) as HTMLSelectElement).selectedOptions[0]?.textContent;
     expect(shown("Agent")).toBe("The agent you chose");
     expect(shown("Campaign or line")).toBe("The campaign or line you chose");
@@ -319,10 +319,10 @@ describe("the performance report", () => {
       [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
     });
     const left = await renderClientPage(page, answers);
-    fireEvent.click(await screen.findByRole("switch", { name: "Include my test calls" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Include test calls" }));
     left.unmount();
     await renderClientPage(page, answers);
-    const toggle = await screen.findByRole("switch", { name: "Include my test calls" });
+    const toggle = await screen.findByRole("switch", { name: "Include test calls" });
     expect((toggle as HTMLInputElement).checked).toBe(true);
   });
 

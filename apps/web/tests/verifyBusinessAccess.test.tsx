@@ -400,8 +400,7 @@ describe("DigiLocker asked for and unavailable", () => {
       }),
     );
     expect(await screen.findByText(/DigiLocker is down for now/)).toBeTruthy();
-    expect(screen.getByText(/Please contact us/)).toBeTruthy();
-    // ...with a button to do it (Y5-06).
+    // The button under it says what to do (Y5-06).
     expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
     expect(screen.queryByText(/Upload the PAN card instead/)).toBeNull();
   });
@@ -413,7 +412,7 @@ describe("the business certificate on file", () => {
     expect(await screen.findByText("gst.pdf")).toBeTruthy();
     expect(screen.getByText(/PDF · 1000 bytes/)).toBeTruthy();
     expect(screen.getByText("Not sent for review yet")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "View" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
     expect(screen.getByLabelText("Replace the certificate")).toBeTruthy();
   });
 
@@ -425,7 +424,7 @@ describe("the business certificate on file", () => {
     expect(await screen.findByText("gst.pdf")).toBeTruthy();
     // The certificate's own review state, beside the file it describes.
     expect(within(document.getElementById("step-certificate") as HTMLElement).getByText("Verified")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "View" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
     expect(
       screen.getByText("Verified. It can no longer be changed."),
     ).toBeTruthy();

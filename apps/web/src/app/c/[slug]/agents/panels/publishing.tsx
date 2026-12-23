@@ -138,7 +138,7 @@ export function VoiceNow({
           !engineVoice && !voice.live && !noneSet ? (
             <p>
               {published
-                ? "We can't tell which voice it uses. Pick one below."
+                ? "We cannot tell which voice it uses. Pick one below."
                 : "It is not on calls yet, so no caller hears a voice."}
             </p>
           ) : undefined

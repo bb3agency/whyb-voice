@@ -50,7 +50,7 @@ export function ApprovalsInbox({ session }: { session: Session }) {
       <EmptyState
         illustration={<EmptySketch kind="attention" />}
         message="Nothing is waiting for you."
-        hint="Calls, spending and changes that can't be undone wait here for you."
+        hint="Calls, spending and changes that cannot be undone wait here for you."
       />
     );
   }

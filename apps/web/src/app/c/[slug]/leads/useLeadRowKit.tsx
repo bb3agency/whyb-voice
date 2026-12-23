@@ -116,7 +116,7 @@ export function useLeadRowKit({
       // which is a statement about the business made from a request that never landed.
       unavailableReason={
         members.error
-          ? "Couldn't load your team. Reload to change owner."
+          ? "Your team did not load. Reload to change owner."
           : mayEditLead.reason
       }
       // Per-ROW pending, not the mutation's global flag: one saving row must not freeze

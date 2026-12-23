@@ -52,8 +52,8 @@ function shapeOf(words: readonly string[]): Shape {
 const RECORDS = {
   agents: { back: "All agents", opening: "Opening the agent…", shape: "columns" },
   calls: { back: "All calls", opening: "Opening the call…", shape: "columns" },
-  "follow-ups": { back: "All follow-ups", opening: "Opening the follow-up…", shape: "page" },
-  inbound: { back: "All inbound lines", opening: "Opening the line…", shape: "page" },
+  "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…", shape: "page" },
+  inbound: { back: "All Inbound lines", opening: "Opening the line…", shape: "page" },
 } as const;
 type RecordList = keyof typeof RECORDS | "leads";
 

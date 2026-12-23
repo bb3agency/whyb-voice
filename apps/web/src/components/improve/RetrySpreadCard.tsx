@@ -63,7 +63,7 @@ export function RetrySpreadCard({
         status={feedback.status}
         onChange={(on) => spread.mutate(on)}
       />
-      <MoveError error={spread.error} fallback="That did not save" />
+      <MoveError error={spread.error} fallback="Could not save that" />
     </ImproveCard>
   );
 }

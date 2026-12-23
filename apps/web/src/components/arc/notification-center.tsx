@@ -94,7 +94,7 @@ export function NotificationCenter({
   seeAll,
   emptyText = "Nothing needs you right now.",
   loadingText = "Checking…",
-  errorText = "We couldn't check for new items.",
+  errorText = "We could not check for new items.",
   onRetry,
   retryLabel = "Try again",
   onDismiss,

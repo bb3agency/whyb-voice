@@ -66,7 +66,7 @@ export function InlineEdit({
   wrap = false,
   placeholder,
   validate,
-  errorMessage = "That did not save. Your text is still here; try again.",
+  errorMessage = "Could not save that. Your text is still here; try again.",
   editLabel = (what) => `Edit ${what}`,
   saveLabel = "Save",
   cancelLabel = "Cancel",

@@ -324,9 +324,9 @@ export function CallbacksScreen() {
     ...(callable(row)
       ? [{ id: "call-now", label: "Call now", href: href(makeCallHref(session.orgSlug, { lead: row.lead_id ?? undefined, agent: row.agent_id })) }]
       : []),
-    ...(row.lead_id ? [{ id: "lead", label: "Open lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }] : []),
+    ...(row.lead_id ? [{ id: "lead", label: "Open the lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }] : []),
     ...(row.last_call_id
-      ? [{ id: "call", label: "Open call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
+      ? [{ id: "call", label: "Open the call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
       : []),
   ];
 
@@ -567,7 +567,7 @@ export function CallbacksScreen() {
               ) : (
                 // Call-backs are switched on per agent, under its Remembering callers.
                 <Link href={href(`/c/${session.orgSlug}/agents`)} className={SECONDARY_BUTTON_SM}>
-                  Turn on in Agents
+                  Switch on in Agents
                 </Link>
               )
             }

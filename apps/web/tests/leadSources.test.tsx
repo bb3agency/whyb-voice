@@ -715,7 +715,7 @@ describe("the dry run", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));
 
-    await screen.findByText(/This sample can’t be read/);
+    await screen.findByText(/This sample cannot be read/);
     // Only the opening run went out; the broken sample never left the page.
     expect(calls.filter((c) => c.path === TEST_PATH)).toHaveLength(1);
   });
@@ -1189,7 +1189,7 @@ describe("who calls a source's new leads", () => {
     });
     // A receiving source that nobody calls says so in words (L3-13).
     await screen.findAllByText("Leads arrive but nobody calls them");
-    const links = screen.getAllByRole("link", { name: /^Turn on calling: who calls leads from/ });
+    const links = screen.getAllByRole("link", { name: /^Switch on calling: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toContain(`/follow-ups/${FOLLOW_UP_ID}`);
   });
 
@@ -1257,7 +1257,7 @@ describe("the fields a lead source reads", () => {
     });
     await chooseRowAction(FORM_SOURCE_ID, "Change field names");
     expect(
-      await screen.findByPlaceholderText("e.g. preferred_time"),
+      await screen.findByPlaceholderText("preferred_time"),
     ).toBeTruthy();
   });
 
@@ -1421,7 +1421,7 @@ describe("Call new leads, as Lead sources & hours shows it", () => {
     await renderPage(calling("paused"));
     expect(await screen.findByText("Call new leads is paused")).toBeTruthy();
     expect(screen.queryByText("Call new leads is off")).toBeNull();
-    expect(screen.getByRole("link", { name: "Turn it back on" }).getAttribute("href")).toContain(
+    expect(screen.getByRole("link", { name: "Switch it back on" }).getAttribute("href")).toContain(
       "/follow-ups/00000000-0000-7000-8000-000000000001",
     );
   });

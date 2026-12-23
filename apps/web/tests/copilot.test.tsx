@@ -2170,7 +2170,7 @@ describe("the assistant inside a view-as session", () => {
     // rest of this console writable in a view-as session, so a panel calling the session
     // read-only would read as a fault in the product rather than as the one rule that
     // still holds here.
-    expect(screen.getByText(/AI allowance/i)).toBeTruthy();
+    expect(screen.getByText(/this client's AI help/i)).toBeTruthy();
     expect(screen.getByText("Pip is off while you view this account")).toBeTruthy();
     expect(screen.queryByText(/read-only/i)).toBeNull();
     // FAILS IF: the ordinary panel is rendered — it loads the stored conversation on

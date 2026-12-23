@@ -201,7 +201,7 @@ const SIGN_IN_COPY: Record<string, string> = {
   [AUTHN_CODES.googleSignInUnavailable]:
     "Google sign-in is not on yet. Use your email and password.",
   [AUTHN_CODES.googleUnreachable]: "Google did not answer. Try again.",
-  [AUTHN_CODES.disabled]: "Sign-in is turned off for now.",
+  [AUTHN_CODES.disabled]: "Sign-in is switched off for now.",
   [AUTHN_CODES.crossSiteRequest]:
     "Blocked for your safety. Open WHYB Voice directly and try again.",
   [AUTHN_CODES.unauthorized]: "You are signed out. Sign in again.",

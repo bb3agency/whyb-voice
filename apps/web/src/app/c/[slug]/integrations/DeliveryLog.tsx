@@ -266,7 +266,7 @@ export function DeliveryLog({
                   onClick={() => onTogglePayload(delivery.id)}
                   pendingLabel="Opening…"
                 >
-                  View
+                  Open
                 </ActionButton>
               ) : (
                 <span className="inline-flex items-center gap-1 text-meta text-ink-muted">
@@ -440,7 +440,7 @@ export function DeliveryLog({
       ) : shown.error || !shown.data ? (
         <ProblemNotice
           what="Your recent deliveries did not load."
-          error={shown.error ?? new Error("Your recent deliveries could not be loaded.")}
+          error={shown.error ?? new Error("Your recent deliveries did not load.")}
           onRetry={() => shown.refetch()}
         />
       ) : shown.data.length ? (

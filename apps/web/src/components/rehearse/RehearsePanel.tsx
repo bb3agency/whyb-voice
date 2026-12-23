@@ -178,7 +178,7 @@ export function RehearsePanel({
                 inputRef.current?.focus();
               }}
             >
-              Start over
+              Start again
             </ActionButton>
           )}
         </div>

@@ -95,7 +95,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
                   className={`py-3.5 pr-3 text-right tabular-nums text-ink-muted ${CARD.field}`}
                 >
                   {isVoiceTier(tier.voice_tier)
-                    ? `${formatINRExact(lotRate(lot, tier.voice_tier))}/min`
+                    ? `${formatINRExact(lotRate(lot, tier.voice_tier))} a minute`
                     : null}
                 </td>
               ))}

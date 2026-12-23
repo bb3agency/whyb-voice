@@ -172,7 +172,7 @@ function InCall({
               <span className="text-warn">Off until someone on your team confirms.</span>
             ) : (
               <>
-                {`If ${agent.name} can't help, your team gets the caller's details.`}{" "}
+                {`If ${agent.name} cannot help, your team gets the caller's details.`}{" "}
                 {`${agent.name} tells the caller someone will contact them.`}
               </>
             )

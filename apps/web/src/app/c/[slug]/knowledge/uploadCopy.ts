@@ -116,8 +116,8 @@ export function uploadState(upload: KbUpload): UploadState {
   // gives ("the page may require a login") is the one thing the owner can act on.
   if (upload.ingest_status === "error") {
     return {
-      label: isLink ? "Agents couldn't read it" : "Could not be added",
-      meaning: upload.ingest_detail ?? `Couldn't add this ${thing}. Send it again.`,
+      label: isLink ? "Agents could not read it" : "Could not be added",
+      meaning: upload.ingest_detail ?? `Could not add this ${thing}. Send it again.`,
       tone: STOP_TONE,
       working: false,
       awaitingConfirmation: false,
@@ -139,8 +139,8 @@ export function uploadState(upload: KbUpload): UploadState {
     }
     if (upload.read_state === "failed") {
       return {
-        label: "Couldn't read",
-        meaning: upload.read_detail ?? "Couldn't read this file. It is still saved.",
+        label: "Could not be read",
+        meaning: upload.read_detail ?? "Could not read this file. It is still saved.",
         tone: STOP_TONE,
         working: false,
         awaitingConfirmation: false,
@@ -183,7 +183,7 @@ export function uploadState(upload: KbUpload): UploadState {
   if (upload.ingest_status === "conversion_unavailable") {
     return {
       label: "Cannot be read here",
-      meaning: "Can't read this type here. Send a PDF or type it.",
+      meaning: "Cannot read this type here. Send a PDF or type it.",
       tone: STOP_TONE,
       working: false,
       awaitingConfirmation: false,
@@ -254,7 +254,7 @@ export function uploadState(upload: KbUpload): UploadState {
     };
   }
   return {
-    label: "Waiting for review",
+    label: "In review",
     meaning: `We check this ${thing} first.`,
     tone: WAIT_TONE,
     working: false,

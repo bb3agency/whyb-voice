@@ -48,7 +48,7 @@ describe("Messages to your callers", () => {
 
   it.each([
     ["reconnect", "Your WhatsApp has to be connected again.", "Reconnect WhatsApp"],
-    ["account_problem", "Your WhatsApp number can't send yet.", "See what's wrong"],
+    ["account_problem", "Your WhatsApp number cannot send yet.", "See what's wrong"],
     ["payment", "Meta could not take payment.", "Fix payment in Meta"],
   ] as const)("says once what stops the whole account: %s", async (state, words, button) => {
     await shown({ state, enabled: true });

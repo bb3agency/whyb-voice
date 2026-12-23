@@ -68,7 +68,7 @@ function linked(account: WhatsAppAccount, number: ConnectionStep): ConnectionSte
 }
 
 /** Meta tells us nothing once our key is refused: the last answer is not shown as today's. */
-const UNSEEN = { state: "unknown", line: "We can't see this until you reconnect.", at: null } as const;
+const UNSEEN = { state: "unknown", line: "We cannot see this until you reconnect.", at: null } as const;
 
 function nameStep(account: WhatsAppAccount): ConnectionStep {
   const base = { id: "name" as const, label: "Business name" };
@@ -121,7 +121,7 @@ export function headline(account: WhatsAppAccount, steps: ConnectionStep[]): { t
   if (account.setup_error) return { text: "One step not finished", tone: "warn" };
   if (account.status === "needs_attention") return { text: "Needs attention", tone: "warn" };
   if (account.payment === "problem") return { text: "Payment problem", tone: "stop" };
-  if (account.send_block_code) return { text: "Can't send yet", tone: "warn" };
+  if (account.send_block_code) return { text: "Cannot send yet", tone: "warn" };
   if (account.name_status === "DECLINED") return { text: "Name declined", tone: "warn" };
   const open = steps.some((step) => step.state === "waiting" || step.state === "unknown");
   if (!open) return { text: "Connected", tone: "ok" };

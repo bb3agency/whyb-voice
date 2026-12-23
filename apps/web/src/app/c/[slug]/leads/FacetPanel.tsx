@@ -100,7 +100,7 @@ export function FacetPanel({
           onClick={() => onChange({})}
           className={TEXT_ACTION}
         >
-          Clear these filters
+          Clear filters
         </button>
       )}
 

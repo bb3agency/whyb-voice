@@ -14,14 +14,14 @@ import { useDailySummary, useSetDailySummary } from "@/lib/api/proof";
  * Turning it off again is on Settings, Alerts.
  */
 export function DailySummaryOffer({ session }: { session: Session }) {
-  const write = useWriteAccess(session, "org:manage", "turn the daily summary on");
+  const write = useWriteAccess(session, "org:manage", "switch the daily summary on");
   const state = useDailySummary(session, { enabled: write.allowed });
   const save = useSetDailySummary(session);
   // The offer disappears once the switch is on, so the success is said in a toast.
   const saveFeedback = useActionFeedback(save, {
     errorDisplay: "inline",
     successToast: "Daily summary on",
-    successDescription: "Turn it off in Settings, Alerts.",
+    successDescription: "Switch it off in Settings, Alerts.",
   });
   if (!write.allowed) return null;
   if (state.isError && !state.data) {
@@ -44,7 +44,7 @@ export function DailySummaryOffer({ session }: { session: Session }) {
         type="button"
         variant="secondary"
         status={saveFeedback.status}
-        pendingLabel="Turning it on…"
+        pendingLabel="Switching it on…"
         onClick={() => saveFeedback.run(true)}
       >
         Send me a daily summary

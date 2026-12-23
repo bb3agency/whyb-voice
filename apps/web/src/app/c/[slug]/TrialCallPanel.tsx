@@ -383,7 +383,7 @@ export function TrialCallCard({
                         pendingLabel={prepare.isPending ? "Getting it ready" : "Starting"}
                       >
                         <PhoneOutgoing aria-hidden className="h-4 w-4" />
-                        Make a test call
+                        Call me
                       </ActionButton>
                     </div>
                   );
@@ -398,7 +398,7 @@ export function TrialCallCard({
             )}
             {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
             {place.error && errorIsPause && !paused && <TestCallsPausedNote className="" />}
-            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what="The test call was not made." error={place.error} />}
+            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what="Could not make the test call." error={place.error} />}
             {place.error instanceof ApiProblem && place.error.code === STUDIO_MINUTES_USED && (
               <Link href={href(`/c/${session.orgSlug}/agents/${chosen}?section=voice`)} className={PRIMARY_BUTTON_SM}>
                 Choose a Clear voice

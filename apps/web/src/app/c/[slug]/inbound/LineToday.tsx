@@ -63,7 +63,7 @@ export function TodayCounts({
   }
   const parts = [
     { key: "answered", n: today.answered, words: "answered", ink: "text-ink", to: logPath(slug, lineId, day, "completed") },
-    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call back" : "want a call back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
+    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call-back" : "want a call-back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
     { key: "missed", n: today.missed, words: "missed", ink: "text-danger", to: logPath(slug, lineId, day, "missed") },
   ];
   return (
@@ -104,7 +104,7 @@ function switchWords(data: LineCallBack): string {
     case "on":
       return "On. Your agent rings them back once, in calling hours.";
     case "covered":
-      return "On for every line, from your follow-ups.";
+      return "On for every line, from your Follow-ups.";
     case "cannot":
       return "None of your agents can place calls yet.";
     default:
@@ -132,7 +132,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
         status={feedback.status}
         onChange={(on) => save.mutate(on)}
       />
-      <p className="text-meta text-ink-muted">It never calls a number on your Do not call list.</p>
+      <p className="text-meta text-ink-muted">It never calls a number on your do-not-call list.</p>
       {data.state === "covered" && data.covered_by && (
         <Link href={href(`/c/${slug}/follow-ups/${data.covered_by}`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           Open {data.covered_by_name || "the follow-up"}
@@ -140,7 +140,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
       )}
       {data.state === "cannot" && (
         <Link href={href(`/c/${slug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
-          See your agents
+          Open Agents
         </Link>
       )}
       {!write.allowed && write.reason && <p className="text-meta text-ink-muted">{write.reason}</p>}

@@ -185,14 +185,14 @@ export function CallStatusCard({
         {live.error != null && !done ? (
           <p className="mt-3 text-meta text-warn">
             {live.error instanceof ApiProblem && !live.error.retryable
-              ? "Couldn't check on this call. See the call for how it went."
-              : "Couldn't check on the call just now. Trying again."}
+              ? "Could not check on this call. Open the call to see how it went."
+              : "Could not check on the call just now. Trying again."}
           </p>
         ) : null}
         <AskedRows asked={asked} className="mt-5" />
         <div className={`flex flex-wrap gap-2 ${asked.length ? "mt-4" : "mt-5 border-t border-line pt-4"}`}>
           <Link href={href(`/c/${session.orgSlug}/calls/${callId}`)} className={SECONDARY_BUTTON}>
-            {done ? "Open the call" : "See the call"}
+            Open the call
           </Link>
           <button type="button" onClick={onAnother} className={SECONDARY_BUTTON}>
             <PhoneForwarded aria-hidden className="h-4 w-4" />

@@ -217,7 +217,7 @@ describe("phone alerts", () => {
         "DELETE /v1/notifications/push/devices/d1": noContent(),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Turn off/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Switch off/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
     return browser;
   }
@@ -225,7 +225,7 @@ describe("phone alerts", () => {
   it("says plainly that phone alerts are not switched on yet", async () => {
     await renderClientPage(<AlertsPage />, routes());
     expect(await screen.findByText(/Not switched on yet/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Turn on phone alerts/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Switch on phone alerts/ })).toBeNull();
     expect(screen.getAllByRole("columnheader", { name: "Phone" }).length).toBe(1);
   });
 
@@ -238,7 +238,7 @@ describe("phone alerts", () => {
         "PUT /v1/notifications/push/devices": DEVICE,
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Turn on phone alerts/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Switch on phone alerts/ }));
     expect(browser.requestPermission).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path.includes("/push/devices"))).toBe(true));
     const put = calls.find((c) => c.method === "PUT" && c.path.includes("/push/devices"));

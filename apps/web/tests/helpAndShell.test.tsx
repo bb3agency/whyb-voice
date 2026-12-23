@@ -107,7 +107,7 @@ describe("help pages", () => {
 
   it("offers every topic at an address with no topic", async () => {
     await renderClientPage(<HelpTopicPage params={topicParams("nothing")} />, { "/v1/me": OWNER });
-    expect(await screen.findByRole("heading", { name: "That page is not here" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: new RegExp(HELP_PAGES[3].line) })[0].getAttribute("href")).toBe(
       "/c/acme/help/leads",
     );

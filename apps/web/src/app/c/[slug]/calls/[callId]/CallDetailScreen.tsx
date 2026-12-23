@@ -226,7 +226,7 @@ export function CallDetailScreen({
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
     noDialerReason:
       agents.error != null
-        ? "Couldn't load your agents. Reload to call."
+        ? "Your agents did not load. Reload to call."
         : !agents.data
           ? "Checking your agents…"
           : undefined,
@@ -400,7 +400,7 @@ export function CallDetailScreen({
     const missing = (
       <NoticeBox
         tone="neutral"
-        title="Couldn't load this call"
+        title="This call did not load"
         action={
           <span className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void call.refetch()}>

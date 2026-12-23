@@ -134,7 +134,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       ) : rows.length === 0 ? (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
-          message="No statements yet"
+          message="No statements yet."
           hint="Your first one comes after your first month."
         />
       ) : (

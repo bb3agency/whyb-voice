@@ -154,7 +154,7 @@ const OUTCOMES: Record<string, { tone: NoticeTone; title: string; line: string; 
   unfinished: {
     tone: "warn",
     title: "Never finished",
-    line: "We couldn't confirm this payment.",
+    line: "We could not confirm this payment.",
     body:
       "No credit was added. If your bank shows the money taken, send us the reference " +
       "below.",

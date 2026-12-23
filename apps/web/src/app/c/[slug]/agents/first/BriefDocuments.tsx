@@ -152,7 +152,7 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
 export type BriefDocumentsState = ReturnType<typeof useBriefDocuments>;
 
 /** Said in place of the button once no more files fit here. */
-export const FILES_FULL = "That's the most files for now. Add more under Knowledge.";
+export const FILES_FULL = "That's the most files for now. Add more under What your agents know.";
 
 /** "Add a file" in the card's tools. */
 export function AddFileButton({ files }: { files: BriefDocumentsState }) {
@@ -251,7 +251,7 @@ export function FilesWhy({ run }: { run: FirstRun }) {
     <Why inline label="Which files?">
       {READ_KINDS_LINE} Up to {run.documents.length + run.documents_left}, {MAX_UPLOAD_MB} MB each. We read it to write
       your agent&apos;s script and questions. Customers&apos; numbers and emails are removed first. It also goes into
-      Knowledge, so every agent can use it.
+      What your agents know, so every agent can use it.
     </Why>
   );
 }

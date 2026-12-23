@@ -272,7 +272,7 @@ export function AlertsScreen() {
                   <p className="mt-4 flex flex-wrap items-center gap-x-5 border-t border-line pt-2 text-meta text-ink-muted">
                     <span>Each agent sets what counts.</span>
                     <Link href={href(`/c/${session.orgSlug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
-                      Open agents
+                      Open Agents
                     </Link>
                   </p>
                 </Section>

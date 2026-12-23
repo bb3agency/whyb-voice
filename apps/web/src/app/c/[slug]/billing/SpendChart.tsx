@@ -83,7 +83,7 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
       info={
         <p>
           Credit used each day (IST): calls, number rental, extra AI help and any
-          correction. Top-ups are not shown.
+          correction. Credit you add is not shown.
         </p>
       }
       action={

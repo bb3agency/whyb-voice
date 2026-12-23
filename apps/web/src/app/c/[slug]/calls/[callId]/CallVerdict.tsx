@@ -131,7 +131,7 @@ function Summary({ detail }: { detail: CallDetail }) {
   if (detail.summary_state === "failed" && !detail.summary) {
     return (
       <p className="max-w-prose text-body text-ink-muted">
-        Couldn&apos;t write a summary.
+        Could not write a summary.
         {detail.transcript?.length ? " Read the conversation." : ""}
       </p>
     );

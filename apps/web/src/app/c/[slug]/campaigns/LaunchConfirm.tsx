@@ -40,7 +40,7 @@ export function LaunchConfirm({
   onLaunch: () => void;
 }) {
   if (contacts === undefined) {
-    return <p className="text-body text-ink-muted">We can&rsquo;t count this list yet, so launch is off.</p>;
+    return <p className="text-body text-ink-muted">We cannot count this list yet, so launch is off.</p>;
   }
 
   const people = contacts === 1 ? "person" : "people";

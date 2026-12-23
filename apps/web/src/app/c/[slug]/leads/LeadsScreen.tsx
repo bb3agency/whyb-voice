@@ -286,9 +286,9 @@ export function LeadsScreen() {
    */
   const unavailable =
     agents.error != null
-      ? "Couldn't load your agents. Reload to call."
+      ? "Your agents did not load. Reload to call."
       : me.error != null
-        ? "Couldn't check your sign-in. Reload to call."
+        ? "Could not check your sign-in. Reload to call."
         : null;
 
   const selectedDialer = dialers?.find((agent) => agent.id === selectedAgentId);

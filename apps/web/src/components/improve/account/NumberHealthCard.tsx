@@ -62,7 +62,7 @@ export function NumberHealthCard({ slug }: AccountCardProps) {
               </ul>
               {flagged.length > 0 && (
                 <Link href={href(`/c/${slug}/phone-number`)} className={`${TEXT_ACTION_SM} -mx-2 -mb-1.5 mt-2 touch:-mb-3`}>
-                  Open your phone numbers
+                  Open Phone numbers
                 </Link>
               )}
             </>

@@ -316,7 +316,7 @@ export function BillingScreen({ slug }: { slug: string }) {
                           const priced = VOICE_TIERS.flatMap((tier) => {
                             const runway = tierRunway(lots, tier);
                             return runway
-                              ? [`${formatINRExact(lotRate(lot, tier))}/min on ${runway.label}`]
+                              ? [`${formatINRExact(lotRate(lot, tier))} a minute on ${runway.label}`]
                               : [];
                           });
                           return `${formatINR(lot.credits_remaining)} of credit at ${priced.join(" or ")}`;

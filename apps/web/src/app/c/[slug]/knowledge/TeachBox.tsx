@@ -338,8 +338,8 @@ function Review({
       )}
 
 
-      {save.error ? <ProblemNotice what="The facts were not saved." error={save.error} /> : null}
-      {discard.error ? <ProblemNotice what="The facts were not discarded." error={discard.error} /> : null}
+      {save.error ? <ProblemNotice what="Could not save the facts." error={save.error} /> : null}
+      {discard.error ? <ProblemNotice what="Could not discard the facts." error={discard.error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton
           status={saveFeedback.status}

@@ -326,7 +326,7 @@ function StopForAgent({
           <ul className="list-disc pl-5">
             {jobs.map((job) => (
               <li key={job.id} className="[overflow-wrap:anywhere]">
-                {job.name} ({job.kind === "campaign" ? "campaign" : "inbound line"})
+                {job.name} ({job.kind === "campaign" ? "campaign" : "Inbound line"})
               </li>
             ))}
           </ul>

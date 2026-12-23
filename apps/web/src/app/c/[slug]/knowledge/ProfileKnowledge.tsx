@@ -50,7 +50,7 @@ import { Group, useRowFocus } from "./KnowledgeGroup";
 
 /** The access the profile's rows need, said in the words of this screen. */
 export function useProfileWrite() {
-  return useWriteAccess(useClientSession(), "org:manage", "change your business details");
+  return useWriteAccess(useClientSession(), "org:manage", "change your business profile");
 }
 
 /** What the offer choice is called: "Service and price", "Plan and monthly fee", "Course". */
@@ -68,7 +68,7 @@ const same = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 const MOVED_ON = "This changed elsewhere. Reload the page.";
 
 /** A row that moved on is not cured by pressing again, so its own way out leads the notice. */
-const notSaved = (error: Error) => (error.message === MOVED_ON ? MOVED_ON : "That was not saved.");
+const notSaved = (error: Error) => (error.message === MOVED_ON ? MOVED_ON : "Could not save that.");
 
 function replaceOne<T>(list: T[], before: T, after: T | null): T[] {
   const index = list.findIndex((item) => same(item, before));
@@ -129,7 +129,7 @@ export function ProfileKnowledge({ query }: { query: string }) {
   if (profile.isLoading) {
     return (
       <Panel>
-        <Skeleton rows={8} label="Loading your business details" />
+        <Skeleton rows={8} label="Loading your business profile" />
       </Panel>
     );
   }
@@ -138,7 +138,7 @@ export function ProfileKnowledge({ query }: { query: string }) {
     return (
       <Panel>
         <ProblemNotice
-          what="Your business details did not load."
+          what="Your business profile did not load."
           error={profile.error ?? new Error("No answer yet.")}
           onRetry={() => void profile.refetch()}
         />
@@ -151,19 +151,19 @@ export function ProfileKnowledge({ query }: { query: string }) {
     <Link
       href={href(`/c/${session.orgSlug}/settings/business`)}
       className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
-      aria-label="Edit in Business details"
+      aria-label="Edit in Business profile"
     >
       Edit
     </Link>
   );
-  const info = <p>Saved in your business details. Change it here or there.</p>;
+  const info = <p>Saved in your business profile. Change it here or there.</p>;
 
   return (
     <>
       {profile.error ? (
         <Panel>
           <ProblemNotice
-            what="Your business details did not load again."
+            what="Your business profile did not load again."
             note="What is below is from a moment ago."
             error={profile.error}
             onRetry={() => void profile.refetch()}
@@ -283,7 +283,7 @@ function RowShell({
           onConfirm={() => remove.run(() => setConfirming(false))}
         >
           <p className="[overflow-wrap:anywhere]">{name}</p>
-          <p>It leaves your business details, and calls stop using it.</p>
+          <p>It leaves your business profile, and calls stop using it.</p>
         </ConfirmDialog>
       ) : null}
     </li>
@@ -705,12 +705,12 @@ export function AddToProfile({ kind, allowed }: { kind: "offer" | "question"; al
   const profile = useBusinessProfile(session);
   const add = useChangeProfileList(session);
   const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
-  if (profile.isLoading) return <Skeleton rows={2} label="Loading your business details" />;
+  if (profile.isLoading) return <Skeleton rows={2} label="Loading your business profile" />;
   // A later read that fails keeps the form and what is typed in it.
   if (!profile.data) {
     return (
       <ProblemNotice
-        what="Your business details did not load."
+        what="Your business profile did not load."
         error={profile.error ?? new Error("No answer yet.")}
         onRetry={() => void profile.refetch()}
       />

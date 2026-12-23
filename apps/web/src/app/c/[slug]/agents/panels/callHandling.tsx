@@ -110,7 +110,7 @@ export function AgentCallHandlingRows({
     return (
       <ProblemNotice
         what="How it handles calls did not load."
-        error={state.error ?? new Error("Couldn't load its call settings.")}
+        error={state.error ?? new Error("Its call settings did not load.")}
         onRetry={() => void state.refetch()}
       />
     );

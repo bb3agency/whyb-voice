@@ -54,7 +54,7 @@ export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList:
   // person has gone on to another way to add, or folded the card, and cannot see it there.
   useActionFeedback(upload, {
     errorDisplay: () => (panel.current?.checkVisibility?.() === false ? "toast" : "inline"),
-    errorTitle: "Your file was not added",
+    errorTitle: "Could not add your file",
     successToast: (sent) => `${sent.name} received`,
     successDescription: (sent) =>
       sent.source_kind === "pdf"
@@ -119,7 +119,7 @@ export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList:
         sending={sending ? { file: sending, percent } : null}
       />
       {upload.error && (
-        <ProblemNotice what={refused ? `${refused} was not added.` : undefined} error={upload.error} />
+        <ProblemNotice what={refused ? `Could not add ${refused}.` : undefined} error={upload.error} />
       )}
 
       <p className="text-meta text-ink-muted">{PDF_LINE}</p>
@@ -228,7 +228,7 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
           </ActionButton>
         </div>
       </div>
-      {link.error && <ProblemNotice what="That link was not saved." error={link.error} />}
+      {link.error && <ProblemNotice what="Could not save that link." error={link.error} />}
     </form>
   );
 }

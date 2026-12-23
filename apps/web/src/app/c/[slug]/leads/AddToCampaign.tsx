@@ -101,7 +101,7 @@ export function AddToCampaign({
         <p className="text-meta text-ink-muted">
           No campaign waiting to start.{" "}
           <Link href={href(`/c/${slug}/campaigns/new`)} className={TEXT_ACTION}>
-            Create a campaign
+            New campaign
           </Link>
         </p>
       ) : (

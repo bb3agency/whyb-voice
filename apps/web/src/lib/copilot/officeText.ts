@@ -168,7 +168,7 @@ function refuseMacros(zip: ZipReader, contentTypes: string | null): void {
     zip.entries.some((entry) => /(^|\/)vbaProject\.bin$/i.test(entry.name)) ||
     (contentTypes !== null && /macroEnabled/i.test(contentTypes));
   if (macro) {
-    throw new OfficeTextError("Files with macros can't be attached.", "macros");
+    throw new OfficeTextError("Files with macros cannot be attached.", "macros");
   }
 }
 

@@ -96,7 +96,7 @@ export function ViewAsPanel({
             to change this account, and this panel is one of the few things it still
             cannot do — so the sentence had to stop saying "read-only", which is no longer
             true and would have read as a fault rather than as a rule. */}
-        <p>It would spend this client&apos;s AI allowance.</p>
+        <p>It would spend this client&apos;s AI help.</p>
         <p>
           For platform questions, use {ASSISTANT_NAME} in the admin console.
         </p>

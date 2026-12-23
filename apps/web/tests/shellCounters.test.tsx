@@ -269,9 +269,9 @@ describe("the client shell's notification bell", () => {
     });
 
     const link = await screen.findByLabelText(
-      "Notifications: we couldn't check for new items. Open to try again.",
+      "Notifications: we could not check for new items. Open to try again.",
     );
-    expect(link.getAttribute("title")).toContain("couldn't check");
+    expect(link.getAttribute("title")).toContain("could not check");
     expect(link.querySelector("[data-testid=attention-unchecked]")).toBeTruthy();
   });
 
@@ -450,7 +450,7 @@ describe("the client shell's live-calls pill", () => {
       [NOTIFICATIONS_PATH]: { unread: 1, attention_total: 1, items: {} },
       "/v1/agents": { rows: [] },
     });
-    expect(await screen.findByLabelText(/^Notifications: we couldn't check/)).toBeTruthy();
+    expect(await screen.findByLabelText(/^Notifications: we could not check/)).toBeTruthy();
     expect(screen.getByText("screen")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Call logs" })).toBeTruthy();
   });
@@ -468,8 +468,8 @@ describe("the client shell's live-calls pill", () => {
       [LIVE_CALLS_PATH]: problem(503, { title: "Service unavailable" }),
     });
     expect(
-      await screen.findByRole("link", { name: /^Live calls: couldn't check/ }),
+      await screen.findByRole("link", { name: /^Live calls: could not check/ }),
     ).toBeTruthy();
-    expect(screen.getByText("couldn't check", { exact: false })).toBeTruthy();
+    expect(screen.getByText("could not check", { exact: false })).toBeTruthy();
   });
 });
