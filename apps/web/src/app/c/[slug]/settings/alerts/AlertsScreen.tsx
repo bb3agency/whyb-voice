@@ -92,6 +92,10 @@ export function AlertsScreen() {
    */
   const write = useWriteAccess(session, "org:manage", `change who hears about ${words.hotLeads}`);
 
+  // The first row is the owner's. To anybody else it is not "You": they get none of these, and the
+  // WhatsApp state read is their own login's, which says nothing about the owner's.
+  const forOwner = write.allowed || write.unknown;
+
   const current = state.data;
   // The read `TeamList` makes, from the cache.
   const contacts = useTeamContacts(session);
@@ -155,7 +159,11 @@ export function AlertsScreen() {
           <>
             What we tell you, and where.
             {team !== undefined ? (
-              <b className="max-sm:block">{team === 0 ? " Only you hear now." : ` You and ${formatCount(team)} from your team hear now.`}</b>
+              <b className="max-sm:block">{team === 0
+                  ? forOwner
+                    ? " Only you hear now."
+                    : " Only the owner hears now."
+                  : ` ${forOwner ? "You" : "The owner"} and ${formatCount(team)} from your team hear now.`}</b>
             ) : null}
           </>
         }
@@ -178,18 +186,20 @@ export function AlertsScreen() {
                   description={`Each person once per ${words.hotLead}, within two minutes.`}
                   info={
                     <p>
-                      You get the caller&apos;s name and a link. Your team gets their full number too,
-                      so they can call back.
+                      {forOwner ? "You get" : "The owner gets"} the caller&apos;s name and a link. Your team
+                      gets their full number too, so they can call back.
                     </p>
                   }
                 >
                   <ul className="divide-y divide-line">
                     <li className="space-y-3 pb-4">
                       <div>
-                        <p className="text-body font-semibold text-ink">You</p>
-                        <p className="text-meta text-ink-muted">Email to your account email · Always on</p>
+                        <p className="text-body font-semibold text-ink">{forOwner ? "You" : "The owner"}</p>
+                        <p className="text-meta text-ink-muted">
+                          Email to {forOwner ? "your" : "the"} account email · Always on
+                        </p>
                       </div>
-                      {needsANumber(state.error) ? (
+                      {!forOwner ? null : needsANumber(state.error) ? (
                         // A state, not a fault: the read refuses while the owner's login has no mobile
                         // number. The number is added on Your account (D-976), so say "off" and give
                         // that one way forward.

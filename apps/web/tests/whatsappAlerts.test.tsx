@@ -312,8 +312,10 @@ describe("the client's own WhatsApp alert opt-in", () => {
       clientRoutes(optIn(), STAFF),
     );
 
-    const agree = await screen.findByRole("button", { name: /I agree/ });
-    expect((agree as HTMLButtonElement).disabled).toBe(true);
+    // The owner's row, named as theirs: "You" and an agreement here would be the staff member's own.
+    expect(await screen.findByText("The owner")).toBeTruthy();
+    expect(screen.queryByText("You")).toBeNull();
+    expect(screen.queryByRole("button", { name: /I agree/ })).toBeNull();
     await waitFor(() => {
       // `useWriteAccess`'s own sentence — the one place in this app that answers "may
       // this session write", so the wording is its and not this screen's.
