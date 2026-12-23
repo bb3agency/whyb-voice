@@ -59,7 +59,7 @@ export default function ClientRealmLayout({
     <Providers>
       <LookMarker />
       {/* `ToastProvider` app-wide for this realm, so `useToast()` works on any screen the
-          shell renders. Its notifications region is `fixed` (bottom-right, top on a phone), renders AFTER the
+          shell renders. Its notifications region is `fixed` (bottom middle, top on a phone), renders AFTER the
           shell subtree and is `pointer-events-none` with an empty `aria-live` polite region
           until a toast is fired — so it adds no landmark the a11y sweep flags, no focusable
           element ahead of `SkipLink`, and nothing to the DOM the "you are here" checks read.

@@ -64,6 +64,7 @@ import { lookup } from "@/lib/lookup";
 import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ApiProblem } from "@/lib/api/client";
 import { useLook } from "@/lib/look";
+import { useTabTitle } from "@/lib/tabTitle";
 import { currentNavItem } from "@/lib/nav";
 import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal";
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
@@ -597,9 +598,13 @@ function TenantCrumb({ tenantId }: { tenantId: string }) {
  */
 function AdminPageTop({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-  const on = useLook() !== undefined && tenantIdOf(pathname) === null;
+  const oneClient = tenantIdOf(pathname) !== null;
+  const on = useLook() !== undefined && !oneClient;
+  const title = currentItem(pathname)?.label ?? "Clients";
+  // `TenantShell` names the tab too, by the client.
+  useTabTitle(oneClient ? null : title);
   return (
-    <PageTopFrame on={on} title={currentItem(pathname)?.label ?? "Clients"}>
+    <PageTopFrame on={on} title={title}>
       {children}
     </PageTopFrame>
   );
@@ -861,7 +866,7 @@ export default function AdminLayout({
                 factor is refused the stream like everything else. */}
             <AdminLiveUpdates />
             {/* `ToastProvider` app-wide for this realm, so `useToast()` works on any admin
-                screen the shell renders. Its notifications region is `fixed` (bottom-right, top on a phone),
+                screen the shell renders. Its notifications region is `fixed` (bottom middle, top on a phone),
                 renders AFTER the shell subtree and is `pointer-events-none` with an empty
                 `aria-live` polite region until a toast fires — so it adds no landmark the
                 a11y sweep flags, no focusable element ahead of `SkipLink`, and no DOM the

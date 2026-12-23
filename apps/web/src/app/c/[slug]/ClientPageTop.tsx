@@ -12,10 +12,12 @@ import { useClientRealm } from "@/lib/api/session";
 import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { useLook } from "@/lib/look";
+import { useTabTitle } from "@/lib/tabTitle";
 
 /** The page top over every screen of the console, and the account's agents for their marks. */
 export function ClientPageTop({ slug, children }: { slug: string; children: ReactNode }) {
   const title = clientPageTitle(slug, usePathname(), useLeadNouns());
+  useTabTitle(title);
   return (
     <PageTopFrame on={useLook() !== undefined} title={title}>
       {children}

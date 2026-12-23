@@ -24,6 +24,7 @@ import { viewAsHref } from "@/lib/api/session";
 import { useBusinessTypeLabel } from "@/lib/businessTypes";
 import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
+import { useTabTitle } from "@/lib/tabTitle";
 
 import {
   TENANT_SECTION_GROUPS,
@@ -49,6 +50,8 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
   const tenant = tenantQuery.data;
   const pathname = usePathname() ?? "";
   const look = useLook();
+  const section = currentTenantSection(tenantId, pathname)?.label ?? "Overview";
+  useTabTitle(tenant ? `${tenant.name}: ${section}` : "Clients");
   // Outside the look (the campaign screens) Panel would still add a bare div around the
   // notice; those screens keep the markup they had, so the frame is only drawn under it.
   const framed = (node: ReactNode) => (look ? <Panel>{node}</Panel> : node);
@@ -95,7 +98,7 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
           <PageTopFrame
             on={look !== undefined}
             level={2}
-            title={currentTenantSection(tenantId, pathname)?.label ?? "Overview"}
+            title={section}
           >
             {children}
           </PageTopFrame>
