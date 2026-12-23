@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { SelectionBar } from "@/components/arc/filter-toolbar";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FIELD_INLINE, formatCount, NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
-import { TypedConfirmation } from "@/components/typedConfirmation";
 import type {
   LeadBulkAction,
   LeadBulkBody,
@@ -18,6 +17,7 @@ import type {
 import { useStageLabel } from "@/lib/api/leadStages";
 
 import { STATUSES } from "./StatusSelect";
+import { useBulkConfirm } from "./useBulkConfirm";
 
 /**
  * Bulk actions on the leads table — the half slice Z deferred, and its guardrails.
@@ -73,9 +73,6 @@ import { STATUSES } from "./StatusSelect";
  * an erasure request when they had not. `crm/service.py` carries the full argument.
  */
 
-/** Above this many rows the confirmation is typed. See the header for why it is the count. */
-export const TYPED_CONFIRMATION_FROM = 25;
-
 export interface BulkSelection {
   /** Ticked row ids. Empty when the whole filtered query is selected instead. */
   ids: string[];
@@ -107,6 +104,7 @@ export function BulkActionBar({
   campaign,
   followUp,
   startWithFollowUp = false,
+  onAsking,
 }: {
   selection: BulkSelection;
   /** The server's `total` for the current lens — `undefined` while it is unknown. */
@@ -138,6 +136,8 @@ export function BulkActionBar({
   followUp: ReactNode;
   /** A Follow-up's "Start for leads" sent the person here, so that act comes first. */
   startWithFollowUp?: boolean;
+  /** A confirmation is open (`useBulkConfirm`). */
+  onAsking?: (asking: boolean) => void;
 }) {
   const stageLabel = useStageLabel();
   const [act, setAct] = useState<BulkAct>(startWithFollowUp ? "follow_up" : "status");
@@ -146,8 +146,6 @@ export function BulkActionBar({
   const [status, setStatus] = useState<LeadStatus>("contacted");
   /** "" is the real "Unassigned" option, which the API takes as an explicit `null`. */
   const [assignTo, setAssignTo] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  const [typed, setTyped] = useState("");
 
   /**
    * HOW MANY ROWS THIS WILL TOUCH — and `undefined` when we do not know.
@@ -157,16 +155,8 @@ export function BulkActionBar({
    * dialog more than anywhere else, because a manufactured `0` under "this will change N
    * leads" is the one number nobody would question.
    */
-  const count = selection.wholeQuery ? filteredTotal : selection.ids.length;
+  const { count, confirming, ask, close, armed, gate } = useBulkConfirm(selection, filteredTotal, onAsking);
   const active = selection.wholeQuery || selection.ids.length > 0;
-
-  // A changed selection retracts a confirmation in progress. Without this, ticking two
-  // more rows while the typed box is open would run the action against a set the person
-  // confirmed a different size of.
-  useEffect(() => {
-    setConfirming(false);
-    setTyped("");
-  }, [selection]);
 
   const summary =
     result === null ? null : result.plan_id ? (
@@ -192,10 +182,6 @@ export function BulkActionBar({
       </div>
     );
   }
-
-  const needsTyping = count !== undefined && count >= TYPED_CONFIRMATION_FROM;
-  const armed =
-    count !== undefined && (!needsTyping || typed.trim() === String(count)) && canWrite;
 
   const people = `${formatCount(count)} ${count === 1 ? "person" : "people"}`;
   const question =
@@ -312,9 +298,9 @@ export function BulkActionBar({
               variant="primary"
               // Without the team list the owner picker holds only its blank, which is "remove
               // the owner": nobody chose that.
-              disabled={!canWrite || count === undefined || (action === "assign" && !members)}
+              disabled={!canWrite || !count || (action === "assign" && !members)}
               title={writeReason ?? undefined}
-              onClick={() => setConfirming(true)}
+              onClick={ask}
             >
               {action === "status" ? "Change stage" : "Change owner"}
             </ActionButton>
@@ -337,9 +323,9 @@ export function BulkActionBar({
           tone="primary"
           pendingLabel="Applying…"
           status={runStatus}
-          confirmDisabled={!armed}
+          confirmDisabled={!armed || !canWrite}
           error={error}
-          onCancel={() => setConfirming(false)}
+          onCancel={close}
           onConfirm={run}
         >
           <p className="font-emphasis text-ink">
@@ -347,9 +333,7 @@ export function BulkActionBar({
           </p>
           <p>Saved in each person&rsquo;s history.</p>
           <p>{action === "status" ? "Anyone already at that stage is skipped." : "Anyone they already have is skipped."}</p>
-          {needsTyping && (
-            <TypedConfirmation phrase={String(count)} value={typed} onChange={setTyped} inputMode="numeric" />
-          )}
+          {gate}
         </ConfirmDialog>
       ) : null}
     </div>

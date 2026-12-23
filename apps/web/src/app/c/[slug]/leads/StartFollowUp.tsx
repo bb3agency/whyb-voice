@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { TypedConfirmation } from "@/components/typedConfirmation";
 import { FIELD_INLINE, NoticeBox, formatCount } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
@@ -18,7 +17,8 @@ import {
 } from "@/lib/api/followUps";
 import type { LeadLens } from "@/lib/api/leads";
 
-import { TYPED_CONFIRMATION_FROM, type BulkSelection } from "./BulkActionBar";
+import type { BulkSelection } from "./BulkActionBar";
+import { useBulkConfirm } from "./useBulkConfirm";
 
 /** The query parameter a Follow-up's "Start for leads" arrives with. */
 export const START_FOLLOW_UP_PARAM = "follow_up";
@@ -49,6 +49,7 @@ export function StartFollowUp({
   canStart,
   startReason,
   onStarted,
+  onAsking,
   preselected = null,
 }: {
   session: Session;
@@ -61,25 +62,19 @@ export function StartFollowUp({
   canStart: boolean;
   startReason: string | null;
   onStarted: (started: StartedFollowUp) => void;
+  /** Its confirmation is open (`useBulkConfirm`). */
+  onAsking?: (asking: boolean) => void;
   preselected?: string | null;
 }) {
   const start = useStartFollowUp(session);
   const feedback = useActionFeedback(start, { errorDisplay: "inline" });
   const [chosenId, setChosenId] = useState(preselected ?? "");
-  const [confirming, setConfirming] = useState(false);
-  const [typed, setTyped] = useState("");
+  const { count, confirming, ask, close, armed, gate } = useBulkConfirm(selection, filteredTotal, onAsking);
 
   const resetStart = start.reset;
-  useEffect(() => {
-    setConfirming(false);
-    setTyped("");
-    resetStart();
-  }, [selection, resetStart]);
+  useEffect(() => resetStart(), [selection, resetStart]);
 
   const chosen = startable.find((item) => item.id === chosenId) ?? startable[0];
-  const count = selection.wholeQuery ? filteredTotal : selection.ids.length;
-  const needsTyping = count !== undefined && count >= TYPED_CONFIRMATION_FROM;
-  const armed = count !== undefined && (!needsTyping || typed.trim() === String(count));
   const noun = count === 1 ? "person" : "people";
 
   // More than one request starts is not refused: the server approves a plan and a worker
@@ -94,7 +89,7 @@ export function StartFollowUp({
         : { followUpId: chosen.id, leadIds: selection.ids },
       {
         onSuccess: (result) => {
-          setConfirming(false);
+          close();
           onStarted({ followUp: chosen, result });
         },
       },
@@ -118,9 +113,9 @@ export function StartFollowUp({
       </select>
       <ActionButton
         variant="primary"
-        disabled={!canStart || count === undefined || !chosen}
+        disabled={!canStart || !count || !chosen}
         title={startReason ?? undefined}
-        onClick={() => setConfirming(true)}
+        onClick={ask}
       >
         {count === undefined ? "Start for these people" : `Start for ${formatCount(count)} ${noun}`}
       </ActionButton>
@@ -134,7 +129,7 @@ export function StartFollowUp({
           status={feedback.status}
           confirmDisabled={!armed}
           error={start.error}
-          onCancel={() => setConfirming(false)}
+          onCancel={close}
           onConfirm={run}
         >
           <p className="font-emphasis text-ink">
@@ -143,9 +138,7 @@ export function StartFollowUp({
           <p>Calls keep to your calling hours.</p>
           <p>Anyone already in it is skipped.</p>
           {batched && <p>{`They start in batches of ${FOLLOW_UP_START_MAX}; you can follow them here.`}</p>}
-          {needsTyping && (
-            <TypedConfirmation phrase={String(count)} value={typed} onChange={setTyped} inputMode="numeric" />
-          )}
+          {gate}
         </ConfirmDialog>
       ) : null}
     </>

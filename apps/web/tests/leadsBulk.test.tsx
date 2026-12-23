@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import LeadsPage from "@/app/c/[slug]/leads/page";
@@ -424,6 +425,59 @@ describe("selection scope is never ambiguous", () => {
   });
 });
 
+describe("the ticked are the people on the page, while the list changes under them", () => {
+  it("unticks somebody who left the list, says so, and changes only the rest", async () => {
+    let there = [LEAD_A, LEAD_B];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const { calls } = await renderClientPage(
+      <LeadsPage />,
+      {
+        ...routes({ "POST /v1/leads/search": () => leadList(there, there.length) }),
+        "POST /v1/leads/bulk": { scope: "ids", requested: 1, changed: 1, unchanged: 0, failures: [], plan_id: null },
+      },
+      "acme",
+      client,
+    );
+    await tick("Ramesh Kumar");
+    await tick("Sita Devi");
+    expect(screen.getByRole("region", { name: "2 people on this page selected" })).toBeTruthy();
+
+    // A colleague moved Sita on, and the list was read again.
+    there = [LEAD_A];
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["leads", "acme"] });
+    });
+    expect(await screen.findByRole("region", { name: "1 person on this page selected" })).toBeTruthy();
+    expect(screen.getByText(/Someone you ticked is no longer on this page/)).toBeTruthy();
+
+    await review();
+    fireEvent.click(await screen.findByRole("button", { name: /Apply to 1/ }));
+    const sent = await lastCallTo(calls, "/v1/leads/bulk", "POST");
+    expect((JSON.parse(sent.body ?? "{}") as { ids: string[] }).ids).toEqual([LEAD_A.id]);
+  });
+
+  it("leaves the chosen alone while the question about them is open", async () => {
+    let there = [LEAD_A, LEAD_B];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    await renderClientPage(
+      <LeadsPage />,
+      routes({ "POST /v1/leads/search": () => leadList(there, there.length) }),
+      "acme",
+      client,
+    );
+    await tick("Ramesh Kumar");
+    await tick("Sita Devi");
+    await review();
+    there = [LEAD_A];
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["leads", "acme"] });
+    });
+    expect(screen.getByRole("button", { name: /Apply to 2/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "1 person on this page selected" })).toBeTruthy());
+  });
+});
+
 describe("the confirmation states the consequences before the click", () => {
   it("names the action, the count and the scope above the button", async () => {
     await renderClientPage(<LeadsPage />, routes());
@@ -475,6 +529,15 @@ describe("the confirmation states the consequences before the click", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+
+  it("takes the count typed in Telugu digits, as the tick beside the box says it does", async () => {
+    await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/search": leadList([LEAD_A, LEAD_B], 140) }));
+    fireEvent.click(await screen.findByLabelText("Select all people on this page"));
+    fireEvent.click(await screen.findByRole("button", { name: /Select all 140 matching/ }));
+    await review();
+    fireEvent.change(screen.getByLabelText("Type 140 to confirm"), { target: { value: "౧౪౦" } });
+    expect((screen.getByRole("button", { name: /Apply to 140/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { TypedConfirmation } from "@/components/typedConfirmation";
 import { FIELD_INLINE, NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
 import {
   useAddLeadsToCampaign,
@@ -17,7 +16,8 @@ import {
 import type { Session } from "@/lib/api/client";
 import type { LeadLens } from "@/lib/api/leads";
 
-import { TYPED_CONFIRMATION_FROM, type BulkSelection } from "./BulkActionBar";
+import type { BulkSelection } from "./BulkActionBar";
+import { useBulkConfirm } from "./useBulkConfirm";
 
 /** Only a campaign that has not started calling takes new people. */
 const OPEN_STATUSES = new Set(["draft", "scheduled"]);
@@ -48,6 +48,7 @@ export function AddToCampaign({
   canAdd,
   addReason,
   onAdded,
+  onAsking,
 }: {
   session: Session;
   slug: string;
@@ -60,26 +61,17 @@ export function AddToCampaign({
   canAdd: boolean;
   addReason: string | null;
   onAdded: (added: AddedToCampaign) => void;
+  /** Its confirmation is open (`useBulkConfirm`). */
+  onAsking?: (asking: boolean) => void;
 }) {
   const campaigns = useCampaigns(session);
   const add = useAddLeadsToCampaign(session);
   const feedback = useActionFeedback(add, { errorDisplay: "inline" });
   const [campaignId, setCampaignId] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  const [typed, setTyped] = useState("");
-
-  // A changed selection retracts a confirmation in progress, as the bulk bar's does.
-  useEffect(() => {
-    setConfirming(false);
-    setTyped("");
-  }, [selection]);
+  const { count, confirming, ask, close, armed, gate } = useBulkConfirm(selection, filteredTotal, onAsking);
 
   const open = campaigns.data ? campaigns.data.filter((c) => OPEN_STATUSES.has(c.status)) : [];
   const chosen = open.find((c) => c.id === campaignId) ?? open[0];
-  const count = selection.wholeQuery ? filteredTotal : selection.ids.length;
-
-  const needsTyping = count !== undefined && count >= TYPED_CONFIRMATION_FROM;
-  const armed = count !== undefined && (!needsTyping || typed.trim() === String(count));
   const noun = count === 1 ? "person" : "people";
 
   const run = () => {
@@ -90,7 +82,7 @@ export function AddToCampaign({
         : { campaignId: chosen.id, leadIds: selection.ids },
       {
         onSuccess: (added) => {
-          setConfirming(false);
+          close();
           onAdded({ campaign: chosen, added });
         },
       },
@@ -130,9 +122,9 @@ export function AddToCampaign({
           </select>
           <ActionButton
             variant="primary"
-            disabled={!canAdd || count === undefined || !chosen}
+            disabled={!canAdd || !count || !chosen}
             title={addReason ?? undefined}
-            onClick={() => setConfirming(true)}
+            onClick={ask}
           >
             {count === undefined ? "Add these people" : `Add ${formatCount(count)} ${noun}`}
           </ActionButton>
@@ -148,7 +140,7 @@ export function AddToCampaign({
           status={feedback.status}
           confirmDisabled={!armed}
           error={add.error}
-          onCancel={() => setConfirming(false)}
+          onCancel={close}
           onConfirm={run}
         >
           <p className="font-emphasis text-ink">
@@ -156,9 +148,7 @@ export function AddToCampaign({
           </p>
           <p>Nobody is called now. Calls start with the campaign.</p>
           <p>Skips repeats, do-not-call and non-India numbers.</p>
-          {needsTyping && (
-            <TypedConfirmation phrase={String(count)} value={typed} onChange={setTyped} inputMode="numeric" />
-          )}
+          {gate}
         </ConfirmDialog>
       ) : null}
     </>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { useIsMutating } from "@tanstack/react-query";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useFollowUpActions } from "@/components/calls/followUpActions";
@@ -41,6 +42,7 @@ import {
   type LeadBulkResult,
   type LeadColumn,
   type LeadStatus,
+  lensKey,
 } from "@/lib/api/leads";
 import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
@@ -191,10 +193,16 @@ export function LeadsScreen() {
   const [selection, setSelection] = useState<BulkSelection>(EMPTY_SELECTION);
   /** The batch's answer, kept until dismissed so a partial failure cannot scroll away. */
   const [bulkResult, setBulkResult] = useState<LeadBulkResult | null>(null);
+  /** How many ticked people left the list by themselves, told once. */
+  const [unticked, setUnticked] = useState(0);
   useEffect(() => {
     setSelection(EMPTY_SELECTION);
     setBulkResult(null);
+    setUnticked(0);
   }, [f.currentLens, view]);
+  /** A question about the chosen people is open, or its answer is on the way: they stay as they are. */
+  const [asking, setAsking] = useState(false);
+  const held = useIsMutating() > 0 || asking;
   // These answers outlive the selection, which is cleared once its people are handled.
   const [added, setAdded] = useState<AddedToCampaign | null>(null);
   const [started, setStarted] = useState<StartedFollowUp | null>(null);
@@ -213,12 +221,32 @@ export function LeadsScreen() {
    * said "No people match" over a pager pointing past its own end. Only on the server's
    * answer for THIS offset, never on the previous page's placeholder.
    */
-  const total = leads.isPlaceholderData ? undefined : leads.data?.total;
+  const answer = leads.isPlaceholderData ? undefined : leads.data;
+  const total = answer?.total;
   const { offset, setOffset } = f;
   useEffect(() => {
-    if (total === undefined || offset === 0 || offset < total) return;
+    if (held || total === undefined || offset === 0 || offset < total) return;
     setOffset(Math.max(0, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE));
-  }, [total, offset, setOffset]);
+  }, [held, total, offset, setOffset]);
+
+  /*
+   * Only people on the page are ticked. The list is read again while it is open, and somebody it no
+   * longer shows (another stage by now, or pushed to the next page) would otherwise still be counted,
+   * and called or changed, with nobody able to see it.
+   */
+  useEffect(() => {
+    if (held || !answer || selection.wholeQuery) return;
+    const here = new Set(answer.items.map((lead) => lead.id));
+    const ids = selection.ids.filter((id) => here.has(id));
+    if (ids.length === selection.ids.length) return;
+    setUnticked(selection.ids.length - ids.length);
+    setSelection(ids.length > 0 ? { ids, wholeQuery: false } : EMPTY_SELECTION);
+  }, [held, answer, selection]);
+
+  /** The filters and page the rows on screen are the answer to. While the next answer is read the old
+      rows stand, and the old count with the new filters' words would be a number nobody sent. */
+  const [shown, setShown] = useState({ lens, offset });
+  if (answer && (shown.offset !== offset || lensKey(shown.lens) !== lensKey(lens))) setShown({ lens, offset });
 
   /** The SERVER's resolved columns — what the CSV header is built from — not our request. */
   const columns: LeadColumn[] = leads.data?.columns ?? [];
@@ -233,11 +261,16 @@ export function LeadsScreen() {
   const stageCounts: Record<string, number> = leads.data?.status_counts_matching_search ?? {};
   const stageCount = (s: LeadStatus): number | undefined => lookup(stageCounts, s);
   /** The export takes the same lens as the table, so the file holds `total` leads. */
-  const exportTotal = leads.data?.total ?? null;
+  const exportTotal = total ?? null;
   /** False only for a member without `leads:write`; fails closed with a sentence. */
   const readOnly = !mayEditLead.allowed;
   /** "Assigned to me" needs the server's own id for this person; no id, no chip. */
   const myUserId = me.data?.user_id ?? undefined;
+  // Kept for the tab, so after a colleague signs in on the same computer it still held the one before.
+  const { assignedTo, setAssignedTo } = f;
+  useEffect(() => {
+    if (myUserId && assignedTo && assignedTo !== myUserId) setAssignedTo(myUserId);
+  }, [myUserId, assignedTo, setAssignedTo]);
 
   /* `canDialOut` is the ONE definition of "this agent can place a call"
      (src/lib/agentState.ts), shared with the agents screen and the campaign picker. */
@@ -299,7 +332,10 @@ export function LeadsScreen() {
     canCall,
     followUp,
     selection,
-    setSelection,
+    setSelection: (update) => {
+      setUnticked(0);
+      setSelection(update);
+    },
     filtered,
     askTerm: f.askTerm,
     onClearFilters: f.clearFilters,
@@ -341,7 +377,7 @@ export function LeadsScreen() {
   const panelId = useId();
 
   /** The server said this account has nobody yet, filters or not: there is nothing to narrow. */
-  const nobodyYet = leads.data?.total === 0 && !filtered && !f.askTerm;
+  const nobodyYet = total === 0 && !filtered && !f.askTerm;
   const desk = view === "desk" && !nobodyYet;
   const needLabel = leads.data?.available_columns.find((column) => column.key === needKey)?.label ?? null;
 
@@ -397,9 +433,9 @@ export function LeadsScreen() {
           leads.data ? (
             <>
               <b className="tabular-nums">{formatCount(leads.data.total)}</b>{" "}
-              {scopeLabel(lens, leads.data.total, stageLabel)}.
+              {scopeLabel(shown.lens, leads.data.total, stageLabel)}.
               {/* What each stage holds, said only over a list no stage narrows. */}
-              {!lens.status && interested + reached > 0 ? (
+              {!shown.lens.status && interested + reached > 0 ? (
                 <>
                   {" "}
                   {[
@@ -414,7 +450,7 @@ export function LeadsScreen() {
               <span className="inline-flex align-middle">
                 <InfoTip label="these counts" align="end">
                   <p>
-                    {narrowedBeyondStatus(lens)
+                    {narrowedBeyondStatus(shown.lens)
                       ? "Stage counts follow your other filters."
                       : `Stage counts cover every ${nouns.lead}.`}
                   </p>
@@ -440,7 +476,9 @@ export function LeadsScreen() {
               // WITHOUT `ask`. The API refuses a lens carrying a question on the export
               // (`_ASK_CANNOT_BE_EXPORTED`): a ranking is not "the whole filtered set" the file
               // promises. The button is disabled with that sentence, so this is the belt.
-              onExport={() => exporting.run({ ...lens, ask: undefined })}
+              // With the search as typed: the table follows it a moment later, and a press in that
+              // moment took everybody.
+              onExport={() => exporting.run({ ...lens, search: f.search.trim() || undefined, ask: undefined })}
               mayExport={mayExport}
               ranked={Boolean(f.askTerm)}
               refusal={exportRefused}
@@ -608,7 +646,7 @@ export function LeadsScreen() {
 
         {/* Loading and failure are one answer for both views. `leads.data` can survive a
           failed REFETCH and those rows are real, so the guard is on data, not on error. */}
-        {desk ? null : leads.isLoading ? (
+        {desk ? null : leads.isLoading || (leads.isPlaceholderData && items.length === 0) ? (
           <Skeleton rows={6} label={`Loading your ${nouns.leads}`} />
         ) : !leads.data ? null : (
           // The page before stands in while the next one is read; it is dimmed, never passed off as it.
@@ -657,11 +695,27 @@ export function LeadsScreen() {
           {followUps.error != null && picking ? (
             <ProblemNotice what="Your Follow-ups did not load." error={followUps.error} onRetry={() => followUps.refetch()} />
           ) : null}
+          {unticked > 0 ? (
+            <NoticeBox
+              tone="neutral"
+              role="status"
+              action={
+                <button type="button" className={TEXT_ACTION} onClick={() => backToList(() => setUnticked(0))}>
+                  Dismiss
+                </button>
+              }
+            >
+              {unticked === 1
+                ? "Someone you ticked is no longer on this page, so they are not chosen any more."
+                : `${formatCount(unticked)} people you ticked are no longer on this page, so they are not chosen any more.`}
+            </NoticeBox>
+          ) : null}
           <BulkActionBar
+            onAsking={setAsking}
             selection={selection}
             // `undefined` while unknown: the confirmation states how many rows it changes,
             // and a manufactured 0 there is the one number nobody would question (§52).
-            filteredTotal={leads.data?.total}
+            filteredTotal={total}
             pageSize={items.length}
             members={members.data}
             canWrite={mayEditLead.allowed}
@@ -696,7 +750,8 @@ export function LeadsScreen() {
                 href={href}
                 selection={selection}
                 lens={lens}
-                filteredTotal={leads.data?.total}
+                filteredTotal={total}
+                onAsking={setAsking}
                 canAdd={mayDispatch.allowed}
                 addReason={mayDispatch.reason}
                 onAdded={(next) => {
@@ -714,7 +769,8 @@ export function LeadsScreen() {
                   preselected={followUpId}
                   selection={selection}
                   lens={lens}
-                  filteredTotal={leads.data?.total}
+                  filteredTotal={total}
+                  onAsking={setAsking}
                   canStart={mayDispatch.allowed}
                   startReason={mayDispatch.reason}
                   onStarted={(next) => {
@@ -731,8 +787,9 @@ export function LeadsScreen() {
           <LeadsFooter
             leads={leads}
             items={items}
-            offset={f.offset}
-            lens={lens}
+            offset={shown.offset}
+            page={f.offset}
+            lens={shown.lens}
             onOffsetChange={(next) => {
               f.setOffset(next);
               rowsTop.current?.scrollIntoView?.({ block: "start" });

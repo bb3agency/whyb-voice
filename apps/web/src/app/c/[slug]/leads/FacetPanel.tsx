@@ -9,6 +9,24 @@ import { capturedValue } from "@/lib/leadLabels";
 const choiceWords = (value: string) => capturedValue({ type: "enum", value }) ?? value;
 
 /**
+ * The server's facets, and with them any value being filtered on that it no longer lists (nobody
+ * holds it now, or the field was taken off the capture list): a filter in force stays on screen,
+ * where it can be taken off.
+ */
+function withChosen(facets: LeadFacets["facets"], selected: Record<string, string[]>): LeadFacets["facets"] {
+  const missing = (key: string, listed: readonly { value: string }[]) =>
+    (selected[key] ?? [])
+      .filter((value) => !listed.some((each) => each.value === value))
+      .map((value) => ({ value, count: 0, declared: true }));
+  const known = facets.map((facet) => ({ ...facet, values: [...facet.values, ...missing(facet.key, facet.values)] }));
+  const gone = Object.keys(selected)
+    .filter((key) => !facets.some((facet) => facet.key === key))
+    .map((key) => ({ key, label: choiceWords(key), values: missing(key, []) }))
+    .filter((facet) => facet.values.length > 0);
+  return [...known, ...gone];
+}
+
+/**
  * The filter rail, built from the per-agent EXTRACTION SCHEMA (SURFACES §2).
  *
  * Never a hard-coded field list: a clinic's capture list and a builder's have nothing in
@@ -32,6 +50,7 @@ const choiceWords = (value: string) => capturedValue({ type: "enum", value }) ??
 export function FacetPanel({
   facets,
   loading,
+  updating = false,
   error,
   selected,
   onChange,
@@ -39,6 +58,8 @@ export function FacetPanel({
 }: {
   facets: LeadFacets | undefined;
   loading: boolean;
+  /** The counts are of the filters before; the new ones are on their way. */
+  updating?: boolean;
   error: unknown;
   selected: Record<string, string[]>;
   onChange: (next: Record<string, string[]>) => void;
@@ -53,7 +74,8 @@ export function FacetPanel({
   // An agent whose capture list has no enum fields has no facets, and that is a fact
   // rather than a failure — the panel simply is not there, and the status chips above it
   // still are.
-  if (!facets?.facets.length) return null;
+  const shown = withChosen(facets?.facets ?? [], selected);
+  if (!facets || !shown.length) return null;
 
   const toggle = (key: string, value: string) => {
     const current = selected[key] ?? [];
@@ -71,7 +93,7 @@ export function FacetPanel({
   const anySelected = Object.values(selected).some((v) => v.length);
 
   return (
-    <div className="space-y-3">
+    <div aria-busy={updating || undefined} className={`space-y-3 transition-opacity ${updating ? "opacity-50" : ""}`}>
       {anySelected && (
         <button
           type="button"
@@ -82,7 +104,7 @@ export function FacetPanel({
         </button>
       )}
 
-      {facets.facets.map((facet) => (
+      {shown.map((facet) => (
         <fieldset key={facet.key} className="space-y-1.5">
           {/* A PERSISTENT VISIBLE LABEL for the group. `<legend>` rather than an
               aria-label, so it is readable by everyone and not only by axe. */}

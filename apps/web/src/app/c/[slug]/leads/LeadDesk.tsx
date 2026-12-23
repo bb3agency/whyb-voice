@@ -101,6 +101,8 @@ function DeskColumn({
     const leadId = event.dataTransfer.getData(DRAG_TYPE);
     if (!leadId || readOnly) return;
     event.preventDefault();
+    // Put back where it was picked up: nothing to change.
+    if (answer?.items.some((lead) => lead.id === leadId && lead.status === stage)) return;
     rows.edit(leadId, { status: stage });
   };
 
@@ -125,7 +127,8 @@ function DeskColumn({
         {total !== undefined && <span className="text-body font-semibold tabular-nums text-ink">{formatCount(total)}</span>}
       </header>
       <div className="min-h-24 flex-1 space-y-2">
-        {column.error ? (
+        {/* A later read that failed leaves the people already here; the page says it once. */}
+        {column.error && !answer ? (
           <ProblemNotice what="This stage did not load." error={column.error} onRetry={() => void column.refetch()} />
         ) : !answer ? (
           <Skeleton rows={2} label={`Loading ${stageLabel(stage)}`} />

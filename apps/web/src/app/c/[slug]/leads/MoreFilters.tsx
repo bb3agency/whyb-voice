@@ -53,7 +53,13 @@ export function MoreFilters({
   onAssignedToMe: (on: boolean) => void;
   /** The server's answer; undefined until `/v1/me` has answered, and then no line shows. */
   impersonating: boolean | undefined;
-  facets: { data: LeadFacets | undefined; isLoading: boolean; error: unknown; refetch: () => unknown };
+  facets: {
+    data: LeadFacets | undefined;
+    isLoading: boolean;
+    isPlaceholderData: boolean;
+    error: unknown;
+    refetch: () => unknown;
+  };
   facetValues: Record<string, string[]>;
   onFacetValues: (next: Record<string, string[]>) => void;
   views: { data: SavedView[] | undefined; error: unknown; refetch: () => unknown };
@@ -97,6 +103,7 @@ export function MoreFilters({
       <FacetPanel
         facets={facets.data}
         loading={facets.isLoading}
+        updating={facets.isPlaceholderData}
         error={facets.error}
         selected={facetValues}
         onChange={onFacetValues}

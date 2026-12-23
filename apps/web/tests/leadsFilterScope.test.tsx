@@ -16,7 +16,7 @@ import { istDateStamp } from "@/components/ui";
 import { shiftDay } from "@/lib/callFilters";
 
 import { readInfoTip } from "./infoTip";
-import { lensOf, problem, renderClientPage, type ApiCall } from "./harness";
+import { csv, lensOf, problem, renderClientPage, stillLoading, stubDownloads, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 
 /**
@@ -240,10 +240,9 @@ describe("'Clear the filters' clears the filters — all of them", () => {
     expect(narrowed.ask).toBe("3BHK in Gachibowli");
     expect(narrowed.assigned_to).toBe("u1");
 
+    const clear = await screen.findByRole("button", { name: "Clear the filters" });
     await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Clear the filters" }),
-      );
+      fireEvent.click(clear);
     });
 
     await waitFor(() => {
@@ -301,13 +300,77 @@ describe("the two counts say what they are counts OF", () => {
 
     // The header count is 12 of a narrowed set — "12 leads" beside a filtered table
     // reads as the account total.
-    expect(container.textContent).toContain("people matching your filters");
+    // Said with the answer to those filters: until it is in, the old count keeps the old words.
+    await waitFor(() => expect(container.textContent).toContain("people matching your filters"));
     // And the six badges beside it are the server's counts over that same narrowed
     // scope (crm/service.py), so they are not "this account" either.
     await waitFor(async () => {
       expect(await readInfoTip("these counts")).toContain("Stage counts follow your other filters.");
     });
     expect(await readInfoTip("these counts")).not.toContain("Stage counts cover every lead.");
+  });
+});
+
+describe("while the next answer is on its way", () => {
+  it("does not call the account empty because the last filter was", async () => {
+    // Come back to a filter that matches nobody: the whole list has not been read yet.
+    window.sessionStorage.setItem("whyb:screen:acme:leads", JSON.stringify({ assignedTo: "u1" }));
+    let slow = false;
+    const { container } = await renderClientPage(
+      <LeadsPage />,
+      routes({ "POST /v1/leads/search": (call: ApiCall) => (slow ? stillLoading() : answer(call)) }),
+    );
+    await screen.findByText("No people match these filters.");
+    slow = true;
+    fireEvent.click(screen.getByRole("button", { name: "Clear the filters" }));
+    expect(await screen.findByText("Loading your leads")).toBeTruthy();
+    expect(container.textContent).not.toContain("Nobody here yet");
+    expect(screen.getByLabelText("Search leads")).toBeTruthy();
+    window.sessionStorage.clear();
+  });
+
+  it("keeps a captured answer that is filtering on screen when nobody holds it any more", async () => {
+    window.sessionStorage.setItem("whyb:screen:acme:leads", JSON.stringify({ facetValues: { reason: ["root_canal"] } }));
+    const { calls } = await renderClientPage(<LeadsPage />, routes());
+    const chip = await screen.findByRole("button", { name: /root canal/i });
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip);
+    await waitFor(() => expect(lastSearchLens(calls).f ?? []).toEqual([]));
+    window.sessionStorage.clear();
+  });
+
+  it("asks for this person's own leads, not those of whoever used the tab before", async () => {
+    window.sessionStorage.setItem("whyb:screen:acme:leads", JSON.stringify({ assignedTo: "somebody-else" }));
+    const { calls } = await renderClientPage(<LeadsPage />, routes());
+    await waitFor(() => expect(lastSearchLens(calls).assigned_to).toBe("u1"));
+    window.sessionStorage.clear();
+  });
+
+  it("keeps the count with the filters it was counted under", async () => {
+    let slow = false;
+    const { container } = await renderClientPage(
+      <LeadsPage />,
+      routes({ "POST /v1/leads/search": (call: ApiCall) => (slow ? stillLoading() : answer(call)) }),
+    );
+    await screen.findByText("Ramesh Kumar");
+    slow = true;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("radio", { name: /^Goal reached/ }));
+    });
+    expect(container.textContent).toMatch(/1 person\./);
+    expect(container.textContent).not.toMatch(/1 person at/);
+  });
+});
+
+it("exports the search as typed, not the list from a moment before", async () => {
+  stubDownloads();
+  const { calls } = await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/export.csv": csv("Name\n") }));
+  await screen.findByText("Ramesh Kumar");
+  fireEvent.change(screen.getByLabelText("Search leads"), { target: { value: "Ramesh" } });
+  fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+  await waitFor(() => {
+    const sent = calls.find((call) => call.path === "/v1/leads/export.csv");
+    expect(sent && lensOf(sent).search).toBe("Ramesh");
   });
 });
 

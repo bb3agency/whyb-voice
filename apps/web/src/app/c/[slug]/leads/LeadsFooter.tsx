@@ -17,12 +17,16 @@ export function LeadsFooter({
   leads,
   items,
   offset,
+  page = offset,
   lens,
   onOffsetChange,
 }: {
   leads: { data: LeadList | undefined };
   items: unknown[];
+  /** Where the rows on screen begin, and the filters they answer. */
   offset: number;
+  /** Where the page asked for begins; the same, except while it is being read. */
+  page?: number;
   lens: LeadLens;
   onOffsetChange: (offset: number) => void;
 }) {
@@ -49,8 +53,8 @@ export function LeadsFooter({
       {total > PAGE_SIZE && (
         <Pagination
           count={Math.ceil(total / PAGE_SIZE)}
-          page={Math.floor(offset / PAGE_SIZE) + 1}
-          onPageChange={(page) => onOffsetChange((page - 1) * PAGE_SIZE)}
+          page={Math.floor(page / PAGE_SIZE) + 1}
+          onPageChange={(next) => onOffsetChange((next - 1) * PAGE_SIZE)}
           label="Lead pages"
         />
       )}

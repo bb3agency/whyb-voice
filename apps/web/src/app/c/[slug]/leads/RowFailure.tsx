@@ -36,7 +36,9 @@ export function errorSentence(error: unknown): string | null {
   // the API wrote for a person to read. A request that never reached the API (a dropped
   // connection, a sleeping laptop) has no `detail` at all, so it gets a sentence about
   // the connection rather than a blank cell.
-  if (error instanceof Error && error.message) return `Not saved. ${error.message}`;
+  // With no reply nobody knows whether it was saved, and its own words say so.
+  const noReply = error instanceof ApiProblem && error.status === 0;
+  if (error instanceof Error && error.message) return noReply ? error.message : `Not saved. ${error.message}`;
   return "Not saved. Check your connection.";
 }
 
