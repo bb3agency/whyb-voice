@@ -133,7 +133,7 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
     ),
     AdminScreen(
         "/admin/ops/reply-speed",
-        "Reply speed by language",
+        "Reply speed",
         "Calls and quality",
         "The fleet's weekly reply speed, by language.",
         "ops:manage",
