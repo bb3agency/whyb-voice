@@ -100,7 +100,7 @@ export function SecretsPanel({
       <Panel>
         <WithheldPanel
           title="Vendor credentials"
-          reason={forbiddenReason(query.error) ?? "Your admin role cannot see installed credentials."}
+          reason={forbiddenReason(query.error) ?? "Your admin role cannot see the saved credentials."}
           subject="The key names this platform holds and the last four characters of each."
         />
       </Panel>
@@ -113,7 +113,7 @@ export function SecretsPanel({
       <Section
         title="Vendor credentials"
         description="The vendor keys this platform holds, shown only by their last four characters."
-        info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard: it is never kept anywhere you can read it back."
+        info="You can save a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard: it is never kept anywhere you can read it back."
       />
       {listed && (
         <p className="text-meta tabular-nums text-ink-muted">
@@ -129,8 +129,8 @@ export function SecretsPanel({
     <Panel>
       <ProblemNotice
         error={query.error}
-        what={listed ? "We could not read the credentials again" : "We could not load the credentials"}
-        note={listed ? "The list below is from before." : "Do not install a key over one that may be working."}
+        what={listed ? "The credentials did not refresh." : "The credentials did not load."}
+        note={listed ? "The list below is from before." : "Do not save a key over one that may be working."}
         onRetry={() => query.refetch()}
       />
     </Panel>
@@ -227,7 +227,7 @@ export function SecretRow({
   const [removing, setRemoving] = useState(false);
   const [removedAt, setRemovedAt] = useState(0);
   const name = credentialLabel(secret.key);
-  const act = secret.installed ? "Rotate" : "Install";
+  const act = secret.installed ? "Replace" : "Save";
 
   return (
     <div className="py-3.5">
@@ -275,7 +275,7 @@ export function SecretRow({
         </div>
         {!inline.open && (
           <div className="flex shrink-0 items-center gap-4 sm:-my-1.5 sm:touch:-my-3">
-            <SavedTick at={inline.savedAt} label="Stored" />
+            <SavedTick at={inline.savedAt} label="Saved" />
             <SavedTick at={removedAt} label="Removed" />
             <button
               ref={inline.opener}
@@ -347,7 +347,7 @@ export function removalConsequence(key: string): string {
     case "openai_api_key":
       return "Anything using OpenAI models will stop using OpenAI until a new key is added.";
     default:
-      return "Anything on this platform that uses this key stops using it until a new one is installed.";
+      return "Anything on this platform that uses this key stops using it until a new one is saved.";
   }
 }
 
@@ -462,7 +462,7 @@ function SecretForm({
     },
   );
 
-  const act = secret.installed ? "Rotate" : "Install";
+  const act = secret.installed ? "Replace" : "Save";
   const word = secret.key.toUpperCase();
   const valid = useFormValidation();
   const ready = first || confirmationMatches(confirm, word, "exact");
@@ -539,9 +539,9 @@ function SecretForm({
       )}
 
       <label className="block">
-        <span className={FIELD_LABEL}>Reason</span>
+        <span className={FIELD_LABEL}>Why</span>
         <input
-          {...valid.field("reason", "Say why this key is being stored.")}
+          {...valid.field("reason", "Say why this key is being saved.")}
           required
           minLength={3}
           maxLength={500}
@@ -619,8 +619,8 @@ function SecretForm({
           type="submit"
           disabled={!ready}
           status={saveFeedback.status}
-          pendingLabel="Storing…"
-          successLabel="Stored"
+          pendingLabel="Saving…"
+          successLabel="Saved"
         >
           {act}
         </ActionButton>
@@ -718,7 +718,7 @@ export function KeyManagementPanel({
         {query.error && (
           <ProblemNotice
             error={query.error}
-            what="We could not load the key-management state"
+            what="The key management did not load."
             note="The count is unknown, so do not remove PLATFORM_KEK_RETIRED yet. The re-lock below still works."
             onRetry={() => query.refetch()}
           />

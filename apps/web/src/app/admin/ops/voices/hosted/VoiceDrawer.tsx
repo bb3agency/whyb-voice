@@ -614,7 +614,7 @@ function AgentsSection({ voice }: { voice: HostedVoice }) {
       {agents.error != null ? (
         <ReadFailure
           error={agents.error}
-          what="The agents on this voice could not be read"
+          what="The agents on this voice did not load."
           onRetry={() => void agents.refetch()}
         />
       ) : !agents.data ? (

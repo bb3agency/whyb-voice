@@ -33,7 +33,7 @@ export const TENANT_SECTION_GROUPS: readonly TenantSectionGroup[] = [
       { path: "/agents", label: "Agents" },
       { path: "/numbers", label: "Numbers" },
       { path: "/lead-details", label: "Lead details" },
-      { path: "/llm-model", label: "Language model" },
+      { path: "/llm-model", label: "AI model" },
     ],
   },
   { label: "Campaigns", items: [{ path: "/campaigns", label: "Campaigns" }] },
@@ -63,7 +63,7 @@ export const TENANT_SECTION_GROUPS: readonly TenantSectionGroup[] = [
     items: [
       { path: "/profile", label: "Business details" },
       // Members and invitations are one page; `/invitations` redirects into it.
-      { path: "/members", label: "People", alsoMatches: ["/invitations"] },
+      { path: "/members", label: "Team", alsoMatches: ["/invitations"] },
       // The whole client's default. Not under Agents: an agent's own page has a Call handling part,
       // and two links of one name that set different things sat on that page together.
       { path: "/call-handling", label: "Call handling" },

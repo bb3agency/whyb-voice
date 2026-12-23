@@ -63,7 +63,7 @@ export default function MaintenancePage() {
         <Panel>
           <ReadFailure
             error={board.error}
-            what="The maintenance board could not be read"
+            what="The maintenance board did not load."
             note="This is not an empty schedule. Do not book a window until it reads."
             onRetry={() => void board.refetch()}
           />
@@ -72,7 +72,7 @@ export default function MaintenancePage() {
         // TanStack pauses a query while the browser is offline: no data, no error, not
         // loading. That is no more "no window" than a failure is.
         <Panel>
-          <NoticeBox tone="warn" title="The maintenance board could not be read">
+          <NoticeBox tone="warn" title="The maintenance board did not load.">
             <p>This is not an empty schedule. Do not book a window until it reads.</p>
           </NoticeBox>
         </Panel>

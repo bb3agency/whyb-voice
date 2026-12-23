@@ -228,12 +228,12 @@ function SlowdownForm({
       {!unchanged && (
         <Consequence title={`${loadShedModeCopy(target).name} applies to every client at once`}>
           <p className="text-ink-muted">{LOAD_SHED[target].blast}</p>
-          <p className="text-meta text-ink-muted">Running campaigns and inbound calls are not affected.</p>
+          <p className="text-meta text-ink-muted">Running campaigns and incoming calls are not affected.</p>
         </Consequence>
       )}
 
       <label className="block">
-        <span className={FIELD_LABEL}>Reason</span>
+        <span className={FIELD_LABEL}>Why</span>
         <input
           {...valid.field("reason", "Say why you are making this change.")}
           required

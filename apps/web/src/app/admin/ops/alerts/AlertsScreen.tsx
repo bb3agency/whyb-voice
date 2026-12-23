@@ -236,7 +236,7 @@ export function AlertsScreen() {
             <Panel>
               <ReadFailure
                 error={report.error}
-                what="The platform's alerts could not be read"
+                what="The platform's alerts did not load."
                 onRetry={() => void report.refetch()}
               />
             </Panel>

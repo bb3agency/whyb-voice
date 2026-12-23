@@ -197,7 +197,7 @@ export function ReplyTimesScreen() {
         </Panel>
       ) : report.error != null ? (
         <Panel>
-          <ReadFailure error={report.error} what="The response-time report could not be read" onRetry={() => void report.refetch()} />
+          <ReadFailure error={report.error} what="The response-time report did not load." onRetry={() => void report.refetch()} />
         </Panel>
       ) : !data ? (
         <>

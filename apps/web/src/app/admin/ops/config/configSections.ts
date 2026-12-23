@@ -390,7 +390,7 @@ export function searchTargets(
       anchor: credentialAnchor(key),
       section: CREDENTIALS_SECTION.id,
       title: key,
-      detail: "A vendor credential. Install or replace it here; a stored key is never shown.",
+      detail: "A vendor credential. Save or replace it here; a stored key is never shown.",
       words: [key, key.replace(/_/g, " ")],
     });
   }

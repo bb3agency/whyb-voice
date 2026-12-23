@@ -75,11 +75,11 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           <NoticeBox
             tone="warn"
             title={`${formatCount(read.out_of_sync)} of ${formatCount(read.live_agents)} engine agents are running something else`}
-            infoLabel="a drifted agent"
+            infoLabel="an agent that differs"
             info="Their script, greeting or voice differs from ours. Publishing again overwrites it, and it may be a deliberate emergency change."
           >
             <p className="mt-1">
-              Oldest divergence: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
+              Oldest since: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
               Compare the agent with the voice platform.
             </p>
           </NoticeBox>
@@ -93,7 +93,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             <p className="mt-1">
               {read.undetermined > 0
                 ? `${formatCount(read.undetermined)} could not be read. Retried next check; if it persists, check the voice platform.`
-                : "No divergence found."}
+                : "Nothing differs."}
             </p>
           </NoticeBox>
         )}

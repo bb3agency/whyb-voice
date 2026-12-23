@@ -157,7 +157,7 @@ export default function LlmModelPage({
            `/commercials` withholds its own form for the same reason. */
         <Panel>
           <ProblemNotice
-            what="The language model did not load."
+            what="The AI model did not load."
             error={defaults.error ?? new Error("No answer came back.")}
             onRetry={() => defaults.refetch()}
             note="You can change it once it loads: a blind change could undo a colleague's and move this client's per-minute charge."
@@ -394,10 +394,10 @@ function PerMinute({ option }: { option: LlmModelOption }) {
 function priceChangeSentence(from: string | undefined, to: string | undefined): string | null {
   const order = compareRates(to, from);
   if (order === "unknown") return null;
-  if (order === "same") return "the same per-minute price as now";
+  if (order === "same") return "the same price a minute as now";
   const difference = rateDifference(to, from);
   if (difference === null) return null;
-  return `${formatRupeeRateExact(difference)} per minute ${order === "dearer" ? "more" : "less"} than now`;
+  return `${formatRupeeRateExact(difference)} a minute ${order === "dearer" ? "more" : "less"} than now`;
 }
 
 /** Our green, on the row's first line, and large enough for a finger. */
@@ -567,7 +567,7 @@ function ChoiceForm({
       info={
         <>
           <p>
-            Each row shows what the model adds to this client&apos;s bill per minute, and what
+            Each row shows what the model adds to this client&apos;s bill a minute, and what
             a minute of a five-minute call costs us. Both compare with today&apos;s model.
           </p>
           <p>
@@ -671,14 +671,14 @@ function ChoiceForm({
                     ? "Unknown: this model has no price."
                     : `${
                         compareRates(projectedSurcharge, "0") === "same"
-                          ? "Nothing per minute"
-                          : `${formatRupeeRateExact(projectedSurcharge)} per minute`
+                          ? "Nothing extra"
+                          : `${formatRupeeRateExact(projectedSurcharge)} a minute`
                       }${surchargeChange === null ? "" : `, ${surchargeChange}`}.`}
                 </Fact>
                 <Fact label="It costs us">
                   {projectedOption === undefined
                     ? "Unknown: this model has no price."
-                    : `${formatRupeeRateExact(projectedOption.platform_cost_inr_per_minute)} per minute of a five-minute call${costChange === null ? "" : `, ${costChange}`}.`}
+                    : `${formatRupeeRateExact(projectedOption.platform_cost_inr_per_minute)} a minute of a five-minute call${costChange === null ? "" : `, ${costChange}`}.`}
                 </Fact>
                 <Fact label="Undo">None. Change it back instead.</Fact>
               </dl>
@@ -799,8 +799,8 @@ function ModelOption({
         <span className="mt-0.5 block text-ink-muted">
           {compareRates(option.client_surcharge_inr_per_minute, "0") === "same"
             ? "No extra charge to them"
-            : `+${formatRupeeRateExact(option.client_surcharge_inr_per_minute)} per minute to them`}{" "}
-          · {formatRupeeRateExact(option.platform_cost_inr_per_minute)} per minute to us
+            : `+${formatRupeeRateExact(option.client_surcharge_inr_per_minute)} a minute to them`}{" "}
+          · {formatRupeeRateExact(option.platform_cost_inr_per_minute)} a minute to us
           {option.is_platform_default ? " · the platform default" : ""}
         </span>
         {/* Only when there IS a comparison to make. `priceChangeSentence` returns null

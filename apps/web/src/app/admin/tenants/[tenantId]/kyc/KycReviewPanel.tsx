@@ -33,6 +33,7 @@ import {
   useSetDigiLockerRequirement,
   type AdminKyc,
 } from "@/lib/api/kycReview";
+import { wordsFor } from "@/lib/plainWords";
 import { useLanded } from "@/app/admin/useLanded";
 import { useToast } from "@/components/arc/toast";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -200,7 +201,7 @@ function ReviewCard({
         <ul className="mt-1 divide-y divide-line text-body">
           {record.documents.map((document) => (
             <li key={document.id} className="flex items-center justify-between gap-3 py-2 last:pb-0">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{lookup(KIND_LABEL, document.kind) ?? document.kind}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{wordsFor(KIND_LABEL, document.kind)}</span>
               {document.held ? (
                 <button
                   type="button"

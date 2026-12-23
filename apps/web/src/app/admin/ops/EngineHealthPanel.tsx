@@ -49,7 +49,7 @@ export function EngineHealthPanel() {
   if (health.error || !health.data) {
     return (
       <Section panel title={title}>
-        <ProblemNotice error={health.error} what="We could not ask whether the voice platform answers" onRetry={() => void health.refetch()} />
+        <ProblemNotice error={health.error} what="Whether the voice platform answers did not load." onRetry={() => void health.refetch()} />
       </Section>
     );
   }

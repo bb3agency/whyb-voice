@@ -73,7 +73,7 @@ const opsRoutes = (over: Routes): Routes => ({
   ...over,
 });
 
-const HALT = /Halt all outbound calling/;
+const HALT = /Halt all outgoing calls/;
 
 async function halt(): Promise<void> {
   const opener = await screen.findByRole<HTMLButtonElement>("button", { name: HALT });
@@ -117,7 +117,7 @@ describe("the big red switch", () => {
     );
     await halt();
     fireEvent.click(screen.getByRole("button", { name: HALT }));
-    expect(await screen.findByText("Outbound calling is halted for every client")).toBeTruthy();
+    expect(await screen.findByText("Outgoing calls are halted for every client")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("textbox", { name: /Type HALT/ })).toBeNull());
     expect(calls.filter((call: ApiCall) => call.method === "POST")).toHaveLength(1);
   });
@@ -133,7 +133,7 @@ describe("the big red switch", () => {
     await act(async () => {
       window.dispatchEvent(new Event("visibilitychange"));
     });
-    await screen.findByText("We do not know whether outbound calling is halted");
+    await screen.findByText("We do not know whether outgoing calls are halted");
     expect(screen.queryByRole("button", { name: HALT })).toBeNull();
     up = true;
     fireEvent.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
@@ -278,7 +278,7 @@ describe("a notice under a write", () => {
   it("says so when the server refused it, and names a read that ran out of time", () => {
     render(<ProblemNotice error={new ApiProblem(409, { detail: "Agents are moving." })} what="Nothing was switched" />);
     expect(screen.getByText("Nothing was switched")).toBeTruthy();
-    render(<ProblemNotice error={new TimeoutProblem(1000)} what="We could not load the engines" onRetry={() => undefined} />);
-    expect(screen.getByText("We could not load the engines")).toBeTruthy();
+    render(<ProblemNotice error={new TimeoutProblem(1000)} what="The engines did not load." onRetry={() => undefined} />);
+    expect(screen.getByText("The engines did not load.")).toBeTruthy();
   });
 });

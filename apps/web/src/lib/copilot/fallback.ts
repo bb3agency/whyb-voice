@@ -81,7 +81,7 @@ export function fallbackTitle(route: string, realm: "client" | "admin"): string 
     .split("/")
     .filter((segment) => segment !== "" && segment !== HIDDEN)
     .at(-1);
-  if (named === undefined) return realm === "admin" ? "Admin console" : "Your account";
+  if (named === undefined) return realm === "admin" ? "Operator console" : "Your account";
   const words = named.replace(/-/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

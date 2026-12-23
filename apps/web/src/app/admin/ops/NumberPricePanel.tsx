@@ -97,7 +97,7 @@ export function NumberPricePanel() {
         {price.error && (
           <ProblemNotice
             error={price.error}
-            what="We could not load the phone number price"
+            what="The phone number price did not load."
             onRetry={() => price.refetch()}
           />
         )}
@@ -105,7 +105,7 @@ export function NumberPricePanel() {
 
         {current && !current.attested && (
           <NoticeBox tone="warn" title="No price recorded. Clients cannot buy a number">
-            <p className="mt-1">Record the carrier&apos;s price to turn on Buy.</p>
+            <p className="mt-1">Record the carrier&apos;s price to switch on Buy.</p>
           </NoticeBox>
         )}
 

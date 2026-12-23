@@ -23,7 +23,7 @@ const RULE_SCREENS: Record<string, RuleScreen> = {
   // telemarketer, which WHYB Voice is not (D-692), so no operator can honestly record one; the
   // row is filed as `outside`, not ours.
   // The cap is raised by `SpendCapPanel`, which lives on the Spend page.
-  spend_cap: { href: (id) => `/admin/tenants/${id}/spend`, cta: "Open the cap" },
+  spend_cap: { href: (id) => `/admin/tenants/${id}/spend`, cta: "Open the spending limit" },
   no_credits: { href: (id) => `/admin/tenants/${id}/credits`, cta: "Open credits" },
   account_closed: { href: (id) => `/admin/tenants/${id}/closure`, cta: "Open closure" },
   account_suspended: { href: (id) => `/admin/tenants/${id}/lifecycle`, cta: "Open account state" },

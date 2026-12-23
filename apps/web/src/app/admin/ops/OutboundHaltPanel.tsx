@@ -58,16 +58,16 @@ export function OutboundHaltPanel({
   const [did, setDid] = useState("Halted");
 
   return (
-    <DangerZone title="Outbound calling: every client at once">
+    <DangerZone title="Outgoing calls: every client at once">
       <div className="space-y-4">
         {known && (
           <NoticeBox
             tone={halted ? "stop" : "ok"}
-            title={halted ? "Outbound calling is halted for every client" : "Outbound calling is running"}
+            title={halted ? "Outgoing calls are halted for every client" : "Outgoing calls are running"}
           >
             {halted ? (
               <>
-                <p>No outbound call is placed for any client. Inbound calls are unaffected.</p>
+                <p>No outgoing call is placed for any client. Incoming calls are still answered.</p>
                 {/* The one question whoever finds the platform halted asks first. */}
                 <p>
                   <span className="font-semibold text-ink">Reason on the record:</span>{" "}
@@ -75,7 +75,7 @@ export function OutboundHaltPanel({
                 </p>
               </>
             ) : (
-              <p className="mt-1">Campaigns dial normally, each within its own compliance gate.</p>
+              <p className="mt-1">Campaigns dial normally, each after its own compliance checks.</p>
             )}
           </NoticeBox>
         )}
@@ -112,7 +112,7 @@ export function OutboundHaltPanel({
 }
 
 function actionOf(halted: boolean): string {
-  return halted ? "Resume outbound calling" : "Halt all outbound calling";
+  return halted ? "Resume outgoing calls" : "Halt all outgoing calls";
 }
 
 function HaltForm({
@@ -149,18 +149,18 @@ function HaltForm({
       <Consequence
         title={
           resuming
-            ? "Resuming lets every client's outbound dialling start again"
-            : "Halting stops every client's outbound dialling immediately"
+            ? "Resuming lets every client's outgoing calls start again"
+            : "Halting stops every client's outgoing calls at once"
         }
       >
         <p className="text-ink-muted">
           {resuming
-            ? "Paused campaigns restart within a minute. Each campaign's compliance gate still applies."
-            : "Running campaigns stop within a minute. Inbound calls are unaffected."}
+            ? "Paused campaigns restart within a minute. Each campaign's compliance checks still apply."
+            : "Running campaigns stop within a minute. Incoming calls are still answered."}
         </p>
       </Consequence>
       <label className="block">
-        <span className={FIELD_LABEL}>Reason</span>
+        <span className={FIELD_LABEL}>Why</span>
         <input
           {...valid.field("reason", "Say why you are making this change.")}
           required

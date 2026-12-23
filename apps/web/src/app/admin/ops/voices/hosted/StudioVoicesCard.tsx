@@ -79,7 +79,7 @@ export function StudioVoicesCard({ onRefresh, refreshing }: { onRefresh: () => v
       <Section panel title="Studio voices">
         <ReadFailure
           error={studio.error}
-          what="Whether Studio is ready could not be read"
+          what="Whether Studio is ready did not load."
           onRetry={() => void studio.refetch()}
         />
       </Section>

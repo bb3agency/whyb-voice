@@ -122,7 +122,7 @@ function ConfirmBlock({
             address never leaves this page; the header the API validates is still the
             id-bound string (hard rule 6 keeps mailboxes out of headers). */}
         <TypedConfirmation phrase={confirmPhrase} placeholder="" value={typed} onChange={setTyped} />
-        {named && !explained && <p className="text-meta text-ink-muted">Say why, to go on.</p>}
+        {named && !explained && <p className="text-meta text-ink-muted">Say why.</p>}
 
         {error != null && <WriteFailure error={error} actionLabel={actionLabel} />}
       </div>

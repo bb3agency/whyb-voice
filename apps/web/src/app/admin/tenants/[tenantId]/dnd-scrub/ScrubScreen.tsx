@@ -99,7 +99,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
           {/* Withheld, not empty: "no campaign needs a scrub" is also a real state, and an
               operator who reads it over a failed read believes there is nothing to unblock. */}
           <ProblemNotice
-            what="Cannot list this client's campaigns"
+            what="This client's campaigns did not load."
             error={campaigns.error}
             onRetry={() => campaigns.refetch()}
             note="This is not the same as having none."
@@ -208,7 +208,7 @@ function ScrubForCampaign({
         <Skeleton rows={2} />
       ) : !check.data ? (
         <ProblemNotice
-          what="Cannot read this campaign's launch gate"
+          what="This campaign's launch check did not load."
           error={check.error ?? new Error("No answer came back.")}
           onRetry={() => check.refetch()}
           note="You can still record a scrub."

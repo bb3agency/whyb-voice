@@ -95,8 +95,8 @@ export function TmRegistrationPanel({
           ; each client is its own{" "}
           <Term id="pe" term="principal entity (PE)" audience="operator" />.{" "}
           {live
-            ? "Kept on record: no outbound call waits on it."
-            : "Not required for outbound: each client's verified KYC and no-cold-calls pledge are."}
+            ? "Kept on record: no outgoing call waits on it."
+            : "Not required for outgoing calls: each client's verified KYC and no-cold-calls pledge are."}
         </p>
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -235,7 +235,7 @@ function RegistrationForm({
       />
 
       <label className="block">
-        <span className={FIELD_LABEL}>Reason</span>
+        <span className={FIELD_LABEL}>Why</span>
         <input
           {...valid.field("reason", "Say why you are making this change.")}
           required

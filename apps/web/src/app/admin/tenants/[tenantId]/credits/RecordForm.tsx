@@ -211,7 +211,7 @@ export function RecordForm({
         }}
         onClose={onClose}
       >
-        Against {landed.ref}. The wallet now holds {formatINRExact(wallet.balance_inr)}.
+        Against {landed.ref}. Balance is now {formatINRExact(wallet.balance_inr)}.
       </LandedReceipt>
     );
   }

@@ -186,7 +186,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
             {tenantStateLabel(tenant.status)}
           </StatusPill>
           {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
-          {tenant.capped && <StatusPill tone="stop">Capped</StatusPill>}
+          {tenant.capped && <StatusPill tone="stop">Limit reached</StatusPill>}
         </div>
         <p className="mt-1 text-meta text-ink-muted">
           /c/{tenant.slug} · {planInHeader(tenant.plan_tier)}

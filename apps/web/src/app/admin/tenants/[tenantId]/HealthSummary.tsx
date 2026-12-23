@@ -234,7 +234,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
             {walletFailed && (
               <ProblemRow
                 tone="warn"
-                label="Credit could not be read"
+                label="Credit did not load"
                 detail="Cannot tell if the wallet is low."
                 href={`/admin/tenants/${tenant.id}/credits`}
                 cta="Open credits"
@@ -243,7 +243,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
             {calls.isError && (
               <ProblemRow
                 tone="warn"
-                label="Recent calls could not be read"
+                label="Recent calls did not load"
                 detail="Cannot tell if any failed."
                 href={viewAsHref(tenant.slug, "/calls")}
                 cta="Open calls as the client"
@@ -252,7 +252,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
             {incidents.isError && (
               <ProblemRow
                 tone="warn"
-                label="Line problems could not be read"
+                label="Line problems did not load"
                 detail="Cannot tell if the auto-healer found any."
                 href="/admin/ops/healer"
                 cta="Open the auto-healer"

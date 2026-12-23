@@ -185,7 +185,7 @@ describe("PipecatCloudPanel", () => {
       SCALING_CONFIRMATION,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /^Look at the session/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open the session/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop this session" }));
     // A call may be on it, so it is asked first.
     const asked = screen.getByRole("dialog", { name: "Stop this session?" });
@@ -216,12 +216,12 @@ describe("PipecatCloudPanel", () => {
     });
     expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
-    fireEvent.click((await screen.findAllByRole("button", { name: /^Look at the session/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Open the session/ }))[0]);
     fireEvent.click(await screen.findByRole("button", { name: "Stop this session" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop it" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => {
-      const left = screen.getAllByRole("button", { name: /^Look at the session/ });
+      const left = screen.getAllByRole("button", { name: /^Open the session/ });
       expect(left).toHaveLength(1);
       expect(document.activeElement).toBe(left[0]);
     });

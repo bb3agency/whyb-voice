@@ -410,7 +410,7 @@ export const ADMIN_NAV: NavGroup[] = [
         label: "Platform configuration",
         icon: KeyRound,
         permission: "platform:config",
-        action: "change platform configuration or install vendor credentials",
+        action: "change platform configuration or save vendor credentials",
         hideUnlessAllowed: true,
       },
       {

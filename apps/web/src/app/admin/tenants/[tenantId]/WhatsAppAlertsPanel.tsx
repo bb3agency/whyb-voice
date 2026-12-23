@@ -102,7 +102,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
       headingLevel={3}
       icon={<ServiceLogo service="whatsapp" className="h-5 w-5" />}
       title="WhatsApp alerts to the owner"
-      info="Hot-lead alerts go to the owner's mobile only if they have agreed to receive them. Record an agreement given during onboarding here; the client can turn it on or off themselves on their own Alerts screen."
+      info="Hot-lead alerts go to the owner's mobile only if they have agreed to receive them. Record an agreement given during onboarding here; the client can switch it on or off themselves on their own Alerts screen."
     >
       {write.reason && (
         <div className="mb-4">

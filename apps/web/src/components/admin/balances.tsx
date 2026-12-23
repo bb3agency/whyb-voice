@@ -104,7 +104,7 @@ export function BalancesHomeCard() {
     return (
       <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="text-body text-ink">
-          <span className="font-semibold">Balances could not be read.</span>{" "}
+          <span className="font-semibold">Balances did not load.</span>{" "}
           <span className="text-ink-muted">Check them yourself.</span>
         </p>
         {open}

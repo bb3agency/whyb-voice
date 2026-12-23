@@ -373,7 +373,7 @@ function CloseForm({
           </p>
           <Why label="What closing does" className="mt-1">
             Nobody at the client can sign in, no outgoing call or campaign runs, no agent can be
-            published and no invitation can be sent or used. The client is emailed, and messaged on
+            published and no invite can be sent or used. The client is emailed, and messaged on
             WhatsApp if they opted in. Nothing is deleted on the day you close. Their numbers stop
             answering that day, and each one we rent for them is released before its next rent day,
             within 30 days, unless you reopen.
@@ -446,8 +446,8 @@ function CloseForm({
           {blocked && write.allowed && (
             <span className={`text-meta ${touched ? "text-warn" : "text-ink-muted"}`}>
               {reasonMissing
-                ? "A reason is required: the client is sent it."
-                : "Type CLOSE above to confirm before this can be applied."}
+                ? "Say why. The client is sent it."
+                : "Type CLOSE to go on."}
             </span>
           )}
         </div>

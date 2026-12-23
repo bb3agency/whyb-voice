@@ -180,7 +180,7 @@ export function WhatsAppAdminScreen() {
         </>
       ) : report.isError ? (
         <Panel>
-          <ReadFailure error={report.error} what="Clients' WhatsApp could not be read" onRetry={() => void report.refetch()} />
+          <ReadFailure error={report.error} what="Clients' WhatsApp did not load." onRetry={() => void report.refetch()} />
         </Panel>
       ) : data ? (
         <>

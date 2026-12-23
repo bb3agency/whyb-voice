@@ -320,7 +320,7 @@ describe("Ops > Voice comparison", () => {
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     const button = within(pair).getByRole("button", { name: "Play Voice A" });
     fireEvent.click(button);
-    await within(pair).findByText(/Could not load Voice A/);
+    await within(pair).findByText(/Voice A did not load/);
     await waitFor(() => expect(button.matches(":disabled")).toBe(false));
     fireEvent.click(button);
     await waitFor(() =>
@@ -330,7 +330,7 @@ describe("Ops > Voice comparison", () => {
       { timeout: 5000 },
     );
     await waitFor(() =>
-      expect(within(pair).queryByText(/Could not load Voice A/)).toBeNull(),
+      expect(within(pair).queryByText(/Voice A did not load/)).toBeNull(),
       { timeout: 5000 },
     );
   });

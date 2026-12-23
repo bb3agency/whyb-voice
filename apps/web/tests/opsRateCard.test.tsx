@@ -781,7 +781,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
     await screen.findByText(/Voice prices/);
     expect(container.textContent).toContain("Clear");
     expect(container.textContent).toContain("There is nothing to confirm.");
-    expect(container.textContent).toContain("On sale to customers");
+    expect(container.textContent).toContain("On sale to clients");
   });
 
   it("sends the typed rupees as an exact string, with the step-up bound to the vendor", async () => {
@@ -839,7 +839,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
     // The rate card above names the same two words for a different fact, so the tell that
     // no voice ROW rendered is the synthesizer model and the row's own verdict.
     expect(container.textContent).not.toContain("sonic-3.5");
-    expect(container.textContent).not.toContain("On sale to customers");
+    expect(container.textContent).not.toContain("On sale to clients");
   });
 });
 
@@ -1345,7 +1345,7 @@ describe("reading a voice price off the wire", () => {
       "Not on sale: needs a vendor key and a confirmed price",
     );
     expect(ttsVerdict(ttsRow({ offerable: true })).label).toBe(
-      "On sale to customers",
+      "On sale to clients",
     );
   });
 });

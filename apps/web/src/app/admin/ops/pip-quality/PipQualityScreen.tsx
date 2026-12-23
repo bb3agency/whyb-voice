@@ -177,7 +177,7 @@ export function PipQualityScreen() {
         </Panel>
       ) : report.error != null ? (
         <Panel>
-          <ReadFailure error={report.error} what="Pip's scores could not be read" onRetry={() => void report.refetch()} />
+          <ReadFailure error={report.error} what="Pip's scores did not load." onRetry={() => void report.refetch()} />
         </Panel>
       ) : !data ? (
         <>

@@ -118,7 +118,7 @@ export function FxRatePanel() {
       ) : query.error ? (
         <ProblemNotice
           error={query.error}
-          what="We could not load the exchange rate"
+          what="The exchange rate did not load."
           note="Billing keeps the last rate it had."
           onRetry={() => query.refetch()}
         />

@@ -49,8 +49,8 @@ interface Draft {
 const COPILOT_FIELDS: readonly FlatFieldSpec<keyof Draft & string>[] = [
   { id: "terms-llm-surcharge", key: "llm_model_surcharge_inr", label: "AI model surcharge (₹ / minute)", type: "text", help: "Applies only to a model the client picked. Leave EMPTY unless a number has been decided." },
   { id: "terms-concurrency", key: "concurrency_ceiling", label: "Most campaign calls at once", type: "number", help: "Paces campaigns; Calls at once on Numbers caps them. On our own call loop it also limits how many people who ring in are answered at once." },
-  { id: "terms-cap-spend", key: "hard_cap_spend_inr", label: "Spend ceiling (₹ / month)", type: "text", help: "OUR ceiling. Empty means no ceiling — their dialling is unlimited." },
-  { id: "terms-cap-min", key: "hard_cap_minutes", label: "Minute ceiling (/ month)", type: "number", help: "OUR ceiling. Empty means no ceiling." },
+  { id: "terms-cap-spend", key: "hard_cap_spend_inr", label: "Spending limit (₹ / month)", type: "text", help: "OUR limit. Empty means no limit — their dialling is unlimited." },
+  { id: "terms-cap-min", key: "hard_cap_minutes", label: "Minute limit (/ month)", type: "number", help: "OUR limit. Empty means no limit." },
   { id: "terms-from", key: "effective_from", label: "In effect from (IST)", type: "date", help: "A local date-time (YYYY-MM-DDTHH:MM) read as Indian Standard Time, never as the viewer's clock. Empty = now." },
   { id: "terms-to", key: "effective_to", label: "Until (IST)", type: "date", help: "A local date-time (YYYY-MM-DDTHH:MM) read as Indian Standard Time. Empty = until further notice." },
 ];
@@ -196,7 +196,7 @@ export function TermsForm({
           </p>
           {inEffect && (
             <p>
-              The client&apos;s own spend cap does not carry over: a new agreement is terms they
+              The client&apos;s own spending limit does not carry over: a new agreement is terms they
               have not seen, so the limit they set against the old one stays on the old row.
             </p>
           )}
@@ -231,13 +231,13 @@ export function TermsForm({
           </Field>
           <MoneyInput
             className="[&_div]:max-w-none"
-            label="Spend ceiling (₹ / month)"
-            hint="Our ceiling. Empty means no limit."
+            label="Spending limit (₹ / month)"
+            hint="Our own limit. Empty means none."
             value={draft.hard_cap_spend_inr}
             onChange={(next) => set("hard_cap_spend_inr", next)}
             disabled={!write.allowed}
           />
-          <Field label="Minute ceiling (/ month)" id="terms-cap-min" hint="Our ceiling. Empty means no limit.">
+          <Field label="Minute limit (/ month)" id="terms-cap-min" hint="Our own limit. Empty means none.">
             <input id="terms-cap-min" value={draft.hard_cap_minutes} disabled={!write.allowed} onChange={(event) => set("hard_cap_minutes", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("hard_cap_minutes")} />
             {countMessage("hard_cap_minutes")}
           </Field>
@@ -261,7 +261,7 @@ export function TermsForm({
 
         {draft.effective_to && (
           <p className="text-meta text-ink-muted">
-            With no next agreement, an end date leaves no rate or ceiling.
+            With no next agreement, an end date leaves no rate or limit.
           </p>
         )}
 
@@ -271,7 +271,7 @@ export function TermsForm({
           <NoticeBox tone="warn">
             <p>
               This raises or removes the <span className="font-semibold">{loosened.join(" and ")}</span>.
-              Only a super admin can do this, and it is confirmed. Tightening a ceiling, or setting a first one, needs
+              Only a super admin can do this, and it is confirmed. Lowering a limit, or setting a first one, needs
               neither.
             </p>
           </NoticeBox>
@@ -279,7 +279,7 @@ export function TermsForm({
 
         {inEffect && (
           <p className="text-meta text-ink-muted">
-            The client sets their own spend cap again from their screen.
+            The client sets their own spending limit again from their screen.
           </p>
         )}
 

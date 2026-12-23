@@ -36,7 +36,7 @@ export function ViewAsBanner({ slug }: { slug: string }) {
             the client list made the operator find the same client a second time. */}
         <button
           type="button"
-          aria-label="Exit and return to the admin console"
+          aria-label="Exit and return to the operator console"
           onClick={() => {
             const id = me.data?.organization?.id;
             window.location.assign(
@@ -78,7 +78,7 @@ export function ViewAsBanner({ slug }: { slug: string }) {
       <div className="space-y-2 border-b border-line bg-surface px-4 py-2 lg:px-8">
         <ProblemNotice error={me.error} onRetry={() => void me.refetch()} />
         <p className="text-body text-ink-muted">
-          Opened as an operator. Open it from the admin console, or{" "}
+          Opened as an operator. Open it from the operator console, or{" "}
           <Link href={`/c/${slug}`} className="font-emphasis text-brand-strong underline">
             continue as a normal user
           </Link>

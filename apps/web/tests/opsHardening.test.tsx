@@ -1367,7 +1367,7 @@ async function openSecretFormAndTest(
     opsRoutes({ [`POST ${OPS_SECRETS_PATH}/cartesia_api_key/test`]: verdict }),
   );
   await screen.findByText("cartesia_api_key");
-  fireEvent.click(screen.getAllByRole("button", { name: /Rotate|Install/ })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: /Replace|Save / })[0]);
   fireEvent.change(secretInput(), { target: { value: candidate } });
   fireEvent.click(screen.getByRole("button", { name: /Test with the vendor/ }));
   return rendered;
@@ -1398,7 +1398,7 @@ describe("a credential verdict belongs to one candidate", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Cancel$/ }));
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
 
     // An empty box under a green box is the worst version of this: it reads as "the
@@ -1464,7 +1464,7 @@ describe("the four outcomes of a test, kept apart", () => {
     );
 
     const title = await screen.findByText(
-      "We couldn't reach the vendor to check",
+      "We could not reach the vendor to check",
     );
     expect(container.textContent).not.toContain("REFUSED");
     // A refusal is red. "We could not ask" is not, because it must not send an operator
@@ -1485,7 +1485,7 @@ describe("the four outcomes of a test, kept apart", () => {
 
     // `no_probe` already says the check did not happen; appending "not confirmed" to it
     // would be the caveat repeating itself.
-    await screen.findByText("We can't test this type of key yet");
+    await screen.findByText("We cannot test this type of key yet");
     expect(container.textContent).not.toContain("indicative");
     expect(container.textContent).not.toContain("A good sign");
   });
@@ -1501,7 +1501,7 @@ describe("the four outcomes of a test, kept apart", () => {
 
     await screen.findByText("cartesia_api_key");
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
 
     // Was a `title` attribute on the button — invisible to a screen reader and to anyone
@@ -1539,21 +1539,21 @@ describe("installing a credential", () => {
 
     await screen.findByText("cartesia_api_key");
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
     fireEvent.change(secretInput(), {
       target: { value: "bn-live-new-key-0001" },
     });
-    fireEvent.change(screen.getByLabelText("Reason"), {
+    fireEvent.change(screen.getByLabelText("Why"), {
       target: { value: "vendor breach notice" },
     });
     fireEvent.change(screen.getByLabelText("Type CARTESIA_API_KEY to confirm"), {
       target: { value: "CARTESIA_API_KEY" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^Rotate$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Replace$/ }));
 
     // The row itself is the receipt: a tick, the server's own four characters and its version.
-    expect(await screen.findByText("Stored")).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
     expect(screen.getByText("…0001")).toBeTruthy();
     expect(screen.getByText("3 (3 kept)")).toBeTruthy();
     // The form went with the save, so focus goes back to the button that opened it.
@@ -1581,22 +1581,22 @@ describe("installing a credential", () => {
     await screen.findByText("cartesia_api_key");
     expect(screen.getByText("Set on the server")).toBeTruthy();
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
     fireEvent.change(secretInput(), {
       target: { value: "bn-live-new-key-0001" },
     });
-    fireEvent.change(screen.getByLabelText("Reason"), {
+    fireEvent.change(screen.getByLabelText("Why"), {
       target: { value: "vendor breach notice" },
     });
     fireEvent.change(screen.getByLabelText("Type CARTESIA_API_KEY to confirm"), {
       target: { value: "CARTESIA_API_KEY" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^Rotate$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Replace$/ }));
 
     // The write SUCCEEDED and the credential is still not in force. A receipt that only
     // said "stored" would be true and useless.
-    expect(await screen.findByText("Stored")).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
     expect(screen.getByText(/The key set on the server is the one in use, as/).textContent).toContain(
       "CARTESIA_API_KEY",
     );
@@ -1724,7 +1724,7 @@ describe("the rewrap", () => {
       }),
     );
 
-    await screen.findByText("We could not load the key-management state");
+    await screen.findByText("The key management did not load.");
     // The sentence that would license destroying data.
     expect(
       screen.queryByText(

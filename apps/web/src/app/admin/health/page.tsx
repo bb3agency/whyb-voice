@@ -197,7 +197,7 @@ export default function ClientHealthPage() {
             message="Every client looks healthy"
             hint={
               <Why inline label="What is checked?">
-                No account is silent, blocked, near its cap, failing deliveries, or waiting on
+                No account is silent, blocked, near its spending limit, failing deliveries, or waiting on
                 us to approve knowledge. This list fills up on its own.
               </Why>
             }

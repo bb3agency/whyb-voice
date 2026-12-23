@@ -184,8 +184,8 @@ describe("a notice under a write", () => {
   it("says so when the server refused it, and names a read that ran out of time", () => {
     render(<ProblemNotice error={new ApiProblem(409, { detail: "Agents are moving." })} what="Nothing was switched" />);
     expect(screen.getByText("Nothing was switched")).toBeTruthy();
-    render(<ProblemNotice error={new TimeoutProblem(1000)} what="We could not load the engines" onRetry={() => undefined} />);
-    expect(screen.getByText("We could not load the engines")).toBeTruthy();
+    render(<ProblemNotice error={new TimeoutProblem(1000)} what="The engines did not load." onRetry={() => undefined} />);
+    expect(screen.getByText("The engines did not load.")).toBeTruthy();
   });
 });
 

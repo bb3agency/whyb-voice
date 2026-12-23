@@ -106,7 +106,7 @@ export function useSetFeatureFlag(tenantId: string) {
  */
 export function flagBlockReason(draft: FeatureFlagIn, current: FeatureFlag): string | null {
   if (draft.reason.trim().length < REASON_MIN) {
-    return "Say why — it goes in the audit entry, and in the row while the override stands.";
+    return "Say why. It is kept with the flag and in the activity log.";
   }
   if (draft.reason.length > REASON_MAX) {
     return `Keep the reason under ${REASON_MAX} characters.`;

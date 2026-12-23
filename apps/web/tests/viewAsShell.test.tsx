@@ -164,7 +164,7 @@ describe("leaving an impersonated console", () => {
     // and name rather than by test id, because what matters is that a person can find and
     // press it.
     const exit = await screen.findByRole("button", {
-      name: /exit and return to the admin console/i,
+      name: /exit and return to the operator console/i,
     });
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });

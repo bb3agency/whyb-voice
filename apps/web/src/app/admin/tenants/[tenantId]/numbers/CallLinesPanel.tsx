@@ -169,7 +169,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
               </div>
               {data.account_ceiling !== null && (
                 <SettingRow
-                  label="Account ceiling"
+                  label="Limit for all clients"
                   hint="Shared by every client on the voice platform"
                   value={accountLine(data.account_ceiling, data.lines_elsewhere_at_most)}
                 />

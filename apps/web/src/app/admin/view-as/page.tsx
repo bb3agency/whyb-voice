@@ -62,7 +62,7 @@ function ViewAsStart() {
 
   return (
     <PageStack>
-      <PageTop title="View as client" back={{ href: "/admin", label: "Back to clients" }} />
+      <PageTop title="View as client" back={{ href: "/admin", label: "All clients" }} />
       <Panel className="space-y-3">
         {!valid ? (
           <>

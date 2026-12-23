@@ -79,7 +79,7 @@ export function LoopHome({
     setMovedTo(null);
   }, [movedTo, moving, places.data]);
   if (places.error !== null && !places.data) {
-    return <ProblemNotice error={places.error} what="We could not load where calls go" onRetry={() => void places.refetch()} />;
+    return <ProblemNotice error={places.error} what="Where calls go did not load." onRetry={() => void places.refetch()} />;
   }
   if (!places.data) return <Skeleton rows={4} label="Reading where calls go" />;
   const held = places.data;
@@ -300,7 +300,7 @@ function MoveDrawer({
     : !passed
       ? "The check has to pass first."
       : said.length < 3
-        ? "Say why to go on."
+        ? "Say why."
         : null;
   return (
     <Drawer
@@ -354,7 +354,7 @@ function MoveDrawer({
               onChange={(event) => setReason(event.target.value)}
               className={FIELD}
             />
-            <span className={FIELD_HINT}>Kept in the audit log.</span>
+            <span className={FIELD_HINT}>Kept in the activity log.</span>
           </label>
         </div>
         <FormFoot

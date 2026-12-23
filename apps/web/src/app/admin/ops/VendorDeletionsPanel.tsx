@@ -73,10 +73,10 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
         </p>
       }
     >
-      {board.data && <ReadAgainFailed className="mb-4" what="The deletions did not load again." read={board} />}
+      {board.data && <ReadAgainFailed className="mb-4" what="The deletions did not refresh." read={board} />}
       {!board.data ? (
         board.error ? (
-          <ProblemNotice error={board.error} what="We could not load the deletions to ask for" onRetry={() => void board.refetch()} />
+          <ProblemNotice error={board.error} what="The deletions to ask for did not load." onRetry={() => void board.refetch()} />
         ) : (
           <Skeleton rows={2} />
         )

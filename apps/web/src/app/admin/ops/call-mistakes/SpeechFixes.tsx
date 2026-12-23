@@ -127,7 +127,7 @@ export function SpeechFixes() {
     },
     {
       id: "applied",
-      header: "Tried (IST)",
+      header: "Tried",
       width: "fit",
       // Below 1280 it is a line of the cell before it.
       hideBelow: "xl",
@@ -149,7 +149,7 @@ export function SpeechFixes() {
       }
     >
       {heals.error ? (
-        <ReadFailure error={heals.error} what="The rules tried could not be read" onRetry={() => void heals.refetch()} />
+        <ReadFailure error={heals.error} what="The rules tried did not load." onRetry={() => void heals.refetch()} />
       ) : !heals.data ? (
         <Skeleton rows={3} label="Loading the rules tried" />
       ) : heals.data.items.length === 0 ? (

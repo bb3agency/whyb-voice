@@ -45,7 +45,7 @@ export function TryOneAgent({
         </p>
       </div>
       {here.error !== null && (
-        <ProblemNotice error={here.error} what="We could not load the agents on it" onRetry={() => void here.refetch()} />
+        <ProblemNotice error={here.error} what="The agents on it did not load." onRetry={() => void here.refetch()} />
       )}
       {here.data && here.data.agents.length > 0 && (
         <Trying agents={here.data.agents} engine={engine} inUse={inUse} disabled={moving} />
@@ -135,7 +135,7 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
   });
   const [chosen, setChosen] = useState<string | null>(null);
   if (preview.error !== null) {
-    return <ProblemNotice error={preview.error} what="We could not load the agents" onRetry={() => void preview.refetch()} />;
+    return <ProblemNotice error={preview.error} what="The agents did not load." onRetry={() => void preview.refetch()} />;
   }
   if (!preview.data) return <Skeleton rows={1} label="Reading the agents" />;
   if (preview.data.agents.length === 0) {

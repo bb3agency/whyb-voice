@@ -524,7 +524,7 @@ describe("what the invite flow shows", () => {
         target: { value: "priya@clinic.example" },
       },
     );
-    // Renamed from "Create invite link": the link is emailed and never shown (D-190).
+    // Renamed from "Send invite link": the link is emailed and never shown (D-190).
     fireEvent.click(screen.getByRole("button", { name: /Send invite/ }));
 
     await waitFor(() => {

@@ -111,7 +111,7 @@ export function TrialPanel({
         <NoticeBox
           className="mt-4"
           tone="warn"
-          title="We could not read this client's trial, so none can be started here"
+          title="This client's trial did not load, so none can be started here"
         >
           <p>Whether they had one is unknown. Retry the read and the control comes back.</p>
         </NoticeBox>

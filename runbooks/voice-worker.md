@@ -366,7 +366,7 @@ when it was and the loop was not restarted to read it. With no agent made yet th
 nothing is alarmed, and the panel says "Saved. It takes effect when the loop is created." Our API takes only the current secret, so a call on the loop during the rotation
 cannot report its end: rotate between calls.
 
-**A stuck session.** Ops > Pipecat Cloud > Look at it > Stop this session ends it at Pipecat Cloud.
+**A stuck session.** Ops > Pipecat Cloud > Open > Stop this session ends it at Pipecat Cloud.
 A call still on it ends with no goodbye; the phone side is hung up by Plivo as usual.
 
 **What reaches their store.** The image sets `PCC_WITHHOLD_CONTENT=true` and

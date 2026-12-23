@@ -218,7 +218,7 @@ export default function AdminClientsPage() {
           },
           {
             key: "capped",
-            label: "Accounts at their spend ceiling on this page (outbound refused pre-dispatch)",
+            label: "Accounts at their spending limit on this page (outgoing calls refused)",
             value: String(rows.filter((tenant) => tenant.capped).length),
           },
           {
@@ -541,7 +541,7 @@ function ClientRow({ tenant, sameName }: { tenant: TenantSummary; sameName: bool
           {tenantStateLabel(tenant.status)}
         </StatusPill>
         {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
-        {tenant.capped && <StatusPill tone="stop">Capped</StatusPill>}
+        {tenant.capped && <StatusPill tone="stop">Limit reached</StatusPill>}
         {/* The R-11 gates from `read_tenant_holds`, each opening this client's own page that clears
             it: the queue would ask them to find the same client a second time. */}
         {tenant.holds.map((rule) => (

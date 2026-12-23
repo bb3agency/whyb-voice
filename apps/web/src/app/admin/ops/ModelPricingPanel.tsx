@@ -83,7 +83,7 @@ export function ModelPricingPanel({ access }: { access: Access }) {
         <>
           <p>
             In US dollars, or in rupees where the company bills in rupees. A model becomes
-            available to customers only once its key is installed and its price is confirmed.
+            available to clients only once its key is saved and its price is confirmed.
           </p>
           <p className="mt-2">
             Enter what your own invoice or the company&apos;s dashboard says: that figure is the
@@ -97,7 +97,7 @@ export function ModelPricingPanel({ access }: { access: Access }) {
         {query.error && !query.data && (
           <ProblemNotice
             error={query.error}
-            what="We could not load the model prices"
+            what="The model prices did not load."
             onRetry={() => query.refetch()}
           />
         )}
@@ -342,7 +342,7 @@ function dollarLine(price: ModelPrice): string {
 
 /** Whether customers can use a model, and what is missing when they cannot. */
 function verdict(price: ModelPrice): Verdict {
-  if (price.offerable) return { label: "Available to customers", tone: "ok" };
+  if (price.offerable) return { label: "Available to clients", tone: "ok" };
   // Refused on calls; Pip, photo reading and the dashboard assists use it once it has a key
   // and a price (D-786).
   if (price.off_call_only) {
@@ -371,7 +371,7 @@ function modelNote(price: ModelPrice): string | null {
   if (price.price_attested) return null;
   return price.reference_verified
     ? "The price is the company's own published one. Confirming it is optional."
-    : "Not offered to customers until you confirm a price. Check your invoice first.";
+    : "Not offered to clients until you confirm a price. Check your invoice first.";
 }
 
 function modelDetails(price: ModelPrice): readonly (readonly [string, ReactNode])[] {
@@ -428,7 +428,7 @@ export function ModelPriceForCalls({ model, access }: { model: string; access: A
     ) : (
       <ProblemNotice
         error={query.error}
-        what="We could not load the model's price"
+        what="The model's price did not load."
         onRetry={() => void query.refetch()}
       />
     );
@@ -552,7 +552,7 @@ function InrLlmPricesSection({ access }: { access: Access }) {
       ) : query.error ? (
         <ProblemNotice
           error={query.error}
-          what="We could not load the rupee prices"
+          what="The rupee prices did not load."
           onRetry={() => query.refetch()}
         />
       ) : (
@@ -726,7 +726,7 @@ function TtsPricesSection({ rows, access }: { rows: readonly TtsPrice[]; access:
 }
 
 export function ttsVerdict(price: TtsPrice): Verdict {
-  if (price.offerable) return { label: "On sale to customers", tone: "ok" };
+  if (price.offerable) return { label: "On sale to clients", tone: "ok" };
   const missing: string[] = [];
   if (!price.credential_installed) missing.push("a vendor key");
   if (!price.price_billable) missing.push("a confirmed price");
@@ -852,7 +852,7 @@ export function EmbeddingPrices({ access, missingOnly = false }: { access: Acces
   ) : (
     <ProblemNotice
       error={query.error}
-      what="We could not load the indexing prices"
+      what="The indexing prices did not load."
       onRetry={() => void query.refetch()}
     />
   );

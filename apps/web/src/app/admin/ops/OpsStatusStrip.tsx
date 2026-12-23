@@ -58,8 +58,8 @@ export function OpsStatusStrip({
 
   return (
     <Panel>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-[repeat(5,auto)] lg:gap-x-4 xl:gap-x-6">
-        <Fact id="outbound" label="Outbound calling" onJump={onJump} {...outbound} />
+      <dl className="grid grid-cols-2 max-[18rem]:grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-[repeat(5,auto)] lg:gap-x-4 xl:gap-x-6">
+        <Fact id="outbound" label="Outgoing calls" onJump={onJump} {...outbound} />
         <Fact id="slowdown" label="Slowdown" onJump={onJump} {...slowdown} />
         <Fact id="registration" label="Our registration" onJump={onJump} {...registration} />
         <Fact id="stuck" label="Stuck messages" onJump={onJump} {...stuck} />
@@ -92,13 +92,13 @@ export function stuckFact(
 
 /** Drift is green only when every live agent was checked and none drifted. */
 export function driftFact(drift: EngineDrift): FactValue {
-  if (drift.out_of_sync > 0) return { value: `${formatCount(drift.out_of_sync)} drifted`, tone: "warn" };
+  if (drift.out_of_sync > 0) return { value: `${formatCount(drift.out_of_sync)} differ`, tone: "warn" };
   const unchecked = drift.never_checked + drift.undetermined;
   if (drift.live_agents > 0 && unchecked >= drift.live_agents) {
     return { value: "Not checked", tone: "unknown" };
   }
   if (unchecked > 0) return { value: `${formatCount(unchecked)} not checked`, tone: "unknown" };
-  return { value: "0 drifted", tone: "ok" };
+  return { value: "0 differ", tone: "ok" };
 }
 
 function Fact({

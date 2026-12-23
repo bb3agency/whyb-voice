@@ -281,7 +281,7 @@ function SingleProposalCard({
                a card off the panel is still something a person may want. */
             <div className="mt-2 space-y-2">
               <p className="text-meta text-ink-muted">
-                Confirming isn&apos;t available in the admin console yet, so nothing here
+                Confirming isn&apos;t available in the operator console yet, so nothing here
                 can be applied. Open the account&apos;s own console to make this change.
               </p>
               <button

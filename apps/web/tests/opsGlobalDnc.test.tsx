@@ -124,7 +124,7 @@ describe("the platform-wide do-not-call list", () => {
     );
     // The half that is NOT affected, said in the same breath, and the distinction the
     // route's own docstring says operators get wrong.
-    expect(document.body.textContent).toContain("Inbound calls are unaffected");
+    expect(document.body.textContent).toContain("Incoming calls are still answered");
     expect(document.body.textContent).toContain(
       "not the national customer preference register",
     );

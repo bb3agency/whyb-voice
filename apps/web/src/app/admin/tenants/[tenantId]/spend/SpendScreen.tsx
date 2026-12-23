@@ -236,7 +236,7 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
 function CapState({ slug }: { slug: string }) {
   const caps = useCaps(viewAsSession(slug)).data;
   if (!caps) return null;
-  return caps.capped ? <b>Outgoing calls are stopped by the spend cap.</b> : <>The spend cap is not stopping calls.</>;
+  return caps.capped ? <b>Outgoing calls are stopped by the spending limit.</b> : <>The spending limit is not stopping calls.</>;
 }
 
 function Figures({ data }: { data: TenantSpend }) {
@@ -253,7 +253,7 @@ function Figures({ data }: { data: TenantSpend }) {
       <MetricRow className="sm:[--figure-min:12rem]">
         <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
         <Metric
-          label={trialCost ? "Our cost of paid calls" : "Our cost of calls"}
+          label={trialCost ? "Our cost of paid calls" : "Our cost"}
           value={formatINRExact(data.paid_cost_inr)}
         />
         <Metric
@@ -322,7 +322,7 @@ function HowMade({ data }: { data: TenantSpend }) {
         ) : (
           <>
             <strong className="font-semibold text-ink">Cost is scaled by an assumption.</strong>{" "}
-            <InfoTip label="About the cost currency">
+            <InfoTip label="the cost currency">
               At least one cost row converted a vendor figure whose currency the vendor&rsquo;s
               data did not name, so we treated it as{" "}
               {data.cost_currency ?? "our configured default"}. We chose that; the vendor did not
@@ -383,7 +383,7 @@ function Absorbed({ data }: { data: TenantSpend }) {
             {formatCount(data.ai_assist.requests)}{" "}
             {data.ai_assist.requests === 1 ? "assist" : "assists"} this month, not part of the
             revenue, cost or margin above.{" "}
-            <InfoTip label="About absorbed AI cost">
+            <InfoTip label="AI we absorb">
               Copilot, re-summarise and script drafting. WHYB Voice absorbs this cost; the
               client sees it on their AI usage page, against a monthly allowance.
             </InfoTip>

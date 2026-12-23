@@ -393,13 +393,13 @@ describe("the client detail screen", () => {
     }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText(/Why it can't be used/), {
+    fireEvent.change(screen.getByLabelText(/Why it cannot be used/), {
       target: { value: "Prices are last year's" },
     });
     // Folding the form away is not a decision, so what was written is still there when it opens again.
     fireEvent.click(open);
     fireEvent.click(open);
-    expect((screen.getByLabelText(/Why it can't be used/) as HTMLTextAreaElement).value).toBe("Prices are last year's");
+    expect((screen.getByLabelText(/Why it cannot be used/) as HTMLTextAreaElement).value).toBe("Prices are last year's");
     await vi.waitFor(() =>
       expect(
         (
@@ -640,7 +640,7 @@ describe("the client's health summary", () => {
       [`/v1/admin/tenants/${TENANT}/wallet`]: problem(503, { title: "Service unavailable", detail: "Down." }),
       "/v1/healer/incidents?days=30&limit=20": { items: [], open: 0 },
     });
-    expect(await screen.findByText("Credit could not be read")).toBeTruthy();
+    expect(await screen.findByText("Credit did not load")).toBeTruthy();
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
@@ -650,7 +650,7 @@ describe("the client's health summary", () => {
       "/v1/healer/incidents?days=30&limit=20": { items: [], open: 0 },
       "/v1/calls?limit=5": problem(503, { title: "Service unavailable", detail: "Down." }),
     });
-    expect(await screen.findByText("Recent calls could not be read")).toBeTruthy();
+    expect(await screen.findByText("Recent calls did not load")).toBeTruthy();
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 

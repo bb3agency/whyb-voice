@@ -38,6 +38,7 @@ import {
   type RecordApplication,
 } from "@/lib/api/newNumbers";
 import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 const KIND: Record<string, string> = {
@@ -285,7 +286,7 @@ function Files({ tenantId, papers }: { tenantId: string; papers: JourneyDetail["
         {papers.map((paper) => (
           <li key={paper.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
             <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">
-              {lookup(KIND, paper.kind) ?? paper.kind}
+              {wordsFor(KIND, paper.kind)}
             </span>
             <button
               type="button"

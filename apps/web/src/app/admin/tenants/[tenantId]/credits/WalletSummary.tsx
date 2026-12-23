@@ -37,7 +37,7 @@ export function WalletSummary({
           a balance broke mid-number ("₹1,00 / 0.00", founder, 3 Nov 2026). */}
       <MetricRow className="sm:[--figure-min:14rem]">
           <Metric
-            label="Minutes left"
+            label="Credit left"
             value={
               minutes ? (
                 // One voice to a line: the pair at figure size ran over four.
@@ -60,7 +60,7 @@ export function WalletSummary({
             }
           />
           <Metric
-            label="On the wallet now"
+            label="Balance"
             value={formatINRExact(wallet.balance_inr)}
             tone={spent ? "danger" : wallet.is_low ? "warn" : "default"}
             hint={
@@ -105,7 +105,7 @@ export function LedgerUnreadable() {
     <Panel>
     <NoticeBox
       tone="warn"
-      title="We could not read this wallet, so nothing can be credited to it here"
+      title="This wallet did not load, so nothing can be credited to it here"
     >
       <p>
         The balance is unknown, not zero. Retry above.{" "}

@@ -160,7 +160,7 @@ export function ReplySpeedScreen() {
             {report.error != null ? (
               <ReadFailure
                 error={report.error}
-                what="The reply speed by language could not be read"
+                what="The reply speed by language did not load."
                 onRetry={() => void report.refetch()}
               />
             ) : !data ? (

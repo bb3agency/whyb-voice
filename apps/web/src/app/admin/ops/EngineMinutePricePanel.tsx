@@ -142,7 +142,7 @@ export function EngineMinutePricePanel({
         ) : prices.error || !rows ? (
           <ProblemNotice
             error={prices.error}
-            what="We could not load the per-minute rates"
+            what="The per-minute rates did not load."
             onRetry={() => prices.refetch()}
           />
         ) : null}

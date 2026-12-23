@@ -142,7 +142,7 @@ export function SuppressForm({
               Every client stops dialling these numbers, from the next dispatch decision
             </p>
             <p className="mt-1 text-ink-muted">
-              No client can take one off. Inbound calls are unaffected.
+              No client can take one off. Incoming calls are still answered.
             </p>
             <Why label="What this list is" className="mt-1">
               <p>
@@ -175,7 +175,7 @@ export function SuppressForm({
           <p className={`${FIELD_HINT} flex items-center gap-1`}>
             One per line or comma-separated: ten digits, or the full +91 form.
             <InfoTip label="Numbers we cannot read">
-              Anything we can&apos;t read is counted as not a usable number, rather than
+              Anything we cannot read is counted as not a usable number, rather than
               suppressed on a guess.
             </InfoTip>
           </p>
@@ -191,7 +191,7 @@ export function SuppressForm({
         )}
 
         <label className="block">
-          <span className={FIELD_LABEL}>Why this platform refuses these numbers</span>
+          <span className={FIELD_LABEL}>Who asked for it</span>
           <select
             value={source}
             onChange={(e) => setSource(e.target.value as GlobalDncSource)}
@@ -209,7 +209,7 @@ export function SuppressForm({
 
         <div>
           <label className="block">
-            <span className={FIELD_LABEL}>Reason</span>
+            <span className={FIELD_LABEL}>Why</span>
             <input
               {...valid.field("reason", "Say why the platform refuses these numbers.")}
               required

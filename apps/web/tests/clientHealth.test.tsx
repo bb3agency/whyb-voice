@@ -384,7 +384,7 @@ describe("the client health board", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("Broken now");
     expect(text).toContain("Cannot dial out");
-    expect(text).toContain("Monthly spend cap reached");
+    expect(text).toContain("Monthly spending limit reached");
     expect(text).toContain("1 broken now");
     expect(text).not.toContain("Waiting on client");
   });
@@ -433,7 +433,7 @@ describe("the client health board", () => {
     });
 
     await screen.findByText("Sri Traders");
-    expect(container.textContent).toContain("99% of the ceiling used");
+    expect(container.textContent).toContain("99% of the limit used");
     expect(container.textContent).not.toContain("10158.99");
   });
 
@@ -479,7 +479,7 @@ describe("the client health board", () => {
     });
 
     await screen.findByText("Sri Traders");
-    expect(container.textContent).toContain("90% of the ceiling used");
+    expect(container.textContent).toContain("90% of the limit used");
     expect(container.textContent).not.toContain("₹");
     expect(container.textContent).not.toContain(" of —");
   });

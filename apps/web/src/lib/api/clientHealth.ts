@@ -107,9 +107,9 @@ export const SIGNAL_COPY: Record<string, SignalCopy> = {
     cta: "Open the account",
   },
   spend_cap_near: {
-    label: "Spend cap about to bite",
+    label: "Spending limit nearly reached",
     meaning:
-      "Most of this month's spend ceiling is used. Calls stop when it is reached.",
+      "Most of this month's spending limit is used. Calls stop when it is reached.",
     screen: (tenantId) => `/admin/tenants/${tenantId}/spend`,
     cta: "Open spend",
   },
@@ -191,7 +191,7 @@ const CAUSE_LABELS: Record<string, string> = {
   // The gate does not say whether this is a first acceptance or a re-acceptance of a
   // changed document, so the wording fits both.
   agreements_not_accepted: "Needs to accept the updated agreements",
-  spend_cap: "Monthly spend cap reached",
+  spend_cap: "Monthly spending limit reached",
   regulated_number_required: "Check if a finance regulator licenses them",
   payment_dispute: "Payment dispute open",
   platform_fee_overdue: "Platform fee unpaid",
@@ -346,7 +346,7 @@ export function signalCount(signal: HealthSignal): string | null {
     case "knowledge_waiting":
       return `${formatCountOf(signal.count, "source")} waiting`;
     case "spend_cap_near":
-      return `${signal.count}% of the ceiling used`;
+      return `${signal.count}% of the limit used`;
     case "calls_stopped":
       return signal.severity === "stop"
         ? `${formatCountOf(signal.count, "call")} last week, none this week`

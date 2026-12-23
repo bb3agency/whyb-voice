@@ -38,7 +38,7 @@ export function Results({ query }: { query: Query }) {
       {query.error != null && (
         <ReadFailure
           error={query.error}
-          what={`What ${ASSISTANT_NAME} changed could not be read`}
+          what={`What ${ASSISTANT_NAME} changed did not load.`}
           onRetry={() => void query.refetch()}
         />
       )}

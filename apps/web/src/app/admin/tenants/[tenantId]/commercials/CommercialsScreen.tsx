@@ -80,7 +80,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
   return (
     <PageStack>
       <PageTop
-        summary="Fee, ceilings and model surcharge. Each change is a new dated agreement."
+        summary="Fee, limits and model surcharge. Each change is a new dated agreement."
         actions={
           terms.data ? (
             <button
@@ -186,8 +186,8 @@ function TermsFacts({ inEffect }: { inEffect: PlanRow | null }) {
             ? "none recorded"
             : `AI model surcharge ${rate(inEffect.llm_model_surcharge_inr) ?? "none"}/min, ` +
               (inEffect.hard_cap_minutes === null
-                ? "no minute ceiling"
-                : `minute ceiling ${inEffect.hard_cap_minutes}`),
+                ? "no minute limit"
+                : `minute limit ${inEffect.hard_cap_minutes}`),
       },
     ],
     apply: noFill,
@@ -221,9 +221,9 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
     { label: "Second overage rate / min", value: rate(secondOverageRate(row)) },
     // D-455: added for the minutes this client's OWN model choice upgraded.
     { label: "AI model surcharge / min", value: rate(row.llm_model_surcharge_inr) },
-    { label: "Spend ceiling (ours)", value: money(row.hard_cap_spend_inr) },
-    { label: "Minute ceiling (ours)", value: row.hard_cap_minutes === null ? null : formatCount(row.hard_cap_minutes) },
-    { label: "Client's own spend cap", value: money(row.client_cap_spend_inr) },
+    { label: "Spending limit (ours)", value: money(row.hard_cap_spend_inr) },
+    { label: "Minute limit (ours)", value: row.hard_cap_minutes === null ? null : formatCount(row.hard_cap_minutes) },
+    { label: "Client's own spending limit", value: money(row.client_cap_spend_inr) },
     { label: "Most campaign calls at once", value: formatCount(row.concurrency_ceiling) },
     { label: "In effect from", value: row.effective_from ? formatIST(row.effective_from, { year: true }) : "always" },
     { label: "Until", value: row.effective_to ? formatIST(row.effective_to, { year: true }) : "further notice" },

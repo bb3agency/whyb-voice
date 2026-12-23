@@ -707,11 +707,11 @@ describe("a client's invitations", () => {
     });
 
     // The form opens in a drawer from the page's one action (D-661).
-    fireEvent.click(await screen.findByRole("button", { name: "Invite somebody" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Invite someone" }));
     const address = await screen.findByLabelText("Their email address");
     await waitFor(() => expect((address as HTMLInputElement).disabled).toBe(false));
     fireEvent.change(address, { target: { value: "new.person@sri.example" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send the invitation/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Send invite/ }));
 
     expect(await screen.findByText("n***@sri.example")).toBeTruthy();
     // It closes on the answer, so a second press cannot send a second link.

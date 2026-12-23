@@ -28,6 +28,7 @@ import {
   useTenantKbQueue,
   type KbSource,
 } from "@/lib/api/admin";
+import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 
@@ -160,7 +161,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         {source.name} <span className="text-meta font-normal text-ink-muted">v{source.version}</span>
                       </p>
                       <p className="text-meta text-ink-muted">
-                        {formatCountOf(source.chunks, "part")} · {lookup(SOURCE_KIND, source.kind) ?? source.kind}
+                        {formatCountOf(source.chunks, "part")} · {wordsFor(SOURCE_KIND, source.kind)}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -232,7 +233,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         on the document permanently: a repeat rejection does not rewrite it.
                       </p>
                       <label className="block">
-                        <span className={FIELD_LABEL}>Why it can&apos;t be used</span>
+                        <span className={FIELD_LABEL}>Why it cannot be used</span>
                         <textarea
                           rows={2}
                           maxLength={500}

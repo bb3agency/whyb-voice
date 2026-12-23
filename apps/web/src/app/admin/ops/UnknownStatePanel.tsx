@@ -19,7 +19,7 @@ export function UnknownStatePanel({ reason }: { reason: string | null }) {
       <span id="slowdown" />
       <span id="registration" />
       <Panel>
-        <NoticeBox tone="warn" title="We do not know whether outbound calling is halted">
+        <NoticeBox tone="warn" title="We do not know whether outgoing calls are halted">
           {/* The load-shed mode lives on the same row and failed with it. Its control is
               absent for the same reason the halt's is: a mode selected against a current mode
               nobody read is a change whose direction is a guess. */}

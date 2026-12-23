@@ -385,7 +385,7 @@ function VerdictForm({
             Record verdict
           </ActionButton>
           {choice !== null && (
-            <p className="text-meta text-ink-muted">A verdict can&apos;t be changed once it is recorded.</p>
+            <p className="text-meta text-ink-muted">A verdict cannot be changed once it is recorded.</p>
           )}
         </FormEnd>
       </div>

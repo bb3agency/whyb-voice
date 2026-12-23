@@ -229,7 +229,7 @@ function EditForm({
       : emailMalformed
         ? "That does not look like an email address."
         : confirmMissing
-          ? "Type CHANGE ADDRESS above to confirm before this can be applied."
+          ? "Type CHANGE ADDRESS to go on."
           : null;
 
   return (

@@ -268,8 +268,8 @@ describe("the trial control on the credits screen", () => {
     await daysField();
     const text = document.body.textContent ?? "";
 
-    expect(text).toContain("no spend ceiling");
-    expect(text).toContain("places outbound test calls from the shared trial number");
+    expect(text).toContain("no spending limit");
+    expect(text).toContain("places test calls from the shared trial number");
     expect(text).toMatch(/still metered/);
     // The half an operator would otherwise assume away. A trial is a BILLING state: the
     // compliance gates are untouched, and a console that implied otherwise would be
@@ -348,7 +348,7 @@ describe("the trial control on the credits screen", () => {
     await render({
       [TRIAL_PATH]: problem(500, { title: "Server error" }),
     });
-    await screen.findByText(/We could not read this client's trial/);
+    await screen.findByText(/This client's trial did not load/);
 
     expect(screen.queryByLabelText("Days on us")).toBeNull();
     expect(document.body.textContent).not.toContain("has never been given a trial");

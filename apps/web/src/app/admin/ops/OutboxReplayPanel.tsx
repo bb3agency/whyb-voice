@@ -125,7 +125,7 @@ export function OutboxReplayPanel({
   return (
     <ToolFold
       id="stuck"
-      title="Stuck outbound messages"
+      title="Stuck messages"
       read={queue.status === "loading" ? "reading" : queue.status === "read" ? "read" : "failed"}
       owed={
         stuck?.tone === "warn" ||
@@ -179,7 +179,7 @@ export function OutboxReplayPanel({
             tone="ok"
             title="Nothing is stuck"
           >
-            <p>No outbound message has failed. Refreshes every 30 seconds.</p>
+            <p>No message has failed. Refreshes every 30 seconds.</p>
           </NoticeBox>
         )}
 
@@ -440,7 +440,7 @@ function ReplayForm({
       <Consequence title="This resends stuck messages for EVERY client, not one">
         <p className="text-ink-muted">
           Some may arrive twice, such as a WhatsApp alert or a delivery to a client&apos;s own system. This
-          can&apos;t be undone.
+          cannot be undone.
         </p>
         {/* What THIS submission will send, in numbers, immediately above the
             confirmation it is asking for. */}

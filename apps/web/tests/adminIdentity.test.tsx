@@ -327,7 +327,7 @@ describe("the admin nav, once the console knows who it is", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.getByText("Admin console")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("Operator console")).toBeDefined());
     expect(container.querySelector('a[href="/admin/ops"]')).not.toBeNull();
     // And no invented refusal: "we could not ask" is not "you may not".
     expect(container.textContent).not.toContain("does not have permission to");
@@ -397,7 +397,7 @@ describe("the admin nav, once the console knows who it is", () => {
         }),
       }),
     );
-    await waitFor(() => expect(blank.textContent).toContain("Admin console"));
+    await waitFor(() => expect(blank.textContent).toContain("Operator console"));
     const fallback = [...blank.querySelectorAll("span")]
       .map((el) => el.textContent ?? "")
       .find((text) => /^[A-Z][a-z]+ clients?$/.test(text));

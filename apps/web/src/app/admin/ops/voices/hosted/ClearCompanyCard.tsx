@@ -240,7 +240,7 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
       <Section panel title={title}>
         <ReadFailure
           error={asked.error}
-          what={`Whether ${title} are ready could not be read`}
+          what={`Whether ${title} are ready did not load.`}
           onRetry={() => void asked.refetch()}
         />
       </Section>
@@ -276,7 +276,7 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
   return (
     <Panel as="section" className="space-y-4">
       {/* The rest stays under it: the test accounts may be open, with a change half made. */}
-      <ReadAgainFailed what={`${title} did not load again.`} read={asked} />
+      <ReadAgainFailed what={`${title} did not refresh.`} read={asked} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-heading text-ink">{title}</h2>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>

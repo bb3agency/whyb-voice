@@ -113,7 +113,7 @@ const TIMING: Record<ConfigApplies, TimingCopy> = {
   },
   unclassified: {
     label: "Timing not known",
-    help: "When a change takes effect is not recorded, so it can't be changed here.",
+    help: "When a change takes effect is not recorded, so it cannot be changed here.",
     tone: "neutral",
   },
 };
@@ -214,7 +214,7 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
     tone: "stop",
   },
   unreachable: {
-    title: "We couldn't reach the vendor to check",
+    title: "We could not reach the vendor to check",
     help: "The key may be fine. Try again in a moment.",
     tone: "warn",
   },
@@ -224,7 +224,7 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
     tone: "neutral",
   },
   no_probe: {
-    title: "We can't test this type of key yet",
+    title: "We cannot test this type of key yet",
     help: "No automatic check. It shows as working once it is used.",
     tone: "neutral",
   },
@@ -239,14 +239,14 @@ export function testOutcomeCopy(outcome: string, verified = true): OutcomeCopy {
   const base =
     lookup(TEST_OUTCOME, outcome) ??
     ({
-      title: "We couldn't read the test result",
+      title: "We could not read the test result",
       help: "Unexpected result. Try again, or check it when it is next used.",
       tone: "neutral",
     } satisfies OutcomeCopy);
   if (outcome === "accepted" && !verified) {
     return {
       title: "This key looks right",
-      help: "Not rejected, but this key type can't be fully confirmed. A good sign, not a guarantee.",
+      help: "Not rejected, but this key type cannot be fully confirmed. A good sign, not a guarantee.",
       tone: "neutral",
     };
   }
@@ -329,15 +329,15 @@ export type TmStatus =
 const TM_STATUS: Record<TmStatus, ProvenanceCopy> = {
   not_registered: {
     label: "Not registered",
-    help: "We haven't filed our telemarketer registration yet.",
+    help: "We have not filed our telemarketer registration yet.",
   },
   submitted: {
     label: "Filed, waiting on the registrar",
-    help: "We've applied, but the registrar hasn't granted it yet.",
+    help: "We have applied, but the registrar has not granted it yet.",
   },
   active: {
     label: "Active",
-    help: "Granted and in force. Kept on record; no outbound campaign waits on it.",
+    help: "Granted and in force. Kept on record; no campaign waits on it.",
   },
   suspended: {
     label: "Suspended",
@@ -371,7 +371,7 @@ const DNC_SOURCE: Record<DncSource, ProvenanceCopy> = {
   },
   platform_block: {
     label: "Our own decision never to call it",
-    help: "Write the reason for someone who wasn't here.",
+    help: "Write the reason for someone who was not here.",
   },
 };
 

@@ -102,8 +102,8 @@ export default function LifecyclePage({
           tenant.status === "churned"
             ? undefined
             : tenant.status === "suspended"
-              ? "Outgoing calls are stopped. Incoming calls still answered."
-              : "Suspending stops outgoing calls. Incoming calls still answered."
+              ? "Outgoing calls are stopped. Incoming calls are still answered."
+              : "Suspending stops outgoing calls. Incoming calls are still answered."
         }
       />
 
@@ -152,7 +152,7 @@ function ClosedNotice({ tenantId }: { tenantId: string }) {
       info="Closing, reopening and erasing their data, and the date their records are erased, are all on Closing the account."
       infoLabel="a closed account"
     >
-      <p>Users have no access and outbound dialling has stopped. This screen cannot reopen it.</p>
+      <p>Users have no access and outgoing calls have stopped. This screen cannot reopen it.</p>
       {/* Only ever an addition, never a replacement: a failed or in-flight closure read
           must not leave a closed account looking unclosed. */}
       {closure.data?.restorable && (

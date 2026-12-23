@@ -113,7 +113,7 @@ function MadeActions({ id, onAnother, open }: { id: string; onAnother: () => voi
   );
 }
 
-const BACK_TO_CLIENTS = { href: "/admin", label: "Back to clients" };
+const BACK_TO_CLIENTS = { href: "/admin", label: "All clients" };
 
 /** The steps for a client made a moment ago, on the way back from one of them or after a reload. */
 function MadeClient({ id, onAnother }: { id: string; onAnother: () => void }) {
@@ -270,7 +270,7 @@ function NewClientForm({ asked }: { asked: string | null }) {
   const ownerPanel = (
             <Section panel title="The owner">
             <fieldset className="space-y-5">
-              <legend className="sr-only">The owner — their invitation is sent when you create the account</legend>
+              <legend className="sr-only">The owner — their invite is sent when you create the account</legend>
               <label className="block min-w-0">
                 <span className={FIELD_LABEL}>Name (optional)</span>
                 <input
@@ -295,7 +295,7 @@ function NewClientForm({ asked }: { asked: string | null }) {
                   className={FIELD}
                 />
                 {/* The message takes the hint's line, so the button under it does not move from the pointer. */}
-                {valid.error("email") ?? <span className={FIELD_HINT}>Their invitation goes here.</span>}
+                {valid.error("email") ?? <span className={FIELD_HINT}>Their invite goes here.</span>}
               </label>
               <label className="block min-w-0">
                 <span className={FIELD_LABEL}>Mobile (optional)</span>

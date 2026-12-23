@@ -289,7 +289,7 @@ describe("the QA sampling queue", () => {
       [queuePath({ ...DEFAULT_FILTERS, client: "t1" })]: page([], { waiting_total: 4 }),
     });
     await screen.findByText("No calls match these filters");
-    expect(screen.getByRole("button", { name: "Clear the filters" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
   });
 
   it("carries no phone number and no transcript on the list", async () => {

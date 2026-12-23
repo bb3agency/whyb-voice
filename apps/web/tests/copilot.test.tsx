@@ -1463,7 +1463,7 @@ describe("the fallback surface", () => {
     expect(fallbackTitle("/admin/tenants/:hidden/do-not-call", "admin")).toBe(
       "Do not call",
     );
-    expect(fallbackTitle("/", "admin")).toBe("Admin console");
+    expect(fallbackTitle("/", "admin")).toBe("Operator console");
   });
 
   it("STILL RENDERS THE LAUNCHER, and sends the route, no fields, and the honest fact", async () => {
@@ -1597,7 +1597,7 @@ describe("the fallback surface", () => {
     expect(await screen.findByText("Pause this campaign", { selector: "p" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: CONFIRM  }).length).toBe(1);
     expect(
-      screen.queryAllByText(/Confirming isn't available in the admin console yet/).length,
+      screen.queryAllByText(/Confirming isn't available in the operator console yet/).length,
     ).toBe(0);
   });
 
@@ -1616,7 +1616,7 @@ describe("the fallback surface", () => {
     );
     expect(
       screen.queryAllByText(
-        /Confirming isn't available in the admin console yet/,
+        /Confirming isn't available in the operator console yet/,
       ).length,
     ).toBe(0);
   });
@@ -2387,7 +2387,7 @@ describe("telling the two realms apart", () => {
     // user then has nothing at all, because the slate is `aria-hidden` by nature.
     expect(
       await screen.findByRole("heading", {
-        name: "Pip · admin console",
+        name: "Pip · operator console",
       }),
     ).toBeTruthy();
   });

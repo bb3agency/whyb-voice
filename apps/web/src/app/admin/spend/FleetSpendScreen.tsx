@@ -145,7 +145,7 @@ export function FleetSpendScreen() {
       {/* §52: a skeleton is not a fleet total and a failed walk is not "we made ₹0". */}
       {board.error ? (
         <Panel>
-          <ProblemNotice error={board.error} what="The money board could not be read." onRetry={() => void board.refetch()} />
+          <ProblemNotice error={board.error} what="The money board did not load." onRetry={() => void board.refetch()} />
         </Panel>
       ) : !data ? (
         <Panel>
@@ -234,7 +234,7 @@ function Totals({ data }: { data: FleetSpend }) {
     <MetricRow>
       {trialCost && (
         <Metric
-          label="Trial cost we cover"
+          label="Trial calls we cover"
           value={formatINRExact(data.trial_cost_inr)}
         />
       )}

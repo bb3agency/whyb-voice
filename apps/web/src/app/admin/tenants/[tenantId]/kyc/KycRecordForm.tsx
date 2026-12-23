@@ -324,8 +324,8 @@ export function KycRecordForm({
         <NoticeBox tone="warn">
           <p>
             <span className="font-semibold">{tenantName} is verified today.</span> Recording
-            this stops outbound dialling on a self-serve or trial account, on every tier.
-            Inbound answering is unaffected either way.
+            this stops outgoing calls on a self-serve or trial account, on every tier.
+            Incoming calls are still answered either way.
           </p>
         </NoticeBox>
       )}

@@ -73,7 +73,7 @@ export function WarningsPanels() {
       <Panel>
         <ProblemNotice
           error={warnings.error}
-          what="Your warnings could not be read."
+          what="Your warnings did not load."
           onRetry={() => void warnings.refetch()}
         />
       </Panel>

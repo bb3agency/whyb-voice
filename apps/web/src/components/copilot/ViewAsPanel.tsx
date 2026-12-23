@@ -98,7 +98,7 @@ export function ViewAsPanel({
             true and would have read as a fault rather than as a rule. */}
         <p>It would spend this client&apos;s AI help.</p>
         <p>
-          For platform questions, use {ASSISTANT_NAME} in the admin console.
+          For platform questions, use {ASSISTANT_NAME} in the operator console.
         </p>
       </div>
     </div>

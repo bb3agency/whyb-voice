@@ -53,7 +53,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
       }
     >
       {list.error ? (
-        <ProblemNotice error={list.error} what="We could not load the carrier's recordings" onRetry={() => void list.refetch()} />
+        <ProblemNotice error={list.error} what="The carrier's recordings did not load." onRetry={() => void list.refetch()} />
       ) : !list.data ? (
         <Skeleton rows={2} />
       ) : !list.data.connected ? (
@@ -88,11 +88,11 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
                     type="button"
                     ref={next.control(row.recording_id)}
                     className={SECONDARY_BUTTON_SM}
-                    aria-label={`${openId === row.recording_id ? "Close" : "Look at"} the recording of ${describe(row)}`}
+                    aria-label={`${openId === row.recording_id ? "Close" : "Open"} the recording of ${describe(row)}`}
                     aria-expanded={openId === row.recording_id}
                     onClick={() => setOpenId(openId === row.recording_id ? null : row.recording_id)}
                   >
-                    {openId === row.recording_id ? "Close" : "Look at it"}
+                    {openId === row.recording_id ? "Close" : "Open"}
                   </button>
                 </div>
                 {openId === row.recording_id && (
@@ -125,7 +125,7 @@ function Recording({ recordingId }: { recordingId: string }) {
     return (
       <ProblemNotice
         error={seen.error}
-        what="We could not read this recording"
+        what="This recording did not load."
         onRetry={() => void seen.refetch()}
       />
     );

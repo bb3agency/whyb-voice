@@ -55,7 +55,7 @@ export function InviteRow({
   // The row leaves the list on success, so the outcome is said in a toast rather than on it.
   const revokeFeedback = useActionFeedback(revoke, {
     errorDisplay: "inline",
-    successToast: `Invitation for ${invite.email} cancelled`,
+    successToast: `Invite to ${invite.email} cancelled`,
   });
   const [correcting, setCorrecting] = useState(false);
   // Cancelling kills the link in their inbox at once, so it is asked for twice.
@@ -97,6 +97,7 @@ export function InviteRow({
             status={correcting || resend.variables?.email !== undefined ? "idle" : resendFeedback.status}
             pendingLabel="Sending…"
             successLabel="Sent"
+            aria-label={`Send the link again to ${invite.email}`}
             disabled={busy || !write.allowed}
             onClick={() => resend.mutate({ tenantId, invitationId: invite.id })}
           >
@@ -120,7 +121,7 @@ export function InviteRow({
               },
               {
                 id: "cancel",
-                label: "Cancel it",
+                label: "Cancel invite",
                 tone: "danger",
                 disabled: busy || !write.allowed,
                 hint: write.allowed ? undefined : (write.reason ?? undefined),
@@ -138,8 +139,8 @@ export function InviteRow({
       {revoke.error != null && !cancelling && <ProblemNotice error={revoke.error} />}
       {cancelling && (
         <ConfirmDialog
-          title="Cancel this invitation?"
-          confirmLabel="Cancel the invitation"
+          title="Cancel this invite?"
+          confirmLabel="Cancel invite"
           pendingLabel="Cancelling…"
           cancelLabel="Keep it"
           status={revokeFeedback.status}
@@ -164,7 +165,7 @@ export function InviteRow({
         open={correcting}
         onClose={() => setCorrecting(false)}
         title="Send it to a different address"
-        description={`The invitation for ${invite.email}.`}
+        description={`The invite to ${invite.email}.`}
         footer={
           <>
             <ActionButton variant="secondary" onClick={() => setCorrecting(false)} disabled={resend.isPending}>

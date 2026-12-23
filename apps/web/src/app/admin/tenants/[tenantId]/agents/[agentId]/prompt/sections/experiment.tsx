@@ -91,7 +91,7 @@ export function ExperimentPanel({
            else. A Start form here would be a control built on rules we never read. */
         state.error == null && (
           <p className="text-meta text-ink-muted">
-            Could not load this agent&apos;s script test.
+            This agent&apos;s script test did not load.
           </p>
         )
       ) : (

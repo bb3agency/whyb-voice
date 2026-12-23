@@ -647,9 +647,9 @@ describe("the healer's set-up", () => {
     );
     await settle();
     for (const what of [
-      "Whether the auto-healer is on could not be read",
-      "The problems could not be read",
-      "What Pip changed could not be read",
+      "Whether the auto-healer is on did not load.",
+      "The problems did not load.",
+      "What Pip changed did not load.",
     ]) {
       expect(screen.getByText(what)).toBeTruthy();
     }

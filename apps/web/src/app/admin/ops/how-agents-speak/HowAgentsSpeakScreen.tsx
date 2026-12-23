@@ -142,7 +142,7 @@ export function HowAgentsSpeakScreen() {
     view.data ? (
       <StyleEntries key={view.data.language} view={view.data} kinds={kinds} />
     ) : view.error != null ? (
-      <ProblemNotice error={view.error} what="The words could not be read" onRetry={() => void view.refetch()} />
+      <ProblemNotice error={view.error} what="The words did not load." onRetry={() => void view.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the words" />
     );
@@ -160,7 +160,7 @@ export function HowAgentsSpeakScreen() {
         </Panel>
       ) : list.error != null && !list.data ? (
         <Panel>
-          <ReadFailure error={list.error} what="The languages could not be read" onRetry={() => void list.refetch()} />
+          <ReadFailure error={list.error} what="The languages did not load." onRetry={() => void list.refetch()} />
         </Panel>
       ) : !list.data ? (
         <Panel>

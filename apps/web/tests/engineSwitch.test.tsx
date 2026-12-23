@@ -127,7 +127,7 @@ describe("the engine switch screen", () => {
     expect(within(dialog).getByText("Free-trial test calls will stop")).toBeTruthy();
     const go = within(dialog).getByRole("button", { name: "Switch to our own call loop" });
     expect(go).toHaveProperty("disabled", true);
-    expect(within(dialog).getByText("Say why to go on.")).toBeTruthy();
+    expect(within(dialog).getByText("Say why.")).toBeTruthy();
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
     fireEvent.click(go);
     await waitFor(() => {

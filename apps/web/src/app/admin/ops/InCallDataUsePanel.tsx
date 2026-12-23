@@ -50,7 +50,7 @@ export function InCallDataUsePanel({
       {query.error != null && !query.data && (
         <ProblemNotice
           error={query.error}
-          what="We could not load the in-call data-use record"
+          what="The in-call data-use record did not load."
           onRetry={() => void query.refetch()}
         />
       )}

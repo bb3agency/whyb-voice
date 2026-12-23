@@ -50,7 +50,7 @@ export function HoldsBanner({ tenantId, holds }: { tenantId: string; holds: stri
       heading={holds.length === 1 ? "Waiting on us" : `Waiting on us: ${holds.length} holds`}
       headingLevel={3}
       tone="warn"
-      summary="Inbound answering is unaffected."
+      summary="Incoming calls are still answered."
       rows={rows}
     />
     </Panel>

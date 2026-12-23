@@ -510,14 +510,14 @@ describe("the credits screen", () => {
     });
 
     await screen.findByText(
-      "We could not read this wallet, so nothing can be credited to it here",
+      "This wallet did not load, so nothing can be credited to it here",
     );
     expect(screen.queryByRole("button", { name: /^Credit / })).toBeNull();
     expect(screen.queryByLabelText("Bank reference (UTR / RRN)")).toBeNull();
     // The three sentences a failed read must never produce: a balance, an empty ledger,
     // or a wallet that reads healthy. Each is a REAL state with a different remedy.
     expect(document.body.textContent).not.toContain("₹0");
-    expect(document.body.textContent).not.toContain("On the wallet now");
+    expect(document.body.textContent).not.toContain("Balance");
     expect(document.body.textContent).not.toContain(
       "Nothing has ever been written to this ledger",
     );
@@ -803,7 +803,7 @@ describe("correcting a wrong entry", () => {
     });
     expect(correctButton().disabled).toBe(true);
     expect(
-      screen.getByText(/Say why\. It is stored on the entry/),
+      screen.getByText(/Say why\. It is kept on the entry/),
     ).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Why (required)"), {
@@ -918,7 +918,7 @@ describe("correcting a wrong entry", () => {
     });
 
     await screen.findByText(
-      "We could not read this wallet, so nothing can be credited to it here",
+      "This wallet did not load, so nothing can be credited to it here",
     );
     expect(screen.queryByLabelText("Entry to correct")).toBeNull();
   });
@@ -1084,7 +1084,7 @@ describe("restating an under-recorded payment", () => {
     });
     expect(restateButton().disabled).toBe(true);
     expect(
-      screen.getByText(/Say why\. It is stored on the entry/),
+      screen.getByText(/Say why\. It is kept on the entry/),
     ).toBeDefined();
 
     fireEvent.change(
@@ -1172,7 +1172,7 @@ describe("restating an under-recorded payment", () => {
     });
 
     await screen.findByText(
-      "We could not read this wallet, so nothing can be credited to it here",
+      "This wallet did not load, so nothing can be credited to it here",
     );
     expect(screen.queryByLabelText("Payment to restate")).toBeNull();
   });
@@ -1280,8 +1280,8 @@ describe("what the balance is made of", () => {
     expect(document.body.textContent).toContain("₹1,200.00of ₹2,000.00");
     // Named by RUNG, not vendor (D-687): which company speaks a rung depends on the engine.
     // The rate is the RUNG's and is frozen on the lot whoever speaks it.
-    expect(document.body.textContent).toContain("Clear ₹5.00/min");
-    expect(document.body.textContent).toContain("Studio ₹8.00/min");
+    expect(document.body.textContent).toContain("Clear ₹5.00");
+    expect(document.body.textContent).toContain("Studio ₹8.00");
   });
 
   it("says a wallet with no open lot has none, and invents no rates for it", async () => {
@@ -1387,7 +1387,7 @@ describe("what the balance is made of", () => {
     expect(document.body.textContent).toContain(
       "a restatement moves totals, never rates",
     );
-    expect(document.body.textContent).toContain("Clear ₹5.00/min");
+    expect(document.body.textContent).toContain("Clear ₹5.00");
   });
 
   it("states the overdraft a downward restatement could not absorb", async () => {

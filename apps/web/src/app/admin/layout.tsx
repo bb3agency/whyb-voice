@@ -375,7 +375,7 @@ function Sidebar({
 function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
   // Same query key as the nav's, so this shares that request rather than adding one.
   const me = useAdminMe().data;
-  const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Admin console";
+  const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Operator console";
   const reach = me?.email ?? "All clients";
   const at = reach.lastIndexOf("@");
 

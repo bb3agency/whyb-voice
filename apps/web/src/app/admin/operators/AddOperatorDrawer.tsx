@@ -63,8 +63,8 @@ export function AddOperatorDrawer({
     : email.trim() === ""
       ? "Enter their email address."
       : reason.trim() === ""
-        ? "Say why you are adding them."
-        : `Type ${confirmPhrase} first.`;
+        ? "Say why."
+        : `Type ${confirmPhrase} to go on.`;
   const dirty = email !== "" || name !== "" || reason !== "" || typed !== "";
   useUnsavedGuard(dirty);
 

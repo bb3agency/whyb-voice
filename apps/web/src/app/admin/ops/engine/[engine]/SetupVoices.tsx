@@ -35,7 +35,7 @@ export function SetupVoices({ engine }: { engine: EngineName }) {
   const refresh = useRefreshSetupVoices(engine);
   const feedback = useActionFeedback(refresh, { errorDisplay: "inline" });
   if (query.error !== null) {
-    return <ProblemNotice error={query.error} what="We could not load its voices" onRetry={() => void query.refetch()} />;
+    return <ProblemNotice error={query.error} what="Its voices did not load." onRetry={() => void query.refetch()} />;
   }
   if (!query.data) return <Skeleton rows={4} label="Reading the voices" />;
   const empty = query.data.voices.length === 0;

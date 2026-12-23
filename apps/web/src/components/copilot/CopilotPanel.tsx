@@ -530,7 +530,7 @@ export function CopilotPanel({
             {realm === "admin" && (
               <>
                 {" "}
-                <span className="font-normal text-ink-muted">· admin console</span>
+                <span className="font-normal text-ink-muted">· operator console</span>
               </>
             )}
           </h2>

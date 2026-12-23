@@ -138,7 +138,7 @@ export function MaynaHearingCard() {
       <Section panel title={TITLE}>
         <ReadFailure
           error={asked.error}
-          what="Whether Mayna is ready could not be read"
+          what="Whether Mayna is ready did not load."
           onRetry={() => void asked.refetch()}
         />
       </Section>
@@ -174,7 +174,7 @@ export function MaynaHearingCard() {
   return (
     <Panel as="section" className="space-y-4">
       {/* The rest stays under it: a move may be open, with its reason typed. */}
-      <ReadAgainFailed what="Whether Mayna is ready did not load again." read={asked} />
+      <ReadAgainFailed what="Whether Mayna is ready did not refresh." read={asked} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-heading text-ink">{TITLE}</h2>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>

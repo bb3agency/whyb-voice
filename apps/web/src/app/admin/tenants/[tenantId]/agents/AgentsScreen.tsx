@@ -42,7 +42,7 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
   // only tiers (D-680), so the operator's model column comes from the admin read.
   const models = useAdminLlmDefaults(tenantId);
   const modelOf = (agentId: string): string => {
-    if (models.isError) return "model could not be read";
+    if (models.isError) return "model did not load";
     if (models.data === undefined) return "reading model…";
     const row = models.data.agents.find((entry) => entry.agent_id === agentId);
     return row?.llm_model_effective ?? "model not reported";

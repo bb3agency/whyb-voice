@@ -144,7 +144,7 @@ function StepFields({
   const config = useOpsConfig();
   // Once read, a later failed read keeps the rows: one of them may be open and half typed.
   if (config.error !== null && !config.data) {
-    return <ProblemNotice error={config.error} what="We could not load the settings" onRetry={() => void config.refetch()} />;
+    return <ProblemNotice error={config.error} what="The settings did not load." onRetry={() => void config.refetch()} />;
   }
   if (!config.data) return <Skeleton rows={Math.min(3, keys.length)} label="Reading the settings" />;
   const held = config.data.fields;
@@ -178,7 +178,7 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
     return <p className="max-w-prose text-body text-ink-muted">{access.reason}</p>;
   }
   if (held.error !== null && !held.data) {
-    return <ProblemNotice error={held.error} what="We could not load which keys are saved" onRetry={() => void held.refetch()} />;
+    return <ProblemNotice error={held.error} what="Which keys are saved did not load." onRetry={() => void held.refetch()} />;
   }
   if (!held.data) return <Skeleton rows={Math.min(3, keys.length)} label="Reading which keys are saved" />;
   const saved = held.data.secrets;
@@ -227,7 +227,7 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
         <p className="mt-0.5 max-w-prose text-body text-ink-muted">
           In the carrier&apos;s console, make a flow that starts with a Voicebot step and paste our
           address into it. Then save the flow&apos;s number above. To put callers through to a
-          person, add the Connect step too, then turn on that setting above.
+          person, add the Connect step too, then switch on that setting above.
         </p>
       </div>
       {ask.data ? (
@@ -248,7 +248,7 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
         </div>
       ) : (
         <>
-          {ask.error !== null && <ProblemNotice error={ask.error} what="We could not read the addresses" />}
+          {ask.error !== null && <ProblemNotice error={ask.error} what="The addresses did not load." />}
           <ActionButton
             variant="secondary"
             status={feedback.status}
@@ -281,7 +281,7 @@ const BALANCE_PILL: Record<Balance["standing"], Pill> = {
 function CarrierBalance({ engine }: { engine: EngineName }) {
   const read = useCarrierBalance(engine);
   if (read.error !== null && !read.data) {
-    return <ProblemNotice error={read.error} what="We could not load the balance" onRetry={() => void read.refetch()} />;
+    return <ProblemNotice error={read.error} what="The balance did not load." onRetry={() => void read.refetch()} />;
   }
   if (!read.data) return <Skeleton rows={1} label="Reading the balance" />;
   const held = read.data;

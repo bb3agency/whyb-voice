@@ -172,7 +172,7 @@ export default function FeatureFlagsPage({
             for a client. Those checks are the law, so the answer to such a request is no.
           <InfoTip label="What these flags are not" afterWords>
             <p>
-              Not the platform switches. Halting outbound calling, the load-shed mode and our
+              Not the platform switches. Halting outgoing calls, the slowdown and our
               own <Term id="tm" term="telemarketer" audience="operator" /> registration are
               global and live on{" "}
               <Link href="/admin/ops" className="font-semibold underline">
@@ -181,7 +181,7 @@ export default function FeatureFlagsPage({
               .
             </p>
             <p>
-              Not what this client pays for. Plan, included minutes and spend ceilings are a
+              Not what this client pays for. Plan, included minutes and spending limits are a
               dated commercial agreement, on Commercials.
             </p>
           </InfoTip>
@@ -291,7 +291,7 @@ function FlagRow({
           )}
           {flag.declared && flag.consumed_by === null && (
             <p className="mt-1 text-meta text-warn">
-              Turning it on changes nothing yet.
+              Switching it on changes nothing yet.
             </p>
           )}
         </div>

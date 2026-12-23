@@ -205,7 +205,7 @@ describe("every link out of the client realm and the auth screens into the opera
       "utf8",
     );
     expect(layout).toContain("adminConsoleUrl(ADMIN_CONSOLE_PATH)");
-    expect(layout).toContain("Exit and return to the admin console");
+    expect(layout).toContain("Exit and return to the operator console");
   });
 });
 
