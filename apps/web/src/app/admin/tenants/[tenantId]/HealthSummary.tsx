@@ -32,6 +32,7 @@ import {
   causeLabel,
   signalCopy,
   signalCount,
+  signalLabel,
   signalStatus,
   type HealthSignal,
   type HealthStatus,
@@ -40,6 +41,8 @@ import { useLineIncidents } from "@/lib/api/healer";
 import { useCalls } from "@/lib/api/hooks";
 import { viewAsHref } from "@/lib/api/session";
 import { useAdminTenantWallet } from "@/lib/api/adminAccount";
+
+import { recordPaymentHref } from "./credits/acts";
 
 /** How many of the client's calls the summary lists. */
 const RECENT_CALLS = 5;
@@ -154,7 +157,7 @@ export function OverviewTop({ tenant }: { tenant: TenantSummary }) {
               {tenant.status === "suspended" ? "Reactivate the account" : "Suspend the account"}
             </Link>
             {prepaid && (
-              <Link href={`/admin/tenants/${tenant.id}/credits`} className={PRIMARY_BUTTON}>
+              <Link href={recordPaymentHref(tenant.id)} className={PRIMARY_BUTTON}>
                 Record a payment
               </Link>
             )}
@@ -224,7 +227,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
                     ? "Outgoing calls refused; callers hear an apology until credit is added."
                     : "Below the low-balance line. Calls stop when it reaches zero."
                 }
-                href={`/admin/tenants/${tenant.id}/credits`}
+                href={recordPaymentHref(tenant.id)}
                 cta="Record a payment"
               />
             )}
@@ -346,9 +349,16 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
               // the account works, so it is not on this summary.
               <li
                 key={call.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 @lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_8rem]"
+                className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 @lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_8rem]"
               >
-                <AgentName id={call.agent_id} name={call.agent_name ?? "Agent"} className="text-body font-semibold text-ink" />
+                {/* The whole row opens the call, in the client's own console. */}
+                <a
+                  href={viewAsHref(tenant.slug, `/calls/${call.id}`)}
+                  aria-label={`Open the call of ${formatIST(call.started_at)}, ${call.agent_name ?? "Agent"}, as the client`}
+                  className="min-w-0 rounded-sm after:absolute after:inset-0 after:rounded-md hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+                >
+                  <AgentName id={call.agent_id} name={call.agent_name ?? "Agent"} className="text-body font-semibold text-ink" />
+                </a>
                 <span className="row-start-2 text-meta tabular-nums text-ink-muted @lg:row-start-auto">
                   {call.direction === "inbound" ? "Incoming" : "Outgoing"}
                   {call.duration_s == null ? null : <> · {formatDuration(call.duration_s)}</>}
@@ -409,8 +419,7 @@ function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSum
     <li className="py-3 first:pt-0 last:pb-0">
       <ProblemLine
         status={signalStatus(signal)}
-        // A signal this build cannot name still shows, as itself.
-        label={copy?.label ?? signal.rule}
+        label={signalLabel(signal)}
         detail={detail || "Unknown signal. It still flags the account."}
         info={rest.length > 0 ? rest.join(" ") : undefined}
         href={copy ? elsewhere(copy.screen(tenant.id, tenant.slug), tenant) : null}

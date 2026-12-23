@@ -744,7 +744,8 @@ describe("the client's health summary", () => {
     const pause = await screen.findByRole("link", { name: /Suspend the account/ });
     expect(pause.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/lifecycle`);
     const pay = screen.getAllByRole("link", { name: /Record a payment/ });
-    expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits`]);
+    // With the form open: the page it leads to has a button of the same name.
+    expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits?act=record`]);
   });
 });
 

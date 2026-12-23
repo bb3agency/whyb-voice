@@ -242,6 +242,15 @@ async function showView(name: "Payments" | "Lots") {
   fireEvent.click(await screen.findByRole("radio", { name: /^Payments$/ }));
 }
 
+describe("arriving from a link that says Record a payment", () => {
+  it("opens the form at once, and only once", async () => {
+    window.history.replaceState(null, "", "/?act=record");
+    await render();
+    expect(await screen.findByRole("dialog", { name: "Record a payment" })).toBeTruthy();
+    expect(window.location.search).toBe("");
+  });
+});
+
 /** Fill the form the way an operator does: reference, reference again, amount. */
 async function fillTopUp(reference: string, amount: string) {
   await openAct("Record a payment");
