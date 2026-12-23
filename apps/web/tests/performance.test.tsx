@@ -189,6 +189,11 @@ describe("the performance report", () => {
     expect(rate, "a null rate must never render as a percentage").not.toContain("0%");
   });
 
+  it("says test calls were left out where there is no other call, with the way to count them", async () => {
+    await renderClientPage(page, routes({ [PATHS.stats]: stats({ calls: ["0", "0", null] }) }));
+    expect(await screen.findByRole("button", { name: "Count them" })).toBeTruthy();
+  });
+
   it("reports a real 0% as 0%, because that is bad news the owner has to see", async () => {
     await renderClientPage(
       page,
@@ -263,6 +268,25 @@ describe("the performance report", () => {
         calls.some((call) => call.path === `/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`),
       ).toBe(true),
     );
+  });
+
+  it("opens on the choices it was left with, after a person or a call was opened from it", async () => {
+    const including = `days=30&to=${TODAY}&test_calls=true`;
+    const answers = routes({
+      [`/v1/analytics/stats?${including}`]: stats(),
+      [`/v1/analytics/heatmap?${including}&metric=calls`]: heatmap(),
+      [`/v1/analytics/durations?${including}&group_by=agent&bin_s=30`]: durations(),
+      [`/v1/analytics/timeline?days=90&to=${TODAY}&test_calls=true`]: timeline(),
+      [`/v1/performance?days=30&to=${TODAY}&test_calls=true`]: performance(),
+      [`/v1/analytics/summary?${including}&bucket=week`]: summary(),
+      [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
+    });
+    const left = await renderClientPage(page, answers);
+    fireEvent.click(await screen.findByRole("switch", { name: "Include my test calls" }));
+    left.unmount();
+    await renderClientPage(page, answers);
+    const toggle = await screen.findByRole("switch", { name: "Include my test calls" });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
   });
 
   it("explains a missing permission instead of answering with an error", async () => {
@@ -435,7 +459,9 @@ describe("the period table and who called (D-893 L7)", () => {
       page,
       routes({ [PATHS.groups]: groups({ repeat_groups: 0, groups_total: 0, groups: [] }) }),
     );
-    await screen.findByText("Nobody had more than one call in this period.");
+    // Once: the line that counts the calls says it, and no empty table stands under it.
+    expect((await screen.findByText(/Nobody had more than one call in this period\./)).textContent).toMatch(/^\d+ calls?\. Nobody/);
+    expect(screen.queryByText(/0 people/)).toBeNull();
   });
 });
 

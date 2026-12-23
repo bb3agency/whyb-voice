@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 
 import { formatDateRange, formatMonth } from "@/components/arc/ist-dates";
 import { AgentName } from "@/components/console/agentMark";
@@ -22,8 +21,9 @@ import {
   type SummaryRow,
 } from "@/lib/api/analytics";
 import { useClientRealm } from "@/lib/api/session";
-import { useAccountCapabilities } from "@/lib/businessCapabilities";
+import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
+import { useKeptState } from "@/lib/keptState";
 import { OUTCOME_ORDER, callOutcome, endingLabel } from "@/lib/callReview";
 
 import { metricLabel } from "../analyticsFigures";
@@ -63,12 +63,13 @@ function rowLabel(row: SummaryRow, bucket: SummaryBucket): string {
 export function PeriodTable({ range }: { range: AnalyticsRange }) {
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
-  const [bucket, setBucket] = useState<SummaryBucket>("week");
+  const [bucket, setBucket] = useKeptState<SummaryBucket>(`performance:${slug}:totals`, "week");
   const summary = useActivitySummary(session, { ...range, bucket });
   const data = summary.data;
   const showSpend = data !== undefined && data.spend_withheld === null;
 
-  const leadsLabel = metricLabel("leads", useAccountCapabilities());
+  const caps = useAccountCapabilities();
+  const leadsLabel = metricLabel("leads", caps);
 
   const columns: DataColumn<SummaryRow>[] = [
     { id: "period", header: bucket === "day" ? "Day" : bucket === "week" ? "Week" : "Month", cell: (row) => rowLabel(row, bucket) },
@@ -121,7 +122,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
             <p className="text-meta text-ink-muted">
               {formatCount(data.calls)} {data.calls === 1 ? "call" : "calls"}, {formatCount(data.answered)} answered,{" "}
               {formatCount(data.leads)}{" "}
-              {data.leads === 1 ? leadsLabel.toLowerCase().replace(/s$/, "") : leadsLabel.toLowerCase()}
+              {data.leads === 1 ? leadWords(caps).newLead : leadsLabel.toLowerCase()}
               {data.spent_inr !== null ? `, ${formatINR(data.spent_inr)} spent` : ""}.
             </p>
             <button
@@ -215,8 +216,8 @@ function personHref(slug: string, group: CallGroup): string {
 export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
-  const [by, setBy] = useState<CallGroupBy>("caller");
-  const [repeatOnly, setRepeatOnly] = useState(true);
+  const [by, setBy] = useKeptState<CallGroupBy>(`performance:${slug}:who`, "caller");
+  const [repeatOnly, setRepeatOnly] = useKeptState(`performance:${slug}:repeat-only`, true);
   const minCalls = by === "caller" && repeatOnly ? 2 : 1;
   const groups = useCallGroups(session, {
     ...range,
@@ -252,7 +253,11 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
   const headline = !data
     ? null
     : by === "caller"
-      ? `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"}. ${formatCount(data.repeat_groups)} ${data.repeat_groups === 1 ? "person" : "people"} had more than one call.`
+      ? `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"}. ${
+          data.repeat_groups === 0
+            ? COPY.groupsNoRepeat
+            : `${formatCount(data.repeat_groups)} ${data.repeat_groups === 1 ? "person" : "people"} had more than one call.`
+        }`
       : `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"} across ${formatCount(data.groups_total)} ${by === "outcome" ? "outcomes" : "agents"}.`;
 
   const download =
@@ -311,9 +316,8 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
               </p>
               {download ? <span className="sm:hidden">{download}</span> : null}
             </div>
-            {data.groups.length === 0 ? (
-              <p className="text-body text-ink-muted">{COPY.groupsNoRepeat}</p>
-            ) : (
+            {/* With nobody to list, the line above has said so. */}
+            {data.groups.length === 0 ? null : (
               <DataTable
                 rows={data.groups}
                 columns={columns}

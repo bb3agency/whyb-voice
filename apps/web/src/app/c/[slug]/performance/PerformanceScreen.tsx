@@ -24,6 +24,7 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
   formatCount,
@@ -40,10 +41,11 @@ import { usePerformance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
 import { useAgents } from "@/lib/api/agents";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
-import { useAccountCapabilities } from "@/lib/businessCapabilities";
+import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { endingLabel } from "@/lib/callReview";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { useKeptState } from "@/lib/keptState";
 
 import { istDayLabel, metricLabel, statItems } from "../analyticsFigures";
 import { chartError } from "../ChartRetry";
@@ -101,11 +103,16 @@ export function PerformanceScreen() {
   const session = useClientSession();
   const me = useMe(session);
   const caps = useAccountCapabilities();
-  const [range, setRange] = useState<DateRange>(defaultRange);
-  const [testCalls, setTestCalls] = useState(false);
-  const [heatmapMetric, setHeatmapMetric] = useState<"calls" | "leads">("calls");
-  const [groupBy, setGroupBy] = useState<"agent" | "outcome">("agent");
-  const [narrow, setNarrow] = useState<Narrowing>({});
+  // Found again on the way back from a person or a call this page opened.
+  const kept = `performance:${session.orgSlug}`;
+  // Null is the last 30 days, worked out each time so it still ends today tomorrow.
+  const [chosen, setChosen] = useKeptState<DateRange | null>(`${kept}:dates`, null);
+  const [standard] = useState(defaultRange);
+  const range = chosen ?? standard;
+  const [testCalls, setTestCalls] = useKeptState(`${kept}:test-calls`, false);
+  const [heatmapMetric, setHeatmapMetric] = useKeptState<"calls" | "leads">(`${kept}:busy`, "calls");
+  const [groupBy, setGroupBy] = useKeptState<"agent" | "outcome">(`${kept}:lengths`, "agent");
+  const [narrow, setNarrow] = useKeptState<Narrowing>(`${kept}:filters`, {});
   const narrowed = isNarrowed(narrow);
   const agentColour = useAgentColour();
 
@@ -198,7 +205,7 @@ export function PerformanceScreen() {
         if (item.field_id === "performance-test-calls") setTestCalls(wanted === "true");
       }
       if (compareDates(end, today) > 0) end = today;
-      if (compareDates(start, end) <= 0 && daysBetween(start, end) <= MAX_DAYS) setRange({ start, end });
+      if (compareDates(start, end) <= 0 && daysBetween(start, end) <= MAX_DAYS) setChosen({ start, end });
     },
   });
 
@@ -245,7 +252,7 @@ export function PerformanceScreen() {
                 ) : null}
                 {leads && leads.value !== "—" ? (
                   <>
-                    , <b>{leads.value}</b> {leads.label.toLowerCase()}
+                    , <b>{leads.value}</b> {leads.value === "1" ? leadWords(caps).newLead : leads.label.toLowerCase()}
                   </>
                 ) : null}
                 .
@@ -263,7 +270,7 @@ export function PerformanceScreen() {
                 label={COPY.dates}
                 hideLabel
                 value={range}
-                onChange={(next) => setRange(next ? clampRange(next) : defaultRange())}
+                onChange={(next) => setChosen(next ? clampRange(next) : null)}
                 max={today}
                 min={addDays(today, -(MAX_DAYS * 2))}
                 className="col-span-2 w-full @lg:col-span-1 @5xl:w-72"
@@ -301,6 +308,15 @@ export function PerformanceScreen() {
           ) : (
             <StatsBand label={COPY.glance} items={glance} />
           )}
+          {/* A new account's only calls are often its own tests, and the page would deny them. */}
+          {stats.data && !testCalls && (glance.length === 0 || calls?.value === "0") ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="text-meta text-ink-muted">{COPY.groupsNote}</p>
+              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setTestCalls(true)}>
+                {COPY.countTests}
+              </button>
+            </div>
+          ) : null}
           {stats.data?.spend_withheld === "narrowed" || stats.data?.spend_withheld === "one_agent" ? (
             <p className="text-meta text-ink-muted">{COPY.spendNarrowed}</p>
           ) : null}
@@ -313,7 +329,7 @@ export function PerformanceScreen() {
             key={`${range.end}:${timelineDays}:${days}:${drawnDays.length}`}
             heading={2}
             title={COPY.activityTitle}
-            description={COPY.activityNote}
+            description={drawnDays.length > 1 ? COPY.activityNote : COPY.activityZone}
             seriesLabel="Calls"
             // The year only when the stretch crosses one, where "24 Oct" would name two days.
             labels={drawnDays.map((day) =>
