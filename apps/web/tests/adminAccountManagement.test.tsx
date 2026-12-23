@@ -228,8 +228,8 @@ describe("closing a client account", () => {
     expect(container.textContent).toContain("13 days");
     expect(container.textContent).toContain("Not renewing after the pilot.");
     // The disclosure the client's own notice makes, made here too.
-    expect(container.textContent).toContain("Numbers are unhooked from the agents");
-    expect(container.textContent).toContain("The numbers are not released");
+    expect(container.textContent).toContain("Nobody answers their numbers now");
+    expect(container.textContent).toContain("released before its next rent day, within 30 days");
     expect(
       screen.queryByRole("button", { name: /Close this account/ }),
     ).toBeNull();
