@@ -48,6 +48,9 @@ const PHONE_PROBLEM_ID = "new-client-owner-phone-problem";
  */
 function WentThrough({ slug, sentAt }: { slug: string; sentAt: number }) {
   const found = useTenants({ q: slug });
+  if (found.isError && !found.data) {
+    return <ProblemNotice what="We could not check whether it was made." error={found.error} onRetry={() => void found.refetch()} />;
+  }
   if (!found.data || found.isPlaceholderData) return null;
   // The two clocks may differ by a little; a client of that address from another day is not this one.
   const made = found.data.rows.find(

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import NewClientPage from "@/app/admin/new/page";
@@ -114,6 +114,30 @@ describe("creating the account", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
     expect(await screen.findByText("It went through. Sunrise Clinic is made and its owner invited.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open client" }).getAttribute("href")).toBe(`/admin/tenants/${CREATED.id}`);
+  });
+
+  it("says so when it could not look the client up, and looks again", async () => {
+    let up = false;
+    renderAdminPage(<NewClientPage />, {
+      [`POST ${TENANTS}`]: noReply(),
+      [`${TENANTS}?q=sunrise-clinic`]: () =>
+        up
+          ? {
+              rows: [{ id: CREATED.id, name: "Sunrise Clinic", slug: "sunrise-clinic", created_at: new Date().toISOString() }],
+              total: 1, limit: 25, offset: 0,
+            }
+          : problem(403, { title: "Forbidden", detail: "Not allowed to read this." }),
+      [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
+    });
+    await fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    const said = await screen.findByText("We could not check whether it was made.");
+    expect(screen.queryByText(/No client has this address yet/)).toBeNull();
+    up = true;
+    const notice = said.closest<HTMLElement>("[role=alert]") ?? document.body;
+    fireEvent.click(within(notice).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/It went through/)).toBeTruthy();
   });
 
   it("does not take an older client of the same address for the one just sent", async () => {
