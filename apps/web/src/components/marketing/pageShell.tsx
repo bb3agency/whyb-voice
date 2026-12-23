@@ -48,7 +48,7 @@ export const SHELL =
   "mx-auto w-full max-w-6xl px-5 sm:px-6 xl:max-w-7xl 2xl:max-w-[90rem]";
 
 /** A band's vertical rhythm, the same on every public page. It steps down on a phone. */
-export const SECTION = "py-16 sm:py-24 lg:py-32";
+export const SECTION = "py-16 sm:py-24 lg:py-32 print:py-8";
 
 /** The heading of a section, at the one size every interior page uses. */
 export const SECTION_TITLE =
@@ -125,7 +125,7 @@ export const INLINE_LINK =
  * and hairline were a second and third way of saying "label" that the size already said.
  */
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-sm font-semibold text-brand-strong dark:text-brand-bright">{children}</p>;
+  return <p className="text-sm font-semibold text-brand-strong dark:text-brand-bright print:break-after-avoid">{children}</p>;
 }
 
 /** The two doors of an interior page: start an account, or write to a person. */
@@ -310,6 +310,10 @@ export function MarketingFooter() {
   );
 }
 
+/** On paper a heading stays whole and with its text, and a card moves to the next sheet instead of being cut. */
+const PRINTED =
+  "print:block print:[&_:is(h1,h2,h3,dt)]:break-inside-avoid print:[&_:is(h1,h2,h3,dt)]:break-after-avoid print:[&_.rounded-xl]:break-inside-avoid";
+
 /**
  * A whole marketing page: smooth scroll, the marketing visual layer, the header, a `<main>`
  * and the footer.
@@ -324,7 +328,7 @@ export function MarketingPage({ children }: { children: ReactNode }) {
     // root below is still the outermost ELEMENT — which is what the `:has()` rule and
     // `publicLanding.test.tsx` both require.
     <SmoothScroll>
-      <div data-marketing-root className="flex min-h-dvh flex-col bg-app text-ink print:block">
+      <div data-marketing-root className={`flex min-h-dvh flex-col bg-app text-ink ${PRINTED}`}>
         {/* The column fills the window, so a short page keeps its footer at the bottom. */}
         {/* At `xl` the header puts ten links ahead of the content on every page. */}
         <LookMarker />
