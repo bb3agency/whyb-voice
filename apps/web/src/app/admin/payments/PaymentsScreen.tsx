@@ -156,7 +156,7 @@ export function PaymentsScreen() {
                 <b>
                   {owed.length} {owed.length === 1 ? "dispute needs" : "disputes need"} an answer
                 </b>
-                {firstDue ? <> by {formatIST(firstDue)}</> : null}.{" "}
+                {firstDue ? (isLate(firstDue) ? <>. The first was due {formatIST(firstDue)}</> : <> by {formatIST(firstDue)}</>) : null}.{" "}
               </>
             ) : null}
             Refunds are on each client&apos;s Credits page.
@@ -407,8 +407,8 @@ export function PaymentsScreen() {
                         <p className="text-body font-semibold tabular-nums text-ink">{formatINRExact(p.amount_inr)}</p>
                         {/* Razorpay's row carries our order's client id and no name, so it links. */}
                         {p.tenant_id ? (
-                          <Link href={`/admin/tenants/${encodeURIComponent(p.tenant_id)}`} className={TEXT_LINK}>
-                            Open client
+                          <Link href={`/admin/tenants/${encodeURIComponent(p.tenant_id)}/credits`} className={TEXT_LINK}>
+                            Open their credits
                           </Link>
                         ) : (
                           "No order record"
@@ -441,6 +441,11 @@ export function PaymentsScreen() {
   );
 }
 
+/** The bank's date has gone by. */
+function isLate(respondBy: string): boolean {
+  return Date.parse(respondBy) <= Date.now();
+}
+
 const DISPUTE_TONE: Record<string, "warn" | "stop" | "neutral" | "ok"> = {
   open: "stop",
   under_review: "warn",
@@ -457,7 +462,8 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
   const acceptFeedback = useActionFeedback(accept, {
     errorDisplay: "inline",
     successToast: "Dispute accepted",
-    successDescription: "The customer is refunded through their bank.",
+    // The payer is the client itself: every payment here bought its calling credit.
+    successDescription: `${dispute.tenant_name ?? "The client"} is refunded through their bank.`,
   });
   const contestFeedback = useActionFeedback(contest, {
     errorDisplay: "inline",
@@ -534,14 +540,20 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-4 text-body font-semibold text-ink">
         <p ref={nameRef} tabIndex={-1} className="min-w-0 outline-none [overflow-wrap:anywhere]">
-          {dispute.tenant_name ?? dispute.tenant_id}
+          <Link href={`/admin/tenants/${dispute.tenant_id}/credits`} className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+            {dispute.tenant_name ?? dispute.tenant_id}
+          </Link>
         </p>
         <p className="shrink-0 tabular-nums">{formatINRExact(dispute.amount_inr)}</p>
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink">
         <StatusPill tone={lookup(DISPUTE_TONE, dispute.status) ?? "neutral"}>{sentenceCase(dispute.status)}</StatusPill>
         {dispute.action_required && <StatusPill tone="warn">More evidence asked for</StatusPill>}
-        {open && dispute.respond_by ? `Respond by ${formatIST(dispute.respond_by)}` : null}
+        {open && dispute.respond_by
+          ? isLate(dispute.respond_by)
+            ? `Answer was due ${formatIST(dispute.respond_by)}`
+            : `Respond by ${formatIST(dispute.respond_by)}`
+          : null}
       </p>
       <div className="mt-1.5 text-meta text-ink-muted">
         <p>
@@ -574,7 +586,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
             disabled={acceptFeedback.status === "pending"}
             onClick={() => setAccepting(true)}
           >
-            Accept (refunds the customer; cannot be undone)
+            Accept and refund
           </ActionButton>
         </div>
       )}
@@ -675,8 +687,8 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           onConfirm={() => acceptFeedback.run(dispute.dispute_id)}
         >
           <p>
-            {formatINRExact(dispute.amount_inr)} goes back to {dispute.tenant_name ?? dispute.tenant_id}&apos;s
-            customer. This cannot be undone.
+            {formatINRExact(dispute.amount_inr)} goes back to {dispute.tenant_name ?? "the client"} through their
+            bank, and the credit it bought is gone. This cannot be undone.
           </p>
         </ConfirmDialog>
       )}

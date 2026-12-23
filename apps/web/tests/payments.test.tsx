@@ -358,10 +358,14 @@ describe("payments page", () => {
     expect(await screen.findByText(/belongs to test mode, not live/)).toBeTruthy();
     const row = within(await screen.findByRole("list", { name: "Disputes" })).getByRole("listitem");
     // The amount stands on its own, not joined to the name.
-    expect(within(row).getByText("Sri Clinic")).toBeTruthy();
+    expect(within(row).getByRole("link", { name: "Sri Clinic" }).getAttribute("href")).toBe("/admin/tenants/t1/credits");
+    // The bank's date has gone by, so it is not asked for as if it were still to come.
+    expect(within(row).getByText(/Answer was due 20 Oct/)).toBeTruthy();
     expect(within(row).getByText("₹390.00")).toBeTruthy();
     expect(within(row).getByText("Reason: chargeback. ₹390.00 held.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Accept \(refunds the customer/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Accept and refund" }));
+    // The client paid us, so the money goes back to the client and not to a customer of theirs.
+    expect(await screen.findByText(/₹390.00 goes back to Sri Clinic through their bank/)).toBeTruthy();
   });
 
   it("says when the recent payments it lists are only the newest slice", async () => {
@@ -394,7 +398,7 @@ describe("payments page", () => {
     expect(within(paid).getByText("UPI")).toBeTruthy();
     expect(within(paid).getByText(/9 Oct/)).toBeTruthy();
     // The client is a link to its page, not its raw id.
-    expect(screen.getAllByRole("link", { name: "Open client" })[0]?.getAttribute("href")).toBe("/admin/tenants/t1");
+    expect(screen.getAllByRole("link", { name: "Open their credits" })[0]?.getAttribute("href")).toBe("/admin/tenants/t1/credits");
     expect(screen.queryByText(/client t1/)).toBeNull();
     expect(screen.getAllByText("Captured").length).toBeGreaterThan(0);
   });
@@ -501,8 +505,8 @@ describe("payments page", () => {
         },
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Accept \(refunds the customer/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Accept and refund" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Accept and refund" }));
     expect(await screen.findByText(/Accepting this dispute and refunding the customer/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /email me a code/i }));
     await waitFor(() => {
