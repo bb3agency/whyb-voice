@@ -282,7 +282,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 07-22 | B | /callbacks, all widths | The time a call-back finished ("13 Dec, 11:30 pm") sits in the column headed "Action" with no label, 200 to 400 px from the status it belongs to; on a | fixed ac41da3 |
 | 07-23 | B | /callbacks, all widths | Rows that are finished ("Ran out of time", "Called", "Cancelled") have a tick box and count in "2 call-backs selected", though they cannot be moved or | fixed 4cf92657b |
 | 07-24 | B | /callbacks, 1440 and 1024 | On one row: | fixed ac41da3 |
-| 07-25 | B | /callbacks, all widths | Rows name only the number; to learn who it is the owner must press Open lead. | not ours: the API sends no name with a call-back |
+| 07-25 | B | /callbacks, all widths | Rows name only the number; to learn who it is the owner must press Open lead. | fixed 5d41262a2, founder 23 Dec |
 | 07-26 | B | /follow-ups, all widths | On the filled "New Follow-up" button Pip's mark is dark green on dark green: | fixed 9bf29f7 |
 | 07-27 | B | /follow-ups/<id> draft | "Not published yet. | fixed eac079a |
 | 07-28 | B | /follow-ups/<id> Change the wait | Typing "abc" shows "Enter a whole number." while the field keeps its green focus border; the box is not marked wrong for a screen reader and the messa | fixed eac079a |
@@ -1547,7 +1547,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-103 | C | /lead-sources, Waiting for you | The coloured letter is the agent's (R beside Suresh, L beside Priya) but stands where the person's would | fixed 33e39df |
 | 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | fixed f496720 |
 | 08-105 | C | /lead-sources, hours written two ways | "9am to 9pm", "Between 9am and 9pm only", "9 AM and 9 PM Indian time", "09:00 AM" in one panel | fixed a191b27 |
-| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | fixed: Lead sources & hours, docs/design/ui-pass/MENU-NAMES.md |
+| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | fixed fd4fbed74, founder 23 Dec |
 | 08-107 | C | /lead-sources, hand-made controls | Boxes and quiet buttons copied from the kit instead of used | fixed 33e39df |
 | 08-108 | C | /settings/lead-details, How calls end | A new outcome lands under the button with no focus, and "Not saved yet: | fixed 3715999 |
 | 08-109 | C | /settings/lead-details, How calls end | Move up, move down and delete are three 42x30 boxes 4px apart, on a phone 44x44 and still 4px | fixed 3715999 |
@@ -1755,7 +1755,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 10-135 | C | /phone-number?section=existing, landline | An 040 landline shows as "+91 40234 56789", split like a mobile; it is 040 2345 6789. | fixed f6de1cf |
 | 10-136 | C | /phone-number?section=existing | "Things to try with the test" is the same three lines for every line, though two are about a mobile that rings first ("Switch the phone off", "after t | fixed 1d30ed8 |
 | 10-137 | C | /phone-number?section=existing | The test block ("We ring your number…") has no heading, so its "Working 11 Oct" reads as part of the codes fold above. | fixed 1d30ed8 |
-| 10-138 | C | /phone-number?section=existing, codes open | "Airtel's own page lists the all-calls code." is unclear: | not ours: the server sends this note (apps/api/forwarding/codes.py) |
+| 10-138 | C | /phone-number?section=existing, codes open | "Airtel's own page lists the all-calls code." is unclear: | fixed 1f8604bcc ab88dca45, founder 23 Dec |
 | 10-139 | C | /phone-number?section=existing, codes open | Copy icons stop 8px short of the right edge where the rules end, and have no word; on a phone nothing dials the code for the owner. | fixed 49635ff |
 | 10-140 | C | /phone-number?section=existing, changing calls, 1440 | "How long your phone rings first" is a 1080px box for "20 seconds". | fixed 1d30ed8 |
 | 10-141 | C | /phone-number?section=existing, changing calls | Cancel and Save are at the right; every other form in this area has its buttons at the left. | fixed 1d30ed8 |
@@ -1967,7 +1967,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-88 | C | By agent and by call, costliest calls, 1440 | "13 Dec, / 10:00 am" on two lines while Direction has room | fixed de23fc7 |
 | 12-89 | C | By agent and by call, row without an agent | "Not attributed to an agent" is office language | fixed de23fc7 |
 | 12-90 | C | Credit history, large, 1440 and 1024 | "Phone number +91 98765 / 43210, December 2026": | fixed de23fc7 |
-| 13-39 | C | Sidebar, all widths | Near-same names for different things: | fixed: Call notices has its own icon (be0a2a8); Lead sources & hours and AI usage, docs/design/ui-pass/MENU-NAMES.md |
+| 13-39 | C | Sidebar, all widths | Near-same names for different things: | fixed fd4fbed74, founder 23 Dec |
 | 13-40 | C | Same pages | 'Saved' is said five ways: | fixed 0f59e77 |
 | 13-41 | C | All ten pages, 1440 | Two page shapes with no reason the owner can see: | fixed 0f59e77 |
 | 13-42 | C | Messaging consent (number box 35 beside Check 37), Data rights (Export | Controls in one row differ in height by 2 to 5px | fixed f6de1cf |
@@ -2908,7 +2908,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 32-44 | C | Chat and Rehearse, after Send, both | The box and Send jump down when a question is sent (Rehearse 47px; the chat 85px at 1440 and 99px at 375, where it ends behind the tab bar) and again  | fixed 5525c7e |
 | 32-45 | C | Chat and Rehearse, waiting | The question just sent stands in the chat and still in the box, so it looks unsent | fixed 5525c7e |
 | 32-46 | C | Undo our fix | It works and says "Undone" for 2 seconds, then the row looks as before with "Undo" still offered. | fixed 5525c7e |
-| 32-47 | C | Questions, "Not something we answer" | A question callers asked 6 times leaves the list with "Removed from the list" and no Undo. | not ours: Undo needs a server call that does not exist |
+| 32-47 | C | Questions, "Not something we answer" | A question callers asked 6 times leaves the list with "Removed from the list" and no Undo. | fixed b66c2d04f, founder 23 Dec |
 | 32-48 | C | Agents list, agent deleted | "Lakshmi deleted" has no Undo, though Bring it back exists in "Deleted" | fixed f6d1ec8 |
 | 32-49 | C | Knowledge, Read it (waiting for a yes), 375 | Two filled green buttons together: | fixed 020ef7c |
 | 32-50 | C | Knowledge, drawer: rename | "Cancel" looks live while the save runs. | fixed 020ef7c |
