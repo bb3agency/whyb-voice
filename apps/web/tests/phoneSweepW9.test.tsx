@@ -22,8 +22,10 @@ describe("client screens on a phone", () => {
   it("a wrapping inline name shows the whole name rather than cutting it", () => {
     const name = "Site-visit reminders for past enquiries";
     render(<InlineEdit value={name} label="Campaign name" wrap onSave={() => {}} />);
-    const text = screen.getByText(name);
-    expect(classes(text)).not.toContain("truncate");
+    const button = screen.getByRole("button");
+    // One piece of text, as every other name on a screen; what joins the pencil to it is not read.
+    expect(screen.getByText(name)).toBeTruthy();
+    for (const el of [button, ...button.querySelectorAll("*")]) expect(classes(el)).not.toContain("truncate");
   });
 
   it("the campaign page title wraps its name", () => {

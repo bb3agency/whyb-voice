@@ -164,8 +164,6 @@ export function InlineEdit({
         className="inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-ink-faint opacity-60 group-hover:opacity-100"
       />
     );
-    const shown = value || placeholder || "";
-    const last = shown.split(" ").at(-1) ?? "";
     return (
       // The hover pad's optical offset sits on the wrapper, not as `-mx-1` on the button:
       // a negative margin on a shrinkable child inside a content-sized flex box shaves
@@ -185,19 +183,16 @@ export function InlineEdit({
           )}
         >
           <span className={wrap ? "min-w-0 [overflow-wrap:anywhere]" : "min-w-0 truncate"}>
-            {/* In the text's own line, held to its last word: a wrapped name fills its box, so a
-                pencil beside the box stands far from the words. A last word too long for a line may
-                still break, and then the mark may too. */}
+            {value || placeholder}
+            {/* In the text's own line: a wrapped name fills its box, so a mark beside the box stands far
+                from the words. A line can break before a picture whatever stands there, so its room is
+                held as padding on a word joiner, which cannot leave the last word, and it lies in that.
+                The joiner is drawn, not written, so the text is the name alone. */}
             {wrap && !disabled ? (
-              <>
-                {shown.slice(0, shown.length - last.length)}
-                <span className={last.length <= 18 ? "whitespace-nowrap" : undefined}>
-                  {last}&nbsp;{mark}
-                </span>
-              </>
-            ) : (
-              shown
-            )}
+              <span className="relative pr-5 before:content-['\2060']">
+                <span className="absolute right-0 top-1/2 flex -translate-y-1/2">{mark}</span>
+              </span>
+            ) : null}
           </span>
           {wrap || disabled ? null : mark}
         </button>
