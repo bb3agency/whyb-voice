@@ -10,12 +10,24 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageHeader } from "@/components/console/pageHeader";
-import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
-import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, RestrictionNote, Skeleton, formatIST } from "@/components/ui";
-import { HAIRLINE_LIST, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { SegmentedControl } from "@/components/interior/segmented-control";
+import {
+  FIELD,
+  FIELD_HINT,
+  FIELD_LABEL,
+  ProblemNotice,
+  RestrictionNote,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+  formatCount,
+  formatIST,
+} from "@/components/ui";
+import { HAIRLINE_LIST } from "@/components/admin/kit";
+import { CampaignStatusPill, campaignStatusWord } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { useAdminAccess } from "@/app/admin/access";
 import {
   type AdminCampaignAct,
@@ -33,6 +45,10 @@ export const MAX_REASON = 280;
 
 type Act = "archive" | "delete";
 
+/** Name, then state and date, then buttons: fixed tracks, so every row starts them at the same x. */
+const ROW =
+  "grid gap-x-6 gap-y-2 py-3 text-body md:grid-cols-[minmax(0,1fr)_13rem_10.5rem] md:items-center";
+
 /** What happened, in one line, including whether the client was told. */
 export function actOutcome(act: "archive" | "restore" | "delete", result: AdminCampaignAct): string {
   if (!result.changed) {
@@ -40,7 +56,7 @@ export function actOutcome(act: "archive" | "restore" | "delete", result: AdminC
   }
   const told = result.client_notified ? " The client was told." : " The client was not sent a notice.";
   if (act === "delete") return `Deleted.${told}`;
-  if (act === "restore") return `Restored as ${sentenceCase(result.status).toLowerCase()}.${told}`;
+  if (act === "restore") return `Restored as ${campaignStatusWord(result.status).toLowerCase()}.${told}`;
   return `Archived.${told}`;
 }
 
@@ -48,6 +64,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId).data;
   const slug = tenant?.slug ?? "";
   const [archived, setArchived] = useState(false);
+  const live = useTenantCampaignPage(slug, false);
   const page = useTenantCampaignPage(slug, archived);
   const write = useAdminAccess("admin:tenants", "archive or delete this client's campaigns");
 
@@ -56,15 +73,23 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
   const restore = useAdminRestoreCampaign(tenantId);
   const archiveFeedback = useActionFeedback(archive, { errorDisplay: "inline" });
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
-  const restoreFeedback = useActionFeedback(restore, { errorDisplay: "inline" });
+  const restoreFeedback = useActionFeedback(restore, { errorTitle: "The campaign was not restored" });
 
   const [confirming, setConfirming] = useState<{ act: Act; campaign: CampaignSummary } | null>(null);
   const [reason, setReason] = useState("");
-  const [outcome, setOutcome] = useState<{ name: string; line: string } | null>(null);
+  const { toast } = useToast();
 
   if (!tenant) return null;
 
   const reasonOk = reason.trim().length >= MIN_REASON && reason.trim().length <= MAX_REASON;
+  // A toast, not a line on the page: the row leaves this list once the act lands, and a line above
+  // the list would push every other row down.
+  const report = (campaign: CampaignSummary, act: Act | "restore", result: AdminCampaignAct) =>
+    toast({
+      kind: result.changed ? "success" : "info",
+      title: campaign.name,
+      description: actOutcome(act, result),
+    });
   const open = (act: Act, campaign: CampaignSummary) => {
     archive.reset();
     remove.reset();
@@ -76,7 +101,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
     const { act, campaign } = confirming;
     const vars = { campaignId: campaign.id, reason: reason.trim() };
     const done = (result: AdminCampaignAct) => {
-      setOutcome({ name: campaign.name, line: actOutcome(act, result) });
+      report(campaign, act, result);
       setConfirming(null);
     };
     if (act === "archive") archive.mutate(vars, { onSuccess: done });
@@ -91,32 +116,20 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
       />
       <RestrictionNote reason={write.reason} />
 
-      <div className="flex gap-4" role="group" aria-label="Which campaigns">
-        <button
-          type="button"
-          className={`${TEXT_ACTION} aria-pressed:underline`}
-          aria-pressed={!archived}
-          onClick={() => setArchived(false)}
-        >
-          Live
-        </button>
-        <button
-          type="button"
-          className={`${TEXT_ACTION} aria-pressed:underline`}
-          aria-pressed={archived}
-          onClick={() => setArchived(true)}
-        >
-          Archived{page.data && !archived ? ` (${page.data.archived_total})` : ""}
-        </button>
-      </div>
+      <SegmentedControl
+        label="Which campaigns"
+        value={archived ? "archived" : "live"}
+        onValueChange={(next) => setArchived(next === "archived")}
+        options={[
+          { value: "live", label: "Live" },
+          {
+            value: "archived",
+            label: "Archived",
+            count: live.data ? formatCount(live.data.archived_total) : undefined,
+          },
+        ]}
+      />
 
-      {/* Above the list, not on the row: the row leaves this list once the act lands. */}
-      {outcome && (
-        <p role="status" className="text-body text-ink">
-          <span className="font-medium">{outcome.name}</span> <span>{outcome.line}</span>
-        </p>
-      )}
-      {restore.error && <ProblemNotice error={restore.error} />}
       {page.error ? (
         <ProblemNotice what="The campaigns did not load." error={page.error} onRetry={() => page.refetch()} />
       ) : page.isLoading || !page.data ? (
@@ -126,17 +139,27 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
       ) : (
         <ul className={HAIRLINE_LIST}>
           {page.data.items.map((campaign) => (
-            <li key={campaign.id} className="space-y-1 py-3 text-body sm:px-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="min-w-0 break-words font-medium text-ink">{campaign.name}</span>
-                <StatusPill tone="neutral">{sentenceCase(campaign.status)}</StatusPill>
+            <li key={campaign.id} className={ROW}>
+              <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{campaign.name}</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:flex-col md:items-start">
+                <CampaignStatusPill status={campaign.status} pauseReason={campaign.pause_reason} />
                 <span className="text-meta text-ink-muted">
                   {campaign.archived_at
                     ? `Archived ${formatIST(campaign.archived_at)}`
                     : `Created ${formatIST(campaign.created_at)}`}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <div className="flex flex-wrap gap-2 md:justify-end">
+                {campaign.status === "draft" && !campaign.launched_at && (
+                  <button
+                    type="button"
+                    className={SECONDARY_BUTTON_SM}
+                    disabled={!write.allowed}
+                    onClick={() => open("delete", campaign)}
+                  >
+                    Delete
+                  </button>
+                )}
                 {archived ? (
                   <ActionButton
                     variant="secondary-sm"
@@ -146,8 +169,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
                     disabled={!write.allowed || restore.isPending}
                     onClick={() =>
                       restore.mutate(campaign.id, {
-                        onSuccess: (result) =>
-                          setOutcome({ name: campaign.name, line: actOutcome("restore", result) }),
+                        onSuccess: (result) => report(campaign, "restore", result),
                       })
                     }
                   >
@@ -156,21 +178,11 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
                 ) : (
                   <button
                     type="button"
-                    className={TEXT_ACTION}
+                    className={SECONDARY_BUTTON_SM}
                     disabled={!write.allowed}
                     onClick={() => open("archive", campaign)}
                   >
                     Archive
-                  </button>
-                )}
-                {campaign.status === "draft" && !campaign.launched_at && (
-                  <button
-                    type="button"
-                    className={TEXT_ACTION_DANGER}
-                    disabled={!write.allowed}
-                    onClick={() => open("delete", campaign)}
-                  >
-                    Delete
                   </button>
                 )}
               </div>

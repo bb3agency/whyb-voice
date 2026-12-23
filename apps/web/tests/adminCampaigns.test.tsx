@@ -2,11 +2,12 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
+import { ToastProvider } from "@/components/arc/toast";
 import TenantCampaignsPage from "@/app/admin/tenants/[tenantId]/campaigns/page";
 import { actOutcome } from "@/app/admin/tenants/[tenantId]/campaigns/CampaignsScreen";
 import { TENANT_SECTIONS } from "@/app/admin/tenants/[tenantId]/tenantSections";
 import type { TenantSummary } from "@/lib/api/admin";
-import type { Routes } from "./harness";
+import { problem, type Routes } from "./harness";
 
 import { renderAdminRoute, routeParams } from "./adminRoute";
 
@@ -63,7 +64,12 @@ function page(items: unknown[], archivedTotal = 0) {
 }
 
 function render(routes: Partial<Routes> = {}, permissions = ["org:read", "admin:tenants"]) {
-  return renderAdminRoute(<TenantCampaignsPage params={routeParams({ tenantId: TENANT })} />, {
+  const ui = (
+    <ToastProvider>
+      <TenantCampaignsPage params={routeParams({ tenantId: TENANT })} />
+    </ToastProvider>
+  );
+  return renderAdminRoute(ui, {
     [TENANT_PATH]: tenant(),
     [ADMIN_ME_PATH]: me(permissions),
     [LIVE]: page([campaign(DRAFT, "Spring draft", "draft"), campaign(RUNNING, "Renewals", "running")], 1),
@@ -119,9 +125,24 @@ describe("admin campaigns", () => {
         client_notified: false,
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Archived (1)" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Archived\s*1$/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
     await screen.findByText("Restored as paused. The client was not sent a notice.");
+    // The count stays while the archived list is the one on screen.
+    expect(screen.getByRole("radio", { name: /^Archived\s*1$/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says why a restore was refused, by toast, and leaves the row there", async () => {
+    await render({
+      [`POST ${TENANT_PATH}/campaigns/${RUNNING}/restore`]: problem(409, {
+        title: "Not restored",
+        detail: "This campaign was deleted.",
+      }),
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Archived/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    await screen.findByText("This campaign was deleted.");
+    expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
   });
 
   it("disables every write without admin:tenants", async () => {
