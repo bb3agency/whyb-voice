@@ -199,6 +199,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           tenantId={tenantId}
           clientName={tenant.data?.name ?? "this client"}
           accounts={accounts.data}
+          owned={inUse?.map((number) => number.e164)}
           startOn={addOn}
           canWrite={write.allowed}
           onClose={() => setAdding(false)}

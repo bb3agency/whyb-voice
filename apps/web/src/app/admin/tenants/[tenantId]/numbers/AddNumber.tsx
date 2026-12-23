@@ -15,12 +15,13 @@
  */
 
 import Link from "next/link";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { SearchField } from "@/components/arc/search-field";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
@@ -47,6 +48,7 @@ import { searchDigits } from "@/lib/api/ownNumbers";
 import { carrierRent } from "@/lib/numberDisplay";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useLanded } from "@/app/admin/useLanded";
 
 import { firstPeriodPhrase } from "./firstPeriod";
 
@@ -77,6 +79,19 @@ const DIRECTIONS: { value: Direction; label: string }[] = [
 /** The drawer's foot. The two ways to a number each have their own button, and it stands there. */
 const Foot = createContext<HTMLElement | null>(null);
 
+/** The numbers this client has, or undefined while that is not known. */
+const Owned = createContext<readonly string[] | undefined>(undefined);
+
+/** A number given or bought whose answer was lost: once it is on the client's list, it was done. */
+function useNowOwned(error: unknown, e164: string | undefined, clientName: string, onDone: () => void): void {
+  const owned = useContext(Owned);
+  const { toast } = useToast();
+  useLanded(error, e164 !== undefined && (owned?.includes(e164) ?? false), () => {
+    toast({ kind: "success", title: `${formatPhone(e164 ?? "")} is ${clientName}'s` });
+    onDone();
+  });
+}
+
 function InFoot({ children }: { children: ReactNode }) {
   const foot = useContext(Foot);
   return foot && createPortal(children, foot);
@@ -86,6 +101,7 @@ export function AddNumberDrawer({
   tenantId,
   clientName,
   accounts,
+  owned,
   startOn,
   canWrite,
   onClose,
@@ -93,6 +109,7 @@ export function AddNumberDrawer({
   tenantId: string;
   clientName: string;
   accounts: NumberAccount[];
+  owned: readonly string[] | undefined;
   /** The account to open on (`?add=`), when the address names one. */
   startOn: string | null;
   canWrite: boolean;
@@ -124,6 +141,7 @@ export function AddNumberDrawer({
         </>
       }
     >
+      <Owned.Provider value={owned}>
       <Foot.Provider value={foot}>
         <div className="space-y-6">
           {places.length === 0 && (
@@ -153,6 +171,7 @@ export function AddNumberDrawer({
           )}
         </div>
       </Foot.Provider>
+      </Owned.Provider>
     </Drawer>
   );
 }
@@ -289,8 +308,11 @@ function HeldNumbers({
     successDescription: (data) => answeredBy(data.answered_by_line, direction),
   });
   const [chosen, setChosen] = useState<string | null>(null);
+  // A number moved here from their other platform was on their list before, so it says nothing.
+  const moving = useRef(false);
+  useNowOwned(give.error, moving.current ? undefined : give.variables?.e164, clientName, onDone);
 
-  if (held.error) return <ProblemNotice what="The numbers we have did not load." error={held.error} onRetry={() => void held.refetch()} />;
+  if (held.error && !held.data) return <ProblemNotice what="The numbers we have did not load." error={held.error} onRetry={() => void held.refetch()} />;
   if (!held.data) return <Skeleton rows={3} label="Reading the numbers we have" />;
   if (held.data.length === 0) {
     return (
@@ -337,13 +359,14 @@ function HeldNumbers({
           pendingLabel="Adding…"
           successLabel="Added"
           disabled={!canWrite || picked === undefined}
-          onClick={() =>
-            picked &&
+          onClick={() => {
+            if (!picked) return;
+            moving.current = picked.moves;
             give.mutate(
               { e164: picked.e164, series: picked.series, provider: account.engine, direction },
               { onSuccess: onDone },
-            )
-          }
+            );
+          }}
         >
           {picked?.moves ? "Move it here" : `Give it to ${clientName}`}
         </ActionButton>
@@ -388,6 +411,7 @@ function NewNumber({
   // The offer the question is about, held from the press: the list behind it reads itself again,
   // and a number that had just been bought took the question and its answer away with it.
   const [confirming, setConfirming] = useState<NumberForSale | null>(null);
+  useNowOwned(buy.error, buy.variables?.e164, clientName, onDone);
   const notAccepted = codeOf(buy.error) === "number_application_not_accepted";
   const picked = offers.data?.find((offer) => offer.e164 === chosen && offer.monthly_price_usd !== null);
 

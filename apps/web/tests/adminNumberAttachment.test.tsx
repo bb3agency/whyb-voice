@@ -420,8 +420,10 @@ describe("a number from our own account", () => {
   it("keeps the question, and what became of it, when the number leaves the list", async () => {
     const offer = { e164: "+918045678999", provider: "plivo", region: "Karnataka", locality: "Bengaluru", monthly_price_usd: "5.00" };
     let offers = [offer];
+    let owned: TenantNumberCost[] = [];
     await render({
       ...healthy([]),
+      [COSTS_PATH]: () => owned,
       [NUMBER_ACCOUNTS_PATH]: [BOLNA],
       [HELD_PATH]: [],
       "/v1/admin/numbers/available?engine=bolna": () => offers,
@@ -446,6 +448,16 @@ describe("a number from our own account", () => {
     focusManager.setFocused(undefined);
     expect(screen.queryByRole("radio", { name: /78999/ })).toBeNull();
     expect(within(screen.getByRole("dialog", { name: /^Buy / })).getByRole("alert").textContent).toContain("could not confirm");
+    // Once it is on their list it was bought: the drawer closes, and nothing asks for a second one.
+    owned = [number({ e164: "+918045678999" })];
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    focusManager.setFocused(undefined);
+    expect(await screen.findByText("+91 80456 78999 is Attach Clinic's")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it.each([

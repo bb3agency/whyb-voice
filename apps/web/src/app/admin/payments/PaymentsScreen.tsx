@@ -393,7 +393,7 @@ export function PaymentsScreen() {
       title={
         <span className="inline-flex items-center gap-2 align-middle">
           <ServiceLogo service="razorpay" className="h-5 w-5" />
-          Recent payments at Razorpay
+          Recent payments
         </span>
       }
       description="Read live from Razorpay when you ask for it."
