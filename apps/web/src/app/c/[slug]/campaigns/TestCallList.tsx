@@ -89,7 +89,8 @@ export function TestCallRows({
   canWrite: boolean;
   refusal?: string;
 }) {
-  if (calls.error || !calls.data) {
+  // A failed re-read keeps the rows: a recording may be playing in one.
+  if (!calls.data) {
     return calls.error ? <ProblemNotice error={calls.error} onRetry={() => calls.refetch()} /> : null;
   }
   const items = calls.data;
