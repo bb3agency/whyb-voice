@@ -79,6 +79,7 @@ import { Bot, ChevronDown, Filter, Handshake, TrendingDown, UserRound } from "lu
 import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { SliderTrack } from "@/components/arc/slider";
 import { formatINRExact } from "@/lib/numberDisplay";
+import { wholeRupees } from "@/lib/workedMonth";
 import {
   headlineVoice,
   minuteRate,
@@ -323,6 +324,20 @@ function CostLine({
       </span>
     </div>
   );
+}
+
+/**
+ * What a month costs beside its minutes, in the card's own figures: the comparison is of
+ * minutes, and a buyer who budgets from it has to know what comes on top.
+ */
+function monthlyExtras(card: PublicRateCard): string {
+  const number =
+    card.number_inr_per_month == null
+      ? "each phone number’s monthly fee, shown before you buy it"
+      : `${wholeRupees(card.number_inr_per_month)} a month for each phone number`;
+  return card.platform_fee_inr_per_month == null
+    ? number
+    : `${number}, and the ${wholeRupees(card.platform_fee_inr_per_month)} monthly platform fee`;
 }
 
 /**
@@ -902,6 +917,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                   strong
                 />
               </div>
+              <p className="mt-3 text-sm text-ink-muted">Not counted here: {monthlyExtras(card)}.</p>
             </div>
           </>
         ) : (
@@ -979,7 +995,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               {/* `-muted`: this panel has its own brand tint, and `--text-faint` is only held
                   to 4.5:1 against `--surface` and `--app`. */}
               <p className="mt-3 text-sm text-ink-muted">
-                A minute costs this with every pack. See the{" "}
+                A minute costs this with every pack. Not counted here: {monthlyExtras(card)}. See the{" "}
                 <Link
                   href="/pricing#self-serve"
                   className="font-emphasis text-brand-strong underline-offset-4 hover:underline dark:text-brand-bright"
@@ -1236,8 +1252,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             <p>
               All amounts are computed in whole paise and rounded once, so the
               rupee figures add up exactly. This is a planning estimate, not a
-              quote — your actual WHYB Voice cost is simply your minutes used at
-              the rate above.
+              quote — your actual WHYB Voice cost is your minutes used at the rate
+              above, and {monthlyExtras(card)}.
             </p>
           </div>
         </details>

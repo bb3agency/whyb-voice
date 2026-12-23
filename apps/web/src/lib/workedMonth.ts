@@ -76,7 +76,7 @@ export function workedMonthRows(
 
 /** Said beside every worked month: it illustrates the card and promises nothing. */
 export const WORKED_MONTH_CAVEAT =
-  "An example, not a quote. You pay for talk time only; unanswered calls are free.";
+  "An example, not a quote. Unanswered calls are free.";
 
 /** A month without the number's price in it does not hold everything, so it does not say so. */
 export function workedMonthTitle(month: WorkedMonth | null): string {

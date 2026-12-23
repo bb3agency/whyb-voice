@@ -99,6 +99,8 @@ interface Solution {
   readonly figureLabel: string;
   /** What actually happens, in the owner's words. */
   readonly does: readonly string[];
+  /** The page that goes further into the same job. */
+  readonly more?: { readonly href: string; readonly label: string };
   /** What the client sets up, so the buyer knows the work on their side. */
   readonly yours: readonly string[];
   /** What it does NOT do. The most useful paragraph on the page. */
@@ -242,14 +244,14 @@ const SOLUTIONS: readonly Solution[] = [
     does: [
       // apps/api/worker/engine_actions.py -> apps/api/callbacks/service.py. Needs
       // nothing connected.
-      "The agent can book a callback during the call — “ring me Tuesday at four” — and it rings them at that time. This needs nothing connected.",
+      "The agent can book a call-back during the call — “ring me Tuesday at four” — and it rings them at that time. This needs nothing connected.",
       // apps/api/actions/models.py:53 ACTION_KINDS includes "calendar";
       // apps/api/actions/calendar.py builds the freebusy + insert requests, gated by
       // calendar_configured() at :52.
       "It can check your calendar and put the appointment straight into it, once your Google account is connected.",
       // apps/api/callbacks/service.py — GRACE settles a callback rather than retrying
       // for ever.
-      "A callback that cannot be placed is closed with a reason you can read, instead of being tried again quietly.",
+      "A call-back that cannot be placed is closed with a reason you can read, instead of being tried again quietly.",
     ],
     yours: [
       "Which calendar, and the Google account it lives in.",
@@ -279,6 +281,8 @@ const SOLUTIONS: readonly Solution[] = [
       // apps/api/integrations/service.py:176 SIGNATURE_HEADER, :250 sign_payload —
       // HMAC-SHA256 over `{timestamp}.{body}`.
       "Send each lead to your own CRM as it arrives, signed so your system can prove it came from us.",
+      // `lib/marketing/content/integrations` says which CRMs, and what each connection does.
+      "Or connect a CRM we work with, and the agent finds and saves callers there.",
       // apps/workers/sheets_sync.py + apps/workers/google_sheets.py (D-23).
       "Or send them into a Google Sheet, once your Google account is connected.",
       // apps/api/crm/routes.py:1017 media_type="text/csv"; columns resolved by the same
@@ -286,12 +290,13 @@ const SOLUTIONS: readonly Solution[] = [
       "Or download the lot as a spreadsheet, with the same columns you chose on screen.",
       "Every delivery is logged and failures are retried.",
     ],
+    more: { href: "/integrations", label: "Every tool it connects to" },
     yours: [
       "The web address we send to, and the secret key that proves it is us.",
       "Which columns leave the building — downloading the whole contact list is its own permission and writes an audit entry naming who took it.",
     ],
     never: [
-      "There is no certified integration with any named CRM.",
+      "No CRM company has certified our connection to it.",
       "Nothing is delivered anywhere you have not configured.",
     ],
   },
@@ -391,6 +396,13 @@ function SolutionSection({
                 </li>
               ))}
             </ul>
+            {solution.more ? (
+              <p className="mt-4 text-base">
+                <Link href={solution.more.href} className={INLINE_LINK}>
+                  {solution.more.label}
+                </Link>
+              </p>
+            ) : null}
           </Reveal>
         </div>
 

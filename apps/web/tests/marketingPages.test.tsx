@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import IndustriesPage from "@/app/industries/page";
@@ -820,6 +820,25 @@ describe("the ROI page", () => {
     expect(against?.textContent).toMatch(/costs more a month, not less/);
   });
 
+  it("says what a month costs beside its minutes, in the card's own figures", async () => {
+    stubApi(RATE_CARD_ROUTES);
+    const unpriced = bodyText(render(await RoiPage()).container);
+    expect(unpriced).toContain("Not counted here: each phone number’s monthly fee, shown before you buy it.");
+    cleanup();
+    stubApi({
+      "/v1/public/rate-card": {
+        ...RATE_CARD,
+        number_inr_per_month: "321.45",
+        platform_fee_inr_per_month: "765.00",
+      },
+    });
+    const priced = bodyText(render(await RoiPage()).container);
+    expect(priced).toContain(
+      "Not counted here: ₹321.45 a month for each phone number, and the ₹765 monthly platform fee.",
+    );
+    expect(priced).not.toContain("simply your minutes");
+  });
+
   it("labels the defaults where a reader meets the label without opening anything", async () => {
     /*
      * THE CAVEAT OUTLIVED THE SECTION IT LIVED IN (9 Sep 2026). "The working" was a
@@ -857,6 +876,15 @@ describe("the pricing page's billing step (G8-3)", () => {
     stubApi({ "/v1/public/rate-card": noReply() });
     const text = bodyText(render(await PricingPage()).container);
     expect(text).not.toMatch(/\d+-second steps/);
+  });
+});
+
+describe("the solutions page's own tools", () => {
+  it("sends a reader who has a CRM to the page that says which ones connect", () => {
+    const { container } = render(<SolutionsPage />);
+    const tools = container.querySelector("#delivery");
+    expect(tools?.querySelector('a[href="/integrations"]')?.textContent).toBe("Every tool it connects to");
+    expect(tools?.textContent).not.toContain("no certified integration");
   });
 });
 
