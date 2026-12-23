@@ -108,7 +108,7 @@ export function NewNumbersScreen() {
   const opened = clients?.find((client) => client.tenant_id === open);
 
   return (
-    <PageStack>
+    <PageStack rows>
       <PageTop
         summaryPending={waiting && "3 of 12 clients are on their new number. 4 wait for us."}
         summary={
