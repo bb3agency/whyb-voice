@@ -39,6 +39,7 @@ import {
   type AlertReport,
   type RecopyTarget,
 } from "@/lib/api/alerts";
+import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { viewAsHref } from "@/lib/api/session";
@@ -74,7 +75,7 @@ import { useClientRows } from "../useClientNames";
  * like an outage.
  */
 export function AlertsScreen() {
-  const [days, setDays] = useState(DEFAULT_WINDOW_DAYS);
+  const [days, setDays] = useKeptState("ops.alerts:days", DEFAULT_WINDOW_DAYS);
   const access = useAdminAccess("ops:manage", "read the platform's alerts");
   const report = useAlerts(days, useMayRead(access));
   // Error before data: a failed poll keeps the last answer, and its "nothing is happening"
@@ -443,7 +444,7 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
           label="Where"
           value={
             <>
-              <MonoValue>{episode.stage}</MonoValue>
+              <MonoValue>{episode.stage}</MonoValue>{" "}
               <span className="ml-2 text-ink-muted">{episode.service}</span>
             </>
           }

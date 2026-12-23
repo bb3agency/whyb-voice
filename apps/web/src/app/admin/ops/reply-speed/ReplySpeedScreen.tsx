@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
@@ -18,6 +18,7 @@ import {
   useFleetReplySpeed,
   type WeekSpeed,
 } from "@/lib/api/proof";
+import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
@@ -69,7 +70,7 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
  * founder decides. Test calls are left out. `ops:manage`, like Voice response time.
  */
 export function ReplySpeedScreen() {
-  const [weeks, setWeeks] = useState<number>(4);
+  const [weeks, setWeeks] = useKeptState<number>("ops.reply-speed:weeks", 4);
   const access = useAdminAccess("ops:manage", "read the reply speed by language");
   const report = useFleetReplySpeed(weeks, useMayRead(access));
   const data = report.data;
@@ -164,6 +165,8 @@ export function ReplySpeedScreen() {
               />
             ) : !data ? (
               <Skeleton rows={6} label="Loading reply speed by language" />
+            ) : rows.length === 0 ? (
+              <EmptyState align="start" message="No calls in these weeks" />
             ) : (
               <DataTable
                 label="Reply speed by week and language"

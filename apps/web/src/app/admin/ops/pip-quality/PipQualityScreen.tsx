@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -36,6 +35,7 @@ import {
   type PipToolQuality,
 } from "@/lib/api/pipQuality";
 import { formatWait } from "@/lib/api/replyTimes";
+import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
@@ -53,8 +53,8 @@ const REALM_OPTIONS: { value: PipRealm; label: string }[] = [
  * low score lists example answer ids to review. `ops:manage` gates the read.
  */
 export function PipQualityScreen() {
-  const [days, setDays] = useState(PIP_DEFAULT_WINDOW_DAYS);
-  const [realm, setRealm] = useState<PipRealm>("client");
+  const [days, setDays] = useKeptState("ops.pip-quality:days", PIP_DEFAULT_WINDOW_DAYS);
+  const [realm, setRealm] = useKeptState<PipRealm>("ops.pip-quality:realm", "client");
   const access = useAdminAccess("ops:manage", "read Pip's quality scores");
   const report = usePipQuality(realm, days, useMayRead(access));
   const data = report.data;
@@ -505,13 +505,17 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
         }
         defaultOpen={false}
       >
-        <DataTable
-          rows={report.by_tool}
-          columns={TOOL_COLUMNS}
-          getRowId={(row) => row.tool}
-          label="Pip's scores by tool"
-          className="-mb-2"
-        />
+        {report.by_tool.length === 0 ? (
+          <EmptyState align="start" message="No answer used a tool in this window" />
+        ) : (
+          <DataTable
+            rows={report.by_tool}
+            columns={TOOL_COLUMNS}
+            getRowId={(row) => row.tool}
+            label="Pip's scores by tool"
+            className="-mb-2"
+          />
+        )}
       </FoldPanel>
 
       {overall.reasons.length > 0 && (

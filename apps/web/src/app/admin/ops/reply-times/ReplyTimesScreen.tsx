@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
@@ -19,6 +18,7 @@ import {
   useReplyTimes,
   windowLabel,
 } from "@/lib/api/replyTimes";
+import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
@@ -33,7 +33,8 @@ import { OverTargetSummary, ReplyTimesReport } from "./ReplyTimesReport";
  * out while `/v1/admin/me` is still in flight (`access.ts`: the API is the enforcement).
  */
 export function ReplyTimesScreen() {
-  const [days, setDays] = useState(DEFAULT_WINDOW_DAYS);
+  // Found again on the way back from a client or a call the report opened.
+  const [days, setDays] = useKeptState("ops.reply-times:days", DEFAULT_WINDOW_DAYS);
   const access = useAdminAccess("ops:manage", "read the voice response-time report");
   const report = useReplyTimes(days, useMayRead(access));
   const data = report.data;

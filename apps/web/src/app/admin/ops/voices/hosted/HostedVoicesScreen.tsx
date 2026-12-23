@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import type { HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useRefreshVoiceCatalogue } from "@/lib/api/opsVoices";
+import { useKeptState } from "@/lib/keptState";
 
 import { AddVoicesDrawer } from "./AddVoicesDrawer";
 import { ClearCompanyCard } from "./ClearCompanyCard";
@@ -67,7 +68,8 @@ const PREVIEW_OPTIONS: { value: PreviewFilter; label: string }[] = [
 export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [filters, setFilters] = useState<VoiceFilters>(NO_FILTERS);
+  // Found again on the way back from an agent a voice opened.
+  const [filters, setFilters] = useKeptState<VoiceFilters>("ops.voices:filters", NO_FILTERS);
   const [more, setMore] = useState(false);
   const refresh = useRefreshVoiceCatalogue();
   // The answer is a toast: a line above the list moved the whole page under the reader.

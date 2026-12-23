@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
+import { configHref } from "@/app/admin/ops/config/configSections";
+import { FIELD_FLUSH } from "@/components/arc/field";
 import { DataTable } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
@@ -12,8 +14,6 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   Disclosure,
-  FIELD,
-  FIELD_LABEL,
   NoticeBox,
   SECONDARY_BUTTON_SM,
   formatCount,
@@ -30,6 +30,7 @@ import {
   type FirstWordTimes,
   type ReplyTimeReport,
 } from "@/lib/api/replyTimes";
+import { useKeptState } from "@/lib/keptState";
 import { lookup } from "@/lib/lookup";
 
 import {
@@ -50,7 +51,7 @@ import {
   type SplitView,
 } from "./columns";
 
-const CONFIG_HREF = "/admin/ops/config?section=voice-engine";
+const CONFIG_HREF = configHref("voice-engine", { setting: "reply_time_typical_target_ms" });
 
 /** A breakdown with calls behind it but no answer time on any of them. */
 const NONE_TIMED = "No timed calls in this window.";
@@ -98,7 +99,7 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
   // A press on a jump opens the part it goes to; a second press opens it again if it was folded since.
   const [opened, setOpened] = useState<Partial<Record<PartId, number>>>({});
 
-  const [view, setView] = useState<FigureView>("waits");
+  const [view, setView] = useKeptState<FigureView>("ops.reply-times:view", "waits");
   const [splitView, setSplitView] = useState<SplitView>("steps");
   const jump = (id: PartId) => setOpened((was) => ({ ...was, [id]: (was[id] ?? 0) + 1 }));
 
@@ -173,11 +174,11 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               <>
                 {/* Below 1100px the seven buttons take two lines and push Collapse all onto a third. */}
                 <label className="block min-[68.75rem]:hidden sm:w-64" htmlFor="reply-jump">
-                  <span className={FIELD_LABEL}>Jump to</span>
+                  <span className="sr-only">Jump to</span>
                   <select
                     id="reply-jump"
                     value=""
-                    className={FIELD}
+                    className={FIELD_FLUSH}
                     onChange={(event) => {
                       const part = PARTS.find((one) => one.id === event.target.value);
                       if (!part) return;
@@ -186,7 +187,7 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                     }}
                   >
                     <option value="" disabled>
-                      Choose a part
+                      Jump to a part
                     </option>
                     {PARTS.map((part) => (
                       <option key={part.id} value={part.id}>

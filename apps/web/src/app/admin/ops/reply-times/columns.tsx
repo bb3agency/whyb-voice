@@ -186,7 +186,7 @@ function AgentCell({
 }) {
   return (
     <div>
-      <Link href={`/admin/tenants/${row.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+      <Link href={`/admin/tenants/${row.tenant_id}/agents${row.agent_id && row.agent_name ? `/${row.agent_id}/prompt` : ""}`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
         <AgentName id={row.agent_id} name={row.agent_name ?? "Removed agent"} />
       </Link>
       <span className="block text-meta text-ink-muted">{row.client_name}</span>
