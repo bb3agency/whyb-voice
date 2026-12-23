@@ -113,7 +113,7 @@ export function ResultStep({
       onSubmit={onNext}
       aside={
         <button type="button" className={TEXT_ACTION} onClick={onCallAgain}>
-          <PhoneCall aria-hidden className="h-4 w-4" />
+          <PhoneCall aria-hidden className="h-3.5 w-3.5" />
           Call me again
         </button>
       }

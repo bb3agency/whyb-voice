@@ -232,7 +232,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
           emptyAction={
             voices.length === 0 ? (
               <button type="button" className={SECONDARY_BUTTON_SM} onClick={openAdd}>
-                <Plus aria-hidden className="h-4 w-4" />
+                <Plus aria-hidden className="h-3.5 w-3.5" />
                 Add voices
               </button>
             ) : undefined

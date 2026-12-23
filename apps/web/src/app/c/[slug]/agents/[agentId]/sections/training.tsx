@@ -264,7 +264,7 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
         {/* The pinned facts above, then which of the others this agent answers at once. */}
         <KnownFactsPanel agentId={agentId} />
         <Link href={href(`/c/${slug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
-          <BookOpen aria-hidden className="h-4 w-4" />
+          <BookOpen aria-hidden className="h-3.5 w-3.5" />
           {teach.allowed ? "Teach it more" : "See all it knows"}
         </Link>
       </div>

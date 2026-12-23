@@ -283,7 +283,7 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
                     setArchiving(true);
                   }}
                 >
-                  <Archive aria-hidden className="h-4 w-4" />
+                  <Archive aria-hidden className="h-3.5 w-3.5" />
                   Archive
                 </button>
                 {archiveWhy && (
@@ -301,7 +301,7 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
                 successLabel="Restored"
                 onClick={() => setStateFeedback.run({ voice_id: voice.voice_id, state: "disabled" })}
               >
-                <RotateCcw aria-hidden className="h-4 w-4" />
+                <RotateCcw aria-hidden className="h-3.5 w-3.5" />
                 Restore, not offered
               </ActionButton>
             )}
@@ -579,7 +579,7 @@ function CopyId({ value }: { value: string }) {
           )
         }
       >
-        {copied ? <Check aria-hidden className="h-4 w-4" /> : <Copy aria-hidden className="h-4 w-4" />}
+        {copied ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Copy aria-hidden className="h-3.5 w-3.5" />}
       </button>
     </span>
   );
@@ -719,7 +719,7 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
                         successLabel="Downloaded"
                         onClick={() => download.run()}
                       >
-                        <Download aria-hidden className="h-4 w-4" />
+                        <Download aria-hidden className="h-3.5 w-3.5" />
                         Download
                       </ActionButton>
                     ) : undefined

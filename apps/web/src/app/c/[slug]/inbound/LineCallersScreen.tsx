@@ -205,12 +205,12 @@ function CallerRow({
             className={SECONDARY_BUTTON_SM}
             aria-label={`Call back ${who}`}
           >
-            <PhoneForwarded aria-hidden className="h-4 w-4" />
+            <PhoneForwarded aria-hidden className="h-3.5 w-3.5" />
             Call back
           </Link>
         ) : (
           <button type="button" disabled title={dial.reason ?? undefined} className={SECONDARY_BUTTON_SM}>
-            <PhoneForwarded aria-hidden className="h-4 w-4" />
+            <PhoneForwarded aria-hidden className="h-3.5 w-3.5" />
             Call back
           </button>
         )

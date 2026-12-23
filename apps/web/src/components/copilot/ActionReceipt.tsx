@@ -86,7 +86,7 @@ export function ActionReceipt({
           className="mt-2"
           successLabel="Undone"
         >
-          <Undo2 aria-hidden className="h-3.5 w-3.5" />
+          <Undo2 aria-hidden className="h-4 w-4" />
           Undo
         </ActionButton>
       )}

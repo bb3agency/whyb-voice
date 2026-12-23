@@ -261,7 +261,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
             resend.reset();
           }}
         >
-          <ArrowLeft aria-hidden className="h-4 w-4" />
+          <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
           Use a different email address
         </button>
       </div>

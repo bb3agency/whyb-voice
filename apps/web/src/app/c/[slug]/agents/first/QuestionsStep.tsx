@@ -132,7 +132,7 @@ export function QuestionsStep({
             disabled={pending && !retry.isPending}
             onClick={() => retryFeedback.run({ brief: run.brief ?? "" })}
           >
-            <RotateCw aria-hidden className="h-4 w-4" />
+            <RotateCw aria-hidden className="h-3.5 w-3.5" />
             Try again
           </ActionButton>
         }

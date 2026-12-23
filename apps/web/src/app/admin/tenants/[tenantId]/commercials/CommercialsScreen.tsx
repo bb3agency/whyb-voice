@@ -107,7 +107,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
 
       {/* Two equal halves rather than a side column: the terms and the fee are as long as each other. */}
       <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       {terms.error && (
         <Panel>

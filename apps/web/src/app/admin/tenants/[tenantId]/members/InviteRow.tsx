@@ -100,7 +100,7 @@ export function InviteRow({
             disabled={busy || !write.allowed}
             onClick={() => resend.mutate({ tenantId, invitationId: invite.id })}
           >
-            <Send aria-hidden className="h-4 w-4" />
+            <Send aria-hidden className="h-3.5 w-3.5" />
             Send the link again
           </ActionButton>
           <RowMenu

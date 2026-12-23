@@ -285,7 +285,7 @@ export function SignInForm({
             onSend={() => resendFeedback.run()}
           />
           <button type="button" className={TEXT_ACTION} onClick={startOver}>
-            <ArrowLeft aria-hidden className="h-4 w-4" />
+            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
             Use a different email address
           </button>
         </div>

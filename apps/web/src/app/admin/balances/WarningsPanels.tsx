@@ -81,7 +81,7 @@ export function WarningsPanels() {
   }
   if (warnings.data.whatsapp.state === "ready") return <MyWarnings data={warnings.data} />;
   return (
-    <div className="grid grid-cols-1 items-start gap-(--panel-gap) xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-(--panel-gap) xl:grid-cols-2">
       <MyWarnings data={warnings.data} />
       <AtMeta own={warnings.data.whatsapp} maySend={manage.allowed} refusal={manage.refused ? manage.reason : null} />
     </div>

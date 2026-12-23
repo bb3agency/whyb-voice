@@ -186,7 +186,7 @@ function unknown(id: string, label: string, read: Pick<Read<unknown>, "refetch">
     detail: "Could not check this.",
     action: (
       <button type="button" className={TEXT_ACTION} onClick={() => void read.refetch()}>
-        <RotateCw aria-hidden className="h-4 w-4" />
+        <RotateCw aria-hidden className="h-3.5 w-3.5" />
         Try again
       </button>
     ),

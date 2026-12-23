@@ -285,7 +285,7 @@ export function ConnectedAccounts({
             onClick={() => setAdding((v) => !v)}
             aria-expanded={adding}
           >
-            <Plus aria-hidden className="h-4 w-4" />
+            <Plus aria-hidden className="h-3.5 w-3.5" />
             Add a key
           </button>
         }
@@ -445,7 +445,7 @@ export function ConnectedAccounts({
                     // With one account it stands on that account's line, not on a line of its own.
                     const another = (
                       <ActionButton variant="text" {...signInButton(s)}>
-                        <Plus aria-hidden className="h-4 w-4" />
+                        <Plus aria-hidden className="h-3.5 w-3.5" />
                         Connect another
                       </ActionButton>
                     );

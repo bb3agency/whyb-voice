@@ -289,7 +289,7 @@ function BackToChoices({ onBack }: { onBack: () => void }) {
         disabled={sending}
         onClick={() => (hasOpenDrafts() ? setAsking(true) : onBack())}
       >
-        <ChevronLeft aria-hidden className="h-4 w-4" />
+        <ChevronLeft aria-hidden className="h-3.5 w-3.5" />
         All fixes
       </ActionButton>
       {asking && !sending && <LeaveDraftDialog onStay={() => setAsking(false)} onLeave={onBack} />}

@@ -57,7 +57,7 @@ export function ExportLeads({
         className="max-sm:flex-1"
         title={refusal ?? (mayExport ? "Downloads these leads with full phone numbers." : "Checking you can export…")}
       >
-        <Download aria-hidden className="h-3.5 w-3.5" />
+        <Download aria-hidden className="h-4 w-4" />
         Export CSV
       </ActionButton>
       <InfoTip label="the CSV export" align="end">
@@ -134,7 +134,7 @@ export function LeadsToolbar({
         onClick={() => onFiltersOpen(!filtersOpen)}
         className={`${SECONDARY_BUTTON} shrink-0 aria-expanded:bg-ink/[0.06] sm:order-last`}
       >
-        <SlidersHorizontal aria-hidden className="h-3.5 w-3.5" />
+        <SlidersHorizontal aria-hidden className="h-4 w-4" />
         Filters
         {filtersInUse > 0 ? <span className="tabular-nums text-ink-muted">· {filtersInUse}</span> : null}
       </button>

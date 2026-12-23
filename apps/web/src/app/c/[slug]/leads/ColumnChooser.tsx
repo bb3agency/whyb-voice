@@ -55,7 +55,7 @@ export function ColumnChooser({
         title={unavailableReason ?? "Reading this table's columns…"}
         className={SECONDARY_BUTTON}
       >
-        <Columns3 className="h-3.5 w-3.5" />
+        <Columns3 className="h-4 w-4" />
         Columns
       </button>
     );
@@ -82,7 +82,7 @@ export function ColumnChooser({
           className={SECONDARY_BUTTON}
           aria-label={`Choose columns, ${selected.length} of ${available.length} shown`}
         >
-          <Columns3 className="h-3.5 w-3.5" />
+          <Columns3 className="h-4 w-4" />
           Columns
           <span className="tabular-nums text-ink-muted">
             {selected.length}/{available.length}
