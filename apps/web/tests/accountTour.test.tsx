@@ -71,6 +71,38 @@ describe("the account tour", () => {
     document.body.innerHTML = "";
   });
 
+  it("follows what it points at when something arriving late moves it", async () => {
+    let resized: () => void = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    nav.params = new URLSearchParams("tour=account");
+    const { container } = await renderClientPage(
+      <>
+        <PhoneBar slug="acme" onMore={() => {}} />
+        <AccountTour />
+      </>,
+      {},
+    );
+    const home = screen.getByRole("link", { name: /Home/ });
+    layOut(home, 10, 137);
+    await act(async () => {
+      resized();
+      await new Promise((done) => requestAnimationFrame(() => done(undefined)));
+    });
+    expect(container.querySelector<HTMLElement>("[aria-hidden][style*=translate]")!.style.transform).toBe(
+      "translate(6px, 133px)",
+    );
+    vi.unstubAllGlobals();
+  });
+
   it("stands its sheet on the phone's tabs, so the one it points at stays in sight", async () => {
     const width = window.innerWidth;
     window.innerWidth = 375;

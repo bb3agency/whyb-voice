@@ -215,8 +215,13 @@ export function TourLayer({
     window.addEventListener("resize", schedule);
     // Capture: the console scrolls its main region, not the window.
     window.addEventListener("scroll", schedule, true);
+    // Something that arrives late (the announcement over the page) moves the target with neither:
+    // one of the boxes around it changes size instead.
+    const moved = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    for (let box = target; box; box = box.parentElement) moved?.observe(box);
     return () => {
       cancelAnimationFrame(frame);
+      moved?.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
     };
