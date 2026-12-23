@@ -1,6 +1,5 @@
 "use client";
 
-import { KeepRoom } from "@/components/arc/waiting";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -321,7 +320,6 @@ export function PaymentsScreen() {
           </>
         }
       >
-      <KeepRoom name="payments.disputes">
       <Section
         panel
         title="Disputes"
@@ -359,7 +357,6 @@ export function PaymentsScreen() {
           </label>
         ) : null}
       </Section>
-      </KeepRoom>
 
       <Section
         panel
