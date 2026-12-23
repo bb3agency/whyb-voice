@@ -16,9 +16,11 @@ import httpx
 import pytest
 from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.engine import number_papers
 from apps.api.engine.carriers import PlivoCarrier
+from apps.api.reliability import loop_reading
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from main import app as voice_app
@@ -44,6 +46,8 @@ def _deployment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 async def hooks() -> AsyncIterator[httpx.AsyncClient]:
+    # The watch's last reading, which another suite may have left at "full".
+    await get_redis().delete(loop_reading.KEY)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=voice_app),
         base_url="http://hooks",
