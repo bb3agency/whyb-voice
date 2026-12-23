@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
@@ -32,8 +33,10 @@ import {
   type PipecatCloudOverview,
 } from "@/lib/api/pipecatCloud";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { CallServiceTest } from "./CallServiceTest";
+import { configHref } from "./config/configSections";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
@@ -88,7 +91,14 @@ export function PipecatCloudPanel({
         </p>
       ) : !overview.data.connected ? (
         <p className="text-body text-ink-muted">
-          Save Pipecat Cloud&apos;s private key in Credentials and keys to read the loop here.
+          Pipecat Cloud&apos;s private key is not saved.{" "}
+          <Link
+            href={configHref("credentials", { credential: "pipecat_cloud_private_key" })}
+            className="font-emphasis text-ink underline underline-offset-4"
+          >
+            Save it
+          </Link>{" "}
+          to read the loop here.
         </p>
       ) : (
         <Hosted data={overview.data} headingLevel={headingLevel} />
@@ -189,6 +199,7 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
   const mostBox = useRef<HTMLInputElement>(null);
   const leastBox = useRef<HTMLInputElement>(null);
   const problemId = useId();
+  useUnsavedGuard(least !== String(agent.min_agents ?? 0) || most !== String(agent.max_agents ?? 1));
   const save = useSetPipecatCloudScaling();
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   return (
@@ -363,9 +374,11 @@ function SessionDetail({
           <CopyId id={row.session_id} label="Copy the session id" />
         </dd>
       </dl>
-      <ActionButton variant="secondary-sm" onClick={() => setAsking(true)}>
-        Stop this session
-      </ActionButton>
+      {row.ended_at === null && (
+        <ActionButton variant="secondary-sm" onClick={() => setAsking(true)}>
+          Stop this session
+        </ActionButton>
+      )}
       {asking && (
         <ConfirmDialog
           title="Stop this session?"
@@ -390,6 +403,7 @@ function CreateAgent({ onCreated }: { onCreated: () => void }) {
   const [build, setBuild] = useState("");
   const create = useCreatePipecatCloudAgent();
   const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Agent created" });
+  useUnsavedGuard(build.trim() !== "");
   const valid = useFormValidation();
   return (
     <form

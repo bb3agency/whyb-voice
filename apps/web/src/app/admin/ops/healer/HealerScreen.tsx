@@ -198,6 +198,8 @@ function SwitchedOff() {
   );
 }
 
+const PAUSED_HREF = configHref("healer", { setting: "healer_paused_playbooks" });
+
 /** What limits the healer right now, in one panel; draws nothing when nothing does. */
 function SetUpNotices({ data }: { data: HealerOverview }) {
   const paging = data.paging;
@@ -216,7 +218,16 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
         <NoticeBox
           tone="warn"
           title={paging.email_set ? "Alarm pages reach you by email only" : "Alarm pages reach nobody"}
-          action={<Link href={missing.href} className={SECONDARY_BUTTON_SM}>{missing.label}</Link>}
+          action={
+            <>
+              <Link href={missing.href} className={SECONDARY_BUTTON_SM}>{missing.label}</Link>
+              {!paging.email_set && (
+                <Link href={configHref("notifications", { setting: "alerts_email" })} className={SECONDARY_BUTTON_SM}>
+                  Set the email
+                </Link>
+              )}
+            </>
+          }
         >
           <p>
             {missing.says}
@@ -240,15 +251,28 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
         </NoticeBox>
       )}
       {data.unknown_paused.length > 0 && (
-        <NoticeBox tone="warn" title="Some paused playbooks do not exist">
-          <p>
-            The paused list names {data.unknown_paused.join(", ")}, which no playbook is
-            called. Check the spelling in configuration.
-          </p>
+        <NoticeBox
+          tone="warn"
+          title="Some paused playbooks do not exist"
+          action={
+            <Link href={PAUSED_HREF} className={SECONDARY_BUTTON_SM}>
+              Open the list
+            </Link>
+          }
+        >
+          <p>The paused list names {data.unknown_paused.join(", ")}, which no playbook is called.</p>
         </NoticeBox>
       )}
       {data.shadow.length > 0 && (
-        <NoticeBox tone="warn" title="Some repairs only record">
+        <NoticeBox
+          tone="warn"
+          title="Some repairs only record"
+          action={
+            <Link href={configHref("healer", { setting: "healer_shadow_playbooks" })} className={SECONDARY_BUTTON_SM}>
+              Change
+            </Link>
+          }
+        >
           <p>
             {data.shadow.map(titleOf).join(", ")}: they write what they would do and change nothing.
           </p>
@@ -325,6 +349,9 @@ function Playbooks({ data }: { data: HealerOverview }) {
           </li>
         ))}
       </ul>
+      <Link href={PAUSED_HREF} className={`${SECONDARY_BUTTON_SM} mt-3`}>
+        Switch repairs on or off
+      </Link>
     </FoldPanel>
   );
 }

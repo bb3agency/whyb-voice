@@ -7,11 +7,13 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
+  ANY_LENGTH_LABEL,
   FIELD,
   FIELD_LABEL,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCountOf,
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
@@ -23,8 +25,10 @@ import {
   useVendorWebhooks,
   type VendorWebhook,
 } from "@/lib/api/vendorWebhooks";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { Answer } from "./Answer";
+import { configFindHref } from "./config/configSections";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
@@ -119,13 +123,16 @@ function Webhook({ row }: { row: VendorWebhook }) {
     <div className="mt-3 space-y-4 border-l-2 border-line pl-3">
       {row.missing.length > 0 && (
         <div>
-          <p className="text-body text-ink">
-            Still to save:{" "}
-            <span className="font-mono text-meta [overflow-wrap:anywhere]">{row.missing.join(", ")}</span>
-          </p>
-          <Link href="/admin/ops/config" className={TEXT_ACTION}>
-            Open Platform configuration
-          </Link>
+          <p className="text-body text-ink">Still to save</p>
+          <ul>
+            {row.missing.map((key) => (
+              <li key={key}>
+                <Link href={configFindHref(key)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL} font-mono text-meta!`}>
+                  {key}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {row.last_refused_at && (
@@ -156,7 +163,7 @@ function Webhook({ row }: { row: VendorWebhook }) {
         )}
       </div>
       {row.events.length > 0 && (
-        <Why label={`${row.events.length} events to tick`}>
+        <Why label={`${formatCountOf(row.events.length, "event")} to tick`}>
           <ul className="font-mono">
             {row.events.map((event) => (
               <li key={event} className="[overflow-wrap:anywhere]">
@@ -213,6 +220,7 @@ function SelfTest({ row }: { row: VendorWebhook }) {
 /** Resend is the one vendor whose webhook can be made for us. */
 function ConnectResend({ again }: { again: boolean }) {
   const [fullAccessKey, setFullAccessKey] = useState("");
+  useUnsavedGuard(fullAccessKey !== "");
   const connect = useConnectResend();
   const feedback = useActionFeedback(connect, { errorDisplay: "inline" });
   return (

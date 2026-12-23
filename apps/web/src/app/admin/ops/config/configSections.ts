@@ -239,6 +239,22 @@ export function configHref(section: string, target?: ConfigTarget): string {
   return `${CONFIG_ROUTE}?${query.toString()}`;
 }
 
+/**
+ * A link to one setting or credential by its key alone, for a caller that was told which key is
+ * missing and not where it sits. The screen turns it into the place's own link once it has the list.
+ */
+export function configFindHref(key: string): string {
+  return `${CONFIG_ROUTE}?${new URLSearchParams({ find: key }).toString()}`;
+}
+
+/** Where a key asked for by `configFindHref` is: its setting, or else its row under credentials. */
+export function foundHref(key: string, config: ConfigList): string {
+  const field = config.fields.find((each) => each.key === key);
+  return field
+    ? configHref(field.section, { setting: key })
+    : configHref(CREDENTIALS_SECTION.id, { credential: key });
+}
+
 /** The DOM id a deep link's query names, or null when it names none. */
 export function deepLinkAnchor(params: { get(name: string): string | null }): string | null {
   const panel = params.get("panel");

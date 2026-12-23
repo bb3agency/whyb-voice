@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -13,6 +14,7 @@ import {
   type CarrierRecording,
 } from "@/lib/api/carrierRecordings";
 
+import { configHref } from "./config/configSections";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
@@ -55,10 +57,18 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
       ) : !list.data ? (
         <Skeleton rows={2} />
       ) : !list.data.connected ? (
-        <p className="text-body text-ink-muted">Plivo&apos;s account keys are not saved.</p>
+        <p className="text-body text-ink-muted">
+          Plivo&apos;s account keys are not saved.{" "}
+          <Link
+            href={configHref("credentials", { credential: "plivo_auth_token" })}
+            className="font-emphasis text-ink underline underline-offset-4"
+          >
+            Save them
+          </Link>
+        </p>
       ) : rows.length === 0 ? (
         <p ref={next.empty} tabIndex={-1} className="text-body text-ink-muted outline-none">
-          None.
+          Plivo holds no recording.
         </p>
       ) : (
         <div className="space-y-3">

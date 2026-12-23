@@ -104,7 +104,10 @@ describe("WebhooksPanel", () => {
     await screen.findByText("0 of 1 set up");
     openFold();
     fireEvent.click(screen.getByRole("button", { name: "Open Resend email reports" }));
-    expect(screen.getByText("resend_webhook_secret", { selector: "p span" })).toBeTruthy();
+    // The missing key leads to its own row, not to the top of the configuration screen.
+    expect(screen.getByRole("link", { name: "resend_webhook_secret" }).getAttribute("href")).toBe(
+      "/admin/ops/config?find=resend_webhook_secret",
+    );
     const field = screen.getByLabelText(/Resend key with Full access/) as HTMLInputElement;
     expect(field.type).toBe("password");
     fireEvent.change(field, { target: { value: " re_once " } });

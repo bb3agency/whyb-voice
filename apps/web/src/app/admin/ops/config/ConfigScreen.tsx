@@ -24,6 +24,7 @@ import {
   CONFIG_ROUTE,
   SETTINGS_FALLBACK,
   deepLinkAnchor,
+  foundHref,
   isFiltering,
   isUnset,
   screenSections,
@@ -117,6 +118,11 @@ function ConfigFrame({
   const waiting = identityLoading || state?.status === "loading";
   const filtering = config !== undefined && isFiltering(filter);
   const jump = useJumpTo(() => setFilter(NO_FILTER), !waiting);
+  const router = useRouter();
+  const wanted = useSearchParams().get("find");
+  useEffect(() => {
+    if (wanted !== null && config !== undefined) router.replace(foundHref(wanted, config), { scroll: false });
+  }, [wanted, config, router]);
 
   /*
    * DECLARED TO THE SCREEN ASSISTANT WITH NO INVENTORY. Which vendor credentials a
