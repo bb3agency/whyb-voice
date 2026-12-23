@@ -116,13 +116,16 @@ export function ModelsScreen({ slug }: { slug: string }) {
         summary={
           <>
             The AI all your agents use.{" "}
-            {/* Negative margin: the 44px touch target must not stretch the line it sits in. */}
-            <InfoTip label="AI model" align="end" className="touch:-my-2.5">
-              <p>
-                Some models add a per-minute charge. Each option shows it. &ldquo;No extra
-                charge&rdquo; means nothing is added.
-              </p>
-            </InfoTip>
+            {/* Of the options below, so not where the model is included and there are none (D-750). */}
+            {state.data && state.data.tier_choosable !== false ? (
+              // Negative margin: the 44px touch target must not stretch the line it sits in.
+              <InfoTip label="AI model" align="end" className="touch:-my-2.5">
+                <p>
+                  Some models add a per-minute charge. Each option shows it. &ldquo;No extra
+                  charge&rdquo; means nothing is added.
+                </p>
+              </InfoTip>
+            ) : null}
           </>
         }
       />

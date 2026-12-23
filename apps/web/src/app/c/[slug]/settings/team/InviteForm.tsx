@@ -10,7 +10,7 @@
  * (`IssuedInvite`). Only an owner sees this section; the screen decides that.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Section } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
@@ -21,6 +21,9 @@ import { useClientSession } from "@/lib/api/session";
 
 import { ROLES, ROLE_SHORT } from "./roles";
 import { IssuedInvite } from "./teamRows";
+
+/** Where the page's own "Invite someone" goes in one column, where this stands under everybody. */
+export const INVITE_ANCHOR = "invite-someone";
 
 export function InviteInline({
   email,
@@ -39,8 +42,14 @@ export function InviteInline({
   const valid = useFormValidation();
   const emailField = valid.field("email", "Enter their email address.");
   const [issued, setIssued] = useState<CreatedInvitation | null>(null);
+  // It stands under the button, which on a phone is at the foot of the screen.
+  const answer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (issued) answer.current?.scrollIntoView?.({ block: "nearest" });
+  }, [issued]);
 
   return (
+    <div id={INVITE_ANCHOR} className="scroll-mt-5">
     <Section panel title="Invite someone" description="They get an email with a link. It works once, for 72 hours.">
       <form
         noValidate
@@ -113,11 +122,12 @@ export function InviteInline({
           </div>
         )}
         {issued && (
-          <div className="mt-3">
+          <div ref={answer} className="mt-3 scroll-mb-4">
             <IssuedInvite invitation={issued} />
           </div>
         )}
       </form>
     </Section>
+    </div>
   );
 }

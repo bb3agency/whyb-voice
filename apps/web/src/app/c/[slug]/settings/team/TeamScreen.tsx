@@ -42,7 +42,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
 import { ROLES } from "./roles";
-import { InviteInline } from "./InviteForm";
+import { INVITE_ANCHOR, InviteInline } from "./InviteForm";
 import { teamColumns, type TeamRow } from "./teamRows";
 
 /**
@@ -450,6 +450,13 @@ export function TeamScreen() {
           </>
         }
         summaryPending={members.isLoading && "3 people · 2 unused invites"}
+        actions={
+          write.allowed ? (
+            <a href={`#${INVITE_ANCHOR}`} className={`${SECONDARY_BUTTON} justify-center page-lg:hidden`}>
+              Invite someone
+            </a>
+          ) : undefined
+        }
       />
       <RestrictionNote reason={write.reason} />
       {write.allowed ? (
