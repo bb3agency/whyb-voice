@@ -369,7 +369,7 @@ function SavedDetails({ record }: { record: KycRecord }) {
   if (rows.length === 0) return <p className="text-body text-ink">Checked by our team.</p>;
   return (
     // The legal name, always there and first, has the whole row: it is the long one.
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-3 *:first:col-span-full">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 sm:*:first:col-span-full">
       {rows.map((row) => (
         <Fact key={row.label} label={row.label}>
           {row.value}
