@@ -144,8 +144,9 @@ const QUESTIONS: { q: string; a: string }[] = [
     a:
       "They go on your do-not-call list during that call, and the list is checked before " +
       "every call after it. You can add numbers to it yourself and take those ones " +
-      "back off — but an entry that records a caller’s own request is not removable by " +
-      "anyone, because it was not our decision or yours to begin with.",
+      "back off. A caller’s own request stays, unless the account’s owner restores the " +
+      "number and says why: it was put down by mistake, or the person has since asked to be " +
+      "called. That is kept with the owner’s name.",
   },
   {
     q: "Do we need a DLT registration to make outbound calls?",
