@@ -523,6 +523,39 @@ describe("routines", () => {
   });
 });
 
+describe("a routine whose answer was lost", () => {
+  it("closes as added once it is on the list, so it is not added twice", async () => {
+    const table: Record<string, unknown> = { ...workspaceRoutes(), "POST /v1/copilot/routines": new NoReply() };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await renderClientPage(
+      <ToastProvider>
+        <WithSession>{(session) => <Routines session={session} />}</WithSession>
+      </ToastProvider>,
+      table,
+      "acme",
+      client,
+    );
+    await screen.findByText(ROUTINE_ON.name);
+    fireEvent.click(screen.getByRole("button", { name: "New routine" }));
+    const drawer = await screen.findByRole("dialog", { name: "New routine" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Friday summary" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Next" }));
+    await within(drawer).findByText("When should it run?");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Next" }));
+    await within(drawer).findByText(/waits in\s+Approvals/);
+    await act(async () => fireEvent.click(within(drawer).getByRole("button", { name: "Add routine" })));
+    expect((await screen.findAllByText("We could not confirm that went through.")).length).toBeGreaterThan(0);
+
+    const added = { ...ROUTINE_ON, id: "0192f0aa-0000-7000-8000-00000000c0de", name: "Friday summary" };
+    table["/v1/copilot/routines"] = { routines: [ROUTINE_ON, added] };
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New routine" })).toBeNull());
+    expect(await screen.findByText("Routine added")).toBeTruthy();
+  });
+});
+
 describe("a routine's row while it works", () => {
   it("says a run is starting, though the menu it was picked from has closed", async () => {
     await renderClientPage(

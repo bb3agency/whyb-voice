@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -24,6 +25,7 @@ import {
   formatIST,
   formatISTDay,
 } from "@/components/ui";
+import { leavesDoubt } from "@/lib/api/afterWrite";
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 import {
@@ -191,6 +193,7 @@ export function Routines({ session }: { session: Session }) {
           <RoutineEditor
             session={session}
             routine={editing === "new" ? null : editing}
+            listed={routines.data?.routines}
             onDone={() => setEditing(null)}
           />
         )}
@@ -225,10 +228,13 @@ export function Routines({ session }: { session: Session }) {
 function RoutineEditor({
   session,
   routine,
+  listed,
   onDone,
 }: {
   session: Session;
   routine: CopilotRoutineOut | null;
+  /** The routines there are, or undefined while they are unread. */
+  listed: readonly CopilotRoutineOut[] | undefined;
   onDone: () => void;
 }) {
   const [name, setName] = useState(routine?.name ?? "");
@@ -249,6 +255,18 @@ function RoutineEditor({
   useEffect(() => {
     if (saved) onDone();
   }, [saved, onDone]);
+  // An answer that was lost: the list is read again by itself (`readAgainAfterDoubt`), and a routine in
+  // it that was not there before, with this name, is the one just added. Added again, it would run twice.
+  const [before] = useState(() => listed && new Set(listed.map((row) => row.id)));
+  const lost = routine === null && create.error != null && leavesDoubt(create.error);
+  const landed =
+    lost && before !== undefined && listed?.some((row) => !before.has(row.id) && row.name === create.variables?.name) === true;
+  const { toast } = useToast();
+  useEffect(() => {
+    if (!landed) return;
+    toast({ kind: "success", title: "Routine added" });
+    onDone();
+  }, [landed, onDone, toast]);
   const ids = { name: useId(), instruction: useId(), time: useId(), days: useId(), examples: useId() };
   const error = create.error ?? update.error;
   const ordered = WEEKDAYS.map((day) => day.value).filter((day) => days.includes(day));
