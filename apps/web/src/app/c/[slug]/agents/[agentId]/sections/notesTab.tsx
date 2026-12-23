@@ -75,7 +75,7 @@ function JobsNotes({ agent, slug }: { agent: Agent; slug: string }) {
   const { session } = useClientRealm();
   const jobs = useAgentJobs(session, agent.id);
   if (jobs.isPending) return <Skeleton rows={3} label="Finding its campaigns and Inbound lines" />;
-  if (jobs.isError) return <ProblemNotice error={jobs.error} onRetry={() => void jobs.refetch()} />;
+  if (jobs.isError) return <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />;
   if (jobs.data.jobs.length === 0) {
     return <p className="text-body text-ink-muted">No job yet. A call notes only its basics.</p>;
   }
@@ -106,7 +106,7 @@ function JobNotesRow({ job, slug }: { job: AgentJob; slug: string }) {
       {notes.isPending ? (
         <Skeleton rows={2} label="Reading what it notes" />
       ) : notes.isError ? (
-        <ProblemNotice error={notes.error} onRetry={() => void notes.refetch()} />
+        <ProblemNotice what="What this one writes down did not load." error={notes.error} onRetry={() => void notes.refetch()} />
       ) : (
         <FieldList
           labels={[...notes.data.core_fields, ...notes.data.fields].map((field) => field.label)}
@@ -134,7 +134,7 @@ function Outcomes({ agent }: { agent: Agent }) {
   const outcomes = useCallOutcomes(session);
   if (outcomes.isPending) return <Skeleton rows={3} label="Reading how its calls can end" />;
   if (outcomes.isError) {
-    return <ProblemNotice error={outcomes.error} onRetry={() => void outcomes.refetch()} />;
+    return <ProblemNotice what="How its calls can end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />;
   }
   const own = outcomes.data.agents.find((one) => one.id === agent.id)?.outcomes ?? [];
   if (own.length === 0) {

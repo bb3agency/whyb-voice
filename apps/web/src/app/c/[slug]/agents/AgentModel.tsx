@@ -84,7 +84,7 @@ export function AgentModel({ agent, slug }: { agent: AgentWithLlm; slug: string 
       <div className="space-y-4">
         <p className="text-body text-ink">{view.label}</p>
         {source}
-        <ProblemNotice error={catalogue.error} onRetry={() => void catalogue.refetch()} />
+        <ProblemNotice what="The choices did not load." error={catalogue.error} onRetry={() => void catalogue.refetch()} />
       </div>
     );
   }

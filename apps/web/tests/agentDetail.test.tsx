@@ -925,6 +925,14 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
     expect(panel.textContent).not.toContain("remembers callers");
   });
 
+  it("does not offer staff the memory switch they may not press", async () => {
+    openSection("settings");
+    const staff = { ...OWNER, role: "staff", permissions: ["agents:read", "agents:write", "calls:read", "org:read"], withheld_acts: [] };
+    await renderClientPage(page, routes({ "/v1/me": staff }));
+    const memory = await screen.findByRole("switch", { name: /Remember callers/ });
+    expect((memory as HTMLInputElement).disabled).toBe(true);
+  });
+
   it("asks an account on the old caller-memory statement to accept the new one (D-900)", async () => {
     openSection("settings");
     const STATEMENT = "I confirm the updated statement about what these calls collect.";
@@ -2095,7 +2103,7 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     expect(training).toBe(total);
   });
 
-  it("lists the business's facts read-only, pinned first, and links to where they are changed", async () => {
+  it("lists the pinned facts read-only, says no other fact twice, and links to where they are changed", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
 
     const heading = await screen.findByRole("heading", { level: 3, name: "Facts and answers" });
@@ -2107,7 +2115,8 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     const facts = within(within(panel).getAllByRole("list")[0]!)
       .getAllByRole("listitem")
       .map((row) => row.textContent);
-    expect(facts).toEqual(["Red chilli powder is ₹120 for 250 g.", "We deliver in Kukatpally."]);
+    // "We deliver in Kukatpally." is in the lists under it: known by heart, or looked up.
+    expect(facts).toEqual(["Red chilli powder is ₹120 for 250 g."]);
     const link = within(panel).getByRole("link", { name: "Teach it more" });
     expect(link.getAttribute("href")).toBe("/c/acme/knowledge");
   });

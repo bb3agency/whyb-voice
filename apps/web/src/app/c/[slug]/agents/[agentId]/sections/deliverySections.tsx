@@ -150,7 +150,7 @@ export function CallHandlingSection({
           description="Call length, pauses, handing over, memory."
         >
           {/* One list: the call-handling rows continue the call-limit rows. */}
-          <div className="-my-2 divide-y divide-line">
+          <div className="-mb-2 divide-y divide-line">
             {pending.isLoading ? (
               <Skeleton rows={2} />
             ) : pending.error || !pending.data ? (
@@ -166,7 +166,7 @@ export function CallHandlingSection({
             )}
             <AgentCallHandlingRows agentId={agent.id} agentName={agent.name} />
           </div>
-          {foot && <div className="mt-4 border-t border-line pt-3">{foot}</div>}
+          {foot && <div className="mt-2 border-t border-line pt-3">{foot}</div>}
         </Section>
       </div>
       <Handover agent={agent} />

@@ -128,7 +128,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
           title: "Agent: what it is",
           realm: "client",
           fields: [
-            { id: "agent-name", label: "Name (only you see it)", type: "text", value: name },
+            { id: "agent-name", label: "Name (callers hear it)", type: "text", value: name },
             {
               id: "agent-direction",
               label: "What it does",

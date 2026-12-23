@@ -98,7 +98,7 @@ export function HowItWorks({ data, run }: { data: TestConversations; run?: TestR
           <li>We also check the rules every agent keeps.</li>
           <li>Each test runs {trials} times.</li>
           <li>OK means right every time.</li>
-          <li>Sometimes OK means right only some times.</li>
+          <li>Sometimes OK means right sometimes, not every time.</li>
           <li>Test again asks the same tests.</li>
           <li>{ASSISTANT_NAME}&apos;s fixes change nothing until you keep one.</li>
           {data.cost_note && <li>{data.cost_note}</li>}

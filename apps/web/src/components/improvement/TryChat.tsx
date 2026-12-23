@@ -157,7 +157,7 @@ export function TryChat({
             {turns.map((turn, index) => (
               <li
                 key={index}
-                className={`max-w-[85%] rounded-md py-2 text-body [overflow-wrap:anywhere] ${
+                className={`w-fit max-w-[85%] rounded-md py-2 text-body [overflow-wrap:anywhere] ${
                   turn.from === "you" ? "ml-auto bg-brand-soft px-3 text-ink" : "text-ink"
                 }`}
               >

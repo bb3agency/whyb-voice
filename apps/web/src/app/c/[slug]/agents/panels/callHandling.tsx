@@ -132,7 +132,9 @@ export function AgentCallHandlingRows({
 
   return (
     <div>
-      <CallHandlingRows>
+      {/* These rows go on from the call limit's, with a line under them, so the first and the last
+          keep the room `look.css` takes off a list that opens or closes its panel. */}
+      <CallHandlingRows className="[&>:first-child>:first-child]:pt-3.5! [&>:last-child>:last-child]:pb-3.5!">
         <GiveCallersTimeRow
           preset={data.give_callers_time}
           canChange={write.allowed}

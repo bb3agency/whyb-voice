@@ -484,7 +484,7 @@ describe("saved tests and the chat", () => {
     // One run button lives on the section, so the list has none of its own.
     expect(screen.queryByRole("button", { name: /Run/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Write a test" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Save a test from a call" }).getAttribute("href")).toBe("/c/acme/calls");
+    expect(screen.getByRole("link", { name: "Save a test from a call" }).getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 

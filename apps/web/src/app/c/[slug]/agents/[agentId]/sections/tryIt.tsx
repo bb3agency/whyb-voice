@@ -353,7 +353,7 @@ function TrialTestCall({
           : ringsFrom.data?.unavailable
             ? ringsFrom.data.unavailable
             : ownNumber
-              ? `${agent.name} rings you from your number ${formatPhone(ownNumber)}. Billed like any call.`
+              ? `${agent.name} rings you from your number ${formatPhone(ownNumber).replaceAll(" ", "\u00a0")}. Billed like any call.`
               : ownNumber === null
                 ? `${agent.name} rings you from our test number. Billed like any call.`
                 : // Not said until the server has: a failed read claims neither number.

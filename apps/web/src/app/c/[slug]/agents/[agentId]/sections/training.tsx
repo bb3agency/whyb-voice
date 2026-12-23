@@ -59,7 +59,7 @@ import { TRY_PANEL_ANCHOR, showTryPanel } from "./agentSections";
 import { TryIt } from "./tryIt";
 import { BUSINESS, TryItOn } from "./tryOn";
 
-/** Facts shown before "and N more"; the full list is on the Knowledge page. */
+/** Pinned facts shown before "and N more"; the full list is on the Knowledge page. */
 const FACTS_SHOWN = 5;
 
 export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
@@ -229,21 +229,20 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
       });
       line = total === 0 ? "Nothing yet" : countLine(total, "thing", "things");
     }
-    // Pinned facts first, as on the Knowledge page: they are in every call.
-    const ordered = [...facts.filter((f) => f.pinned), ...facts.filter((f) => !f.pinned)];
-    const shown = ordered.slice(0, FACTS_SHOWN);
-    const more = ordered.length - shown.length;
+    // Only the pinned ones here: every other fact is in one of the two lists below it, by heart or
+    // looked up (`KnownFactsPanel`), and pinned facts are in neither.
+    const pinned = facts.filter((f) => f.pinned);
+    const shown = pinned.slice(0, FACTS_SHOWN);
+    const more = pinned.length - shown.length;
     body =
       shown.length > 0 ? (
         <section className="space-y-3">
-          <h4 className="text-body font-semibold text-ink">Every agent knows</h4>
+          <h4 className="text-body font-semibold text-ink">Pinned, in every call</h4>
           <ul className="divide-y divide-line">
             {shown.map((fact) => (
               <li key={fact.id} className="flex items-start gap-2 py-2.5 text-body text-ink first:pt-0">
+                <Pin aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fact.text}</span>
-                {fact.pinned ? (
-                  <Pin aria-label="Always said" className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
-                ) : null}
               </li>
             ))}
             {more > 0 ? (
@@ -260,7 +259,7 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
     <Disclosure variant="row" headingLevel={3} title="Facts and answers" subtitle={line}>
       <div className="space-y-6">
         {body}
-        {/* The shared facts above, then which of them this agent answers at once. */}
+        {/* The pinned facts above, then which of the others this agent answers at once. */}
         <KnownFactsPanel agentId={agentId} />
         <Link href={href(`/c/${slug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
           <BookOpen aria-hidden className="h-4 w-4" />

@@ -43,7 +43,7 @@ import { Section } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, RestrictionNote, ToggleSwitch } from "@/components/ui";
 import { HowItWorks } from "@/components/console/howItWorks";
 import { useSetCallerMemory, type Agent } from "@/lib/api/agents";
-import { useActAccess } from "@/lib/api/hooks";
+import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
 import { problemCode } from "./openingLineFix";
@@ -90,6 +90,8 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
     "compliance.caller_memory_attestation",
     "confirm what this account's calls collect",
   );
+
+  const write = useWriteAccess(session, "org:manage", "change what this agent remembers");
 
   const needsAttestation = problemCode(setCallerMemory.error) === NEEDS_ATTESTATION;
   const statement = needsAttestation ? remediation(setCallerMemory.error) : null;
@@ -146,6 +148,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
         <ToggleSwitch
           label="Remember callers and book their call-backs"
           checked={agent.caller_memory_enabled}
+          disabled={!write.allowed}
           // The two confirm buttons below carry their own press.
           held={setCallerMemory.isPending}
           status={confirming || reaccepting ? "idle" : memoryFeedback.status}

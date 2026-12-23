@@ -99,7 +99,7 @@ export function SavedTests({
             <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => setWriting(true)}>
               Write a test
             </button>
-            <Link href={href(`/c/${slug}/calls`)} className={`${TEXT_ACTION_SM} -mx-2`}>
+            <Link href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agentId)}`)} className={`${TEXT_ACTION_SM} -mx-2`}>
               Save a test from a call
             </Link>
           </div>

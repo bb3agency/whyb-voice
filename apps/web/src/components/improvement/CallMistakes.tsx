@@ -210,7 +210,7 @@ function MistakeRow({
               successLabel="Undone"
               onClick={() => undoFeedback.run(mistake.kind)}
             >
-              Undo
+              Undo our fix
             </ActionButton>
           ) : null}
           {mistake.last_call_id ? (

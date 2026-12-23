@@ -13,6 +13,7 @@ import { useAgentsToday, type AgentToday } from "@/lib/api/analytics";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
 import { agentGroup } from "@/lib/agentState";
+import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -129,7 +130,7 @@ export default function AgentsPage({
         summary={today.data && roster.length > 0 ? <Today roster={roster} rows={today.data.agents} /> : undefined}
         actions={
           <>
-            <AskAssistant size="md" prompt="Look over my agents and tell me what to improve first." />
+            <AskAssistant size="md" label={`Improve with ${ASSISTANT_NAME}`} prompt="Look over my agents and tell me what to improve first." />
             <Link href={href(`/c/${slug}/agents/new`)} className={noneYet ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
               New agent

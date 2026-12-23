@@ -30,8 +30,9 @@ export function readinessBand(score: number, bands: GaugeBand[] = READINESS_BAND
 const BAND_INK = { danger: "text-danger", warn: "text-warn", good: "text-success" } as const;
 
 /**
- * The roster's score: the number and the band in words, so colour is never the only
- * signal. `null` (no score in the read) renders nothing rather than a guess.
+ * The roster's score, in the band's colour. The band's own word ("Nearly ready") is not said here:
+ * beside "Live" or "Ready, not taking calls" it reads as a second, contradicting state. `null` (no
+ * score in the read) renders nothing rather than a guess.
  */
 export function ReadinessScore({ score }: { score: number | null | undefined }) {
   if (score === null || score === undefined) return null;
@@ -39,15 +40,11 @@ export function ReadinessScore({ score }: { score: number | null | undefined }) 
   return (
     <span
       className={clsx(
-        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-meta font-semibold tabular-nums",
+        "shrink-0 whitespace-nowrap text-meta font-semibold tabular-nums",
         band ? BAND_INK[band.tone] : "text-ink-muted",
       )}
     >
-      <span className="sr-only">Readiness </span>
-      {score}
-      <span aria-hidden>·</span>
-      <span className="sr-only">out of 100,</span>
-      {band?.label}
+      {score} of 100 ready
     </span>
   );
 }
