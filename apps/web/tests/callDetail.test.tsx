@@ -630,7 +630,7 @@ describe("the follow-up action when the eligibility read did not answer", () => 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Service unavailable");
     expect(container.textContent).toContain(
-      "We can’t tell yet if they can be called back.",
+      "We cannot tell yet if they can be called back.",
     );
     // And the action is not offered on a check that never landed.
     expect(callBackControls()).toHaveLength(0);
@@ -644,7 +644,7 @@ describe("the follow-up action when the eligibility read did not answer", () => 
     // A refusal by eligibility is a sentence, not a dead button under it.
     expect(callBackControls()).toHaveLength(0);
     expect(container.textContent).not.toContain(
-      "We can’t tell yet if they can be called back.",
+      "We cannot tell yet if they can be called back.",
     );
   });
 });

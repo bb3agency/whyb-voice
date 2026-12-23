@@ -3,18 +3,21 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useClientRealm } from "@/lib/api/session";
 
 /**
- * THE WAY BACK FROM A PAGE THAT CLEARS SOMETHING FOR ANOTHER: credit, the business check, the
- * agreements, a number.
+ * THE WAY BACK FROM A PAGE OPENED FOR ANOTHER.
  *
- * These pages stand in the menu, so they lead back to nothing by themselves, and an owner whom a
- * campaign sent there to add credit had to find that campaign again. The link out says where it
- * comes from (`?from=`); the page leads back there and, once its part is done, on.
+ * Credit, the business check, the agreements and a number are got for something else. Those pages
+ * stand in the menu, so they lead back to nothing by themselves, and an owner whom a campaign sent
+ * there to add credit had to find that campaign again. One call or one lead is opened from more
+ * places than its own list: Needs attention and a campaign's results are worked through too. The
+ * link out says where it comes from (`?from=`); the page leads back there and, once its part is
+ * done, on.
  */
 type Place = { path: string; label: string; onward: string };
 
 const PLACES: Record<string, Place> = {
   "go-live": { path: "/go-live", label: "Back to going live", onward: "Continue going live" },
   "phone-number": { path: "/phone-number", label: "Back to Phone numbers", onward: "Continue with your number" },
+  attention: { path: "/attention", label: "Back to Needs attention", onward: "Back to Needs attention" },
   "make-a-call": { path: "/make-a-call", label: "Back to Make a call", onward: "Continue with your call" },
 };
 
@@ -30,7 +33,8 @@ const RECORDS: Record<string, Omit<Place, "path"> & { path: (id: string) => stri
 };
 const RECORD = /^([a-z-]+)\.([0-9a-z-]+)$/i;
 
-/** The pages that read `?from=`. A link to any other is left as it is. */
+/** The pages that read `?from=`, with one call's and one lead's (`withFrom`). A link to any other is
+ *  left as it is. */
 const READERS = ["billing", "verify-business", "agreements", "phone-number"];
 
 function placeOf(from: string | null): Place | undefined {
@@ -57,14 +61,15 @@ export function fromOf(pathname: string, params: Pick<URLSearchParams, "get">): 
 
 /** `path` with where it was opened from, before its fragment; untouched where nothing reads it. */
 export function withFrom(path: string, from: string | null): string {
-  const page = /^\/c\/[^/]+\/([^/?#]+)/.exec(path)?.[1];
-  if (from === null || page === undefined || !READERS.includes(page) || page === from) return path;
+  const [, page = "", id] = /^\/c\/[^/]+\/([^/?#]+)(?:\/([^/?#]+))?/.exec(path) ?? [];
+  const reads = READERS.includes(page) || (id !== undefined && (page === "calls" || page === "leads"));
+  if (from === null || !reads || page === from) return path;
   const [address, fragment] = path.split("#", 2);
   const marked = `${address}${address.includes("?") ? "&" : "?"}from=${from}`;
   return fragment === undefined ? marked : `${marked}#${fragment}`;
 }
 
-/** Marks a link to one of the four pages with the page it stands on. */
+/** Marks a link to a page that reads it with the page the link stands on. */
 export function useFromHere(): (path: string) => string {
   const pathname = usePathname();
   const params = useSearchParams();

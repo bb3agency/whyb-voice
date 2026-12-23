@@ -32,6 +32,7 @@ import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useEditLead, useLead, useLeadTimeline, useMembers } from "@/lib/api/leads";
 import { useStageLabels } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
+import { useWayBack } from "@/lib/useWayBack";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { stageResult } from "@/lib/resultTone";
@@ -111,6 +112,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const me = useMe(session);
   const agents = useAgents(session);
   const nouns = useLeadNouns();
+  const wayBack = useWayBack();
   const dialer = agents.data?.find(canDialOut);
   const followUp = useFollowUpActions(session, {
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
@@ -272,7 +274,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   return (
     <PageStack>
       <PageTop
-        back={{ href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
+        back={wayBack ?? { href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
         title={person ? leadTitle(person) : nouns.Lead}
         titleControl={
           person ? (

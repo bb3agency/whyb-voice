@@ -8,6 +8,7 @@ import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { ProblemNotice, Skeleton, formatCount, formatCountOf, formatIST, formatPhone } from "@/components/ui";
 import { useCutShort, type CutShortPerson } from "@/lib/api/cutShort";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { unanswered, useHold } from "@/lib/useHold";
 
 import { FoldSection } from "./FoldSection";
@@ -79,6 +80,7 @@ export function AfterCutShort({
 
 function PersonRow({ slug, person }: { slug: string; person: CutShortPerson }) {
   const { href } = useClientRealm();
+  const from = useFromHere();
   const number = formatPhone(person.phone_e164);
   const who = person.name ?? number;
   const again = useCallAgain(person.call_id, who);
@@ -86,7 +88,7 @@ function PersonRow({ slug, person }: { slug: string; person: CutShortPerson }) {
     <ActionRow
       wordy
       title={
-        <Link href={href(`/c/${slug}/calls/${person.call_id}`)} className={ROW_LINK}>
+        <Link href={from(href(`/c/${slug}/calls/${person.call_id}`))} className={ROW_LINK}>
           {who}
         </Link>
       }

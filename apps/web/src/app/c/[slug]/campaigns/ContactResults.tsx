@@ -26,6 +26,7 @@ import {
   type ContactResult,
 } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { GOAL_WORDS } from "@/lib/callReview";
 
 import { OUTCOME_ORDER, OUTCOME_WORDS } from "./CampaignResults";
@@ -79,6 +80,7 @@ export function ContactResults({
   refusal: string | undefined;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const [outcome, setOutcome] = useState<ContactOutcome | undefined>();
   // What is typed, and the settled query the server is asked for (`SearchField.onSearch`).
   const [typed, setTyped] = useState("");
@@ -141,7 +143,7 @@ export function ContactResults({
   const action = (row: ContactResult, who: string) =>
     row.call_id ? (
       <Link
-        href={href(`/c/${slug}/calls/${row.call_id}`)}
+        href={from(href(`/c/${slug}/calls/${row.call_id}`))}
         className={`${TEXT_ACTION_SM} -mr-2 justify-center touch:min-w-11`}
         aria-label={`Open the call with ${who}`}
       >

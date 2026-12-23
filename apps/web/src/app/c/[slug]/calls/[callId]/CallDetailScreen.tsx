@@ -21,7 +21,7 @@ import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
-import { useFromHere } from "@/lib/useWayBack";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import {
   useCall,
   useCallbackEligibility,
@@ -252,7 +252,8 @@ export function CallDetailScreen({
     setShowRaw(true);
     raw.mutate();
   };
-  const back = { href: href(`/c/${slug}/calls`), label: "All calls" };
+  const wayBack = useWayBack();
+  const back = wayBack ?? { href: href(`/c/${slug}/calls`), label: "All calls" };
   // Shared between the two panels: the player publishes where it is, the transcript
   // reads it to highlight the turn being spoken and writes back when a turn is clicked.
   const playerRef = useRef<CallAudioPlayerHandle>(null);

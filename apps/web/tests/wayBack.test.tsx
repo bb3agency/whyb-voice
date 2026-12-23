@@ -1,13 +1,14 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LeadDetailScreen } from "@/app/c/[slug]/leads/[leadId]/LeadDetailScreen";
 import PhoneNumberPage from "@/app/c/[slug]/phone-number/page";
 import { OWN_NUMBERS_PATHS } from "@/lib/api/ownNumbers";
 import { fromOf, withFrom } from "@/lib/useWayBack";
 
 import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES } from "./fixtures/forwarding";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { renderClientPage, type Routes } from "./harness";
+import { noReply, renderClientPage, type Routes } from "./harness";
 
 /**
  * From a place that is held up (the go-live guide, a campaign, a call) to the page that clears it
@@ -38,6 +39,7 @@ describe("where a link says it comes from", () => {
     expect(from("/c/acme/campaigns")).toBeNull();
     expect(from("/c/acme/agents/new")).toBeNull();
     expect(from("/c/acme/leads")).toBeNull();
+    expect(from("/c/acme/attention")).toBe("attention");
   });
 
   it("keeps the first place over a page on the way, and drops one it does not know", () => {
@@ -53,8 +55,24 @@ describe("where a link says it comes from", () => {
       "/c/acme/verify-business?from=campaign.c1#calling-numbers",
     );
     expect(withFrom("/c/acme/agents/a1", "campaign.c1")).toBe("/c/acme/agents/a1");
+    expect(withFrom("/c/acme/calls/k1", "attention")).toBe("/c/acme/calls/k1?from=attention");
+    expect(withFrom("/c/acme/leads?campaign_id=c1", "campaign.c1")).toBe("/c/acme/leads?campaign_id=c1");
     expect(withFrom("/c/acme/phone-number", "phone-number")).toBe("/c/acme/phone-number");
     expect(withFrom("/c/acme/billing", null)).toBe("/c/acme/billing");
+  });
+});
+
+describe("one lead opened from Needs attention", () => {
+  it("leads back there, and to every lead when it was opened from the list", async () => {
+    at.path = "/c/acme/leads/lead-1";
+    at.search = "from=attention";
+    const table = { "/v1/me": OWNER_ME, "/v1/leads/lead-1": noReply(), "/v1/members": noReply(), "/v1/leads/lead-1/timeline?limit=50": noReply(), "/v1/compliance/call-consent/leads/lead-1": noReply() };
+    const first = await renderClientPage(<LeadDetailScreen slug="acme" leadId="lead-1" />, table);
+    expect((await screen.findByRole("link", { name: "Back to Needs attention" })).getAttribute("href")).toBe("/c/acme/attention");
+    first.unmount();
+    at.search = "";
+    await renderClientPage(<LeadDetailScreen slug="acme" leadId="lead-1" />, table);
+    expect((await screen.findByRole("link", { name: "All leads" })).getAttribute("href")).toBe("/c/acme/leads");
   });
 });
 
