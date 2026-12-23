@@ -136,6 +136,15 @@ describe("the client's quality report", () => {
     await screen.findByText(/No previous report to compare against/);
   });
 
+  it("does not say there is no trend over a report the server did compare", async () => {
+    const { container } = await renderClientPage(<QualityPage />, {
+      "/v1/me": ME,
+      "/v1/quality/reports": [report({ trend: "measured" })],
+    });
+    await screen.findByText("No problems found across 58 practice calls");
+    expect(container.textContent).not.toMatch(/No trend yet|Not a trend yet/);
+  });
+
   it("offers earlier months and shows the one that was picked", async () => {
     await renderClientPage(<QualityPage />, {
       "/v1/me": ME,

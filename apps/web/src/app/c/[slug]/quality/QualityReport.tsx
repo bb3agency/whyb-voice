@@ -65,6 +65,8 @@ export function QualityReport({ report }: { report: QaReport }) {
   const scenarioClasses = report.scenario_classes ?? [];
   const knownLimits = report.known_limits ?? [];
   const captured = report.everything_captured.basis;
+  // The server's own word on whether there was an earlier report to set this one against.
+  const compared = report.trend === "measured";
   const notes = [
     captured === "measured" ? "" : BASIS_NOTE[captured],
     BASIS_NOTE[report.trend] ? `${COPY.sinceLast} ${BASIS_NOTE[report.trend]}` : "",
@@ -167,7 +169,7 @@ export function QualityReport({ report }: { report: QaReport }) {
             </li>
           </ul>
         </FoldPanel>
-        <FoldPanel title={COPY.notTitle} hint={COPY.notSubtitle} defaultOpen={false}>
+        <FoldPanel title={COPY.notTitle} hint={compared ? COPY.notSubtitle : COPY.notSubtitleNoTrend} defaultOpen={false}>
           <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
             <li>
               <strong>Not your live calls.</strong> Your dashboard shows those.
@@ -175,9 +177,11 @@ export function QualityReport({ report }: { report: QaReport }) {
             <li>
               <strong>Nothing from a real call.</strong> We write the practice callers.
             </li>
-            <li>
-              <strong>Not a trend yet.</strong> Needs two reports to compare.
-            </li>
+            {compared ? null : (
+              <li>
+                <strong>Not a trend yet.</strong> Needs two reports to compare.
+              </li>
+            )}
           </ul>
         </FoldPanel>
       </div>

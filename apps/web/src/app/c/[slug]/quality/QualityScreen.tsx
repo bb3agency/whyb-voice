@@ -180,7 +180,7 @@ export function QualityScreen() {
           <Panel>
             <Skeleton rows={6} label={COPY.loading} />
           </Panel>
-        ) : reports.error ? (
+        ) : reports.error && !reports.data ? (
           /* Deliberately NOT the empty state. "No report yet" is a claim about the account,
              and a failed read is not evidence for it. */
           <Panel>
@@ -213,6 +213,11 @@ export function QualityScreen() {
           /* Keyed by month so a switch replaces the report as a pane (`settings-enter`)
              rather than changing numbers under the reader. */
           <div key={shown.as_of} className="settings-enter flex min-w-0 flex-col gap-(--panel-gap)">
+            {reports.error ? (
+              <Panel>
+                <ProblemNotice what={COPY.stale} error={reports.error} onRetry={() => void reports.refetch()} />
+              </Panel>
+            ) : null}
             <QualityReport report={shown} />
           </div>
         )}

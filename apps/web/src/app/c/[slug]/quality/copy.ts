@@ -9,6 +9,7 @@ export const QUALITY_COPY = {
   monthPicker: "Choose a month",
   loading: "Loading your quality reports",
   failed: "Your quality reports did not load.",
+  stale: "Your quality reports did not refresh.",
   failedBody: "This does not mean there are none.",
   retry: "Try again",
   emptyTitle: "No quality report yet",
@@ -41,7 +42,8 @@ export const QUALITY_COPY = {
   defectTitle: "What counts as a problem",
   defectSubtitle: "Wrong or made-up details, missed notices",
   notTitle: "What this report does not tell you",
-  notSubtitle: "Not your live calls. No real call data. No trend yet.",
+  notSubtitle: "Not your live calls. No real call data.",
+  notSubtitleNoTrend: "Not your live calls. No real call data. No trend yet.",
 } as const;
 
 export const verdictLine = (problems: number, total: number): string =>
@@ -51,4 +53,4 @@ export const verdictLine = (problems: number, total: number): string =>
 
 export const monthEnding = (day: string): string => `For the month ending ${day}`;
 
-export const tricky = (count: number): string => `${count} of these are trick calls`;
+export const tricky = (count: number): string => `${count} of these ${count === 1 ? "is a trick call" : "are trick calls"}`;
