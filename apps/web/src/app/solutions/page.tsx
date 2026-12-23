@@ -60,8 +60,7 @@ import {
  * 2. **The `never` list is not a disclaimer, it is the product.** "It does not read a
  *    document mid-call" is a truer description of this product than any paragraph about
  *    what it does, and it is the sentence that stops a buyer arriving at a console looking
- *    for an upload button that does not exist (`apps/api/kb/routes.py:44` refuses `url`
- *    and `file`; there is no file input anywhere in this console).
+ *    for something that does not exist.
  *
  * ## Each job is SHOWN on the screen where it happens (1 Oct 2026)
  *
@@ -114,7 +113,7 @@ const SOLUTIONS: readonly Solution[] = [
     id: "answering",
     figure: <AnsweringMock />,
     figureLabel:
-      "Illustration of the call log across a whole day, after-hours calls marked, beside the agent’s opening-notice switches and its handover switch.",
+      "Illustration of the call logs across a whole day, after-hours calls marked, beside the call-notice switches and the switch that lets callers reach the team.",
     kicker: "Answering",
     title: "Nobody rings out, whatever time it is",
     lede:
@@ -159,7 +158,7 @@ const SOLUTIONS: readonly Solution[] = [
     rules: true,
     figure: <FollowUpMock />,
     figureLabel:
-      "Illustration of a pasted contact list, a web enquiry becoming a first call, and a campaign working through its list.",
+      "Illustration of a contact list, a web enquiry becoming a first call, and a campaign working through its list.",
     kicker: "Follow-up",
     title: "Every enquiry gets a first attempt",
     lede:
@@ -170,14 +169,11 @@ const SOLUTIONS: readonly Solution[] = [
       "A web enquiry can become a call without waiting for anybody to notice it: the lead arrives, the calling rules are checked, and the call goes out.",
       // apps/api/core/alerting.py:632::record_speed_to_lead.
       "The gap between the form arriving and the call going out is timed on every one.",
-      // apps/api/campaigns/service.py; contacts are pasted — the CAMPAIGN screens take no
-      // file. The ground is the CAMPAIGN screens specifically: the console does have a
-      // file input (`app/c/[slug]/knowledge/AddDocument.tsx`, D-534), so "no file input
-      // anywhere in this console" is not available as a reason.
+      // `campaigns/ContactEditor.tsx`: "Import Excel or CSV", or rows pasted in.
       // Two dispatch ticks cannot double-dial a person: the claim commits before the
       // first dial and stamps `last_attempt_at` (`apps/workers/campaign_dispatch.py:39,222,
       // 352`). So this is a property of the design rather than a promise about care.
-      "For a list, you paste the numbers in — CSV or one per line — and it works through them in the order they came. Nobody is rung twice by the same run.",
+      "For a list, you upload an Excel or CSV file or paste the numbers in, and it works through them in the order they came. Nobody is rung twice by the same run.",
       // apps/workers/campaign_dispatch.py:1147 retry ladder.
       "When nobody answers it tries again, a set number of times and no more.",
       // apps/api/campaigns/routes.py:731 POST /{campaign_id}/pause.
@@ -206,7 +202,7 @@ const SOLUTIONS: readonly Solution[] = [
     id: "qualification",
     figure: <QualificationMock />,
     figureLabel:
-      "Illustration of the leads list by stage with a property office’s own columns, the funnel from calls to customers, and a hot-lead alert.",
+      "Illustration of the leads list by stage with a property office’s own columns, the steps from calls to leads, and a hot-lead alert.",
     kicker: "Qualification",
     title: "Your team talks to qualified prospects first",
     lede:

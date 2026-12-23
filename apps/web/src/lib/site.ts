@@ -228,7 +228,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     navLabel: "Industries",
     priority: 0.8,
     changeFrequency: "monthly",
-    why: "the same product in the four trades it is sold to",
+    why: "the questions each trade asks, and the index of trades in depth",
   },
   {
     path: "/why-whyb-voice",
@@ -327,7 +327,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     footerLabel: "Business types",
     priority: 0.6,
     changeFrequency: "monthly",
-    why: "the eight business types signup offers, each with the details its agents start with",
+    why: "the business types signup offers, each with the details its agents start with",
   },
   ...JOB_PAGES.map(
     (job): PublicRoute => ({

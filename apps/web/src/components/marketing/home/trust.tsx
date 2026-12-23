@@ -60,7 +60,7 @@ export function Trust() {
         <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-2 lg:items-start`}>
           <div className={`grid min-w-0 ${HOME.itemGap}`}>
             <MockStage
-              label="Illustration of the check a campaign passes before it can call anyone: a published agent, its AI disclosure line, a verified business identity, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
+              label="Illustration of the check a campaign passes before it can call anyone: a live agent, its AI disclosure line, a verified business, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
             >
               <LaunchCheckMock />
             </MockStage>

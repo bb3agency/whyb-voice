@@ -193,9 +193,9 @@ const glossary = (term: string): readonly Entry[] => [
     term: "Do-not-call list",
     detail:
       "Numbers that must not be rung. Yours, checked before every call. You can add " +
-      "numbers and remove ones you added — but an entry recording a caller’s own request " +
-      "to be removed is not removable by anybody, because it was not our decision or " +
-      "yours to begin with.",
+      "numbers and remove ones you added. A caller’s own request stays, unless the " +
+      "account’s owner restores the number and says why: it was put down by mistake, or the " +
+      "person has since asked to be called.",
   },
   {
     term: "Registration (DLT)",
@@ -255,7 +255,9 @@ const glossary = (term: string): readonly Entry[] => [
      * The term is the rate card's own, as on `/pricing`, and without a card it is not stated.
      * No rate and no voice's name: those are `/pricing`'s to say.
      */
-    term: "Wallet and credits",
+    // The address other pages and bookmarks may hold is the older name.
+    id: "term-wallet-and-credits",
+    term: "Calling credit",
     detail:
       "Prepaid balance, if your account runs that way, with the ledger it came out of. " +
       "You buy it in packs. What a minute costs on each of the two voices when you buy is " +
@@ -294,11 +296,14 @@ const glossary = (term: string): readonly Entry[] => [
       "agent’s own screen. Both are named, with their rates, on the price list.",
   },
   {
-    term: "Spend cap",
+    // The address other pages and bookmarks may hold is the older name.
+    id: "term-spend-cap",
+    term: "Spending limit",
     detail:
-      "A limit on what an account may spend in a month. There are two — one in your " +
-      "arrangement that your staff cannot raise, and one you set yourself which may be as " +
-      "low as you like, including zero. The stricter of the pair applies.",
+      "A limit on what an account may use in a month, in minutes or in rupees. There are two — one on your " +
+      "plan that your staff cannot raise, and one you set yourself which may be as " +
+      "low as you like, including zero. The stricter of the pair applies. Outgoing calls stop at " +
+      "it; incoming calls are still answered.",
   },
   {
     term: "Quality report",

@@ -52,7 +52,7 @@ const PAYING: readonly Kept[] = [
   { claim: "No GST on top", how: GST_STATUS_SENTENCE, source: { href: "/legal/terms#gst", label: "GST" } },
   {
     claim: "Top-ups on autopilot, if you want them",
-    how: "Switch on an automatic recharge and the balance is topped up when it runs low.",
+    how: "Switch on Auto top-up and the balance is topped up when it runs low.",
   },
   {
     claim: "What each result cost",

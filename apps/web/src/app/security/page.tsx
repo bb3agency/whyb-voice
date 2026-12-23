@@ -192,7 +192,7 @@ export default function SecurityPage() {
               </p>
             </div>
             <MockStage
-              label="Illustration of the check a campaign passes before it can call anyone: a published agent, its AI disclosure line, the voice template, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
+              label="Illustration of the check a campaign passes before it can call anyone: a live agent, its AI disclosure line, a verified business, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
               className="lg:sticky lg:top-28"
             >
               <LaunchCheckMock />

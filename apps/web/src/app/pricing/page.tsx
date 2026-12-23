@@ -326,7 +326,7 @@ export default async function PricingPage() {
               </div>
               <MockStage
                 className={`${MOCK_GROUND} flex flex-col gap-3`}
-                label="Illustration: the Billing overview — the calling credit with its amount hidden, about 23 days of calling left at the recent pace, two purchases listed oldest first, and the warning that credit is running low."
+                label="Illustration: the Credits & billing page — the calling credit with its amount hidden, about 23 days left, two purchases listed oldest first, and the warning that credit is running low."
               >
                 <CreditOverviewMock voiceLabel={offeredVoice} />
                 <LowCreditNoticeMock />
@@ -341,10 +341,11 @@ export default async function PricingPage() {
                 {/* `plans.hard_cap_*` are ADMIN-owned; `client_cap_*` are the client's and
                     may never be set looser (`apps/api/billing/models.py`). The EFFECTIVE cap
                     is the stricter of the pair, derived in `apps/api/billing/caps.py`. */}
-                A cap is a limit on the account rather than a warning email. There is one in
-                your arrangement that your staff cannot raise, and one you set yourself that
-                can be as low as you like — including zero, which stops your outbound calling
-                on the spot. Whichever is stricter is the one that applies.
+                A spending limit stops calls; it is not a warning email. There is one on your
+                plan that your staff cannot raise, and one you set yourself that can be as low
+                as you like — including zero, which stops your outbound calling on the spot.
+                Whichever is stricter is the one that applies, and incoming calls are still
+                answered.
               </p>
               <MockStage
                 className={`${MOCK_GROUND} mt-6 flex flex-1 flex-col justify-center`}
@@ -357,7 +358,7 @@ export default async function PricingPage() {
             <section className={`${CELL} col-span-full lg:col-span-6`}>
               <div className="min-w-0">
                 <h3 className="text-[17px] font-semibold text-ink sm:text-xl">
-                  An invoice you can check
+                  A statement you can check
                 </h3>
                 <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
                   {/* apps/api/billing/invoice.py — a statement is DERIVED from the usage
@@ -426,7 +427,7 @@ export default async function PricingPage() {
                   the platform-wide switch is off. */}
               {fee === null
                 ? "You pay for calling credit, and the monthly fee of any phone number you rent through us comes out of it. If we ever charge a monthly platform fee, it will be the same for every client, it will be shown here, and it will always be a separate payment that never comes out of your calling credit."
-                : "It is a separate payment, never taken from your calling credit, and you pay it from your Billing page each month. Free-trial accounts do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid — incoming calls keep being answered."}
+                : "It is a separate payment, never taken from your calling credit, and you pay it from Credits & billing each month. Free-trial accounts do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid — incoming calls keep being answered."}
             </p>
             <p className={SECTION_LEDE}>
               There is no setup fee, for anyone.

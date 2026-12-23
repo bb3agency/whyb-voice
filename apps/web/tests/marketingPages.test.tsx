@@ -815,13 +815,13 @@ describe("the resources page", () => {
   it("states no term for credit when the rate card cannot be read", async () => {
     stubApi({ "/v1/public/rate-card": noReply() });
     const { container } = render(await ResourcesPage());
-    expect(glossary(container).get("Wallet and credits")).not.toMatch(/months/i);
+    expect(glossary(container).get("Calling credit")).not.toMatch(/months/i);
   });
 
   it("states the three promises the credit carries", async () => {
     stubApi({ "/v1/public/rate-card": { ...RATE_CARD, credit_expiry_months: 18 } });
     const { container } = render(await ResourcesPage());
-    const wallet = glossary(container).get("Wallet and credits") ?? "";
+    const wallet = glossary(container).get("Calling credit") ?? "";
     // Rates frozen on the purchase, oldest purchase first, and the rate card's own term — the
     // same three the terms state (`lib/legal/terms.ts`, clause 6.1) and the console's panel does.
     expect(wallet).toMatch(/lasts 18 months/i);

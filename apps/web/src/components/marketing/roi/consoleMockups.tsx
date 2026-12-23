@@ -15,7 +15,7 @@ import { MockStage } from "@/components/marketing/home/mockups/stage";
  *
  * The calculator answers in rupees from numbers the buyer typed; this pair shows where the
  * two sides of that sum live once the product is running. Labels are the console's own:
- * the Usage tab's tiles and hints and its "This month" card (`app/c/[slug]/billing/
+ * the Usage view's tiles and hints and its "This month's charges" (`app/c/[slug]/billing/
  * UsageTab.tsx`), and the coaching centre's lead list, reused from the homepage rather than redrawn
  * (`home/mockups/callCards.tsx`).
  *
@@ -29,12 +29,12 @@ import { MockStage } from "@/components/marketing/home/mockups/stage";
 export function RoiConsoleMock({ voiceLabel }: { voiceLabel: string | null }) {
   return (
     <MockStage
-      label={`Illustration: a month in the console for ${SAMPLE_BUSINESS} — the Usage tab showing minutes used and billed calls, beside the lead list those calls produced, each lead marked new, hot, interested, contacted, won or lost.`}
+      label={`Illustration: a month in the console for ${SAMPLE_BUSINESS} — the Usage view showing minutes used and billed calls, beside the lead list those calls produced, each lead marked new, hot, interested, contacted, won or lost.`}
       // `minmax(0, …)`: a bare `fr` track floors at its min-content, and the lead rows
       // carry ~250px of fixed columns that would otherwise starve the Usage window.
       className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]"
     >
-      <Window title="Billing · Usage" className="mk-rise mk-s1 min-w-0">
+      <Window title="Credits & billing" className="mk-rise mk-s1 min-w-0">
         <span className="grid grid-cols-1 gap-3 p-4 min-[360px]:grid-cols-2 sm:p-5">
           <Panel className="mk-rise mk-s2 p-3.5">
             <span className="flex items-center gap-1.5 text-[12px] font-emphasis text-ink-muted">
@@ -50,11 +50,11 @@ export function RoiConsoleMock({ voiceLabel }: { voiceLabel: string | null }) {
               Calls
             </span>
             <span className="mt-1.5 block text-xl font-bold tabular-nums text-ink">612</span>
-            <span className="mt-0.5 block text-[12px] text-ink-muted">Billed calls this month</span>
+            <span className="mt-0.5 block text-[12px] text-ink-muted">Billed this month</span>
           </Panel>
         </span>
         <span className="mk-rise mk-s4 block border-t border-line px-4 py-4 sm:px-5">
-          <span className="block text-[13px] font-semibold text-ink">This month</span>
+          <span className="block text-[13px] font-semibold text-ink">This month’s charges</span>
           <span className="mt-3 flex flex-col gap-2 text-[12px]">
             {voiceLabel !== null && (
               <span className="flex items-baseline justify-between gap-3">

@@ -36,9 +36,9 @@ const LEADS: readonly PropertyLead[] = [
 ];
 
 const HISTORY: readonly { title: string; when: string; by: string }[] = [
-  { title: "Assigned to Ramesh", when: "10:47 AM", by: "Divya" },
-  { title: "Moved to Hot", when: "10:46 AM", by: "Divya" },
-  { title: "Call completed", when: "10:45 AM", by: "WHYB Voice" },
+  { title: "Assigned to Ramesh", when: "10:47 am", by: "Divya" },
+  { title: "Moved to Hot", when: "10:46 am", by: "Divya" },
+  { title: "Call answered", when: "10:45 am", by: "WHYB Voice" },
 ];
 
 function Row({ lead, highlight }: { lead: PropertyLead; highlight?: boolean }) {
@@ -87,11 +87,11 @@ export function LeadsWorkspace() {
             <Chip>{stageWord("hot")}</Chip>
             <Chip>Assigned to me</Chip>
           </span>
-          <span className="ml-auto text-[12px] text-ink-muted">214 leads</span>
+          <span className="ml-auto text-[12px] text-ink-muted">214 people</span>
         </span>
         <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
           <span className="min-w-0 flex-1 sm:w-36 sm:flex-none sm:shrink-0">Name</span>
-          <span className="w-24 shrink-0">Status</span>
+          <span className="w-24 shrink-0">Stage</span>
           <span className="hidden w-24 shrink-0 text-right whitespace-nowrap sm:block">Budget (lakhs)</span>
           <span className="hidden min-w-0 flex-1 break-words sm:block">Location</span>
           <span className="hidden w-14 shrink-0 md:block">BHK</span>

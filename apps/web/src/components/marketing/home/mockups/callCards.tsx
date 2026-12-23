@@ -137,7 +137,7 @@ export function LeadCapturedCard({ className = "" }: { className?: string }) {
 }
 
 /**
- * A leads-table row for the coaching centre: Name (with source and age under it), Status,
+ * A leads-table row for the coaching centre: Name (with source and age under it), Stage,
  * the template's "Course" and "Class / year". Four columns rather than the console's full
  * set, so nothing is cut mid-word at the width the hero gives the table.
  */
@@ -195,7 +195,7 @@ export function SampleLeadHeader() {
   return (
     <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
       <span className="w-40 shrink-0">Name</span>
-      <span className="w-24 shrink-0">Status</span>
+      <span className="w-24 shrink-0">Stage</span>
       <span className="min-w-0 flex-1">Course</span>
       <span className="hidden w-28 shrink-0 md:block">Class / year</span>
     </span>

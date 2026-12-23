@@ -55,7 +55,7 @@ const HOW: readonly { title: string; body: string }[] = [
   {
     title: "Make your link",
     body:
-      "The owner of any WHYB Voice business account makes a partner link on the billing screen. " +
+      "The owner of any WHYB Voice business account makes a partner link in Credits & billing. " +
       "It carries a code that names your business and never changes.",
   },
   {

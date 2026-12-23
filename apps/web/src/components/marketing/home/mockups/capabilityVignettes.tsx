@@ -27,9 +27,9 @@ function Line({ children, className = "" }: { children: ReactNode; className?: s
  */
 export function AnsweringVignette() {
   const calls = [
-    { time: "7:02 AM", summary: "Is the 1.5-ton AC in stock?" },
-    { time: "2:15 PM", summary: "Asked if Saturday is open" },
-    { time: "11:47 PM", summary: "Fridge not cooling — repair booked for morning", late: true },
+    { time: "7:02 am", summary: "Is the 1.5-ton AC in stock?" },
+    { time: "2:15 pm", summary: "Asked if Saturday is open" },
+    { time: "11:47 pm", summary: "Fridge not cooling — repair booked for morning", late: true },
   ] as const;
   return (
     <span className="flex flex-col gap-1.5">
@@ -109,14 +109,14 @@ export function AppointmentsVignette() {
     <span className="flex flex-col gap-1.5">
       <Line className="mk-rise mk-s1">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words font-semibold text-ink">Sat, 10:00 AM</span>
+          <span className="break-words font-semibold text-ink">Sat, 10:00 am</span>
           <span className="break-words text-[12px] text-ink-muted">Counsellor visit · Manasa Rao</span>
         </span>
         <Tag tone="emerald">Booked</Tag>
       </Line>
       <Line className="mk-rise mk-s2">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words font-semibold text-ink">Tomorrow, 11:00 AM</span>
+          <span className="break-words font-semibold text-ink">Tomorrow, 11:00 am</span>
           <span className="break-words text-[12px] text-ink-muted">Call-back · Manoj Kumar</span>
         </span>
         <Tag tone="amber">Call-back</Tag>
@@ -126,7 +126,7 @@ export function AppointmentsVignette() {
 }
 
 /**
- * Your own tools — the integrations "Delivery log", with its real states ("Arrived",
+ * Your own tools — the integrations "Recent deliveries", with its real states ("Arrived",
  * "Did not arrive", from `integrations/DeliveryLog.tsx`) and a failure that was retried.
  */
 export function ToolsVignette() {
@@ -161,7 +161,7 @@ export function AnswersVignette() {
       <Line className="mk-rise mk-s1 items-start">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-semibold text-ink">Are you open on Sundays?</span>
-          <span className="text-ink-muted">Sundays 10 AM to 2 PM.</span>
+          <span className="text-ink-muted">Sundays 10am to 2pm.</span>
         </span>
         <Tag tone="emerald">In use</Tag>
       </Line>

@@ -23,7 +23,7 @@ import { MockStage } from "./stage";
  * - phone: the two cards, stacked — a table at 328px is unreadable.
  *
  * The leads screen is drawn from `app/c/[slug]/leads` (status chips "All" + the stages,
- * the search placeholder, the List/Board toggle) with the education template's captured
+ * the search placeholder, the Table/Desk switch) with the education template's captured
  * fields as columns.
  *
  * ## Motion
@@ -54,8 +54,8 @@ export function HeroProduct() {
           className="mk-sim-step mk-d1"
           actions={
             <span className="hidden items-center gap-1 rounded-md bg-surface p-0.5 ring-1 ring-line md:flex">
-              <span className="rounded bg-app px-2 py-0.5 text-[12px] font-semibold text-ink">List</span>
-              <span className="px-2 py-0.5 text-[12px] font-emphasis text-ink-muted">Board</span>
+              <span className="rounded bg-app px-2 py-0.5 text-[12px] font-semibold text-ink">Table</span>
+              <span className="px-2 py-0.5 text-[12px] font-emphasis text-ink-muted">Desk</span>
             </span>
           }
         >
@@ -70,7 +70,7 @@ export function HeroProduct() {
               <Chip>{stageWord("hot")}</Chip>
               <Chip className="max-md:hidden">{stageWord("interested")}</Chip>
             </span>
-            <span className="ml-auto text-[12px] text-ink-muted">126 leads</span>
+            <span className="ml-auto text-[12px] text-ink-muted">126 people</span>
           </span>
           <SampleLeadHeader />
           <span className="block divide-y divide-line">
