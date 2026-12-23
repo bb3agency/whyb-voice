@@ -188,7 +188,6 @@ function StatementDrawer({
       open
       onClose={onClose}
       title={`Statement for ${label}`}
-      description={`Your invoice for ${label}. Print it, or save it as a PDF.`}
       width="lg"
       initialFocus="container"
       footer={

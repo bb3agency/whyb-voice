@@ -630,7 +630,27 @@ describe("the client's spend screen", () => {
     );
     await screen.findByText("We could not read this month's usage.");
     expect(container.textContent).not.toContain("₹0");
-    expect(container.textContent).not.toContain("No calls this month");
+    expect(container.textContent).not.toContain("No calls in");
+  });
+
+  it("says once that the chosen month had no calls, and asks only for whole months that have begun", async () => {
+    const { calls } = await renderBillingHub(
+      clientRoutes({
+        "/v1/me": ME,
+        "/v1/usage": stillLoading(),
+        "/v1/billing/caps": stillLoading(),
+        [CLIENT_ROUTE]: { ...CLIENT_SPEND, calls: 0, by_agent: [], top_calls: [], top_calls_truncated: false },
+      }),
+      "Usage",
+    );
+    expect(await screen.findAllByText(/^No calls in /)).toHaveLength(1);
+    const box = screen.getByLabelText<HTMLInputElement>("Billing month for the breakdown");
+    // The box's own Clear button, then a month that has not come yet.
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.change(box, { target: { value: "2099-01" } });
+    fireEvent.blur(box);
+    expect(box.value).toBe(IST_MONTH);
+    expect(new Set(calls.map((c) => c.path).filter((p) => p.startsWith("/v1/billing/spend?")))).toEqual(new Set([CLIENT_ROUTE]));
   });
 
   it("splits the month by voice quality, from the lot splits, with no total added here", async () => {

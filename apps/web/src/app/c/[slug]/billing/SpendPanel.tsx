@@ -113,7 +113,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
         <Metric
           label={`Calling charge · ${formatBillingMonth(data.month)}`}
           value={formatINR(data.period_charge_inr)}
-          hint="Before the monthly fee"
+          hint={data.retainer_inr === null ? undefined : "Before the monthly fee"}
         />
         <Metric
           label="Monthly fee"
@@ -147,80 +147,77 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
 
       <Residual data={data} />
 
-      <Section headingLevel={3} title="By agent">
-        {data.by_agent.length === 0 ? (
-          <div>
-            <EmptyState illustration={<EmptySketch kind="deliveries" />}
-              message="No calls this month"
-              hint="Each agent's share will show here."
-            />
-          </div>
-        ) : (
-          <ScrollRegion label="Charge by agent">
-            <table className={`w-full text-body sm:min-w-[560px] ${CARD.table}`}>
-              <thead className={CARD.head}>
-                <tr className="border-b border-line text-left text-meta text-ink-muted">
-                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
-                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
-                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
-                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
-                </tr>
-              </thead>
-              <tbody className={`divide-y divide-line ${CARD.body}`}>
-                {data.by_agent.map((agent) => (
-                  <AgentRow
-                    key={agent.agent_id ?? "unattributed"}
-                    agent={agent}
-                    slug={slug}
-                    top={topCharge}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
-      </Section>
+      {data.by_agent.length === 0 && data.top_calls.length === 0 ? (
+        // Once for both lists, and by the month chosen above, which need not be this one.
+        <EmptyState
+          illustration={<EmptySketch kind="deliveries" />}
+          message={`No calls in ${formatBillingMonth(data.month)}`}
+          hint="Each agent's share and your costliest calls show here."
+        />
+      ) : (
+        <>
+          {data.by_agent.length > 0 ? (
+            <Section headingLevel={3} title="By agent">
+              <ScrollRegion label="Charge by agent">
+                <table className={`w-full text-body sm:min-w-[560px] ${CARD.table}`}>
+                  <thead className={CARD.head}>
+                    <tr className="border-b border-line text-left text-meta text-ink-muted">
+                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
+                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
+                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
+                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y divide-line ${CARD.body}`}>
+                    {data.by_agent.map((agent) => (
+                      <AgentRow
+                        key={agent.agent_id ?? "unattributed"}
+                        agent={agent}
+                        slug={slug}
+                        top={topCharge}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            </Section>
+          ) : null}
 
-      <Section
-        headingLevel={3}
-        title="Your costliest calls"
-        action={
-          data.top_calls_truncated ? (
-            <span className="text-meta text-ink-muted">
-              The {formatCount(data.top_calls.length)} most expensive, of{" "}
-              {formatCount(data.calls)} this month.
-            </span>
-          ) : undefined
-        }
-      >
-        {data.top_calls.length === 0 ? (
-          <div>
-            <EmptyState illustration={<EmptySketch kind="deliveries" />}
-              message="No calls this month"
-              hint="Costliest calls will show here first."
-            />
-          </div>
-        ) : (
-          <ScrollRegion label="Your costliest calls">
-            <table className={`w-full text-body sm:min-w-[640px] ${CARD.table}`}>
-              <thead className={CARD.head}>
-                <tr className="border-b border-line text-left text-meta text-ink-muted">
-                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
-                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
-                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>
-                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
-                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
-                </tr>
-              </thead>
-              <tbody className={`divide-y divide-line ${CARD.body}`}>
-                {data.top_calls.map((call) => (
-                  <CallRow key={call.call_id} call={call} slug={slug} />
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        )}
-      </Section>
+          {data.top_calls.length > 0 ? (
+            <Section
+              headingLevel={3}
+              title="Your costliest calls"
+              action={
+                data.top_calls_truncated ? (
+                  <span className="text-meta text-ink-muted">
+                    The {formatCount(data.top_calls.length)} most expensive, of{" "}
+                    {formatCount(data.calls)}.
+                  </span>
+                ) : undefined
+              }
+            >
+              <ScrollRegion label="Your costliest calls">
+                <table className={`w-full text-body sm:min-w-[640px] ${CARD.table}`}>
+                  <thead className={CARD.head}>
+                    <tr className="border-b border-line text-left text-meta text-ink-muted">
+                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
+                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
+                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>
+                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
+                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y divide-line ${CARD.body}`}>
+                    {data.top_calls.map((call) => (
+                      <CallRow key={call.call_id} call={call} slug={slug} />
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            </Section>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

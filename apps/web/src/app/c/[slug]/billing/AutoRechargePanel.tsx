@@ -281,6 +281,12 @@ export function AutoRechargePanel({
               ? `${methodName} approved, up to ${formatPayableINR(data.mandate_max_inr)} per top-up.`
               : wordsFor(MANDATE_STATUS_TEXT, data.mandate_status)}
           </p>
+          {/* What the button below asks the bank for, before it is pressed. */}
+          {canManage && available && !confirmed && !withTheBank && fieldProblem === null && (
+            <p className="text-body text-ink-muted">
+              You approve up to {formatPayableINR(amount)} a time, the &ldquo;Top up by&rdquo; below.
+            </p>
+          )}
           </div>
           {!available && <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>}
           {canManage && available && !confirmed && !withTheBank && (

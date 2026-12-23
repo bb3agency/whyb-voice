@@ -97,7 +97,10 @@ describe("auto top-up and the payment route it needs", () => {
       }),
       ...NO_TERM,
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Approve a payment method/ }));
+    const approve = await screen.findByRole("button", { name: /Approve a payment method/ });
+    // What the bank will be asked for, said before it is pressed.
+    expect(screen.getByText(/^You approve up to ₹2,000 a time/)).toBeTruthy();
+    fireEvent.click(approve);
     const add = await screen.findByRole("link", { name: "Add your mobile number" });
     expect(add.getAttribute("href")).toBe("/c/acme/account#mobile-number");
   });
@@ -441,6 +444,8 @@ describe("payments page", () => {
     expect((screen.getByLabelText("Summary for the bank") as HTMLTextAreaElement).value).toBe("They got the goods");
     expect(screen.getByText("Up to 5 files, PDF, JPEG or PNG, 5 MB each.")).toBeTruthy();
     // The route refuses a longer summary, after the evidence has been uploaded.
+    // Accept does not take the place of the button just pressed.
+    expect(screen.queryByRole("button", { name: "Accept and refund" })).toBeNull();
     expect((screen.getByLabelText("Summary for the bank") as HTMLTextAreaElement).maxLength).toBe(1000);
     const six = Array.from(
       { length: 6 },
