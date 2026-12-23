@@ -706,6 +706,7 @@ export function CallsScreen({ slug }: { slug: string }) {
           <CallAgain
             session={session}
             dialers={dialers}
+            dialersUnread={agents.error != null && !agents.data}
             scope={againScope}
           />
         </Panel>

@@ -242,9 +242,9 @@ describe("calling the unanswered again", () => {
     expect(calls.some((c) => c.path.endsWith("/approve"))).toBe(false);
 
     // The list under it is narrowed another way: the plan still means the people of before, and says so.
-    expect(screen.queryByText(/not for the calls below/)).toBeNull();
+    expect(screen.queryByText(/for your earlier filters/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Another day" }));
-    expect(screen.getByText(/not for the calls below/)).toBeTruthy();
+    expect(screen.getByText(/for your earlier filters/)).toBeTruthy();
   });
 
   it("says plainly when no agent can place calls", async () => {
