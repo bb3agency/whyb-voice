@@ -68,7 +68,7 @@ describe("the console opening", () => {
   it("over another page it is only seen, and says so in words", () => {
     render(<ConsoleOpening over />);
     expect(frame()?.hasAttribute("inert")).toBe(true);
-    expect(screen.getByText("Opening your console…").getAttribute("role")).toBe("status");
+    expect(screen.getByText("Opening your dashboard…").getAttribute("role")).toBe("status");
   });
 });
 
@@ -76,7 +76,7 @@ describe("/c", () => {
   it("is the console opening from the server's first paint, never the sign-in page's frame", () => {
     const html = renderToStaticMarkup(<ClientConsoleJunction />);
     expect(html).toContain("data-app-shell");
-    expect(html).not.toContain("Client console");
+    expect(html).not.toContain("Client dashboard");
   });
 
   it("goes on to the account inside the app, with nothing else drawn on the way", async () => {
@@ -90,7 +90,7 @@ describe("/c", () => {
     });
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/c/sri"));
     expect(frame()).not.toBeNull();
-    expect(screen.queryByText("Client console")).toBeNull();
+    expect(screen.queryByText("Client dashboard")).toBeNull();
   });
 
   it("keeps the frame drawn while a signed-out person is sent to the door", async () => {

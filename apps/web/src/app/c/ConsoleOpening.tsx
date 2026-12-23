@@ -29,7 +29,7 @@ export function ConsoleOpening({ at, over = false }: { at?: string | null; over?
   return (
     <>
       <span role="status" className="sr-only">
-        Opening your console…
+        Opening your dashboard…
       </span>
       {frame}
     </>

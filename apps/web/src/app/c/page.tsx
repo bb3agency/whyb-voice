@@ -42,12 +42,13 @@ import { ApiProblem, apiRequest } from "@/lib/api/client";
 import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
 import { withPartnerCode } from "@/lib/api/partners";
 import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
+import { ROLE_COPY } from "@/lib/api/members";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { MY_ACCOUNTS_KEY, listMyAccounts } from "@/lib/authn/myAccounts";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
-import { wordsFor } from "@/lib/plainWords";
+import { lookup } from "@/lib/lookup";
 
 import { ConsoleOpening } from "./ConsoleOpening";
 
@@ -71,7 +72,7 @@ export default function ClientConsoleJunction() {
 /** The frame round the two answers this page stops at: which account, and why it could not open. */
 function Stopped({ children }: { children: ReactNode }) {
   return (
-    <AuthPageFrame realmLabel="Client console">
+    <AuthPageFrame realmLabel="Client dashboard">
       <Panel>
         <div className="space-y-3">{children}</div>
       </Panel>
@@ -157,7 +158,7 @@ function Resolve() {
   if (me.error != null && !noWorkspace) {
     return (
       <Stopped>
-        <h1 className="text-title text-ink">We could not open your console</h1>
+        <h1 className="text-title text-ink">We could not open your dashboard</h1>
         {/* With its retry: "Sign in again" alone went in a circle, because the sign-in page sends a
             person who is signed in straight back here. */}
         <ProblemNotice error={me.error} onRetry={() => void me.refetch()} />
@@ -172,23 +173,21 @@ function Resolve() {
   return <ConsoleOpening />;
 }
 
-const ROLE_WORDS: Record<string, string> = { owner: "Owner", staff: "Team member" };
-
-/** More than one account: the person picks. Oldest membership first, as `/v1/me` would. */
+/** More than one business: the person picks. Oldest membership first, as `/v1/me` would. */
 function ChooseAccount() {
   const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
   if (accounts.isPending) return <ConsoleOpening />;
   if (accounts.isError) {
     return (
       <Stopped>
-        <h1 className="text-title text-ink">Choose an account</h1>
+        <h1 className="text-title text-ink">Choose a business</h1>
         <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
       </Stopped>
     );
   }
   return (
     <Stopped>
-      <h1 className="text-title text-ink">Choose an account</h1>
+      <h1 className="text-title text-ink">Choose a business</h1>
       <p className="text-body text-ink-muted">Your login opens more than one.</p>
       <ul className={`divide-y divide-line ${accounts.data.more ? "" : "-mb-3"}`}>
         {accounts.data.accounts.map((account) => (
@@ -201,7 +200,7 @@ function ChooseAccount() {
                 <Avatar name={account.name} />
                 <span className="min-w-0 text-body font-semibold [overflow-wrap:anywhere]">{account.name}</span>
               </span>
-              <StatusPill>{wordsFor(ROLE_WORDS, account.role)}</StatusPill>
+              <StatusPill>{lookup(ROLE_COPY, account.role)?.label ?? "Team member"}</StatusPill>
             </a>
           </li>
         ))}

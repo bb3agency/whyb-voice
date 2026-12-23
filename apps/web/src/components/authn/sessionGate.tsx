@@ -116,7 +116,7 @@ export function SessionGate({
         tabIndex={-1}
         className="mx-auto w-full max-w-lg flex-1 overflow-y-auto p-4"
       >
-        <h1 className="sr-only">WHYB Voice {realmLabel}</h1>
+        <h1 className="sr-only">{realmLabel === "WHYB Voice" ? realmLabel : `WHYB Voice ${realmLabel}`}</h1>
         {waiting ? null : <BrandWordmark height={36} className="mb-6" />}
         {body}
       </main>

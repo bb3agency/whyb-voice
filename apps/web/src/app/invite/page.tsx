@@ -55,7 +55,7 @@ export default function LegacyInvitePage() {
   return (
     <Providers>
       <NeedsScript />
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         <Skeleton rows={3} label="Opening your invitation…" />
       </AuthPageFrame>
     </Providers>

@@ -36,7 +36,7 @@ const HOME: Exit = { href: "/", label: "Go to the homepage" };
  */
 const CONSOLE: Exit = {
   href: clientConsoleUrl("/c"),
-  label: "Open your console",
+  label: "Open your dashboard",
 };
 const LEGAL: Exit = { href: "/legal", label: "Legal documents" };
 

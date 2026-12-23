@@ -213,7 +213,7 @@ describe("the sign-in code step", () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "" });
     await reachCodeStep({ [OTP_PATH]: { realm: "admin", subject_id: "s", email_verified: true } });
     fireEvent.change(field(), { target: { value: "123456" } });
-    expect(await screen.findByText("Opening your console…")).toBeTruthy();
+    expect(await screen.findByText("Opening…")).toBeTruthy();
   });
 
   it("says an expired code has expired, and sends the person to a new one", async () => {

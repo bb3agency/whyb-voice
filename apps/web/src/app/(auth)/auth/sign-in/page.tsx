@@ -51,7 +51,7 @@ export default function ClientSignInPage() {
   useEffect(() => void loadOpening(), []);
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console" aside={<AuthShowcase />}>
+      <AuthPageFrame realmLabel="Client dashboard" aside={<AuthShowcase />}>
         <SignedOutToast realm="client" realmLabel="WHYB Voice" />
         <AuthCard>
           <ClientGuestOnly opening={<Opening />}>

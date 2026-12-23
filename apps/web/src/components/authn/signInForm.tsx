@@ -273,7 +273,7 @@ export function SignInForm({
           type="submit"
           className={AUTH_BUTTON}
           status={opening ? "pending" : submitCodeFeedback.status}
-          pendingLabel={opening ? "Opening your console…" : "Checking the code…"}
+          pendingLabel={opening ? "Opening…" : "Checking the code…"}
         >
           Finish signing in
         </ActionButton>
@@ -350,7 +350,7 @@ export function SignInForm({
         type="submit"
         className={AUTH_BUTTON}
         status={opening ? "pending" : signInFeedback.status}
-        pendingLabel={opening ? "Opening your console…" : "Signing in…"}
+        pendingLabel={opening ? "Opening…" : "Signing in…"}
       >
         Sign in
       </ActionButton>

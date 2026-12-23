@@ -22,7 +22,7 @@ import { useLinkToken } from "@/lib/authn/useLinkToken";
 export default function ClientResetPasswordPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           <ClientResetBody />
         </AuthCard>

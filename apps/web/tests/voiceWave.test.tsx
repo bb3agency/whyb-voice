@@ -160,7 +160,7 @@ describe("<VoiceWave />", () => {
 
   it("is behind the public doors and not behind a signed-in settings page", () => {
     const door = render(
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         <p>form</p>
       </AuthPageFrame>,
     );
@@ -168,7 +168,7 @@ describe("<VoiceWave />", () => {
     door.unmount();
 
     const settings = render(
-      <AuthPageFrame realmLabel="Client console" ground="surface">
+      <AuthPageFrame realmLabel="Client dashboard" ground="surface">
         <p>form</p>
       </AuthPageFrame>,
     );

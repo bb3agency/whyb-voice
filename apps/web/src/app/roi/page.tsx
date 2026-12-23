@@ -159,7 +159,7 @@ export default async function RoiPage() {
             <Eyebrow>Once it is running</Eyebrow>
             <h2 className={`mt-4 ${SECTION_TITLE}`}>The minutes on one screen, the leads they produced on the next</h2>
             <p className={SECTION_LEDE}>
-              The calculator works from your estimates. In the console the same month is
+              The calculator works from your estimates. In your dashboard the same month is
               counted as it happens: every billed minute on the Usage tab of Credits &amp; billing, and every caller as
               a lead your team can work through.
             </p>

@@ -152,7 +152,7 @@ describe("switching business", () => {
     );
     expect(items.map((i) => [i.label, i.hint, i.disabled])).toEqual([
       ["Acme", "Open now", true],
-      ["Bhavani Seeds", "Team", false],
+      ["Bhavani Seeds", "Staff", false],
     ]);
     items[1].onSelect?.();
     expect(opened).toEqual(["bhavani"]);

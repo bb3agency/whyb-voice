@@ -45,7 +45,7 @@ import {
 export default function AcceptInvitationPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           <SetPasswordForm<AcceptedInvitation>
             realm="client"

@@ -136,7 +136,7 @@ describe("/auth/account", () => {
 
     // The console's page has the one frame they see.
     expect(await screen.findByText("Opening your account…")).toBeTruthy();
-    expect(screen.queryByText("Client console")).toBeNull();
+    expect(screen.queryByText("Client dashboard")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
 
@@ -164,7 +164,7 @@ describe("/auth/account", () => {
     expect(screen.queryAllByText("Verified")).toHaveLength(hasAddress ? 1 : 0);
     expect(screen.queryAllByText("Not loaded")).toHaveLength(hasAddress ? 0 : 1);
     // There is no console to go back to.
-    expect(screen.queryByRole("link", { name: "Back to your console" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back to your dashboard" })).toBeNull();
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -175,7 +175,7 @@ describe("/auth/account", () => {
     expect(screen.getByText("Not loaded")).toBeTruthy();
     expect(screen.queryByText("Verified")).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Back to your console" }).getAttribute("href")).toBe("/c");
+    expect(screen.getByRole("link", { name: "Back to your dashboard" }).getAttribute("href")).toBe("/c");
     expect(replace).not.toHaveBeenCalled();
   });
 });
