@@ -12,6 +12,7 @@ import asyncio
 import json
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final, cast
 
 import pytest
@@ -261,6 +262,238 @@ async def test_a_dismissed_setup_question_stays_dismissed_until_a_caller_asks_it
     await _gap(tenant_id, agent_id, "Where is your shop address?")
     asked = next(q for q in (await _list(tenant_id)).items if q.key == "location")
     assert asked.why == "callers" and asked.callers == 1
+
+
+# --- taking a dismissal back --------------------------------------------------------------
+
+
+async def _dismiss(tenant_id: uuid.UUID, key: str) -> datetime:
+    async with tenant_session(tenant_id) as session:
+        settled = await questions.dismiss_question(
+            session, tenant_id=tenant_id, key=key, reason="Not ours.", client_user_id=None
+        )
+    assert settled.dismissed_at is not None
+    return settled.dismissed_at
+
+
+async def _undo(tenant_id: uuid.UUID, key: str, at: datetime) -> questions.Reopened:
+    async with tenant_session(tenant_id) as session:
+        return await questions.undo_dismissal(
+            session, tenant_id=tenant_id, key=key, dismissed_at=at
+        )
+
+
+async def _answer(tenant_id: uuid.UUID, key: str, answer: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await questions.answer_question(
+            session,
+            tenant_id=tenant_id,
+            key=key,
+            answer=answer,
+            saved_by=None,
+            client_user_id=None,
+            auto_approve=True,
+        )
+
+
+async def _gap_rows(tenant_id: uuid.UUID, key: str) -> dict[uuid.UUID, tuple[str, str | None]]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT agent_id, status, resolution FROM knowledge_gaps WHERE topic_key = :k"),
+            {"k": key},
+        )
+        return {r.agent_id: (r.status, r.resolution) for r in rows}
+
+
+async def _second_agent(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.UUID:
+    """Another agent of the account, copied from its first one."""
+    other = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        columns = [
+            str(c)
+            for c in (
+                await session.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_name = 'agents' AND is_generated = 'NEVER' "
+                        "AND column_name NOT IN ('id', 'name', 'engine_agent_id')"
+                    )
+                )
+            ).scalars()
+        ]
+        kept = ", ".join(columns)
+        await session.execute(
+            text(
+                f"INSERT INTO agents (id, name, {kept}) "
+                f"SELECT :new, 'Second', {kept} FROM agents WHERE id = :old"
+            ),
+            {"new": other, "old": agent_id},
+        )
+    return other
+
+
+async def test_an_undone_dismissal_brings_the_question_back_as_it_was() -> None:
+    tenant_id, agent_id, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    await _gap(tenant_id, agent_id, "Do you deliver to Miyapur?")
+    before = next(q for q in (await _list(tenant_id)).items if q.key == "delivery")
+    at = await _dismiss(tenant_id, "delivery")
+    assert "delivery" not in {q.key for q in (await _list(tenant_id)).items}
+
+    undone = await _undo(tenant_id, "delivery", at)
+    assert undone.changed and undone.gaps_reopened == 1
+    assert next(q for q in (await _list(tenant_id)).items if q.key == "delivery") == before
+    assert await _gap_rows(tenant_id, "delivery") == {agent_id: ("open", None)}
+
+    # A second press is one undo.
+    again = await _undo(tenant_id, "delivery", at)
+    assert not again.changed and again.gaps_reopened == 0
+
+
+async def test_a_question_asked_again_meanwhile_comes_back_with_the_new_calls_counted() -> None:
+    tenant_id, agent_id, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    at = await _dismiss(tenant_id, "delivery")
+    await _gap(tenant_id, agent_id, "Do you deliver to Miyapur?")
+    # The client said it is not theirs to answer, so the call alone does not reopen it.
+    assert "delivery" not in {q.key for q in (await _list(tenant_id)).items}
+    await _undo(tenant_id, "delivery", at)
+    assert next(q for q in (await _list(tenant_id)).items if q.key == "delivery").callers == 2
+
+
+async def test_an_undo_reopens_only_what_that_dismissal_closed() -> None:
+    """Two agents' gaps on one topic, dismissed at two times: each undo is its own."""
+    tenant_id, first, _ = await _tenant()
+    second = await _second_agent(tenant_id, first)
+    await _gap(tenant_id, first, "Do you deliver to Kukatpally?")
+    earlier = await _dismiss(tenant_id, "delivery")
+    await _gap(tenant_id, second, "Do you deliver to Miyapur?")
+    later = await _dismiss(tenant_id, "delivery")
+
+    undone = await _undo(tenant_id, "delivery", later)
+    assert undone.gaps_reopened == 1
+    assert await _gap_rows(tenant_id, "delivery") == {
+        first: ("dismissed", "Not ours."),
+        second: ("open", None),
+    }
+    # The earlier dismissal still stands on its own record, and can still be taken back.
+    assert (await _undo(tenant_id, "delivery", earlier)).gaps_reopened == 1
+    assert {status for status, _ in (await _gap_rows(tenant_id, "delivery")).values()} == {"open"}
+
+
+async def test_an_answer_given_since_stands_and_the_undo_is_refused() -> None:
+    tenant_id, first, _ = await _tenant()
+    second = await _second_agent(tenant_id, first)
+    await _gap(tenant_id, first, "Do you deliver to Kukatpally?")
+    at = await _dismiss(tenant_id, "delivery")
+    # Another agent's caller asks, and the owner answers for every agent.
+    await _gap(tenant_id, second, "Do you deliver to Miyapur?")
+    await _answer(tenant_id, "delivery", "Yes, across Hyderabad.")
+    with pytest.raises(ProblemError) as refused:
+        await _undo(tenant_id, "delivery", at)
+    assert refused.value.code == "question_not_waiting"
+    assert await _gap_rows(tenant_id, "delivery") == {
+        first: ("dismissed", "Not ours."),
+        second: ("taught", "Yes, across Hyderabad."),
+    }
+
+
+async def test_a_dismissal_after_an_answer_leaves_the_answer_on_record() -> None:
+    """Answered, asked again and then dismissed: the undo puts back the open gap and the
+    earlier answer is still what the account settled."""
+    tenant_id, first, _ = await _tenant()
+    second = await _second_agent(tenant_id, first)
+    await _gap(tenant_id, first, "Do you deliver to Kukatpally?")
+    await _answer(tenant_id, "delivery", "Yes, across Hyderabad.")
+    await _gap(tenant_id, second, "Do you deliver to Miyapur?")
+    at = await _dismiss(tenant_id, "delivery")
+    assert (await _undo(tenant_id, "delivery", at)).gaps_reopened == 1
+    async with tenant_session(tenant_id) as session:
+        settled = (await session.execute(text("SELECT settled FROM teach_questions"))).scalar()
+    assert settled == "answered"
+
+
+async def test_a_setup_question_comes_back_unless_the_business_has_told_us_since() -> None:
+    tenant_id, _agent_id, _ = await _tenant()
+    at = await _dismiss(tenant_id, "location")
+    assert (await _undo(tenant_id, "location", at)).changed
+    assert "location" in {q.key for q in (await _list(tenant_id)).items}
+
+    at = await _dismiss(tenant_id, "location")
+    await _profile(tenant_id, branches='[{"label": "Main", "address": "MG Road"}]')
+    with pytest.raises(ProblemError) as refused:
+        await _undo(tenant_id, "location", at)
+    assert refused.value.code == "question_not_waiting"
+    # Refused whole: the dismissal is still on record.
+    async with tenant_session(tenant_id) as session:
+        assert await questions.latest_dismissal(session, "location") == at
+
+
+async def test_two_people_dismissing_at_once_are_one_dismissal() -> None:
+    tenant_id, agent_id, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    ended = await asyncio.gather(
+        _dismiss(tenant_id, "delivery"), _dismiss(tenant_id, "delivery"), return_exceptions=True
+    )
+    refused = [one for one in ended if isinstance(one, ProblemError)]
+    assert [r.code for r in refused] == ["question_not_open"]
+    at = next(one for one in ended if isinstance(one, datetime))
+    assert (await _undo(tenant_id, "delivery", at)).gaps_reopened == 1
+
+
+async def test_a_neighbour_cannot_undo_a_dismissal() -> None:
+    """HARD RULE 1: the same key and instant under another account touches nothing of ours."""
+    tenant_id, agent_id, _ = await _tenant()
+    neighbour, _n_agent, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    at = await _dismiss(tenant_id, "delivery")
+    with pytest.raises(ProblemError):
+        await _undo(neighbour, "delivery", at)
+    assert await _gap_rows(tenant_id, "delivery") == {agent_id: ("dismissed", "Not ours.")}
+
+
+async def test_the_undo_route_takes_the_dismissals_own_answer_and_is_audited_once() -> None:
+    tenant_id, agent_id, slug = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    headers = {"Authorization": f"Bearer {await _owner(tenant_id)}", "X-Org-Slug": slug}
+    path = "/v1/teach/questions/delivery/dismiss"
+    async with _client() as http:
+        dismissed = await http.post(path, headers=headers, json={})
+        named = {"dismissed_at": dismissed.json()["dismissed_at"]}
+        undone = await http.post(f"{path}/undo", headers=headers, json=named)
+        again = await http.post(f"{path}/undo", headers=headers, json=named)
+        await _answer(tenant_id, "delivery", "Yes, across Hyderabad.")
+        late = await http.post(f"{path}/undo", headers=headers, json=named)
+    assert undone.status_code == 200, undone.text
+    assert undone.json() == {"key": "delivery", "gaps_reopened": 1}
+    assert again.json() == {"key": "delivery", "gaps_reopened": 0}
+    assert late.status_code == 409 and "answered or removed again since" in late.json()["detail"]
+    async with tenant_session(tenant_id) as session:
+        audits = (
+            await session.execute(
+                text(
+                    "SELECT action FROM audit_log WHERE tenant_id = :tid "
+                    "AND object_type = 'teach_question' ORDER BY created_at"
+                ),
+                {"tid": tenant_id},
+            )
+        ).scalars()
+    assert list(audits) == ["teach_question.dismiss", "teach_question.dismiss_undone"]
+
+
+async def test_staff_who_may_not_dismiss_may_not_undo() -> None:
+    tenant_id, _agent_id, slug = await _tenant()
+    at = await _dismiss(tenant_id, "location")
+    token = await _owner(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE memberships SET role = 'staff'"))
+    async with _client() as http:
+        refused = await http.post(
+            "/v1/teach/questions/location/dismiss/undo",
+            headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
+            json={"dismissed_at": at.isoformat()},
+        )
+    assert refused.status_code == 403
 
 
 # --- drafts -------------------------------------------------------------------------------

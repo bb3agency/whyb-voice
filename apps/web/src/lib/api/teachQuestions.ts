@@ -29,6 +29,7 @@ type Schemas = components["schemas"];
 export type TeachQuestion = Schemas["TeachQuestionOut"];
 export type TeachQuestions = Schemas["TeachQuestionsOut"];
 export type QuestionSettled = Schemas["QuestionSettledOut"];
+type QuestionReopened = Schemas["QuestionReopenedOut"];
 
 /** The topic key of the question practice callers need (prices), used by "Add prices" links. */
 export const PRICES_QUESTION = "pricing";
@@ -97,6 +98,7 @@ function dropQuestion(client: QueryClient, slug: string, key: string) {
 function useSettle<V extends { key: string }>(
   session: Session,
   send: (vars: V) => Promise<QuestionSettled>,
+  onGone?: (settled: QuestionSettled) => void,
 ) {
   const client = useQueryClient();
   return useMutation({
@@ -104,9 +106,11 @@ function useSettle<V extends { key: string }>(
     mutationFn: send,
     // Only once saved: the row holds what was typed and the reason it was refused, and taking
     // it out while the answer was still on its way threw both away.
-    onSuccess: async (_settled, vars: V) => {
+    onSuccess: async (settled, vars: V) => {
       await client.cancelQueries({ queryKey: ["teach-questions", session.orgSlug] });
       dropQuestion(client, session.orgSlug, vars.key);
+      // After the row is out of the list, and from here: its own component is gone by now.
+      onGone?.(settled);
     },
     onSettled: () => refreshAfterSettle(client, session.orgSlug),
   });
@@ -122,12 +126,38 @@ export function useAnswerQuestion(session: Session) {
   );
 }
 
-export function useDismissQuestion(session: Session) {
-  return useSettle(session, ({ key, reason }: { key: string; reason: string | null }) =>
-    apiRequest<QuestionSettled>(
-      session,
-      `/v1/teach/questions/${encodeURIComponent(key)}/dismiss`,
-      { method: "POST", body: { reason } },
-    ),
+/** `onGone` hears the dismissal once the question has left the list, with what undoes it. */
+export function useDismissQuestion(session: Session, onGone?: (settled: QuestionSettled) => void) {
+  return useSettle(
+    session,
+    ({ key, reason }: { key: string; reason: string | null }) =>
+      apiRequest<QuestionSettled>(
+        session,
+        `/v1/teach/questions/${encodeURIComponent(key)}/dismiss`,
+        { method: "POST", body: { reason } },
+      ),
+    onGone,
   );
+}
+
+/**
+ * Take one dismissal back. It ends once the list has been read again, so the button works until
+ * the question stands there with the server's own calls and count.
+ */
+export function useUndoDismissQuestion(session: Session, onReturned: (key: string) => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: ["teach-question-undo", session.orgSlug],
+    mutationFn: ({ key, dismissedAt }: { key: string; dismissedAt: string }) =>
+      apiRequest<QuestionReopened>(
+        session,
+        `/v1/teach/questions/${encodeURIComponent(key)}/dismiss/undo`,
+        { method: "POST", body: { dismissed_at: dismissedAt } },
+      ),
+    onSuccess: async (_reopened, { key }) => {
+      onReturned(key);
+      await client.invalidateQueries({ queryKey: ["teach-questions", session.orgSlug] });
+    },
+    onSettled: () => refreshAfterSettle(client, session.orgSlug),
+  });
 }

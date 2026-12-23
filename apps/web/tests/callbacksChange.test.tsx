@@ -33,6 +33,7 @@ function waiting(n: number): ScheduledCallback {
     id: `0192f0aa-3333-7000-8000-00000000000${n}`,
     agent_id: "0192f0aa-2222-7000-8000-000000000002",
     lead_id: null,
+    name: null,
     phone_e164: `+91******321${n}`,
     requested_at: "2026-09-29T10:30:00Z",
     status: "scheduled",
@@ -246,6 +247,26 @@ describe("calling the unanswered again", () => {
 });
 
 describe("a call-back row", () => {
+  it("names the person first with the number under it, and the number alone when nobody is known", async () => {
+    const named: ScheduledCallback = { ...waiting(1), name: "Ravi Kumar", phone_e164: "+919000000001" };
+    const { container } = await renderClientPage(<CallbacksPage />, {
+      "/v1/me": OWNER,
+      [LIST]: [named, { ...waiting(2), phone_e164: "+919000000002" }],
+    });
+    const name = await screen.findByText("Ravi Kumar");
+    const cell = name.parentElement!;
+    expect(cell.textContent).toMatch(/^Ravi Kumar\+91 90000 00001/);
+    expect(screen.getByText("+91 90000 00002")).toBeTruthy();
+    expect(screen.queryByText(/unknown/i)).toBeNull();
+    // The person is what the controls and the dialogs name too.
+    expect(screen.getByRole("checkbox", { name: "Select the call-back to Ravi Kumar" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Select the call-back to +91 90000 00002" })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Ravi Kumar +91 90000 00001");
+    await expectNoA11yViolations(container, "Call-backs with a name");
+  });
+
   it("links to its lead and to the call it placed, and to neither when it has none", async () => {
     const linked: ScheduledCallback = {
       ...waiting(1),

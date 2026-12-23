@@ -54,7 +54,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words
 from whyb_shared.spoken_style import CallWhy
@@ -66,6 +66,7 @@ from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
 from apps.api.db.result import rowcount_of
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE, LINES_BUSY_CODE
+from apps.workers.caller_name import is_own_name
 from apps.workers.redaction import redact
 
 #: How long past the promised time we keep trying before giving up and SAYING SO, for a
@@ -1216,11 +1217,17 @@ async def cancel_one(session: AsyncSession, callback_id: UUID, *, reason: str) -
 #: What the client's list and detail read of a call-back aliased `s`, with the Follow-up whose
 #: call step booked it (`follow_ups.runner.CALLBACK_PREFIX`, D-940) when one did. The run id is
 #: cast only once the key has a Follow-up's shape, so the join uses the run's primary key and
-#: no other source's key is ever cast.
+#: no other source's key is ever cast. The lead's name is read as the call log reads it
+#: (`crm.service._LEAD_NAME_COLUMN`): in the page's own statement, and never a deleted or
+#: erased lead's.
 _CLIENT_COLUMNS: Final = (
     "s.id, s.agent_id, s.phone_e164, s.requested_at, s.status, s.attempts, "
     "s.last_refusal_rule, s.last_refusal_reason, s.last_call_id, s.lead_id, s.note, "
-    f"s.settled_at, {_HELD} AS held, f.id AS follow_up_id, f.name AS follow_up_name"
+    f"s.settled_at, {_HELD} AS held, f.id AS follow_up_id, f.name AS follow_up_name, "
+    "(SELECT ln.name FROM leads ln WHERE ln.id = s.lead_id AND ln.deleted_at IS NULL) "
+    "AS lead_name, "
+    "(SELECT a.name FROM agents a WHERE a.id = s.agent_id) AS agent_name, "
+    "(SELECT o.name FROM organizations o WHERE o.id = s.tenant_id) AS business_name"
 )
 _CLIENT_FROM: Final = (
     "scheduled_callbacks s LEFT JOIN follow_up_runs r ON r.id = CASE WHEN "
@@ -1228,6 +1235,18 @@ _CLIENT_FROM: Final = (
     "[0-9a-f]{12}:' THEN split_part(s.source_execution_id, ':', 2)::uuid END "
     "LEFT JOIN follow_ups f ON f.id = r.follow_up_id"
 )
+
+
+def _client_row(row: RowMapping) -> dict[str, Any]:
+    """One call-back as the client's screens read it, with `name`: the lead's name, or None
+    when none is known or the name held is the agent's or the business's own, which the call
+    log keeps off the person's place too (`caller_name.is_own_name`)."""
+    found = dict(row)
+    name = (found.pop("lead_name") or "").strip() or None
+    agent_name, business_name = found.pop("agent_name"), found.pop("business_name")
+    own = is_own_name(name, agent_name=agent_name, business_name=business_name)
+    found["name"] = None if own else name
+    return found
 
 
 async def list_callbacks(
@@ -1258,7 +1277,7 @@ async def list_callbacks(
             {"n": limit, "person": f"{CLIENT_SCHEDULE_PREFIX}%"},
         )
     ).mappings()
-    return [dict(row) for row in rows]
+    return [_client_row(row) for row in rows]
 
 
 async def get_callback(session: AsyncSession, callback_id: UUID) -> dict[str, Any] | None:
@@ -1269,7 +1288,7 @@ async def get_callback(session: AsyncSession, callback_id: UUID) -> dict[str, An
         )
     ).mappings()
     found = row.first()
-    return dict(found) if found is not None else None
+    return _client_row(found) if found is not None else None
 
 
 __all__ = [

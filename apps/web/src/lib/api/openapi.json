@@ -62256,9 +62256,40 @@
         "title": "QuestionOut",
         "type": "object"
       },
+      "QuestionReopenedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "gaps_reopened": {
+            "title": "Gaps Reopened",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "gaps_reopened"
+        ],
+        "title": "QuestionReopenedOut",
+        "type": "object"
+      },
       "QuestionSettledOut": {
         "additionalProperties": false,
         "properties": {
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed At"
+          },
           "fact_id": {
             "anyOf": [
               {
@@ -62283,7 +62314,8 @@
         "required": [
           "key",
           "fact_id",
-          "gaps_closed"
+          "gaps_closed",
+          "dismissed_at"
         ],
         "title": "QuestionSettledOut",
         "type": "object"
@@ -67603,6 +67635,17 @@
             ],
             "title": "Lead Id"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "note": {
             "anyOf": [
               {
@@ -67644,6 +67687,7 @@
           "id",
           "agent_id",
           "lead_id",
+          "name",
           "phone_e164",
           "requested_at",
           "status",
@@ -81416,6 +81460,21 @@
           "suggested_at"
         ],
         "title": "UnconfirmedOut",
+        "type": "object"
+      },
+      "UndoDismissIn": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissed_at": {
+            "format": "date-time",
+            "title": "Dismissed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dismissed_at"
+        ],
+        "title": "UndoDismissIn",
         "type": "object"
       },
       "UndoOut": {
@@ -137504,6 +137563,56 @@
           }
         },
         "summary": "Not something we answer: the question leaves the list",
+        "tags": [
+          "teach"
+        ],
+        "x-whyb-permission": "kb:write"
+      }
+    },
+    "/v1/teach/questions/{key}/dismiss/undo": {
+      "post": {
+        "description": "Reopens only what the dismissal made at `dismissed_at` closed. Pressing it twice is one undo. 409 when the question was answered or removed again since.",
+        "operationId": "undo_teach_question_dismissal_v1_teach_questions__key__dismiss_undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoDismissIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionReopenedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Undo a dismissal: the question returns to the list with its calls and count",
         "tags": [
           "teach"
         ],

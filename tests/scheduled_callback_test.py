@@ -32,8 +32,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.callbacks import service as callbacks
+from apps.api.callbacks.routes import _view
 from apps.api.compliance import deletion
 from apps.api.compliance.service import PERSON_LEVEL_REFUSALS
+from apps.api.copilot import console_reads
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.retention import execute_deletion_request
@@ -107,6 +109,97 @@ async def test_one_tenants_promises_are_invisible_to_another(anyio_backend: str)
     async with tenant_session(tenant_a) as session:
         mine = await callbacks.list_callbacks(session, limit=50)
     assert len(mine) == 1
+
+
+async def _lead(
+    tenant_id: uuid.UUID, agent_id: uuid.UUID, name: str | None, *, deleted: bool = False
+) -> uuid.UUID:
+    lead_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, "
+                "deleted_at, created_at, updated_at) VALUES (:id, :tid, :aid, :phone, :name, "
+                "'inbound_call', CASE WHEN :deleted THEN now() END, now(), now())"
+            ),
+            {
+                "id": lead_id,
+                "tid": tenant_id,
+                "aid": agent_id,
+                "phone": f"+9198{lead_id.int % 10**8:08d}",
+                "name": name,
+                "deleted": deleted,
+            },
+        )
+    return lead_id
+
+
+async def _name_agent(tenant_id: uuid.UUID, agent_id: uuid.UUID, name: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET name = :n WHERE id = :a"), {"n": name, "a": agent_id}
+        )
+
+
+async def _book_for(tenant_id: uuid.UUID, agent_id: uuid.UUID, lead_id: uuid.UUID) -> uuid.UUID:
+    callback_id = await _book(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE scheduled_callbacks SET lead_id = :l WHERE id = :c"),
+            {"l": lead_id, "c": callback_id},
+        )
+    return callback_id
+
+
+async def test_a_call_back_says_whose_it_is_as_the_call_log_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The lead's name, or None when there is no lead, no name, a deleted or erased lead, or
+    a "name" that is really the agent's or the business's; in one read however many rows."""
+    tenant_id, agent_id = await _tenant()
+    await _name_agent(tenant_id, agent_id, "Anjali")
+    expected = {
+        await _book_for(tenant_id, agent_id, await _lead(tenant_id, agent_id, name)): shown
+        for name, shown in (
+            ("Ravi Kumar", "Ravi Kumar"),
+            ("  ", None),
+            (None, None),
+            ("anjali", None),
+            ("Callback Estates", None),
+        )
+    }
+    gone = await _lead(tenant_id, agent_id, "Lakshmi", deleted=True)
+    expected[await _book_for(tenant_id, agent_id, gone)] = None
+    expected[await _book(tenant_id, agent_id)] = None
+
+    async with tenant_session(tenant_id) as session:
+        run, asked = session.execute, 0
+
+        async def counted(*args: object, **kwargs: object) -> object:
+            nonlocal asked
+            asked += 1
+            return await run(*args, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(session, "execute", counted)
+        rows = await callbacks.list_callbacks(session, limit=50)
+        monkeypatch.undo()
+        listing = await console_reads._callbacks_list(session, None, {})  # type: ignore[arg-type]
+    assert asked == 1
+    assert {row["id"]: row["name"] for row in rows} == expected
+    assert {_view(row).name for row in rows} == {"Ravi Kumar", None}
+    # The agent's and the business's own names stay inside the service.
+    assert not {"lead_name", "agent_name", "business_name"} & rows[0].keys()
+    # Pip names the person too.
+    assert "Ravi Kumar" in listing and "Lakshmi" not in listing
+
+
+async def test_a_call_back_never_names_a_neighbours_lead() -> None:
+    """HARD RULE 1 on the joined read: a lead id that is another client's reads as no name."""
+    tenant_a, agent_a = await _tenant()
+    tenant_b, agent_b = await _tenant()
+    theirs = await _lead(tenant_b, agent_b, "Ravi Kumar")
+    callback_id = await _book_for(tenant_a, agent_a, theirs)
+    assert (await _row(tenant_a, callback_id))["name"] is None
 
 
 async def test_the_upcoming_list_keeps_the_soonest_promises_when_it_is_cut() -> None:

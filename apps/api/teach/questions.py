@@ -20,10 +20,11 @@ Four kinds of question, merged by topic key so one subject is asked once:
 A question is answered through the teach path: the answer becomes a fact every agent searches
 (`facts.add_facts`, D-821's store), the topic's open gaps close as taught, and the facts
 source is republished so the next call carries it. "Not something we answer" closes the
-gaps as dismissed. Words that only say somebody will explain are refused as an answer
-(`teach/holding`): the agent says that already when it has nothing, and the question would
-close with nobody asked again. When the real answer comes, facts on the same topic that only
-said so are taken off the agents. A practice, likely or setup question has no gap to close, so
+gaps as dismissed, and can be taken back (`undo_dismissal`). Words that only say somebody
+will explain are refused as an answer (`teach/holding`): the agent says that already when it
+has nothing, and the question would close with nobody asked again. When the real answer comes,
+facts on the same topic that only said so are taken off the agents. A practice, likely or setup
+question has no gap to close, so
 its settlement is kept in `teach_questions`; a later gap on the same topic asks it again,
 because a caller did.
 
@@ -58,6 +59,7 @@ from apps.api.agents.test_conversations import PRICE_PATTERN, missing_facts
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
 from apps.api.insights.detection import topics_in, withheld_topics
 from apps.api.kb.figures import figures
 from apps.api.reliability.service import enqueue_outbox
@@ -637,6 +639,9 @@ class Settled:
     #: The fact the answer became; None when the agents already knew those exact words.
     fact_id: UUID | None
     gaps_closed: int
+    #: When a dismissal was made, which is also its name: `undo_dismissal` takes it back by
+    #: this. None for an answer.
+    dismissed_at: datetime | None = None
 
 
 async def _settle(
@@ -648,13 +653,17 @@ async def _settle(
     reason: str | None,
     by: UUID | None,
 ) -> None:
+    """Keep how the account settled the question. A dismissal never writes over an earlier
+    settlement: that one already keeps the question off the list and only the gaps are newly
+    closed, so taking the dismissal back leaves the earlier one as it was."""
     await session.execute(
         text(
             "INSERT INTO teach_questions (id, tenant_id, question_key, settled, settled_reason, "
             "settled_by, settled_at, created_at, updated_at) VALUES (:id, :tid, :key, :settled, "
             ":reason, :by, now(), now(), now()) ON CONFLICT (tenant_id, question_key) DO UPDATE "
             "SET settled = EXCLUDED.settled, settled_reason = EXCLUDED.settled_reason, "
-            "settled_by = EXCLUDED.settled_by, settled_at = now(), updated_at = now()"
+            "settled_by = EXCLUDED.settled_by, settled_at = now(), updated_at = now() "
+            "WHERE EXCLUDED.settled = 'answered' OR teach_questions.settled IS NULL"
         ),
         {
             "id": uuid7(),
@@ -791,7 +800,12 @@ async def dismiss_question(
     client_user_id: UUID | None,
 ) -> Settled:
     """ "Not something we answer": the question leaves the list; occurrences stay, so a gap
-    that keeps being asked still counts its calls."""
+    that keeps being asked still counts its calls. The facts lock is `answer_question`'s: of
+    two people settling one question at once, the second is told it was settled.
+
+    The gaps and the row are stamped with one `now()`, the transaction's, which no other
+    settlement shares: that instant is how `undo_dismissal` finds exactly what this closed."""
+    await fact_store.lock_facts(session, tenant_id)
     await find_question(session, tenant_id=tenant_id, key=key)
     note = " ".join((reason or "").split())[:MAX_DISMISS_REASON_CHARS] or None
     closed = await _close_gaps(
@@ -805,7 +819,100 @@ async def dismiss_question(
         reason=note,
         by=client_user_id,
     )
-    return Settled(key=key, fact_id=None, gaps_closed=closed)
+    return Settled(
+        key=key,
+        fact_id=None,
+        gaps_closed=closed,
+        dismissed_at=(await session.execute(text("SELECT now()"))).scalar_one(),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Reopened:
+    key: str
+    gaps_reopened: int
+    #: False when the question was already back on the list, so a second press changed nothing.
+    changed: bool
+
+
+async def undo_dismissal(
+    session: AsyncSession, *, tenant_id: UUID, key: str, dismissed_at: datetime
+) -> Reopened:
+    """Take back the one dismissal made at `dismissed_at`: the question returns to the list
+    with its calls and counts, which went on being counted meanwhile.
+
+    Only what that dismissal closed is reopened. A gap dismissed at another time, or taught
+    since, keeps its own resolution, and so does an earlier settlement of the question. An
+    answer given after the dismissal stands for every agent (D-689), so then nothing reopens.
+    Asking twice is one undo; when the question can no longer wait for an answer, nothing
+    changes and the refusal says so."""
+    if not key or len(key) > MAX_QUESTION_KEY_CHARS:
+        raise ProblemError.not_found("Question")
+    await fact_store.lock_facts(session, tenant_id)
+    which = {"key": key, "at": dismissed_at}
+    answered_since = (
+        await session.execute(
+            text(
+                "SELECT 1 FROM teach_questions WHERE question_key = :key "
+                "AND settled = 'answered' AND settled_at > :at"
+            ),
+            which,
+        )
+    ).first() is not None
+    reopened = 0
+    unsettled = 0
+    if not answered_since:
+        reopened = rowcount_of(
+            await session.execute(
+                text(
+                    "UPDATE knowledge_gaps SET status = 'open', resolution = NULL, "
+                    "resolved_by = NULL, resolved_at = NULL, updated_at = now() "
+                    "WHERE topic_key = :key AND status = 'dismissed' AND resolved_at = :at"
+                ),
+                which,
+            )
+        )
+        unsettled = rowcount_of(
+            await session.execute(
+                text(
+                    "UPDATE teach_questions SET settled = NULL, settled_reason = NULL, "
+                    "settled_by = NULL, settled_at = NULL, updated_at = now() "
+                    "WHERE question_key = :key AND settled = 'dismissed' AND settled_at = :at"
+                ),
+                which,
+            )
+        )
+    if not reopened:
+        # A question with no gap waits only while something still asks for it: a profile
+        # filled in or a campaign ended meanwhile leaves nothing to put back.
+        waiting = await list_questions(session, tenant_id=tenant_id)
+        if key not in {question.key for question in waiting.items}:
+            raise ProblemError(
+                kind="conflict",
+                code="question_not_waiting",
+                title="That could not be undone",
+                detail="This question was answered or removed again since, so it was not put back.",
+                remediation="If your agents still need an answer, add it to What your agents know.",
+            )
+    return Reopened(key=key, gaps_reopened=reopened, changed=bool(reopened or unsettled))
+
+
+async def latest_dismissal(session: AsyncSession, key: str) -> datetime | None:
+    """When the question was last dismissed and still is, which names that dismissal for
+    `undo_dismissal`."""
+    found: datetime | None = (
+        await session.execute(
+            text(
+                "SELECT max(at) FROM ("
+                "SELECT resolved_at AS at FROM knowledge_gaps "
+                "WHERE topic_key = :key AND status = 'dismissed' "
+                "UNION ALL SELECT settled_at FROM teach_questions "
+                "WHERE question_key = :key AND settled = 'dismissed') dismissed"
+            ),
+            {"key": key},
+        )
+    ).scalar()
+    return found
 
 
 # --- what a draft is written from (read by the worker) -----------------------------
@@ -925,6 +1032,7 @@ __all__ = [
     "Likely",
     "Question",
     "QuestionList",
+    "Reopened",
     "Settled",
     "Source",
     "answer_question",
@@ -934,6 +1042,7 @@ __all__ = [
     "find_question",
     "inputs_hash",
     "inputs_marker",
+    "latest_dismissal",
     "list_questions",
     "plain_question",
     "queue_likely",
@@ -942,4 +1051,5 @@ __all__ = [
     "settled_questions",
     "store_likely",
     "store_wording",
+    "undo_dismissal",
 ]

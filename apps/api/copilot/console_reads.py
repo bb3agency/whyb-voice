@@ -425,8 +425,9 @@ async def _callbacks_list(
     )
     lines = [
         _clean(
-            f"- {owner_labels.words_of(row['status'])} · due {ist_stamp(row['requested_at'])} · "
-            f"{row['attempts']} attempt(s)"
+            f"- {owner_labels.words_of(row['status'])}"
+            + (f" · {row['name']}" if row["name"] else "")
+            + f" · due {ist_stamp(row['requested_at'])} · {row['attempts']} attempt(s)"
             + (
                 # D-914: held while its campaign is paused, called off when it stopped.
                 f" · {callbacks_service.CAMPAIGN_PAUSED_REASON}"

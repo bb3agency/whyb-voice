@@ -78,7 +78,7 @@ const gsm = (stars: string, evidence: "carrier_own" | "web_secondary") => [
 
 export const CODES: ForwardingCodes = {
   carriers: [
-    { carrier: "airtel", method: "codes", codes: gsm("**", "web_secondary"), unconfirmed: [], app_path: null, note: "Airtel's own page lists the all-calls code." },
+    { carrier: "airtel", method: "codes", codes: gsm("**", "web_secondary"), unconfirmed: [], app_path: null, note: "If a code does not work, change call forwarding in the Airtel Thanks app or your phone's call settings." },
     { carrier: "vi", method: "codes", codes: gsm("*", "carrier_own"), unconfirmed: [], app_path: null, note: null },
     {
       carrier: "jio",

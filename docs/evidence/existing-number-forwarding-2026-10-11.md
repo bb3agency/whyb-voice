@@ -209,6 +209,18 @@ Classes: carrier-own, standards body, web-secondary. Read 11 Oct 2026.
   (https://www.jio.com/help/faq/mobile/services/hd-voice/how-can-i-activate-call-forwarding-service,
   carrier-own). `*401`/`*403`/`*405`/`*409`/`*413`: web-secondary, disputed.
 - **BSNL mobile** codes: web-secondary only. **BSNL and Airtel landline** divert: not found.
+- **Reported on 23 Dec 2026, not read.** airtel.in, bsnl.co.in and pib.gov.in cannot be opened
+  from the build machine; a web search summarised them. Airtel's blog
+  (https://www.airtel.in/blog/airtel-app/call-forwarding-in-airtel/) is said to give 21, 67, 61
+  and 62 with `##21#`, `##67#`, `##61#` and `##62#`, and its roaming terms
+  (https://www.airtel.in/ir-terms/) `##002#`; BSNL's page
+  (https://www.bsnl.co.in/opencms/bsnl/BSNL/services/mobile/mobile_cf.html) the same codes. The
+  codes' classes stay web-secondary until somebody opens those pages.
+- **USSD call forwarding (reported, not read).** Press reports say the Department of
+  Telecommunications told operators on 28 Mar 2024 to stop USSD call forwarding from 15 Apr 2024
+  until further notice, naming `*401#`
+  (https://www.communicationstoday.co.in/dot-directs-deactivation-of-ussd-based-call-forwarding-by-april-15/).
+  UNKNOWN whether it covers the standard codes or is still in force.
 - **TCCCPR:** "commercial communication" is one whose primary purpose is to inform about,
   advertise or solicit business (TCCCPR 2018, third-party copy at casemine.com, web-secondary);
   the 12 Feb 2025 amendment's reg. 4 autodialer notice is known from law-firm summaries only

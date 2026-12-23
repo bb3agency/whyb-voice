@@ -127,6 +127,7 @@ describe("D1-04 a call-back's due mark counts down on an open screen", () => {
       ...notShared, id: "0192f0aa-3333-7000-8000-000000000001",
       agent_id: "0192f0aa-2222-7000-8000-000000000002",
       lead_id: null,
+      name: null,
       phone_e164: "+91******3211",
       requested_at: "2026-11-10T10:01:30Z",
       status: "scheduled",

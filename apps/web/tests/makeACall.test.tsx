@@ -376,6 +376,21 @@ describe("the recent list and who may use the screen", () => {
     expect(link.getAttribute("href")).toBe("/c/acme/calls/call-9");
   });
 
+  it("names the person a booked call is for, and shows the number alone when nobody is known", async () => {
+    const booked = {
+      id: "cb-1", agent_id: "agent-out", lead_id: "lead-9", name: "Lakshmi", phone_e164: "+919000000001",
+      requested_at: "2099-11-06T05:30:00Z", status: "scheduled", attempts: 0, explanation: "",
+      last_call_id: null, settled_at: null, held: false, note: null, follow_up: null,
+    };
+    await renderClientPage(<MakeCallPage />, routes({
+      [BOOKED]: [booked, { ...booked, id: "cb-2", lead_id: null, name: null, phone_e164: "+919000000002" }],
+    }));
+    const panel = await screen.findByRole("region", { name: "Booked for later" });
+    const [first, second] = within(panel).getAllByRole("listitem");
+    expect(first!.textContent).toMatch(/^Lakshmi\+91 90000 00001/);
+    expect(second!.textContent).toMatch(/^\+91 90000 00002/);
+  });
+
   it("says none yet only from an answer", async () => {
     await renderClientPage(page, routes());
     expect(await screen.findByText(/No calls made from here yet/)).toBeTruthy();

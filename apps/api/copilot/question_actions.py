@@ -3,7 +3,8 @@
 Each calls the function the page's own button calls:
 
 * `knowledge_question_settle` — confirm, `kb:write` with the curation switch:
-  `teach/questions.answer_question`, or `dismiss_question` when `answer` is null.
+  `teach/questions.answer_question`, or `dismiss_question` when `answer` is null. A
+  dismissal has an Undo (`undo_dismissal`); an answer has none.
 * `knowledge_fact_change` — confirm, `kb:write`: `teach/facts.update_fact` / `remove_fact`
   and `teach/pinned.reorder`.
 * `agent_tests_run` — confirm, `org:manage`: `agents/test_conversations.request_run` after
@@ -19,6 +20,7 @@ test reaches no caller and spends nothing until it is run, and Undo deletes it e
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
@@ -123,7 +125,7 @@ async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[st
             current=None,
             proposed="Dismissed",
             cost=None,
-            reversal="If a caller asks it again, it comes back on the list.",
+            reversal="Undo puts it back on the list.",
             args={"question_key": question.key, "answer": None, "answers_question": None},
         )
     if parsed.answers_question is not True:
@@ -166,7 +168,7 @@ async def _execute_settle(
             reason=None,
             client_user_id=_client_user_id(actor),
         )
-        detail = "Dismissed. It comes back only if a caller asks it again."
+        detail = "Removed from the list. Undo puts it back."
     else:
         settled = await questions.answer_question(
             session,
@@ -190,10 +192,36 @@ async def _execute_settle(
     )
 
 
+async def _capture_settle(
+    session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    del actor
+    if args.get("answer") is not None:
+        # Agents may already have said the answer to a caller.
+        return None
+    at = await questions.latest_dismissal(session, str(args["question_key"]))
+    return {"dismissed_at": None if at is None else at.isoformat()}
+
+
+async def _invert_settle(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
+    try:
+        await questions.undo_dismissal(
+            session,
+            tenant_id=actor.tenant_id,
+            key=record.object_id,
+            dismissed_at=datetime.fromisoformat(str(record.result_state["dismissed_at"])),
+        )
+    except ProblemError as refused:
+        raise UndoRefusedError(
+            "that question was answered or removed again since, so it was not put back"
+        ) from refused
+    return "The question is back on the list."
+
+
 KNOWLEDGE_QUESTION_SETTLE: Final = ActionTool(
     name="knowledge_question_settle",
     tier="confirm",
-    undo=None,
+    undo=Undo(capture=_capture_settle, invert=_invert_settle),
     permission=CURATE_PERMISSION,
     object_type="teach_question",
     audit_action="teach_question.answer",

@@ -26,6 +26,7 @@ from apps.api.copilot.write_tools_test import _audit, _confirm, _principal, _use
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.teach import facts as fact_store
+from apps.api.teach import questions
 
 
 async def _member(tenant_id: UUID, role: str = "owner") -> UUID:
@@ -152,6 +153,81 @@ async def test_a_null_answer_dismisses_and_an_unknown_key_is_refused() -> None:
             tenant_id, user_id, "knowledge_question_settle", {"question_key": "nope", "answer": "x"}
         )
     assert "knowledge_questions" in refused.value.reason
+
+
+async def _last_action(tenant_id: UUID) -> Any:
+    async with tenant_session(tenant_id) as session:
+        return (
+            await session.execute(
+                text(
+                    "SELECT id, undoable_until FROM copilot_actions "
+                    "WHERE tool = 'knowledge_question_settle' ORDER BY created_at DESC LIMIT 1"
+                )
+            )
+        ).one()
+
+
+async def _undo_last(tenant_id: UUID, user_id: UUID) -> str:
+    action = await _last_action(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        out = await undo_client_action(
+            session, action.id, principal=_principal(tenant_id, user_id), ip=None
+        )
+    return out.detail
+
+
+async def test_pip_can_take_back_a_dismissal_and_says_so_truthfully() -> None:
+    tenant_id, agent_id, _ = await _tenant()
+    user_id = await _member(tenant_id)
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    dismiss = {"question_key": "delivery", "answer": None}
+    proposal = await _propose(tenant_id, user_id, "knowledge_question_settle", dismiss)
+    assert proposal.reversal == "Undo puts it back on the list."
+    await _confirm(tenant_id, user_id, proposal.token)
+    assert await _undo_last(tenant_id, user_id) == "The question is back on the list."
+
+    async def status() -> Any:
+        async with tenant_session(tenant_id) as session:
+            return (await session.execute(text("SELECT status FROM knowledge_gaps"))).scalar()
+
+    assert await status() == "open"
+
+    # Dismissed again and brought back on the page, then answered: the undo refuses, says why.
+    proposal = await _propose(tenant_id, user_id, "knowledge_question_settle", dismiss)
+    await _confirm(tenant_id, user_id, proposal.token)
+    async with tenant_session(tenant_id) as session:
+        at = await questions.latest_dismissal(session, "delivery")
+        assert at is not None
+        await questions.undo_dismissal(
+            session, tenant_id=tenant_id, key="delivery", dismissed_at=at
+        )
+        await questions.answer_question(
+            session,
+            tenant_id=tenant_id,
+            key="delivery",
+            answer="Yes, across Hyderabad.",
+            saved_by=None,
+            client_user_id=None,
+            auto_approve=True,
+        )
+    with pytest.raises(ProblemError) as refused:
+        await _undo_last(tenant_id, user_id)
+    assert "answered or removed again since" in refused.value.detail
+    assert await status() == "taught"
+
+
+async def test_an_answer_saved_through_pip_offers_no_undo() -> None:
+    tenant_id, agent_id, _ = await _tenant()
+    user_id = await _member(tenant_id)
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    proposal = await _propose(
+        tenant_id,
+        user_id,
+        "knowledge_question_settle",
+        {"question_key": "delivery", "answer": "Yes, everywhere.", "answers_question": True},
+    )
+    await _confirm(tenant_id, user_id, proposal.token)
+    assert (await _last_action(tenant_id)).undoable_until is None
 
 
 async def test_a_staff_member_without_curation_is_refused_inside_the_tool() -> None:

@@ -101,6 +101,9 @@ class ScheduledCallbackOut(BaseModel):
     id: UUID
     agent_id: UUID
     lead_id: UUID | None
+    #: Whose call it is: the lead's name as the call log shows it. Null when none is known,
+    #: and for someone whose details were deleted.
+    name: str | None
     #: The number we promised to ring. E.164, and it is the client's own contact — the
     #: same field their Leads screen already shows them.
     phone_e164: str
@@ -148,6 +151,7 @@ def _view(row: dict[str, object]) -> ScheduledCallbackOut:
         id=UUID(str(row["id"])),
         agent_id=UUID(str(row["agent_id"])),
         lead_id=UUID(str(row["lead_id"])) if row["lead_id"] else None,
+        name=str(row["name"]) if row["name"] else None,
         phone_e164=str(row["phone_e164"]),
         requested_at=row["requested_at"],  # type: ignore[arg-type]
         status=status,

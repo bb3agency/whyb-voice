@@ -47,6 +47,34 @@ function question(over: Partial<TeachQuestion> = {}): TeachQuestion {
   };
 }
 
+/** Six digits of a second: a `Date` would drop three, and the undo would find nothing. */
+const DISMISSED_AT = "2026-12-23T05:41:07.123456Z";
+
+/** A server that takes `delivery` off the list and puts it back, as `questions.py` does. */
+function dismissable(items: TeachQuestion[], undo?: ReturnType<typeof problem>): Routes {
+  let gone = false;
+  const listed = () => items.filter((q) => !gone || q.key !== "delivery");
+  return {
+    "/v1/teach/questions": () => ({ items: listed(), open_count: listed().length }),
+    "POST /v1/teach/questions/delivery/dismiss": () => {
+      gone = true;
+      return { key: "delivery", fact_id: null, gaps_closed: 1, dismissed_at: DISMISSED_AT };
+    },
+    "POST /v1/teach/questions/delivery/dismiss/undo": () => {
+      if (undo) return undo;
+      gone = false;
+      return { key: "delivery", gaps_reopened: 1 };
+    },
+  };
+}
+
+async function removeFirst() {
+  fireEvent.click((await screen.findAllByRole("button", { name: "Answer" }))[0]!);
+  fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
+  return await screen.findByRole("button", { name: "Undo" });
+}
+
 async function renderList(items: TeachQuestion[], over: Routes = {}, focus: string | null = null) {
   return await renderClientPage(<QuestionsToAnswer focus={focus} />, {
     "/v1/me": OWNER,
@@ -137,7 +165,7 @@ describe("the questions to answer", () => {
 
   it("dismisses a question as not something we answer, with an optional reason", async () => {
     const { calls } = await renderList([question()], {
-      "POST /v1/teach/questions/delivery/dismiss": { key: "delivery", fact_id: null, gaps_closed: 1 },
+      "POST /v1/teach/questions/delivery/dismiss": { key: "delivery", fact_id: null, gaps_closed: 1, dismissed_at: DISMISSED_AT },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
     fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
@@ -148,6 +176,56 @@ describe("the questions to answer", () => {
     );
     const sent = calls.find((c) => c.path === "/v1/teach/questions/delivery/dismiss");
     expect(JSON.parse(sent!.body!)).toEqual({ reason: "No delivery." });
+  });
+
+  const timings = question({ key: "timings", question: "When are you open?", why: "setup", callers: 0, latest_call_id: null });
+  const pricing = question({ key: "pricing", question: "What do your products or services cost?" });
+
+  it("leaves a line with an Undo where the removed question stood, focused and read out", async () => {
+    const { container } = await renderList([], dismissable([pricing, question(), timings]));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Answer" }))[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    const rows = within(screen.getByRole("list", { name: "Questions to answer" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]!.textContent).toContain("Removed from the list. Do you deliver, and where?");
+    expect(document.activeElement).toBe(undo);
+    const says = document.getElementById(undo.getAttribute("aria-describedby")!);
+    expect(says?.textContent).toBe("Removed from the list. Do you deliver, and where?");
+    // Still counted as the server counts it.
+    expect(screen.getByText("2 to answer")).toBeTruthy();
+    await expectNoA11yViolations(container, "A removed question");
+  });
+
+  it("puts the question back with its calls, sends the dismissal's own time, and gives the focus back", async () => {
+    const { calls } = await renderList([], dismissable([question(), timings]));
+    fireEvent.click(await removeFirst());
+    expect(await screen.findByText("3 callers asked")).toBeTruthy();
+    expect(screen.queryByText(/Removed from the list/)).toBeNull();
+    const sent = calls.find((c) => c.path.endsWith("/dismiss/undo"));
+    expect(JSON.parse(sent!.body!)).toEqual({ dismissed_at: DISMISSED_AT });
+    const row = within(screen.getByRole("list", { name: "Questions to answer" })).getAllByRole("listitem")[0]!;
+    await waitFor(() => expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Answer" })));
+  });
+
+  it("says why when the question can no longer be put back", async () => {
+    await renderList(
+      [],
+      dismissable(
+        [question()],
+        problem(409, {
+          code: "question_not_waiting",
+          title: "That could not be undone",
+          detail: "This question was answered or removed again since, so it was not put back.",
+        }),
+      ),
+    );
+    fireEvent.click(await removeFirst());
+    expect(await screen.findByText(/answered or removed again since/)).toBeTruthy();
+    expect(screen.getByText("Removed from the list.")).toBeTruthy();
+    // With the last one removed the list is done, and the way back still stands.
+    expect(screen.getByText("All answered.")).toBeTruthy();
   });
 
   it("opens on the question a link named, ready to answer", async () => {
@@ -281,6 +359,13 @@ describe("what callers will ask, before a script is live", () => {
     const rest = screen.getByRole("link", { name: "See all 6 questions" });
     expect(rest.getAttribute("href")).toContain("tab=questions");
     await expectNoA11yViolations(container, "What callers will ask");
+  });
+
+  it("keeps the card and its Undo when the only question is removed", async () => {
+    await renderBefore([], dismissable([question()]));
+    fireEvent.click(await removeFirst());
+    expect(await screen.findByText("3 callers asked")).toBeTruthy();
+    expect(screen.queryByText(/Removed from the list/)).toBeNull();
   });
 
   it("shows no card when only set-up is open", async () => {

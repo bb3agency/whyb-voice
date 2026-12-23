@@ -27,7 +27,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import Instant, Strict
 from apps.api.db.base import uuid7
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
 from apps.api.kb.routes import RemovedOut, still_in_scripts
@@ -677,6 +677,19 @@ class QuestionSettledOut(Strict):
     #: The fact the answer became; null for a dismissal or words the agents already knew.
     fact_id: UUID | None
     gaps_closed: int
+    #: When a dismissal was made; `…/dismiss/undo` takes this one back by it. Null for an answer.
+    dismissed_at: datetime | None
+
+
+class UndoDismissIn(Strict):
+    #: The `dismissed_at` the dismissal answered with, unchanged.
+    dismissed_at: Instant
+
+
+class QuestionReopenedOut(Strict):
+    key: str
+    #: Callers' gaps back on the list; 0 for a question no caller asked, or a second press.
+    gaps_reopened: int
 
 
 async def _audit_question(
@@ -723,7 +736,10 @@ async def answer_teach_question(
     )
     await _audit_question(session, request, principal, settled, "teach_question.answer")
     return QuestionSettledOut(
-        key=settled.key, fact_id=settled.fact_id, gaps_closed=settled.gaps_closed
+        key=settled.key,
+        fact_id=settled.fact_id,
+        gaps_closed=settled.gaps_closed,
+        dismissed_at=None,
     )
 
 
@@ -749,7 +765,47 @@ async def dismiss_teach_question(
         client_user_id=principal.client_user_id,
     )
     await _audit_question(session, request, principal, settled, "teach_question.dismiss")
-    return QuestionSettledOut(key=settled.key, fact_id=None, gaps_closed=settled.gaps_closed)
+    return QuestionSettledOut(
+        key=settled.key,
+        fact_id=None,
+        gaps_closed=settled.gaps_closed,
+        dismissed_at=settled.dismissed_at,
+    )
+
+
+@router.post(
+    "/v1/teach/questions/{key}/dismiss/undo",
+    response_model=QuestionReopenedOut,
+    openapi_extra=permission_meta("kb:write"),
+    summary="Undo a dismissal: the question returns to the list with its calls and count",
+    description=(
+        "Reopens only what the dismissal made at `dismissed_at` closed. Pressing it twice is "
+        "one undo. 409 when the question was answered or removed again since."
+    ),
+)
+async def undo_teach_question_dismissal(
+    key: str,
+    payload: UndoDismissIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires_kb_curation()),
+) -> QuestionReopenedOut:
+    assert principal.tenant_id is not None
+    reopened = await questions.undo_dismissal(
+        session, tenant_id=principal.tenant_id, key=key, dismissed_at=payload.dismissed_at
+    )
+    if reopened.changed:
+        await write_audit(
+            session,
+            action="teach_question.dismiss_undone",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="teach_question",
+            object_id=reopened.key,
+            ip=client_request_ip(request),
+            summary={"gaps_reopened": reopened.gaps_reopened},
+        )
+    return QuestionReopenedOut(key=reopened.key, gaps_reopened=reopened.gaps_reopened)
 
 
 # --- saved tests -------------------------------------------------------------------

@@ -20,9 +20,9 @@ import { lookup } from "@/lib/lookup";
 import { CARRIER_LABEL, CONDITION_LABEL } from "./copy";
 
 const EVIDENCE_LABEL: Record<ForwardingCode["evidence"], string> = {
-  carrier_own: "from the provider's own page",
-  standards_body: "from the phone-network standard",
-  web_secondary: "from forwarding guides, not the provider",
+  carrier_own: "your provider's own page",
+  standards_body: "the phone-network standard",
+  web_secondary: "call forwarding guides, not your provider",
 };
 
 /** Which codes switch the chosen mode on: the three conditional forwards, or all calls. */
@@ -124,6 +124,7 @@ export function SwitchOffForwarding({
       <div className="mt-2">
         <CodeList codes={switchingOff(guide.codes, mode)} numberE164="" seconds={0} deactivate />
       </div>
+      {guide.note && <p className="mt-2 text-meta text-ink-muted">{guide.note}</p>}
     </div>
   );
 }
@@ -188,6 +189,7 @@ export function ForwardingCodes({
           </p>
           <p className="text-meta text-ink-muted">Which calls: {when}.</p>
           {guide.app_path && <p className="text-meta text-ink-muted">{guide.app_path}</p>}
+          {guide.note && <p className="text-meta text-ink-muted">{guide.note}</p>}
         </div>
       ) : (
         <div>
@@ -196,14 +198,18 @@ export function ForwardingCodes({
               {mode === "all_calls" ? "Dial this once" : "Dial these once, one after the other"}
             </p>
             <InfoTip label="Where these codes come from">
-              {[...sources].map((source) => `Codes ${EVIDENCE_LABEL[source]}.`).join(" ")}
-              {guide.note ? ` ${guide.note}` : ""} The ring time
-              is the phone-network standard&apos;s. You set them once; they stay on until you switch them off.
+              They come from {[...sources].map((source) => EVIDENCE_LABEL[source]).join(", and from ")}.
+              They stay on until you switch them off.
             </InfoTip>
           </div>
+          <p className="text-meta text-ink-muted">
+            Type {mode === "all_calls" ? "the" : "each"} code like a phone number, then press call.
+          </p>
           <div className="mt-2">
             <CodeList codes={activating(guide.codes, mode)} numberE164={whybNumber} seconds={seconds} />
           </div>
+          {/* Beside the codes, not behind the ⓘ: it is read when one has just failed. */}
+          {guide.note && <p className="mt-2 text-meta text-ink-muted">{guide.note}</p>}
         </div>
       )}
 

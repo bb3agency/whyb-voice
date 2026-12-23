@@ -460,8 +460,11 @@ class UndoRecord:
 
 
 #: Reads the fields the action is about to change, BEFORE it changes them. Ids, statuses
-#: and names only — the row of a client's own business object, never a caller's data.
-StateCapture = Callable[[AsyncSession, "ToolActor", Mapping[str, Any]], Awaitable[dict[str, Any]]]
+#: and names only — the row of a client's own business object, never a caller's data. None
+#: from a `confirm` action whose inverse exists for some arguments only: this call has none.
+StateCapture = Callable[
+    [AsyncSession, "ToolActor", Mapping[str, Any]], Awaitable[dict[str, Any] | None]
+]
 #: Restores `prior_state` with compare-and-swap. Returns the sentence the person reads.
 Inverter = Callable[[AsyncSession, "ToolActor", UndoRecord], Awaitable[str]]
 
