@@ -83,6 +83,7 @@ export function DonutChart({
   // A 2px surface gap between parts, as an arc length.
   const gap = parts.length > 1 ? 2 : 0;
   let offset = 0;
+  const inHole = hover !== null ? text(parts[hover]) : (centerValue ?? formatCount(total));
 
   return (
     <ChartFrame
@@ -124,9 +125,8 @@ export function DonutChart({
             })}
           </svg>
           <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-            <span className="text-heading tabular-nums text-ink">
-              {hover !== null ? text(parts[hover]) : (centerValue ?? formatCount(total))}
-            </span>
+            {/* A figure in crores is a step smaller, or it runs over the ring. */}
+            <span className={`${inHole.length > 13 ? "text-meta font-semibold" : "text-heading"} tabular-nums text-ink`}>{inHole}</span>
             <span className="text-meta text-ink-muted">{hover !== null ? parts[hover].label : centerLabel}</span>
           </div>
         </div>

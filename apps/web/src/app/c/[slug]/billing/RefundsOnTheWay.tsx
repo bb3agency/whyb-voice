@@ -7,6 +7,7 @@ import { formatPayableINR } from "@/lib/numberDisplay";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, formatIST } from "@/components/ui";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Why } from "@/components/why";
 import { useRefundsInFlight } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
@@ -23,7 +24,7 @@ export function RefundsOnTheWay({ session, held = false }: { session: Session; h
   const [all, setAll] = useState(false);
 
   if (held || refunds.isLoading) return null;
-  if (refunds.error || !refunds.data) {
+  if (!refunds.data) {
     return (
       <Section panel title="Refunds on the way">
         <ProblemNotice
@@ -38,14 +39,16 @@ export function RefundsOnTheWay({ session, held = false }: { session: Session; h
 
   return (
     <Section panel title="Refunds on the way">
+      <ReadAgainFailed className="mb-4" what="Your refunds did not load again." read={refunds} />
       <ul className="divide-y divide-line">
-        {(all ? refunds.data : refunds.data.slice(0, 1)).map((refund) => (
+        {(all ? refunds.data : refunds.data.slice(0, 1)).map((refund, index) => (
           <li
-            key={`${refund.requested_at}-${refund.amount_inr}`}
+            // Two of one amount can be asked for in one moment.
+            key={`${refund.requested_at}-${refund.amount_inr}-${index}`}
             className="py-3.5 text-body first:pt-0 last:pb-0"
           >
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-              <p className="flex items-center gap-2.5 font-semibold tabular-nums text-ink">
+              <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold tabular-nums text-ink">
                 {formatPayableINR(refund.amount_inr)}
                 <StatusPill tone="info">On its way</StatusPill>
               </p>

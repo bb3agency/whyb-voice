@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 import { feeWaiverConfirmation, feePaymentConfirmation } from "./admin";
 import { apiRequest, type Session } from "./client";
@@ -59,7 +60,7 @@ export const FEE_STATUS_COPY: Record<FeeStatus, FeeStatusCopy> = {
 
 /** Fails to a neutral word rather than to "Paid": an unknown status must not read as settled. */
 export function feeStatusCopy(status: string): FeeStatusCopy {
-  return lookup(FEE_STATUS_COPY, status) ?? { label: status, tone: "neutral" };
+  return lookup(FEE_STATUS_COPY, status) ?? { label: plainWords(status), tone: "neutral" };
 }
 
 /** The fee a client still owes, oldest first — the one pausing their calls, if any. */

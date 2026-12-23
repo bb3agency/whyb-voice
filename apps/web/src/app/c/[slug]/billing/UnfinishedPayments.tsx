@@ -13,6 +13,7 @@ import {
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { lookup } from "@/lib/lookup";
 import { useTopUpAttempts, type TopUpAttempt } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
@@ -69,7 +70,9 @@ export function UnfinishedPayments({
   // `isLoading === false` AND `error === null` with `data === undefined` — so an `?? []`
   // here would quietly tell a client that no payment of theirs is outstanding, which on
   // this panel is the one claim it exists to avoid making (§52).
-  if (attempts.error || !attempts.data) {
+  // With an answer already here, a re-read that failed keeps it: "Don't pay again yet" must not
+  // go because one poll did.
+  if (!attempts.data) {
     return (
       <Section panel title="Unfinished payments">
         <ProblemNotice what="Your unfinished payments did not load." error={attempts.error ?? new Error("Your unfinished payments did not load.")} onRetry={() => void attempts.refetch()} />
@@ -87,6 +90,7 @@ export function UnfinishedPayments({
 
   return (
     <Section panel title="Unfinished payments">
+      <ReadAgainFailed className="mb-4" what="Your unfinished payments did not load again." read={attempts} />
       <ul className="divide-y divide-line">
         {/* The newest one, so the page's views stay in reach under it. */}
         {(all ? open : open.slice(0, 1)).map((attempt) => (
@@ -184,7 +188,7 @@ function AttemptRow({ attempt }: { attempt: TopUpAttempt }) {
   return (
     <>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-        <p className="flex items-center gap-2.5 font-semibold tabular-nums text-ink">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold tabular-nums text-ink">
           {formatPayableINR(attempt.amount_inr)}
           <StatusPill tone={copy?.tone ?? "neutral"}>{copy?.title ?? UNKNOWN_OUTCOME}</StatusPill>
         </p>

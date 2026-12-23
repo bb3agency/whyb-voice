@@ -169,7 +169,7 @@ export function WalletNotice({
   if (state === "low")
     return (
       <Notice role="status" tone="warn" word="Low" title={HERO_COPY.lowTitle}>
-        {formatINR(wallet.balance_inr)} left. All calls stop at ₹0.
+        {formatPayableINR(wallet.balance_inr)} left. All calls stop at ₹0.
       </Notice>
     );
   return null;
@@ -203,7 +203,7 @@ const BEYOND = "Lasts over a year at this pace";
 export function runwayLine(runway: Runway): string | null {
   if (runway.beyond_horizon) return BEYOND;
   if (runway.basis !== "projected" || runway.days === null) return null;
-  return `About ${formatCountOf(runway.days, "day")} left`;
+  return runway.days < 1 ? "Less than a day left" : `About ${formatCountOf(runway.days, "day")} left`;
 }
 
 /** The state of the credit: its word as a chip, a bold line, one short line, "Why?". */

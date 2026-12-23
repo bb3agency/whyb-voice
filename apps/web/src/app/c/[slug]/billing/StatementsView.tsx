@@ -125,10 +125,12 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
   return (
     <Section panel title="Your statements">
       <div className="space-y-3">
-      {statements.error ? (
-        <ProblemNotice what="Your statements did not load." error={statements.error} onRetry={() => void statements.refetch()} />
-      ) : !statements.data ? (
-        <Skeleton rows={4} label="Loading your statements" />
+      {!statements.data ? (
+        statements.error ? (
+          <ProblemNotice what="Your statements did not load." error={statements.error} onRetry={() => void statements.refetch()} />
+        ) : (
+          <Skeleton rows={4} label="Loading your statements" />
+        )
       ) : rows.length === 0 ? (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
@@ -153,6 +155,10 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
               Show earlier months
             </ActionButton>
           )}
+          {/* The months already here stay; only the page that was asked for is missing. */}
+          {statements.isFetchNextPageError ? (
+            <ProblemNotice what="The earlier months did not load." error={statements.error} />
+          ) : null}
         </>
       )}
       {open !== null && (

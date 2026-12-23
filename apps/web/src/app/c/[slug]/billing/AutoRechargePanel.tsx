@@ -331,7 +331,7 @@ export function AutoRechargePanel({
                 variant="secondary"
                 status={approveStatus}
                 successLabel="Sent"
-                disabled={fieldProblem !== null}
+                waitingFor={fieldProblem !== null ? "Check the amounts below first." : null}
                 onClick={() => void approve()}
               >
                 Approve a payment method
@@ -440,8 +440,8 @@ export function AutoRechargePanel({
           <div>
             <h3 className="text-body font-semibold text-ink">Recent automatic top-ups</h3>
             <ul className="mt-2 divide-y divide-line text-body">
-              {charges.data.map((charge) => (
-                <li key={charge.created_at} className="flex justify-between gap-x-4 py-2.5">
+              {charges.data.map((charge, index) => (
+                <li key={`${charge.created_at}-${index}`} className="flex justify-between gap-x-4 py-2.5">
                   <span className="shrink-0 text-ink-muted">{formatIST(charge.created_at)}</span>
                   <span className="text-right tabular-nums text-ink">
                     {formatPayableINR(charge.amount_inr)} ·{" "}

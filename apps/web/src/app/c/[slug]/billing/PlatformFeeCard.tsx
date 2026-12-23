@@ -11,6 +11,7 @@ import {
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
+  ScrollRegion,
   Skeleton,
   formatIST,
 } from "@/components/ui";
@@ -269,36 +270,38 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
         </div>
 
         {fee.charges.length > 0 && (
-          <table className="w-full text-left text-body">
-            <caption className="sr-only">Platform fees by month</caption>
-            <thead>
-              <tr className="text-meta text-ink-muted">
-                <th scope="col" className="py-1 font-semibold">Month</th>
-                <th scope="col" className="py-1 pr-3 text-right font-semibold">Amount</th>
-                <th scope="col" className="py-1 text-right font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fee.charges.map((charge) => (
-                <tr key={charge.id} className="border-t border-line">
-                  <td className="py-2">{feeMonth(charge.period)}</td>
-                  <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
-                    {formatPayableINR(charge.amount_inr)}
-                  </td>
-                  <td className="py-2 text-right">
-                    {checking === charge.id ? (
-                      <StatusPill tone="info">Checking</StatusPill>
-                    ) : (
-                      <StatusPill tone={feeStatusCopy(charge.status).tone}>
-                        {/* The notice above already says what an overdue fee stops. */}
-                        {charge.status === "overdue" ? "Overdue" : feeStatusCopy(charge.status).label}
-                      </StatusPill>
-                    )}
-                  </td>
+          <ScrollRegion label="Platform fees by month">
+            <table className="w-full text-left text-body">
+              <caption className="sr-only">Platform fees by month</caption>
+              <thead>
+                <tr className="text-meta text-ink-muted">
+                  <th scope="col" className="py-1 font-semibold">Month</th>
+                  <th scope="col" className="py-1 pr-3 text-right font-semibold">Amount</th>
+                  <th scope="col" className="py-1 text-right font-semibold">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {fee.charges.map((charge) => (
+                  <tr key={charge.id} className="border-t border-line">
+                    <td className="py-2">{feeMonth(charge.period)}</td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
+                      {formatPayableINR(charge.amount_inr)}
+                    </td>
+                    <td className="py-2 text-right">
+                      {checking === charge.id ? (
+                        <StatusPill tone="info">Checking</StatusPill>
+                      ) : (
+                        <StatusPill tone={feeStatusCopy(charge.status).tone}>
+                          {/* The notice above already says what an overdue fee stops. */}
+                          {charge.status === "overdue" ? "Overdue" : feeStatusCopy(charge.status).label}
+                        </StatusPill>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
         )}
 
         {amount ? (

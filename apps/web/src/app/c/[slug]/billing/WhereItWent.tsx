@@ -81,13 +81,13 @@ export function WhereItWent({ session }: { session: Session }) {
           {hasNonZeroDigit(figures.added_inr) ? (
             <p className="text-body text-ink-muted">
               Credit added {scope}:{" "}
-              <span className="font-semibold tabular-nums text-ink">{formatINR(figures.added_inr)}</span>
+              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.added_inr)}</span>
             </p>
           ) : null}
           {hasNonZeroDigit(figures.expired_inr) ? (
             <p className="text-body text-ink-muted">
               Credit expired {scope}:{" "}
-              <span className="font-semibold tabular-nums text-ink">{formatINR(figures.expired_inr)}</span>
+              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.expired_inr)}</span>
             </p>
           ) : null}
         </div>

@@ -14,6 +14,7 @@ import {
   Skeleton,
   formatINR,
 } from "@/components/ui";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { useCreditPacks, useTopUpCapability } from "@/lib/api/billing";
 import { formatINRExact } from "@/lib/numberDisplay";
 import type { Session } from "@/lib/api/client";
@@ -421,7 +422,7 @@ export function BillingScreen({ slug }: { slug: string }) {
    * the statements and the month's figures down with it.
    */
   const credit = () => {
-    if (wallet.isLoading || wallet.error || !wallet.data) {
+    if (!wallet.data) {
       return (
         <Panel>
           {wallet.isLoading ? (
@@ -436,7 +437,13 @@ export function BillingScreen({ slug }: { slug: string }) {
         </Panel>
       );
     }
-    return money ? <WalletHero wallet={money} lots={lots} /> : <InvoicedAccount />;
+    // A re-read that failed keeps the balance that was read, and says so.
+    return (
+      <>
+        <ReadAgainFailed className="mb-(--panel-gap)" what="Your calling credit did not load again." read={wallet} />
+        {money ? <WalletHero wallet={money} lots={lots} /> : <InvoicedAccount />}
+      </>
+    );
   };
 
   /* The credit lots are the detail behind the balance (which purchase is spent next, at what
