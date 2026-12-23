@@ -17,6 +17,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON,
 } from "@/components/ui";
+import { ApiProblem } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import type { useCreateLeadSource } from "@/lib/api/leadSources";
 
@@ -154,7 +155,8 @@ export function AddSourceDrawer({
               form={formId}
               status={createStatus}
               successLabel="Added"
-              disabled={!canWrite}
+              // A refusal for who they are is not cured by pressing again.
+              disabled={!canWrite || (create.error instanceof ApiProblem && create.error.status === 403)}
             >
               Add lead source
             </ActionButton>

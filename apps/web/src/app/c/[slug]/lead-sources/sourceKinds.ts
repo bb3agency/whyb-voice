@@ -1,6 +1,6 @@
 import { Globe, Inbox, Webhook, type LucideIcon } from "lucide-react";
 
-import { formatISTDay } from "@/components/ui";
+import { formatIST } from "@/components/ui";
 import type { LeadSource } from "@/lib/api/leadSources";
 import { wordsFor } from "@/lib/plainWords";
 
@@ -92,14 +92,13 @@ export function sourceIcon(source: string): LucideIcon {
 }
 
 /**
- * "added 12 Dec" for a source whose kind the business has twice, by its id: three rows that
+ * "added 12 Dec, 2:30 pm" for a source whose kind the business has twice, by its id: three rows that
  * all read "Website form" say nothing. Nothing for a kind there is one of.
  */
 export function addedWords(sources: readonly LeadSource[] | undefined): (id: string) => string | null {
   return (id) => {
     const source = sources?.find((item) => item.id === id);
     if (!source || !sources?.some((other) => other.id !== id && other.source === source.source)) return null;
-    const day = formatISTDay(source.created_at);
-    return day ? `added ${day}` : null;
+    return `added ${formatIST(source.created_at)}`;
   };
 }

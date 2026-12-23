@@ -450,7 +450,8 @@ export function CallingPlan({
           variant="row"
           headingLevel={3}
           title="Always applied"
-          status={<Lock aria-label="Can't be changed" className="h-3.5 w-3.5" />}
+          // Beside the title: the state goes under it on a phone, and a lock alone there says nothing.
+          subtitle={<Lock role="img" aria-label="Can't be changed" className="inline h-3.5 w-3.5 align-[-0.125em]" />}
         >
           <ul className="list-disc space-y-0.5 pl-5 text-meta text-ink-muted">
             {plan.data.always_applied.map((rule) => (

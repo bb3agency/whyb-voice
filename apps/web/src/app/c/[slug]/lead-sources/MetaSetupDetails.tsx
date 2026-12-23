@@ -42,7 +42,7 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
   const callbackUrl = `${API_BASE}${setup.callback_path}`;
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="space-y-4">
       {setup.lead_retrieval_available ? (
         <div className={`${NOTICE_BASE} ${NOTICE_BAR.ok}`}>
           <p className="font-semibold">Lead answers will be collected.</p>
