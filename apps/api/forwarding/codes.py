@@ -21,6 +21,19 @@ Not verified anywhere, and therefore left to the self-test rather than stated: t
 switched-off or flight-mode phone forwards at once on Indian networks, that Wi-Fi calling
 keeps a flight-mode phone reachable, and whether each carrier honours the ring time.
 
+REPORTED ONLY, so no code's evidence class rests on it. A web search on 23 Dec 2026 returned
+summaries of pages this machine's network refuses to open; whoever opens one updates its codes'
+class, source and `READ_ON`:
+
+* Airtel: airtel.in/blog/airtel-app/call-forwarding-in-airtel/ gives 21, 67, 61 and 62 with
+  `##21#`, `##67#`, `##61#` and `##62#` to stop each; airtel.in/ir-terms/ gives `##002#`.
+* BSNL: bsnl.co.in/opencms/bsnl/BSNL/services/mobile/mobile_cf.html gives the same codes, with
+  +91 before a mobile number.
+* The Department of Telecommunications told operators on 28 Mar 2024 to stop USSD call
+  forwarding from 15 Apr 2024, naming *401# (press reports; the order itself was not found).
+  Whether that reaches the standard codes here, or is still in force, no result says, so every
+  codes note names the phone's own settings as the way round a code that does not work.
+
 tel: links are not offered: iOS does not dial a link containing `*` or `#` ("the Phone app
 does not attempt to dial", developer.apple.com PhoneLinks reference, read 11 Oct 2026), so
 every code has a copy button instead.
@@ -67,6 +80,7 @@ class CarrierGuide:
     unconfirmed: tuple[tuple[str, tuple[Code, ...]], ...] = ()
     #: Where to set it when the carrier points to an app or settings screen.
     app_path: str | None = None
+    #: One sentence for the owner, shown beside the codes: what to do when one does not work.
     note: str | None = None
 
 
@@ -92,31 +106,40 @@ GUIDES: Final[dict[str, CarrierGuide]] = {
     "airtel": CarrierGuide(
         carrier="airtel",
         method="codes",
-        # Airtel's own page gives only the all-calls divert and the Thanks app; the
-        # conditional codes are from secondary guides.
+        # Airtel's own page (`AIRTEL_SOURCE`, read 11 Oct 2026) gave the all-calls divert and
+        # the Thanks app; the conditional codes are from secondary guides.
         codes=_gsm("**", "web_secondary", _TELECOMTALK),
         app_path="Airtel Thanks app, or your phone's Settings > Phone > Call forwarding",
-        note="Airtel's own page lists the all-calls code and the Airtel Thanks app.",
+        note=(
+            "If a code does not work, change call forwarding in the Airtel Thanks app or your "
+            "phone's call settings."
+        ),
     ),
     "vi": CarrierGuide(
         carrier="vi",
         method="codes",
         codes=_gsm("*", "carrier_own", _VI),
-        note="These are the codes Vi publishes. The ring time is the standard's addition.",
+        note=(
+            "If a code does not work, change call forwarding in your phone's call settings, or ask "
+            "Vi to do it."
+        ),
     ),
     "bsnl": CarrierGuide(
         carrier="bsnl",
         method="codes",
         codes=_gsm("**", "web_secondary", _TELECOMTALK),
-        note="BSNL's own site lists no codes; these come from forwarding guides.",
+        note=(
+            "If a code does not work, change call forwarding in your phone's call settings, or ask "
+            "BSNL to do it."
+        ),
     ),
     "jio": CarrierGuide(
         carrier="jio",
         method="app",
         codes=(),
         app_path=(
-            "MyJio app: Profile > Mobile Settings > Service Settings > Call Forwarding. Or your "
-            "phone: Settings > Call > Advanced settings > Call forwarding."
+            "In the MyJio app: Profile > Mobile Settings > Service Settings > Call Forwarding. "
+            "Or on your phone: Settings > Call > Advanced settings > Call forwarding."
         ),
         unconfirmed=(
             ("Standard codes", _gsm("**", "web_secondary", _TELECOMTALK)),
@@ -133,10 +156,7 @@ GUIDES: Final[dict[str, CarrierGuide]] = {
                 ),
             ),
         ),
-        note=(
-            "Jio publishes no codes and points to the MyJio app or your phone's settings. "
-            "Forwarding guides don't agree on these codes, so check in the MyJio app."
-        ),
+        note=("If you cannot find it in either place, ask Jio to set call forwarding for you."),
     ),
     "other": CarrierGuide(carrier="other", method="ask_provider", codes=()),
 }

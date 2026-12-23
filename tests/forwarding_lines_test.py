@@ -369,6 +369,17 @@ def test_every_code_carries_its_evidence_and_the_timer_is_the_standards() -> Non
     assert codes.dialled_form("+919812345678") == "09812345678"
 
 
+def test_every_note_tells_the_owner_what_to_do_when_a_code_does_not_work() -> None:
+    """It is read beside the codes by somebody about to dial: where to turn forwarding on
+    instead, never where we found the codes."""
+    for carrier, guide in codes.GUIDES.items():
+        if guide.method == "ask_provider":
+            continue
+        assert guide.note is not None and guide.note.startswith("If "), carrier
+        assert guide.note.count(".") == 1, carrier
+        assert not any(word in guide.note for word in ("page", "publish", "standard")), carrier
+
+
 async def test_two_saves_of_one_number_at_once_add_one_line_and_neither_is_a_500(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

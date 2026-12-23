@@ -164,6 +164,13 @@ describe("Phone numbers > Your existing number", () => {
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
   });
 
+  it("says beside the codes how to dial them and what to do when one does not work", async () => {
+    await renderClientPage(<PhoneNumbersSettingsPage />, settingsRoutes());
+    await screen.findByText("**61*08012345678**20#");
+    expect(screen.getByText("Type each code like a phone number, then press call.")).toBeTruthy();
+    expect(screen.getByText(/If a code does not work, change call forwarding in the Airtel Thanks app/)).toBeTruthy();
+  });
+
   it("switches to the all-calls code when 0 seconds is chosen", async () => {
     const all = { ...LINE, mode: "all_calls", ring_seconds: 0 } as const;
     await renderClientPage(
