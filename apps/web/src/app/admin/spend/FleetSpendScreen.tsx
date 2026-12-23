@@ -462,8 +462,8 @@ export function UnpricedNotice({ count }: { count: number }) {
       </p>
       <Why className="mt-1">
         <p>
-          A rate or fee was not recorded, so the costs above are floors and the margins are
-          ceilings. The rate goes under Per-minute rates in Platform configuration.
+          A rate or fee was not recorded, so the real costs are higher and the real margins
+          lower. The rate goes under Per-minute rates in Platform configuration.
         </p>
       </Why>
     </NoticeBox>

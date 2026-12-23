@@ -730,7 +730,7 @@ describe("the rate card an operator is about to date", () => {
       routes({ [OPS_RATE_CARD_PATH]: problem(404, {}) }),
     );
 
-    await screen.findByText("We could not read the rate card");
+    await screen.findByText("The rate card did not load.");
     // NOT a table of defaults: no rate, no floor, no margin and no verdict anywhere.
     expect(screen.queryByRole("table", { name: "The rate card, by voice" })).toBeNull();
     expect(container.textContent).not.toContain("₹4.1211");
@@ -748,13 +748,13 @@ describe("the rate card an operator is about to date", () => {
       }),
     );
 
-    await screen.findByText("We could not read the rate card");
+    await screen.findByText("The rate card did not load.");
     // The panel was a dead end: a warning with no reason and no way to read it again
     // short of reloading the whole configuration screen.
     failing = false;
     fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
     await screen.findByText("17.60%");
-    expect(screen.queryByText("We could not read the rate card")).toBeNull();
+    expect(screen.queryByText("The rate card did not load.")).toBeNull();
   });
 });
 
@@ -1251,7 +1251,7 @@ describe("the volume every Studio cost figure is struck at", () => {
         }),
       }),
     );
-    await screen.findByText(/did not send the Studio volume/);
+    await screen.findByText(/Studio volume did not arrive/);
     expect(container.textContent).not.toContain("₹4.9299");
   });
 });

@@ -1,10 +1,12 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { RUPEES_PER_MIN } from "@/app/admin/ops/EngineMinutePricePanel";
 import { FormFoot } from "@/app/admin/ops/FormFoot";
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { LockedReason, fxSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { useInlineForm } from "@/app/admin/ops/useInlineForm";
 import { useLanded } from "@/app/admin/useLanded";
@@ -59,6 +61,9 @@ import {
   withoutPadding,
 } from "@/lib/numberDisplay";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+/** A link to where something is recorded, inside a sentence. */
+const PLACE = "font-semibold text-ink underline underline-offset-2";
 
 type Access = { allowed: boolean; reason: string | null };
 
@@ -125,7 +130,7 @@ export function RateCardPanel({ access }: { access: Access }) {
           // No price is shown in place of one that was not read.
           <ProblemNotice
             error={query.error ?? new Error("The rate card did not arrive.")}
-            what="We could not read the rate card"
+            what="The rate card did not load."
             note={
               card === null
                 ? "The card in force is unaffected. No card can be recorded until this reads."
@@ -206,9 +211,9 @@ function RateCardTable({ card }: { card: RateCard }) {
   const speakingRate: SpeakingRate | null = card.speaking_rate ?? null;
   if (volume === null) {
     return (
-      <NoticeBox tone="warn" title="This deployment did not send the Studio volume, so no cost is shown">
+      <NoticeBox tone="warn" title="The Studio volume did not arrive, so no cost is shown">
         <p>
-          The rates are unaffected; the API needs deploying. A Studio minute is billed as a monthly
+          The rates are unaffected; the server needs its latest release. A Studio minute is billed as a monthly
           plan, so its cost depends on how many minutes were spoken: without that it would be a guess.
         </p>
       </NoticeBox>
@@ -266,12 +271,20 @@ function RateCardTable({ card }: { card: RateCard }) {
           tone="warn"
           title={`Not recorded, so left out of every floor: ${unrecorded.map((subject) => lookup(UNATTESTED_LABELS, subject) ?? subject).join(", ")}`}
         >
-          The margins read better than they are by that much. Record it under Per-minute rates.
+          The margins read better than they are by that much. Record it under{" "}
+          <Link href={configHref("voice-engine", { panel: "engine_minute_price" })} className={PLACE}>
+            Per-minute rates
+          </Link>
+          .
         </Finding>
       )}
       {!volume.plan_bill_attested && (
         <Finding tone="warn" title="The Studio plan fee is the list price, not this month's invoice">
-          Record the invoice under Voice plan fee.
+          Record the invoice under{" "}
+          <Link href={configHref("billing", { panel: "tts_plan_fee" })} className={PLACE}>
+            Voice plan fee
+          </Link>
+          .
         </Finding>
       )}
       {volume.fx_as_of === null && (
@@ -288,7 +301,7 @@ function RateCardTable({ card }: { card: RateCard }) {
           <p>
             {card.effective_from
               ? `The card in force was dated ${formatIST(card.effective_from, { year: true })}.`
-              : "No card has been dated on this deployment yet."}{" "}
+              : "No card has been dated yet."}{" "}
             Margins are the server&apos;s own, struck against the cost each minute carries.
           </p>
           {packs !== null && (
@@ -455,7 +468,7 @@ function StudioVolume({ volume }: { volume: CartesiaVolume }) {
   return (
     <>
       <p>
-        Studio&apos;s voice (Cartesia) is a monthly plan, so its cost per minute depends on how
+        Studio&apos;s voice (Cartesia) is a monthly plan, so what a minute costs depends on how
         many Studio minutes all clients use. So far this month:{" "}
         {formatWholeCount(volume.measured_call_minutes)} Studio minutes (
         {formatWholeCount(volume.measured_characters)} characters) in{" "}
@@ -532,7 +545,7 @@ function SpeakingRateNote({ rate: speaking, engine }: { rate: SpeakingRate; engi
     <p>
       {own
         ? "How much an agent talks sets what both voices cost a minute."
-        : "Clear is priced per character, so its cost per minute depends on how much the agent talks."}{" "}
+        : "Clear is priced per character, so what a minute costs depends on how much the agent talks."}{" "}
       {speaking.measured
         ? `Measured across ${speaking.calls} calls (${speaking.window}): ${speaking.chars_per_call_minute} characters a call minute.`
         : `Nobody has measured it yet (${speaking.calls} of ${speaking.minimum_calls} calls with a transcript), so the costs assume ${speaking.chars_per_call_minute} characters a call minute.`}
@@ -1000,7 +1013,7 @@ function RecordCardForm({
         phrase="RECORD"
         value={confirm}
         onChange={setConfirm}
-        hint="A recorded card can't be edited, only withdrawn before its date. The email goes out at once."
+        hint="A recorded card cannot be edited, only withdrawn before its date. The email goes out at once."
       />
 
       <FormFoot
