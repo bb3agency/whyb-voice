@@ -157,15 +157,19 @@ function RegistrationForm({
   const [registeredAt, setRegisteredAt] = useState(formatISTInput(registration.registered_at));
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
-  // Which write this is, in the operator's words and in the API's. Both derive from the
-  // status being ACTIVE, the direction of this request, and neither is a claim about
-  // what counts as live; `ops/routes.py` computes the same thing from the same field and
-  // refuses a header that does not match.
   const makingLive = status === "active";
-  const confirmWord = makingLive ? "RECORD" : "WITHDRAW";
+  // The word a person types says what they are doing: only leaving a live registration withdraws one.
+  const confirmWord = registration.is_live && !makingLive ? "WITHDRAW" : "RECORD";
   const action = `Record as ${tmStatusCopy(status).label}`;
   const valid = useFormValidation();
-  useUnsavedGuard(reason.trim() !== "" || confirm !== "" || tmId !== (registration.tm_id ?? ""));
+  const [opened] = useState({ status, registeredAt });
+  useUnsavedGuard(
+    reason.trim() !== "" ||
+      confirm !== "" ||
+      tmId !== (registration.tm_id ?? "") ||
+      status !== opened.status ||
+      registeredAt !== opened.registeredAt,
+  );
 
   return (
     <form

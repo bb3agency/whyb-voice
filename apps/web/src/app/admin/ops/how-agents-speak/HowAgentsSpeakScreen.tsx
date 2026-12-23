@@ -134,7 +134,8 @@ export function HowAgentsSpeakScreen() {
   useLandOnFold([view.data, lines.data, listening && !readingWords].filter(Boolean).length);
   const inUse = list.data?.languages.filter((row) => row.in_use) ?? [];
   const later = list.data?.languages.filter((row) => !row.in_use) ?? [];
-  const waits = later.some((row) => row.language === language);
+  // With no language on offer at all the card above says it once for every one.
+  const waits = inUse.length > 0 && later.some((row) => row.language === language);
   const next = inUse.find((row) => row.review_left > 0 || row.unpublished_changes > 0);
 
   const entries = (kinds: readonly EntryKind[]) =>

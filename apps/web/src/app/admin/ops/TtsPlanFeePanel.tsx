@@ -23,6 +23,7 @@ import {
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { providerLabel } from "@/lib/api/llmModels";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FormFoot } from "./FormFoot";
@@ -106,7 +107,7 @@ function PlanFeeSlot({
   access: Access;
 }) {
   const current = slot.attested;
-  const vendor = `${slot.tier_label} voice (${slot.provider})`;
+  const vendor = `${slot.tier_label} voice (${providerLabel(slot.provider)})`;
   return (
     <section className="border-t border-line pt-4" aria-label={vendor}>
       <RecordRow

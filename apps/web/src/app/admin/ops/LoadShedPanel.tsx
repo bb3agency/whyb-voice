@@ -228,7 +228,7 @@ function SlowdownForm({
           maxLength={500}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Database under heavy load"
+          placeholder={target === "normal" ? "The load has passed" : "Database under heavy load"}
           className={FIELD}
         />
         {valid.error("reason")}

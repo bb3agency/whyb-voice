@@ -73,7 +73,7 @@ describe("the voice plan-fee panel", () => {
   it("says plainly when a month has no fee recorded", async () => {
     renderPanel({ [TTS_PLAN_FEES_PATH]: fees("2026-10", null) });
     expect(await screen.findByText(/^No fee recorded for October 2026/)).toBeTruthy();
-    expect(screen.getByText("Studio voice (cartesia)")).toBeTruthy();
+    expect(screen.getByText("Studio voice (Cartesia)")).toBeTruthy();
   });
 
   it("prints the attested fee from the server's string, with its invoice", async () => {
@@ -87,7 +87,7 @@ describe("the voice plan-fee panel", () => {
       [`GET ${TTS_PLAN_FEES_PATH}`]: fees("2026-09", null),
       "POST /v1/ops/tts-prices/cartesia/plan-fee": WRITTEN,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Record: Studio voice (cartesia), September 2026" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record: Studio voice (Cartesia), September 2026" }));
     fireEvent.change(screen.getByLabelText(/Rupees for the whole month/), {
       target: { value: "440.00" },
     });
@@ -112,7 +112,7 @@ describe("the voice plan-fee panel", () => {
     expect(await screen.findByText("Saved")).toBeTruthy();
     expect(screen.queryByLabelText(/Rupees for the whole month/)).toBeNull();
     // Focus goes back to the row that was changed, not to the top of the page.
-    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/Studio voice \(cartesia\), September 2026$/);
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/Studio voice \(Cartesia\), September 2026$/);
   });
 
   it("says a refusal between the boxes and the button that was pressed", async () => {
@@ -120,7 +120,7 @@ describe("the voice plan-fee panel", () => {
       [`GET ${TTS_PLAN_FEES_PATH}`]: fees("2026-09", null),
       "POST /v1/ops/tts-prices/cartesia/plan-fee": problem(409, { title: "Already changed" }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Record: Studio voice (cartesia), September 2026" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record: Studio voice (Cartesia), September 2026" }));
     fireEvent.change(screen.getByLabelText(/Rupees for the whole month/), { target: { value: "440.00" } });
     fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Invoice INV-2026-09-014" } });
     const word = screen.getByLabelText(/to confirm/);
@@ -146,7 +146,7 @@ describe("the voice plan-fee panel", () => {
 
   it("keeps the control closed, with the reason, for an operator without the permission", async () => {
     renderPanel({ [TTS_PLAN_FEES_PATH]: fees("2026-09", ATTESTED) }, DENIED);
-    const open = await screen.findByRole("button", { name: "Change: Studio voice (cartesia), September 2026" });
+    const open = await screen.findByRole("button", { name: "Change: Studio voice (Cartesia), September 2026" });
     expect((open as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(DENIED.reason)).toBeTruthy();
   });

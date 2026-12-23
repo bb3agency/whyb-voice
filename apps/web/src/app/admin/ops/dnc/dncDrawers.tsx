@@ -20,6 +20,7 @@ import {
   formatPhone,
 } from "@/components/ui";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
+import { Why } from "@/components/why";
 import { MAX_NUMBERS_PER_ADD, parsePastedNumbers } from "@/lib/api/dnc";
 import type {
   GlobalDncEntry,
@@ -141,16 +142,19 @@ export function SuppressForm({
               Every client stops dialling these numbers, from the next dispatch decision
             </p>
             <p className="mt-1 text-ink-muted">
-              This is not one client&apos;s list. A number here overrides every client&apos;s
-              own do-not-call list, shows on each of their lists as one they cannot lift, and
-              no client can remove it. Inbound calls are unaffected — the do-not-call list
-              only governs outbound dialling. It is{" "}
-              <span className="font-semibold">not</span> the national customer preference
-              register (
-              <Term id="dnd" />)
-              — that is a separate per-campaign scrub, recorded against the campaign it
-              covers.
+              No client can take one off. Inbound calls are unaffected.
             </p>
+            <Why label="What this list is" className="mt-1">
+              <p>
+                It stands above every client&apos;s own do-not-call list, and its numbers show there as
+                ones they cannot lift.
+              </p>
+              <p>
+                It is <span className="font-semibold">not</span> the national customer preference register (
+                <Term id="dnd" />
+                ): that is scrubbed for each campaign on its own.
+              </p>
+            </Why>
           </div>
         </div>
 
@@ -220,10 +224,10 @@ export function SuppressForm({
           </label>
           {valid.error("reason")}
           <p className={`${FIELD_HINT} flex items-center gap-1`}>
-            Required.
+            Kept with the numbers.
             <InfoTip label="The reason">
               It is the record of who refused these numbers for the whole platform, and on
-              whose instruction — the answer someone will need a year from now.
+              whose instruction: the answer someone will need a year from now.
             </InfoTip>
           </p>
         </div>
@@ -248,6 +252,15 @@ export function SuppressForm({
         </div>
         <FormFoot
           problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Suppress" />}
+          note={
+            !access.allowed || tooMany
+              ? null
+              : parsed.length === 0
+                ? "Add at least one number."
+                : ready
+                  ? null
+                  : "Type SUPPRESS to go on."
+          }
           onCancel={onClose}
         >
           <ActionButton
@@ -314,9 +327,8 @@ export function ReleaseConfirm({
           </p>
           <p className="mt-1 text-ink-muted">
             From the next dispatch decision, any campaign holding this number may call it
-            again. Lift it only if the instruction to refuse it has been withdrawn — a
-            client&apos;s own do-not-call entry for the same number, if they have one, still
-            applies.
+            again. Lift it only if the instruction to refuse it has been withdrawn. A client&apos;s
+            own do-not-call entry for the same number still applies.
           </p>
           <p className="mt-1 text-ink-muted">
             Reason on file:{" "}
@@ -344,6 +356,7 @@ export function ReleaseConfirm({
       </div>
       <FormFoot
         problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Release" />}
+        note={confirmationMatches(confirm, "RELEASE", "exact") ? null : "Type RELEASE to go on."}
         onCancel={onCancel}
       >
         <ActionButton

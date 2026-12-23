@@ -6,6 +6,7 @@ import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { reviewStamp, usePublishSpokenStyle, type LanguageStyle } from "@/lib/api/spokenStyle";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { Why } from "@/components/why";
 
 import { FormFoot } from "../FormFoot";
@@ -32,6 +33,7 @@ export function PublishForm({
   const [reviewer, setReviewer] = useState(view.reviewed_by ?? "");
   const [note, setNote] = useState("");
   const named = reviewer.trim().length >= 2;
+  useUnsavedGuard(!publish.isSuccess && (reviewer !== (view.reviewed_by ?? "") || note !== ""));
   return (
     <form
       className="max-w-md space-y-4"
@@ -70,6 +72,7 @@ export function PublishForm({
       </label>
       <FormFoot
         problem={publish.error != null && <WriteFailure error={publish.error} actionLabel="Publish" />}
+        note={named ? null : "Write who checked the words."}
         onCancel={goOn === null ? undefined : onBack}
         cancelLabel={goOn ?? undefined}
       >

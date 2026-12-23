@@ -141,7 +141,7 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
                     {verify.data.breaks.map((entry) => (
                       <li key={entry.entry_id} className="text-body">
                         <span className="font-mono font-semibold">{entry.entry_id}</span>
-                        {". "}
+                        {": "}
                         {entry.kind === "content"
                           ? "its own fields no longer hash to its recorded hash (edited)"
                           : "it names the wrong predecessor (deleted or reordered)"}
