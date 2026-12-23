@@ -125,14 +125,15 @@ export default function VerifyBusinessPage() {
     <PageStack>
       <PageTop
         back={backToGoLive}
+        // Nothing is said of the steps while a record they rest on did not load.
         summary={
-          <>
-            {statuses.length > 0 && statuses.every((step) => step.state === "done")
-              ? "Your business is verified."
-              : checking
-                ? "We are checking your details."
-                : "Finish these steps to make outgoing calls."}
-          </>
+          next
+            ? "Finish these steps to make outgoing calls."
+            : checking
+              ? "We are checking your details."
+              : statuses.length > 0 && statuses.every((step) => step.state === "done")
+                ? "Your business is verified."
+                : undefined
         }
         // A jump on this page stays quiet: the filled button is the step's own.
         actions={

@@ -121,6 +121,7 @@ describe("Verify your business under a failed read", () => {
     expect(text).not.toContain("We have not verified your business yet.");
     expect(text).not.toContain("Outgoing calls are open");
     expect(text).not.toContain("Outgoing calls are paused");
+    expect(text).not.toContain("Finish these steps");
     expect(screen.queryByText("Steps to open outgoing calls")).toBeNull();
     expect(screen.queryByText("What we hold about your business")).toBeNull();
   });
