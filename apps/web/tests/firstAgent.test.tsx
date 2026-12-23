@@ -1018,6 +1018,21 @@ describe("meet your agent", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
+  it("says the agent is live once it takes calls, not that it is ready for tests", async () => {
+    const { container } = await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built({ finished_at: "2026-10-23T05:00:00Z" }),
+        "/v1/agents": [agent()],
+        "/v1/trial": TRIAL,
+        "/v1/go-live": { ...GO_LIVE_TODO, current: "done", verify: "done", agreements: "done", pledge: "done", number: "done", switch_on: "done" },
+      }),
+    );
+    expect(await screen.findByRole("region", { name: "You're live" })).toBeTruthy();
+    expect(container.textContent).toContain("Your agent is taking calls.");
+    expect(container.textContent).not.toContain("Ready for test calls");
+  });
+
   it("leaves a guide finished before without asking the server to finish it again", async () => {
     const { calls } = await renderClientPage(
       page,

@@ -38,7 +38,7 @@ import { Monogram, VoiceLine } from "./AgentTakingShape";
 import { CallStage } from "./LiveStage";
 import { WorkOpening } from "./OpeningLine";
 import { StepScreen } from "./shell";
-import { FIRST } from "../../_ui/copy";
+import { FIRST, GO_LIVE } from "../../_ui/copy";
 import { Why } from "@/components/why";
 
 /** A call that did not connect has nothing to show; it is called again instead. */
@@ -256,6 +256,7 @@ export function TeamStep({
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
   const [pressed, setPressed] = useState<string | null>(null);
   const router = useRouter();
+  const live = useGoLive(session).data?.switch_on === "done";
   const trial = panel.data;
   const left = trial?.on_trial ? callsLeft(trial.minutes_left, trial.max_call_seconds) : null;
   const agentHref = href(`/c/${session.orgSlug}/agents/${agent.id}`);
@@ -280,7 +281,7 @@ export function TeamStep({
     : [];
 
   return (
-    <StepScreen onCanvas title={`${agent.name} is on your team`} hint="Ready for test calls." onBack={onBack}>
+    <StepScreen onCanvas title={`${agent.name} is on your team`} hint={live ? GO_LIVE.liveHint : "Ready for test calls."} onBack={onBack}>
       <div className="grid grid-cols-1 gap-(--panel-gap) lg:grid-cols-2 lg:items-start">
         <section aria-label={`${agent.name}, ready`}>
           <Panel>
@@ -402,7 +403,7 @@ function GoLiveCard({
     <section aria-labelledby="go-live-title">
       <Panel>
         <h3 id="go-live-title" className="mb-3 text-heading text-ink">
-          Go live
+          {guide.data?.switch_on === "done" ? GO_LIVE.liveTitle : "Go live"}
         </h3>
         {guide.isPending ? (
           <Skeleton rows={3} label="Checking where you are" />
