@@ -72,8 +72,8 @@ export interface ConsentForm {
   chooseAnswer: (next: "yes" | "no") => void;
   chooseSource: (next: ConsentSource) => void;
   submit: () => void;
-  /** An empty form again, after an answer was recorded. */
-  startAgain: () => void;
+  /** An empty form again, or one for the number given. */
+  startAgain: (phone?: string) => void;
 }
 
 export function useConsentForm(session: Session): ConsentForm {
@@ -143,9 +143,12 @@ export function useConsentForm(session: Session): ConsentForm {
     );
   };
 
-  const startAgain = () => {
+  const startAgain = (next = "") => {
     record.reset();
-    setPhone("");
+    setPhone(next);
+    // A call and its proof belong to the number they were given with.
+    setCallId("");
+    setEvidence({});
   };
 
   return {

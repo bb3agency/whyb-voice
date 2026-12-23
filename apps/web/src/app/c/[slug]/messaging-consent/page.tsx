@@ -45,8 +45,8 @@ export default function MessagingConsentPage() {
   useConsentCopilot(form, write);
 
   const openRecord = () => {
-    // Opened from a verdict, the number just checked is the one being recorded against.
-    if (form.lookupPhone.trim() && !form.phone.trim()) form.setPhone(form.lookupPhone.trim());
+    // The number just checked is the one being recorded against, never one from an earlier look.
+    form.startAgain(form.lookupPhone.trim());
     setRecording(true);
   };
 
@@ -93,7 +93,8 @@ export default function MessagingConsentPage() {
         open={recording && write.allowed}
         onClose={() => {
           setRecording(false);
-          if (form.record.data) form.startAgain();
+          // The drawer has asked about anything typed, so nothing of it waits for the next person.
+          form.startAgain();
         }}
         title={COPY.drawerTitle}
         width="md"
