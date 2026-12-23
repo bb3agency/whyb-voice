@@ -1,3 +1,5 @@
+import { formatCount } from "@/components/ui";
+
 /** The rights desk's own words (D-943), one short line each. */
 export const DESK_COPY = {
   heading: "Requests from your customers",
@@ -8,7 +10,7 @@ export const DESK_COPY = {
   loading: "Loading requests",
   empty: "No customer has asked about their data yet.",
   counts: (open: number, soon: number, overdue: number) =>
-    `${open} open · ${soon} due soon · ${overdue} overdue`,
+    `${formatCount(open)} open · ${formatCount(soon)} due soon · ${formatCount(overdue)} overdue`,
   asked: (channel: string, day: string) => `${channel}, ${day}`,
   closed: (status: string) => (status === "refused" ? "Refused" : "Answered"),
   due: (day: string) => `Due ${day}`,
