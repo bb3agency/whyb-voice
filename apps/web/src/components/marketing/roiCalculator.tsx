@@ -79,6 +79,7 @@ import { Bot, ChevronDown, Filter, Handshake, TrendingDown, UserRound } from "lu
 import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { SliderTrack } from "@/components/arc/slider";
 import { formatINRExact } from "@/lib/numberDisplay";
+import { asciiDigits } from "@/lib/phoneNumber";
 import { wholeRupees } from "@/lib/workedMonth";
 import {
   headlineVoice,
@@ -138,10 +139,11 @@ function Control({
   const [note, setNote] = useState<string | null>(null);
   const { min, max, step } = bounds;
 
+  /** The number as this box will show it, so the sums are never of a figure nobody can see. */
   const parse = (raw: string): number | null => {
-    const digits = raw.replace(/[,\s]/g, "");
-    const number = Number(digits);
-    return digits === "" || !Number.isFinite(number) ? null : number;
+    const digits = raw.replace(/\p{Nd}/gu, asciiDigits).replace(/[,\s₹]/g, "");
+    if (!/^-?(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
+    return Number(Number(digits).toFixed(Number.isInteger(step) ? 0 : 1));
   };
   const most = `The most this box takes is ${shownNumber(max, step)}.`;
   const type = (raw: string) => {
@@ -155,6 +157,7 @@ function Control({
   };
   const leave = () => {
     const typed = draft === null ? null : parse(draft);
+    if (typed === null && draft?.trim()) setNote("Use numbers only.");
     if (typed !== null && typed < min) {
       setNote(`The least this box takes is ${shownNumber(min, step)}.`);
       onChange(min);
