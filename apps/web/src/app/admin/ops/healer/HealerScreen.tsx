@@ -16,7 +16,6 @@ import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import {
   MonoValue,
   NoticeBox,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
   formatCount,
   Skeleton,
@@ -29,7 +28,7 @@ import {
 } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure, Refused } from "../ReadFailure";
 import { Checks, Results } from "./Results";
 import { Problems } from "./Problems";
 import { StatusDialog } from "./StatusNotice";
@@ -72,7 +71,7 @@ export function HealerScreen() {
       />
       {access.refused ? (
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       ) : !ready ? (
         <Panel>
