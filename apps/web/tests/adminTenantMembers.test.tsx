@@ -285,6 +285,6 @@ describe("who holds a client account", () => {
     // operator needs is which authority they are missing and who has it, not the RBAC
     // token — and it is said on the screen rather than discovered as a 403 after a click.
     expect(container.textContent).toContain("change or remove somebody's access");
-    expect(container.textContent).toContain("Ask a superadmin");
+    expect(container.textContent).toContain("Ask a super admin");
   });
 });

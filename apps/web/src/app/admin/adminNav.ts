@@ -279,7 +279,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // D-944: the fleet's weekly reply speed by language, the data a public page would
         // use. Nothing public shows it while `public_quality_page_enabled` is off.
         href: "/admin/ops/reply-speed",
-        label: "Reply speed by language",
+        label: "Reply speed",
         icon: Timer,
         permission: "ops:manage",
         action: "read the reply speed by language",

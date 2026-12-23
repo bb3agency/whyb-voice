@@ -374,8 +374,11 @@ function PlannedElsewhere({
 }
 
 function Numbers({ client }: { client: ClientJourney }) {
-  const old = client.old_numbers.map((n) => formatPhone(n.e164)).join(", ");
-  const fresh = client.new_numbers.map((n) => formatPhone(n.e164)).join(", ");
+  // A number never breaks over two lines, so its spaces hold.
+  const listed = (numbers: { e164: string }[]) =>
+    numbers.map((n) => formatPhone(n.e164).replaceAll(" ", "\u00a0")).join(", ");
+  const old = listed(client.old_numbers);
+  const fresh = listed(client.new_numbers);
   if (!old && !fresh) return null;
   return (
     <p className="text-meta tabular-nums text-ink-muted">

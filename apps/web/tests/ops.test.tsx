@@ -691,7 +691,7 @@ describe("the ops screen when the platform state cannot be read", () => {
     // vocabulary a non-technical operator cannot use, and a superadmin granting access maps
     // the named action to the scope themselves; neither leg needs it in the copy now.
     expect(container.textContent).toContain("does not have permission to");
-    expect(container.textContent).toContain("Ask a superadmin");
+    expect(container.textContent).toContain("Ask a super admin");
     // Still no state claim, and still no control.
     expect(screen.queryByText("Outbound calling is running")).toBeNull();
     expect(
@@ -1186,7 +1186,7 @@ describe("the outbox dead-letter replay", () => {
         "run the platform recovery tools",
       );
     });
-    expect(container.textContent).toContain("Ask a superadmin");
+    expect(container.textContent).toContain("Ask a super admin");
     // The form does not open: the gate is the permission.
     fireEvent.click(button);
     expect(screen.queryByLabelText(/^Type .+ to confirm/)).toBeNull();

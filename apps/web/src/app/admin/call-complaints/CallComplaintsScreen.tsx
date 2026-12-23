@@ -22,6 +22,7 @@ import {
   Skeleton,
   formatIST,
   formatISTDate,
+  formatPhone,
 } from "@/components/ui";
 import {
   AWAITING_PROOF,
@@ -190,8 +191,8 @@ function ComplaintRow({
             <StatusPill tone={state.tone}>{state.label}</StatusPill>
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            Call from <span className="whitespace-nowrap font-mono">{complaint.from_number}</span> to{" "}
-            <span className="whitespace-nowrap font-mono">{complaint.to_number}</span>
+            Call from <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.from_number)}</span> to{" "}
+            <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.to_number)}</span>
             {complaint.call_date ? ` on ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
           </p>
           {complaint.rejection_reason && (

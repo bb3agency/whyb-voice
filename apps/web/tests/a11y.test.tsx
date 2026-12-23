@@ -5276,7 +5276,11 @@ const ADMIN_SCREENS: Screen[] = [
     file: "admin/new/page.tsx",
     realm: "admin",
     element: () => <NewClientPage />,
-    routes: { "/v1/admin/me": ADMIN_ME, "/v1/admin/onboarding/unfinished": [] },
+    // A person who may add a client: anybody else is shown one line and no form to scan.
+    routes: {
+      "/v1/admin/me": { ...ADMIN_ME, permissions: ["org:read", "admin:tenants"] },
+      "/v1/admin/onboarding/unfinished": [],
+    },
   },
   {
     // THREE FIXTURE ROUTES SHORTER THAN IT WAS: the config, credential and key panels

@@ -1,5 +1,6 @@
 "use client";
 
+import { KeepRoom } from "@/components/arc/waiting";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -29,7 +30,7 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
-  SECONDARY_BUTTON_SM,
+  PRIMARY_BUTTON_SM,
   Skeleton,
   formatCountOf,
   formatINRExact,
@@ -164,7 +165,7 @@ export function PaymentsScreen() {
       <Section
         panel
       title={
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2 align-middle">
           <ServiceLogo service="razorpay" className="h-5 w-5" />
           Razorpay set-up
         </span>
@@ -320,6 +321,7 @@ export function PaymentsScreen() {
           </>
         }
       >
+      <KeepRoom name="payments.disputes">
       <Section
         panel
         title="Disputes"
@@ -357,11 +359,12 @@ export function PaymentsScreen() {
           </label>
         ) : null}
       </Section>
+      </KeepRoom>
 
       <Section
         panel
       title={
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2 align-middle">
           <ServiceLogo service="razorpay" className="h-5 w-5" />
           Recent payments at Razorpay
         </span>
@@ -548,7 +551,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
             <button
               ref={contestRef}
               type="button"
-              className={SECONDARY_BUTTON_SM}
+              className={PRIMARY_BUTTON_SM}
               aria-expanded={false}
               aria-controls={formId}
               onClick={() => setResponding(true)}

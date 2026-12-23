@@ -201,11 +201,11 @@ describe("the admin nav, once the console knows who it is", () => {
     // the screen until it is asked for, and a press asks for it as hover and focus do.
     const entry = operationsEntry(container)!;
     const described = document.getElementById(entry.getAttribute("aria-describedby") ?? "");
-    expect(described?.textContent).toMatch(/open the operations console\. Ask a superadmin/);
+    expect(described?.textContent).toMatch(/open the operations console\. Ask a super admin/);
     expect(described?.hidden).toBe(true);
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.click(entry);
-    expect((await screen.findByRole("tooltip")).textContent).toMatch(/open the operations console\. Ask a superadmin/);
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(/open the operations console\. Ask a super admin/);
   });
 
   it("does NOT hide the entry it refuses", async () => {

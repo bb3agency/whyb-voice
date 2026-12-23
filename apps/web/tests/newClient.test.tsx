@@ -167,13 +167,14 @@ describe("creating the account", () => {
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
-  it("says at the top that this session may not add a client, and keeps the button off", async () => {
+  it("says at the top that this session may not add a client, and shows no form", async () => {
     renderAdminPage(<NewClientPage />, {
       [ADMIN_ME]: { ...OPERATOR, permissions: ["org:read"] },
       [UNFINISHED]: [],
     });
     expect(await screen.findByText(/add a client/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Create and invite" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Create and invite" })).toBeNull();
+    expect(screen.queryByLabelText("Business name")).toBeNull();
   });
 
   it("stops offering a control the session is refused, with the server's reason", async () => {

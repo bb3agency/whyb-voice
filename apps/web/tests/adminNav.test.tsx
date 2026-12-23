@@ -49,7 +49,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/balances", "Balances", "org:read"],
   ["/admin/ops/healer", "Auto-healer", "ops:manage"],
   ["/admin/ops/reply-times", "Voice response time", "ops:manage"],
-  ["/admin/ops/reply-speed", "Reply speed by language", "ops:manage"],
+  ["/admin/ops/reply-speed", "Reply speed", "ops:manage"],
   ["/admin/ops/pip-quality", "Pip quality", "ops:manage"],
   ["/admin/ops/call-mistakes", "Call mistakes", "ops:manage"],
   ["/admin/ops/whatsapp", "Clients' WhatsApp", "admin:tenants"],
@@ -150,7 +150,7 @@ describe("the admin sidebar's groups", () => {
     expect(platform.querySelector("[inert]")).not.toBeNull();
     fireEvent.click(heading("Running the platform")!);
     expect(platform.querySelector("[inert]")).toBeNull();
-    expect(platform.textContent).toContain("open the operations console. Ask a superadmin.");
+    expect(platform.textContent).toContain("open the operations console. Ask a super admin.");
   });
 
   it("remember what was opened and what was closed", async () => {

@@ -134,7 +134,7 @@ export function adminAccess(
       // The plain "why" without the machine permission scope: `action` already says what
       // the operator can't do, in words, and the raw scope (`admin:tenants`, `ops:manage`,
       // `platform:secrets`) is engineer vocabulary a non-technical admin cannot act on.
-      reason: `Your admin account does not have permission to ${action}. Ask a superadmin.`,
+      reason: `Your admin account does not have permission to ${action}. Ask a super admin.`,
     };
   }
   return { allowed: true, refused: false, reason: null };

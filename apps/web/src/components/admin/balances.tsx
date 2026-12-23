@@ -167,6 +167,7 @@ export function BalancesStrip() {
   if (shown === null || pathname === "/admin" || pathname === BALANCES_HREF) return null;
   const more = risky.length - 1;
   const stopped = data?.calls_stopped ? stoppedNames(data) : [];
+  const first = shown === "stopped" ? (stopped[0] ?? risky[0]?.name) : risky[0]?.name;
   return (
     <div role="status" className={SITE_STRIP}>
       <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${NOTICE_DOT.stop}`} />
@@ -174,7 +175,8 @@ export function BalancesStrip() {
         <span className="font-semibold">
           {shown === "stopped" ? "Calls have stopped." : "Calls may stop soon."}
         </span>{" "}
-        {/* On a phone the bar is one line over every page, so it says only that and where to look. */}
+        {/* On a phone the bar stands over every page, so it names the first service and where to look. */}
+        {first ? <span className="sm:hidden">{first}.</span> : null}
         <span className="max-sm:hidden">
           {risky[0] ? stateSentence(risky[0]) : stopped.length > 0 ? stoppedLine(data!) : ""}
           {more > 0 ? ` And ${more} more.` : ""}
@@ -183,7 +185,9 @@ export function BalancesStrip() {
           href={BALANCES_HREF}
           className="font-semibold underline underline-offset-2 hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          Open balances
+          Open
+          {/* Heard, not seen: with it the bar was two lines on a phone. */}
+          <span className="max-sm:sr-only"> balances</span>
         </Link>
       </p>
     </div>

@@ -81,7 +81,7 @@ export function ReplySpeedScreen() {
 
   useCopilotSurface({
     route: "/admin/ops/reply-speed",
-    title: "Reply speed by language",
+    title: "Reply speed",
     realm: "admin",
     saves: "view",
     fields: [

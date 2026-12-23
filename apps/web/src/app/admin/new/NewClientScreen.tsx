@@ -87,7 +87,7 @@ export function NewClientScreen() {
     setOwner((was) => ({ ...was, [key]: value }));
 
   useCopilotSurface(
-    created !== null
+    created !== null || write.refused
       ? null
       : {
           route: "/admin/new",
@@ -126,6 +126,9 @@ export function NewClientScreen() {
           },
         },
   );
+
+  // Boxes that look open to fill, under a line saying this account may not, are only in the way.
+  if (write.refused) return <RestrictionNote reason={write.reason} />;
 
   // Ends the form, so the button that sends the invitation stands under who it goes to.
   const ownerPanel = (

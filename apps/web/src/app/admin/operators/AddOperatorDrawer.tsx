@@ -59,6 +59,13 @@ export function AddOperatorDrawer({
   // The address and the reason are answered at their own controls; what stays on the
   // button is the typed phrase, which is a gate on the act rather than an answer.
   const ready = confirmationMatches(typed, confirmPhrase);
+  const missing = ready
+    ? null
+    : email.trim() === ""
+      ? "Enter their email address."
+      : reason.trim() === ""
+        ? "Say why you are adding them."
+        : `Type ${confirmPhrase} first.`;
   const dirty = email !== "" || name !== "" || reason !== "" || typed !== "";
   useUnsavedGuard(dirty);
 
@@ -80,17 +87,20 @@ export function AddOperatorDrawer({
           <button type="button" className={SECONDARY_BUTTON} onClick={() => (dirty ? setLeaving(true) : onClose())}>
             Cancel
           </button>
-          <ActionButton
-            type="submit"
-            form={formId}
-            status={addFeedback.status}
-            disabled={!ready}
-            waitingFor={ready ? null : `Type ${confirmPhrase} first.`}
-            pendingLabel="Adding…"
-            successLabel="Added"
-          >
-            Add admin
-          </ActionButton>
+          {/* The line that says what is missing stands at the left, so the buttons keep the edge. */}
+          <div className="contents [&>p]:order-first [&>p]:mr-auto max-sm:[&>button]:flex-auto max-sm:[&>p]:basis-full">
+            <ActionButton
+              type="submit"
+              form={formId}
+              status={addFeedback.status}
+              disabled={!ready}
+              waitingFor={missing}
+              pendingLabel="Adding…"
+              successLabel="Added"
+            >
+              Add admin
+            </ActionButton>
+          </div>
         </>
       }
     >

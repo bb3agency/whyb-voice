@@ -244,7 +244,7 @@ describe("the spend-cap panel's permission gate", () => {
       expect(container.textContent).toContain("recompute a client's spend cap");
     });
     expect(container.textContent).toContain("does not have permission to");
-    expect(container.textContent).toContain("Ask a superadmin");
+    expect(container.textContent).toContain("Ask a super admin");
 
     // Typing the word does not revive it, and the endpoint is never reached.
     fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
