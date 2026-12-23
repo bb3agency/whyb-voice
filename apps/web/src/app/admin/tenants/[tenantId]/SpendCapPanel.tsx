@@ -114,7 +114,11 @@ export function SpendCapPanel({
             </NoticeBox>
           ) : (
             <p className="text-body text-ink-muted">
-              Other blockers are under Compliance, on Before their first call.
+              Other blockers are on{" "}
+              <Link href={`/admin/tenants/${tenantId}/readiness`} className="underline underline-offset-2">
+                Before their first call
+              </Link>
+              .
             </p>
           )}
           {/* The two flags come from different predicates and CAN disagree; when they
