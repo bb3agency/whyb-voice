@@ -72,17 +72,23 @@ _CALL_REF = (
 #: drives it; the IST day is only computed for the rows already in range. The call is a
 #: LATERAL ... LIMIT 1 so it is a primary-key probe per debit in range: a plain join let the
 #: planner hash every call the account ever had to match one month of debits.
+#: The ref is cast in a MATERIALIZED step of its own, not in the probe: a text cast is not
+#: leakproof, so under RLS it may not run inside an index condition, and the probe then reads
+#: every call of the account once per debit.
 _SERIES_SQL: Final = f"""
-WITH d AS (
+WITH e AS MATERIALIZED (
   SELECT e.delta, e.reason, e.meta,
          (e.occurred_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
-         c.agent_id, a.name AS agent_name
+         CASE WHEN e.reason = 'usage' THEN {_CALL_REF} END AS call_id
     FROM credit_ledger e
+   WHERE e.tenant_id = :tid AND e.occurred_at >= :start AND e.occurred_at < :end
+), d AS (
+  SELECT e.delta, e.reason, e.meta, e.day, c.agent_id, a.name AS agent_name
+    FROM e
     LEFT JOIN LATERAL (
-      SELECT c.agent_id FROM calls c WHERE e.reason = 'usage' AND c.id = {_CALL_REF} LIMIT 1
+      SELECT c.agent_id FROM calls c WHERE c.id = e.call_id LIMIT 1
     ) c ON true
     LEFT JOIN agents a ON a.id = c.agent_id
-   WHERE e.tenant_id = :tid AND e.occurred_at >= :start AND e.occurred_at < :end
 )
 SELECT GROUPING(day) AS per_agent, day, agent_id, agent_name, {DRAWDOWN_BUCKETS_SQL}
   FROM d
