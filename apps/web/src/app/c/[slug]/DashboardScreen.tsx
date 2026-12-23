@@ -23,7 +23,7 @@ import { goLiveOffered, useGoLive } from "@/lib/api/goLive";
 import { useLineIncidents } from "@/lib/api/healer";
 import { useCalls, useDashboard, useMe, useUsage, useWriteAccess } from "@/lib/api/hooks";
 import { useKnowledgeGaps } from "@/lib/api/knowledgeGaps";
-import { useStageLabels } from "@/lib/api/leadStages";
+import { useLeadStages, useStageLabels } from "@/lib/api/leadStages";
 import { usePins } from "@/lib/api/pins";
 import { useCostPerResult, useDailySummary } from "@/lib/api/proof";
 import { useAccountReadiness } from "@/lib/api/readiness";
@@ -151,14 +151,14 @@ export function DashboardScreen({ slug }: { slug: string }) {
    * their requests would leave a round trip late and each card would push the page down.
    * Calling the same hooks here (same keys, so no second request) starts them in parallel,
    * and the skeleton below waits for them, so the page arrives in one paint. Pip's notes stand
-   * with them; a view-as session never reads those, so it does not wait for them. A failed
+   * with them, and the business's own stage names are in the sentence at the top; a view-as session never reads those, so it does not wait for them. A failed
    * notice read does not hold the page, and one still in flight does for a few seconds only
    * (`useHold`): the figures are worth more than a page that does not move.
    */
   const gaps = useKnowledgeGaps(session, { status: "open", limit: 20 });
   const profile = useBusinessProfile(session);
   const pipNotes = useCopilotNotes(session);
-  const notices = [useLineIncidents(session), profile, useForwarding(session), gaps];
+  const notices = [useLineIncidents(session), profile, useForwarding(session), gaps, useLeadStages(session)];
   const holding = useHold(notices.some(unanswered) || (!session.impersonateOrg && unanswered(pipNotes)));
   // Read by the parts below, and asked for here for the same reason: they stand further down, so
   // the page does not wait for them.
@@ -294,7 +294,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
   if (firstRunUndecided || dashboard.isLoading || holding) {
     return (
       <>
-        <PageTop summaryPending />
+        <PageTop summaryPending="Your agents handled 12 calls today. 3 people reached the goal, waiting for a follow-up." />
         <PageStack>
           <PageColumns
             side={

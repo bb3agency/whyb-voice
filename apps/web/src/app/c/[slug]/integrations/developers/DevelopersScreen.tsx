@@ -89,7 +89,7 @@ export function DevelopersScreen() {
   // as "No keys yet".
   const list = keys.data?.keys;
   const names = new Map(list?.map((k) => [k.id, k.name]));
-  const held = useHold(write.allowed && unanswered(keys));
+  const held = useHold(unanswered(keys));
 
   const working = list?.filter((k) => k.state === "active" || k.state === "expiring").length ?? 0;
   const refused = list?.reduce((sum, k) => sum + k.health.failed_24h, 0) ?? 0;

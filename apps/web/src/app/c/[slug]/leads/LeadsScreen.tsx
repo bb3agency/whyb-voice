@@ -48,8 +48,9 @@ import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
 import { stageDot } from "@/lib/resultTone";
 import { useReadAhead } from "@/lib/readAhead";
+import { unanswered, useHold } from "@/lib/useHold";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { useStageLabel } from "@/lib/api/leadStages";
+import { useLeadStages, useStageLabel } from "@/lib/api/leadStages";
 
 import { AddToCampaign, AddedNotice, type AddedToCampaign } from "./AddToCampaign";
 import {
@@ -128,6 +129,9 @@ export function LeadsScreen() {
   const stageLabel = useStageLabel();
   // `href` carries the D-22 operator marker forward on the links to each lead.
   const { session, href } = useClientRealm();
+  // The business's own stage names: the sentence above the table waits for them, or it says one
+  // name, then another, and the longer one takes a second line.
+  const unnamed = useHold(unanswered(useLeadStages(session)));
   /** Which captured field is "what they want". A failed read falls back to the core key. */
   const leadFields = useLeadFields(session);
   const needKey = leadFields.data?.need_key ?? "need";
@@ -426,11 +430,11 @@ export function LeadsScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={leads.isLoading && "120 people. 12 at Interested, 8 at Ready to book."}
+        summaryPending={(leads.isLoading || unnamed) && "120 people. 12 at Interested, 8 at Ready to book."}
         // No count until there IS one: "0 leads" while loading is a statement about the
         // business, and the wrong one.
         summary={
-          leads.data ? (
+          leads.data && !unnamed ? (
             <>
               <b className="tabular-nums">{formatCount(leads.data.total)}</b>{" "}
               {scopeLabel(shown.lens, leads.data.total, stageLabel)}.

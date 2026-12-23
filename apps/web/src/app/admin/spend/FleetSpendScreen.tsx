@@ -127,7 +127,7 @@ export function FleetSpendScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={!data && !board.error && "₹4,808.93 margin on ₹30,719.00 revenue. Every live client, worst margin first."}
+        summaryPending={!data && !board.error && "₹4,808 margin on ₹9,719 revenue. Every live client, worst margin first."}
         summary={
           <>
             {data ? <MarginSentence data={data} /> : null}
