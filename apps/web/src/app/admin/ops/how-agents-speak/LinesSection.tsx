@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -24,6 +23,7 @@ import {
 } from "@/lib/api/voiceLines";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "../FormFoot";
 import { useOpenRows } from "../useOpenRows";
 
 import { LINE_NAMES } from "./describe";
@@ -126,8 +126,24 @@ function LineEditor({
       {unwritten && row.draft ? (
         <p className="text-meta text-ink-muted">This starts from a draft written by a machine. No caller has heard it.</p>
       ) : null}
-      <FormEnd error={change.error} failure={<WriteFailure error={change.error} actionLabel="Save" />}>
-        <div className="flex flex-wrap gap-2">
+      <div className="max-w-2xl">
+        <FormFoot
+          problem={change.error != null && <WriteFailure error={change.error} actionLabel="Save" />}
+          note={
+            row.source === "written" ? (
+              <ActionButton
+                variant="text"
+                status={pressedReset ? feedback.status : "idle"}
+                disabled={change.isPending && !pressedReset}
+                pendingLabel="Putting back…"
+                onClick={() => send(null)}
+              >
+                Use the shipped line
+              </ActionButton>
+            ) : null
+          }
+          onCancel={onClose}
+        >
           <ActionButton
             type="submit"
             status={pressedReset ? "idle" : feedback.status}
@@ -136,22 +152,8 @@ function LineEditor({
           >
             Save
           </ActionButton>
-          {row.source === "written" ? (
-            <ActionButton
-              variant="secondary"
-              status={pressedReset ? feedback.status : "idle"}
-              disabled={change.isPending && !pressedReset}
-              pendingLabel="Putting back…"
-              onClick={() => send(null)}
-            >
-              Use the shipped line
-            </ActionButton>
-          ) : null}
-          <ActionButton variant="secondary" disabled={change.isPending} onClick={onClose}>
-            Cancel
-          </ActionButton>
-        </div>
-      </FormEnd>
+        </FormFoot>
+      </div>
     </form>
   );
 }
@@ -243,7 +245,7 @@ export function LinesSection({ language, enabled }: { language: string; enabled:
   const editing = useOpenRows();
   if (!list.data) {
     return list.error != null ? (
-      <ProblemNotice error={list.error} what="The lines could not be read." onRetry={() => void list.refetch()} />
+      <ProblemNotice error={list.error} what="The lines could not be read" onRetry={() => void list.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the lines" />
     );

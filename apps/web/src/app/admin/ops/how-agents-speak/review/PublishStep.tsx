@@ -63,13 +63,7 @@ export function PublishStep({
             </p>
           </div>
           {waiting ? (
-            <PublishForm view={view} onPublished={() => setPublished(true)}>
-              {goOn ? (
-                <ActionButton variant="secondary" onClick={onBack}>
-                  {goOn}
-                </ActionButton>
-              ) : null}
-            </PublishForm>
+            <PublishForm view={view} onPublished={() => setPublished(true)} goOn={goOn} onBack={onBack} />
           ) : (
             <div className="flex flex-wrap gap-2">
               {goOn ? <ActionButton onClick={onBack}>{goOn}</ActionButton> : null}

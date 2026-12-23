@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import clsx from "clsx";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { SearchField } from "@/components/arc/search-field";
@@ -28,6 +27,7 @@ import {
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "../FormFoot";
 import { useOpenRows } from "../useOpenRows";
 
 import { INSTRUCTIONS, OPENING_LABELS, isInstruction } from "./describe";
@@ -262,24 +262,19 @@ function EntryForm({
           ) : null}
         </>
       )}
-      <FormEnd
-        error={save.error}
-        failure={<WriteFailure error={save.error} actionLabel={adding ? "Add" : "Save"} />}
+      <FormFoot
+        problem={save.error != null && <WriteFailure error={save.error} actionLabel={adding ? "Add" : "Save"} />}
+        onCancel={onCancel}
       >
-        <div className="flex flex-wrap gap-2">
-          <ActionButton
-            type="submit"
-            status={save.status}
-            disabled={busy && save.status !== "pending"}
-            pendingLabel={adding ? "Adding…" : "Saving…"}
-          >
-            {adding ? "Add" : "Save"}
-          </ActionButton>
-          <ActionButton variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
-          </ActionButton>
-        </div>
-      </FormEnd>
+        <ActionButton
+          type="submit"
+          status={save.status}
+          disabled={busy && save.status !== "pending"}
+          pendingLabel={adding ? "Adding…" : "Saving…"}
+        >
+          {adding ? "Add" : "Save"}
+        </ActionButton>
+      </FormFoot>
     </form>
   );
 }
@@ -601,11 +596,11 @@ export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: read
             placeholder="Find a word"
             value={search}
             onValueChange={setSearch}
-            className="w-full max-sm:order-last sm:w-64"
+            className="max-sm:order-1 max-sm:flex-1 max-sm:basis-40 sm:w-64"
           />
         ) : null}
         {/* The fold's own title already names a kind shown alone, so its Add stands here. */}
-        {alone ? addButton(kinds[0], "ml-auto") : null}
+        {alone ? addButton(kinds[0], "ml-auto max-sm:order-2") : null}
       </div>
       {mine.length > 0 && !kinds.some((kind) => open.has(addId(kind))) && !mine.some(shown) ? (
         <p className="text-body text-ink-muted">{needle ? "Nothing matches." : "Everything here is checked."}</p>

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { reviewStamp, usePublishSpokenStyle, type LanguageStyle } from "@/lib/api/spokenStyle";
 import { Why } from "@/components/why";
+
+import { FormFoot } from "../FormFoot";
 
 /**
  * Publishes a language: everything decided so far, whether or not anything is left to check. It
@@ -16,12 +17,14 @@ import { Why } from "@/components/why";
 export function PublishForm({
   view,
   onPublished,
-  children,
+  goOn,
+  onBack,
 }: {
   view: LanguageStyle;
   onPublished: () => void;
-  /** The way out beside Publish. */
-  children?: ReactNode;
+  /** The way back to the review, in words, while something is left to check. */
+  goOn: string | null;
+  onBack: () => void;
 }) {
   const publish = usePublishSpokenStyle(view.language);
   const feedback = useActionFeedback(publish, { errorDisplay: "inline", successToast: "Published" });
@@ -65,20 +68,21 @@ export function PublishForm({
           className={FIELD}
         />
       </label>
-      <FormEnd error={publish.error} failure={<WriteFailure error={publish.error} actionLabel="Publish" />}>
-        <div className="flex flex-wrap items-center gap-2">
-          <ActionButton
-            type="submit"
-            status={feedback.status}
-            disabled={view.unpublished_changes === 0 || !named}
-            pendingLabel="Publishing…"
-            successLabel="Published"
-          >
-            Publish to live agents
-          </ActionButton>
-          {children}
-        </div>
-      </FormEnd>
+      <FormFoot
+        problem={publish.error != null && <WriteFailure error={publish.error} actionLabel="Publish" />}
+        onCancel={goOn === null ? undefined : onBack}
+        cancelLabel={goOn ?? undefined}
+      >
+        <ActionButton
+          type="submit"
+          status={feedback.status}
+          disabled={view.unpublished_changes === 0 || !named}
+          pendingLabel="Publishing…"
+          successLabel="Published"
+        >
+          Publish to live agents
+        </ActionButton>
+      </FormFoot>
     </form>
   );
 }

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SearchField } from "@/components/arc/search-field";
 import { TEXT_ACTION_SM } from "@/components/console/section";
@@ -33,6 +32,7 @@ import { Why } from "@/components/why";
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "../FormFoot";
 import { useOpenRows } from "../useOpenRows";
 
 import { firstSentence, tableParts, tidyTable, whatItHolds, withPart } from "./listenWords";
@@ -170,19 +170,12 @@ function EntryEditor({ entry, onClose }: { entry: CallWord; onClose: () => void 
           className={FIELD}
         />
       </label>
-      <FormEnd error={change.error} failure={<WriteFailure error={change.error} actionLabel="Save" />}>
-        <div className="flex flex-wrap gap-2">
-          <ActionButton
-            type="submit"
-            status={pressedReset ? "idle" : feedback.status}
-            disabled={!parsed.ok || (change.isPending && pressedReset)}
-            pendingLabel="Saving…"
-          >
-            Save
-          </ActionButton>
-          {entry.edited ? (
+      <FormFoot
+        problem={change.error != null && <WriteFailure error={change.error} actionLabel="Save" />}
+        note={
+          entry.edited ? (
             <ActionButton
-              variant="secondary"
+              variant="text"
               status={pressedReset ? feedback.status : "idle"}
               disabled={change.isPending && !pressedReset}
               pendingLabel="Putting back…"
@@ -190,12 +183,19 @@ function EntryEditor({ entry, onClose }: { entry: CallWord; onClose: () => void 
             >
               Use the shipped words
             </ActionButton>
-          ) : null}
-          <ActionButton variant="secondary" disabled={change.isPending} onClick={onClose}>
-            Cancel
-          </ActionButton>
-        </div>
-      </FormEnd>
+          ) : null
+        }
+        onCancel={onClose}
+      >
+        <ActionButton
+          type="submit"
+          status={pressedReset ? "idle" : feedback.status}
+          disabled={!parsed.ok || (change.isPending && pressedReset)}
+          pendingLabel="Saving…"
+        >
+          Save
+        </ActionButton>
+      </FormFoot>
       {detail.data && detail.data.history.length > 0 ? (
         <div className="space-y-1">
           <p className={FIELD_LABEL}>Changed before</p>
@@ -307,7 +307,7 @@ export function ListeningSection({ enabled }: { enabled: boolean }) {
 
   if (!list.data) {
     return list.error != null ? (
-      <ProblemNotice error={list.error} what="The word lists could not be read." onRetry={() => void list.refetch()} />
+      <ProblemNotice error={list.error} what="The word lists could not be read" onRetry={() => void list.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the word lists" />
     );
@@ -333,7 +333,7 @@ export function ListeningSection({ enabled }: { enabled: boolean }) {
             setShow(SHOWS.find((one) => one === value) ?? "asked");
           }}
           options={[
-            { value: "asked", label: "Needs your words", count: formatCount(asked) },
+            { value: "asked", label: "Waiting", count: formatCount(asked) },
             { value: "edited", label: "Edited" },
             { value: "all", label: "All", count: formatCount(entries.length) },
           ]}
