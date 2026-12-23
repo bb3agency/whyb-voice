@@ -48,6 +48,8 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
 }
 
 function Count({ value, words, href, action }: { value: number; words: string; href: string; action: string }) {
+  // Nobody there: a figure to read, with nowhere to go.
+  if (value === 0) return <ActionRow title={<span className="font-normal text-ink-muted">0 {words}</span>} />;
   return (
     <ActionRow
       to={href}

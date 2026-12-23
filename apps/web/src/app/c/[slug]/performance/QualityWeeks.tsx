@@ -17,7 +17,7 @@ export const QUALITY_COPY = {
   info:
     "Every answered call is read once after it ends. Goal reached counts calls with a clear yes or no. Your own test calls are left out. India time, weeks start on Monday.",
   loading: "Reading the weeks",
-  error: "We could not load how your calls went.",
+  error: "Your goals and mistakes did not load.",
   empty: "No answered calls have been read yet.",
   download: "Download",
   questions: "Questions to answer",
@@ -82,7 +82,7 @@ export function QualityWeeks() {
       ) : !data ? (
         <Skeleton rows={3} label={QUALITY_COPY.loading} />
       ) : !weeks.some((w) => w.calls_read > 0) ? (
-        <EmptyState message={QUALITY_COPY.empty} />
+        <p className="text-body text-ink-muted">{QUALITY_COPY.empty}</p>
       ) : (
         <div className="space-y-3">
           <DataTable

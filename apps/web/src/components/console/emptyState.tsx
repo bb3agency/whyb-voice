@@ -18,7 +18,7 @@ import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
  * - `restricted`: this person may not see or fill it. Says why and who can, offers nothing
  *   that would be refused.
  * - `error`: the read failed. It renders `ProblemNotice`, the app's one failure surface,
- *   with `onRetry` — never "nothing here", because an unread list is not an empty one
+ *   under `message` (which says what did not load), with `onRetry` — never "nothing here", because an unread list is not an empty one
  *   (BUILD-LOG §52).
  *
  * `message` is a sentence about the list ("No calls yet."), not a paragraph about the
@@ -55,7 +55,11 @@ export function EmptyState({
   if (variant === "error") {
     return (
       <div data-empty="error" className={`py-6 ${className}`}>
-        <ProblemNotice error={error ?? new Error(typeof message === "string" ? message : "This did not load.")} onRetry={onRetry} />
+        <ProblemNotice
+          what={typeof message === "string" ? message : "This did not load."}
+          error={error ?? new Error("Something went wrong.")}
+          onRetry={onRetry}
+        />
       </div>
     );
   }

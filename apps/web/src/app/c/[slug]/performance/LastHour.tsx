@@ -12,7 +12,7 @@ export const LAST_HOUR_COPY = {
   hour: (n: number) => `${formatCount(n)} ${n === 1 ? "call" : "calls"} in the last hour`,
   line: "Calls in each five minutes of the last hour",
   scale: "every 5 minutes",
-  failed: "The calls of the last hour could not be loaded",
+  failed: "The calls of the last hour did not load.",
   failedNote: "This does not mean no call is live.",
 } as const;
 
@@ -46,15 +46,17 @@ export function LastHour({ session, range }: { session: Session; range: Analytic
           {LAST_HOUR_COPY.live(data.live_now)}
         </p>
         <p className="text-meta text-ink-muted">{LAST_HOUR_COPY.hour(data.calls)}</p>
-        <span className="flex items-center gap-2 text-meta text-ink-muted">
-          <Sparkline
-            values={data.slots.map((slot) => slot.calls)}
-            label={LAST_HOUR_COPY.line}
-            tone="neutral"
-            className="h-7 w-32"
-          />
-          {LAST_HOUR_COPY.scale}
-        </span>
+        {data.slots.length > 1 && data.slots.some((slot) => slot.calls > 0) ? (
+          <span className="flex items-center gap-2 text-meta text-ink-muted">
+            <Sparkline
+              values={data.slots.map((slot) => slot.calls)}
+              label={LAST_HOUR_COPY.line}
+              tone="neutral"
+              className="h-7 w-32"
+            />
+            {LAST_HOUR_COPY.scale}
+          </span>
+        ) : null}
       </div>
     </Panel>
   );

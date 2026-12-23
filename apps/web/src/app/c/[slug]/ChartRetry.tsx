@@ -1,21 +1,11 @@
 "use client";
 
+import { ProblemNotice } from "@/components/ui";
+
 /**
- * A chart's failure line with its retry, passed as the chart's `error`: a failed read says
- * what did not load and offers the way back, in the chart's own place (§52).
+ * A chart's failed read, passed as the chart's `error`: the app's one failure notice, naming what
+ * did not load, with the way back (§52).
  */
 export function chartError(failed: unknown, message: string, onRetry: () => void) {
-  if (!failed) return undefined;
-  return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {message}
-      <button
-        type="button"
-        onClick={onRetry}
-        className="press rounded-sm font-emphasis text-ink underline underline-offset-2 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-      >
-        Try again
-      </button>
-    </span>
-  );
+  return failed ? <ProblemNotice what={message} error={failed} onRetry={onRetry} /> : undefined;
 }

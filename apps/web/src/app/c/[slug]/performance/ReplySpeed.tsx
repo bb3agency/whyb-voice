@@ -1,7 +1,6 @@
 "use client";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { EmptyState } from "@/components/console/emptyState";
 import { Metric } from "@/components/console/metric";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatCount, formatDuration } from "@/components/ui";
@@ -101,7 +100,7 @@ function ReplySpeedBody({ weeks }: { weeks: WeekSpeed[] }) {
   const totals = weeks.filter((w) => w.language === ALL_LANGUAGES);
   const current = totals[totals.length - 1];
   if (!current || totals.every((w) => w.calls === 0)) {
-    return <EmptyState message="No calls in the last four weeks." />;
+    return <p className="text-body text-ink-muted">No calls in the last four weeks.</p>;
   }
   const languages = weeks.filter(
     (w) => w.language !== ALL_LANGUAGES && w.week_start === current.week_start,

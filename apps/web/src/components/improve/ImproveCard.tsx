@@ -66,7 +66,8 @@ export function ImproveCard({
   }
   return (
     <section className="rounded-card border border-line p-4 sm:p-5" aria-label={title}>
-      {heading("text-body font-semibold")}
+      {/* The tip's 44px target hangs over its sides, as the rest of the product's does (`look.css`). */}
+      <div className="touch:[&_[data-slot=info-tip]]:-mx-2.5">{heading("text-body font-semibold")}</div>
       <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
       <div className="mt-3">{children}</div>
     </section>

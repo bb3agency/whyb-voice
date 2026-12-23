@@ -98,7 +98,7 @@ export function Ridgeline({
   const all = rows.flatMap((r) => r.sorted);
   const domainMax = maxValue ?? (all.length ? quantile([...all].sort((a, b) => a - b), 0.98) : 0);
   const labelW = Math.min(112, width * 0.3);
-  const plotW = Math.max(40, width - labelW - 8);
+  const plotW = Math.max(40, width - labelW);
   const overlap = 1.6;
   const height = rowHeight * (rows.length - 1) + rowHeight * overlap + 22;
   const xs = Array.from({ length: 64 }, (_, i) => (i / 63) * (domainMax || 1));

@@ -68,7 +68,8 @@ export function Sparkline({
       aria-label={spoken}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
-      className={`block h-7 w-24 overflow-visible ${className}`}
+      // Half the end dot, so it ends where the box does.
+      className={`block h-7 w-24 overflow-visible pl-px pr-[3px] ${className}`}
       style={{ height }}
     >
       {area ? (

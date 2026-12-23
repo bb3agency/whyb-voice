@@ -236,6 +236,34 @@ describe("a draft Pip is still writing", () => {
   });
 });
 
+describe("a draft Pip could not write", () => {
+  const press = async (workspace: unknown) => {
+    await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
+      "POST /v1/campaigns/camp-other/script/proposal": {},
+      "/v1/campaigns/camp-other/workspace": workspace,
+    });
+    const use = (await screen.findByRole("button", { name: "Use what works: opening line" })) as HTMLButtonElement;
+    await waitFor(() => expect(use.disabled).toBe(false));
+    fireEvent.click(use);
+    return use;
+  };
+
+  it("says so, offers nothing to review and can be asked again", async () => {
+    const use = await press({ proposal: { id: "d1", status: "failed" } });
+    expect(await screen.findByText(/Pip could not write it/)).toBeTruthy();
+    expect(screen.queryByText(/Pip is done/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Review it in Script" })).toBeNull();
+    expect(use.disabled).toBe(false);
+  });
+
+  it("claims nothing when the script cannot be read, and still leads there", async () => {
+    await press(problem(503));
+    expect(await screen.findByRole("link", { name: "Review it in Script" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/Pip is writing it/)).toBeNull());
+    expect(screen.queryByText(/Pip is done/)).toBeNull();
+  });
+});
+
 describe("Mistakes across campaigns", () => {
   it("needs two campaigns or lines with calls", async () => {
     await render(<MistakePatternsCard slug="acme" />, account());
@@ -296,6 +324,13 @@ describe("Counts that open other pages", () => {
     );
     expect(await screen.findByText("No one is waiting on a follow-up or a call-back.")).toBeTruthy();
     expect(screen.getByText("Your contact lists look clean.")).toBeTruthy();
+  });
+
+  it("offers no way to a list with nobody on it", async () => {
+    await render(<FollowUpsCard slug="acme" />, account({ follow_ups: { ...FULL_ACCOUNT_IMPROVE.follow_ups, hot_leads: 0, callbacks_due: 2 } }));
+    const list = within(await screen.findByRole("list", { name: "People waiting on you" }));
+    expect(list.getByText("0 reached the goal")).toBeTruthy();
+    expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/c/acme/callbacks"]);
   });
 
   it("counts people waiting and contact problems, linking to the filtered pages", async () => {

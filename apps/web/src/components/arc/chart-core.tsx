@@ -264,9 +264,17 @@ export function ChartFrame({
           <Skeleton rows={Math.max(2, Math.round(height / 48))} label={loadingLabel ?? `Loading ${title}`} />
         </div>
       ) : plotState === "error" ? (
-        <div role="alert" className="flex items-center border-l-2 border-danger py-2 pl-3 text-body text-ink" style={{ minHeight: height / 2 }}>
-          {error}
-        </div>
+        // A sentence gets the failure rule; a caller's own notice brings its own.
+        typeof error === "string" ? (
+          <p role="alert" className="border-l-2 border-danger py-1 pl-3 text-body text-ink">
+            {error}
+          </p>
+        ) : (
+          error
+        )
+      ) : plotState === "empty" && heading ? (
+        // In a panel of its own the sentence stands where the plot would begin, as in every other panel.
+        <p className="text-body text-ink-muted">{empty}</p>
       ) : plotState === "empty" ? (
         // As tall as its sentence: a tall empty box says no more than a short one.
         <div className="rounded-card border border-dashed border-line px-4 py-6 text-center text-body text-ink-muted">
@@ -289,15 +297,20 @@ export function ChartFrame({
 /** The first column names the row and stays in sight; figures end their column, as in every other table. */
 const ROW_NAME = "sticky left-0 bg-surface py-1.5 pr-4 text-left";
 const FIGURE = "py-1.5 pl-4 text-right";
+/** A week across: the seven days and the hour fit a phone's width. */
+const MANY = 7;
 
 function DataTable({ title, table, visible }: { title: string; table: ChartTable; visible: boolean }) {
+  const near = table.columns.length > MANY;
+  const name = clsx(ROW_NAME, near && "max-sm:pr-1.5");
+  const figure = clsx(FIGURE, near && "max-sm:pl-1.5");
   const body = (
       <table className="w-full text-meta">
         <caption className="sr-only">{title}</caption>
         <thead>
           <tr className="border-b border-line">
             {table.columns.map((column, i) => (
-              <th key={column} scope="col" className={clsx(i === 0 ? ROW_NAME : FIGURE, "font-semibold text-ink-muted")}>
+              <th key={column} scope="col" className={clsx(i === 0 ? name : figure, "font-semibold text-ink-muted")}>
                 {column}
               </th>
             ))}
@@ -308,11 +321,11 @@ function DataTable({ title, table, visible }: { title: string; table: ChartTable
             <tr key={i} className="border-b border-line last:border-0">
               {row.map((cell, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row" className={clsx(ROW_NAME, "font-normal text-ink")}>
+                  <th key={j} scope="row" className={clsx(name, "font-normal text-ink")}>
                     {cell}
                   </th>
                 ) : (
-                  <td key={j} className={clsx(FIGURE, "tabular-nums text-ink")}>
+                  <td key={j} className={clsx(figure, "tabular-nums text-ink")}>
                     {typeof cell === "number" ? formatCount(cell) : cell}
                   </td>
                 ),

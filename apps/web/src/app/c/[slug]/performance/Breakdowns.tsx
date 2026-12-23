@@ -112,8 +112,8 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
         />
       ) : !data ? (
         <Skeleton rows={4} label={COPY.loadingFigures} />
-      ) : data.calls === 0 && data.leads === 0 && data.spent_inr === null ? (
-        <EmptyState message={COPY.periodEmpty} />
+      ) : data.calls === 0 && data.leads === 0 && Number(data.spent_inr ?? 0) === 0 ? (
+        <p className="text-body text-ink-muted">{COPY.periodEmpty}</p>
       ) : (
         <div className="space-y-3">
           {/* The download on the totals' line, as in "Who was on the call": under the table it stood alone. */}
@@ -308,11 +308,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
               {download ? <span className="sm:hidden">{download}</span> : null}
             </div>
             {data.groups.length === 0 ? (
-              <EmptyState
-                message={
-                  data.calls === 0 ? COPY.groupsNone : COPY.groupsNoRepeat
-                }
-              />
+              <p className="text-body text-ink-muted">{data.calls === 0 ? COPY.groupsNone : COPY.groupsNoRepeat}</p>
             ) : (
               <DataTable
                 rows={data.groups}

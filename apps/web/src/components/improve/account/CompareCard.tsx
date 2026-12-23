@@ -73,7 +73,7 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
       header: "Campaign or line",
       width: "grow",
       cell: (h) => (
-        <>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={href(holderImproveHref(slug, holderOf(h)))}
             className="font-emphasis underline-offset-2 hover:underline [overflow-wrap:anywhere]"
@@ -81,11 +81,9 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
             {h.name}
           </Link>
           {h.id === compare.best_id && (
-            <StatusPill tone="ok" className="ml-2">
-              Best
-            </StatusPill>
+            <StatusPill tone="ok">Best</StatusPill>
           )}
-        </>
+        </span>
       ),
     },
     { id: "answered", header: "Answered", align: "right", cell: (h) => (h.kind === "campaign" ? rate(h.answer_rate) : "—") },

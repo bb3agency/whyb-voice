@@ -94,6 +94,9 @@ export function clampRange(next: DateRange): DateRange {
   return { start: addDays(next.end, -(MAX_DAYS - 1)), end: next.end };
 }
 
+/** Few rows stand taller, so the drawing ends about where the busy-hours grid beside it does. */
+const lengthRowHeight = (rows: number): number => Math.max(36, Math.min(56, Math.round(178 / (rows + 0.6))));
+
 export function PerformanceScreen() {
   const session = useClientSession();
   const me = useMe(session);
@@ -128,7 +131,9 @@ export function PerformanceScreen() {
   // with them: general words that change a second later read as another figure.
   const copyRead = useBusinessCopy(session);
   const roster = useAgents(session);
-  const wordsKnown = !copyRead.isPending && !roster.isPending;
+  // Fetched, not "no longer pending": a failed read is pending again each time a panel that reads the
+  // same words is drawn, so the panels would be taken away and drawn again without end.
+  const wordsKnown = copyRead.isFetched && roster.isFetched;
 
   useCopilotSurface({
     route: "/c/{slug}/performance",
@@ -205,6 +210,7 @@ export function PerformanceScreen() {
     );
   }
 
+  const lengths = durations.data ? durationRows(durations.data, agentColour) : [];
   const perfError = perf.data ? null : chartError(perf.error, "These calls did not load.", () => void perf.refetch());
   const busy = [stats, perf, timeline, heatmap, durations].some((read) => read.isFetching && read.data !== undefined);
   const glance = stats.data
@@ -263,7 +269,8 @@ export function PerformanceScreen() {
                 className="col-span-2 w-full @lg:col-span-1 @5xl:w-72"
               />
               <PerformanceFilters session={session} value={narrow} onChange={setNarrow} />
-              <div className="@max-lg:order-2 @max-lg:col-span-2">
+              {/* A finger's 44px of switch hangs over the room around it. */}
+              <div className="@max-lg:order-2 @max-lg:col-span-2 @max-5xl:touch:-my-2.5">
                 <ToggleSwitch label={COPY.testCalls} checked={testCalls} onChange={setTestCalls} />
               </div>
             </div>
@@ -403,7 +410,8 @@ export function PerformanceScreen() {
                     ? `${rangeWords}. ${formatCountOfCalls(durations.data.other_calls)} from other ${groupBy === "agent" ? "agents" : "outcomes"} are not shown.`
                     : rangeWords
                 }
-                series={durations.data ? durationRows(durations.data, agentColour) : []}
+                series={lengths}
+                rowHeight={lengthRowHeight(lengths.length)}
                 maxValue={durations.data ? durationAxisEnd(durations.data) : undefined}
                 labelColumn={groupBy === "agent" ? "Agent" : "Outcome"}
                 medianColumn={TYPICAL_LENGTH}

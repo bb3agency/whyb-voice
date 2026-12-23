@@ -21,19 +21,30 @@ import { useClientRealm } from "@/lib/api/session";
 const LINE_SCRIPT_ANCHOR = "#line-script";
 
 /**
- * Whether the draft just asked for is still being written, read from the script it waits on. A
- * second press before then would ask for the same draft twice. False when it cannot be read, so
- * the button never rests for good.
+ * Where the draft just asked for is, read from the script it waits on. While it is being written a
+ * second press would ask for the same draft twice. "unknown" when the script cannot be read or holds
+ * no draft (kept or discarded elsewhere), so the button never rests for good and nothing is claimed.
  */
-function usePipIsWriting(session: Session, holder: Holder, askedAt: number | null): boolean {
+type DraftState = "writing" | "ready" | "failed" | "unknown";
+
+function useDraftState(session: Session, holder: Holder, askedAt: number | null): DraftState {
   const asked = askedAt !== null;
   const campaign = useCampaignWorkspace(session, holder.id, asked && holder.kind === "campaign");
   const line = useInboundLine(session, holder.id, asked && holder.kind === "inbound_line");
   const read = holder.kind === "campaign" ? campaign : line;
-  if (!asked || read.isError) return false;
+  if (!asked || (read.isError && (read.data === undefined || read.dataUpdatedAt < askedAt))) return "unknown";
   // A copy read before the press knows nothing of this draft.
-  return read.isPending || read.dataUpdatedAt < askedAt || read.data.proposal?.status === "drafting";
+  if (read.data === undefined || read.dataUpdatedAt < askedAt) return "writing";
+  const status = read.data.proposal?.status;
+  return status === "drafting" ? "writing" : status === "failed" || status === "ready" ? status : "unknown";
 }
+
+const DRAFT_WORDS: Record<DraftState, string> = {
+  writing: "Pip is writing it.",
+  ready: "Pip is done.",
+  failed: "Pip could not write it. Try again.",
+  unknown: "",
+};
 
 export function AskPipFix({
   holder,
@@ -57,7 +68,7 @@ export function AskPipFix({
   const { session, href } = useClientRealm();
   const ask = useAskPipToRewrite(session, holder);
   const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
-  const writing = usePipIsWriting(session, holder, ask.isSuccess ? ask.submittedAt : null);
+  const draft = useDraftState(session, holder, ask.isSuccess ? ask.submittedAt : null);
   return (
     <div>
       <ActionButton
@@ -65,7 +76,7 @@ export function AskPipFix({
         status={feedback.status}
         pendingLabel="Asking Pip…"
         successLabel="Asked"
-        disabled={!canWrite || writing}
+        disabled={!canWrite || draft === "writing"}
         title={refusal}
         onClick={() => feedback.run({ instruction })}
       >
@@ -73,8 +84,8 @@ export function AskPipFix({
       </ActionButton>
       {ask.isSuccess && (
         <p role="status" className="mt-2 text-meta text-ink">
-          {writing ? "Pip is writing it." : "Pip is done."}{" "}
-          {reviewHref ? (
+          {DRAFT_WORDS[draft]}{" "}
+          {draft === "failed" ? null : reviewHref ? (
             <Link href={reviewHref} className={TEXT_ACTION_SM}>
               Review it in Script
             </Link>

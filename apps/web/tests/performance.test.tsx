@@ -458,3 +458,26 @@ describe("a refresh of the figures that fails", () => {
     expect(screen.getByText("Usual wait this week")).toBeTruthy();
   });
 });
+
+describe("the business's own words that cannot be read", () => {
+  it("draws the panels in the general words, and asks a few times, never without end", async () => {
+    const { calls } = await renderClientPage(page, routes({ "/v1/business-copy": problem(503) }));
+    expect(await screen.findByRole("region", { name: "This period at a glance" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^From calls to / })).toBeTruthy();
+    const asked = () => calls.filter((call) => call.path === "/v1/business-copy").length;
+    const settled = asked();
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    expect(asked() - settled).toBeLessThanOrEqual(1);
+    expect(screen.getByRole("heading", { name: /^From calls to / })).toBeTruthy();
+  });
+});
+
+describe("a list that did not load", () => {
+  it("names itself, beside its way back", async () => {
+    await renderClientPage(page, routes({ [PATHS.summary]: problem(503), [PATHS.groups]: problem(503) }));
+    for (const what of ["Your totals did not load.", "The list of who called did not load."]) {
+      const notice = (await screen.findByText(what)).closest("[role=alert]") as HTMLElement;
+      expect(within(notice).getByRole("button", { name: "Try again" })).toBeTruthy();
+    }
+  });
+});
