@@ -146,12 +146,12 @@ export function OverviewTop({ tenant }: { tenant: TenantSummary }) {
           <b>{formatCount(tenant.live_agents)}</b> live {tenant.live_agents === 1 ? "agent" : "agents"}.
         </>
       }
-      // A closed account takes no payment and cannot be paused; its banner has its one link.
+      // A closed account takes no payment and cannot be suspended; its banner has its one link.
       actions={
         tenant.status === "churned" ? undefined : (
           <>
             <Link href={`/admin/tenants/${tenant.id}/lifecycle`} className={TEXT_ACTION}>
-              {tenant.status === "suspended" ? "Reactivate the account" : "Pause the account"}
+              {tenant.status === "suspended" ? "Reactivate the account" : "Suspend the account"}
             </Link>
             {prepaid && (
               <Link href={`/admin/tenants/${tenant.id}/credits`} className={PRIMARY_BUTTON}>

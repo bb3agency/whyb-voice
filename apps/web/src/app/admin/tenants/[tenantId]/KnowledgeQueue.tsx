@@ -112,7 +112,11 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
           title="Knowledge awaiting approval"
           info="This is the client's knowledge, shared by all its agents. Only knowledge an operator added, or a page an operator linked, waits here: what the client's own people add goes live on its own. Approving makes a source live for every agent."
         >
-          <RestrictionNote reason={kbWrite.reason} />
+          {kbWrite.reason && (
+            <div className="mb-3">
+              <RestrictionNote reason={kbWrite.reason} />
+            </div>
+          )}
           {queue.error ? (
             /* Never an empty queue on a failed read: "nothing is waiting" is a claim about
                this client's work, and an expired token is not evidence for it. */

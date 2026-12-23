@@ -728,7 +728,7 @@ describe("the client's health summary", () => {
 
   it("offers pausing and paying as links to the screens that confirm them", async () => {
     render();
-    const pause = await screen.findByRole("link", { name: /Pause the account/ });
+    const pause = await screen.findByRole("link", { name: /Suspend the account/ });
     expect(pause.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/lifecycle`);
     const pay = screen.getAllByRole("link", { name: /Record a payment/ });
     expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits`]);
@@ -785,6 +785,22 @@ describe("an account given a business type by default (D-722)", () => {
     );
     const post = calls.find((call) => call.method === "POST" && call.path === confirmPath);
     expect(JSON.parse(post?.body ?? "{}")).toEqual({ business_type: "retail" });
+    expect(await screen.findByText(/Business type confirmed as Shop, food or produce/)).toBeTruthy();
+  });
+
+  it("names the type that was sent, also while the account's own label is not there yet", async () => {
+    const list = `${TENANT_PATH}/business-type`;
+    let confirmed = false;
+    await render({
+      [list]: () => (confirmed ? { ...businessType(), business_type_label: "" } : unconfirmed),
+      [`POST ${list}/confirm`]: () => {
+        confirmed = true;
+        return { ...businessType(), business_type_label: "" };
+      },
+    });
+    const confirm = (await screen.findByRole("button", { name: "Confirm" })) as HTMLButtonElement;
+    await vi.waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
     expect(await screen.findByText(/Business type confirmed as Shop, food or produce/)).toBeTruthy();
   });
 

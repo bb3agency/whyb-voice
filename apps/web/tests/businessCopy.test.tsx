@@ -331,7 +331,7 @@ describe("the operator's lines", () => {
   it("says the AI's answer in its own choice, and keeps the chosen one shown while it saves", async () => {
     renderPanel({ [`PUT ${PANEL_PATH}/capabilities/takes_orders`]: stillLoading() });
     const choice = (await screen.findByRole("combobox", { name: "Takes orders: who decides" })) as HTMLSelectElement;
-    expect(choice.selectedOptions[0]?.textContent).toBe("AI decides (Yes)");
+    expect(choice.selectedOptions[0]?.textContent).toBe("AI: Yes");
     fireEvent.change(choice, { target: { value: "no" } });
     expect(await screen.findByText("Saving…")).toBeDefined();
     expect(choice.value).toBe("no");

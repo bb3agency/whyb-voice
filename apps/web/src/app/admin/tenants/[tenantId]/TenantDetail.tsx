@@ -216,9 +216,12 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
           </>
         }
       >
-        <InOrder place={3}>
-          <NoOwnerBanner tenantId={tenantId} slug={tenant.slug} />
-        </InOrder>
+        {/* Nobody can sign in to a closed account, so who has not joined it is no longer a question. */}
+        {tenant.status !== "churned" && (
+          <InOrder place={3}>
+            <NoOwnerBanner tenantId={tenantId} slug={tenant.slug} />
+          </InOrder>
+        )}
         {/* An account given a business type by default runs on neutral lead details until an
             operator confirms one (D-722). */}
         {tenant.status !== "churned" && (

@@ -130,7 +130,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
           >
             <p className="mt-1">
               {current.captured_at
-                ? `Recorded ${formatIST(current.captured_at)} · ${recordedBy(current.channel)}`
+                ? `Recorded ${formatIST(current.captured_at, { year: true })} · ${recordedBy(current.channel)}`
                 : "Nothing has been recorded for this owner and this number."}
               {!current.delivery_available && (
                 <>

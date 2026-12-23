@@ -7,7 +7,7 @@ import { Panel } from "@/components/console/panel";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
+import { FIELD_INLINE, NoticeBox, ProblemNotice } from "@/components/ui";
 import {
   useAdminBusinessType,
   useBusinessTypePoll,
@@ -48,10 +48,13 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
   if (state.isPending || state.isError) return null;
   const pending = state.data.unconfirmed;
   if (!pending) {
+    // The type that was sent: the read that names the account's own can land after this.
+    const sent = state.data.choices.find((option) => option.value === confirm.variables?.business_type);
+    const label = sent?.label ?? state.data.business_type_label;
     return confirm.isSuccess ? (
       <Panel>
         <SavedNote>
-          Business type confirmed as {state.data.business_type_label}. Agents collect its lead
+          Business type confirmed{label ? ` as ${label}` : ""}. Agents collect its lead
           details from the next call.
         </SavedNote>
       </Panel>
@@ -108,7 +111,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
           </label>
           <select
             id={`business-type-${tenantId}`}
-            className={FIELD.replace("mt-1 w-full", "w-full min-w-0 max-w-full sm:w-auto sm:min-w-48")}
+            className={`${FIELD_INLINE} w-full sm:w-auto sm:min-w-48`}
             value={choice}
             onChange={(event) => setPicked(event.target.value)}
             disabled={!write.allowed || confirm.isPending}
@@ -145,7 +148,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
             </ActionButton>
           )}
         </form>
-        {!write.allowed && write.reason && <p>{write.reason}</p>}
+        {!write.allowed && write.reason && <p className="mt-2">{write.reason}</p>}
       </NoticeBox>
       <ProblemNotice error={confirm.error} />
       <ProblemNotice error={suggest.error} />

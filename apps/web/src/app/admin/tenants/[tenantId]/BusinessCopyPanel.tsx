@@ -161,7 +161,6 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
               key={key}
               label={label}
               info={reason}
-              hint={setByUs}
               control={
                 <CapabilityChoice
                   label={label}
@@ -211,7 +210,7 @@ function CapabilityChoice({
   const held = saving !== undefined ? (saving ?? undefined) : chosen;
   const value = held === undefined ? "ai" : held ? "yes" : "no";
   return (
-    <span className="flex flex-wrap items-center gap-2 sm:flex-row-reverse">
+    <span className="flex flex-col items-end gap-x-2 gap-y-1 sm:flex-row-reverse sm:items-center">
       <select
         aria-label={`${label}: who decides`}
         className={FIELD_INLINE}
@@ -222,11 +221,11 @@ function CapabilityChoice({
           onChoose(next === "ai" ? null : next === "yes");
         }}
       >
-        <option value="ai">{chosen === undefined ? `AI decides (${judged})` : "AI decides"}</option>
+        <option value="ai">{chosen === undefined ? `AI: ${judged}` : "AI decides"}</option>
         <option value="yes">Yes</option>
         <option value="no">No</option>
       </select>
-      <span role="status" className="flex items-center gap-1 text-meta text-ink-muted">
+      <span role="status" className="flex items-center gap-1 text-meta text-ink-muted empty:hidden">
         {status === "pending" ? (
           "Saving…"
         ) : status === "success" ? (
@@ -234,6 +233,8 @@ function CapabilityChoice({
             <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
             Saved
           </>
+        ) : chosen !== undefined ? (
+          "Set by us"
         ) : null}
       </span>
     </span>

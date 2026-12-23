@@ -164,6 +164,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
               /* Emptiness is answered at the field now. `refusal` is a permission or a
                  lifecycle gate and stays. */
               disabled={Boolean(refusal)}
+              className="max-sm:w-full"
             >
               <Mail aria-hidden className="h-4 w-4" />
               Create invite

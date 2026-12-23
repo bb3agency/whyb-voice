@@ -8,7 +8,7 @@ import {
   Disclosure,
   ProblemNotice,
   Skeleton,
-  formatCount,
+  formatCountOf,
   formatINRExact,
 } from "@/components/ui";
 import { useMargin, type Margin } from "@/lib/api/admin";
@@ -71,7 +71,7 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
         {trialCost && (
           <Row label="Trial calls we cover, not in the margin" value={formatINRExact(data.trial_cost_inr)} />
         )}
-        <Row label="Calls" value={`${formatCount(data.calls)}, ${data.minutes_used} minutes`} />
+        <Row label="Usage" value={`${formatCountOf(data.calls, "call")}, ${data.minutes_used} minutes`} />
       </dl>
       <TierSplit tiers={data.tiers} />
     </Section>
