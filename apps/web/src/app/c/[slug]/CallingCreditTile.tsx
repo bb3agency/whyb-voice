@@ -105,7 +105,10 @@ export function CallingCreditTile({
       hint={
         <>
         {quoted !== null ? (
-          <span className="block">Estimated from {formatINR(wallet.data.balance_inr)} in your account</span>
+          <span className="block">
+            {noMinutes ? "" : "Estimated from "}
+            {formatINR(wallet.data.balance_inr)} in your account
+          </span>
         ) : null}
         {!canAddCredit ? (
           trial !== null ? trialHint(trial, false) : null

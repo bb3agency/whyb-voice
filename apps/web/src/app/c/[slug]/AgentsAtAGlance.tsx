@@ -117,7 +117,7 @@ function AgentLine({
         <>
           <span className="block">
             {role}
-            {stat ? ` · ${formatCount(stat.calls_total)} calls so far` : ""}
+            {stat ? ` · ${stat.calls_total === 0 ? "no calls yet" : `${formatCount(stat.calls_total)} ${HOME.callsToday(stat.calls_total)} so far`}` : ""}
           </span>
           {stat?.last_call_at ? <span className="block">Last call {formatIST(stat.last_call_at)}</span> : null}
         </>

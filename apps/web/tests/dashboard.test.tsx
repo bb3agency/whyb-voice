@@ -577,7 +577,7 @@ describe("the dashboard renders what the server said, or says it could not", () 
     // Wait for the query to answer before reading the DOM: these screens paint a
     // skeleton first, and an empty container would pass a `not.toContain` for the
     // wrong reason.
-    await screen.findByText("Captured after hours");
+    await screen.findByText("Captured after hours, 7 days");
     expect(guessed.textContent).toContain("Using 9am–9pm");
     // The fix is a button to the hours step of business setup, offered only to a role that
     // may edit it: this reader holds no `org:manage`.
@@ -1206,7 +1206,7 @@ describe("this week", () => {
       page,
       routes({ "/v1/me": { ...ME, role: "staff", permissions: ["calls:read", "leads:read"] } }),
     );
-    await screen.findByText("Captured after hours");
+    await screen.findByText("Captured after hours, 7 days");
     expect(screen.queryByText("Spend this month")).toBeNull();
     expect(calls.some((c) => c.path === "/v1/usage")).toBe(false);
   });
@@ -1281,6 +1281,13 @@ describe("your agents", () => {
 
 /** Finding 24: the dashboard says how many questions went unanswered and where to teach them. */
 describe("unanswered questions", () => {
+  it("does not say there is nothing to do while it is still counting", async () => {
+    // Folded to one line, as on a phone.
+    await renderClientPage(page, routes({ "/v1/attention": stillLoading() }));
+    await screen.findByText("Checking what needs you…");
+    expect(screen.queryByText("Nothing to do")).toBeNull();
+  });
+
   const GAP = {
     id: "gap-1",
     agent_id: "agent-1",
@@ -1485,7 +1492,7 @@ describe("proof on the home screen (D-944)", () => {
         },
       }),
     );
-    await screen.findByText("Captured after hours");
+    await screen.findByText("Captured after hours, 7 days");
     await waitFor(() => expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(true));
     await waitFor(() => expect(screen.queryByText("Working out what each result cost")).toBeNull());
     expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();
@@ -1496,7 +1503,7 @@ describe("proof on the home screen (D-944)", () => {
       page,
       routes({ "/v1/me": { ...ME, permissions: ["calls:read", "leads:read"] } }),
     );
-    await screen.findByText("Captured after hours");
+    await screen.findByText("Captured after hours, 7 days");
     expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(false);
     expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();
   });
@@ -1552,7 +1559,7 @@ describe("next steps", () => {
     // The button names the step it opens, so no line under the row repeats it.
     expect(stepLinks(card)).toEqual([
       { name: "Verify business", href: "/c/acme/go-live", primary: true },
-      { name: "Follow up", href: "/c/acme/leads", primary: false },
+      { name: "Follow up", href: "/c/acme/leads?status=hot", primary: false },
     ]);
     // E-HOT: the `hot` stage is internal; no business reads "hot lead" (founder, 5 Nov 2026).
     expect(card.textContent).toContain("2 people waiting");

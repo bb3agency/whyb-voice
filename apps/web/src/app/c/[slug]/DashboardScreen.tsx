@@ -507,7 +507,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
                           added for exactly this reason: a guess and a fact must not read the same. */}
                       <Metric
                         className="py-4"
-                        label="Captured after hours"
+                        label="Captured after hours, 7 days"
                         value={formatCount(data.after_hours_captured_7d)}
                         flashValue={String(data.after_hours_captured_7d)}
                         hint={

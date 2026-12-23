@@ -335,7 +335,8 @@ export function NextSteps({
           {HOME.goalWaiting(data.hot_leads_open, caps.callerNoun ?? "person", callersWord(caps, "people"))}
         </>
       ),
-      to: "/leads",
+      // Only the people counted here, as Improve's own row opens them.
+      to: "/leads?status=hot",
       label: HOME.goalReachedAction,
     });
   }
@@ -415,6 +416,10 @@ export function NextSteps({
   const enter = useEnterClass(ranked.map((step) => step.key));
   const allClear =
     ranked.length === 0 && attention.data !== undefined && gaps.data !== undefined && readiness.data !== undefined;
+  // The folded line counts the rows, so it waits for all of them: a read still out, or never sent,
+  // must not come out as "Nothing to do".
+  const counting =
+    attention.isLoading || gaps.isLoading || readiness.isLoading || (ranked.length === 0 && !allClear);
   const score = scored && scored.agents.length > 0 && scored.score !== null ? scored.score : null;
   // Every fix across every agent, not only the few listed here, so "to reach 100%" counts
   // what is really left.
@@ -448,7 +453,7 @@ export function NextSteps({
     return (
       <Section panel title={title} action={toggle}>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-muted">
-          <span>{HOME.nextSummary(ranked.length)}</span>
+          <span>{counting ? HOME.nextCounting : HOME.nextSummary(ranked.length)}</span>
           {score !== null ? (
             <>
               <span aria-hidden className="text-ink-faint">·</span>

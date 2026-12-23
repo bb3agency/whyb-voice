@@ -25,6 +25,7 @@ import { useAgentLifecycle, useAgents } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
+import { useKeptState } from "@/lib/keptState";
 import {
   testCallIsLive,
   testCallPollMs,
@@ -200,8 +201,9 @@ export function TrialCallCard({
   const { session, href } = useClientRealm();
   const agents = useAgents(session);
   const place = usePlaceTrialCall(session);
-  const [agentId, setAgentId] = useState("");
-  const [number, setNumber] = useState("");
+  // Found again after a change to the agent: an owner tests, edits and tests again, from the same phone.
+  const [agentId, setAgentId] = useKeptState(`trial-call:${session.orgSlug}:agent`, "");
+  const [number, setNumber] = useKeptState(`trial-call:${session.orgSlug}:number`, "");
   const { mine: numberIsMine, setMine: setNumberIsMine } = useOwnNumberTick(number);
   const offerPaperwork = usePaperwork();
 
@@ -209,7 +211,7 @@ export function TrialCallCard({
   // draft is got ready first (the same `/prepare` the first run uses), and the server says in
   // its own words what stops that.
   const dialers = agents.data?.filter((agent) => !isDeleted(agent));
-  const chosen = agentId || (dialers !== undefined && dialers.length > 0 ? dialers[0].id : "");
+  const chosen = dialers?.some((agent) => agent.id === agentId) ? agentId : (dialers?.[0]?.id ?? "");
   const chosenAgent = dialers?.find((agent) => agent.id === chosen);
   const prepare = useAgentLifecycle(session, chosen);
   // Both failures are said beside the form (ProblemNotice below), so neither is toasted.
