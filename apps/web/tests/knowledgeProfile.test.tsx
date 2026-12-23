@@ -61,6 +61,21 @@ async function fromMenu(list: HTMLElement, item: string) {
   await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
 }
 
+describe("the card that teaches, on a phone", () => {
+  it("closes again with what was typed kept, and gives the focus back to its button", async () => {
+    await renderKnowledge(PLANS);
+    const open = await screen.findByRole("button", { name: "Add something they should know" });
+    fireEvent.click(open);
+    const box = screen.getByRole("textbox", { name: "What should your agents know?" });
+    fireEvent.change(box, { target: { value: "We close at 8." } });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const again = screen.getByRole("button", { name: "Add something they should know" });
+    expect(document.activeElement).toBe(again);
+    fireEvent.click(again);
+    expect(screen.getByRole("textbox", { name: "What should your agents know?" })).toHaveProperty("value", "We close at 8.");
+  });
+});
+
 describe("the name of the offer choice", () => {
   it("is not guessed while the business's own word is being read, and general when it cannot be", async () => {
     await renderKnowledge(PLANS, { "/v1/business-profile": stillLoading() });

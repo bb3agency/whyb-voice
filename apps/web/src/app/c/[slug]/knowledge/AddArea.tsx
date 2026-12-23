@@ -4,6 +4,7 @@ import { useId, useState, type ComponentType, type ReactNode } from "react";
 import { FileUp, Link2, MessageCircleQuestion, MessageSquareText, Tag } from "lucide-react";
 
 import { Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { RestrictionNote } from "@/components/ui";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import { useClientSession } from "@/lib/api/session";
@@ -53,11 +54,15 @@ export function AddArea({
   allowed,
   reason,
   onShowList,
+  onClose,
 }: {
   allowed: boolean;
   reason: string | null;
   /** Shows the list a file sent here lands in. */
   onShowList: () => void;
+  /** Folds the card back into its button on a phone, with what was typed kept; absent while it holds
+   *  something to check. */
+  onClose?: () => void;
 }) {
   const session = useClientSession();
   const profile = useBusinessProfile(session);
@@ -116,13 +121,26 @@ export function AddArea({
   return (
     <Panel>
       <section aria-labelledby={headingId} className="@container">
-        <div>
-          <h2 id={headingId} className="text-heading text-ink">
-            Teach your agents
-          </h2>
-          <p className="mt-1 text-body text-ink-muted">
-            Anything you would tell a new member of staff.
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={headingId} className="text-heading text-ink">
+              Teach your agents
+            </h2>
+            <p className="mt-1 text-body text-ink-muted">
+              Anything you would tell a new member of staff.
+            </p>
+          </div>
+          {onClose ? (
+            // The page says where it shows (`--fold`): this card is a container of its own, so its own
+            // width cannot tell one column from two.
+            <button
+              type="button"
+              className={`${TEXT_ACTION} -my-1.5 -mr-2 shrink-0 touch:-my-3 [display:var(--fold,none)]!`}
+              onClick={onClose}
+            >
+              Close
+            </button>
+          ) : null}
         </div>
 
         <div

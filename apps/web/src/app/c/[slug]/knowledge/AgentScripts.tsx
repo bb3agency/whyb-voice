@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
 import { Group } from "./KnowledgeGroup";
@@ -39,7 +40,7 @@ export function AgentScripts({ query }: { query: string }) {
             </div>
             <Link
               href={href(`/c/${session.orgSlug}/${place.path}`)}
-              className="text-meta text-brand-strong underline-offset-2 hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
+              className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
             >
               {place.open}
             </Link>

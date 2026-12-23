@@ -210,6 +210,7 @@ describe("the approval gate as the client sees it", () => {
 
     await screen.findByText("Opening hours");
     expect(container.textContent).toContain("Not accepted");
+    expect(container.textContent).toContain("Teach it again as short facts, or remove it.");
     expect(container.textContent).not.toContain("In use");
   });
 

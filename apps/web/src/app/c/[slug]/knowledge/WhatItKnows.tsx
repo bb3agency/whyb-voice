@@ -39,6 +39,7 @@ import {
   type Fact,
   type PinnedNotYetOn,
 } from "@/lib/api/teach";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AgentScripts } from "./AgentScripts";
 import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
@@ -142,15 +143,15 @@ export function WhatItKnows({
     links,
     notes: notes.filter((n) => n.state === "in_use").length,
   });
+  // A count is said only once every read it adds up has answered.
+  const counted = Boolean(uploads.data) && Boolean(notesRead.data) && Boolean(profile.data);
   const anything =
     pinned.length + other.length + files.length + links.length + notes.length + tally.business > 0;
   // "Nothing yet" is said only when every read answered; a read still out is not empty.
   const empty =
     !anything &&
     allNotes.length === 0 &&
-    Boolean(uploads.data) &&
-    Boolean(notesRead.data) &&
-    Boolean(profile.data);
+    counted;
   const shown =
     shownPinned.length +
     shownOther.length +
@@ -222,10 +223,16 @@ export function WhatItKnows({
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <p className="text-body font-semibold text-ink">
-              {formatCount(tally.total)} {tally.total === 1 ? "thing" : "things"} your agents know
+              {counted
+                ? `${formatCount(tally.total)} ${tally.total === 1 ? "thing" : "things"} your agents know`
+                : "What your agents know"}
             </p>
             <NeedsYouTally
-              tones={[...current.map((u) => uploadState(u).tone), ...notes.map((n) => noteTone(n.state))]}
+              rows={[
+                ...files.map((u) => ({ tone: uploadState(u).tone, anchor: ANCHORS.files })),
+                ...links.map((u) => ({ tone: uploadState(u).tone, anchor: ANCHORS.links })),
+                ...notes.map((n) => ({ tone: noteTone(n.state), anchor: ANCHORS.notes })),
+              ]}
             />
           </div>
           <TallyList tally={tally} />
@@ -362,21 +369,27 @@ export function WhatItKnows({
  * The rows that are not reaching the agents, counted by kind beside the total, so an owner
  * sees there is something to open without scrolling every group. Only waiting and broken
  * rows are counted, and only when there are some: a row of "0" chips would say nothing.
+ * Each chip leads to the group that holds the first row it counts.
  */
-export function NeedsYouTally({ tones }: { tones: NoticeTone[] }) {
-  const waiting = tones.filter((tone) => tone === "warn").length;
-  const broken = tones.filter((tone) => tone === "stop").length;
-  if (waiting === 0 && broken === 0) return null;
+export function NeedsYouTally({ rows }: { rows: { tone: NoticeTone; anchor: string }[] }) {
+  const waiting = rows.filter((row) => row.tone === "warn");
+  const broken = rows.filter((row) => row.tone === "stop");
+  if (waiting.length === 0 && broken.length === 0) return null;
+  const link = "rounded-md underline-offset-2 hover:underline touch:py-3";
   return (
     <ul aria-label="Not in use yet" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {broken > 0 && (
+      {broken[0] && (
         <li>
-          <StatusPill tone="stop">{formatCount(broken)} not working</StatusPill>
+          <a href={`#${broken[0].anchor}`} className={link}>
+            <StatusPill tone="stop">{formatCount(broken.length)} not working</StatusPill>
+          </a>
         </li>
       )}
-      {waiting > 0 && (
+      {waiting[0] && (
         <li>
-          <StatusPill tone="warn">{formatCount(waiting)} waiting</StatusPill>
+          <a href={`#${waiting[0].anchor}`} className={link}>
+            <StatusPill tone="warn">{formatCount(waiting.length)} waiting</StatusPill>
+          </a>
         </li>
       )}
     </ul>
@@ -537,6 +550,7 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
     successToast: "Pinned. Agents always have it.",
   });
   const valid = useFormValidation();
+  useUnsavedGuard(question.trim() !== "" || answer.trim() !== "");
   // A question and its answer written as one pair (D-827), so the answer always fits the
   // question shown above it.
   const eg = useVerticalExamples();
@@ -586,10 +600,10 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
           type="submit"
           variant="primary-sm"
           status={addFeedback.status}
-          pendingLabel="Adding…"
-          successLabel="Added"
+          pendingLabel="Pinning…"
+          successLabel="Pinned"
         >
-          Add
+          Pin it
         </ActionButton>
         <ActionButton variant="secondary-sm" disabled={add.isPending} onClick={onDone}>
           Cancel
@@ -652,6 +666,7 @@ function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; 
   const [text, setText] = useState(fact.text);
   const [question, setQuestion] = useState(fact.question ?? "");
   const valid = useFormValidation();
+  useUnsavedGuard(editing && (text !== fact.text || question !== (fact.question ?? "")));
   const row = useRowFocus(editing);
   const pinning = edit.isPending && !editing;
   // Each Edit starts from the fact as stored now, so text left by a Cancel, or a fact that

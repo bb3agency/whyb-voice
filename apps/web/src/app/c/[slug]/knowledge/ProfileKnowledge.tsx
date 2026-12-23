@@ -15,6 +15,7 @@ import {
   ProblemNotice,
   Skeleton,
 } from "@/components/ui";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import {
   showsPrice,
   stepCopy,
@@ -28,6 +29,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { Group, useRowFocus } from "./KnowledgeGroup";
 
@@ -126,7 +128,7 @@ export function ProfileKnowledge({ query }: { query: string }) {
   const detailsLink = (
     <Link
       href={href(`/c/${session.orgSlug}/settings/business`)}
-      className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+      className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
       aria-label="Edit in Business details"
     >
       Edit
@@ -504,6 +506,9 @@ export function OfferForm({
   const badPrice = price.trim() !== "" && !PRICE.test(price.trim());
   const valid = useFormValidation();
   const { form, next } = useAddAnother(valid);
+  useUnsavedGuard(
+    name !== (initial?.name ?? "") || price !== (initial?.price_inr ?? "") || notes !== (initial?.notes ?? ""),
+  );
   const priceId = useId();
   const submit = () => {
     if (disabled || mutation.isPending) return;
@@ -557,7 +562,7 @@ export function OfferForm({
           />
         ) : null}
         <TextField
-          label="Note"
+          label="Note (optional)"
           value={notes}
           onChange={setNotes}
           maxLength={200}
@@ -599,6 +604,7 @@ export function QuestionForm({
   const [answer, setAnswer] = useState(initial?.answer ?? "");
   const valid = useFormValidation();
   const { form, next } = useAddAnother(valid);
+  useUnsavedGuard(question !== (initial?.question ?? "") || answer !== (initial?.answer ?? ""));
   const submit = () => {
     if (disabled || mutation.isPending) return;
     onSubmit({ question: question.trim(), answer: answer.trim() }, () => {

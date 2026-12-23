@@ -30,6 +30,7 @@ import {
   type TeachItem,
   type Teaching,
 } from "@/lib/api/teach";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { useKnowledgeCopilot } from "./copilot";
 
@@ -101,6 +102,9 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
   const copy = useBusinessCopy(session);
   const open = useOpenTeaching(session);
   const [words, setWords] = useState("");
+  // Handed to Pip, the words are safe with it; typed and not sent, they are only here.
+  const [given, setGiven] = useState("");
+  useUnsavedGuard(words.trim() !== "" && words.trim() !== given);
   // What the last save did, said beside the box it came back to (REDESIGN-2: saves are
   // confirmed where the person is looking, never by a toast).
   const [saved, setSaved] = useState<{ note: string; at: number } | null>(null);
@@ -156,7 +160,10 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
         <form
           className="space-y-3"
           noValidate
-          onSubmit={valid.onSubmit(() => openAssistant({ prompt: teachRequest(words.trim()) }))}
+          onSubmit={valid.onSubmit(() => {
+            setGiven(words.trim());
+            openAssistant({ prompt: teachRequest(words.trim()) });
+          })}
         >
           <label htmlFor={inputId} className="sr-only">
             What should your agents know?
@@ -294,6 +301,12 @@ function Review({
   const discardFeedback = useActionFeedback(discard, { errorDisplay: "inline" });
   const [items, setItems] = useState<ReviewItem[]>(() =>
     teaching.items.map((item, key) => ({ ...item, key, keep: true })),
+  );
+  useUnsavedGuard(
+    items.some((item, at) => {
+      const found = teaching.items[at];
+      return !item.keep || item.text !== found?.text || Boolean(item.pinned) !== Boolean(found?.pinned);
+    }) && !save.isSuccess && !discard.isSuccess,
   );
   const kept = items.filter((item) => item.keep && item.text.trim());
   const facts = kept.length;

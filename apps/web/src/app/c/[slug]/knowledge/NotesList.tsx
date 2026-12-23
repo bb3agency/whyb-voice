@@ -29,10 +29,15 @@ import { lookup } from "@/lib/lookup";
 /** `apps/api/kb/store.MAX_NAME_CHARS`. */
 const MAX_NAME = 120;
 
-const STATE_COPY: Record<string, { label: string; tone: NoticeTone }> = {
+/** `next` is said on a row that is not in use: whether agents say it, and what the owner can do. */
+const STATE_COPY: Record<string, { label: string; tone: NoticeTone; next?: string }> = {
   in_use: { label: "In use", tone: "ok" },
-  in_review: { label: "In review", tone: "warn" },
-  needs_attention: { label: "Not accepted", tone: "stop" },
+  in_review: { label: "In review", tone: "warn", next: "We are checking it. Your agents do not use it yet." },
+  needs_attention: {
+    label: "Not accepted",
+    tone: "stop",
+    next: "Your agents do not use it. Teach it again as short facts, or remove it.",
+  },
   getting_ready: { label: "Approved, not in use yet", tone: "neutral" },
   removed: { label: "Removed", tone: "neutral" },
 };
@@ -121,7 +126,7 @@ function NoteRow({
     successDescription: "Your agents stop using it within a minute.",
     undo: (_data, noteId) => restoreFeedback.run(noteId),
   });
-  const state = lookup(STATE_COPY, note.state) ?? { label: note.state, tone: "neutral" as const };
+  const state = lookup(STATE_COPY, note.state) ?? { label: note.state, tone: "neutral" as const, next: undefined };
 
   return (
     <li className="py-3">
@@ -156,6 +161,7 @@ function NoteRow({
             </span>
             <span className="whitespace-nowrap">Changed {formatIST(note.changed_at)}</span>
           </p>
+          {state.next ? <p className="mt-1 text-meta text-ink-muted">{state.next}</p> : null}
         </div>
         <RowMenu
           label={note.name}

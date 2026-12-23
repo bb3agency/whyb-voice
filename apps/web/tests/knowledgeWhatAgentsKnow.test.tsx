@@ -120,6 +120,12 @@ describe("what a file taught the agents", () => {
 });
 
 describe("the count at the top", () => {
+  it("claims no number while a source it adds up could not be read", async () => {
+    await renderKnowledge({ "/v1/kb/uploads": problem(404) });
+    expect(await screen.findByText("Your files and links did not load.")).toBeTruthy();
+    expect(screen.queryByText(/things? your agents know/)).toBeNull();
+  });
+
   it("adds up every source the agents use, and jumps to each", async () => {
     await renderKnowledge();
     // Hours (one line), one address, one team member, and two things from the file.

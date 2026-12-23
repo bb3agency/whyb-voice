@@ -93,6 +93,34 @@ describe("How to say names", () => {
 });
 
 describe("Company training", () => {
+  it("asks before another tab takes a training being edited away", async () => {
+    window.history.replaceState(null, "", "/c/acme/knowledge?tab=training");
+    try {
+      await renderClientPage(<KnowledgeScreen />, {
+        "/v1/me": OWNER,
+        [PATH]: training({ training: "Be short.", version: 1 }),
+        "/v1/kb/notes": { notes: [] },
+        "/v1/teach/questions": { items: [], open_count: 0 },
+        "/v1/kb/teach/open": { teaching: null },
+        "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
+        "/v1/business-profile": noReply(),
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Edit training" }));
+      fireEvent.change(screen.getByLabelText("Training"), { target: { value: "Be short and kind." } });
+      fireEvent.click(screen.getByRole("tab", { name: "What they know" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+      expect(screen.getByLabelText("Training")).toHaveProperty("value", "Be short and kind.");
+      expect(window.location.search).toBe("?tab=training");
+      fireEvent.click(screen.getByRole("tab", { name: "Questions to answer" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+      expect(screen.getByRole("tab", { name: "Questions to answer", selected: true })).toBeTruthy();
+      // The address follows, so a reload opens the same tab.
+      expect(window.location.search).toBe("?tab=questions");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it.each(["training", "speak"])("is the Company training tab, opened by ?tab=%s", async (tab) => {
     window.history.replaceState(null, "", `/c/acme/knowledge?tab=${tab}`);
     try {

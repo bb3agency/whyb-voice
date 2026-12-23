@@ -13,6 +13,7 @@ import { useAddLink, useUploadDocument } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
 import type { UploadProgress } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { READ_FILE_REQUEST } from "./TeachBox";
 import {
@@ -156,6 +157,7 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
   });
   const urlInputId = useId();
   const [url, setUrl] = useState("");
+  useUnsavedGuard(url.trim() !== "");
   // The house refusal: our sentence, in our surface, rather than Chrome's bubble in
   // whatever language Chrome is set to (`components/formValidation.tsx`).
   const valid = useFormValidation();

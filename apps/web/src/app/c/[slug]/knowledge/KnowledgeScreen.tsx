@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { useDraftHold } from "@/components/draftHold";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
@@ -13,6 +14,7 @@ import { useClientSession } from "@/lib/api/session";
 import { useKbNotes } from "@/lib/api/kb";
 import { isTeachingBusy, useOpenTeaching } from "@/lib/api/teach";
 import { QUESTION_PARAM, useTeachQuestions } from "@/lib/api/teachQuestions";
+import { UnsavedRegistry } from "@/lib/useUnsavedGuard";
 
 import { AddArea } from "./AddArea";
 import { HowTheySpeak } from "./HowTheySpeak";
@@ -64,30 +66,49 @@ export function KnowledgeScreen() {
    */
   const curationWrite = useWriteAccess(session, "org:manage", "change who may add things here");
 
-  const [tab, setTab] = useState(
+  const [tab, show] = useState(
     focus !== null || params.get("tab") === "questions"
       ? "questions"
       : params.get("tab") === TRAINING_TAB || params.get("tab") === SPEAK_TAB
         ? TRAINING_TAB
         : "knows",
   );
+  // In the address too, so a reload, and Back from a call or a file, open the same tab.
+  const setTab = (next: string) => {
+    show(next);
+    const query = new URLSearchParams(window.location.search);
+    query.delete(QUESTION_PARAM);
+    if (next === "knows") query.delete("tab");
+    else query.set("tab", next);
+    const search = query.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${search ? `?${search}` : ""}`);
+  };
 
   // On a phone the card is a screen tall and stands before the tabs, so there it is one button
   // until it is wanted; a teaching waiting to be checked opens it.
   const teaching = useOpenTeaching(session).data?.status;
   const [teachPressed, setTeachPressed] = useState(false);
-  const teachOpen = teachPressed || teaching === "ready" || isTeachingBusy(teaching) || write.reason !== null;
+  const mustOpen = teaching === "ready" || isTeachingBusy(teaching) || write.reason !== null;
+  const teachOpen = teachPressed || mustOpen;
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (teachPressed) card.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+    else if (closed.current) opener.current?.focus();
   }, [teachPressed]);
 
+  const { registry, hold, question } = useDraftHold();
   // A file sent from the card lands in What they know, whichever tab is open.
   const showFiles = () => {
-    setTab("knows");
-    requestAnimationFrame(() =>
-      document.getElementById(ANCHORS.files)?.scrollIntoView({ block: "start", behavior: "smooth" }),
-    );
+    const open = () => {
+      setTab("knows");
+      requestAnimationFrame(() =>
+        document.getElementById(ANCHORS.files)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      );
+    };
+    if (tab === "knows") open();
+    else hold(open);
   };
 
   // A count only from a read that answered: while it is out or after it failed, the tab
@@ -130,6 +151,7 @@ export function KnowledgeScreen() {
               <InOrder place={1}>
                 {teachOpen ? null : (
                   <button
+                    ref={opener}
                     type="button"
                     className={`${PRIMARY_BUTTON} w-full @4xl:hidden`}
                     onClick={() => setTeachPressed(true)}
@@ -137,8 +159,20 @@ export function KnowledgeScreen() {
                     Add something they should know
                   </button>
                 )}
-                <div ref={card} className={teachOpen ? undefined : "@max-4xl:hidden"}>
-                  <AddArea allowed={write.allowed} reason={write.reason} onShowList={showFiles} />
+                <div ref={card} className={teachOpen ? "[--fold:inline-flex] @4xl:[--fold:none]" : "@max-4xl:hidden"}>
+                  <AddArea
+                    allowed={write.allowed}
+                    reason={write.reason}
+                    onShowList={showFiles}
+                    onClose={
+                      mustOpen
+                        ? undefined
+                        : () => {
+                            closed.current = true;
+                            setTeachPressed(false);
+                          }
+                    }
+                  />
                 </div>
               </InOrder>
               <InOrder place={3}>
@@ -150,45 +184,48 @@ export function KnowledgeScreen() {
           }
         >
           <InOrder place={2}>
-            <Tabs
-              label="What your agents know"
-              items={[
-                { value: "knows", label: "What they know" },
-                {
-                  value: "questions",
-                  label: open
-                    ? `Questions to answer · ${formatCount(open)}`
-                    : "Questions to answer",
-                },
-                { value: TRAINING_TAB, label: "Company training" },
-              ]}
-              value={tab}
-              onValueChange={setTab}
-              panelClassName="pt-5"
-              renderPanel={(current) =>
-                current === "questions" ? (
-                  <QuestionsToAnswer focus={focus} counted={false} />
-                ) : current === TRAINING_TAB ? (
-                  <HowTheySpeak />
-                ) : (
-                  <WhatItKnows
-                    canWrite={write.allowed}
-                    notes={notes}
-                    onAnswerQuestions={(key) => {
-                      // A key the list does not hold read "That question is already answered" on a
-                      // list nobody had answered: open the first question instead. While the list
-                      // is unread the key stands; the questions view says why it is not shown.
-                      if (questions.isSuccess && !questions.data.items.some((q) => q.key === key)) {
-                        setFocus(questions.data.items[0]?.key ?? null);
-                      } else {
-                        setFocus(key);
-                      }
-                      setTab("questions");
-                    }}
-                  />
-                )
-              }
-            />
+            <UnsavedRegistry.Provider value={registry}>
+              <Tabs
+                label="What your agents know"
+                items={[
+                  { value: "knows", label: "What they know" },
+                  {
+                    value: "questions",
+                    label: open
+                      ? `Questions to answer · ${formatCount(open)}`
+                      : "Questions to answer",
+                  },
+                  { value: TRAINING_TAB, label: "Company training" },
+                ]}
+                value={tab}
+                onValueChange={setTab}
+                panelClassName="pt-5"
+                renderPanel={(current) =>
+                  current === "questions" ? (
+                    <QuestionsToAnswer focus={focus} counted={false} />
+                  ) : current === TRAINING_TAB ? (
+                    <HowTheySpeak />
+                  ) : (
+                    <WhatItKnows
+                      canWrite={write.allowed}
+                      notes={notes}
+                      onAnswerQuestions={(key) => {
+                        // A key the list does not hold read "That question is already answered" on a
+                        // list nobody had answered: open the first question instead. While the list
+                        // is unread the key stands; the questions view says why it is not shown.
+                        if (questions.isSuccess && !questions.data.items.some((q) => q.key === key)) {
+                          setFocus(questions.data.items[0]?.key ?? null);
+                        } else {
+                          setFocus(key);
+                        }
+                        setTab("questions");
+                      }}
+                    />
+                  )
+                }
+              />
+            </UnsavedRegistry.Provider>
+            {question}
           </InOrder>
         </PageColumns>
       </PageStack>

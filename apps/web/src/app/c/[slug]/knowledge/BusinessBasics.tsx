@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { DAYS, DAY_LABELS, type BusinessProfile } from "@/lib/api/businessProfile";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
@@ -67,7 +68,7 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
       status={
         <Link
           href={href(`/c/${session.orgSlug}/settings/business`)}
-          className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+          className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
           aria-label="Edit in Business details"
         >
           Edit
