@@ -271,6 +271,14 @@ describe("who holds a client account", () => {
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
   });
 
+  it("says before the press that the only owner cannot be made staff", async () => {
+    const { calls } = await renderMembers();
+    fireEvent.change(await screen.findByLabelText(`Role for ${OWNER.name}`), { target: { value: "staff" } });
+    expect(await screen.findByText(/only owner on the account. Make somebody else an owner first/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Make them staff" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calls.some((call) => call.method === "PATCH" || call.method === "PUT")).toBe(false);
+  });
+
   it("disables both controls for an operator who may not write, with the reason", async () => {
     const { container } = await renderMembers({
       [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read"] },

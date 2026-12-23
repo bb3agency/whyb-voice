@@ -175,6 +175,7 @@ export function MemberRow({
           successLabel="Saved"
           status={roleFeedback.status}
           error={setRole.error}
+          confirmDisabled={lastOwner}
           onCancel={() => setAsked(null)}
           onConfirm={() =>
             setRole.mutate(
@@ -190,7 +191,10 @@ export function MemberRow({
           }
         >
           <p>
-            {lookup(ROLE_COPY, asked)?.label}: {lookup(ROLE_COPY, asked)?.can}
+            {/* The server refuses this one; said before the press, as the removal is. */}
+            {lastOwner
+              ? "This is the only owner on the account. Make somebody else an owner first."
+              : `${lookup(ROLE_COPY, asked)?.label}: ${lookup(ROLE_COPY, asked)?.can}`}
           </p>
         </ConfirmDialog>
       )}
