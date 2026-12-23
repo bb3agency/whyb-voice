@@ -81,11 +81,14 @@ export function useSetNumberAgent(tenantId: string) {
         `/v1/admin/tenants/${tenantId}/numbers/${numberId}/agent`,
         { method: "POST", body: { agent_id: agentId } },
       ),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
-      void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
-      // The voice-platform panel on the same page names each number's answering agent.
-    },
+    // Awaited, so the write is under way until its own list says so: ended before the re-read, the
+    // row showed the old agent beside "Saved". The voice-platform panel on the same page reads
+    // these too.
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["admin", "number-costs"] }),
+        client.invalidateQueries({ queryKey: ["admin", "numbers"] }),
+      ]),
   });
 }
 

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -235,6 +235,25 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
 
     expect(await screen.findByText("Saving…")).toBeTruthy();
     expect(picker.value).toBe(AGENT);
+  });
+
+  it("keeps the chosen agent until the row itself has it, not only until the save answers", async () => {
+    let saved = false;
+    await render({
+      ...healthy([]),
+      [COSTS_PATH]: () => (saved ? stillLoading() : [number()]),
+      [ATTACH_PATH]: () => {
+        saved = true;
+        return { number_id: NUMBER, agent_id: AGENT, bound: 1, released: 0, failed: 0, unsupported: 0 };
+      },
+    });
+
+    const picker = (await screen.findByLabelText("Answered by")) as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: AGENT } });
+    await waitFor(() => expect(saved).toBe(true));
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(picker.value).toBe(AGENT);
+    expect(screen.queryByText("Saved")).toBeNull();
   });
 
   it("sends null when the operator detaches, and says the platform stopped answering", async () => {

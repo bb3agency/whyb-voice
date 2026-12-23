@@ -87,7 +87,8 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                 }
               >
                 {asked.requested_by ?? "Someone at the account"}, {formatIST(asked.created_at)}.
-                {asked.note ? ` “${asked.note}”` : ""} Saving a higher number answers it.
+                {asked.note ? ` “${asked.note}”` : ""}
+                <span className="mt-1 block">Saving a higher number answers it.</span>
               </NoticeBox>
             )}
             <SettingRows>

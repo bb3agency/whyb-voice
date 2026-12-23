@@ -85,7 +85,7 @@ export function NumberRow({
 
   return (
     <li className="space-y-3 py-4 text-body first:pt-0 last:pb-0">
-      <div className="relative grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem_auto]">
+      <div className="relative grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem_2rem]">
         <div className="space-y-1">
           <p className="flex min-h-7 items-center font-mono text-body font-semibold text-ink">
             {formatPhone(number.e164)}
@@ -151,10 +151,11 @@ export function NumberRow({
               <p className="text-meta text-ink-muted">Reading this client&apos;s agents…</p>
             ) : (
               <label className="flex flex-wrap items-end gap-2">
-                <span className="flex min-w-0 max-w-full flex-col gap-1 lg:w-full">
-                  <span className={FIELD_LABEL}>Answered by</span>
+                {/* On a phone the words stand beside the list, so three numbers fit one screen. */}
+                <span className="flex min-w-0 max-w-full items-center gap-2 max-lg:w-full lg:w-full lg:flex-col lg:items-stretch lg:gap-1">
+                  <span className={`${FIELD_LABEL} shrink-0`}>Answered by</span>
                   <select
-                    className={`${FIELD_INLINE} lg:w-full`}
+                    className={`${FIELD_INLINE} max-lg:flex-1 sm:max-lg:max-w-80`}
                     // The choice being saved, not the old one: a list that snapped back while it
                     // saved read as refused.
                     value={(attach.isPending ? attach.variables.agentId : number.agent_id) ?? DETACHED}
@@ -166,7 +167,7 @@ export function NumberRow({
                       })
                     }
                   >
-                    <option value={DETACHED}>Nobody: this number does not ring</option>
+                    <option value={DETACHED}>Nobody, so it does not ring</option>
                     {answering.map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.name}

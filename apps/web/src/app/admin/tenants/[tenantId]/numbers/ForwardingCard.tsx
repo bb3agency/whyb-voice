@@ -102,7 +102,8 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
               );
             })
           )}
-          <dl className={FACT_GRID}>
+          {/* One fact, so it has the whole row. */}
+          <dl className="py-4 first:pt-0 last:pb-0">
             <Fact label="Save-our-number message">
               {data.save_number_enabled ? `On · ${data.save_number_sent} sent` : "Off"}
             </Fact>
