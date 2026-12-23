@@ -591,9 +591,7 @@ export async function scanTarget(
       if (palette === "dark") {
         // On <html>, because `@custom-variant dark (&:is(.dark *))` needs an ancestor.
         await page.evaluate(() => document.documentElement.classList.add("dark"));
-        // One frame for the CSS variables to resolve, plus room for any transition on
-        // the tokens to settle before colours are sampled.
-        await page.waitForTimeout(400);
+        await coloursSettled(page);
       }
       const result = await runAxe(page);
       scans.push({
@@ -612,6 +610,33 @@ export async function scanTarget(
   } finally {
     await context.close();
   }
+}
+
+/**
+ * Waits until no colour on the page has changed for half a second.
+ *
+ * Under reduced motion every element still has a transition of a hundredth of a millisecond, and an
+ * inherited colour then moves down the tree one level a frame. How long that takes follows from the
+ * page's depth and the machine's load, so a fixed pause samples a deep page half changed.
+ */
+async function coloursSettled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const colours = () =>
+      Array.from(document.querySelectorAll("*"), (el) => {
+        const style = getComputedStyle(el);
+        return style.color + style.backgroundColor;
+      }).join();
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+    const limit = performance.now() + 20_000;
+    let last = colours();
+    for (let same = 0; same < 5; ) {
+      if (performance.now() > limit) throw new Error("the page's colours never settled");
+      await pause();
+      const now = colours();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  });
 }
 
 /**
