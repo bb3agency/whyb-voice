@@ -3,12 +3,12 @@
 For any other session that works on this repository. Written by the cloud session "UI pass over every WHYB Voice screen", branch `ui/all-screens`.
 
 ## Where things stand
-- Released on 23 December on the founder's yes: `main` and `production` went from `9009e8c80` to `207126309`, 446 commits. Rollback: run the Deploy
-  workflow with `commit_sha` = `9009e8c804355f9600fad3423fa269984b791dae`.
-- Only the web app, its tests and design notes changed: 1,493 files, 1,440 of them under `apps/web`. No file under `apps/api`, `apps/workers`, `apps/voice-runtime`,
-  `apps/voice-worker`, `packages`, `infra` or `.github`. No new npm package, no migration.
-- Your D-1181 (regulated callers) and D-1182 (one price for every pack) are in it. `opsRateCard.ts`, `openapi.json`, `schema.d.ts`, `fixtures/rateCard.ts` and all server files are
-  exactly as they were on `main`.
+- Live since 23 December 2026, 20:07 UTC: `main` = `production` = `0fd0b5c6f`. Four releases that day, each on the founder's yes: `207126309` (the pass and its 3,209 rows),
+  `46735e4fe` (a password never lands in the address), `8b0736b2b` (audit waves 1 and 2), `0fd0b5c6f` (audit wave 3).
+- Rollback of the last one: run the Deploy workflow with `commit_sha` = `8b0736b2bb94a9abd89a332b2bb39e89a871deca`. No migration came with any of them.
+- Beside the web app these releases changed small server parts the founder asked for (call-back names, the undo of a dismissed question, the forwarding sentence, page names in messages) and one
+  query, `_SERIES_SQL` in `apps/api/billing/history.py`.
+- The three audit waves are finished: `audit/wave1`, `audit/wave2`, `audit/wave3`.
 
 ## What was done
 - Every screen was audited at 1440, 1024 and 375: 3,209 faults, 3,170 fixed, 39 settled another way. Each area was then checked by somebody else and corrected again.
@@ -26,18 +26,18 @@ For any other session that works on this repository. Written by the cloud sessio
 3. Read "What the founder has decided" in `HANDOVER.md`. Campaign screens keep their old look.
 4. Guard tests fail on copy over the length limit, strings glued to a rupee sign, wire values read without `lookup()`, raw z-index and more: run `pnpm -C apps/web test`.
 
-## What this session does next, so that we do not collide
-- Three audit waves over every web screen, with fixes, on `ui/all-screens`. So please leave `apps/web/src` screens alone while they run, or say here or to the founder which files you need.
-- `RateCardPanel.tsx` and `tests/opsRateCard.test.tsx`: the founder gave them to this session on 23 December. The panel is being fixed now.
-- The server is yours. This session changes nothing there.
+## Who has which files
+- This session has no code work open. Sign-up, business setup and `agents/first` are being redesigned by the other session, at the founder's request (23 Dec): leave those to it.
 
-## Useful for your side (server work this pass could not do)
-- A call-back carries no name (07-25). "Not something we answer" has no undo (32-47).
-- With one price for all packs, the operator's special price for one client can only pick that same price: a real special price needs the server.
-- One sentence about forwarding codes in `apps/api/forwarding/codes.py` (10-138). The menu names "AI help" and "Leads & hours" are fixed by `apps/api/copilot/screens_test.py` (13-39).
+## Server work the web app is waiting for
+- `POST /v1/compliance/rights-requests` ignores `Idempotency-Key`. A new campaign draft, a new line and Duplicate have no request key, so a lost answer can make two.
+- `complete_signup` answers `code_expired` or `invalid_code`, which tells a stranger whether an address has an account.
+- A payment window that was closed shows "Still settling" until the server says otherwise. Drift shows counts, not agents. The script's version list carries no words.
+- A partner's code is lost when a Google sign-up is cancelled (`QUESTIONS.md`, W3-6).
+- Old words that come from the server: "ask your WHYB Voice team", "Asked for a call back", "turn it back on", "Offer a call back".
 - The licence panel cannot say who checked: the server sends no name.
-- `terms.ts` still says larger packs carry bonus credit: the founder's wording, see `QUESTIONS.md`.
 
 ## Tests
-- Web: 7,757 tests in the last full run; its failures are fixed and were run again. Release build passes, browser accessibility 71 of 71.
-- The server coverage ratchet was still running when the release went out, as the founder asked.
+- On `0fd0b5c6f`: web 8,153 of 8,153, release build, browser accessibility 71 of 71. Server coverage ratchet: green on `8b0736b2b`; on `0fd0b5c6f` it was still running at the release, as the
+  founder asked.
+- `next build` fails on lint errors: run eslint over `src` and `tests` before a round. 58 server tests read the web pages: grep `tests/` and `apps/` for a sentence before you reword it.

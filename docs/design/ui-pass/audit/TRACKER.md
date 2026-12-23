@@ -560,8 +560,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 15-34 | B | T/commercials (In effect from, Until, Recorded, every agreement row, p | No year on any date. | fixed 103bfd2 |
 | 15-41 | B | /admin/spend, Voice cost model (two places) | Sends the reader to "the ops model-prices panel", which is not the name of any page, and gives no link. | fixed 46208e0 |
 | 15-59 | B | /admin/payments, Disputes | "held —" is shown with no meaning when nothing is held; "reason goods not received" runs on as if one phrase. | fixed c18a575 |
-| 15-63 | B | T/credits, Credit lots, Opened column | Each row is three lines of machine ids: | founder: the override stays as it was |
-| 15-65 | B | T/credits, words pointing at the old layout | "Use Correct a wrong entry above" (it now lives in the Fix or adjust drawer), "on the ledger below" inside a drawer, "Type the lot's id from above", " | founder: the override stays as it was |
+| 15-63 | B | T/credits, Credit lots, Opened column | Each row is three lines of machine ids: | fixed 23 Dec by the other session (D-1183), checked on the live version |
+| 15-65 | B | T/credits, words pointing at the old layout | "Use Correct a wrong entry above" (it now lives in the Fix or adjust drawer), "on the ledger below" inside a drawer, "Type the lot's id from above", " | fixed 23 Dec by the other session (D-1183), checked on the live version |
 | 15-74 | B | /admin/payments, Contest | Cancel throws away the written answer and chosen files at once. | fixed c18a575 |
 | 15-75 | B | T/credits, Issue a refund | The button for money that cannot come back is the ordinary green, and the amount is not on it. | fixed 9b186aa |
 | 15-76 | B | T/credits, Refund, Give credit, Re-price, End trial | The button is off with no line saying what is missing. | fixed 9b186aa |
@@ -898,7 +898,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 36-10 | B | T/credits receipts: Record, Correct, Restate / 1440, 375 | The receipt says the entry is "on the ledger below" while it stands in a drawer that covers the ledger; nothing is below. | fixed 9b186aa |
 | 36-11 | B | T/credits receipts: Record, Correct, Restate / 1440, 375 | Two or three raw 36-letter ids inside sentences ("Entry 0190a1b2-c3d4-…", "It opened lot 0190a1b2-…"). | fixed 9b186aa |
 | 36-12 | B | T/credits, Correct that empties the wallet / 375 | The worst news of the act, "Sri Clinic cannot place or answer calls until this wallet is topped up", comes last, under the ids: | fixed 9b186aa |
-| 36-13 | B | T/credits, Re-price a lot, done / 1440 | The receipt says "Re-priced. | founder: the override stays as it was |
+| 36-13 | B | T/credits, Re-price a lot, done / 1440 | The receipt says "Re-priced. | fixed 23 Dec by the other session (D-1183), checked on the live version |
 | 36-14 | B | T/credits, where the receipt stands / all | Three places in one group of nine forms: | fixed 9b186aa |
 | 36-15 | B | T/credits, Make paid, done / 1440, 375 | The form stays full (reason, 500, 500) under a grey "Make paid and give ₹500.00" for good, with the red "becomes a paid account now" still above the g | fixed 9b186aa |
 | 36-16 | B | T/credits, Start trial, done / 1440, 375 | "Enter how many days this client was promised." stands under the green "On us for 14 days", as if the act had failed. | fixed 9b186aa |
@@ -2241,7 +2241,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 15-58 | C | T/commercials, platform fee, 1440 | "Raised 01 Dec, 01:30 pm; grace ends 08 Dec, 05:30 am. | fixed 9b186aa |
 | 15-60 | C | /admin/payments, Recent payments | Method shows raw "upi", "card". | fixed c18a575 |
 | 15-61 | C | /admin/payments, set-up not finished | The words become "Razorpay is taking payments in unset mode". | fixed c18a575 |
-| 15-62 | C | T/credits wallet history foot | 45 words, a dash and WHOLE in capitals. | founder: the override stays as it was |
+| 15-62 | C | T/credits wallet history foot | 45 words, a dash and WHOLE in capitals. | fixed 23 Dec by the other session (D-1183), checked on the live version |
 | 15-64 | C | T/credits, wrong-credit fold and WalletSummary | "Full list: | fixed 9b186aa |
 | 15-66 | C | /admin/calling-numbers | "5 numbers of 2 clients are still to file. | fixed 1814f2a |
 | 15-67 | C | /admin/new-numbers | Four sentences at the top; "2 clients not told what to do yet."; each row says "Now +91 …" and once "Now … New …". | fixed 1814f2a |
@@ -2283,7 +2283,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 15-114 | C | /admin/qa-sampling/<id>, after a failed save | The red notice opens above the question, far from the button pressed (about 330px at 1440), and pushes the choices down. | fixed bb19896 |
 | 15-115 | C | /admin/qa-sampling/<id>, after a failed save | The green "Try again" button carries a red outline, red on green. | fixed by the shared kit, seen on the page |
 | 15-116 | C | /admin/qa-sampling/<id> | The round choice marks are not level with their word; hints are 12px. | fixed by the shared kit, seen on the page |
-| 15-117 | C | T/credits, Re-price a lot | "choose a lot first" is lower case in typewriter letters inside the confirm box, and "Type the lot's id from above" stays under it before a lot is cho | founder: the override stays as it was |
+| 15-117 | C | T/credits, Re-price a lot | "choose a lot first" is lower case in typewriter letters inside the confirm box, and "Type the lot's id from above" stays under it before a lot is cho | fixed 23 Dec by the other session (D-1183), checked on the live version |
 | 15-118 | C | /admin/payments, Contest | The line by the button asks only for "at least 10 characters" though a file is needed too, so the button stays off after writing without a clear reaso | fixed c18a575 |
 | 15-119 | C | /admin/payments, Contest | The form is a tinted box with a dashed box inside it, inside the white panel: | fixed c18a575 |
 | 15-120 | C | /admin/payments, Recent payments | Each row leads with the payment's machine id in typewriter letters; the client's name is not shown, only "Open client". | fixed c18a575 |

@@ -102,6 +102,8 @@ This replaces "one pull request, not merged" for this pass.
 3. Then three more audit waves over the whole app (the founder cut it from five on 23 Dec). Each wave finds what is left, and it is fixed.
 4. Then it is released again the same way.
 
+**All four steps are done (23 Dec 2026, `HANDOFF.md` has the versions).**
+
 **The founder said yes again on 23 Dec 2026: push and deploy while the tests run.** Merge `origin/main` in first. The release after the audit waves needs its own yes.
 
 ### One price for every pack (D-1182, 23 Dec 2026)
