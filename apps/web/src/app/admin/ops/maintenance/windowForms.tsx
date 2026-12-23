@@ -42,11 +42,19 @@ function reasonProblem(reason: string): string | null {
     : null;
 }
 
-/** What is still missing from the window's times, or null. */
-function timesProblem(starts: string | null, ends: string | null): string | null {
+/** What the API refuses too (`apps/api/ops/maintenance.py`): the shortest window, and how far ahead one may be. */
+const SHORTEST_MIN = 5;
+const FURTHEST_DAYS = 90;
+
+/** What is still missing from the window's times, or null. `opens`: its start is being chosen now. */
+export function timesProblem(starts: string | null, ends: string | null, opens: boolean): string | null {
   if (starts === null) return "Choose when it opens.";
+  const start = Date.parse(starts);
+  if (opens && start <= Date.now()) return "Choose an opening time still to come.";
+  if (opens && start - Date.now() > FURTHEST_DAYS * 86_400_000) return `Open it within ${FURTHEST_DAYS} days.`;
   if (ends === null) return "Choose when it ends.";
-  return new Date(ends) <= new Date(starts) ? "It must end after it opens." : null;
+  if (Date.parse(ends) <= start) return "It must end after it opens.";
+  return Date.parse(ends) - start < SHORTEST_MIN * 60_000 ? `Give it at least ${SHORTEST_MIN} minutes.` : null;
 }
 
 /** The draft keeps the drain as text (what `windowDraft` compares); the field works in numbers. */
@@ -89,7 +97,7 @@ export function AmendWindowDrawer({
   const amendment = amendmentOf(current, draft);
   const dirty = hasChanges(amendment);
   const problem =
-    timesProblem(istInputToInstant(draft.startsAt), istInputToInstant(draft.endsAt)) ??
+    timesProblem(istInputToInstant(draft.startsAt), istInputToInstant(draft.endsAt), amendment.startsAt !== undefined) ??
     reasonProblem(draft.reason);
   const movable = current.state === "scheduled";
   const save = (event: FormEvent) => {
@@ -200,7 +208,7 @@ export function ScheduleWindowDrawer({
   const [drain, setDrain] = useState(DEFAULT_DRAIN);
   const start = istInputToInstant(startsAt);
   const finish = istInputToInstant(endsAt);
-  const missing = timesProblem(start, finish) ?? reasonProblem(reason);
+  const missing = timesProblem(start, finish, true) ?? reasonProblem(reason);
   const dirty = startsAt !== "" || endsAt !== "" || reason !== "" || drain !== DEFAULT_DRAIN;
   useUnsavedGuard(dirty);
   const plan = (event: FormEvent) => {
@@ -227,7 +235,7 @@ export function ScheduleWindowDrawer({
             onChange={setStartsAt}
             hint={`Clients are emailed ${leadHours} ${leadHours === 1 ? "hour" : "hours"} ahead. Closer than that, they get less notice.`}
           />
-          <p className="-mt-2 text-meta text-ink-muted">
+          <p className="-mt-2 text-meta text-ink-muted touch:-mb-3 touch:-mt-4">
             <Link
               href={configHref("notifications", { setting: "maintenance_notice_lead_hours" })}
               className={TEXT_ACTION}

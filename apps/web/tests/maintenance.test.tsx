@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
+import { timesProblem } from "@/app/admin/ops/maintenance/windowForms";
 import { formatDateShort } from "@/components/arc/ist-dates";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import {
@@ -374,6 +375,16 @@ describe("a new window", () => {
     expect(await screen.findByText("Choose when it opens.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Schedule it" }));
     expect(view.calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("says what is wrong with the times before they are sent", () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    expect(timesProblem(at(-10), at(60), true)).toBe("Choose an opening time still to come.");
+    expect(timesProblem(at(60 * 24 * 91), at(60 * 24 * 92), true)).toBe("Open it within 90 days.");
+    expect(timesProblem(at(60), at(62), true)).toBe("Give it at least 5 minutes.");
+    expect(timesProblem(at(60), at(120), true)).toBeNull();
+    // An open window's start is behind it, and moving its end is still allowed.
+    expect(timesProblem(at(-10), at(60), false)).toBeNull();
   });
 
   it("refuses a change that ends the window before it opens", async () => {
