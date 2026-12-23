@@ -2,7 +2,7 @@
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useEmailHealth, useRetryEmail, type BouncingAddress } from "@/lib/api/emailHealth";
 import { useClientSession } from "@/lib/api/session";
@@ -47,7 +47,7 @@ export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason:
       </p>
       <p className="text-meta text-ink-muted">
         To use a different address,{" "}
-        <a href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}`} className={TEXT_ACTION}>
+        <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_ACTION}>
           ask us
         </a>
         .

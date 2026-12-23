@@ -19,7 +19,7 @@ import { WrapAddress } from "@/components/wrapAddress";
 import type { Invoice } from "@/lib/api/invoice";
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
-import { PLACEHOLDERS } from "@/lib/legal/placeholders";
+import { SUPPLIER_NAME } from "@/lib/companyFacts";
 
 /**
  * THE invoice sheet — one component, rendered by both realms (SLICE AL).
@@ -106,7 +106,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
               taken with a CA, not one this component may make. The fallback is the trade
               name the founder contracts under (`lib/legal/placeholders.ts`,
               LEGAL_ENTITY_NAME), so an unconfigured document still names somebody. */}
-          <p className="font-semibold">{data.supplier.legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value}</p>
+          <p className="font-semibold">{data.supplier.legal_name ?? SUPPLIER_NAME}</p>
           {data.supplier.address && <PartyDetail preLine>{data.supplier.address}</PartyDetail>}
           {data.supplier.gstin && (
             <PartyDetail>

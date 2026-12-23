@@ -15,7 +15,7 @@ import {
 import { formatINRExact, formatIST } from "@/components/ui";
 import { WrapAddress } from "@/components/wrapAddress";
 import type { PaymentReceipt } from "@/lib/api/wallet";
-import { PLACEHOLDERS } from "@/lib/legal/placeholders";
+import { SUPPLIER_NAME } from "@/lib/companyFacts";
 
 /**
  * THE receipt sheet for one credit payment — a document, not a panel.
@@ -55,7 +55,7 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
   // Who was paid is always named: the configured legal name, else the registered enterprise
   // name every legal document uses (`invoiceDocument.tsx` falls back the same way). No
   // address is invented when none is configured (D-532).
-  const supplierName = data.supplier_legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value;
+  const supplierName = data.supplier_legal_name ?? SUPPLIER_NAME;
 
   return (
     <DocumentSheet>

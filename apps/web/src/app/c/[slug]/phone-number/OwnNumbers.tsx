@@ -63,7 +63,7 @@ import {
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { useShellWallet } from "@/lib/api/wallet";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { lookup } from "@/lib/lookup";
 
 import { StatusPill } from "@/components/console/statusPill";
@@ -338,7 +338,7 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
                 {detailsStatus === "rejected" && (
                   <a
                     className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Correct our business details")}`}
+                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Correct our business details")}`}
                   >
                     Ask us to correct them
                   </a>
@@ -346,7 +346,7 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
                 {detailsStatus === "needs_gst" && (
                   <a
                     className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our GST registration")}`}
+                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Our GST registration")}`}
                   >
                     Contact us
                   </a>

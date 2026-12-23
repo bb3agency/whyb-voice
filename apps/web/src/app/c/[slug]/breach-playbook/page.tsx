@@ -9,7 +9,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
 import { NOTICE_BAR, NOTICE_BASE, PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -27,7 +27,6 @@ import { BREACH_COPY as COPY, BREACH_STEPS, CUSTOMER_MESSAGE, RECORD_SHEET } fro
  */
 export default function BreachPlaybookPage() {
   const { session, href } = useClientRealm();
-  const supportEmail = resolvePlaceholders("{{SUPPORT_EMAIL}}");
 
   useCopilotSurface({
     route: "/c/{slug}/breach-playbook",
@@ -90,13 +89,13 @@ export default function BreachPlaybookPage() {
                       <Link className={PRIMARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/settings/team`)}>
                         {COPY.openTeam}
                       </Link>
-                      <a className={SECONDARY_BUTTON_SM} href={`mailto:${supportEmail}?subject=Possible%20data%20breach`}>
+                      <a className={SECONDARY_BUTTON_SM} href={`mailto:${SUPPORT_EMAIL}?subject=Possible%20data%20breach`}>
                         {COPY.tellUs}
                       </a>
                       {/* The address itself, for a computer with no mail program set up. */}
                       <InfoTip label="our address" align="end">
                         <p>Write to us at</p>
-                        <CopyButton value={supportEmail} label={supportEmail} variant="text" />
+                        <CopyButton value={SUPPORT_EMAIL} label={SUPPORT_EMAIL} variant="text" />
                       </InfoTip>
                     </>
                   )}

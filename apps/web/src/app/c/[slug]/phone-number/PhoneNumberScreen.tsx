@@ -10,7 +10,7 @@ import { PageColumns, PageStack, Panel, PanelSections } from "@/components/conso
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
 import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
@@ -246,7 +246,7 @@ function AskForAnother() {
       panel
       title="Need another number?"
       action={
-        <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("A phone number")}`}>
+        <a className={SECONDARY_BUTTON_SM} href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("A phone number")}`}>
           Contact us
         </a>
       }

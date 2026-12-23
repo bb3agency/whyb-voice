@@ -28,8 +28,8 @@ export const metadata: Metadata = publicPageMetadata({
   path: "/signup",
   host: "app",
   title: "Get started — WHYB Voice",
-  // True whether or not self-serve signup is open on this deployment. `SIGNUP_OPEN`
-  // defaults to CLOSED and the page then renders the "how an account is obtained today"
+  // True whether or not self-serve signup is open on this deployment. It is closed
+  // by default and the page then renders the "how an account is obtained today"
   // panel instead of the form, so a description promising a form would be false half the
   // time — and the half where it is false is the one a stranger arrives on.
   description:

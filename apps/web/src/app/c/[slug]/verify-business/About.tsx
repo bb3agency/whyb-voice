@@ -8,7 +8,7 @@ import { Section } from "@/components/console/section";
 import { MonoValue, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import { documentKindLabel, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
 import { Term } from "@/lib/glossary";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 import { LEAD_IN, LIST, joinDocument, stateLabel } from "./copy";
 
@@ -153,7 +153,7 @@ function PhoneNumbers({ verified }: { verified: boolean }) {
           address or signatory changed? Tell us.
         </li>
       </ul>
-      <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our business details changed")}`}>
+      <a className={SECONDARY_BUTTON_SM} href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Our business details changed")}`}>
         Tell us about a change
       </a>
       {!verified && (

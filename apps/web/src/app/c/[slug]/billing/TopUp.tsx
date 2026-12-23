@@ -31,7 +31,7 @@ import {
   type TopUpIntent,
 } from "@/lib/api/billing";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import type { CreditLanding } from "@/lib/api/wallet";
@@ -219,7 +219,7 @@ export function TopUp({
             <p>{selected ? TOPUP_COPY.bankDetails : TOPUP_COPY.bankPick}</p>
             <a
               className={`${SECONDARY_BUTTON} mt-2 w-full justify-center sm:w-auto`}
-              href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent(
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
                 `Bank details for a top-up${wanted} (${session.orgSlug})`,
               )}`}
             >

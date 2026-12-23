@@ -19,9 +19,8 @@
  *  - `signup_load_shed` — the platform is in reduced/emergency/maintenance mode and is
  *    not creating accounts. Transient; "try again shortly" is the honest answer.
  *
- * There is no way to ASK the API whether signup is open before submitting — there is no
- * probe endpoint, and `POST /v1/auth/signup` is the only thing that knows. Until there
- * is one, the deployment's own build-time answer stands in; see `SIGNUP_OPEN` in `lib/signupConfig.ts`.
+ * The page asks whether signup is open before it draws a form (`GET /v1/auth/client/
+ * sign-in-options`); `POST /v1/auth/signup` still decides, so both refusals stay handled.
  */
 
 import { useRef } from "react";
@@ -79,7 +78,7 @@ export function previewSlug(name: string): string {
  * The 3-character floor is `admin_service.SLUG_RE`'s, and it is why a two-letter
  * business name ("Om") is refused as loudly as a Telugu one. Named rather than inlined
  * because both signup surfaces ask it and a form that submits what the server will
- * refuse is the failure `SIGNUP_OPEN` (`lib/signupConfig.ts`) exists to avoid. */
+ * refuse wastes the person's typing. */
 export function slugIsDerivable(name: string): boolean {
   return previewSlug(name).length >= 3;
 }

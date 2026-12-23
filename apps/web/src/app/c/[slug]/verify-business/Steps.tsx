@@ -53,7 +53,7 @@ import {
   type CompleteVerificationOut,
   type OutboundPledge,
 } from "@/lib/api/verifyBusiness";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -661,7 +661,7 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
                 pendingLabel="Opening…"
                 successLabel="Opened"
               >
-                View
+                Open
               </ActionButton>
             )
           }
@@ -903,11 +903,11 @@ function DigiLockerPath({
     // the client at the upload would send them round in a circle.
     return record.digilocker_outstanding ? (
       <div className="space-y-1 text-body text-ink">
-        <p>DigiLocker is down for now. Please contact us.</p>
+        <p>DigiLocker is down for now.</p>
         <p className="text-ink-muted">A PAN upload cannot replace this check.</p>
         <a
           className={`${SECONDARY_BUTTON_SM} mt-2`}
-          href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("DigiLocker check for our business")}`}
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("DigiLocker check for our business")}`}
         >
           Contact us
         </a>

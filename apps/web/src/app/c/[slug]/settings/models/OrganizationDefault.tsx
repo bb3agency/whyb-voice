@@ -6,7 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ModelTierSetting } from "@/components/modelTierSetting";
 import { Panel } from "@/components/console/panel";
 import { Disclosure, NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useWriteAccess } from "@/lib/api/hooks";
 import {
   platformDefaultTier,

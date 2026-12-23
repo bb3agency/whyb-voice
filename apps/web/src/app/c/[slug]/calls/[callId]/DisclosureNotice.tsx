@@ -2,7 +2,7 @@
 
 
 import { NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 /**
  * Was the disclosure line played? — the one compliance fact this screen can prove.
@@ -33,7 +33,7 @@ export function DisclosureNotice({
         action={
           <a
             className={SECONDARY_BUTTON_SM}
-            href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${subject}`}
+            href={`mailto:${SUPPORT_EMAIL}?subject=${subject}`}
           >
             Tell us
           </a>
