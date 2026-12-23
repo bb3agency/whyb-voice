@@ -139,6 +139,16 @@
   }
 }
 
+/* A phone whose text is set large (globals.css says why): the same room, in px. */
+@media (width < 18rem) {
+  :root:has([data-look="whyb"]) {
+    --panel-x: 16px;
+    --panel-y: 16px;
+    --panel-gap: 20px;
+    --cell-x: 12px;
+  }
+}
+
 @media (min-width: 40rem) {
   :root:has([data-look="whyb"]) {
     --panel-x: 1.25rem;

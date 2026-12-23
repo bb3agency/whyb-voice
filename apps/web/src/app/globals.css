@@ -1231,6 +1231,38 @@ body {
   }
 }
 
+/*
+ * A PHONE WHOSE TEXT IS SET LARGE: 375px wide at 134% and more is under 18rem. The words grow and the
+ * room round them does not, or half the screen is margins and a name stands a letter to a line; and
+ * nothing is held to one line that is wider than its box. What slides sideways keeps its line.
+ * Unlayered, so it wins over the utilities it answers.
+ */
+@media (width < 18rem) {
+  :root {
+    --spacing: 4px;
+  }
+  /* These utilities are counted in `--spacing` too, and a line has to grow with its words. */
+  .leading-4 {
+    line-height: 1rem;
+  }
+  .leading-5 {
+    line-height: 1.25rem;
+  }
+  .leading-6 {
+    line-height: 1.5rem;
+  }
+  .leading-7 {
+    line-height: 1.75rem;
+  }
+  .leading-8 {
+    line-height: 2rem;
+  }
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(.whitespace-nowrap, b):not([role="tab"], [role="radio"], :is(nav, [role="tablist"], [role="radiogroup"], pre) *) {
+    flex-shrink: 1;
+    white-space: normal;
+  }
+}
+
 /* Every tick box and round choice, so no screen names a colour or a size of its own: left alone the
    browser draws them in its own blue, at 13px. Layered, so a choice drawn another way (`sr-only`
    beside its own mark) still wins. */
