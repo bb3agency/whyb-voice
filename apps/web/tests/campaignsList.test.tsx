@@ -276,7 +276,7 @@ describe("archived campaigns (F-10)", () => {
 
   it("says Paused after Pause, though the row already offers Resume", async () => {
     let status: CampaignSummary["status"] = "running";
-    await renderClientPage(listPage(), {
+    const { calls } = await renderClientPage(listPage(), {
       "/v1/me": ME,
       [LIST_PATH]: () => pageFixture([{ ...RUNNING, status }]),
       [`POST /v1/campaigns/${RUNNING.id}/pause`]: () => {
@@ -290,6 +290,10 @@ describe("archived campaigns (F-10)", () => {
     const resume = await screen.findByRole("button", { name: `Resume ${RUNNING.name}` });
     expect(resume.textContent).toContain("Paused");
     expect(resume.textContent).not.toContain("Resumed");
+    // A second press of the same finger does not start the calls again.
+    fireEvent.click(resume);
+    await act(async () => undefined);
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([`/v1/campaigns/${RUNNING.id}/pause`]);
   });
 
   it("archives a finished campaign from its row only after a one-line confirm", async () => {

@@ -18,6 +18,7 @@ import { useEffect, useId, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ANY_LENGTH_LABEL, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -74,7 +75,7 @@ export function TeamAlertsPanel({ agent }: { agent: AlertAgent }) {
   }, [loaded]);
 
   if (rule.isLoading) return <Skeleton rows={9} label="Loading its alerts" />;
-  if (rule.error || !rule.data) {
+  if (!rule.data) {
     return (
       <ProblemNotice
         what="Its alerts did not load."
@@ -85,6 +86,7 @@ export function TeamAlertsPanel({ agent }: { agent: AlertAgent }) {
   }
   return (
     <div className="space-y-6">
+      <ReadAgainFailed what="Its alerts did not load again." read={rule} />
       <WhoHears team={rule.data.team_addresses} />
       <InCall agent={agent} rule={rule.data} canWrite={write.allowed} reason={write.reason} />
       <JobLinks jobs={rule.data.jobs} agentName={agent.name} />
@@ -135,7 +137,7 @@ export function Tick({
 
 export function Group({ legend, children }: { legend: ReactNode; children: ReactNode }) {
   return (
-    <fieldset>
+    <fieldset className="min-w-0 [overflow-wrap:anywhere]">
       <legend className={`${FIELD_LABEL} mb-1`}>{legend}</legend>
       {children}
     </fieldset>

@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FootedDrawer } from "@/components/formFoot";
 import { SheetLink } from "@/components/spreadsheetField";
-import { Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ANY_LENGTH_LABEL, Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useCredentials, type JobRef } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
@@ -157,7 +157,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
               Switched off for {page.agent_name}: {namesOf(offForAgent.map((parts) => integrationTitle(parts, eg)))}.
             </p>
           ) : null}
-          <Link href={agentPage} className={`${TEXT_ACTION} text-meta`}>
+          <Link href={agentPage} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL} text-meta`}>
             Change what {page.agent_name} may use
           </Link>
         </div>

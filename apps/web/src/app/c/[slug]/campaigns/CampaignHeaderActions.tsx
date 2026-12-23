@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArchiveRestore, Pencil } from "lucide-react";
 
 import { ButtonGroup, type GroupAction } from "@/components/arc/button-group";
-import { useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback, useOnePress, type ActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import {
   useArchiveCampaign,
@@ -84,8 +84,21 @@ export function CampaignHeaderActions({
   const copyHeld = (withUnreached: boolean) =>
     (duplicate.isSuccess && duplicate.data.id !== campaignId) ||
     (duplicate.isPending && duplicateStatus(withUnreached) !== "pending");
+  // Two presses before the button shows it is working would make two drafts.
+  const onePress = useOnePress();
   const copy = (withUnreached: boolean) =>
-    duplicate.mutate({ with_unreached: withUnreached }, { onSuccess: (made) => onCopied(made.id) });
+    onePress((release) =>
+      duplicate.mutate(
+        { with_unreached: withUnreached },
+        { onSuccess: (made) => onCopied(made.id), onSettled: release },
+      ),
+    );
+
+  // Stopped from another tab, or by a press whose answer was lost: nothing is left to confirm.
+  const running = !archived && status === "running";
+  useEffect(() => {
+    if (!running && !setStatus.isPending) setConfirming((open) => (open === "stop" ? null : open));
+  }, [running, setStatus.isPending]);
 
   const actions: GroupAction[] = [];
   if (archived) {
@@ -114,13 +127,12 @@ export function CampaignHeaderActions({
   // where there is nothing to stop.
   // Stop pauses: it can always be started again, and picks up where it stopped (founder,
   // 16 Nov 2026: "the campaign can be stopped and started anytime").
-  const stoppable = !archived && status === "running";
   actions.push({
     id: "stop",
     label: "Stop campaign",
     // Its dialog shows it working and the toast says it stopped.
-    disabled: !canWrite || !stoppable,
-    hint: stoppable
+    disabled: !canWrite || !running,
+    hint: running
       ? ownerOnly
       : status === "scheduled"
         ? "Cancel its start time below."
@@ -166,7 +178,7 @@ export function CampaignHeaderActions({
         moreLabel={`More actions for ${progress.name}`}
         actions={shown}
         // A switched-off Stop looks the same whatever stands before it.
-        primaryFirst={show !== "duplicate" && (shown[0]?.id !== "stop" || stoppable)}
+        primaryFirst={show !== "duplicate" && (shown[0]?.id !== "stop" || running)}
         phoneVisible={1}
         desktopVisible={2}
         // More stands level with the buttons beside it (34px here; a thumb's 44 on touch).

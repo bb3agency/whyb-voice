@@ -41,7 +41,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
   }, [log.data]);
 
   if (log.isLoading) return <Skeleton rows={4} label="Loading this campaign's calls" />;
-  if (log.error || !rows) {
+  if (!rows) {
     return (
       <ProblemNotice
         what="This campaign's calls did not load."

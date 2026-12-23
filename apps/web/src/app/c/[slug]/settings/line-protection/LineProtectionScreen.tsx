@@ -247,6 +247,8 @@ function Problems({
   const fixed = items.some((item) => !settled(item)) ? items.filter(settled) : [];
   const shown = items.filter((item) => !fixed.includes(item));
   const newest = items.find((item) => item.can_restore);
+  // Back on already, from another tab or by a press whose answer was lost: nothing is left to ask.
+  const asking = confirming && (restore.isPending || items.some((item) => item.id === confirming.id && item.can_restore)) ? confirming : null;
 
   const row = (item: LineIncident) => (
     <li key={item.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
@@ -331,7 +333,7 @@ function Problems({
           )}
         </>
       )}
-      {confirming && (
+      {asking && (
         <ConfirmDialog
           title="Turn the line back on?"
           confirmLabel="Turn it back on"
@@ -345,10 +347,10 @@ function Problems({
             setConfirming(null);
           }}
           onConfirm={() =>
-            restore.mutate(confirming.id, { onSuccess: () => setConfirming(null) })
+            restore.mutate(asking.id, { onSuccess: () => setConfirming(null) })
           }
         >
-          Callers reach {confirming.agent_name ?? "your agent"} again now. If calls fail again, we step back in.
+          Callers reach {asking.agent_name ?? "your agent"} again now. If calls fail again, we step back in.
         </ConfirmDialog>
       )}
     </Section>

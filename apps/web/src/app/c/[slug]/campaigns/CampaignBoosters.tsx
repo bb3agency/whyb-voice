@@ -16,7 +16,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, problemToast, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
 import { BestHoursCard } from "@/components/improve/BestHoursCard";
@@ -197,6 +197,8 @@ export function TestCallForm({
   // when the number changes, unless this account already said the new number is its own.
   const { mine, setMine } = useOwnNumberTick(number);
   const choose = (value: string) => setNumber(value);
+  // A second press before the button shows it is calling would be refused, over the first's call.
+  const onePress = useOnePress();
   const result = call.data;
   const digits = asciiDigits(number);
   const typed = digits.length >= 10;
@@ -334,7 +336,7 @@ export function TestCallForm({
           disabled={!canWrite || !typed || Boolean(from.data?.unavailable)}
           title={refusal}
           waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT : null}
-          onClick={() => call.mutate({ number, numberIsMine: mine })}
+          onClick={() => onePress((release) => call.mutate({ number, numberIsMine: mine }, { onSettled: release }))}
         >
           Call me
         </ActionButton>

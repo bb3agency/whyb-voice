@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/arc/toast";
@@ -25,7 +25,7 @@ import {
   resultsFixture,
   workspaceFixture,
 } from "./campaignFixtures";
-import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
+import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * The campaign screens at their own addresses (D-773): the list, the create page and one
@@ -422,6 +422,23 @@ describe("the call settings", () => {
     expect(screen.getByText("You have unsaved changes.")).toBeTruthy();
     expect(hasOpenDrafts()).toBe(true);
   });
+
+  it("send only what was changed, so a page left open puts nothing back", async () => {
+    const { calls } = await renderClientPage(
+      campaignPage(),
+      detail(progressFixture({ status: "draft" }), { [`PATCH /v1/campaigns/${CAMPAIGN_ID}`]: noContent() }),
+    );
+    await openTab("Settings");
+    const settings = (await screen.findByLabelText("From")).closest("section")!;
+    const save = within(settings).getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "11:00" } });
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    const sent = JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}") as Record<string, unknown>;
+    expect(Object.keys(sent)).toEqual(["calling_hours"]);
+  });
 });
 
 describe("adding people to a draft", () => {
@@ -431,6 +448,39 @@ describe("adding people to a draft", () => {
     await screen.findByRole("button", { name: /Add people/ });
     expect(screen.queryByRole("searchbox", { name: "Search leads" })).toBeNull();
     expect(screen.queryByText("From your leads")).toBeNull();
+  });
+});
+
+describe("adding a pasted list", () => {
+  const paste = (text: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "Paste" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Paste rows" }), { target: { value: text } });
+    fireEvent.click(screen.getByRole("button", { name: "Add these rows" }));
+  };
+
+  it("keeps what was not sent: a row it could not read, and one added while the list was on its way", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { calls } = await renderClientPage(
+      campaignPage(),
+      detail(progressFixture({ id: CAMPAIGN_ID, status: "draft" }), {
+        [`POST /v1/campaigns/${CAMPAIGN_ID}/contacts`]: () => new Promise((resolve) => (answer = resolve)),
+      }),
+    );
+    await openTab("People");
+    await screen.findByRole("button", { name: "Paste" });
+    paste("9876543210,Priya\n12345,Bad");
+    const add = await screen.findByRole("button", { name: "Add 1 person to the campaign" });
+    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/contacts"))).toHaveLength(1));
+    paste("9876501234,Ravi");
+    answer({ added: 1, duplicate: 0, malformed: 0, foreign: 0, dnc_blocked: 0 });
+
+    expect(await screen.findByText("1 added")).toBeTruthy();
+    expect(screen.queryByText("Priya")).toBeNull();
+    expect(screen.getByText("Bad")).toBeTruthy();
+    expect(screen.getByText("Ravi")).toBeTruthy();
   });
 });
 

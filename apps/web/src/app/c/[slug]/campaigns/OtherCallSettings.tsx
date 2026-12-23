@@ -141,13 +141,14 @@ export function OtherCallSettings({
   const hoursProblem = windowRefusal(start, end);
   const followsHours = start === business.start && end === business.end;
   const followsDays = sameDays(callDays, business.days);
-  const dirty =
-    start !== own.start ||
-    end !== own.end ||
-    !sameDays(callDays, own.days) ||
-    (pickedDays !== null && pickedDays !== (asSet ? AS_SET : storedDays)) ||
-    atOnce !== progress.concurrency ||
-    numberId !== (progress.number_id ?? "");
+  const changed = {
+    hours: start !== own.start || end !== own.end,
+    days: !sameDays(callDays, own.days),
+    retries: pickedDays !== null && pickedDays !== (asSet ? AS_SET : storedDays),
+    atOnce: atOnce !== progress.concurrency,
+    number: numberId !== (progress.number_id ?? ""),
+  };
+  const dirty = Object.values(changed).some(Boolean);
   useUnsavedGuard(dirty);
   const useBusiness = () => {
     setStart(business.start);
@@ -156,16 +157,18 @@ export function OtherCallSettings({
   };
   const save = () => {
     if (hoursProblem) return;
+    // Only what was changed here: a page left open would put back the hours or the number another
+    // tab or person has changed since.
     feedback.run({
       // The business's own hours and days are sent as null, so the campaign keeps
       // following them when the business changes them.
-      calling_hours: followsHours ? null : { start, end },
-      calling_days: followsDays ? null : inWeekOrder(callDays),
-      ...(pickedDays
+      ...(changed.hours ? { calling_hours: followsHours ? null : { start, end } } : {}),
+      ...(changed.days ? { calling_days: followsDays ? null : inWeekOrder(callDays) } : {}),
+      ...(changed.retries && pickedDays
         ? { retry_policy: { max_attempts: pickedDays, gaps_minutes: Array(pickedDays - 1).fill(DAY_MINUTES) } }
         : {}),
-      concurrency: clampConcurrency(atOnce, cap, limits.max_concurrency),
-      ...(numberEditable ? { number_id: numberId || null } : {}),
+      ...(changed.atOnce ? { concurrency: clampConcurrency(atOnce, cap, limits.max_concurrency) } : {}),
+      ...(changed.number && numberEditable ? { number_id: numberId || null } : {}),
     });
   };
 
@@ -349,7 +352,7 @@ export function OtherCallSettings({
           status={feedback.status}
           pendingLabel="Saving…"
           successLabel="Saved"
-          disabled={disabled || hoursProblem !== null}
+          disabled={disabled || !dirty || hoursProblem !== null}
           title={refusal}
           onClick={save}
         >

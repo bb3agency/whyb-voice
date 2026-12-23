@@ -778,7 +778,11 @@ function RowMainAction({ campaign, canWrite, refusal, at, detail }: RowProps) {
         status={feedback.status}
         pendingLabel={said === "pause" ? "Pausing…" : "Resuming…"}
         successLabel={said === "pause" ? "Paused" : "Resumed"}
-        onClick={() => feedback.run(action)}
+        onClick={() => {
+          // While it still reads "Paused", the row's next action is already Resume: a second press
+          // of the same finger must not start the calls again.
+          if (feedback.status !== "success") feedback.run(action);
+        }}
         aria-label={`${action === "pause" ? "Pause" : "Resume"} ${campaign.name}`}
       >
         {action === "pause" ? <Pause aria-hidden className="h-3.5 w-3.5" /> : <Play aria-hidden className="h-3.5 w-3.5" />}
