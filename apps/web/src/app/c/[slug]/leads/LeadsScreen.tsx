@@ -673,7 +673,7 @@ export function LeadsScreen() {
           </div>
         )}
         {/* Under the rows and held at the foot of the screen, so ticking somebody moves no row. */}
-        <div className="sticky bottom-0 z-sticky space-y-2 empty:hidden">
+        <div className="sticky bottom-0 z-sticky space-y-2 rounded-card bg-surface empty:hidden">
           {added ? (
             <AddedNotice
               {...added}

@@ -105,6 +105,16 @@ export function problemToast(error: unknown, fallbackTitle: string) {
   };
 }
 
+/**
+ * The same for a message that stands alone. "Could not save the note" says it was not done; where
+ * nobody knows that, the title is what we do know and the line under it says to look.
+ */
+export function failureToast(error: unknown, fallbackTitle: string) {
+  const said = problemToast(error, fallbackTitle);
+  if (!outcomeUnknown(error) || !(error instanceof ApiProblem) || !error.remediation) return said;
+  return { ...said, title: error.message.replace(/\.$/, ""), description: error.remediation };
+}
+
 type ErrorDisplay = "toast" | "inline" | "inline-only";
 
 export type ActionFeedbackOptions<TData, TVars> = {
@@ -208,7 +218,7 @@ function raiseFailure(
   toasts.toast({
     id,
     kind: "error",
-    ...problemToast(error, title),
+    ...failureToast(error, title),
     action: retryable ? { label: "Try again", onClick: retry } : undefined,
   });
 }

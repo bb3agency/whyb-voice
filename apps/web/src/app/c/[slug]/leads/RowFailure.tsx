@@ -1,5 +1,6 @@
 "use client";
 
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import type { RowEditing } from "@/lib/api/leads";
 
@@ -36,8 +37,8 @@ export function errorSentence(error: unknown): string | null {
   // the API wrote for a person to read. A request that never reached the API (a dropped
   // connection, a sleeping laptop) has no `detail` at all, so it gets a sentence about
   // the connection rather than a blank cell.
-  // With no reply nobody knows whether it was saved, and its own words say so.
-  const noReply = error instanceof ApiProblem && error.status === 0;
+  // With no answer nobody knows whether it was saved, and its own words say so; offline nothing went.
+  const noReply = outcomeUnknown(error) || (error instanceof ApiProblem && error.status === 0);
   if (error instanceof Error && error.message) return noReply ? error.message : `Not saved. ${error.message}`;
   return "Not saved. Check your connection.";
 }

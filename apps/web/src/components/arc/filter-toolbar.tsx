@@ -235,7 +235,8 @@ export function SelectionBar({
       aria-label={words}
       className="sticky bottom-0 z-sticky flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-raised sm:rounded-card sm:border sm:pb-2"
     >
-      <p role="status" className="mr-auto text-meta font-semibold tabular-nums text-ink">
+      {/* On a phone its words break beside the cross, which otherwise took a line of its own. */}
+      <p role="status" className="mr-auto max-sm:min-w-0 max-sm:flex-1 text-meta font-semibold tabular-nums text-ink">
         {words}
       </p>
       <div className="contents max-sm:order-last max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:gap-2 max-sm:[&>select]:min-w-0 max-sm:[&>select]:flex-1">{children}</div>

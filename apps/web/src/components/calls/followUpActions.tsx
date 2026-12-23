@@ -28,7 +28,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, LoaderCircle, MessageCircle, PhoneOutgoing, Tag } from "lucide-react";
 
-import { ActionButton, problemToast, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, failureToast, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
 import type { GroupAction } from "@/components/arc/button-group";
 import type { MenuItem } from "@/components/arc/menu";
 import type { SwipeAction } from "@/components/arc/swipe-actions";
@@ -46,6 +46,7 @@ import {
   SECONDARY_BUTTON,
   Skeleton,
 } from "@/components/ui";
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
@@ -300,8 +301,8 @@ export function useFollowUpActions(
     }
     toasts.toast({
       kind: "error",
-      ...problemToast(error, fallback),
-      action: retryCanCure(error) ? { label: "Try again", onClick: retry } : undefined,
+      ...failureToast(error, fallback),
+      action: retryCanCure(error) && !outcomeUnknown(error) ? { label: "Try again", onClick: retry } : undefined,
     });
   };
   const previousLead = useRef(new Map<string, string>());

@@ -6,10 +6,10 @@ import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-q
 import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ActionButton, problemToast, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
+import { ActionButton, failureToast, problemToast, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { MOTION } from "@/components/arc/motion";
 import { ToastProvider, useToast } from "@/components/arc/toast";
-import { ApiProblem } from "@/lib/api/client";
+import { ApiProblem, TransportProblem } from "@/lib/api/client";
 import { dismissStepUpPrompt, requireStepUp } from "@/lib/authn/stepUpPrompt";
 
 function wrap(children: ReactNode) {
@@ -418,6 +418,18 @@ describe("problemToast", () => {
       description: "Try again in a moment.",
       code: undefined,
     });
+  });
+
+  it("never titles a message 'could not' when nobody knows whether it was done", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const sent = { path: "/v1/x", correlationId: "c1" };
+    const lost = failureToast(new TransportProblem(new TypeError("x"), { method: "POST", ...sent }), "Could not save the note");
+    expect(lost.title).toBe("We could not confirm that went through");
+    expect(lost.description).toMatch(/^Check whether it did/);
+    expect(failureToast(TAKEN, "Could not save the note").title).toBe("That name is taken");
+    const offline = new TransportProblem(new TypeError("x"), { method: "POST", ...sent }, "offline");
+    expect(failureToast(offline, "Could not save the note").title).toBe("You are offline");
+    vi.restoreAllMocks();
   });
 
   it("says one sentence once when the title and the detail are the same", () => {
