@@ -396,6 +396,10 @@ describe("the client detail screen", () => {
     fireEvent.change(screen.getByLabelText(/Why it can't be used/), {
       target: { value: "Prices are last year's" },
     });
+    // Folding the form away is not a decision, so what was written is still there when it opens again.
+    fireEvent.click(open);
+    fireEvent.click(open);
+    expect((screen.getByLabelText(/Why it can't be used/) as HTMLTextAreaElement).value).toBe("Prices are last year's");
     await vi.waitFor(() =>
       expect(
         (

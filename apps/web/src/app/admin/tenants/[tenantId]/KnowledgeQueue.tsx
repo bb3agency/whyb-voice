@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import {
   useKbDecision,
   useKbPreview,
@@ -64,8 +65,12 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
   // hardcoded "Not suitable for the agent" the operator never saw, into the permanent
   // `rejection_reason` on the client's document.
   const [rejecting, setRejecting] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
-  useUnsavedGuard(rejecting !== null && rejectReason.trim() !== "");
+  // Kept for each source: folding the form, or opening another one, does not drop what was written.
+  const [rejectReasons, setRejectReasons] = useState<Readonly<Record<string, string>>>({});
+  const rejectReason = (rejecting !== null && lookup(rejectReasons, rejecting)) || "";
+  const setRejectReason = (sourceId: string, reason: string) =>
+    setRejectReasons((current) => ({ ...current, [sourceId]: reason }));
+  useUnsavedGuard(rejectReason.trim() !== "");
   const preview = useKbPreview(slug, selected);
   const decide = useKbDecision(tenantId);
   // The row leaves with the decision, so what was decided is said in a toast. Its name is held
@@ -100,7 +105,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
 
   return (
     <div className="flex flex-col gap-(--panel-gap,1.25rem)">
-        {decide.error && !approving && (
+        {decide.error && !approving && rejecting !== decide.variables?.sourceId && (
           <Panel>
             <ProblemNotice error={decide.error} />
           </Panel>
@@ -171,8 +176,8 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         title={heldTitle(source.id, "reject")}
                         disabled={decide.isPending || !kbWrite.allowed}
                         onClick={() => {
+                          resetIfSettled(decide);
                           setRejecting(rejecting === source.id ? null : source.id);
-                          setRejectReason("");
                         }}
                       >
                         Reject…
@@ -201,7 +206,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                           {
                             onSuccess: () => {
                               setRejecting(null);
-                              setRejectReason("");
+                              setRejectReason(source.id, "");
                             },
                           },
                         );
@@ -221,13 +226,14 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                           maxLength={500}
                           value={rejectReason}
                           disabled={!kbWrite.allowed}
-                          onChange={(event) => setRejectReason(event.target.value)}
+                          onChange={(event) => setRejectReason(source.id, event.target.value)}
                           className={FIELD}
                           /* The example asks for something the client can do: knowledge is sent as
                              text, and there is no file for them to upload. */
                           placeholder="These prices are last year's. Send us the new ones."
                         />
                       </label>
+                      {decide.variables?.sourceId === source.id && <ProblemNotice error={decide.error} />}
                       <div className="flex flex-wrap items-center gap-2">
                         <ActionButton
                           type="submit"
@@ -245,7 +251,10 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         <ActionButton
                           variant="secondary"
                           disabled={decide.isPending}
-                          onClick={() => setRejecting(null)}
+                          onClick={() => {
+                            setRejecting(null);
+                            setRejectReason(source.id, "");
+                          }}
                         >
                           Cancel
                         </ActionButton>
