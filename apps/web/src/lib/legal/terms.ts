@@ -366,8 +366,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
               text:
                 "Every account pays the same way. You pay in advance by buying calling " +
                 "credit at the per-minute rates on our published rate card for the voice " +
-                "each agent uses. The rate is the same whatever amount you buy, on the same " +
-                "terms for every account. Credit is drawn down as calls are metered. Call time is " +
+                "each agent uses. The rate is the same whatever amount you buy, unless we have " +
+                "agreed a lower rate with you. Credit is drawn down as calls are metered. Call time is " +
                 "billed in 30-second steps, each part-step rounded up to the next, and a " +
                 "call that is never answered is not charged. There is no setup fee. All " +
                 "prices are in Indian Rupees.",

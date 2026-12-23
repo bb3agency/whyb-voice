@@ -213,8 +213,7 @@ export default async function PricingPage() {
                   {/* ONE CARD FOR EVERY CLIENT (D-707). It says nothing about how an ACCOUNT
                       is opened: `self_serve_signup_enabled` is a live switch and the door
                       that reads it is the homepage's. */}
-                  This is a published price, the same for every client, and there is no
-                  minimum. The rates you bought at stay with that credit until it is spent.
+                  This is our published price, and there is no minimum. The rates you bought at stay with that credit until it is spent.
                 </p>
                 <p className="text-lg text-pretty text-ink-muted">
                   {/* The client picks the voice themselves — `PATCH /v1/agents/{agent_id}/
@@ -255,13 +254,13 @@ export default async function PricingPage() {
             </>
           )}
 
-          {/* One model for every client (D-707), at one price (D-1182). */}
+          {/* One price with every pack (D-1182). Nothing here says every client pays it: one may
+              have agreed a lower price (D-1183). */}
           <div className="mt-6 flex items-start gap-3 rounded-xl border border-dashed border-line px-5 py-4 sm:px-6">
             <Info aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong dark:text-brand-bright" />
             <p className="max-w-3xl text-base text-pretty text-ink-muted">
               <span className="font-emphasis text-ink">Calling a lot?</span>{" "}
-              A minute costs the same for every client and with every pack, so there is no
-              separate plan to negotiate. Put your own numbers into the{" "}
+              A minute costs the same with every pack. Put your own numbers into the{" "}
               <Link href="/roi" className={INLINE_LINK}>
                 cost comparison
               </Link>{" "}
@@ -465,8 +464,6 @@ export default async function PricingPage() {
               minutes it buys, not what a minute costs or does.
             </p>
             <p className="text-lg text-pretty text-ink-muted">
-              Every client is on the same card and the same terms — nothing is negotiated
-              behind it.{" "}
               <Link href="/roi" className={INLINE_LINK}>
                 Bring your own numbers
               </Link>{" "}

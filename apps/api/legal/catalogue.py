@@ -713,9 +713,10 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "23",
                 False,
-                "D-1182: clause 6.1 says the rate is the same whatever amount is bought, in "
-                "place of 'larger packs carry bonus credit'. NOT MATERIAL: no pack has carried "
-                "a bonus since D-547 (7 September 2026), so no price or credit moves.",
+                "D-1182, D-1183: clause 6.1 says the rate is the same whatever amount is bought, "
+                "unless a lower one was agreed, in place of 'larger packs carry bonus credit'. NOT "
+                "MATERIAL: no pack has carried a bonus since D-547 (7 September 2026), and an "
+                "agreed rate is only ever lower.",
             ),
         ),
         effective_date="2026-12-19",

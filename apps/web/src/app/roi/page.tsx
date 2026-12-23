@@ -188,7 +188,7 @@ export default async function RoiPage() {
             </p>
             <p className="text-base text-pretty text-ink-muted">
               The figure this tool uses for WHYB Voice is our published price of a
-              minute, the same for every client and with every pack: see{" "}
+              minute, the same with every pack: see{" "}
               <Link href="/pricing" className={INLINE_LINK}>
                 the pricing page
               </Link>

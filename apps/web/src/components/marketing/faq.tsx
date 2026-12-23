@@ -74,7 +74,7 @@ const QUESTIONS: { q: string; a: string }[] = [
      * vocabulary of one outside the ROI calculator.
      */
     a:
-      "One answer for everyone. You buy prepaid calling credit at a published " +
+      "You buy prepaid calling credit at a published " +
       "rate for each of the two voices, and the full list is on our price page, so " +
       "you can see what a minute costs before you talk to anybody. Nothing is charged " +
       "to set you up, and if a monthly platform charge applies it is the same for every " +
