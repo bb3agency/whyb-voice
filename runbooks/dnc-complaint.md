@@ -190,8 +190,8 @@ ops action: no client can create or remove a global entry, and a client who trie
 refused by name (`dnc_global_entry`).
 
 **Console: Operations → Do-not-call list (`/admin/ops/dnc`).** Paste the numbers, pick
-the source, write the reason, type SUPPRESS. The screen shows the whole list masked, and
-lifting one takes its own typed confirmation (RELEASE) on that row. Use it rather than the
+the source, write the reason, type ADD. The screen shows the whole list masked, and
+removing one takes its own typed confirmation (REMOVE) on that row. Use it rather than the
 requests below: it sends the confirmation headers for you, states the blast radius before
 the click, and is the same audited path.
 

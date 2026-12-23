@@ -74,7 +74,7 @@ export function SuppressForm({
   const valid = useFormValidation();
   // The reason's rule lives on the control, so an empty reason SAYS so on submit. These are
   // the gates that are not answers on a control.
-  const ready = parsed.length > 0 && !tooMany && confirmationMatches(confirm, "SUPPRESS", "exact");
+  const ready = parsed.length > 0 && !tooMany && confirmationMatches(confirm, "ADD", "exact");
   const dirty = paste.trim() !== "" || reason.trim() !== "";
   useUnsavedGuard(dirty);
   useEffect(() => {
@@ -89,8 +89,8 @@ export function SuppressForm({
     return (
       <WriteReceipt
         // The receipt takes focus, so its name is what a screen reader says: the three figures.
-        label={`${formatCount(mutation.data.added)} suppressed, ${formatCount(mutation.data.already_suppressed)} already suppressed, ${formatCount(mutation.data.malformed)} not a usable number`}
-        againLabel="Suppress more numbers"
+        label={`${formatCount(mutation.data.added)} added, ${formatCount(mutation.data.already_suppressed)} already on the list, ${formatCount(mutation.data.malformed)} not a usable number`}
+        againLabel="Add more numbers"
         onAgain={() => {
           mutation.reset();
           requestAnimationFrame(() => numbers.current?.focus());
@@ -98,8 +98,8 @@ export function SuppressForm({
         onClose={onClose}
       >
         <div className="grid grid-cols-3 items-end gap-3">
-          <Metric label="Suppressed" value={formatCount(mutation.data.added)} />
-          <Metric label="Already suppressed" value={formatCount(mutation.data.already_suppressed)} />
+          <Metric label="Added" value={formatCount(mutation.data.added)} />
+          <Metric label="Already on the list" value={formatCount(mutation.data.already_suppressed)} />
           <Metric
             label="Not a usable number"
             value={formatCount(mutation.data.malformed)}
@@ -176,7 +176,7 @@ export function SuppressForm({
             One per line or comma-separated: ten digits, or the full +91 form.
             <InfoTip label="Numbers we cannot read">
               Anything we cannot read is counted as not a usable number, rather than
-              suppressed on a guess.
+              added on a guess.
             </InfoTip>
           </p>
         </div>
@@ -235,7 +235,7 @@ export function SuppressForm({
         <TypedConfirmation
           match="exact"
           id="global-dnc-suppress-confirm"
-          phrase="SUPPRESS"
+          phrase="ADD"
           value={confirm}
           onChange={setConfirm}
           hint="This confirms you mean the platform-wide list, not one client's."
@@ -251,7 +251,7 @@ export function SuppressForm({
 
         </div>
         <FormFoot
-          problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Suppress" />}
+          problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Add" />}
           note={
             !access.allowed || tooMany
               ? null
@@ -259,7 +259,7 @@ export function SuppressForm({
                 ? "Add at least one number."
                 : ready
                   ? null
-                  : "Type SUPPRESS to go on."
+                  : "Type ADD to go on."
           }
           onCancel={onClose}
         >
@@ -268,14 +268,14 @@ export function SuppressForm({
             status={status}
             title={access.reason ?? undefined}
             disabled={!access.allowed || !ready}
-            pendingLabel="Sending…"
-            successLabel="Suppressed"
+            pendingLabel="Adding…"
+            successLabel="Added"
           >
             <ListPlus aria-hidden className="h-4 w-4 max-sm:hidden" />
             <span>
-              Suppress {parsed.length === 0 ? "numbers" : formatCountOf(parsed.length, "number")}
+              Add {parsed.length === 0 ? "numbers" : formatCountOf(parsed.length, "number")}
               {/* The drawer's title says "for every client"; a phone's half-width button has no room to. */}
-              <span className="max-sm:hidden"> platform-wide</span>
+              <span className="max-sm:hidden"> for every client</span>
             </span>
           </ActionButton>
         </FormFoot>
@@ -284,11 +284,11 @@ export function SuppressForm({
 }
 
 /**
- * The confirmation that stands between one suppression and its release.
+ * The confirmation that stands between one entry and its removal.
  *
  * Mounted per entry (the caller keys it by id), so the typed word belongs to one number
- * and cannot be carried to another: a list of forty rows with forty live Release buttons
- * is a mis-click away from calling a complainant. Releasing re-permits dialling somebody
+ * and cannot be carried to another: a list of forty rows with forty live Remove buttons
+ * is a mis-click away from calling a complainant. Removing one re-permits dialling somebody
  * who asked not to be dialled, for every client, at the next dispatch tick.
  */
 export function ReleaseConfirm({
@@ -303,7 +303,7 @@ export function ReleaseConfirm({
   /** The release's state from the screen's `useActionFeedback`. */
   status: FeedbackStatus;
   onCancel: () => void;
-  /** Only after the server has lifted it: the page then says the number was released. */
+  /** Only after the server has lifted it: the page then says the number was removed. */
   onReleased: () => void;
 }) {
   const [confirm, setConfirm] = useState("");
@@ -315,7 +315,7 @@ export function ReleaseConfirm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (confirmationMatches(confirm, "RELEASE", "exact")) mutation.mutate(entry.id, { onSuccess: () => onReleased() });
+        if (confirmationMatches(confirm, "REMOVE", "exact")) mutation.mutate(entry.id, { onSuccess: () => onReleased() });
       }}
     >
       <div className={DRAWER_FIELDS}>
@@ -323,11 +323,11 @@ export function ReleaseConfirm({
         <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
         <div className="min-w-0">
           <p className="font-semibold text-ink">
-            Releasing <MonoValue>{number}</MonoValue> lets every client dial it again
+            Removing <MonoValue>{number}</MonoValue> lets every client dial it again
           </p>
           <p className="mt-1 text-ink-muted">
             From the next call round, any campaign holding this number may call it
-            again. Lift it only if the instruction to refuse it has been withdrawn. A client&apos;s
+            again. Remove it only if the instruction to refuse it has been withdrawn. A client&apos;s
             own do-not-call entry for the same number still applies.
           </p>
           <p className="mt-1 text-ink-muted">
@@ -343,33 +343,33 @@ export function ReleaseConfirm({
       <TypedConfirmation
         match="exact"
         id={`global-dnc-release-confirm-${entry.id}`}
-        phrase="RELEASE"
+        phrase="REMOVE"
         value={confirm}
         onChange={setConfirm}
         hint={
           <>
-            This lifts the suppression on <MonoValue>{number}</MonoValue>.
+            This takes <MonoValue>{number}</MonoValue> off the list for every client.
           </>
         }
       />
 
       </div>
       <FormFoot
-        problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Release" />}
-        note={confirmationMatches(confirm, "RELEASE", "exact") ? null : "Type RELEASE to go on."}
+        problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Remove" />}
+        note={confirmationMatches(confirm, "REMOVE", "exact") ? null : "Type REMOVE to go on."}
         onCancel={onCancel}
       >
         <ActionButton
           type="submit"
           variant="danger"
           status={status}
-          disabled={!confirmationMatches(confirm, "RELEASE", "exact")}
-          pendingLabel="Releasing…"
+          disabled={!confirmationMatches(confirm, "REMOVE", "exact")}
+          pendingLabel="Removing…"
         >
           <Undo2 aria-hidden className="h-4 w-4 max-sm:hidden" />
           {/* The drawer's title names the number; a phone's half-width button has no room to. */}
           <span>
-            Release{" "}
+            Remove{" "}
             <span className="max-sm:hidden">
               <MonoValue>{number}</MonoValue>
             </span>

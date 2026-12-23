@@ -91,12 +91,12 @@ function routes(over: Routes = {}): Routes {
  */
 async function openSuppress(): Promise<HTMLButtonElement> {
   const open = (await screen.findByRole("button", {
-    name: "Suppress numbers",
+    name: "Add numbers",
   })) as HTMLButtonElement;
   await waitFor(() => expect(open.disabled).toBe(false));
   fireEvent.click(open);
   return (await screen.findByRole("button", {
-    name: /platform-wide/,
+    name: /for every client/,
   })) as HTMLButtonElement;
 }
 
@@ -105,8 +105,8 @@ async function openRelease(display: string): Promise<void> {
   fireEvent.click(
     await screen.findByRole("button", { name: `More actions for ${display}` }),
   );
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Release…" }));
-  await screen.findByLabelText(/Type RELEASE to confirm/);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+  await screen.findByLabelText(/Type REMOVE to confirm/);
 }
 
 describe("the platform-wide do-not-call list", () => {
@@ -135,12 +135,12 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "  TRAI escalation TR-4471  " },
     });
-    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
-      target: { value: "SUPPRESS" },
+    fireEvent.change(screen.getByLabelText("Type ADD to confirm"), {
+      target: { value: "ADD" },
     });
     // One pasted number, one number named on the button: an operator confirming a bulk
     // suppression should never have to guess how many rows the box parsed to.
-    expect(button.textContent).toContain("Suppress 1 number platform-wide");
+    expect(button.textContent).toContain("Add 1 number for every client");
     // The control unlocks only once `GET /v1/admin/me` has said this session may use it —
     // fail-closed while the answer is missing, which is also why every test below waits
     // for the ENABLED state before drawing a conclusion from a disabled one.
@@ -184,8 +184,8 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "registrar instruction" },
     });
-    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
-      target: { value: "SUPPRESS" },
+    fireEvent.change(screen.getByLabelText("Type ADD to confirm"), {
+      target: { value: "ADD" },
     });
     // The baseline first: a dead button proves nothing about the reason rule if it was
     // dead for want of a permission answer, which is what it is until `/v1/admin/me`
@@ -223,8 +223,8 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "registrar instruction" },
     });
-    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
-      target: { value: "SUPPRESS" },
+    fireEvent.change(screen.getByLabelText("Type ADD to confirm"), {
+      target: { value: "ADD" },
     });
     await waitFor(() =>
       expect((button as HTMLButtonElement).disabled).toBe(false),
@@ -232,7 +232,7 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(document.body.textContent).toContain("Already suppressed");
+      expect(document.body.textContent).toContain("Already on the list");
     });
     expect(document.body.textContent).toContain(
       "Totals, not which number went where",
@@ -240,12 +240,12 @@ describe("the platform-wide do-not-call list", () => {
     // The receipt takes the focus, and its name is the three figures.
     await waitFor(() =>
       expect(document.activeElement?.getAttribute("aria-label")).toBe(
-        "2 suppressed, 1 already suppressed, 0 not a usable number",
+        "2 added, 1 already on the list, 0 not a usable number",
       ),
     );
     // The counts take the form's place, with a way on and a way out.
     expect(screen.queryByPlaceholderText(/9876543210/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Suppress more numbers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add more numbers" }));
     expect((await screen.findByPlaceholderText(/9876543210/)) as HTMLTextAreaElement).toHaveProperty("value", "");
     // The number typed in is gone from the form, and none came back from the server to
     // render — `GlobalSuppressOut` is three integers.
@@ -262,12 +262,12 @@ describe("the platform-wide do-not-call list", () => {
     const button = await openSuppress();
     fireEvent.change(screen.getByPlaceholderText(/9876543210/), { target: { value: "9876543210" } });
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), { target: { value: "registrar instruction" } });
-    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), { target: { value: "SUPPRESS" } });
+    fireEvent.change(screen.getByLabelText("Type ADD to confirm"), { target: { value: "ADD" } });
     await waitFor(() => expect(button.disabled).toBe(false));
     fireEvent.click(button);
-    await screen.findByText("Already suppressed");
+    await screen.findByText("Already on the list");
     fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
-    expect(await screen.findByText("2 numbers suppressed for every client")).toBeTruthy();
+    expect(await screen.findByText("2 numbers added for every client")).toBeTruthy();
     expect(screen.getByText("1 already on the list")).toBeTruthy();
   });
 
@@ -287,9 +287,9 @@ describe("the platform-wide do-not-call list", () => {
       }),
     );
     await openRelease("+91 98765 43210");
-    fireEvent.change(screen.getByLabelText(/Type RELEASE to confirm/), { target: { value: "RELEASE" } });
-    fireEvent.click(screen.getByRole("button", { name: /Release \+91 98765/ }));
-    expect(await screen.findByText("Released +91 98765 43210")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Type REMOVE to confirm/), { target: { value: "REMOVE" } });
+    fireEvent.click(screen.getByRole("button", { name: /Remove \+91 98765/ }));
+    expect(await screen.findByText("Removed +91 98765 43210")).toBeTruthy();
     await waitFor(() => expect(document.activeElement?.textContent).toContain("+91 98123 47788"));
   });
 
@@ -308,7 +308,7 @@ describe("the platform-wide do-not-call list", () => {
     // Release sits in the row menu; the number is shown grouped for reading.
     await openRelease("+91 98765 43210");
     expect(
-      screen.getByRole("button", { name: /Release \+91 98765 43210/ }),
+      screen.getByRole("button", { name: /Remove \+91 98765 43210/ }),
     ).toBeTruthy();
   });
 
@@ -319,11 +319,11 @@ describe("the platform-wide do-not-call list", () => {
     );
 
     await openRelease("+91 98765 43210");
-    const drawer = screen.getByRole("dialog", { name: /Release \+91 98765 43210/ });
+    const drawer = screen.getByRole("dialog", { name: /Remove \+91 98765 43210/ });
 
     // The blast radius, in the direction that matters: this re-permits calling somebody.
     expect(drawer.textContent).toContain(
-      "Releasing +91 98765 43210 lets every client dial it again",
+      "Removing +91 98765 43210 lets every client dial it again",
     );
     // …and WHY it was suppressed, quoted back through the shared source copy, so the
     // operator lifting it knows whose instruction they are overriding.
@@ -332,12 +332,12 @@ describe("the platform-wide do-not-call list", () => {
     );
 
     const confirm = await screen.findByRole("button", {
-      name: /Release \+91 98765/,
+      name: /Remove \+91 98765/,
     });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText(/Type RELEASE to confirm/), {
-      target: { value: "RELEASE" },
+    fireEvent.change(screen.getByLabelText(/Type REMOVE to confirm/), {
+      target: { value: "REMOVE" },
     });
     fireEvent.click(confirm);
 
@@ -386,23 +386,23 @@ describe("the platform-wide do-not-call list", () => {
     );
 
     await openRelease("+91 98765 43210");
-    fireEvent.change(screen.getByLabelText(/Type RELEASE to confirm/), {
-      target: { value: "RELEASE" },
+    fireEvent.change(screen.getByLabelText(/Type REMOVE to confirm/), {
+      target: { value: "REMOVE" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     // Backing out released nothing, so the page must not say it did.
-    expect(screen.queryByText(/^Released/)).toBeNull();
+    expect(screen.queryByText(/^Removed/)).toBeNull();
     // The SECOND row's confirmation opens empty and its button is dead: the typed word
     // belongs to the number it was typed against, which is the whole reason it is
     // collected per row rather than once for the list.
     await openRelease("+91 98123 47788");
     expect(
-      (screen.getByLabelText(/Type RELEASE to confirm/) as HTMLInputElement).value,
+      (screen.getByLabelText(/Type REMOVE to confirm/) as HTMLInputElement).value,
     ).toBe("");
     expect(
       (
         screen.getByRole("button", {
-          name: /Release \+91 98123 47788/,
+          name: /Remove \+91 98123 47788/,
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -423,7 +423,7 @@ describe("the platform-wide do-not-call list", () => {
       ).toBeGreaterThan(0);
     });
     expect(container.textContent).not.toContain(
-      "No number is suppressed platform-wide",
+      "No number is on the list",
     );
   });
 
@@ -435,13 +435,13 @@ describe("the platform-wide do-not-call list", () => {
 
     await waitFor(() => {
       expect(container.textContent).toContain(
-        "This screen will not tell you what is suppressed",
+        "This does not mean the list is empty",
       );
     });
     // The sentence that must never appear over a failed read — it is a statement about
     // what this platform refuses to dial, made on no evidence.
     expect(container.textContent).not.toContain(
-      "No number is suppressed platform-wide",
+      "No number is on the list",
     );
     // …and no count, because there is nothing to count.
     expect(container.textContent).not.toContain("entries");
@@ -455,7 +455,7 @@ describe("the platform-wide do-not-call list", () => {
 
     await waitFor(() => {
       expect(container.textContent).toContain(
-        "No number is suppressed platform-wide",
+        "No number is on the list",
       );
     });
     // The empty state must not read as "nothing is on any client's list either".
@@ -489,7 +489,7 @@ describe("the platform-wide do-not-call list", () => {
     // The server could not be asked, so the miss is not an answer.
     expect(await screen.findByText("The whole list could not be searched")).toBeTruthy();
     expect(container.textContent).toContain("This does not mean the number may be called");
-    expect(container.textContent).not.toContain("No suppressed number matches that.");
+    expect(container.textContent).not.toContain("No number on the list matches that.");
   });
 
   it("asks nothing of the server until a whole number is typed", async () => {
@@ -527,9 +527,9 @@ describe("the platform-wide do-not-call list", () => {
     const search = await screen.findByRole("searchbox", { name: "Find a number" });
 
     fireEvent.change(search, { target: { value: "9812349999" } });
-    await waitFor(() => expect(container.textContent).toContain("Suppressed for every client since"));
+    await waitFor(() => expect(container.textContent).toContain("Never called for any client since"));
     // The answer replaces the miss, in a line that is read out.
-    expect(screen.getAllByRole("status").some((line) => /^Suppressed for every client since/.test(line.textContent ?? ""))).toBe(true);
+    expect(screen.getAllByRole("status").some((line) => /^Never called for any client since/.test(line.textContent ?? ""))).toBe(true);
     expect(container.textContent).not.toContain("Not among the 500");
     const asked = calls.filter((call) => call.path === OPS_DNC_GLOBAL_FIND_PATH);
     expect(asked).toHaveLength(1);
@@ -543,7 +543,7 @@ describe("the platform-wide do-not-call list", () => {
     // A new number clears the last answer rather than leaving it under the wrong number.
     found = false;
     fireEvent.change(search, { target: { value: "9812340000" } });
-    await waitFor(() => expect(container.textContent).not.toContain("Suppressed for every client since"));
+    await waitFor(() => expect(container.textContent).not.toContain("Never called for any client since"));
     await waitFor(() => expect(container.textContent).toContain("Not on the platform-wide list."));
   });
 
@@ -559,7 +559,7 @@ describe("the platform-wide do-not-call list", () => {
     expect(
       (
         (await screen.findByRole("button", {
-          name: /Suppress/,
+          name: /^Add /,
         })) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -597,8 +597,8 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "registrar instruction" },
     });
-    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
-      target: { value: "SUPPRESS" },
+    fireEvent.change(screen.getByLabelText("Type ADD to confirm"), {
+      target: { value: "ADD" },
     });
     await waitFor(() =>
       expect((button as HTMLButtonElement).disabled).toBe(false),
@@ -625,7 +625,7 @@ describe("the platform-wide do-not-call list", () => {
     // The drawer renders through a portal, outside the render container, so the sweep is
     // pointed at the dialog itself (as callAssist.test.tsx does for its dialog).
     await expectNoA11yViolations(
-      screen.getByRole("dialog", { name: /Release \+91 98765 43210/ }),
+      screen.getByRole("dialog", { name: /Remove \+91 98765 43210/ }),
       "admin/ops/dnc (release confirmation)",
     );
   });

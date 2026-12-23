@@ -70,7 +70,7 @@ function isWholeNumber(text: string): boolean {
  *    read is a refusal and no rows, never "nothing is suppressed" (§52).
  * 2. Each write carries its own typed word and its own `X-Confirm-Action` header, which the
  *    API binds separately — the release header names the row.
- * 3. Release is confirmed per row, in a drawer mounted for that one entry.
+ * 3. Removal is confirmed per row, in a drawer mounted for that one entry.
  * 4. The list shows numbers in full (D-436): releasing means reading the number back to the
  *    regulator or telecom operator who asked. Display is grouped (`formatPhone`); copying
  *    and searching use E.164.
@@ -92,7 +92,7 @@ export function DncScreen() {
   const suppressFeedback = useActionFeedback(suppress, { errorDisplay: "inline" });
   const releaseFeedback = useActionFeedback(release, {
     errorDisplay: "inline",
-    successToast: () => `Released ${releasing.current}`,
+    successToast: () => `Removed ${releasing.current}`,
     successDescription: RELEASED,
   });
   /*
@@ -155,7 +155,7 @@ export function DncScreen() {
     toast({
       id: "dnc-released",
       kind: "success",
-      title: `Released ${releasing.current}`,
+      title: `Removed ${releasing.current}`,
       description: RELEASED,
     });
   });
@@ -178,7 +178,7 @@ export function DncScreen() {
             key: "entries",
             label: truncated
               ? `Entries listed (clamped at the endpoint's ceiling of ${DNC_LIST_LIMIT}, so this is not the total)`
-              : "Numbers suppressed for every client",
+              : "Numbers added for every client",
             value: String(rows.length),
           },
           {
@@ -195,7 +195,7 @@ export function DncScreen() {
           },
           {
             key: "may_write",
-            label: "May this operator suppress or release a number",
+            label: "May this operator add or remove a number",
             value: write.allowed ? "yes" : "no",
           },
           {
@@ -228,8 +228,8 @@ export function DncScreen() {
       kind: sent.added > 0 ? "success" : "info",
       title:
         sent.added > 0
-          ? `${formatCountOf(sent.added, "number")} suppressed for every client`
-          : "No new number was suppressed",
+          ? `${formatCountOf(sent.added, "number")} added for every client`
+          : "No new number was added",
       description:
         [
           sent.already_suppressed > 0 ? `${formatCount(sent.already_suppressed)} already on the list` : null,
@@ -277,7 +277,7 @@ export function DncScreen() {
             className={PRIMARY_BUTTON}
           >
             <ListPlus aria-hidden className="h-4 w-4" />
-            Suppress numbers
+            Add numbers
           </button>
         }
       />
@@ -292,7 +292,7 @@ export function DncScreen() {
       {barred ? null : (
         <Section
           panel
-          title="Suppressed for every client"
+          title="Never called for any client"
           action={
             // The page's own line has the total; this says what the search or the ceiling left of it.
             truncated ? (
@@ -307,7 +307,7 @@ export function DncScreen() {
             <ProblemNotice
               error={entries.error}
               what="The platform-wide list did not load."
-              note="This screen will not tell you what is suppressed, and it will not tell you nothing is. Suppressed numbers are still never called."
+              note="This does not mean the list is empty. Numbers on it are still never called."
               onRetry={() => void entries.refetch()}
             />
           )}
@@ -318,7 +318,7 @@ export function DncScreen() {
             <div ref={next.empty} tabIndex={-1} className="outline-none">
               <EmptyState
                 align="start"
-                message="No number is suppressed platform-wide."
+                message="No number is on the list."
                 hint="Clients' own do-not-call lists are separate and are not shown here."
               />
             </div>
@@ -370,7 +370,7 @@ export function DncScreen() {
                           pendingLabel="Searching…"
                           onClick={() => lookup.mutate(query, { onSuccess: answer.arrive })}
                         >
-                          Search every suppression
+                          Search the whole list
                         </ActionButton>
                       ) : null}
                       <button
@@ -391,7 +391,7 @@ export function DncScreen() {
                   rows={shown}
                   columns={columns}
                   getRowId={entryId}
-                  label="Numbers suppressed for every client"
+                  label="Numbers never called for any client"
                   partialNote={truncated ? "Sorted within the most recently added only." : undefined}
                   className="-mb-2"
                 />
@@ -405,7 +405,7 @@ export function DncScreen() {
         open={adding}
         onClose={closeAdding}
         dirty={typed}
-        title="Suppress numbers for every client"
+        title="Add numbers for every client"
         width="lg"
       >
         <SuppressForm
@@ -420,7 +420,7 @@ export function DncScreen() {
       <Drawer
         open={releasingEntry !== undefined}
         onClose={() => setReleasingId(null)}
-        title={releasingEntry ? `Release ${formatPhone(releasingEntry.phone_e164)}` : ""}
+        title={releasingEntry ? `Remove ${formatPhone(releasingEntry.phone_e164)}` : ""}
       >
         {releasingEntry && (
           <ReleaseConfirm
@@ -456,8 +456,8 @@ function searchAnswer(
   waiting: boolean,
   data: GlobalDncFound | undefined,
 ): { message: string; hint?: string } {
-  if (!truncated) return { message: "No suppressed number matches that." };
-  if (data?.entry) return { message: `Suppressed for every client since ${formatIST(data.entry.added_at, { year: true })}` };
+  if (!truncated) return { message: "No number on the list matches that." };
+  if (data?.entry) return { message: `Never called for any client since ${formatIST(data.entry.added_at, { year: true })}` };
   if (data)
     return data.valid
       ? { message: "Not on the platform-wide list.", hint: "A client's own do-not-call list may still hold it." }
@@ -480,10 +480,10 @@ function sourceLabel(entry: GlobalDncEntry): string {
 }
 
 /*
- * `entry.removable` does NOT gate Release. It is `is_removable()`'s answer about CLIENTS
+ * `entry.removable` does NOT gate Remove. It is `is_removable()`'s answer about CLIENTS
  * and is false on every row this endpoint returns; global suppressions are removed by
  * operations, through this router. A session without `ops:manage` is not offered the
- * menu at all — a Release that 403s teaches an operator our compliance rules are a bug.
+ * menu at all — a Remove that 403s teaches an operator our compliance rules are a bug.
  */
 function buildColumns(
   mayRelease: boolean,
@@ -545,7 +545,7 @@ function buildColumns(
       cell: (entry) => (
         <RowMenu
           label={formatPhone(entry.phone_e164)}
-          items={[{ id: "release", label: "Release…", tone: "danger", onSelect: () => onRelease(entry) }]}
+          items={[{ id: "release", label: "Remove…", tone: "danger", onSelect: () => onRelease(entry) }]}
         />
       ),
     },
