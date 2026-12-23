@@ -28,6 +28,7 @@ function SaveBarDemo() {
   const [status, setStatus] = useState<FeedbackStatus>("idle");
   return (
     <form
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         setStatus("pending");

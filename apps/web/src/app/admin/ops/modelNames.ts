@@ -1,3 +1,5 @@
+import { lookup } from "@/lib/lookup";
+
 /** Model names that do not follow from their id. */
 const NAMES: Record<string, string> = {
   "sarvam-105b": "Sarvam 105B",
@@ -11,7 +13,8 @@ const NAMES: Record<string, string> = {
  * and the vendor's console carry.
  */
 export function modelName(id: string): string {
-  if (Object.hasOwn(NAMES, id)) return NAMES[id];
+  const known = lookup(NAMES, id);
+  if (known !== undefined) return known;
   const words = id.replace(/^models\//, "").split("-");
   if (words[0] === "gpt" && words.length > 1) return ["GPT-" + words[1], ...words.slice(2)].join(" ");
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");

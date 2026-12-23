@@ -327,7 +327,7 @@ function Tile({
       <span className="block text-meta leading-snug text-ink-muted">{label}</span>
       {failed ? (
         <span className="flex min-h-[34px] flex-wrap items-center gap-x-1.5 text-meta text-ink">
-          Couldn&apos;t check
+          <span>Couldn&apos;t check</span>
           <span className="inline-flex items-center gap-1 font-emphasis text-brand-strong">
             <RotateCw aria-hidden className={`h-3.5 w-3.5 ${read.isFetching ? "motion-safe:animate-spin" : ""}`} />
             Try again

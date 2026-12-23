@@ -4,6 +4,7 @@ import { Braces, FileText, Inbox, type LucideIcon } from "lucide-react";
 
 import { CARD_LINK, CardLinkTitle, FILL_ROW_2, INLINE_LINK } from "@/components/marketing/pageShell";
 import { ServiceLogo } from "@/components/console/serviceLogo";
+import { lookup } from "@/lib/lookup";
 import { BUSINESS_TYPE_COPY, CORE_FIELDS } from "@/lib/marketing/businessTypes";
 import type { ContentPageCopy, IntegrationPageCopy } from "@/lib/marketing/content/types";
 
@@ -14,14 +15,14 @@ export const STARTING_FIELDS = {
 } as const;
 
 /** The trade's own word for a detail every lead carries. "Preferred slot" is its preferred time. */
-const SAID_BY_THE_TRADE: Partial<Record<string, RegExp>> = {
+const SAID_BY_THE_TRADE: Record<string, RegExp> = {
   "What they want": /reason|service|product|booking|policy type|course|vehicle type/i,
   "Preferred time": /slot|date|demo|visit/i,
 };
 
 function startingFields(own: readonly string[]): string[] {
   const shared = CORE_FIELDS.filter((field) => {
-    const same = SAID_BY_THE_TRADE[field];
+    const same = lookup(SAID_BY_THE_TRADE, field);
     return same === undefined || !own.some((mine) => same.test(mine));
   });
   return [...own, ...shared];
@@ -54,14 +55,14 @@ export function StartingFields({ vertical }: { vertical: string }) {
 }
 
 /** What a service that has no icon of its own is, by its page. */
-const PLAIN_MARKS: Partial<Record<string, LucideIcon>> = {
+const PLAIN_MARKS: Record<string, LucideIcon> = {
   "website-forms": FileText,
   "your-own-api": Braces,
 };
 
 /** A service's icon in one box, so a white file, a round one and a missing one stand alike. */
 export function ServiceMark({ page, className }: { page: IntegrationPageCopy; className: string }) {
-  const Plain = PLAIN_MARKS[page.slug] ?? Inbox;
+  const Plain = lookup(PLAIN_MARKS, page.slug) ?? Inbox;
   return (
     <span
       aria-hidden

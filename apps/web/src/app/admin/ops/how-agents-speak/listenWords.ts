@@ -1,12 +1,12 @@
 import { valueToText, type CallWord, type CallWordValue } from "@/lib/api/callWords";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
+import { lookup } from "@/lib/lookup";
 
 /** "te" → "Telugu", as the tables of words name their languages. */
 const SHORT_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(LANGUAGE_NAMES).map(([tag, name]) => [tag.split("-")[0], name]),
 );
-const partName = (part: string) =>
-  Object.hasOwn(SHORT_NAMES, part) ? SHORT_NAMES[part] : part.replace(/^_+/, "").replace(/_/g, " ");
+const partName = (part: string) => lookup(SHORT_NAMES, part) ?? part.replace(/^_+/, "").replace(/_/g, " ");
 
 /** A list of patterns rather than of words a person would say. */
 const isPattern = (line: string) => /[\\()[\]{}|*+?^$]/.test(line);

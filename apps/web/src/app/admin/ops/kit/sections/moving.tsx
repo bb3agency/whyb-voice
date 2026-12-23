@@ -6,6 +6,7 @@ import { SettingsLayout } from "@/components/console/settingsLayout";
 import { LoadMore } from "@/components/interior/load-more";
 import { Pagination } from "@/components/interior/pagination";
 import { Tabs } from "@/components/interior/tabs";
+import { lookup } from "@/lib/lookup";
 
 import { KitDemo, KitGrid, KitSection } from "../kitLayout";
 
@@ -64,7 +65,7 @@ export function MovingSection() {
             items={TABS}
             defaultValue="calls"
             panelClassName="pt-3"
-            renderPanel={(value) => <p className="text-body text-ink">{PANEL_TEXT[value]}</p>}
+            renderPanel={(value) => <p className="text-body text-ink">{lookup(PANEL_TEXT, value)}</p>}
           />
         </KitDemo>
         <KitDemo label="Pagination · twelve pages">
@@ -83,7 +84,7 @@ export function MovingSection() {
               { id: "number", label: "Number", badge: "1" },
               { id: "voice", label: "Voice" },
             ]}
-            renderSection={(id) => <p className="text-body text-ink">{PANEL_TEXT[id]}</p>}
+            renderSection={(id) => <p className="text-body text-ink">{lookup(PANEL_TEXT, id)}</p>}
           />
         </KitDemo>
       </KitGrid>

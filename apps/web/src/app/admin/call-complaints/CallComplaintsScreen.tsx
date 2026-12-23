@@ -233,7 +233,7 @@ function ComplaintDetail({ complaint, onSent }: { complaint: AdminComplaint; onS
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
-        Reference
+        <span>Reference</span>
         <span className="min-w-0 font-mono text-ink [overflow-wrap:anywhere]">{complaint.reference_id}</span>
         <CopyButton value={complaint.reference_id} label="Copy the reference" />
       </div>

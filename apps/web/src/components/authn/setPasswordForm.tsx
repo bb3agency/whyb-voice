@@ -310,7 +310,9 @@ export function SetPasswordForm<T>({
             target="_blank"
             className={`-mt-2 inline-flex items-center self-start text-body touch:min-h-11 ${INLINE_LINK}`}
           >
-            Forgot your password?<span className="sr-only"> (opens in a new tab)</span>
+            <span>
+              Forgot your password?<span className="sr-only"> (opens in a new tab)</span>
+            </span>
           </Link>
         )}
 
