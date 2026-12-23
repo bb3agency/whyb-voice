@@ -249,7 +249,7 @@ function unitName(unit: string): string {
 }
 
 function UnitsTable({ rows }: { rows: UnitSpend[] }) {
-  if (rows.length === 0) return <EmptyState message="No metered units this month" />;
+  if (rows.length === 0) return <EmptyState message="No usage this month" />;
   const columns: DataColumn<UnitSpend>[] = [
     {
       id: "unit",
@@ -267,5 +267,5 @@ function UnitsTable({ rows }: { rows: UnitSpend[] }) {
     { id: "qty", header: "Quantity", align: "right", cell: (unit) => <span className={`${num} text-ink-muted`}>{unit.qty}</span> },
     { id: "cost", header: "Our cost", align: "right", cell: (unit) => <span className={`${num} font-semibold`}>{formatINRExact(unit.cost_inr)}</span> },
   ];
-  return <DataTable rows={rows} columns={columns} getRowId={(unit) => unit.unit_type} label="Our cost by metered unit" />;
+  return <DataTable rows={rows} columns={columns} getRowId={(unit) => unit.unit_type} label="Our cost by unit" />;
 }

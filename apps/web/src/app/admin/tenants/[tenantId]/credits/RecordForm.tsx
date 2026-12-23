@@ -329,7 +329,7 @@ export function RecordForm({
         {alreadyOnLedger && (
           <NoticeBox
             tone="warn"
-            title="That reference is already on this ledger"
+            title="That reference is already on this wallet"
           >
             <p className="mt-1">
               It credited {formatINRExact(alreadyOnLedger.delta_inr)} on{" "}

@@ -3,6 +3,7 @@
 import { ChecklistRows, type ChecklistRow } from "@/components/console/checklist";
 import { Panel } from "@/components/console/panel";
 import { holdRule } from "@/lib/api/holds";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * What is holding this account, at the top of its own page: one row per hold, with its
@@ -23,10 +24,10 @@ export function HoldsBanner({ tenantId, holds }: { tenantId: string; holds: stri
     if (!copy) {
       return {
         id: rule,
-        label: rule,
+        label: plainWords(rule),
         status: "blocked",
         statusText: "Held",
-        info: "No description for this hold in this build. The check that set it has one.",
+        info: "This page has no words for this hold yet. The check that set it does.",
       };
     }
     return {

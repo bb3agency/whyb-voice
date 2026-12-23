@@ -270,7 +270,7 @@ describe("the trial control on the credits screen", () => {
 
     expect(text).toContain("no spending limit");
     expect(text).toContain("places test calls from the shared trial number");
-    expect(text).toMatch(/still metered/);
+    expect(text).toMatch(/still counted/);
     // The half an operator would otherwise assume away. A trial is a BILLING state: the
     // compliance gates are untouched, and a console that implied otherwise would be
     // teaching people that a commercial gift reaches TRAI.

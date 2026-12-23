@@ -191,7 +191,7 @@ export function RevokePanel({ operator, onClose }: { operator: Operator; onClose
 
   return (
     <ConfirmBlock
-      heading={`Revoke ${label}'s access?`}
+      heading={`Remove ${label}'s access?`}
       consequence={
         <p>
           They are signed out now and cannot sign in again. There is no undo: adding them again makes a new account.
@@ -199,11 +199,11 @@ export function RevokePanel({ operator, onClose }: { operator: Operator; onClose
         </p>
       }
       confirmPhrase={operatorConfirmPhrase(operator)}
-      reasonLabel={`Why you are revoking ${label}'s access`}
+      reasonLabel={`Why you are removing ${label}'s access`}
       reasonExample="left the company on Friday"
-      actionLabel="Revoke access"
-      pendingLabel="Revoking…"
-      successLabel="Revoked"
+      actionLabel="Remove access"
+      pendingLabel="Removing…"
+      successLabel="Removed"
       danger
       status={revokeFeedback.status}
       error={revoke.error}

@@ -77,7 +77,7 @@ export function LotRestatementReceipt({ result }: { result: RestatementResult })
       {shortfall_inr && (
         <p className="mt-1">
           {formatINRExact(shortfall_inr)} of the correction was more than the lot had left, so it
-          became overdraft on the wallet. The next payment repays that before it opens a new
+          became a debt on the wallet. The next payment repays that before it opens a new
           lot.
         </p>
       )}

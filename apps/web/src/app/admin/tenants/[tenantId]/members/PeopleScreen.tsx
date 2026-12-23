@@ -233,7 +233,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
         panel
         headingLevel={3}
         title="Waiting to sign up"
-        info="A link sits in somebody's inbox until they redeem it. Re-sending cuts a fresh link and kills the previous one in the same movement, so it is safe to press twice. The link itself is emailed and never shown here."
+        info="The link waits in their inbox until they use it. Sending it again makes a new link and stops the old one, so it is safe to press twice. The link is never shown here."
       >
         {invitations.isLoading ? (
           <div>

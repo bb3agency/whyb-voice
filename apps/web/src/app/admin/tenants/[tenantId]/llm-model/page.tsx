@@ -279,7 +279,7 @@ function Resolution({ defaults }: { defaults: OrganizationLlmDefaults }) {
           <dt className="text-ink-muted">Platform default</dt>
           <dd className="mt-0.5 font-semibold text-ink">
             {platform === undefined ? (
-              "— this build names none"
+              "Not known"
             ) : (
               <>
                 {platform.model}

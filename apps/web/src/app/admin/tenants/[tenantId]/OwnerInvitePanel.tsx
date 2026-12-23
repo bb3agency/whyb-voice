@@ -314,7 +314,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
             >
               <p className="mt-1">
                 The link is on its way to <MonoValue className="[overflow-wrap:anywhere]">{sentTo}</MonoValue>. It is not shown
-                here and cannot be read again. Only a fingerprint of it is stored.
+                here and cannot be read again.
               </p>
               <p className="mt-2 flex items-start gap-2">
                 <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />

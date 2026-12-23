@@ -423,7 +423,7 @@ describe("the credits screen", () => {
 
     await waitFor(() => {
       expect(document.body.textContent).toContain(
-        "That reference is already on this ledger",
+        "That reference is already on this wallet",
       );
     });
     expect(document.body.textContent).toContain("Sending it again credits nothing");
@@ -519,7 +519,7 @@ describe("the credits screen", () => {
     expect(document.body.textContent).not.toContain("₹0");
     expect(document.body.textContent).not.toContain("Balance");
     expect(document.body.textContent).not.toContain(
-      "Nothing has ever been written to this ledger",
+      "No entries on this wallet yet.",
     );
   });
 
@@ -532,7 +532,7 @@ describe("the credits screen", () => {
       }),
     });
 
-    await screen.findByText("Nothing has ever been written to this ledger");
+    await screen.findByText("No entries on this wallet yet.");
     expect(document.body.textContent).toContain("₹0.00");
     // The server's own verdict, displayed and not recomputed from the balance.
     expect(document.body.textContent).toContain(

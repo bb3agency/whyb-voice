@@ -122,7 +122,7 @@ export function OperatorsScreen({
               can sign in, {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
               {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}
               <InfoTip label="this list">
-                Revoked accounts are not listed. Their names stay on what they decided.
+                People whose access was removed are not listed. Their names stay on what they decided.
               </InfoTip>
             </>
           ) : undefined

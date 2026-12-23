@@ -271,7 +271,7 @@ export function StartTrialForm({
         }
       >
           <p>
-            Test calls only, until their first top-up. Every minute is still metered.
+            Test calls only, until their first top-up. Every minute is still counted.
           </p>
           <Why label="What they can do" className="mt-1">
             A client that has not paid builds agents and places test calls from the

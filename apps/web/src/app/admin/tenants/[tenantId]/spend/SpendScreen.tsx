@@ -294,7 +294,7 @@ function HowMade({ data }: { data: TenantSpend }) {
     <FoldedPanel
       title="How these figures are made"
       subtitle={
-        data.cost_currency_stated ? "Every cost at a stated or attested rate" : "Part of the cost rests on an assumption"
+        data.cost_currency_stated ? "Every cost at a recorded rate" : "Part of the cost rests on an assumption"
       }
       defaultOpen={data.residual_reason !== null || data.unpriced_rows > 0}
     >
@@ -316,8 +316,7 @@ function HowMade({ data }: { data: TenantSpend }) {
         The client sees the same per-call figures on their own spend screen.{" "}
         {data.cost_currency_stated ? (
           <>
-            Our cost is recorded in {data.cost_currency ?? "rupees"} at stated or attested
-            rates.
+            Our cost is in {data.cost_currency ?? "rupees"}, at recorded rates.
           </>
         ) : (
           <>

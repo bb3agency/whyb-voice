@@ -164,8 +164,8 @@ export type CreditReason = "topup" | "usage" | "adjustment" | "refund" | "grant"
 /** What an entry IS, for the operator reading the ledger. */
 export const CREDIT_REASON_LABEL: Record<CreditReason, string> = {
   topup: "Payment recorded",
-  usage: "Call usage",
-  adjustment: "Compensating adjustment",
+  usage: "Calls",
+  adjustment: "Correction",
   refund: "Refund",
   grant: "Credit we gave",
   bonus: "Pack bonus",

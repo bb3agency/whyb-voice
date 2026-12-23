@@ -275,7 +275,7 @@ export const PANEL_SEARCH: Record<string, { title: string; detail: string; words
   },
   engine_minute_price: {
     title: "Engine minute price",
-    detail: "The attested per-minute rate a voice platform charges us.",
+    detail: "The per-minute rate a voice platform charges us, as recorded.",
     words: ["engine", "minute price", "per minute", "voice platform", "bolna", "attest", "rung", "gnani", "koyal"],
   },
   fx_rate: {
@@ -285,7 +285,7 @@ export const PANEL_SEARCH: Record<string, { title: string; detail: string; words
   },
   number_price: {
     title: "Phone number price",
-    detail: "What a client pays per month for a number, once attested.",
+    detail: "What a client pays a month for a number, once recorded.",
     words: ["number", "phone number", "rental", "monthly", "number price"],
   },
   tts_plan_fee: {

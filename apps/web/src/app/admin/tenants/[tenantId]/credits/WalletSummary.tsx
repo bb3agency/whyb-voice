@@ -108,12 +108,10 @@ export function LedgerUnreadable() {
       title="This wallet did not load, so nothing can be credited to it here"
     >
       <p>
-        The balance is unknown, not zero. Retry above.{" "}
-        <InfoTip label="Why the forms are withheld">
-          The form is withheld rather than merely blank on purpose. A top-up recorded
-          against a ledger nobody can see is a top-up recorded without the one check that
-          catches a payment already credited, and no entry on this ledger can be taken
-          back.
+        The balance is unknown, not zero. Try again above.{" "}
+        <InfoTip label="the missing forms">
+          Without the history nobody can see whether a payment is already credited, and no entry
+          can be removed afterwards.
         </InfoTip>
       </p>
       <p className="mt-2 text-meta">

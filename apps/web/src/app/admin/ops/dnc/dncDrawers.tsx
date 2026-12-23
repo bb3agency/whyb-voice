@@ -139,7 +139,7 @@ export function SuppressForm({
           <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
           <div className="min-w-0">
             <p className="font-semibold text-ink">
-              Every client stops dialling these numbers, from the next dispatch decision
+              Every client stops dialling these numbers, from the next call round
             </p>
             <p className="mt-1 text-ink-muted">
               No client can take one off. Incoming calls are still answered.
@@ -326,7 +326,7 @@ export function ReleaseConfirm({
             Releasing <MonoValue>{number}</MonoValue> lets every client dial it again
           </p>
           <p className="mt-1 text-ink-muted">
-            From the next dispatch decision, any campaign holding this number may call it
+            From the next call round, any campaign holding this number may call it
             again. Lift it only if the instruction to refuse it has been withdrawn. A client&apos;s
             own do-not-call entry for the same number still applies.
           </p>

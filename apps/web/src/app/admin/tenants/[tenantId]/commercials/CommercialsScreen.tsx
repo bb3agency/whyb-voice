@@ -128,7 +128,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
           title="Cannot record terms while the current agreement is unreadable"
         >
           <p className="mt-1 text-meta opacity-90">
-            New terms would replace an agreement nobody can see. Retry above.
+            New terms would replace an agreement nobody can see. Try again above.
           </p>
         </NoticeBox>
         </Panel>

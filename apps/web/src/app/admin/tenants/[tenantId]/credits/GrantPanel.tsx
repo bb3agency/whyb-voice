@@ -156,9 +156,9 @@ export function GrantPanel({
         super admin is emailed.
       </p>
       <Why label="How it is recorded" className="mt-1">
-        It is not a top-up and it is not a correction: it lands under its own ledger reason and
-        every statement reports it separately from credit {clientName} has bought. It cannot be
-        removed afterwards; a grant made in error is taken back with a compensating adjustment.
+        It is not a payment and not a correction: every statement reports it separately from the
+        credit {clientName} has bought. It cannot be removed afterwards; one given in error is taken back
+        with a correction.
       </Why>
 
       <dl className="mt-3 grid grid-cols-2 gap-2">

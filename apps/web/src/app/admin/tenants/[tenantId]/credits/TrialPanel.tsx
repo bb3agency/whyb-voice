@@ -113,7 +113,7 @@ export function TrialPanel({
           tone="warn"
           title="This client's trial did not load, so none can be started here"
         >
-          <p>Whether they had one is unknown. Retry the read and the control comes back.</p>
+          <p>Whether they had one is unknown. Try again, and the button comes back.</p>
         </NoticeBox>
       </Section>
     );
@@ -131,7 +131,7 @@ export function TrialPanel({
         <p>
           A client that has not paid places test calls from the shared trial number and
           nothing else until its first top-up, which ends the trial. For a client that has
-          paid, a trial only means its wallet is not debited.
+          paid, a trial only means that nothing is taken from its wallet.
         </p>
       }
       action={
