@@ -1779,6 +1779,15 @@ describe("next steps", () => {
   });
 });
 
+describe("the go-live guide that did not load", () => {
+  it("is named with a way to ask again, and nothing says all clear", async () => {
+    await renderClientPage(page, routes({ "/v1/go-live": problem(503) }));
+    const card = await openNextSteps();
+    expect(await within(card).findByText("Couldn't check what is left before you go live")).toBeTruthy();
+    expect(card.textContent).not.toContain("All clear");
+  });
+});
+
 describe("a poll that fails after the dashboard has arrived", () => {
   it("keeps the figures on screen under the notice rather than replacing the page", async () => {
     const table: Record<string, unknown> = routes();

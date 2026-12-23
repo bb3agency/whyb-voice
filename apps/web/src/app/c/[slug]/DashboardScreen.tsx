@@ -348,6 +348,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
       readiness={readiness}
       profile={profile.data}
       guide={goLive.data}
+      retryGuide={goLive.isError ? () => void goLive.refetch() : undefined}
       firstAgent={firstAgent}
       canHideSetup={setupAccess.allowed}
       canAddCredit={creditAccess.allowed}

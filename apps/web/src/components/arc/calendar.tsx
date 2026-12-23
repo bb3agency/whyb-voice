@@ -408,7 +408,7 @@ export function DateRangePicker({
             trigger={
               <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
-                <span id={pressedBox(control).valueId} className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
+                <span id={pressedBox(control).valueId} className={clsx("line-clamp-2 min-w-0 flex-1", !value && "text-ink-muted")}>
                   {value ? formatDateRange(value.start, value.end) : placeholder}
                 </span>
               </button>

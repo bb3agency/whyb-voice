@@ -161,6 +161,7 @@ export function NextSteps({
   readiness,
   profile,
   guide,
+  retryGuide,
   firstAgent,
   canHideSetup,
   canAddCredit,
@@ -175,6 +176,8 @@ export function NextSteps({
   readiness: UseQueryResult<AccountReadiness>;
   profile: BusinessProfile | undefined;
   guide: GoLive | undefined;
+  /** Asks for the guide again, when it did not load. */
+  retryGuide?: () => void;
   /** `null` when the account has an agent or this person may not create one. */
   firstAgent: { started: boolean } | null;
   canHideSetup: boolean;
@@ -241,6 +244,10 @@ export function NextSteps({
       to: "/go-live",
       label: HOME.goLiveAction[guide!.current],
     });
+  }
+
+  if (guide === undefined && retryGuide) {
+    steps.push({ key: "go-live-failed", rank: "look", text: HOME.goLiveFailed, label: HOME.tryAgain, retry: retryGuide });
   }
 
   const unanswered = gaps.data?.open_count ?? 0;
@@ -419,7 +426,7 @@ export function NextSteps({
   // enters softly (D-774); the rows present on load do not.
   const enter = useEnterClass(ranked.map((step) => step.key));
   const allClear =
-    ranked.length === 0 && attention.data !== undefined && gaps.data !== undefined && readiness.data !== undefined;
+    ranked.length === 0 && guide !== undefined && attention.data !== undefined && gaps.data !== undefined && readiness.data !== undefined;
   // The folded line counts the rows, so it waits for all of them: a read still out, or never sent,
   // must not come out as "Nothing to do".
   const counting =

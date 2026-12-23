@@ -60,6 +60,7 @@ export const HOME = {
   queue: (n: number) => `${plural(n, "thing", "things")} waiting`,
   queueAction: "Review all",
   queueFailed: "Couldn't check your to-do list",
+  goLiveFailed: "Couldn't check what is left before you go live",
   lineFailed: "Couldn't check your phone lines",
   lineAction: "Check lines",
   lineMore: (n: number) => (n === 1 ? "+1 more line" : `+${n} more lines`),
