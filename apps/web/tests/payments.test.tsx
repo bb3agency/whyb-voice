@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ToastProvider } from "@/components/arc/toast";
@@ -431,6 +432,33 @@ describe("payments page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept and refund" }));
     // The client paid us, so the money goes back to the client and not to a customer of theirs.
     expect(await screen.findByText(/₹390.00 goes back to Sri Clinic through their bank/)).toBeTruthy();
+  });
+
+  it("says what became of a dispute accepted with the answer lost, and sends nothing twice", async () => {
+    const dispute = {
+      tenant_id: "t1", tenant_name: "Sri Clinic", dispute_id: "disp_1", payment_id: "pay_1", amount_inr: "390.00", hold_inr: "390.00",
+      status: "open", phase: "chargeback", reason_code: "chargeback", respond_by: null, action_required: false, created_at: "2026-10-09T00:00:00Z",
+    };
+    let open = [dispute];
+    const { calls } = renderAdminPage(<ToastProvider><PaymentsScreen /></ToastProvider>, {
+      "/v1/admin/me": { user_id: "admin-1", realm: "admin", role: "superadmin", permissions: ["org:read", "admin:tenants"], impersonating: false },
+      "/v1/admin/payments/status": STATUS,
+      "/v1/admin/payments/disputes?limit=200&include_closed=false": () => open,
+      "POST /v1/admin/payments/disputes/disp_1/accept": noReply(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Accept and refund" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Accept and refund" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("Check whether it did before you try again");
+    open = [];
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    focusManager.setFocused(undefined);
+    expect(await screen.findByText("Sri Clinic: the dispute is not open any more")).toBeTruthy();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 
   it("says when the recent payments it lists are only the newest slice", async () => {

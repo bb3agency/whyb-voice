@@ -5,6 +5,7 @@ import { Why } from "@/components/why";
 import { UserMinus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/api/tenantMembers";
 import { lookup } from "@/lib/lookup";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useLanded } from "@/app/admin/useLanded";
 
 /**
  * One person who can sign in: who they are, what they hold, and the two things an operator
@@ -79,6 +81,13 @@ export function MemberRow({
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
   const [removing, setRemoving] = useState(false);
   const [typed, setTyped] = useState("");
+
+  const { toast } = useToast();
+  useLanded(setRole.error, asked !== null && member.role === asked, () => {
+    toast({ kind: "success", title: `${who} is now ${asked === "owner" ? "an owner" : asked}` });
+    setRole.reset();
+    setAsked(null);
+  });
 
   const busy = setRole.isPending || remove.isPending;
   // No owner who can sign in is left once this one goes.

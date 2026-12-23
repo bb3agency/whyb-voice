@@ -37,6 +37,7 @@ import {
   useTenant,
   useTenantCampaignPage,
 } from "@/lib/api/admin";
+import { useLanded } from "@/app/admin/useLanded";
 import type { CampaignSummary } from "@/lib/api/campaigns";
 
 /** `archive.MIN_REASON_CHARS` / `MAX_REASON_CHARS`; the server refuses outside them. */
@@ -78,6 +79,14 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
   const [confirming, setConfirming] = useState<{ act: Act; campaign: CampaignSummary } | null>(null);
   const [reason, setReason] = useState("");
   const { toast } = useToast();
+
+  // Off the list that is open now, so the one asked about was archived or deleted.
+  const left = confirming !== null && page.data !== undefined && !page.data.items.some((row) => row.id === confirming.campaign.id);
+  useLanded(confirming?.act === "delete" ? remove.error : archive.error, left, () => {
+    if (!confirming) return;
+    toast({ kind: "success", title: confirming.campaign.name, description: confirming.act === "delete" ? "Deleted." : "Archived." });
+    setConfirming(null);
+  });
 
   if (!tenant) return null;
 

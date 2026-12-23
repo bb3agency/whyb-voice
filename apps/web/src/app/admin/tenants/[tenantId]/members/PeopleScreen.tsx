@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Send, UserPlus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
@@ -31,6 +32,7 @@ import { lookup } from "@/lib/lookup";
 
 import { WhatsAppAlertsPanel } from "../WhatsAppAlertsPanel";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useLanded } from "@/app/admin/useLanded";
 
 import { InviteRow } from "./InviteRow";
 import { MemberRow } from "./MemberRow";
@@ -262,7 +264,12 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
       </PageColumns>
 
       {inviting && (
-        <InviteDrawer tenantId={tenantId} write={inviteWrite} onClose={() => setInviting(false)} />
+        <InviteDrawer
+          tenantId={tenantId}
+          waiting={invitations.data?.map((row) => row.email.toLowerCase())}
+          write={inviteWrite}
+          onClose={() => setInviting(false)}
+        />
       )}
     </PageStack>
   );
@@ -278,14 +285,23 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
  */
 function InviteDrawer({
   tenantId,
+  waiting,
   write,
   onClose,
 }: {
   tenantId: string;
+  /** Every address with an invitation waiting, or undefined while that is not known. */
+  waiting: string[] | undefined;
   write: ReturnType<typeof useAdminAccess>;
   onClose: () => void;
 }) {
   const invite = useInvite();
+  const { toast } = useToast();
+  const sentTo = invite.variables?.email;
+  useLanded(invite.error, sentTo !== undefined && (waiting?.includes(sentTo.toLowerCase()) ?? false), () => {
+    toast({ kind: "success", title: `Invitation sent to ${sentTo}` });
+    onClose();
+  });
   const inviteFeedback = useActionFeedback(invite, {
     errorDisplay: "inline",
     successToast: (_data, vars) => `Invitation sent to ${vars.email}`,

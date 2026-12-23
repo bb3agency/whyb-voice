@@ -11,6 +11,7 @@ import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { Refused } from "@/components/admin/readFailure";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
@@ -51,6 +52,7 @@ import {
   useRunReconciliation,
 } from "@/lib/api/adminPayments";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { API_BASE } from "@/lib/api/client";
 
 /**
@@ -99,6 +101,21 @@ export function PaymentsScreen() {
   const reconcile = useRunReconciliation();
   // The refusal and the counts are both printed under the section.
   const reconcileFeedback = useActionFeedback(reconcile, { errorDisplay: "inline" });
+
+  // An answer to the bank whose reply was lost: once the list, read again, has it no more, the row and
+  // the question on it are gone, and this says what that means.
+  const { toast } = useToast();
+  const [inDoubt, setInDoubt] = useState<Dispute | null>(null);
+  const settled = inDoubt !== null && disputes.data !== undefined && !disputes.data.some((d) => d.dispute_id === inDoubt.dispute_id);
+  useEffect(() => {
+    if (!settled || inDoubt === null) return;
+    toast({
+      kind: "info",
+      title: `${inDoubt.tenant_name ?? "The client"}: the dispute is not open any more`,
+      description: "Show resolved disputes says how it ended.",
+    });
+    setInDoubt(null);
+  }, [settled, inDoubt, toast]);
 
   if (access.refused) {
     return (
@@ -343,7 +360,7 @@ export function PaymentsScreen() {
           <>
             <ul aria-label="Disputes" className="divide-y divide-line">
               {disputes.data.map((d) => (
-                <DisputeRow key={d.dispute_id} dispute={d} canAct={operator.allowed} />
+                <DisputeRow key={d.dispute_id} dispute={d} canAct={operator.allowed} onDoubt={setInDoubt} />
               ))}
             </ul>
             {disputes.data.length >= DISPUTES_LIMIT && (
@@ -455,7 +472,16 @@ const DISPUTE_TONE: Record<string, "warn" | "stop" | "neutral" | "ok"> = {
   closed: "neutral",
 };
 
-function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) {
+function DisputeRow({
+  dispute,
+  canAct,
+  onDoubt,
+}: {
+  dispute: Dispute;
+  canAct: boolean;
+  /** Nobody knows whether this one was accepted. */
+  onDoubt: (dispute: Dispute) => void;
+}) {
   const accept = useAcceptDispute();
   const contest = useContestDispute();
   // Both refusals are printed where the decision is made (the dialog, the form); both
@@ -470,6 +496,11 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
     errorDisplay: "inline",
     successToast: "Contest sent to the bank",
   });
+  const doubtful = outcomeUnknown(accept.error);
+  useEffect(() => {
+    if (doubtful) onDoubt(dispute);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per lost answer, for the dispute it was about
+  }, [doubtful]);
   const [responding, setResponding] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -487,7 +518,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
   const formId = `dispute-${dispute.dispute_id}`;
   const full = files.length >= EVIDENCE_MAX_FILES;
   // A half-written contest is the operator's work: leaving the page asks first.
-  const dirty = responding && (summary.trim() !== "" || files.length > 0);
+  const dirty = open && responding && (summary.trim() !== "" || files.length > 0);
   useUnsavedGuard(dirty);
   // Opening and closing the form each remove the button that was pressed.
   const wasResponding = useRef(false);

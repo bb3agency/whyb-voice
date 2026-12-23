@@ -13,6 +13,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useRegulatedCaller, useSetRegulatedCaller, type RegulatedCaller } from "@/lib/api/regulatedCaller";
 
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useLanded } from "@/app/admin/useLanded";
 
 import { FoldedPanel } from "../FoldedPanel";
 
@@ -74,6 +75,10 @@ function RegulatedCallerCard({
     setChoice(null);
     setReason("");
   };
+  useLanded(set.error, clearing && state.decision === null, () => {
+    set.reset();
+    setClearing(false);
+  });
   // One button takes the other's place as a write lands, so neither may wear the other's tick.
   const cleared = set.variables?.decision === null;
   const missing =

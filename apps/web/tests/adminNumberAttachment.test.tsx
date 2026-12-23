@@ -525,6 +525,31 @@ describe("taking back a number of our own account", () => {
     expect(await screen.findByText("+91 80412 34567 taken back")).toBeTruthy();
   });
 
+  it("closes the question and says so when the answer was lost and the number is gone", async () => {
+    let released = false;
+    await render({
+      ...healthy([]),
+      [COSTS_PATH]: () => [number({ engine_owned: true, released })],
+      [`POST /v1/admin/numbers/tenants/${TENANT}/${NUMBER}/release`]: () => {
+        released = true;
+        return noReply();
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for +91 80412 34567" }));
+    fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Give it up for good" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Give it up" }));
+    await within(dialog).findByRole("alert");
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    focusManager.setFocused(undefined);
+    expect(await screen.findByText("+91 80412 34567 given up")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps the last-number warning on screen while the second press is out", async () => {
     let presses = 0;
     await render({

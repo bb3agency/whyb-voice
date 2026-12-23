@@ -30,6 +30,8 @@ import {
   useSetDigiLockerRequirement,
   type AdminKyc,
 } from "@/lib/api/kycReview";
+import { useLanded } from "@/app/admin/useLanded";
+import { useToast } from "@/components/arc/toast";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FoldedPanel } from "../FoldedPanel";
@@ -135,6 +137,12 @@ function ReviewCard({
   const [openError, setOpenError] = useState<unknown>(null);
   useUnsavedGuard(`${documentRef}${reason}`.trim() !== "");
   const waiting = awaitsDecision(record);
+  const { toast } = useToast();
+  useLanded(review.error, deciding !== null && !waiting, () => {
+    toast({ kind: "success", title: `${tenantName}: ${kycStatusLabel(record.status).toLowerCase()}` });
+    review.reset();
+    setDeciding(null);
+  });
   const business = record.documents.find((document) => document.slot === "business");
   const documentReview = record.kyc_path === "manual";
 
@@ -248,6 +256,7 @@ function ReviewCard({
                 value={documentRef}
                 disabled={!access.allowed}
                 onChange={(event) => setDocumentRef(event.target.value)}
+                maxLength={64}
                 autoComplete="off"
                 autoCapitalize="characters"
                 autoCorrect="off"
@@ -269,7 +278,7 @@ function ReviewCard({
           )}
           <label className="block">
             <span className={FIELD_LABEL}>Reason (required to reject; shown to the client)</span>
-            <textarea className={FIELD} value={reason} disabled={!access.allowed} onChange={(event) => setReason(event.target.value)} rows={2} />
+            <textarea className={FIELD} value={reason} disabled={!access.allowed} onChange={(event) => setReason(event.target.value)} rows={2} maxLength={500} />
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton
@@ -343,6 +352,10 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
   const [reason, setReason] = useState("");
   const [stopping, setStopping] = useState(false);
   useUnsavedGuard(!record.digilocker_required && reason.trim() !== "");
+  useLanded(set.error, stopping && !record.digilocker_required, () => {
+    set.reset();
+    setStopping(false);
+  });
   return (
     <FoldedPanel
       title="Require DigiLocker"

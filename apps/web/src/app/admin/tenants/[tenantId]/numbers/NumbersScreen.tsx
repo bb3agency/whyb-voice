@@ -43,6 +43,7 @@ import { Plus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
@@ -63,6 +64,7 @@ import {
 } from "@/lib/api/numbers";
 
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useLanded } from "@/app/admin/useLanded";
 
 import { AddNumberDrawer } from "./AddNumber";
 import { CallLinesPanel } from "./CallLinesPanel";
@@ -88,6 +90,13 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
     successToast: (_data, vars) => `${releasedNumber.current} ${vars.keep ? "taken back" : "given up"}`,
   });
   const [releasing, setReleasing] = useState<{ number: TenantNumberCost; keep: boolean } | null>(null);
+  const { toast } = useToast();
+  const now = held.data?.find((number) => number.id === releasing?.number.id);
+  useLanded(release.error, releasing !== null && held.data !== undefined && (now === undefined || Boolean(now.released)), () => {
+    toast({ kind: "success", title: `${releasedNumber.current} ${releasing?.keep ? "taken back" : "given up"}` });
+    release.reset();
+    setReleasing(null);
+  });
   // `?add=<account>` opens the drawer on that account: how another screen says "give this
   // client a number there".
   const addOn = useSearchParams()?.get("add") ?? null;
