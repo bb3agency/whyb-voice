@@ -89,7 +89,9 @@ export function ConfigRow({
         >
           {field.label}{" "}
           {/* After the name, where it takes no room from the value and its actions. */}
-          <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
+          <span className="*:align-middle">
+            <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
+          </span>
         </p>
         <div className="col-span-full row-start-2 flex min-w-0 items-baseline justify-between gap-x-4 @lg:col-span-1 @lg:col-start-2 @lg:row-start-1 @lg:justify-end">
           <div className="min-w-0">
@@ -126,7 +128,7 @@ export function ConfigRow({
           aria-controls={detailsId}
           aria-label={`Details: ${field.label}`}
           onClick={() => setDetailed((was) => !was)}
-          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start @lg:col-start-3 @lg:my-0 touch:-my-3 touch:-mr-3.5 @lg:touch:-my-1.5`}
+          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start @lg:col-start-3 touch:-my-3 touch:-mr-3.5 ${field.editable && tag !== null ? "@lg:my-0 @lg:touch:-my-1.5" : ""}`}
         >
           <ChevronDown
             aria-hidden
