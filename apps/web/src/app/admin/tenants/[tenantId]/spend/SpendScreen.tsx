@@ -335,7 +335,7 @@ function HowMade({ data }: { data: TenantSpend }) {
             <InfoTip label="About the cost currency">
               At least one cost row converted a vendor figure whose currency the vendor&rsquo;s
               data did not name, so we treated it as{" "}
-              {data.cost_currency ?? "our configured default"} . We chose that; the vendor did not
+              {data.cost_currency ?? "our configured default"}. We chose that; the vendor did not
               state it. Rows marked * in the breakdown carry that assumption; no figure
               the client sees does, because a client is priced off minutes at their own rate.
             </InfoTip>
@@ -364,8 +364,7 @@ function HowMade({ data }: { data: TenantSpend }) {
         <NoticeBox tone="neutral">
           {formatINRExact(data.unattributed.cost_inr)} of cost this month belongs to no call
           ({formatDecimal(data.unattributed.minutes)} minutes). It is our cost of the phone numbers we
-          rent to this client (<span className="font-mono">number_rental</span>). What they were
-          charged for them is in the revenue above.
+          rent to this client (Phone number rental under Units). What they were charged for them is in the revenue above.
         </NoticeBox>
       )}
 
@@ -400,7 +399,7 @@ function Absorbed({ data }: { data: TenantSpend }) {
               allowance.
             </InfoTip>
           </p>
-          <dl className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
+          <dl className="mt-3 flex items-baseline justify-between gap-4 border-t border-line pt-3">
             {/* Worded around `knowledgeClaims.test.ts`: this line is about what WE PAID, not
                 about what the agent can do, so it names the three jobs and claims nothing
                 about retrieval. */}
@@ -408,9 +407,9 @@ function Absorbed({ data }: { data: TenantSpend }) {
               of which, preparing what they added (writing an English key beside
               non-English text, reading photographed pages, and indexing both)
             </dt>
-            <dd className="text-body font-semibold tabular-nums text-ink">
+            <dd className="ml-auto text-right text-body font-semibold tabular-nums text-ink">
               {formatINRExact(data.ai_assist.kb_used_inr)}
-              <span className="ml-2 text-meta font-normal text-ink-muted">
+              <span className="block text-right text-meta font-normal text-ink-muted">
                 {formatCount(data.ai_assist.kb_requests)}{" "}
                 {data.ai_assist.kb_requests === 1 ? "job" : "jobs"}
               </span>

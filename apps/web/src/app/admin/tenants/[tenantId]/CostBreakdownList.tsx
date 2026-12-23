@@ -49,7 +49,8 @@ export function CostBreakdownList({
           <dt className="text-meta text-ink-muted">{row.label}</dt>
           <dd className="ml-auto text-right text-body tabular-nums text-ink">
             {formatINRExact(row.value)}
-            {row.detail && <span className="ml-2 text-meta text-ink-muted">{row.detail}</span>}
+            {/* Under the amount: beside it, the amounts ended at three different places. */}
+            {row.detail && <span className="block text-meta text-ink-muted">{row.detail}</span>}
           </dd>
         </div>
       ))}

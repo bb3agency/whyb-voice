@@ -270,6 +270,19 @@ const num = "whitespace-nowrap tabular-nums";
 /** The columns that answer "which client is costing us money"; the rest wait behind a button. */
 const FIRST_COLUMNS: ReadonlySet<string> = new Set(["client", "revenue", "cost", "margin", "pct"]);
 
+function marginWithShare(tenant: FleetTenant) {
+  return (
+    <span className="block whitespace-nowrap text-right tabular-nums">
+      <span className={`font-semibold ${losing(tenant.paid_margin_inr) ? "text-danger" : ""}`}>
+        {formatINRExact(tenant.paid_margin_inr)}
+      </span>
+      <span className="block text-meta text-ink-muted">
+        {marginPctLabel(tenant.paid_margin_pct, tenant.trial_in_month)}
+      </span>
+    </span>
+  );
+}
+
 /**
  * One row per client, linking to the screen that says WHERE that margin came from. The
  * whole row is the link (one target, UX-DOCTRINE §4). Columns drop away by width rather than
@@ -371,8 +384,12 @@ function ClientTable({ data }: { data: FleetSpend }) {
       ),
     },
     { id: "plan", header: "Plan", hideBelow: "lg", cell: (tenant) => <span className="text-ink-muted">{planLabel(tenant.plan_tier)}</span> },
-    { id: "calls", header: "Calls", align: "right", hideBelow: "md", cell: (tenant) => <span className={num}>{formatCount(tenant.calls)}</span> },
-    { id: "minutes", header: "Minutes", align: "right", hideBelow: "lg", cell: (tenant) => <span className={`${num} text-ink-muted`}>{tenant.minutes_used}</span> },
+    { id: "calls", header: "Calls", align: "right", hideBelow: "md", cell: (tenant) => (
+      <span className={`block text-right ${num}`}>
+        {formatCount(tenant.calls)}
+        <span className="block text-meta text-ink-muted">{tenant.minutes_used} min</span>
+      </span>
+    ) },
     {
       // D-840: usage rows with no cost, shown rather than silently counted as free.
       id: "unpriced",
@@ -395,12 +412,16 @@ function ClientTable({ data }: { data: FleetSpend }) {
   // Asked for, a column shows at every width: the phone's cards have room for all of them, and
   // where the table scrolls sideways the client stays in view.
   // The five that answer the question lead, so the margin is on screen before anybody scrolls.
+  // The margin's share stands under the margin there, or the last column is off the edge at 1440px.
   const shown = every
-    ? columns.map((column) => ({
-        ...column,
-        hideBelow: undefined,
-        pin: column.id === "client" ? ("left-0" as const) : undefined,
-      }))
+    ? columns
+        .filter((column) => column.id !== "pct")
+        .map((column) => ({
+          ...column,
+          ...(column.id === "margin" ? { header: "Margin, %", cell: marginWithShare } : {}),
+          hideBelow: undefined,
+          pin: column.id === "client" ? ("left-0" as const) : undefined,
+        }))
     : columns.filter(
         (column) => FIRST_COLUMNS.has(column.id) || (column.id === "unpriced" && data.unpriced_rows > 0),
       );
