@@ -144,7 +144,7 @@ export function MovePanel({
             // After a move this is the button for the opposite one, so the tick stands in the line below.
             status={moveStatus === "success" ? "idle" : moveStatus}
             disabled={blocked || !write.allowed}
-            className={`max-sm:w-full max-sm:justify-center ${status === "suspended" ? "[&:not(:disabled)]:border-warn-line! [&:not(:disabled)]:text-warn!" : ""}`}
+            className={`max-sm:w-full max-sm:justify-center ${status === "suspended" ? "[&:not(:disabled):not([aria-disabled=true])]:border-warn-line! [&:not(:disabled):not([aria-disabled=true])]:text-warn!" : ""}`}
           >
             {actionOf(status)}
           </ActionButton>
