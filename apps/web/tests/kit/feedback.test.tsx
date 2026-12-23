@@ -354,11 +354,16 @@ describe("toast stack", () => {
     return null;
   }
 
-  it("updates a toast in place, and an error waits for somebody to be there", async () => {
-    // Fake timers throughout, exits included. Switching to real timers part-way strands
-    // motion's frame loop on a frame scheduled under the fake clock, and its exit settles
-    // through promises between frames, so only the async advance lets a card leave.
-    vi.useFakeTimers();
+  it("updates a toast in place, and errors stay until dismissed", async () => {
+    // Only the countdown's clock is faked. A frame scheduled under a fake clock and never run leaves
+    // motion's loop waiting for it for good, and then no card in this file could play its exit.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const left = async (name: string | RegExp) => {
+      for (let frame = 0; frame < 120 && screen.queryByRole("group", { name }); frame += 1) {
+        await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      }
+      return screen.queryByRole("group", { name }) === null;
+    };
     try {
       let api!: ReturnType<typeof useToast>;
       render(wrap(<Raise onReady={(a) => (api = a)} />));
@@ -375,21 +380,10 @@ describe("toast stack", () => {
       act(() => api.toast({ kind: "success", title: "Saved" }));
       act(() => vi.advanceTimersByTime(5_100));
       // The card plays its short exit before it leaves the DOM.
-      await act(() => vi.advanceTimersByTimeAsync(1_000));
-      expect(screen.queryByRole("group", { name: "Done: Saved" })).toBeNull();
+      expect(await left("Done: Saved")).toBe(true);
       expect(screen.getByRole("group", { name: "Error: The call did not connect" })).toBeTruthy();
-      fireEvent.pointerMove(window);
-      act(() => vi.advanceTimersByTime(14_000));
-      expect(screen.getByRole("group", { name: "Error: The call did not connect" })).toBeTruthy();
-      act(() => vi.advanceTimersByTime(1_100));
-      for (let i = 0; i < 30 && screen.queryByRole("group", { name: /Error/ }); i += 1) {
-        await act(() => vi.advanceTimersByTimeAsync(100));
-      }
-      expect(screen.queryByRole("group", { name: /Error/ })).toBeNull();
-      act(() => api.toast({ kind: "error", title: "It failed again" }));
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-      await act(() => vi.advanceTimersByTimeAsync(1_000));
-      expect(screen.queryByRole("group", { name: /Error/ })).toBeNull();
+      expect(await left(/Error/)).toBe(true);
     } finally {
       vi.useRealTimers();
     }

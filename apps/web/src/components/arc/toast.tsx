@@ -20,9 +20,9 @@
  * - a form error that belongs beside its field (`ProblemNotice` / `FieldError`);
  * - anything the person must act on before continuing (that is a `ConfirmDialog`).
  *
- * Successes and notes leave after five seconds. An error has fifteen, counted only from the first
- * sign that somebody is at the screen, because a failure that leaves on a plain timer can be missed
- * entirely; the same action's next result replaces it.
+ * Errors stay until dismissed (or replaced by the same action's next result), because a
+ * failure that disappears on a timer can be missed entirely; successes and notes leave
+ * after five seconds.
  */
 
 import {
@@ -64,8 +64,7 @@ export type ToastOptions = {
   /** The machine code of a failure (`ApiProblem.code`), shown small so support can find it. */
   code?: string;
   action?: ToastAction;
-  /** Milliseconds before it leaves. Default 5000; an error has 15 seconds from the moment somebody is
-   *  at the screen, and `loading` stays until replaced or closed. */
+  /** Milliseconds before it leaves. Default 5000; errors and `loading` stay until replaced or closed. */
   duration?: number;
 };
 
@@ -90,15 +89,13 @@ type Store = ToastApi & {
 };
 
 const DEFAULT_DURATION = 5000;
-const ERROR_DURATION = 15_000;
 const MAX_VISIBLE = 3;
 const QUEUE_LIMIT = 12;
 const EMPTY: ToastRecord[] = [];
 
 function durationFor(kind: ToastKind, requested: number | undefined): number {
   if (requested !== undefined) return requested;
-  if (kind === "loading") return Infinity;
-  return kind === "error" ? ERROR_DURATION : DEFAULT_DURATION;
+  return kind === "error" || kind === "loading" ? Infinity : DEFAULT_DURATION;
 }
 
 function createStore(): Store {
@@ -377,8 +374,6 @@ function saysMore({ title, description }: ToastRecord): string | undefined {
   return description && !sameSentence(title, description) ? description : undefined;
 }
 
-const PRESENCE = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
-
 function ToastCard({
   toast,
   paused,
@@ -395,16 +390,6 @@ function ToastCard({
   const reduced = useReducedMotion() === true;
   const remaining = useRef(toast.duration);
   const startedAt = useRef(0);
-  // A failure waits for somebody to be there: its time runs from the first move of the pointer, key
-  // or finger after it came, so one that happened to an empty chair is still up on the way back.
-  const [attended, setAttended] = useState(false);
-  useEffect(() => {
-    if (toast.kind !== "error" || attended) return undefined;
-    const here = () => setAttended(true);
-    PRESENCE.forEach((name) => window.addEventListener(name, here, { passive: true }));
-    return () => PRESENCE.forEach((name) => window.removeEventListener(name, here));
-  }, [toast.kind, attended]);
-  const waiting = paused || (toast.kind === "error" && !attended);
 
   // A new version restarts the countdown: the toast now says something new.
   useEffect(() => {
@@ -414,14 +399,14 @@ function ToastCard({
   // Count down only while nothing pauses the stack; bank what ran so a resumed toast
   // finishes its own budget instead of starting over.
   useEffect(() => {
-    if (waiting || !Number.isFinite(remaining.current)) return undefined;
+    if (paused || !Number.isFinite(remaining.current)) return undefined;
     startedAt.current = Date.now();
     const handle = window.setTimeout(onDismiss, Math.max(0, remaining.current));
     return () => {
       window.clearTimeout(handle);
       remaining.current -= Date.now() - startedAt.current;
     };
-  }, [waiting, toast.version, onDismiss]);
+  }, [paused, toast.version, onDismiss]);
 
   const onDragEnd = useCallback(
     (_: unknown, info: PanInfo) => {
@@ -466,26 +451,30 @@ function ToastCard({
           {toast.code && codeShown ? (
             <p className="mt-0.5 break-all text-meta text-ink-muted">Error code {toast.code}</p>
           ) : null}
-          {toast.code && !codeShown ? (
-            <button
-              type="button"
-              onClick={() => setCodeShown(true)}
-              className="press -mx-1.5 mt-1 inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-            >
-              Details
-            </button>
-          ) : null}
-          {toast.action ? (
-            <button
-              type="button"
-              onClick={() => {
-                toast.action?.onClick();
-                onDismiss();
-              }}
-              className="press button-words mt-2 inline-flex min-h-8 items-center justify-center rounded-md border border-line bg-surface px-2.5 text-meta font-semibold text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:px-4"
-            >
-              {toast.action.label}
-            </button>
+          {(toast.code && !codeShown) || toast.action ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              {toast.code && !codeShown ? (
+                <button
+                  type="button"
+                  onClick={() => setCodeShown(true)}
+                  className="press -ml-1.5 inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                >
+                  Details
+                </button>
+              ) : null}
+              {toast.action ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    onDismiss();
+                  }}
+                  className="press button-words inline-flex min-h-8 items-center justify-center rounded-md border border-line bg-surface px-2.5 text-meta font-semibold text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:px-4"
+                >
+                  {toast.action.label}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <button
