@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
@@ -54,7 +54,6 @@ const MODES: SegmentedOption[] = [
 export function BusinessProfileScreen() {
   const { session, href: realmHref } = useClientRealm();
   const href = (path: string) => realmHref(`/c/${session.orgSlug}${path}`);
-  const router = useRouter();
   const params = useSearchParams();
   const steps = params.get("mode") === STEPS_MODE;
   // Switching mode unmounts the other way's forms and their typing with them, and
@@ -72,7 +71,7 @@ export function BusinessProfileScreen() {
   );
   const [pending, setPending] = useState<string | null>(null);
   const go = (mode: string) =>
-    router.replace(mode === STEPS_MODE ? setupHref(href) : href("/settings/business"), { scroll: false });
+    window.history.replaceState(null, "", mode === STEPS_MODE ? setupHref(href) : href("/settings/business"));
   // The same read both ways make, from the cache.
   const read = useBusinessProfile(session);
   const answers = read.data?.setup.steps;

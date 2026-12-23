@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -130,7 +130,6 @@ function Wizard({
   href: (path: string) => string;
 }) {
   const { session } = useClientRealm();
-  const router = useRouter();
   const params = useSearchParams();
   const save = useSaveBusinessProfile(session);
   const languages = useAgentLanguageChoices(session);
@@ -184,7 +183,9 @@ function Wizard({
     setup.reset();
     setIndex(to);
     const step = steps[to];
-    router.replace(setupHref(href, step?.id), { scroll: false });
+    // Not a navigation: `router.replace` asks the server for the page again, and the loading page
+    // took the question's place meanwhile. `null`, so Next syncs its router to the address.
+    window.history.replaceState(null, "", setupHref(href, step?.id));
   };
 
   const step = steps[index];
