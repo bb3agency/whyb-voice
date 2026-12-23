@@ -115,7 +115,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 38-3 | A | config, "Tell the agent we rang them" (caller_rang_recently_hours), ro | 72 hours is shown as "1 min 12 s", and typing 24 says "That is 24 seconds.": | fixed 6751a05 |
 | 38-4 | A | config > Per-minute rates, Record the rate, refused (409), 1440 and 37 | The reason for the refusal is drawn under the whole list, off the window: | fixed 6751a05 |
 | 38-5 | A | config > Model prices (Confirm price) at 375, data use (Record attesta | The reason stands at the top of a long form, above the window: | fixed 6751a05 |
-| 38-6 | A | config > Rate card, Record card, refused (409), 1440 and 375 | The reason is drawn at the top of the form, far above the window: | not ours: the one-price session owns the panel |
+| 38-6 | A | config > Rate card, Record card, refused (409), 1440 and 375 | The reason is drawn at the top of the form, far above the window: | fixed 3dc4c1a2e |
 | 38-7 | A | ops, Call loop on Pipecat Cloud, Create the agent | Pressing it with an empty Build id is not stopped: | fixed 6751a05 |
 | 38-8 | A | voices, Add voices, every row with a preview, 1440 and 1024 | The tick box cannot be ticked at its middle: | fixed c7fa5d0 |
 | 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | fixed c7fa5d0 |
@@ -663,10 +663,10 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-32 | B | config > Model prices, "Available to customers" | Same 4.1:1 green in the good verdict | fixed 6751a05 |
 | 18-33 | B | config, language models, 1440 and 375 | Long: | fixed 6751a05 |
 | 18-34 | B | engine/pipecat step 6 "Agents find answers by meaning" | Opening an optional step draws the whole knowledge price list and the whole dashboard data-use panel inside it: | fixed fa50fcd |
-| 18-35 | B | config > Rate card | About 230 words in three barred blocks stand before the prices | not ours: the one-price session owns the panel |
-| 18-36 | B | config > Rate card | Jargon and a broken figure: | not ours: the one-price session owns the panel |
-| 18-37 | B | config > Rate card table, 375 | Four of eight columns show; the rest is cut to the right with little sign | not ours: the one-price session owns the panel |
-| 18-38 | B | config > Rate card, small volume table, 1024 and 375 | "Average minute costs us" is cut | not ours: the one-price session owns the panel |
+| 18-35 | B | config > Rate card | About 230 words in three barred blocks stand before the prices | fixed 3dc4c1a2e |
+| 18-36 | B | config > Rate card | Jargon and a broken figure: | fixed 3dc4c1a2e |
+| 18-37 | B | config > Rate card table, 375 | Four of eight columns show; the rest is cut to the right with little sign | fixed 3dc4c1a2e |
+| 18-38 | B | config > Rate card, small volume table, 1024 and 375 | "Average minute costs us" is cut | fixed 3dc4c1a2e |
 | 18-39 | B | config > Exchange rate | One fact three times (line, green notice, list), and "for an unknown date" twice | fixed 6751a05 |
 | 18-40 | B | config, any setting that reaches live agents (Webhook base URL and oth | "Applies to live agents now" is a paragraph of about 45 words with "engine-side config" | fixed 6751a05 |
 | 18-41 | B | config, every section | Every setting takes about 109px because "Default  Details Show" is a third line in each row; the Not set list is over 9000px and 2046 words | fixed 6751a05 |
@@ -959,10 +959,10 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 38-26 | B | engine, Bolna, Try it with one agent, after Move this agent | The form does not clear: | fixed fa50fcd |
 | 38-27 | B | engine set-up, Does it answer?, 375 | The answers appear under the bottom of the window (y 824 of 812) after "Asked": | fixed fa50fcd |
 | 38-28 | B | config > Per-minute rates, after Record the rate | "Recorded. | fixed 6751a05 |
-| 38-29 | B | config > Rate card, Record card with no start day, 375 | Pressing Record card seems to do nothing: | not ours: the one-price session owns the panel |
+| 38-29 | B | config > Rate card, Record card with no start day, 375 | Pressing Record card seems to do nothing: | fixed 3dc4c1a2e |
 | 38-30 | B | config, every inline form that closes after a save (Phone number price | Focus drops to the page, and because the form above the finger folds away the page moves under it: | fixed 6751a05 |
 | 38-31 | B | config, saying that it worked | Four ways on one page: | fixed 6751a05 |
-| 38-32 | B | config > Rate card, after Record card, 1440 and 375 | The form (more than a window high) closes and the page stays where it was scrolled, so the operator lands in the middle of the "Prices" settings list, | not ours: the one-price session owns the panel |
+| 38-32 | B | config > Rate card, after Record card, 1440 and 375 | The form (more than a window high) closes and the page stays where it was scrolled, so the operator lands in the middle of the "Prices" settings list, | fixed 3dc4c1a2e |
 | 38-33 | B | config > Credentials, Test with the vendor, 1440 and 375 | The button turns to a tick and "Checked" also when the vendor REFUSED the key, when it could not be reached and when no check exists for that key type | fixed 6751a05 |
 | 38-34 | B | config > Credentials, Test with the vendor and Install or Rotate, refu | The answer opens above the fields and pushes both buttons down: | fixed 6751a05 |
 | 38-35 | B | config > Credentials > Key management, Re-lock every key | The result stands above the form and pushes the button off the window: | fixed 6751a05 |
@@ -2508,7 +2508,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-66 | C | ops, config | Two fold looks inside one card: | fixed abbb158 |
 | 18-67 | C | ops, config folds, 1440 | The hint beside a fold title sits 4px lower than the title (Phone and call loop, Not used by the current engine, Activity-log tamper check) | fixed 9639196 |
 | 18-68 | C | ops, config folds, 375 | The hint starts under the arrow while the title starts 24px in; chip and tip float half way down | fixed eab052b |
-| 18-69 | C | all five areas | Notice titles use `font-medium`, a weight the font does not have, so they read as body text; 56 uses in ops top-level and engine files | not ours: the notice titles are fixed; the last 11 are in RateCardPanel.tsx, which another session owns (D-1182) |
+| 18-69 | C | all five areas | Notice titles use `font-medium`, a weight the font does not have, so they read as body text; 56 uses in ops top-level and engine files | fixed 3dc4c1a2e |
 | 18-70 | C | ops, config, engine: every select | Select words start 4px further in than box words, and the black system arrow sits almost on the edge | fixed abbb158 |
 | 18-71 | C | config, every Change drawer (33 labels) | Titles read wrong: | fixed 6751a05 |
 | 18-72 | C | config, voices: every change form, all widths | The example in the reason box is cut: | fixed 6751a05 |
@@ -2538,11 +2538,11 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-96 | C | config > Key management | The typed question sits open on the page, and the grey REWRAP looks like a filled value; elsewhere the question comes in a dialog | fixed 6751a05 |
 | 18-97 | C | every typed confirmation (HALT, NORMAL, REPLAY, RECORD, CONFIRM, REWRA | The box shows the very word to type as its placeholder, so it looks done | fixed 6751a05 |
 | 18-98 | C | config > Server-only keys | Long, broken reasons: | fixed 6751a05 |
-| 18-99 | C | config > Rate card | "Record a new card" is a text link; the same act beside it (Phone number price, Voice plan fee, Per-minute rates) is a bordered button | not ours: the one-price session owns the panel |
-| 18-100 | C | config > Rate card | The list "2 of 2 rungs earn less than 20%" repeats the table above it; "rungs" is our word | not ours: the one-price session owns the panel |
-| 18-101 | C | config > Rate card | Title "Rate card — six packs, two voices" counts what the table shows; prices carry four decimals ("₹5.0000") | not ours: the one-price session owns the panel |
-| 18-102 | C | config > Rate card form | Boxes in one row stand at different heights: | not ours: the one-price session owns the panel |
-| 18-103 | C | config > Rate card form | Raw date: | not ours: the one-price session owns the panel |
+| 18-99 | C | config > Rate card | "Record a new card" is a text link; the same act beside it (Phone number price, Voice plan fee, Per-minute rates) is a bordered button | fixed 3dc4c1a2e |
+| 18-100 | C | config > Rate card | The list "2 of 2 rungs earn less than 20%" repeats the table above it; "rungs" is our word | fixed 3dc4c1a2e |
+| 18-101 | C | config > Rate card | Title "Rate card — six packs, two voices" counts what the table shows; prices carry four decimals ("₹5.0000") | fixed 3dc4c1a2e |
+| 18-102 | C | config > Rate card form | Boxes in one row stand at different heights: | fixed 3dc4c1a2e |
+| 18-103 | C | config > Rate card form | Raw date: | fixed 3dc4c1a2e |
 | 18-104 | C | config > Exchange rate | Recent publications: | fixed 6751a05 |
 | 18-105 | C | config > Phone number price, Per-minute rates | The description sits 28px under the heading instead of joined to it; on the phone it stays while every other panel hides its own | fixed 6751a05 |
 | 18-106 | C | config > Phone number price form | A red bar and a phone sign for plain information about billing | fixed 6751a05 |
@@ -3152,7 +3152,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 38-76 | C | config > Model prices form | The filled green button says "Confirm price" while waiting too, so for three seconds only the small turning sign tells that it was pressed | fixed 6751a05 |
 | 38-77 | C | config > Fees and number rent, refused, 1440 | The notice stands between the list and the form's name, so it reads as belonging to the third row, not to the figure being entered | fixed 6751a05 |
 | 38-78 | C | config > Model prices, four forms of the same kind | The same line under the typed word is written three ways: | fixed 6751a05 |
-| 38-79 | C | config > Rate card, Withdraw a scheduled card, refused (409) | The reason comes in above the fields and pushes the button down 94px at 1440 (y 757 to 851) and 116px at 375 (y 754 to 870 of 812, out of the window) | not ours: the one-price session owns the panel |
+| 38-79 | C | config > Rate card, Withdraw a scheduled card, refused (409) | The reason comes in above the fields and pushes the button down 94px at 1440 (y 757 to 851) and 116px at 375 (y 754 to 870 of 812, out of the window) | fixed 3dc4c1a2e |
 | 38-80 | C | ops, Call loop on Pipecat Cloud, after Create the agent | The button is gone and focus drops to the page | fixed b4d3afc93 |
 | 38-81 | C | ops, Call loop on Pipecat Cloud, Save instances, Sync secret, Make Our | One press is answered twice at once with the same word: | fixed 6751a05 |
 | 38-82 | C | ops, Call loop on Pipecat Cloud, Stop this session | Row leaves and "Stopped" shows, with focus lost to the page; the toast does not say what stopped | fixed b4d3afc93 |
