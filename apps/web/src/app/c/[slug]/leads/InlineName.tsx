@@ -100,7 +100,7 @@ export function InlineName({
       // Leaving the box saves, so cancelling needs a press that
       // does not leave it first (`onMouseDown` keeps the focus where it is). The two buttons are
       // under the box: beside it they stood over the next column, which holds the phone number.
-      <span className="flex min-w-40 flex-wrap items-center gap-1">
+      <span className="flex flex-wrap items-center gap-1">
         <input
           ref={input}
           value={draft}
@@ -135,9 +135,7 @@ export function InlineName({
   }
 
   return (
-    // A floor under the name: among ten columns the table squeezed "Anjali Reddy" onto two lines
-    // and a long Telugu name onto four.
-    <span className="block min-w-40">
+    <span className="block">
       <span className="flex items-center gap-1.5">
         {/* The lead's own screen, where the timeline lives. The href carries the lead ID
             and never the number — a URL reaches browser history, referrers and access
@@ -163,7 +161,8 @@ export function InlineName({
             // meeting a hundred buttons called "Edit" cannot tell which row it is on.
             aria-label={`Edit the name for the lead on ${lead.phone_e164}`}
             title={editReason ?? "Edit this name"}
-            className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
+            // Into the cell's own padding, so the name keeps its width.
+            className={`-mr-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
               saving ? "cursor-progress" : "hover:text-ink"
             }`}
           >

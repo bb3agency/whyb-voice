@@ -285,10 +285,16 @@ export function LeadsScreen() {
 
   const plan = (planId: string, onDismiss: () => void) => (
     // Held over the list, so it needs the selection bar's ground: rows showed through its words.
-    <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-raised">
+    // A plan waiting for an answer brings a frame of its own.
+    <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-raised has-[[data-pip=decide]]:border-0 has-[[data-pip=decide]]:p-0">
       <PlanCard session={session} planId={planId} onDismiss={onDismiss} />
     </div>
   );
+  /** Puts a note at the foot away and hands the keyboard to the rows: it would start the page again. */
+  const backToList = (putAway: () => void) => {
+    putAway();
+    rowsTop.current?.focus({ preventScroll: true });
+  };
   const nameFor = (leadId: string) => {
     const lead = items.find((row) => row.id === leadId);
     return lead ? (lead.name ?? lead.phone_e164) : null;
@@ -302,6 +308,8 @@ export function LeadsScreen() {
   const { moreInUse } = f;
   const phone = useMediaQuery(PHONE);
   const asList = useMediaQuery(LEADS_AS_LIST);
+  // Somebody sent here to start a Follow-up came to choose people.
+  const [choosing, setChoosing] = useState(followUpId !== null);
   const [filtersChosen, setFiltersChosen] = useState<boolean | null>(null);
   // Open by itself while a filter is in force, until someone closes it. A phone has no room for
   // that: its button carries the count.
@@ -325,6 +333,28 @@ export function LeadsScreen() {
   const interested = stageCount("interested") ?? 0;
   const reached = stageCount("hot") ?? 0;
 
+  /** The list's tick boxes are asked for; the table's always stand. */
+  const chooser =
+    asList && !desk && kit.maySelect && items.length > 0 ? (
+      <>
+        {choosing ? (
+          <button type="button" className={TEXT_ACTION} onClick={() => kit.setTicked(new Set(items.map((lead) => lead.id)))}>
+            Choose all on this page
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={TEXT_ACTION}
+          onClick={() => {
+            if (choosing) kit.setTicked(new Set());
+            setChoosing(!choosing);
+          }}
+        >
+          {choosing ? "Done" : "Choose people"}
+        </button>
+      </>
+    ) : null;
+
   /** Which agent rings a person from this list, and the checks every such call passes: beside the
       rows it qualifies, and never folded away. */
   const dialerPicker = (
@@ -335,6 +365,8 @@ export function LeadsScreen() {
       dialers={dialers}
       selectedAgentId={selectedAgentId}
       onSelect={setAgentId}
+      beside={chooser}
+      choosing={chooser !== null && choosing}
     />
   );
   /** The desk has no stage chips, so from `sm` up this stands where they were, not under a gap. */
@@ -377,7 +409,7 @@ export function LeadsScreen() {
             </>
           ) : undefined
         }
-        actions={nobodyYet ? undefined : (
+        actions={nobodyYet || (leads.error && !leads.data) ? undefined : (
           <>
             <AskAssistant
               size="md"
@@ -407,7 +439,7 @@ export function LeadsScreen() {
         <RestrictionNote reason={mayEditLead.reason} />
       </div>
 
-      <Panel className="space-y-3">
+      <Panel className="flex flex-col gap-3">
         {nobodyYet ? null : (
           <>
             <LeadsToolbar
@@ -567,12 +599,13 @@ export function LeadsScreen() {
           // The page before stands in while the next one is read; it is dimmed, never passed off as it.
           <div
             ref={rowsTop}
+            tabIndex={-1}
             aria-busy={leads.isPlaceholderData || undefined}
-            className={`scroll-mt-4 transition-opacity ${leads.isPlaceholderData ? "opacity-50" : ""}`}
+            className={`scroll-mt-4 outline-none transition-opacity ${leads.isPlaceholderData ? "opacity-50" : ""}`}
           >
           <LeadTable
             kit={kit}
-            choosePeople={followUpId !== null}
+            choosing={choosing}
             addSource={
               <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
                 Set up Leads &amp; hours
@@ -593,7 +626,7 @@ export function LeadsScreen() {
               {...added}
               slug={session.orgSlug}
               href={href}
-              onDismiss={() => setAdded(null)}
+              onDismiss={() => backToList(() => setAdded(null))}
               renderPlan={plan}
             />
           ) : null}
@@ -602,7 +635,7 @@ export function LeadsScreen() {
               {...started}
               slug={session.orgSlug}
               href={href}
-              onDismiss={() => setStarted(null)}
+              onDismiss={() => backToList(() => setStarted(null))}
               renderPlan={plan}
             />
           ) : null}
@@ -624,8 +657,8 @@ export function LeadsScreen() {
             nameFor={nameFor}
             onSelectWholeQuery={() => setSelection({ ids: [], wholeQuery: true })}
             onClear={() => setSelection(EMPTY_SELECTION)}
-            onDismissResult={() => setBulkResult(null)}
-            renderPlan={(planId) => plan(planId, () => setBulkResult(null))}
+            onDismissResult={() => backToList(() => setBulkResult(null))}
+            renderPlan={(planId) => plan(planId, () => backToList(() => setBulkResult(null)))}
             onRun={(body) =>
               bulk.mutate(
                 { lens, body },

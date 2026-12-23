@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 
 import { ResultChip } from "@/components/console/resultChip";
-import { TEXT_ACTION } from "@/components/console/section";
 import { SwipeActions } from "@/components/arc/swipe-actions";
 import { MonoValue, formatIST, formatPhone } from "@/components/ui";
 import { useLeadNouns } from "@/lib/businessCapabilities";
@@ -24,32 +22,15 @@ import type { LeadRowKit } from "./leadRowKit";
  * when on the right, with the follow-up actions a swipe away (right: call now; left: mark,
  * call back later, WhatsApp). The row fits the screen, so a sideways swipe only ever means
  * the actions. The business's own captured fields follow as one quiet line; the full set
- * is on the lead's own screen. "Choose people" puts a tick box on every row, for the same
- * bulk bar as the table.
+ * is on the lead's own screen. `choosing` puts a tick box on every row, for the same bulk bar
+ * as the table.
  */
-export function LeadsPhoneList({ kit, choosePeople = false }: { kit: LeadRowKit; choosePeople?: boolean }) {
-  const { items, columns, rowFailure, hrefFor, readAhead, followUp, targetOf, maySelect, ticked, setTicked, toggleRow } = kit;
+export function LeadsPhoneList({ kit, choosing }: { kit: LeadRowKit; choosing: boolean }) {
+  const { items, columns, rowFailure, hrefFor, readAhead, followUp, targetOf, ticked, toggleRow } = kit;
   const captured = columns.filter((column) => column.kind !== "fixed");
   const nouns = useLeadNouns();
-  const [choosing, setChoosing] = useState(choosePeople);
-  const done = () => {
-    setTicked(new Set());
-    setChoosing(false);
-  };
   return (
     <div>
-      {maySelect ? (
-        <div className="flex items-center justify-end gap-4 pb-1">
-          {choosing ? (
-            <button type="button" className={TEXT_ACTION} onClick={() => setTicked(new Set(items.map((lead) => lead.id)))}>
-              Choose all on this page
-            </button>
-          ) : null}
-          <button type="button" className={TEXT_ACTION} onClick={choosing ? done : () => setChoosing(true)}>
-            {choosing ? "Done" : "Choose people"}
-          </button>
-        </div>
-      ) : null}
       <ul aria-label={nouns.Leads} className="-mx-(--panel-x,1rem) divide-y divide-line">
         {items.map((lead) => {
           const target = targetOf(lead);

@@ -141,7 +141,7 @@ export function cellClass(column: LeadColumn): string {
 }
 
 /** Narrow enough on a laptop that the status and the call button stay in view. */
-const WORDS_WIDTH = "w-36 2xl:w-52";
+const WORDS_WIDTH = "w-30 min-[90rem]:w-36 2xl:w-52";
 
 /**
  * The width of a column that holds words, the same on every row and for every field, so one

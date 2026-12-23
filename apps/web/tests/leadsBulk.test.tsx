@@ -543,6 +543,11 @@ describe("the result is the server's answer, and a partial failure reads as one"
     const summary = await bulkSummary();
     expect(summary.textContent).toContain("7 of 10 changed, 3 already there");
     expect(summary.textContent).not.toContain("failed");
+
+    // Put away, the note hands the keyboard to the rows rather than to the top of the page.
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss this result" }));
+    expect(document.activeElement?.contains(screen.getByRole("link", { name: "Ramesh Kumar" }))).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it("says which SCOPE the server ran over, not which one we asked for", async () => {

@@ -239,6 +239,9 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const callHeld = headerActions.find((action) => action.id === "call" && action.disabled);
 
   const person = lead.data;
+  /** Neither the lead nor its history arrived: one notice and one Try again for both. */
+  const nothingRead = !person && lead.error != null && timeline.error != null && !timeline.data;
+  const savingStage = editLead.isPending ? editLead.variables.edit.status : undefined;
   const next = person ? leadNextStep(person) : null;
   const history = (
     <LeadTimeline
@@ -265,10 +268,10 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           person ? (
             // The stage is CHANGED here (ux-audit LD1): this page is where the decision is made,
             // with the same chip, options and mutation as the table.
-            // A line of its own on a phone at all times, so a save never moves the page under it.
-            <div className="flex flex-wrap items-center gap-2 max-sm:min-w-[80vw]">
+            // One width whatever it says, so a save never moves it to another line and the page with it.
+            <div className="flex flex-wrap items-center gap-2 max-sm:min-w-[80vw] sm:min-w-96">
               <StageChipSelect
-                value={person.status}
+                value={savingStage ?? person.status}
                 labels={stageLabels}
                 label={`Stage for ${person.name ?? person.phone_e164}`}
                 disabled={!mayAssign.allowed || editLead.isPending}
@@ -355,7 +358,10 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           <ProblemNotice
             what={person ? undefined : `This ${nouns.lead} did not load.`}
             error={lead.error}
-            onRetry={() => void lead.refetch()}
+            onRetry={() => {
+              void lead.refetch();
+              if (nothingRead) void timeline.refetch();
+            }}
           />
         ) : null}
         {members.error != null && (
@@ -443,7 +449,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             {history}
           </PageColumns>
         </section>
-      ) : (
+      ) : nothingRead ? null : (
         history
       )}
 

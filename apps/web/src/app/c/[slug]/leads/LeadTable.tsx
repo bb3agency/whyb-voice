@@ -37,14 +37,14 @@ export function LeadTable({
   kit,
   partialNote,
   addSource,
-  choosePeople = false,
+  choosing = false,
 }: {
   kit: LeadRowKit;
   partialNote?: string;
   /** What an account with nobody yet can do about it: a link to its lead sources. */
   addSource?: ReactNode;
-  /** The phone list opens with its tick boxes: the person came here to choose people. */
-  choosePeople?: boolean;
+  /** The phone list shows its tick boxes. */
+  choosing?: boolean;
 }) {
   const reached = goalReachedWords(useStageLabels());
   const nouns = useLeadNouns();
@@ -118,7 +118,7 @@ export function LeadTable({
   return (
     <div>
       {items.length && asList ? (
-        <LeadsPhoneList kit={kit} choosePeople={choosePeople} />
+        <LeadsPhoneList kit={kit} choosing={choosing} />
       ) : items.length ? (
         <DataTable
           rows={items}

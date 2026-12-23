@@ -369,7 +369,8 @@ function CapturedFilters({
             setValue("");
           }}
         >
-          <Field label="Detail">
+          {/* Two columns: a business's own words were cut under the arrow. */}
+          <Field label="Detail" className="col-span-2">
             {(control) => (
                 <select {...control} value={chosenKey} onChange={(e) => setKey(e.target.value)} className={FIELD}>
                   {fields.map((f) => (
