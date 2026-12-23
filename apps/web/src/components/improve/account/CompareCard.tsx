@@ -89,7 +89,7 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
     { id: "answered", header: "Answered", align: "right", cell: (h) => (h.kind === "campaign" ? rate(h.answer_rate) : "—") },
     { id: "stop", header: "Stopped early", align: "right", cell: (h) => rate(h.drop_off_share) },
     { id: "goal", header: "Goal reached", align: "right", cell: (h) => rate(h.goal_rate) },
-    { id: "early", header: `Hung up in ${compare.early_seconds} seconds`, align: "right", cell: (h) => rate(h.early_rate) },
+    { id: "early", header: `Hung up in ${compare.early_seconds} s`, align: "right", cell: (h) => rate(h.early_rate) },
     {
       id: "per-goal",
       header: "Per goal",

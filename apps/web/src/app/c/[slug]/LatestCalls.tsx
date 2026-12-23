@@ -171,12 +171,15 @@ function CallRow({
         )}
         {call.test_call && <TestCallTag />}
       </div>
-      <p
-        title={line.text}
-        className={`${HEADLINE} text-meta ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
-      >
-        {line.text}
-      </p>
+      {/* A call on the line has no summary; its result says "On the line". */}
+      {live ? null : (
+        <p
+          title={line.text}
+          className={`${HEADLINE} text-meta ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
+        >
+          {line.text}
+        </p>
+      )}
       <div className={AGENT}>
         {call.agent_name ? (
           <span className={`${AGENT_NAME} text-body text-ink`}>
