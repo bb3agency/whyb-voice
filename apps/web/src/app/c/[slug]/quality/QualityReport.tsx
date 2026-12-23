@@ -132,9 +132,10 @@ export function QualityReport({ report }: { report: QaReport }) {
           panel
           title={COPY.testedTitle}
           action={
-            <p className="flex items-center gap-1 text-meta text-ink-muted">
+            // The tip hangs over the line and the edge, so this heading is no taller than the one beside it.
+            <p className="-mr-1 flex items-center gap-1 text-meta text-ink-muted">
               {tricky(report.red_team)}
-              <InfoTip label="trick calls" align="end">
+              <InfoTip label="trick calls" align="end" className="-my-1">
                 <p>{COPY.trickyTip}</p>
               </InfoTip>
             </p>
@@ -167,7 +168,7 @@ export function QualityReport({ report }: { report: QaReport }) {
           </ul>
         </FoldPanel>
         <FoldPanel title={COPY.notTitle} hint={COPY.notSubtitle} defaultOpen={false}>
-          <ul className="max-w-prose list-disc space-y-2 pl-6 text-body text-ink-muted">
+          <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
             <li>
               <strong>Not your live calls.</strong> Your dashboard shows those.
             </li>

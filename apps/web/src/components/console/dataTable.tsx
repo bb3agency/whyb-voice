@@ -355,10 +355,10 @@ const SORTED: Record<SortKind, Record<SortDirection, string>> = {
 /** A phone's cards have no headings to press, so the order is chosen from a list above them. */
 function PhoneSort<T>({ columns, sort, onChange }: { columns: DataColumn<T>[]; sort: SortState; onChange: (next: SortState) => void }) {
   return (
-    <label className="flex min-w-0 items-center gap-2 text-meta text-ink-muted">
+    <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted">
       Sort
       <select
-        className={`${FIELD} mt-0! w-auto! min-w-0`}
+        className={`${FIELD} mt-0! min-w-0 flex-1`}
         value={sort ? `${sort.id} ${sort.direction}` : ""}
         onChange={(event) => {
           const [id, direction] = event.target.value.split(" ");
@@ -544,7 +544,7 @@ export function DataTable<T>({
     <div ref={frame} data-slot="table" className={className}>
       <div ref={top} aria-hidden className="h-0" />
       {phone && rows.length > 1 && (sortable || selection) ? (
-        <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-3">
+        <div className="flex items-center justify-between gap-3 mx-3 border-b border-line py-3">
           {sortable ? <PhoneSort columns={columns} sort={sort} onChange={setSort} /> : null}
           {selection ? (
             // Its box stands over the cards' own.

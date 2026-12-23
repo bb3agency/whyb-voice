@@ -267,7 +267,7 @@ export function TrialCallCard({
     >
       <div className="@container">
         {/* The call on the left; what is left of the trial, and the way out of it, beside it. */}
-        <div className="grid grid-cols-1 gap-x-8 gap-y-6 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-4">
             {!trial.pledge_accepted && (
               <NoticeBox
@@ -349,6 +349,15 @@ export function TrialCallCard({
                   className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[13px] sm:w-72`}
                 />
               </label>
+              <div className="basis-full">
+                <OwnNumberTick
+                  mine={numberIsMine}
+                  onChange={(on) => {
+                    setNumberIsMine(on);
+                    place.reset();
+                  }}
+                />
+              </div>
               <LiveCallGate callId={followedId} placed={placedId !== null}>
                 {(onCall) => {
                   const wait = paused
@@ -361,12 +370,10 @@ export function TrialCallCard({
                         mine: numberIsMine,
                       });
                   return (
-                    // `contents`: the button stands in the row, level with the two boxes, and what it is
-                    // waiting for closes the form on a line of its own, where it moves nothing.
-                    <div className="contents [&>p]:order-1 [&>p]:basis-full">
+                    // After the tick, as in every other test-call form, with what it waits for beside it.
+                    <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
                       <ActionButton
                         type="submit"
-                        className="sm:mt-6"
                         // What `callWait` does not name is said by the lines above the form.
                         disabled={wait === null && !ready}
                         waitingFor={wait}
@@ -380,15 +387,6 @@ export function TrialCallCard({
                   );
                 }}
               </LiveCallGate>
-              <div className="basis-full">
-                <OwnNumberTick
-                  mine={numberIsMine}
-                  onChange={(on) => {
-                    setNumberIsMine(on);
-                    place.reset();
-                  }}
-                />
-              </div>
             </form>
 
             {place.data?.status === "blocked" && paperworkKinds(place.data).length === 0 && (

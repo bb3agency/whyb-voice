@@ -8,7 +8,7 @@ export const QUALITY_COPY = {
     "Before each change, we replay practice calls and check the agent.",
   monthPicker: "Choose a month",
   loading: "Loading your quality reports",
-  failed: "Your quality reports could not be loaded",
+  failed: "Your quality reports did not load.",
   failedBody: "This does not mean there are none.",
   retry: "Try again",
   emptyTitle: "No quality report yet",

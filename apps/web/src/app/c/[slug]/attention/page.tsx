@@ -56,10 +56,13 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   const data = queue.data;
   const counts: Record<string, number> = data?.counts ?? {};
   const countOf = (kind: AttentionKind): number => lookup(counts, kind) ?? 0;
+  // The order the kinds come in below: the most urgent first, and of two as urgent the one whose row
+  // stands higher.
+  const order = byUrgency(data?.items ?? []).map((item) => item.kind);
+  const placeOf = (kind: AttentionKind) => (order.includes(kind) ? order.indexOf(kind) : order.length);
   const kinds = (Object.keys(KIND_COPY) as AttentionKind[])
     .filter((kind) => countOf(kind) > 0)
-    // The order of the rows below, so the first filter is the most urgent kind.
-    .sort((a, b) => KIND_COPY[a].rank - KIND_COPY[b].rank);
+    .sort((a, b) => KIND_COPY[a].rank - KIND_COPY[b].rank || placeOf(a) - placeOf(b));
   // A kind whose last item was handled while it was chosen drops out of `kinds`, and with
   // it the control's option: back to everything, rather than an empty list nobody can leave.
   const filter = chosen === ALL || kinds.some((kind) => kind === chosen) ? chosen : ALL;

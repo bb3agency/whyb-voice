@@ -282,7 +282,7 @@ export function TestCallForm({
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            className={`${FIELD} mt-1 w-full`}
+            className={`${FIELD} mt-1 w-full font-normal`}
             placeholder="98765 43210"
             value={typing ? number : formatPhone(number)}
             onFocus={() => setTyping(true)}
@@ -338,7 +338,7 @@ export function TestCallForm({
         </ActionButton>
       </div>
       {errorIsPause && !paused && <TestCallsPausedNote />}
-      <p className="mt-1 text-meta text-ink-muted">
+      <p className="mt-3 text-meta text-ink-muted">
         A number you call is saved for next time. Up to 10.
       </p>
       <RingsFromNote from={from.data} />

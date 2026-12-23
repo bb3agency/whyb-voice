@@ -82,7 +82,7 @@ describe("the client's quality report", () => {
       "/v1/me": ME,
       "/v1/quality/reports": problem(503, { title: "Service unavailable" }),
     });
-    await screen.findByText("Your quality reports could not be loaded");
+    await screen.findByText("Your quality reports did not load.");
     // The distinction the whole branch exists for: a failure is not an absence.
     expect(container.textContent).not.toContain("No quality report yet");
     expect(container.textContent).not.toContain("No problems found");
@@ -231,7 +231,7 @@ describe("the client's quality report", () => {
     // second strongest, and it must never be made from a request that was never sent.
     expect(container.textContent).not.toContain("No quality report yet");
     expect(container.textContent).toContain(
-      "Your quality reports could not be loaded",
+      "Your quality reports did not load.",
     );
   });
 });

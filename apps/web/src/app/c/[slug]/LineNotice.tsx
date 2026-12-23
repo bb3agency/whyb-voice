@@ -50,7 +50,7 @@ export function LineNotice({ session, href }: { session: Session; href: string }
           {more > 0 && <span className="block text-meta text-ink-muted">{HOME.lineMore(more)}</span>}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1 font-emphasis text-brand-strong">
+      <span className="flex shrink-0 items-center gap-1 font-emphasis text-brand-strong underline-offset-2 group-hover/notice:underline">
         {HOME.lineDetails}
         <ChevronRight aria-hidden className="h-3.5 w-3.5" />
       </span>

@@ -101,12 +101,14 @@ export function Metric({
       <p className="text-meta text-ink-muted">{label}</p>
       <div className="@container min-w-0">
         <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
-          <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
-            {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
-          </p>
-          {/* Pulled up into the figure's own line, so a tile with a small chart stands level with
-              its neighbours without one. */}
-          {trend ? <div className="mb-1.5 shrink-0 max-xl:basis-full xl:-mt-2">{trend}</div> : null}
+          <div className="flex max-w-full items-end gap-x-3">
+            <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
+              {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
+            </p>
+            {/* In the figure's own line and pulled up into it, giving way where the tile is narrow, so a
+                tile with a small chart stands level with its neighbours without one. */}
+            {trend ? <div className="-mt-2 mb-1.5 w-24 min-w-0 shrink-[999] [&>svg]:w-full">{trend}</div> : null}
+          </div>
           {status ? <StatusPill tone={status.tone} className="mb-1.5">{status.label}</StatusPill> : null}
         </div>
         {delta ? (

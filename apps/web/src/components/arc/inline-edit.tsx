@@ -245,6 +245,11 @@ export function InlineEdit({
           type="submit"
           variant="text"
           status={busy ? "pending" : "idle"}
+          // The button is as wide as its widest face. None is wider than "Save", so the field keeps
+          // its width once a save has been tried.
+          pendingLabel=""
+          successLabel=""
+          errorLabel=""
           className="mx-0! -my-1 shrink-0 touch:my-0"
         >
           {saveLabel}

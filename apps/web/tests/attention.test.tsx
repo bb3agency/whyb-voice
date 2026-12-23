@@ -209,6 +209,15 @@ describe("the needs-attention queue", () => {
     expect(names.join("|")).toMatch(/Credit low.*Delivery failed.*Call blocked/);
   });
 
+  it("puts first the filter of the first row, where two kinds are as urgent", async () => {
+    const needs: AttentionItem = { ...BLOCKED, kind: "call_needs_you", id: "n1", occurred_at: "2026-08-12T12:00:00Z" };
+    const hot: AttentionItem = { ...BLOCKED, kind: "lead_hot", id: "h1", occurred_at: "2026-08-12T11:00:00Z" };
+    await renderClientPage(page, routes({ "/v1/attention": queue({ counts: { lead_hot: 1, call_needs_you: 1 }, items: [hot, needs] }) }));
+    const summary = await screen.findByRole("group", { name: "Queue summary" });
+    const names = within(summary).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label") ?? radio.closest("label")?.textContent ?? radio.textContent);
+    expect(names[1]).toMatch(/Needs you/);
+  });
+
   it("lists an item whose kind this build has never heard of", async () => {
     // A payload our GENERATED types cannot describe, on purpose: the whole point of the
     // test is a server newer than this build. It therefore stays off the typed path and

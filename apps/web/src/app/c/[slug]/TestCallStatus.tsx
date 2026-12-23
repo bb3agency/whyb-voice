@@ -285,7 +285,7 @@ export function EarlierTestCalls({ calls }: { calls: TestCall[] }) {
       <h3 className={FIELD_LABEL}>Earlier today</h3>
       <ul className="divide-y divide-line">
         {calls.map((call) => (
-          <li key={call.id} className="flex items-center gap-x-4 py-2 text-sm">
+          <li key={call.id} className="flex items-center gap-x-4 py-2 text-sm last:pb-0">
             <div className="min-w-0 flex-1">
               <span className="block break-words text-ink">
                 {call.agent_name ?? "Your agent"}
