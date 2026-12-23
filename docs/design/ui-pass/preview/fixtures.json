@@ -3534,13 +3534,13 @@
    {
     "voice_tier": "clear",
     "label": "Clear",
-    "inr_per_min": "2.50",
+    "inr_per_min": "4.50",
     "further_open_lots": 0
    },
    {
     "voice_tier": "studio",
     "label": "Studio",
-    "inr_per_min": "4.00",
+    "inr_per_min": "6.00",
     "further_open_lots": 0
    }
   ],
