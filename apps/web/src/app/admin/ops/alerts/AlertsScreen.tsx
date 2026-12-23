@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -41,10 +42,13 @@ import {
 } from "@/lib/api/alerts";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { viewAsHref } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { StatusPill } from "@/components/console/statusPill";
 
 import { ReadFailure } from "../ReadFailure";
+import { useClientRows } from "../useClientNames";
 
 /**
  * Everything the platform has raised an alarm about, and whether any of it is still
@@ -428,8 +432,11 @@ const COLUMNS = (open: (id: string) => void): DataColumn<AlertEpisode>[] => [
 
 function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
   // `ids` is optional on the generated type (omitted when a call site passed none).
-  const ids = Object.entries(episode.ids ?? {});
   const recopy = recopyTargetsOf(episode);
+  // The calls listed below with their buttons are not printed here a second time as raw ids.
+  const ids = Object.entries(episode.ids ?? {}).filter(
+    ([key]) => recopy.length === 0 || !/^(tenant_id|call_id|call_\d+)$/.test(key),
+  );
   return (
     <div className="space-y-4">
       <dl className="divide-y divide-line text-body">
@@ -475,6 +482,7 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
 function RecopyActions({ targets }: { targets: RecopyTarget[] }) {
   const headingId = useId();
   const one = targets.length === 1;
+  const clientOf = useClientRows();
   return (
     <section aria-labelledby={headingId} className="space-y-2 border-t border-line pt-4">
       <h3 id={headingId} className="text-body font-semibold text-ink">
@@ -487,7 +495,7 @@ function RecopyActions({ targets }: { targets: RecopyTarget[] }) {
       </p>
       <ul className="divide-y divide-line">
         {targets.map((target) => (
-          <RecopyRow key={`${target.tenantId}/${target.callId}`} target={target} />
+          <RecopyRow key={`${target.tenantId}/${target.callId}`} target={target} client={clientOf(target.tenantId)} />
         ))}
       </ul>
     </section>
@@ -498,31 +506,66 @@ function RecopyActions({ targets }: { targets: RecopyTarget[] }) {
  * One call's re-copy. The answer is the server's sentence, printed under the button, because
  * a refusal (already held, erased, deleted on the platform) is information, not a failure.
  */
-function RecopyRow({ target }: { target: RecopyTarget }) {
+function RecopyRow({
+  target,
+  client,
+}: {
+  target: RecopyTarget;
+  /** Null while the directory has not named it; its id then stands in the link to its page. */
+  client: { name: string; slug: string } | null;
+}) {
   const recopy = useRecopyRecording();
   const recopyFeedback = useActionFeedback(recopy, { errorDisplay: "inline" });
   const callLabelId = useId();
   const answer = recopy.data;
+  // Queued: it is on its way. Any other answer is final for this call, so there is nothing to press.
+  const queued = answer?.outcome === "queued" || answer?.outcome === "already_queued";
+  const final = answer !== undefined && !queued;
+  const said = useArrivalFocus<HTMLDivElement>();
   return (
     <li className="space-y-2 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id={callLabelId} className="min-w-0 break-all text-meta">
-          <span className="text-ink-muted">Call </span>
-          <MonoValue className="[overflow-wrap:anywhere]">{target.callId}</MonoValue>
-        </span>
-        <ActionButton
-          variant="secondary-sm"
-          status={recopyFeedback.status}
-          aria-describedby={callLabelId}
-          pendingLabel="Asking…"
-          successLabel="Asked"
-          onClick={() => recopyFeedback.run(target)}
-        >
-          Copy recording again
-        </ActionButton>
+        <div id={callLabelId} className="min-w-0 text-meta">
+          <p className="[overflow-wrap:anywhere]">
+            <Link
+              href={`/admin/tenants/${target.tenantId}`}
+              className="font-semibold text-ink underline-offset-2 hover:underline"
+            >
+              {client?.name ?? `Client ${target.tenantId}`}
+            </Link>
+          </p>
+          <p className="text-ink-muted [overflow-wrap:anywhere]">
+            {client ? (
+              // The client's console opens through the view-as start page, a whole page load.
+              <a
+                href={viewAsHref(client.slug, `/calls/${target.callId}`)}
+                className="text-ink underline underline-offset-2"
+              >
+                Call <MonoValue>{target.callId}</MonoValue>
+              </a>
+            ) : (
+              <>
+                Call <MonoValue>{target.callId}</MonoValue>
+              </>
+            )}
+          </p>
+        </div>
+        {final ? null : (
+          <ActionButton
+            variant="secondary-sm"
+            status={recopyFeedback.status}
+            aria-describedby={callLabelId}
+            pendingLabel="Asking…"
+            successLabel="Asked"
+            waitingFor={queued ? "Queued" : null}
+            onClick={() => recopy.mutate(target, { onSuccess: said.arrive })}
+          >
+            Copy recording again
+          </ActionButton>
+        )}
       </div>
       {answer && (
-        <div role="status">
+        <div ref={said.ref} role="status" tabIndex={-1} className="outline-none">
           <NoticeBox tone={answer.queued ? "ok" : "neutral"}>{answer.note}</NoticeBox>
         </div>
       )}

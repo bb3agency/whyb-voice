@@ -92,6 +92,12 @@ describe("copying a missing recording again from its alarm", () => {
     await waitFor(() => expect(within(dialog).getByText(QUEUED.note)).toBeTruthy());
     const posts = calls.filter((call) => call.method === "POST");
     expect(posts.map((call) => call.path)).toEqual([RECOPY_PATH]);
+    // On its way, so the same press is greyed; it stays, and keeps the focus.
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("button", { name: /Copy recording again/ }).getAttribute("aria-disabled"),
+      ).toBe("true"),
+    );
   });
 
   it("offers one re-copy per listed call, each to its own client's call", async () => {
@@ -131,8 +137,31 @@ describe("copying a missing recording again from its alarm", () => {
 
     await waitFor(() => expect(within(second).getByText(other.note)).toBeTruthy());
     expect(within(first).queryByText(QUEUED.note)).toBeNull();
+    // A final answer: nothing is left to press on that call, and the answer has the focus.
+    expect(within(second).queryByRole("button", { name: /Copy recording again/ })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(within(second).getByRole("status")));
+    expect(within(first).getByRole("button", { name: "Copy recording again" })).toBeTruthy();
     const posts = calls.filter((call) => call.method === "POST");
     expect(posts.map((call) => call.path)).toEqual([OTHER_PATH]);
+  });
+
+  it("prints each listed call once, with its client's name and a link to the call", async () => {
+    await renderAdminRoute(
+      <AlertsPage />,
+      routes([episode({ ids: { agent: "a-9", tenant_id: TENANT, call_id: CALL, call_1: `${TENANT}:${CALL}` } })], {
+        [ADMIN_ME_PATH]: { ...ME, permissions: ["ops:manage", "admin:tenants"] },
+        "/v1/admin/tenants?limit=100": { rows: [{ id: TENANT, slug: "sri-clinic", name: "Sri Clinic" }], total: 1 },
+      }),
+    );
+    const dialog = await openDrawer("recording_copy_at_risk");
+    const client = await within(dialog).findByRole("link", { name: "Sri Clinic" });
+    expect(client.getAttribute("href")).toBe(`/admin/tenants/${TENANT}`);
+    const call = within(dialog).getByRole("link", { name: `Call ${CALL}` });
+    expect(call.getAttribute("href")).toContain("sri-clinic");
+    expect(call.getAttribute("href")).toContain(CALL);
+    expect(dialog.textContent?.split(CALL)).toHaveLength(2);
+    // Any other id the alarm carries is still there.
+    expect(dialog.textContent).toContain("agent=a-9");
   });
 
   it("offers the one call a missing-copy alarm names", async () => {
