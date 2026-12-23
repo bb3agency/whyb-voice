@@ -167,7 +167,7 @@ describe("calls at once", () => {
 
   it("shows the account ceiling beside the limit, and labels the row once (A7-10, A7-25)", async () => {
     renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, { [PATH]: lines() });
-    await screen.findByText("20 at once; other clients hold up to 14");
+    await screen.findByText("20 in all; other clients are set to use up to 14");
     expect(screen.getByText("Limit")).toBeTruthy();
     expect(limitHint(lines())).toContain("At least 6 free on the account.");
     expect(limitHint(lines({ lines_elsewhere_at_most: 25 }))).toContain(
