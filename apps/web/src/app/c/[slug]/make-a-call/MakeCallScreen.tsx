@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { CalendarClock, PhoneForwarded, PhoneOutgoing, Wallet } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { useCallbackWhen } from "@/components/calls/followUpActions";
 import { PageTop } from "@/components/console/pageTop";
@@ -40,6 +40,7 @@ import {
   type OneCallResult,
 } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { normalizePhone } from "@/lib/phoneNumber";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
@@ -105,6 +106,9 @@ export function MakeCallScreen({
   const [details, setDetails] = useState("");
   const [tried, setTried] = useState(false);
   const [result, setResult] = useState<OneCallResult | null>(null);
+  // Who and what was sent: the form can be typed in while the answer is on its way, and the result
+  // names the call that was made.
+  const [sent, setSent] = useState<{ person: Person; asked: Asked[] } | null>(null);
 
   const ownCountry = phone.trimStart().startsWith("+");
   const fromCall = Boolean(callId) && !byNumber;
@@ -144,17 +148,23 @@ export function MakeCallScreen({
     if (faults || make.error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [faults, make.error]);
 
-  const send = (body: OneCallInput) => {
-    setResult(null);
-    setHeld(panel.current?.offsetHeight ?? 0);
-    make.mutate(body, {
-      onSuccess: (out) => {
-        setResult(out);
-        // Refused for paperwork: accept it in place, then this same call is asked again.
-        offerPaperwork(out, () => send(body));
-      },
+  // A second press before the button shows it is working would be answered "already on its way",
+  // over the first one's call.
+  const onePress = useOnePress();
+  const send = (body: OneCallInput) =>
+    onePress((release) => {
+      setResult(null);
+      setSent({ person, asked });
+      setHeld(panel.current?.offsetHeight ?? 0);
+      make.mutate(body, {
+        onSuccess: (out) => {
+          setResult(out);
+          // Refused for paperwork: accept it in place, then this same call is asked again.
+          offerPaperwork(out, () => send(body));
+        },
+        onSettled: release,
+      });
     });
-  };
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -241,7 +251,7 @@ export function MakeCallScreen({
           {placed ? (
             // The call just placed takes the form's place: one thing to watch, where the
             // press was, and the way to the next call under it.
-            <CallStatusCard callId={placed} person={person} asked={asked} followUpNumber={result?.follow_up_number} onAnother={startOver} />
+            <CallStatusCard callId={placed} person={sent?.person ?? person} asked={sent?.asked ?? asked} followUpNumber={result?.follow_up_number} onAnother={startOver} />
           ) : (
             <section aria-labelledby="make-call-form">
               <Panel className="min-h-(--held)">
@@ -249,12 +259,13 @@ export function MakeCallScreen({
                   Call details
                 </h2>
                 {result?.status === "scheduled" ? (
-                  <Booked result={result} person={person} asked={asked} onAnother={startOver} />
+                  <Booked result={result} person={sent?.person ?? person} asked={sent?.asked ?? asked} onAnother={startOver} />
                 ) : (
                   <form ref={form} noValidate onSubmit={submit} className="space-y-5">
                     <Who
                       fromCall={fromCall}
                       fromLead={fromLead}
+                      busy={busy}
                       lead={lead}
                       call={call}
                       later={mode === "later"}
@@ -425,7 +436,7 @@ export function MakeCallScreen({
                       <ActionButton
                         type="submit"
                         status={result?.status === "blocked" ? "idle" : feedback.status}
-                        pendingLabel={mode === "now" ? "Calling…" : "Booking…"}
+                        pendingLabel={make.variables?.at ? "Booking…" : "Calling…"}
                         successLabel={mode === "now" ? "Calling" : "Booked"}
                         disabled={busy || (!fromCall && !agent) || Boolean(cantCallBack)}
                         className="justify-center max-sm:w-full"
@@ -450,11 +461,9 @@ export function MakeCallScreen({
   );
 }
 
-/** What was typed, as it is dialled: ten digits are an Indian mobile. */
+/** What was typed, as it is dialled; the words themselves where that cannot be read. */
 function numberTyped(typed: string): string | null {
-  const digits = typed.replace(/[^\d+]/g, "");
-  if (!digits) return null;
-  return /^\d{10}$/.test(digits) ? `+91${digits}` : digits;
+  return normalizePhone(typed) ?? (typed.trim() || null);
 }
 
 /** Who the call is to: the number fields, or the person a lead or a call named. */
@@ -465,10 +474,13 @@ function Who({
   call,
   onChange,
   later,
+  busy,
   numberFields,
 }: {
   fromCall: boolean;
   fromLead: boolean;
+  /** The call is being placed: who it is to is settled until the answer is in. */
+  busy: boolean;
   lead: ReturnType<typeof useLead>;
   call: ReturnType<typeof useCall>;
   onChange: () => void;
@@ -500,7 +512,7 @@ function Who({
           <p className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</p>
         ) : null}
       </div>
-      <button type="button" onClick={onChange} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
+      <button type="button" onClick={onChange} disabled={busy} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
         Someone else
       </button>
     </div>

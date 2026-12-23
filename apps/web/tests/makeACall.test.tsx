@@ -301,6 +301,30 @@ describe("a refusal is the gate's answer", () => {
     await waitFor(() => expect(document.activeElement).toBe(phone));
   });
 
+  it("names the call that was made, whatever is typed while it is being placed, and places one", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "POST /v1/one-calls": () => new Promise((resolve) => (answer = resolve)),
+        "/v1/calls/live?ids=call-1": [],
+      }),
+    );
+    await fillNumberForm("91 98765 43210", "Confirm the visit");
+    const form = screen.getByRole("button", { name: "Call now" }).closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(sent(calls)).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "9000000099" } });
+    fireEvent.change(screen.getByLabelText("Why are you calling?"), { target: { value: "Something else" } });
+    answer({ status: "queued", call_id: "call-1", lead_id: "lead-1" });
+
+    expect(await screen.findByRole("region", { name: "Calling +91 98765 43210" })).toBeTruthy();
+    expect(screen.getByText("Confirm the visit")).toBeTruthy();
+    expect(screen.queryByText("Something else")).toBeNull();
+    expect(sent(calls)).toHaveLength(1);
+  });
+
   it("sends the same Idempotency-Key when a press that got no answer is retried", async () => {
     let answers = 0;
     const { calls } = await renderClientPage(

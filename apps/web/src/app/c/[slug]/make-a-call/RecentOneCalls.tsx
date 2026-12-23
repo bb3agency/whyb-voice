@@ -96,7 +96,7 @@ export function RecentOneCalls() {
                         {outcome.words}
                       </span>
                     ) : (
-                      <ResultChip family={outcome.family}>{outcome.words}</ResultChip>
+                      <ResultChip family={outcome.family} className="max-w-full whitespace-normal [overflow-wrap:anywhere]">{outcome.words}</ResultChip>
                     )
                   }
                   detail={[call.agent_name, formatIST(call.started_at ?? call.created_at)].filter(Boolean).join(" · ")}

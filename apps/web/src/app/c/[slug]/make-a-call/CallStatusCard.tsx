@@ -8,6 +8,7 @@ import { LiveDot } from "@/components/console/liveCalls";
 import { Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
 import { SECONDARY_BUTTON, formatPhone } from "@/components/ui";
+import { ApiProblem } from "@/lib/api/client";
 import { useLiveCalls } from "@/lib/api/liveCalls";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
@@ -182,7 +183,11 @@ export function CallStatusCard({
           })}
         </ol>
         {live.error != null && !done ? (
-          <p className="mt-3 text-meta text-warn">Couldn&apos;t check on the call just now. Trying again.</p>
+          <p className="mt-3 text-meta text-warn">
+            {live.error instanceof ApiProblem && !live.error.retryable
+              ? "Couldn't check on this call. See the call for how it went."
+              : "Couldn't check on the call just now. Trying again."}
+          </p>
         ) : null}
         <AskedRows asked={asked} className="mt-5" />
         <div className={`flex flex-wrap gap-2 ${asked.length ? "mt-4" : "mt-5 border-t border-line pt-4"}`}>
