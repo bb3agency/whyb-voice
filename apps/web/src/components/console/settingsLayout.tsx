@@ -300,7 +300,7 @@ export function SettingsLayout({
                       </span>
                       {section.badge !== undefined && (
                         <span
-                          className={`text-[12px] tabular-nums ${on ? (row ? "text-current" : "text-current lg:text-ink-faint") : "text-ink-faint"}`}
+                          className={`text-[0.75rem] tabular-nums ${on ? (row ? "text-current" : "text-current lg:text-ink-faint") : "text-ink-faint"}`}
                         >
                           {section.badge}
                         </span>
@@ -317,7 +317,7 @@ export function SettingsLayout({
             id={`settings-${active}`}
             ref={headingRef}
             tabIndex={-1}
-            className="mb-4 text-[17px] font-semibold text-ink focus-visible:outline-none"
+            className="mb-4 text-[1.0625rem] font-semibold text-ink focus-visible:outline-none"
           >
             {current?.label}
           </h2>
@@ -395,7 +395,7 @@ function TabbedSections({
                   <span className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 ${selected ? "bg-brand-soft" : ""}`}>
                     {section.label}
                     {section.badge !== undefined && (
-                      <span className="rounded-full bg-warn-soft px-1.5 text-[12px] leading-5 font-semibold tabular-nums text-warn">
+                      <span className="rounded-full bg-warn-soft px-1.5 text-[0.75rem] leading-5 font-semibold tabular-nums text-warn">
                         {section.badge}
                       </span>
                     )}

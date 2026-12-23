@@ -71,7 +71,7 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
       <Section panel headingLevel={3} title="Voice">
         <PanelSections>
           <div>
-            <ReadAgainFailed what="Its voice did not load again." read={pending} />
+            <ReadAgainFailed className="pb-3" what="Its voice did not load again." read={pending} />
             <SettingRows>
               <VoiceNow
                 state={pending.data}

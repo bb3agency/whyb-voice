@@ -446,7 +446,8 @@ function VoiceCard({
         text
       ) : (
         <label
-          className={`flex min-w-0 flex-1 items-start gap-3 rounded-md touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app ${
+          // Too narrow for a name, it leaves the button a line of its own under it.
+          className={`flex min-w-0 flex-1 basis-32 items-start gap-3 rounded-md touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app ${
             disabled ? "cursor-not-allowed" : "cursor-pointer"
           }`}
         >

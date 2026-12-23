@@ -56,7 +56,11 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
       }
     >
       {notes.isLoading && <Skeleton rows={2} label="Loading what it was taught" />}
-      {notes.error != null && <ProblemNotice what="What it was taught did not load." error={notes.error} onRetry={() => notes.refetch()} />}
+      {notes.error != null && (
+        <div className="pb-3">
+          <ProblemNotice what="What it was taught did not load." error={notes.error} onRetry={() => notes.refetch()} />
+        </div>
+      )}
       {notes.data && items.length === 0 && <p className="text-body text-ink-muted">Nothing taught yet.</p>}
       {items.length > 0 && (
         <ul className="-mt-2.5 divide-y divide-line">
