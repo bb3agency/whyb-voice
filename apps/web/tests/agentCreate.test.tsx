@@ -286,6 +286,8 @@ describe("what the form promises about the agent it is about to build", () => {
 
     // Its voice comes next whichever form made it, and can be skipped to the one finish.
     expect(await screen.findByRole("heading", { name: "Pick a voice" })).toBeTruthy();
+    // A reload from here opens the agent just made, not an empty form that makes a second one.
+    expect(`${window.location.pathname}${window.location.search}`).toBe("/c/acme/agents/agent-9?section=voice");
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(await screen.findByRole("heading", { name: "Front desk is set up" })).toBeTruthy();
     expect(container.textContent).toContain("It is made, and switched off.");

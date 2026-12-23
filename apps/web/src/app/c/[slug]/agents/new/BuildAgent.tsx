@@ -42,6 +42,12 @@ export function BuildAgent({ slug }: { slug: string }) {
   // Held here, so what is typed survives going to the longer form and back.
   const [typed, setTyped] = useState<TypedAgent>({ name: null, language: null });
   const [made, setMade] = useState<CreatedAgent | null>(null);
+  const created = (agent: CreatedAgent) => {
+    setMade(agent);
+    // The agent exists now: a reload opens it at the step it was on, where this address would
+    // start a second one under the same name.
+    window.history.replaceState(null, "", href(`/c/${slug}/agents/${agent.id}?section=voice`));
+  };
   const [at, setAt] = useState<"voice" | "job">("voice");
   const [voice, setVoice] = useState<"done" | "skipped">("skipped");
   const done = made !== null && at === "job";
@@ -67,7 +73,7 @@ export function BuildAgent({ slug }: { slug: string }) {
         typed={typed}
         onTyped={setTyped}
         onBack={() => setLonger(false)}
-        onCreated={setMade}
+        onCreated={created}
       />
     );
   else
@@ -77,7 +83,7 @@ export function BuildAgent({ slug }: { slug: string }) {
         typed={typed}
         onTyped={setTyped}
         onMore={() => setLonger(true)}
-        onCreated={setMade}
+        onCreated={created}
       />
     );
 

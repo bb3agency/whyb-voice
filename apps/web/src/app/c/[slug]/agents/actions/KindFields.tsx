@@ -432,9 +432,10 @@ export function KindFields({
   }
 
   if (kind === "payment_link") {
-    if (creds.error || !creds.data) {
+    if (!creds.data) {
       return (
         <ProblemNotice
+          what="Your connected accounts did not load."
           error={creds.error ?? new Error("Your connected accounts could not be loaded.")}
           onRetry={() => void creds.refetch()}
         />

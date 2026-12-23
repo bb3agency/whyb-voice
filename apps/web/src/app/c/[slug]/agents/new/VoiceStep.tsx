@@ -30,7 +30,7 @@ export function VoiceStep({
   if (agent.isLoading) {
     body = <Skeleton rows={4} />;
     next = <SkipButton onSkip={onSkip} />;
-  } else if (agent.error || !agent.data) {
+  } else if (!agent.data) {
     body = (
       <ProblemNotice
         what="Your agent did not load."

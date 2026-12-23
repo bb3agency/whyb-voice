@@ -133,9 +133,10 @@ export function WhatsAppMessage({
   const { href } = useClientRealm();
   const templates = useWhatsAppTemplates(session);
   if (templates.isPending) return <Skeleton rows={3} label="Loading your messages…" />;
-  if (templates.error || !templates.data) {
+  if (!templates.data) {
     return (
       <ProblemNotice
+        what="Your approved messages did not load."
         error={templates.error ?? new Error("We could not load your approved messages.")}
         onRetry={() => void templates.refetch()}
       />
