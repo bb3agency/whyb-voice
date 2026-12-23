@@ -70,6 +70,7 @@ import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal"
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { BalancesStrip } from "@/components/admin/balances";
+import { HaltStrip } from "@/components/admin/haltStrip";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
@@ -895,6 +896,9 @@ export default function AdminLayout({
                 {/* A service every call needs is out or nearly: said on every page (D-1169). */}
                 <FrameGuard part="balances strip">
                   <BalancesStrip />
+                </FrameGuard>
+                <FrameGuard part="halt strip">
+                  <HaltStrip />
                 </FrameGuard>
                 <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
                 <div className="flex min-h-0 flex-1">

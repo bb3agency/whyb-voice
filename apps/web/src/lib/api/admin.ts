@@ -813,10 +813,11 @@ export function useResendTenantInvitation() {
   });
 }
 
-export function usePlatformState(): UseQueryResult<PlatformState> {
+export function usePlatformState(options: { enabled?: boolean } = {}): UseQueryResult<PlatformState> {
   return useQuery({
     queryKey: ["admin", "platform"],
     queryFn: () => apiRequest<PlatformState>(adminSession(), "/v1/ops/platform"),
+    enabled: options.enabled ?? true,
     refetchInterval: livePoll(30_000),
   });
 }

@@ -487,6 +487,9 @@ export function stubApi(routes: Routes): ApiCall[] {
             services: [],
           });
         }
+        // THE PLATFORM SWITCHES, answered "calls are not halted" by default: the admin shell's strip
+        // reads them. A test about them names the route itself.
+        if (scoped === "GET /v1/ops/platform") return jsonResponse({ outbound_halted: false });
         // The operations screen's engine-health panel, answered "answering" by default; a
         // test about an outage names the route itself.
         if (scoped === "GET /v1/ops/engine-health") return jsonResponse(ENGINE_ANSWERING);
