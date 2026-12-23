@@ -40,6 +40,7 @@ import {
   type OneCallResult,
 } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { fixDestination } from "../campaigns/blockerCopy";
@@ -176,6 +177,12 @@ export function MakeCallScreen({
     if (body) send(body);
   };
 
+  // A refusal is about the call that was asked: another number, agent or time is another call.
+  const askedAnew = () => {
+    if (result?.status === "blocked") setResult(null);
+    if (make.error) make.reset();
+  };
+
   const startOver = () => {
     make.reset();
     setResult(null);
@@ -211,6 +218,9 @@ export function MakeCallScreen({
         { term: "Also told", value: details.trim() },
       ].filter((row) => row.value);
   const placed = result?.status === "queued" && result.call_id ? result.call_id : null;
+  useUnsavedGuard(
+    !placed && result?.status !== "scheduled" && [byNumber ? phone + name : "", reason, details].some((typed) => typed.trim() !== ""),
+  );
 
   return (
     <PageStack>
@@ -267,7 +277,7 @@ export function MakeCallScreen({
                                 {ownCountry ? null : (
                                   <span
                                     aria-hidden
-                                    className="pointer-events-none absolute inset-y-0 left-3 mt-1 flex items-center text-sm text-ink-muted"
+                                    className="pointer-events-none absolute inset-y-0 left-3 mt-1 flex items-center text-body text-ink-muted"
                                   >
                                     +91
                                   </span>
@@ -279,7 +289,10 @@ export function MakeCallScreen({
                                   autoComplete="tel-national"
                                   value={phone}
                                   maxLength={20}
-                                  onChange={(event) => setPhone(event.target.value)}
+                                  onChange={(event) => {
+                                    setPhone(event.target.value);
+                                    askedAnew();
+                                  }}
                                   className={`${FIELD} ${ownCountry ? "" : "pl-11"} tabular-nums`}
                                 />
                               </div>
@@ -318,7 +331,10 @@ export function MakeCallScreen({
                           <select
                             {...control}
                             value={agent?.id ?? ""}
-                            onChange={(event) => setChosenAgent(event.target.value)}
+                            onChange={(event) => {
+                              setChosenAgent(event.target.value);
+                              askedAnew();
+                            }}
                             className={FIELD}
                           >
                             {dialers.map((a) => (
@@ -374,7 +390,10 @@ export function MakeCallScreen({
                         label="When to call"
                         options={WHEN_OPTIONS}
                         value={mode}
-                        onValueChange={(value) => setMode(value === "later" ? "later" : "now")}
+                        onValueChange={(value) => {
+                          setMode(value === "later" ? "later" : "now");
+                          askedAnew();
+                        }}
                       />
                       {mode === "later" ? (
                         <div className="pt-2">{when.fields}</div>

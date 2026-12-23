@@ -5,6 +5,7 @@ import MakeCallPage from "@/app/c/[slug]/make-a-call/page";
 import { ToastProvider } from "@/components/arc/toast";
 import type { CallSummary, Me } from "@/lib/api/client";
 import { clientNavigation } from "@/lib/clientNav";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { problem, renderClientPage } from "./harness";
 
@@ -159,6 +160,20 @@ describe("making a call by number", () => {
     expect(await screen.findByLabelText("Phone number")).toBeTruthy();
   });
 
+  it("asks before leaving with a call typed and not made, and no more once it is placed", async () => {
+    await renderClientPage(
+      page,
+      routes({ "POST /v1/one-calls": { status: "queued", call_id: "call-1", lead_id: "lead-1" }, "/v1/calls/live?ids=call-1": [] }),
+    );
+    await screen.findByLabelText("Agent");
+    expect(hasOpenDrafts()).toBe(false);
+    await fillNumberForm();
+    expect(hasOpenDrafts()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
+    await screen.findByRole("region", { name: /^Calling/ });
+    expect(hasOpenDrafts()).toBe(false);
+  });
+
   it("asks for the number and the reason before sending anything", async () => {
     const { calls } = await renderClientPage(page, routes());
     // The press waits for the agents who could place it.
@@ -206,6 +221,19 @@ describe("a refusal is the gate's answer", () => {
     expect(await screen.findByText(/Booked for/)).toBeTruthy();
     expect(sent(calls)[1].at).toBe("2026-11-06T03:30:00Z");
     expect(screen.getByRole("button", { name: "Cancel it" })).toBeTruthy();
+  });
+
+  it("puts a refusal away once the number is changed, because it was about the other one", async () => {
+    await renderClientPage(
+      page,
+      routes({ "POST /v1/one-calls": { status: "blocked", blocked_rule: "dnc", blocked_reason: "This number is on your do-not-call list." } }),
+    );
+    await screen.findByLabelText("Agent");
+    await fillNumberForm();
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
+    expect(await screen.findByText("This number is on your do-not-call list.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "9876543211" } });
+    expect(screen.queryByText("This number is on your do-not-call list.")).toBeNull();
   });
 
   it("sends a refusal for credit to the screen that fixes it, without the rule's name", async () => {
