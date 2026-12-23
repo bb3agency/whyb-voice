@@ -345,4 +345,12 @@ describe("admin card", () => {
     expect(screen.getByText("On · 4 sent")).toBeTruthy();
     expect(screen.getByText(/Only one of two calls/)).toBeTruthy();
   });
+
+  it("calls the client's agent theirs, not the operator's", async () => {
+    const { container } = renderAdminPage(<ForwardingCard tenantId="t1" />, {
+      "/v1/admin/forwarding/tenants/t1?limit=5": ADMIN_FORWARDING,
+    });
+    expect(await screen.findByText(/then their agent answers|straight to their agent/)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/\byour\b/i);
+  });
 });

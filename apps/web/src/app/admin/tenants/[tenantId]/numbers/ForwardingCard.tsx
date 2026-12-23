@@ -3,13 +3,10 @@
 import { InfoTip } from "@/components/console/infoTip";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  CALLER_ID_COPY,
   CARRIER_LABEL,
-  CONCURRENCY_COPY,
   LINE_KIND_LABEL,
-  OUTCOME_COPY,
+  OPERATOR_COPY,
   STATUS_COPY,
-  modeSummary,
 } from "@/components/forwarding/copy";
 import { Fact, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
 import { useAdminForwarding } from "@/lib/api/forwarding";
@@ -88,17 +85,17 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
                       <StatusPill tone={status.tone}>{status.text}</StatusPill>
                     </Fact>
                   )}
-                  <Fact label="Mode">{modeSummary(line.mode, line.ring_seconds)}</Fact>
+                  <Fact label="Mode">{OPERATOR_COPY.mode(line.mode, line.ring_seconds)}</Fact>
                   <Fact label="Last test">
                     {line.last_tested_at
-                      ? `${formatIST(line.last_tested_at)}${line.last_test_outcome ? ` · ${OUTCOME_COPY[line.last_test_outcome].text}` : ""}`
+                      ? `${formatIST(line.last_tested_at)}${line.last_test_outcome ? ` · ${OPERATOR_COPY.outcome[line.last_test_outcome]}` : ""}`
                       : "Never tested"}
                   </Fact>
                   <Fact label="Caller ID">
-                    {line.caller_id_finding ? CALLER_ID_COPY[line.caller_id_finding] : "Not known yet"}
+                    {line.caller_id_finding ? OPERATOR_COPY.callerId[line.caller_id_finding] : "Not known yet"}
                   </Fact>
                   <Fact label="Two calls at once">
-                    {line.concurrency_finding ? CONCURRENCY_COPY[line.concurrency_finding] : "Not known yet"}
+                    {line.concurrency_finding ? OPERATOR_COPY.concurrency[line.concurrency_finding] : "Not known yet"}
                   </Fact>
                   {line.quiet_since && <Fact label="Quiet since">{formatIST(line.quiet_since)}</Fact>}
                 </dl>
