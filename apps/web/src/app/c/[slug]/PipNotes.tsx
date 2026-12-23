@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { NOTICE_BAR, NOTICE_BASE, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM, type NoticeTone } from "@/components/ui";
+import { NOTICE_BAR, NOTICE_BASE, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM, ANY_LENGTH_LABEL, type NoticeTone } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { NOTES_SHOWN, useCopilotNotes, useNoteActions, type CopilotNote } from "@/lib/copilot/notes";
@@ -53,7 +53,7 @@ export function PipNotes({
   const [expanded, setExpanded] = useState(false);
   const markedSeen = useRef(false);
   // Null until the read arrives: an unread count we never received marks nothing seen.
-  const unread = notes.isSuccess ? notes.data.unread : null;
+  const unread = notes.data ? notes.data.unread : null;
   const markSeen = actions.seen.mutate;
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export function PipNotes({
   }, [unread, markSeen]);
 
   if (notes.isPending) return null;
-  if (notes.isError) {
+  if (!notes.data) {
     return (
       <ReadFailedRow
         action={
@@ -100,8 +100,8 @@ export function PipNotes({
             className={`${NOTICE_BASE} ${NOTICE_BAR[TONE[note.tone]]} flex flex-wrap items-center gap-x-3 gap-y-1.5`}
           >
             <span className="min-w-0 flex-1 basis-48 2xl:max-w-fit text-body">{note.line}</span>
-            <span className="flex shrink-0 items-center gap-1">
-              <button type="button" onClick={() => press(note)} className={SECONDARY_BUTTON_SM}>
+            <span className="flex max-w-full items-center gap-1">
+              <button type="button" onClick={() => press(note)} className={`${SECONDARY_BUTTON_SM} ${ANY_LENGTH_LABEL}`}>
                 {note.button.label}
               </button>
               {note.dismissible && (

@@ -24,7 +24,7 @@ export function DailySummaryOffer({ session }: { session: Session }) {
     successDescription: "Turn it off in Settings, Alerts.",
   });
   if (!write.allowed) return null;
-  if (state.isError) {
+  if (state.isError && !state.data) {
     return (
       <Panel>
         <ProblemNotice what="Your daily summary setting did not load." error={state.error} onRetry={() => void state.refetch()} />
@@ -32,7 +32,7 @@ export function DailySummaryOffer({ session }: { session: Session }) {
     );
   }
   // Still asking is not an answer, and an offer before it would be one to a switch already on.
-  if (state.isPending || state.data.enabled) return null;
+  if (!state.data || state.data.enabled) return null;
   return (
     // `gap`, not `space-y`: ActionButton renders a screen-reader status span after the
     // button, so `space-y` gave the button a bottom margin and the block 8px more room

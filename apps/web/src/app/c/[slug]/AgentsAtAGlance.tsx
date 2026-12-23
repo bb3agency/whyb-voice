@@ -50,7 +50,7 @@ export function AgentsAtAGlance({
       </Section>
     );
   }
-  if (agents.error || !agents.data) {
+  if (!agents.data) {
     return (
       <Section panel title={HOME.agentsTitle}>
         <ProblemNotice
@@ -68,6 +68,12 @@ export function AgentsAtAGlance({
 
   return (
     <Section panel title={HOME.agentsTitle}>
+      {/* A re-read that failed keeps the agents it had, under the notice. */}
+      {agents.error ? (
+        <div className="mb-4">
+          <ProblemNotice what="Your agents did not refresh." error={agents.error} onRetry={() => void agents.refetch()} />
+        </div>
+      ) : null}
       <ActionRows>
         {current.map((agent) => (
           <AgentLine

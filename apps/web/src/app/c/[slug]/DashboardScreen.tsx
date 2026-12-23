@@ -33,6 +33,7 @@ import { resolveDestination } from "@/lib/copilot/navigate";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { goalReachedWords } from "@/lib/goalStage";
+import { unanswered, useHold } from "@/lib/useHold";
 
 import { AgentsAtAGlance } from "./AgentsAtAGlance";
 import { CallingCreditTile } from "./CallingCreditTile";
@@ -147,11 +148,14 @@ export function DashboardScreen({ slug }: { slug: string }) {
    * their requests would leave a round trip late and each card would push the page down.
    * Calling the same hooks here (same keys, so no second request) starts them in parallel,
    * and the skeleton below waits for them, so the page arrives in one paint. A failed
-   * notice read does not hold the page: only a read still in flight does.
+   * notice read does not hold the page, and one still in flight does for a few seconds only
+   * (`useHold`): the figures are worth more than a page that does not move.
    */
   const gaps = useKnowledgeGaps(session, { status: "open", limit: 20 });
   const profile = useBusinessProfile(session);
   const notices = [useLineIncidents(session), profile, useForwarding(session), gaps];
+  const holding = useHold(notices.some(unanswered));
+  const deciding = useHold(me.isLoading || agents.isLoading || (firstRunAsked && firstRun.isLoading));
 
   /*
    * THIS SCREEN, DECLARED TO THE ASSISTANT (`lib/copilot/registry.ts`).
@@ -272,20 +276,12 @@ export function DashboardScreen({ slug }: { slug: string }) {
    * dashboard while the answer is in flight, or while the redirect is on its way, flashed
    * a full dashboard at a brand-new owner a moment before it was replaced. Each read that
    * FAILS, or is paused offline, lets the page through rather than holding it: only a read
-   * actually in flight (`isLoading`), or a redirect already decided, keeps the skeleton.
+   * actually in flight (`isLoading`, and for a few seconds only), or a redirect already decided,
+   * keeps the skeleton.
    */
-  const firstRunUndecided =
-    !session.impersonateOrg &&
-    (me.isLoading ||
-      agents.isLoading ||
-      (firstRunAsked && firstRun.isLoading) ||
-      firstRunUnstarted);
+  const firstRunUndecided = !session.impersonateOrg && (deciding || firstRunUnstarted);
 
-  if (
-    firstRunUndecided ||
-    dashboard.isLoading ||
-    notices.some((notice) => notice.isLoading)
-  ) {
+  if (firstRunUndecided || dashboard.isLoading || holding) {
     return (
       <>
         <PageTop summaryPending />
@@ -443,9 +439,9 @@ export function DashboardScreen({ slug }: { slug: string }) {
             >
               {HOME.numbersFailed}
             </ReadFailedRow>
-          ) : numbers.data ? (
-            <HeldNumberNotice numbers={numbers.data} topUpHref={path("/billing?tab=credits")} />
           ) : null}
+          {/* Kept through a re-read that failed: a number about to be lost is not news to take back. */}
+          {numbers.data ? <HeldNumberNotice numbers={numbers.data} topUpHref={path("/billing?tab=credits")} /> : null}
           {live.isError ? (
             <ReadFailedRow
               action={

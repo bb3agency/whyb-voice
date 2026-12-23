@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import DashboardPage from "@/app/c/[slug]/page";
 import type { Stats } from "@/lib/api/analytics";
@@ -1466,6 +1466,19 @@ describe("the dashboard arrives in one paint", () => {
     expect(screen.queryByRole("heading", { name: "This week" })).toBeNull();
     expect(container.querySelector(".animate-pulse")).not.toBeNull();
   });
+
+  it("holds it no longer than a few seconds when one of them never answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await renderClientPage(page, routes({ "/v1/forwarding": stillLoading() }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_100);
+      });
+      expect(await screen.findByRole("heading", { name: "This week" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("proof on the home screen (D-944)", () => {
@@ -1880,5 +1893,36 @@ describe("a re-read that fails after the home screen's figures arrived", () => {
     expect(screen.getByText("Asked about the Sunday timings.")).toBeTruthy();
     expect(container.textContent).toContain("₹15,158");
     expect(container.textContent).toContain("₹3,400");
+  });
+});
+
+describe("what the home screen knew when a re-read fails", () => {
+  it("keeps the agents, the line's trouble and what waits, beside the notices", async () => {
+    const incidents = "/v1/healer/incidents?days=30&limit=20";
+    const table: Record<string, unknown> = routes({
+      "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage"] },
+      "/v1/agents": [agentRow({ name: "Reception" })],
+      "/v1/attention": { items: [], counts: { call_failed: 4 }, total: 4 },
+      [incidents]: {
+        open: 1,
+        items: [{ id: "i1", state: "open", headline: "Your main line is not answering", what_we_did: "Calls go to your phone" }],
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const { container } = await renderClientPage(page, table, "acme", client);
+    expect(await screen.findByText("Your main line is not answering")).toBeTruthy();
+    await openNextSteps();
+    await waitFor(() => expect(container.querySelector('[data-step="queue"]')?.textContent).toContain("4"));
+
+    for (const path of [incidents, "/v1/attention", "/v1/agents"]) table[path] = problem(503, { title: "Service unavailable" });
+    await act(async () => {
+      await client.refetchQueries();
+    });
+
+    expect(await screen.findByText("Your agents did not refresh.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Reception" })).toBeTruthy();
+    expect(screen.getByText("Your main line is not answering")).toBeTruthy();
+    expect(container.querySelector('[data-step="queue"]')?.textContent).toContain("4");
+    expect(screen.getByText("Couldn't check your to-do list")).toBeTruthy();
   });
 });

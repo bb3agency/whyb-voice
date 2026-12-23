@@ -20,7 +20,8 @@ import { HOME } from "./_ui/copy";
  */
 export function LineNotice({ session, href }: { session: Session; href: string }) {
   const incidents = useLineIncidents(session);
-  if (incidents.isError) {
+  // A re-read that failed keeps the trouble it had: it is not over because we could not ask again.
+  if (incidents.isError && !incidents.data) {
     return (
       <ReadFailedRow
         action={

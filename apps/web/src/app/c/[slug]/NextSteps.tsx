@@ -282,13 +282,15 @@ export function NextSteps({
 
   if (attention.isError) {
     steps.push({
-      key: "queue",
+      key: "queue-failed",
       rank: "look",
       text: HOME.queueFailed,
       label: HOME.tryAgain,
       retry: () => void attention.refetch(),
     });
-  } else if (attention.data && attention.data.total > 0) {
+  }
+  // What was read last still waits, whatever became of the read after it. The same below.
+  if (attention.data && attention.data.total > 0) {
     steps.push({
       key: "queue",
       rank: "look",
@@ -372,9 +374,10 @@ export function NextSteps({
       problem: "unanswered",
       label: HOME.gapsAction(unanswered),
     });
-  } else if (gaps.error) {
+  }
+  if (gaps.error) {
     steps.push({
-      key: "gaps",
+      key: "gaps-failed",
       rank: "improve",
       text: HOME.gapsFailed,
       label: HOME.tryAgain,
@@ -387,13 +390,14 @@ export function NextSteps({
   const scored = readiness.data;
   if (readiness.error) {
     steps.push({
-      key: "readiness",
+      key: "readiness-failed",
       rank: "improve",
       text: HOME.readinessFailed,
       label: HOME.tryAgain,
       retry: () => void readiness.refetch(),
     });
-  } else if (scored && scored.agents.length > 0) {
+  }
+  if (scored && scored.agents.length > 0) {
     const names = new Map(scored.agents.map((agent) => [agent.agent_id, agent.agent_name]));
     for (const fix of scored.top_fixes) {
       const agentId = /^\/agents\/([^/?#]+)/.exec(fix.href)?.[1];
@@ -607,7 +611,7 @@ function StepRow({
       className={className}
       lead={
         step.chip ? (
-          <StatusPill tone={step.chip.tone}>{step.chip.label}</StatusPill>
+          <StatusPill wrap tone={step.chip.tone}>{step.chip.label}</StatusPill>
         ) : (
           <CircleAlert aria-hidden className="h-4 w-4 text-ink-muted" />
         )

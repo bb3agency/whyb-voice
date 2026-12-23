@@ -44,7 +44,7 @@ export function PinnedCards({
   const reorderFeedback = useActionFeedback(reorder, { errorTitle: "Could not move this card" });
   // Pending (and paused offline) renders nothing, like an empty list: nothing is claimed.
   if (pins.isPending) return null;
-  if (pins.isError) {
+  if (!pins.data) {
     return (
       <Section title="Pinned charts">
         <Panel className={look ? "" : "rounded-card border border-line bg-surface p-4"}>
@@ -178,10 +178,15 @@ function PinnedCard({
         </div>
         {card.isPending ? (
           <Skeleton rows={4} label="Loading the chart…" />
-        ) : card.isError ? (
+        ) : card.isError && !spec ? (
           <ProblemNotice what="This chart did not load." error={card.error} onRetry={() => void card.refetch()} />
         ) : spec ? (
-          <ChartView spec={spec} hideTitle />
+          <>
+            {card.isError ? (
+              <ProblemNotice what="This chart did not refresh." error={card.error} onRetry={() => void card.refetch()} />
+            ) : null}
+            <ChartView spec={spec} hideTitle />
+          </>
         ) : (
           <p className="text-body text-ink-muted">{card.data?.refused ?? "This chart is not available."}</p>
         )}

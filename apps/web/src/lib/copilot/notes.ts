@@ -55,11 +55,17 @@ export function useNoteActions(session: Session) {
   });
   const dismiss = useMutation({
     mutationFn: (id: string) => post(`/v1/copilot/notes/${encodeURIComponent(id)}/dismiss`),
-    // Optimistic: the line leaves at once; a refusal brings the list back on refetch.
+    // Optimistic: the line leaves at once, and a refusal puts it back.
     onMutate: (id) => {
+      const before = client.getQueryData<CopilotNotes>(key);
       client.setQueryData<CopilotNotes>(key, (old) =>
         old ? { ...old, notes: old.notes.filter((n) => n.id !== id) } : old,
       );
+      return { before };
+    },
+    // Not left to the read below: what lost the write often loses the read as well.
+    onError: (_error, _id, context) => {
+      if (context?.before) client.setQueryData(key, context.before);
     },
     onSettled: refresh,
   });

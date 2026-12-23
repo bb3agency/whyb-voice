@@ -198,7 +198,7 @@ export function TestCallFollow({
 
   if (read.isPending)
     return <Skeleton rows={2} label="Getting your test call" />;
-  if (read.isError)
+  if (!read.data)
     return (
       <ProblemNotice what="Your test call did not load." error={read.error} onRetry={() => void read.refetch()} />
     );
@@ -212,6 +212,10 @@ export function TestCallFollow({
       aria-label={heading}
       className="@container space-y-2 border-t border-line pt-4"
     >
+      {/* Asked every few seconds while it rings: one that is lost keeps the call on screen. */}
+      {read.isError ? (
+        <ProblemNotice what="Where the call is did not refresh." error={read.error} onRetry={() => void read.refetch()} />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className="text-body font-semibold text-ink">{heading}</h3>
         <StatusPill tone={state.tone}>{state.label}</StatusPill>

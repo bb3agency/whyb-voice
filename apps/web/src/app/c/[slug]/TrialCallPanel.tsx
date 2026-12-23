@@ -303,7 +303,7 @@ export function TrialCallCard({
             >
               <label className="block w-full min-w-0 sm:w-auto">
                 <span className={FIELD_LABEL}>{TRIAL.agent}</span>
-                {agents.error ? (
+                {agents.error && !agents.data ? (
                   <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
                     {TRIAL.agentsFailed}
                     <button type="button" onClick={() => void agents.refetch()} className={SECONDARY_BUTTON_SM}>
@@ -414,7 +414,7 @@ export function TrialCallCard({
                 heading={followedId === placedId ? "This test call" : "Your last test call"}
               />
             ) : null}
-            {recent.isError ? (
+            {recent.isError && !recent.data ? (
               <ProblemNotice what="Your earlier test calls did not load." error={recent.error} onRetry={() => void recent.refetch()} />
             ) : earlier !== undefined ? (
               <EarlierTestCalls calls={earlier} />

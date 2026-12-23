@@ -38,7 +38,7 @@ export function TestCallTranscript({ callId }: { callId: string }) {
   const [view, setView] = useState<CallView>(initialView);
 
   if (detail.isPending) return <Skeleton rows={3} label="Getting your test call" />;
-  if (detail.isError) return <ProblemNotice what="What was said did not load." error={detail.error} onRetry={() => void detail.refetch()} />;
+  if (!detail.data) return <ProblemNotice what="What was said did not load." error={detail.error} onRetry={() => void detail.refetch()} />;
   // While it runs there is nothing to read yet, and the call's status line says so.
   if (testCallIsLive(detail.data)) return null;
   const turns = detail.data.transcript ?? [];
