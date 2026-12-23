@@ -63,7 +63,7 @@ export function ModalDialog({
         className={MODAL_PANEL}
       >
         <SheetHandle {...drag} />
-        <h2 id={titleId} className="text-heading text-ink">
+        <h2 id={titleId} className="text-heading text-ink [overflow-wrap:anywhere]">
           {title}
         </h2>
         <div id={bodyId} className="mt-3 space-y-3 text-body text-ink-muted">

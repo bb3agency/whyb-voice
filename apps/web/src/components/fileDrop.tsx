@@ -146,7 +146,7 @@ export function FileDrop({
         <span aria-hidden className="text-xs text-ink-muted touch:hidden">
           or drag {multiple ? "them" : "it"} here
         </span>
-        <span id={hintId} className="text-xs text-ink-muted">
+        <span id={hintId} className="max-w-full text-xs text-ink-muted [overflow-wrap:anywhere]">
           {hint}
         </span>
       </label>
