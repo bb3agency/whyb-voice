@@ -406,8 +406,12 @@ export function CallsScreen({ slug }: { slug: string }) {
   // A failed live read leaves each live row on its own status; the sentence under the count
   // says why "Dialling…" may not move.
   const rows = withLive(loaded, [...(live.isSuccess ? live.data : []), ...Object.values(ended)]);
-  /** Every row under the agent filter is that agent's, so the name comes with them. */
-  const agentName = agentId ? (rows.find((call) => call.agent_id === agentId)?.agent_name ?? undefined) : undefined;
+  /** From the account's agents; an agent no longer there is named by its own rows. */
+  const agentName = agentId
+    ? (agents.data?.find((agent) => agent.id === agentId)?.name ??
+      rows.find((call) => call.agent_id === agentId)?.agent_name ??
+      undefined)
+    : undefined;
   /* The "From" control's choices: the campaigns and Inbound lines in use. An archived one
      chosen by a link or a saved view is named from its rows, so the chip still says which. */
   const campaignChoices = (campaigns.isSuccess ? campaigns.data : []).filter((c) => !c.archived_at || c.id === campaignId);
@@ -622,6 +626,17 @@ export function CallsScreen({ slug }: { slug: string }) {
     />
   );
 
+  const testsBox = (
+    <label className="inline-flex cursor-pointer items-center gap-2 px-1 text-meta text-ink-muted touch:min-h-11">
+      <input
+        type="checkbox"
+        checked={testCalls}
+        onChange={(e) => setTestCalls(e.target.checked)}
+      />
+      Include test calls
+    </label>
+  );
+
   return (
     <PageStack>
       <PageTop
@@ -679,8 +694,9 @@ export function CallsScreen({ slug }: { slug: string }) {
       />
       {/* Retrying the unanswered: offered on the views that show them, the Missed filter (D-893 L1)
           and the dashboard's "missed calls" link, which is the same calls by their status. */}
-      {(outcome === "missed" || status === "missed") && dispatch.allowed ? (
-        <Panel>
+      {(outcome === "missed" || status === "missed") && dispatch.allowed && (calls.data ? rows.length > 0 : !calls.error) ? (
+        // A plan waiting for an answer brings a frame of its own.
+        <Panel className="has-[[data-pip=decide]]:border-0 has-[[data-pip=decide]]:p-0">
           <CallAgain
             session={session}
             dialers={dialers}
@@ -694,14 +710,18 @@ export function CallsScreen({ slug }: { slug: string }) {
         <FilterToolbar
           filters={
             <>
-              <ChipGroup
-                mode="single"
-                label="Show calls by how they ended"
-                chips={OUTCOMES.map((o) => ({ value: o.value, label: o.label }))}
-                value={outcome ?? null}
-                onChange={(next) => setOutcome(OUTCOMES.find((o) => o.value === next)?.value)}
-                className="gap-1.5 sm:basis-full"
-              />
+              {/* With the chips on a wide screen: after the pickers it fell to a line of its own. */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:basis-full">
+                <ChipGroup
+                  mode="single"
+                  label="Show calls by how they ended"
+                  chips={OUTCOMES.map((o) => ({ value: o.value, label: o.label }))}
+                  value={outcome ?? null}
+                  onChange={(next) => setOutcome(OUTCOMES.find((o) => o.value === next)?.value)}
+                  className="gap-1.5"
+                />
+                {phone ? null : testsBox}
+              </div>
               <DateRangePicker
                 label="Dates"
                 hideLabel
@@ -784,7 +804,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                   ))}
                 </select>
               </label>
-              <label className="block">
+              <label className="block max-sm:col-span-2">
                 <span className="sr-only">Call-back</span>
                 <select
                   value={callbackOpen === undefined ? "" : String(callbackOpen)}
@@ -798,14 +818,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                   <option value="false">No call-back waiting</option>
                 </select>
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-2 px-1 text-meta text-ink-muted touch:min-h-11">
-                <input
-                  type="checkbox"
-                  checked={testCalls}
-                  onChange={(e) => setTestCalls(e.target.checked)}
-                />
-                Include test calls
-              </label>
+              {phone ? testsBox : null}
               </div>
               {phone ? <div className="w-full">{savedViews}</div> : null}
               {/* With chips under the row, the one beside them says it. */}

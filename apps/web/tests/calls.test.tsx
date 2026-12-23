@@ -333,7 +333,7 @@ describe("a call row", () => {
     expect(needs.className).toContain("text-warn");
     const answered = screen.getAllByText("Answered").find((el) => el.tagName === "SPAN")!;
     expect(answered.closest(".text-warn")).toBeNull();
-    const late = screen.getAllByText("Call back overdue")[0];
+    const late = screen.getAllByText("Call-back overdue")[0];
     expect(late.className).toContain("text-warn");
     // The late call back is said beside its outcome, not instead of it.
     expect(screen.getAllByText("Call-back booked").some((el) => el.tagName === "SPAN")).toBe(true);
@@ -622,7 +622,34 @@ describe("Pip filling the call log's filters", () => {
   });
 });
 
+describe("an agent chosen by a link", () => {
+  it("is named on its chip when none of its calls is on screen", async () => {
+    window.history.replaceState(null, "", "/?agent_id=agent-out");
+    await renderClientPage(page, {
+      ...routes([]),
+      "/v1/agents": [agentRow({ id: "agent-out", name: "Asha" })],
+      "/v1/calls?agent_id=agent-out&limit=100": [],
+    });
+    try {
+      expect(await screen.findByRole("button", { name: "Remove the filter: Agent: Asha" })).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+});
+
 describe("calling the unanswered again from one campaign's calls", () => {
+  it("is not offered over a list with no calls in it", async () => {
+    await renderClientPage(page, routes([call()], {
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch"] },
+      "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
+      "/v1/calls?outcome=missed&limit=100": [],
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
+    expect(await screen.findByText("No calls match these filters.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
+  });
+
   it("plans over that campaign's people, not every unanswered person on the account", async () => {
     window.history.replaceState(null, "", "/?campaign_id=cmp-1");
     const { calls } = await renderClientPage(page, {
