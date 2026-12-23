@@ -150,6 +150,33 @@ describe("creating the account", () => {
     expect(container.textContent).not.toContain("/c/sunrise-clinic ");
   });
 
+  it("takes the owner's mobile as people write it, and says when it cannot be one", async () => {
+    const { calls } = renderAdminPage(<NewClientPage />, { [TENANTS]: CREATED, [ADMIN_ME]: OPERATOR, [UNFINISHED]: [] });
+    await fillName();
+    const mobile = screen.getByLabelText(/^Mobile/);
+    fireEvent.change(mobile, { target: { value: "12345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    expect(await screen.findByText(/Enter a phone number, like 98765 43210/)).toBeTruthy();
+    expect(document.activeElement).toBe(mobile);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+
+    fireEvent.change(mobile, { target: { value: "90000 00012" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    await screen.findByText("Account created and owner invited");
+    const sent = calls.find((call) => call.method === "POST" && call.path === TENANTS);
+    expect(JSON.parse(sent?.body ?? "{}").owner.phone_e164).toBe("+919000000012");
+  });
+
+  it("goes back to an empty form for the next client", async () => {
+    renderAdminPage(<NewClientPage />, { [TENANTS]: CREATED, [ADMIN_ME]: OPERATOR, [UNFINISHED]: [] });
+    await fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add another client" }));
+    expect((screen.getByLabelText(/^Business name/) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/^Email/) as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText("Account created and owner invited")).toBeNull();
+  });
+
   it("asks for the business type rather than assuming one", async () => {
     const { calls } = renderAdminPage(<NewClientPage />, { [TENANTS]: CREATED, [ADMIN_ME]: OPERATOR, [UNFINISHED]: [] });
     fireEvent.change(screen.getByLabelText(/^Business name/), { target: { value: "Skyline Homes" } });

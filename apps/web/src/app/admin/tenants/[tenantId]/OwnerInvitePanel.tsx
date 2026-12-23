@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Mail, TriangleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { useFormValidation } from "@/components/formValidation";
+import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -24,7 +24,9 @@ import {
 import { ApiProblem } from "@/lib/api/client";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
-import { refusalReason } from "@/app/admin/new/shared";
+import { ownerPhone, ownerPhoneProblem, refusalReason } from "@/app/admin/new/shared";
+
+const PHONE_PROBLEM_ID = "invite-owner-phone-problem";
 
 /**
  * Invite the owner of an account nobody has been invited into (D-695: the leftovers from
@@ -51,6 +53,10 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const phoneBox = useRef<HTMLInputElement>(null);
+  // Said once they have left the box or pressed the button, not while the number is being typed.
+  const [phoneJudged, setPhoneJudged] = useState(false);
+  const phoneProblem = phoneJudged ? ownerPhoneProblem(phone) : null;
   // WAS the raw token, rendered on screen. D-198 removed it from the response and put the
   // link in the invitee's mailbox instead, so what is remembered here is the ADDRESS it was
   // sent to — the one thing an operator still needs to see, and not a credential. Cleared
@@ -97,6 +103,11 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
             className="grid grid-cols-1 gap-4 sm:grid-cols-2"
             noValidate
             onSubmit={inviteValid.onSubmit(() => {
+              setPhoneJudged(true);
+              if (ownerPhoneProblem(phone) !== null) {
+                phoneBox.current?.focus();
+                return;
+              }
               // A previous confirmation must not survive this attempt: "sent to …" left
               // over from an earlier address is a claim about mail nobody sent.
               setSentTo(null);
@@ -110,7 +121,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                   email: email.trim(),
                   role: "owner",
                   name: name.trim() || null,
-                  phone: phone.trim() || null,
+                  phone: ownerPhone(phone),
                 },
                 {
                   onSuccess: (data) => {
@@ -134,13 +145,18 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
             <label className="block">
               <span className={FIELD_LABEL}>Owner&apos;s mobile</span>
               <input
+                ref={phoneBox}
                 value={phone}
                 inputMode="tel"
-                placeholder="+919876543210"
+                placeholder="98765 43210"
                 autoComplete="off"
                 onChange={(e) => setPhone(e.target.value)}
+                onBlur={() => setPhoneJudged(true)}
+                aria-invalid={phoneProblem !== null}
+                aria-describedby={phoneProblem !== null ? PHONE_PROBLEM_ID : undefined}
                 className={`${FIELD} font-mono`}
               />
+              {phoneProblem !== null && <FieldMessage id={PHONE_PROBLEM_ID}>{phoneProblem}</FieldMessage>}
             </label>
             <label className="block">
               <span className={FIELD_LABEL}>Owner&apos;s email</span>

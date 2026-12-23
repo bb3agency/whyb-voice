@@ -21,6 +21,7 @@ import {
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   Skeleton,
 } from "@/components/ui";
 import { Refused } from "@/components/admin/readFailure";
@@ -35,9 +36,10 @@ import { useBusinessTypes } from "@/lib/businessTypes";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { NextSteps } from "./NextSteps";
-import { refusalReason, type OwnerDetails } from "./shared";
+import { ownerPhone, ownerPhoneProblem, refusalReason, type OwnerDetails } from "./shared";
 
 const SLUG_REFUSAL_ID = "new-client-slug-refusal";
+const PHONE_PROBLEM_ID = "new-client-owner-phone-problem";
 
 /**
  * New client: the operator enters the minimum (D-695) — the business's name and web
@@ -59,7 +61,8 @@ export function NewClientScreen() {
   const firstType = useRef<HTMLInputElement>(null);
   const openClient = useRef<HTMLAnchorElement>(null);
   const result = useRef<HTMLDivElement>(null);
-  const draft = [name, slug, owner.name, owner.email, owner.phone].some((typed) => typed.trim() !== "");
+  const phoneBox = useRef<HTMLInputElement>(null);
+  const draft = vertical !== null || [name, slug, owner.name, owner.email, owner.phone].some((typed) => typed.trim() !== "");
   useUnsavedGuard(created === null && draft);
   // The form it replaces was longer, so the page is left scrolled past its own title and button.
   useEffect(() => {
@@ -70,6 +73,9 @@ export function NewClientScreen() {
 
   const chosenType = typeChoices?.find((option) => option.value === vertical);
   const [typeMissing, setTypeMissing] = useState(false);
+  // Said once they have left the box or pressed the button, not while the number is being typed.
+  const [phoneJudged, setPhoneJudged] = useState(false);
+  const phoneProblem = phoneJudged ? ownerPhoneProblem(owner.phone) : null;
   const createTenant = useCreateTenant();
   const createTenantFeedback = useActionFeedback(createTenant, { errorDisplay: "inline" });
   const refusal = refusalReason(createTenant.error);
@@ -86,6 +92,19 @@ export function NewClientScreen() {
   const slugRefusalShown = slugRefusal !== undefined && !valid.message("slug");
   const ownerField = (key: keyof OwnerDetails) => (value: string) =>
     setOwner((was) => ({ ...was, [key]: value }));
+
+  /** An empty form for the next client; the menu's own entry leads to the page already open. */
+  const addAnother = () => {
+    setCreated(null);
+    setName("");
+    setSlug("");
+    setVertical(null);
+    setOwner({ name: "", email: "", phone: "" });
+    setTypeMissing(false);
+    setPhoneJudged(false);
+    valid.reset();
+    createTenant.reset();
+  };
 
   useCopilotSurface(
     created !== null || write.refused
@@ -173,13 +192,18 @@ export function NewClientScreen() {
               <label className="block min-w-0">
                 <span className={FIELD_LABEL}>Mobile (optional)</span>
                 <input
+                  ref={phoneBox}
                   id="new-client-owner-phone"
                   value={owner.phone}
                   inputMode="tel"
                   autoComplete="off"
                   onChange={(e) => ownerField("phone")(e.target.value)}
+                  onBlur={() => setPhoneJudged(true)}
+                  aria-invalid={phoneProblem !== null}
+                  aria-describedby={phoneProblem !== null ? PHONE_PROBLEM_ID : undefined}
                   className={FIELD}
                 />
+                {phoneProblem !== null && <FieldMessage id={PHONE_PROBLEM_ID}>{phoneProblem}</FieldMessage>}
               </label>
             </fieldset>
             <div className="mt-5 border-t border-line pt-4">
@@ -212,9 +236,7 @@ export function NewClientScreen() {
       <PageTop
         summary={
           created ? (
-            <>
-              <b>{created.name} is ready.</b> The owner has their invitation.
-            </>
+            <b>{created.name} is ready.</b>
           ) : (
             "Creates the account and invites the owner."
           )
@@ -222,9 +244,14 @@ export function NewClientScreen() {
         back={created ? { href: "/admin", label: "Back to clients" } : undefined}
         actions={
           created ? (
-            <Link ref={openClient} href={`/admin/tenants/${created.id}`} className={PRIMARY_BUTTON}>
-              Open client
-            </Link>
+            <>
+              <button type="button" className={SECONDARY_BUTTON} onClick={addAnother}>
+                Add another client
+              </button>
+              <Link ref={openClient} href={`/admin/tenants/${created.id}`} className={PRIMARY_BUTTON}>
+                Open client
+              </Link>
+            </>
           ) : undefined
         }
       />
@@ -257,10 +284,15 @@ export function NewClientScreen() {
             onSubmit={(event) => {
               // Said together with the other fields' messages, not one press later.
               if (vertical === null) setTypeMissing(true);
+              setPhoneJudged(true);
               valid.onSubmit(() => {
               if (vertical === null) {
                 firstType.current?.focus();
                 firstType.current?.closest("fieldset")?.scrollIntoView?.({ block: "nearest" });
+                return;
+              }
+              if (ownerPhoneProblem(owner.phone) !== null) {
+                phoneBox.current?.focus();
                 return;
               }
               createTenant.mutate(
@@ -271,7 +303,7 @@ export function NewClientScreen() {
                   owner: {
                     email: owner.email.trim(),
                     name: owner.name.trim() || null,
-                    phone_e164: owner.phone.trim() || null,
+                    phone_e164: ownerPhone(owner.phone),
                   },
                 },
                 {
