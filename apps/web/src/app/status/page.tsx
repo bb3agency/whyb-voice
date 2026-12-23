@@ -16,7 +16,7 @@ export const metadata: Metadata = publicPageMetadata({
   path: "/status",
   title: "Service status — WHYB Voice",
   description:
-    "Whether WHYB Voice's phone calls, phone numbers, dashboard and assistant are working " +
+    "Whether WHYB Voice’s phone calls, phone numbers, dashboard and assistant are working " +
     "right now, and the problems posted in the last ninety days.",
 });
 

@@ -1371,7 +1371,7 @@ describe("the ROI calculator", () => {
       }),
     ).toBeNull();
     expect(
-      screen.queryByRole("spinbutton", { name: "WHYB Voice's first call" }),
+      screen.queryByRole("spinbutton", { name: "WHYB Voice’s first call" }),
     ).toBeNull();
   });
 
@@ -1393,10 +1393,10 @@ describe("the ROI calculator", () => {
       screen.getByRole("slider", { name: "Leads worth a real conversation" }),
     ).not.toBeNull();
     expect(
-      screen.getByRole("spinbutton", { name: "WHYB Voice's first call" }),
+      screen.getByRole("spinbutton", { name: "WHYB Voice’s first call" }),
     ).not.toBeNull();
     expect(
-      screen.getByRole("slider", { name: "WHYB Voice's first call" }),
+      screen.getByRole("slider", { name: "WHYB Voice’s first call" }),
     ).not.toBeNull();
     // And the call-length control is renamed, because in this mode it is the SALESPERSON's
     // conversation rather than the agent's call — the same number meaning a different thing
@@ -1429,13 +1429,13 @@ describe("the ROI calculator", () => {
     expect(text).toContain("₹62,400");
     expect(text).toContain("₹64,000");
     expect(text).toContain("₹1,26,400");
-    expect(text).toMatch(/come out close \(about ₹1,600/);
+    expect(text).toMatch(/come out close: WHYB Voice costs about ₹1,600 less a month/);
     // The capacity line — the actual argument, and pure arithmetic off the buyer's inputs.
     expect(text).toMatch(/3,640[^]*never reach a person/);
     expect(text).toMatch(/364[^]*hours a month/);
     // With 3-minute first calls the two-stage funnel costs MORE (₹93,600 + ₹64,000), and the
     // page says so rather than hiding it. A calculator that cannot lose is a brochure.
-    fireEvent.change(screen.getByRole("spinbutton", { name: "WHYB Voice's first call" }), {
+    fireEvent.change(screen.getByRole("spinbutton", { name: "WHYB Voice’s first call" }), {
       target: { value: "3" },
     });
     expect(calc(container).textContent).toMatch(/₹29,600\s*more a month, not less/);
@@ -1481,6 +1481,15 @@ describe("the ROI calculator", () => {
     // 3-minute calls: 93,600 for us against 64,000 for two telecallers.
     fireEvent.change(screen.getByRole("spinbutton", { name: "Average call length" }), { target: { value: "3" } });
     expect(calc(container).textContent).toMatch(/hiring costs\s*₹29,600\s*less a\s*month/);
+  });
+
+  it("prices the telecallers at the cost that was typed, below the pre-filled base pay too", async () => {
+    const { container } = render(await Home());
+    fireEvent.change(screen.getByRole("spinbutton", { name: "What one telecaller costs you a month" }), {
+      target: { value: "18000" },
+    });
+    // Two telecallers at ₹18,000 each.
+    expect(calc(container).textContent).toMatch(/Telecallers, a month\s*₹36,000/);
   });
 
   it("shows commas, holds a number at the most it takes, and says so", async () => {

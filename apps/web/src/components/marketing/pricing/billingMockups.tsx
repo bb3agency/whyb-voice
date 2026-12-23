@@ -185,8 +185,8 @@ export function CreditHistoryMock() {
         <span className="w-12 shrink-0 whitespace-nowrap sm:w-14">When</span>
         <span className="min-w-0 flex-1">What</span>
         <span className="shrink-0 text-right sm:w-20">Amount</span>
-        <span className="hidden w-20 shrink-0 text-right sm:block">Balance after</span>
-        <span className="hidden w-4 shrink-0 sm:block" />
+        <span className="hidden w-20 shrink-0 text-right sm:block lg:hidden xl:block">Balance after</span>
+        <span className="hidden w-4 shrink-0 sm:block lg:hidden xl:block" />
       </span>
       {entries.map((entry, i) => (
         <span
@@ -199,10 +199,10 @@ export function CreditHistoryMock() {
             {entry.sign}
             <MaskedAmount />
           </span>
-          <span className="hidden w-20 shrink-0 justify-end sm:flex">
+          <span className="hidden w-20 shrink-0 justify-end sm:flex lg:hidden xl:flex">
             <MaskedAmount />
           </span>
-          <span className="hidden w-4 shrink-0 justify-end text-ink-faint sm:flex">
+          <span className="hidden w-4 shrink-0 justify-end text-ink-faint sm:flex lg:hidden xl:flex">
             {entry.what === "Credit added" && <Receipt aria-hidden className="h-3.5 w-3.5" />}
           </span>
         </span>

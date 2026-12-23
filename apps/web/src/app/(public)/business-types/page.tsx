@@ -52,39 +52,39 @@ export default async function BusinessTypesPage() {
             {BUSINESS_TYPE_COPY.map((type) => {
               const trade = TRADES.find((page) => page.vertical === type.key);
               return (
-              <section
-                key={type.key}
-                id={`type-${type.key}`}
-                aria-labelledby={`type-${type.key}-title`}
-                className={`${HOME.panel} scroll-mt-28`}
-              >
-                <h3 id={`type-${type.key}-title`} className={`${HOME.itemTitle} font-semibold text-ink`}>
-                  {type.label}
-                </h3>
-                <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{type.calls}</p>
-                {type.fields.length > 0 ? (
-                  <ul aria-label={`What an agent for ${type.label.toLowerCase()} writes down`} className={`mt-4 list-disc gap-x-8 pl-5 text-ink marker:text-ink-faint sm:columns-2 ${HOME.bodySm}`}>
-                    {type.fields.map((field) => (
-                      <li key={field} className="break-inside-avoid py-0.5">
-                        {field}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {type.note ? (
-                  <p className={`mt-4 text-pretty text-ink ${HOME.bodySm}`}>{type.note}</p>
-                ) : null}
-                {trade ? (
-                  <p className="mt-4 text-base">
-                    <Link
-                      href={`/industries/${trade.slug}`}
-                      className={`${INLINE_LINK} touch:inline-block touch:py-3`}
-                    >
-                      {trade.heading}
-                    </Link>
-                  </p>
-                ) : null}
-              </section>
+                <section
+                  key={type.key}
+                  id={`type-${type.key}`}
+                  aria-labelledby={`type-${type.key}-title`}
+                  className={`${HOME.panel} scroll-mt-28`}
+                >
+                  <h3 id={`type-${type.key}-title`} className={`${HOME.itemTitle} font-semibold text-ink`}>
+                    {type.label}
+                  </h3>
+                  <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{type.calls}</p>
+                  {type.fields.length > 0 ? (
+                    <ul aria-label={`What an agent for ${type.label.toLowerCase()} writes down`} className={`mt-4 list-disc gap-x-8 pl-5 text-ink marker:text-ink-faint sm:columns-2 ${HOME.bodySm}`}>
+                      {type.fields.map((field) => (
+                        <li key={field} className="break-inside-avoid py-0.5">
+                          {field}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {type.note ? (
+                    <p className={`mt-4 text-pretty text-ink ${HOME.bodySm}`}>{type.note}</p>
+                  ) : null}
+                  {trade ? (
+                    <p className="mt-4 text-base">
+                      <Link
+                        href={`/industries/${trade.slug}`}
+                        className={`${INLINE_LINK} touch:inline-block touch:py-3`}
+                      >
+                        {trade.heading}
+                      </Link>
+                    </p>
+                  ) : null}
+                </section>
               );
             })}
           </div>

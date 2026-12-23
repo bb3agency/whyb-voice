@@ -166,11 +166,11 @@ describe("computeRoi — loaded cost", () => {
     expect(r.humanUpliftPaise).toBe(21_520 * 100);
   });
 
-  it("floors the uplift at zero if loaded is dragged below base", () => {
+  it("counts the whole cost that was typed, even below the pre-filled base pay", () => {
     const r = computeRoi({ ...BASE, loadedPerAgentInr: 18_000, basePerAgentInr: 21_240 });
+    expect(r.humanTotalPaise).toBe(2 * 18_000 * 100);
+    expect(r.humanBasePaise).toBe(2 * 18_000 * 100);
     expect(r.humanUpliftPaise).toBe(0);
-    // Base still counts in full.
-    expect(r.humanBasePaise).toBe(2 * 21_240 * 100);
   });
 
   it("totals base + uplift, and nothing else", () => {

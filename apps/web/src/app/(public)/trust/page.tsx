@@ -95,7 +95,7 @@ const WHO_IS_CALLED: readonly Kept[] = [
     claim: "Promotional lists wait for a national scrub",
     how:
       "A campaign filed as promotional is refused until a national preference scrub of its list " +
-      "is on record. Service and transactional campaigns are not held by this.",
+      "is on record. Service campaigns are not held by this.",
     source: { href: "/legal/acceptable-use#registrations", label: "Registrations" },
   },
   {
@@ -234,7 +234,7 @@ export default function TrustPage() {
 
       <ClosingCta
         line="Ask us how any rule here is kept"
-        body="Write to us about any line on this page, and a person answers with how it is kept and where it is written down."
+        body="Write to us about any line on this page."
         tone="raised"
       />
     </MarketingPage>

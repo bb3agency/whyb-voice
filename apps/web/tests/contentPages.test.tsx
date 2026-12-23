@@ -263,6 +263,7 @@ describe("typing a page's words", () => {
 
   it("keeps a hyphened unit on one line", () => {
     expect(keptTogether("a do-not-call list, per-minute")).toEqual(["a ", "do-not-call", " list, ", "per-minute", ""]);
+    expect(keptTogether("read mid-call, in X-Whyb-Signature")).toEqual(["read ", "mid-call", ", in ", "X-Whyb-Signature", ""]);
   });
 });
 

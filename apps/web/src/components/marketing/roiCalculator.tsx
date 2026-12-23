@@ -383,9 +383,10 @@ function voiceOptions(
       ...(voice === voiceNotOffered(card) ? { chip: "Not open yet" } : {}),
       caption:
         // No agent can start on or be moved to this rung on this deployment (the server's
-        // `voice_not_offered`: a rung whose minute is not attested, D-631). The RATE is real and stays on the label — it is
-        // frozen on any credit bought today — so what the caption has to say is that the
-        // voice is not on offer, and the notice is the one place that sentence is written.
+        // `voice_not_offered`: a rung whose minute is not attested, D-631). The RATE is real
+        // and stays on the label — it is frozen on any credit bought today — so what the
+        // caption has to say is that the voice is not on offer, and the notice is the one
+        // place that sentence is written.
         voice === voiceNotOffered(card)
           ? (voiceNotOfferedNotice(card) ?? "")
           : // Per-agent is the load-bearing half — it is why this calculator prices one
@@ -440,7 +441,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
   // OPENS ON THE VOICE AN AGENT CAN ACTUALLY BE PUT ON, as the server says per deployment
   // (`headlineVoice`, from `voice_not_offered`). Which rung is held back is whichever has
   // no attested minute (D-629), so a hard-coded default could open on the wrong one, and
-  // price the comparison at a rate the buyer cannot run at. The held-back voice keeps its rate, its radio and the notice saying why it cannot be chosen.
+  // price the comparison at a rate the buyer cannot run at. The held-back voice keeps its
+  // rate, its radio and the notice saying why it cannot be chosen.
   const [voice, setVoice] = useState<VoiceTier>(() => headlineVoice(card));
   // The voice the working below explains, and the other one beside it.
   const openedVoice = headlineVoice(card);
@@ -636,7 +638,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                   hint="Out of everyone on the list, the share that turns out to be interested. Only these reach a person."
                 />
                 <Control
-                  label="WHYB Voice's first call"
+                  label="WHYB Voice’s first call"
                   bounds={TWO_STAGE.qualifyMinutes}
                   value={qualifyMinutes}
                   onChange={setQualifyMinutes}
@@ -708,7 +710,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             </summary>
             <p className="mt-3 text-base text-ink-muted">
               Pre-filled with illustrative benchmarks for the role in Andhra
-              Pradesh and Telangana. You don&apos;t need to touch these — open
+              Pradesh and Telangana. You don’t need to touch these — open
               them only to run the comparison on your own numbers.
             </p>
             <div className="mt-6 space-y-6">
@@ -765,7 +767,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 value={basePerAgentInr}
                 onChange={setBase}
                 unit="/mo"
-                hint="The figure a job ad shows — around ₹18k–₹25k for the role."
+                hint="The figure a job ad shows — around ₹18k–₹25k for the role. It is counted inside the monthly cost above, never on top of it."
               />
             </div>
           </details>
@@ -804,7 +806,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 <span className="font-semibold text-ink tabular-nums">
                   {monthlyCalls}
                 </span>{" "}
-                conversations a month — you&apos;d hire
+                conversations a month — you’d hire
               </p>
               <p className="mt-2 flex items-center gap-2.5 text-4xl font-bold tracking-tight text-ink sm:text-5xl">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright">
@@ -834,7 +836,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                     {twoStage.allHuman.shifts}
                   </span>{" "}
                   shifts, on both sides of this comparison — every shift needs
-                  somebody on the phone. WHYB Voice&apos;s first call costs the
+                  somebody on the phone. WHYB Voice’s first call costs the
                   same at every hour.
                 </p>
               )}
@@ -910,7 +912,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 <span className="font-semibold text-ink tabular-nums">
                   {monthlyCalls}
                 </span>{" "}
-                calls a month you&apos;d hire
+                calls a month you’d hire
               </p>
               <p className="mt-2 flex items-center gap-2.5 text-4xl font-bold tracking-tight text-ink sm:text-5xl">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright">
@@ -1022,11 +1024,11 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             </p>
           ) : cheaper ? (
             <p className="text-base text-ink-muted">
-              At this volume the running costs come out close (about{" "}
+              At this volume the running costs come out close: WHYB Voice costs about{" "}
               <span className="font-semibold text-ink">
-                {formatPaiseINR(delta)}
-              </span>{" "}
-              a month apart).{" "}
+                {formatPaiseINR(delta)} less a month
+              </span>
+              .{" "}
               {twoStageMode
                 ? "The difference that matters is below — the same team, spending its hours on people who are actually interested."
                 : "The difference that matters is not in the price: WHYB Voice answers at any hour and takes several callers at once."}

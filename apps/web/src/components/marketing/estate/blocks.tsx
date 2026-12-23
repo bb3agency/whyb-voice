@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
+import { KeptWords } from "@/components/marketing/keptWords";
 import { CARD_LINK, CardLinkTitle, INLINE_LINK } from "@/components/marketing/pageShell";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
 import { lookup } from "@/lib/lookup";
@@ -98,7 +99,7 @@ export function DialRulesBand({ id = "rules", tone = "app" }: { id?: string; ton
               <div key={title} className={HOME.panel}>
                 <dt className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</dt>
                 <dd className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>
-                  {body}
+                  <KeptWords text={body} />
                   {source ? (
                     <>
                       {" "}
@@ -162,7 +163,9 @@ export function NextReads({
             <li key={link.href} className="sm:last:odd:col-span-full">
               <Link href={link.href} className={CARD_LINK}>
                 <CardLinkTitle>{link.title}</CardLinkTitle>
-                <span className="mt-1.5 text-base text-pretty text-ink-muted">{link.body}</span>
+                <span className="mt-1.5 text-base text-pretty text-ink-muted">
+                  <KeptWords text={link.body} />
+                </span>
               </Link>
             </li>
           ))}

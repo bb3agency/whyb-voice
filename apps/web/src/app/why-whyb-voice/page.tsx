@@ -217,7 +217,7 @@ export default function WhyWhybPage() {
 
       <ClosingCta
         line="Judge it on the parts you can check"
-        body="Set up one agent on your own answers and ring it yourself. Nothing calls a customer until you launch it."
+        body="Set up one agent on your own answers and have it ring your phone. Nothing calls a customer until you launch it."
       />
     </MarketingPage>
   );

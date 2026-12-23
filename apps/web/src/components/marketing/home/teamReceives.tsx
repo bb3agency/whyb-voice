@@ -104,6 +104,7 @@ export function TeamReceives() {
           </Reveal>
           <MockStage
             label="Illustration of a running campaign: the contacts on the list, how many calls were answered, how many were not called because they are on the do-not-call list, and a pause control."
+            className="max-sm:hidden"
           >
             <CampaignBoardMock />
           </MockStage>

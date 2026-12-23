@@ -68,9 +68,8 @@ export const metadata: Metadata = publicPageMetadata({
   path: "/roi",
   title: "AI telecaller cost calculator — WHYB Voice",
   description:
-    "Compare WHYB Voice against hiring telecallers with your own numbers, with every " +
-    "assumption on both sides exposed — including the branches where the comparison " +
-    "goes against us.",
+    "Compare WHYB Voice against hiring telecallers with your own numbers: every assumption is " +
+    "shown, and so is where the comparison goes against us.",
 });
 
 /** The three branches in which the tool argues against us. */
@@ -201,7 +200,7 @@ export default async function RoiPage() {
 
       <ClosingCta
         line="Do the numbers work for you?"
-        body="Get an account and check them against your own calls, or write to us with what you typed and we go through it with you."
+        body="Get an account and check them against your own calls, or write to us."
       />
     </MarketingPage>
   );

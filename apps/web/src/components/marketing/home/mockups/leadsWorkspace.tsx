@@ -110,13 +110,10 @@ export function LeadsWorkspace() {
         </span>
       </Window>
 
-      {/* The opened lead: a side sheet beside the list on a desktop, under it on a phone. A grid
+      {/* The opened lead: a side sheet beside the list on a desktop, under it on a tablet, left out on a phone. A grid
           column rather than an absolute sheet, so the stage grows to the taller of the two and
           the sheet cannot hang into the band below. */}
-      <Panel
-       
-        className="mk-rise mk-s4 relative mt-4 p-5 lg:mt-14"
-      >
+      <Panel className="mk-rise mk-s4 relative mt-4 p-5 max-sm:hidden lg:mt-14">
         <span className="flex items-center gap-3">
           <Avatar name="Lakshmi Prasanna" tone="brand" className="h-10 w-10 text-[12px]" />
           <span className="flex min-w-0 flex-col">

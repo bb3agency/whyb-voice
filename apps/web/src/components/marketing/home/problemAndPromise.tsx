@@ -109,7 +109,7 @@ export function ProblemAndPromise() {
               key={title}
               className={`flex flex-col overflow-hidden rounded-xl border border-line bg-surface lg:row-span-2 lg:grid lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-0 ${HOME.panelLift} ${span}`}
             >
-              <MockStage className="flex flex-col justify-center border-b border-line bg-app/70 p-4 sm:p-7">{figure}</MockStage>
+              <MockStage className="flex flex-col justify-center border-b border-line bg-app/70 p-7 max-sm:hidden">{figure}</MockStage>
               <div className="p-5 sm:p-7">
                 <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
                 <p className={`mt-2 max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>

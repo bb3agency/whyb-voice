@@ -79,7 +79,7 @@ export const metadata: Metadata = publicPageMetadata({
   title: "Security and calling rules in India — WHYB Voice",
   description:
     "What WHYB Voice enforces on every dial, where each part of a call runs, who can see " +
-    "your customers' data, and the published legal documents behind all of it.",
+    "your customers’ data, and the published legal documents behind all of it.",
 });
 
 
@@ -311,7 +311,7 @@ export default function SecurityPage() {
           title="The whole of it, in the documents themselves"
           lede="Everything above is a summary of behaviour; these are the instruments. Which of them applies to you depends on whether you buy WHYB Voice, work for a business that does, or received a call from one — each page says so at the top."
         >
-          <ul className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
+          <ul className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
             {LEGAL_DOCUMENTS.map((doc) => (
               <li key={doc.slug}>
                 <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
@@ -326,7 +326,7 @@ export default function SecurityPage() {
 
       <ClosingCta
         line="Ask us the hard questions before you sign"
-        body="Write to us with what your own customers, lawyer or bank would ask, and we answer in writing."
+        body="Write to us with what your own customers, lawyer or bank would ask."
       />
     </MarketingPage>
   );

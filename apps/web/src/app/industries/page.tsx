@@ -232,10 +232,7 @@ export default function IndustriesPage() {
         </div>
       </section>
 
-      <ClosingCta
-        line="Tell us what your callers ring about"
-        body="We set the questions up with you, in your trade’s own words. You approve the agent before it goes live."
-      />
+      <ClosingCta line="Tell us what your callers ring about" />
     </MarketingPage>
   );
 }

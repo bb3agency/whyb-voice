@@ -17,7 +17,7 @@ import { CallMock, FieldListMock, LeadRecordMock } from "./mockups/stepMockups";
  * lives in the trust chapter.
  */
 
-const STEPS: readonly { step: string; title: string; body: string; figure: ReactNode }[] = [
+const STEPS: readonly { step: string; title: string; body: string; figure: ReactNode; onPhone?: false }[] = [
   {
     step: "1",
     title: "You say what matters",
@@ -29,6 +29,8 @@ const STEPS: readonly { step: string; title: string; body: string; figure: React
     title: "It takes the call",
     body: "Someone rings, or the agent works through a list you gave it. It opens with your greeting, says it is an AI whenever a caller asks, and answers from what you approved.",
     figure: <CallMock />,
+    // The hero has just shown this call.
+    onPhone: false,
   },
   {
     step: "3",
@@ -48,7 +50,7 @@ export function HowItWorks() {
         title="Three things happen, and you only set up the first one"
       >
         <ol className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-3`}>
-          {STEPS.map(({ step, title, body, figure }) => (
+          {STEPS.map(({ step, title, body, figure, onPhone = true }) => (
             <li
               key={step}
               className="flex flex-col overflow-hidden rounded-xl border border-line bg-app lg:row-span-2 lg:grid lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-0"
@@ -56,10 +58,10 @@ export function HowItWorks() {
               {/* Subgrid at lg: the three figures share one row height and the three captions
                   another, so every step's number and title start on the same line however tall
                   its mockup is. */}
-              <MockStage className="flex items-center justify-center p-4 sm:p-8 lg:min-h-80">
+              <MockStage className={`flex items-center justify-center p-4 sm:p-8 lg:min-h-80 ${onPhone ? "" : "max-sm:hidden"}`}>
                 <div className="w-full max-w-xs">{figure}</div>
               </MockStage>
-              <div className="border-t border-line bg-surface p-5 sm:p-7">
+              <div className={`grow bg-surface p-5 sm:border-t sm:border-line sm:p-7 ${onPhone ? "border-t border-line" : ""}`}>
                 <span className="text-sm font-semibold tabular-nums text-brand-strong dark:text-brand-bright">
                   {step}
                 </span>

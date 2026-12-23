@@ -107,7 +107,7 @@ const QUESTIONS: { q: string; a: string }[] = [
       "so the answer comes back straight away. It is not answering from the open internet.",
   },
   {
-    q: "Who can see our callers' phone numbers?",
+    q: "Who can see our callers’ phone numbers?",
     // WAS "nobody, by default", which stopped being true when the screens unmasked
     // (D-436) — and a marketing page is the last place a stale privacy claim should
     // outlive the product. What is still true is the part that matters to a prospect:
@@ -118,7 +118,7 @@ const QUESTIONS: { q: string; a: string }[] = [
       "the whole contact list is a separate permission that writes an audit entry naming " +
       "who took it. Transcripts are stricter still: they come back with numbers, IDs and " +
       "card details stripped out, and reading the raw text takes that same audited role. " +
-      "WHYB Voice's own staff can also see your account to run and support the service, " +
+      "WHYB Voice’s own staff can also see your account to run and support the service, " +
       "and Pip reads your data in full once your account owner turns it on.",
   },
   {
@@ -143,7 +143,7 @@ const QUESTIONS: { q: string; a: string }[] = [
     a:
       "They go on your do-not-call list during that call, and the list is checked before " +
       "every call after it. You can add numbers to it yourself and take those ones " +
-      "back off — but an entry that records a caller's own request is not removable by " +
+      "back off — but an entry that records a caller’s own request is not removable by " +
       "anyone, because it was not our decision or yours to begin with.",
   },
   {
@@ -170,7 +170,7 @@ const QUESTIONS: { q: string; a: string }[] = [
   {
     q: "Can we stop it once it is running?",
     a:
-      "Pause a campaign from your dashboard and it starts no more calls within moments. " +
+      "Pause a campaign from your dashboard and new calls stop within moments. " +
       "A repeat you scheduled can be stopped the same way, before its next run.",
   },
 ];

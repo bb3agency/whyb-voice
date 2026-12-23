@@ -85,7 +85,7 @@ export const TELECALLER: {
   // calls, which is the single thing that made this comparison read wrong at 4-min calls.
   talkHoursPerDay: { default: 5, min: 3, max: 6.5, step: 0.5 },
   basePerAgentInr: { default: 21_240, min: 15_000, max: 30_000, step: 500 },
-  loadedPerAgentInr: { default: 32_000, min: 20_000, max: 45_000, step: 500 },
+  loadedPerAgentInr: { default: 32_000, min: 5_000, max: 45_000, step: 500 },
 };
 
 /** The three usage inputs and their defaults / slider ranges. */
@@ -184,8 +184,9 @@ export interface RoiInputs {
   /**
    * WHYB Voice price in paise/min, to a HUNDREDTH of a paisa — the API's 4dp rupee rate
    * (`₹4.7000/min` is `470.00`; `lib/api/rateCard.ts::ratePaisePerMin` converts). The
-   * caller supplies the rate for the VOICE the buyer chose; it is priced exactly rather than rounded to the paisa first, and
-   * the line's single rounding still happens once, at the end. Defaults to
+   * caller supplies the rate for the VOICE the buyer chose; it is priced exactly rather than
+   * rounded to the paisa first, and the line's single rounding still happens once, at the
+   * end. Defaults to
    * {@link WHYB_PAISE_PER_MIN} for callers of the pure model; no page passes that.
    */
   whybPaisePerMin?: number;
@@ -233,7 +234,7 @@ export interface RoiResult {
   humanBasePaise: number;
   /**
    * Everything the base hides — PF/ESI, incentives, supervisor share, desk/overhead,
-   * ramp — across the fleet, in paise. `max(0, loaded − base) × headcount`.
+   * ramp — across the fleet, in paise. `(loaded − base) × headcount`.
    */
   humanUpliftPaise: number;
   /** Total telecaller cost per month (base + uplift), in paise. */
@@ -308,11 +309,11 @@ export function computeRoi(inputs: RoiInputs): RoiResult {
       ? shifts * Math.max(1, Math.ceil(callsPerDay / shifts / perAgent))
       : 0;
 
-  const baseInr = Math.round(nonNeg(inputs.basePerAgentInr));
+  // The loaded figure is the whole cost, so it caps the base inside it: a buyer who types less
+  // than the pre-filled job-ad pay gets the total they typed, all of it as base pay.
   const loadedInr = Math.round(nonNeg(inputs.loadedPerAgentInr));
-  // The loaded figure is meant to sit at or above base; if a buyer drags it below, the
-  // hidden-cost bucket floors at zero rather than going negative.
-  const upliftInr = Math.max(0, loadedInr - baseInr);
+  const baseInr = Math.min(Math.round(nonNeg(inputs.basePerAgentInr)), loadedInr);
+  const upliftInr = loadedInr - baseInr;
 
   const humanBasePaise = headcount * baseInr * 100;
   const humanUpliftPaise = headcount * upliftInr * 100;

@@ -66,7 +66,7 @@ export function LanguageAndTrade() {
               how well it understands any of them: a number we cannot show you the working
               for is worth nothing.
             </p>
-            <MockStage className="mt-10 max-w-md">
+            <MockStage className="mt-10 max-w-md max-sm:hidden">
               <VoicePickerMock />
             </MockStage>
           </Reveal>

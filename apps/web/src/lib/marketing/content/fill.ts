@@ -118,8 +118,8 @@ export function inlineParts(text: string): InlinePart[] {
   return parts;
 }
 
-/** Words a line may not break inside: "do-/not-call" and "5-/minute" are read twice. */
-const ONE_WORD = /(\bdo-not-call\b|\b(?:\d+|per|half)-(?:minute|second)s?\b)/;
+/** Words a line may not break inside: "do-/not-call", "5-/minute" and a header's name are read twice. */
+const ONE_WORD = /(\b(?:do-not|mid)-call\b|\b(?:\d+|per|half)-(?:minute|second)s?\b|\bX(?:-[A-Z][a-z]+)+\b)/;
 
 /** The text cut so that every odd piece is one of those words. */
 export function keptTogether(text: string): string[] {

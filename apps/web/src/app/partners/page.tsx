@@ -29,7 +29,7 @@ export const metadata: Metadata = publicPageMetadata({
   title: "Partner programme — WHYB Voice",
   description:
     "Refer a business to WHYB Voice and receive calling credit when it first pays. How the " +
-    "link works, what counts, and the programme's terms.",
+    "link works, what counts, and the programme’s terms.",
 });
 
 const SECTIONS = [

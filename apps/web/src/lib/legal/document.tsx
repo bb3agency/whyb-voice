@@ -185,7 +185,7 @@ function Block({ block }: { block: LegalBlock }) {
         <dl className={`mt-5 divide-y divide-line border-y border-line ${PROSE_MEASURE}`}>
           {block.items.map((item) => (
             <div key={item.term} className="py-4">
-              <dt className="text-base font-semibold text-ink sm:text-[17px]">
+              <dt className="text-base font-semibold text-ink sm:text-[17px] print:break-after-avoid">
                 <Prose text={item.term} />
               </dt>
               <dd className="mt-1 text-base leading-7 text-ink-muted sm:text-[17px] sm:leading-[1.8] print:text-black">

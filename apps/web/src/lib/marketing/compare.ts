@@ -133,7 +133,7 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
     against: "a typical AI calling tool",
     title: "WHYB Voice compared with a typical AI calling tool",
     description:
-      "The questions that separate AI calling tools, and WHYB Voice's answer to each, with where " +
+      "The questions that separate AI calling tools, and WHYB Voice’s answer to each, with where " +
       "it is kept.",
     heading: "Choosing an AI calling tool",
     lede: "Most tools can place a call. These are the questions that tell them apart, with our answer to each and where it is kept.",

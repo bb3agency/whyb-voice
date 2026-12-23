@@ -24,7 +24,7 @@ const INK_MUTED = "#475569";
 /** A title of any length in this app takes one or two lines, so the picture keeps its margins. */
 function headlineSize(headline: string): number {
   if (headline.length > 60) return 50;
-  return headline.length > 48 ? 62 : 76;
+  return headline.length > 43 ? 62 : 76;
 }
 
 export async function shareCard({ headline, body }: { headline: string; body: string }): Promise<ImageResponse> {

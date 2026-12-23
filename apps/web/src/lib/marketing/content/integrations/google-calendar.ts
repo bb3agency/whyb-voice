@@ -83,7 +83,7 @@ export const page: IntegrationPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "The shared set-up covers most businesses. When one phone line or campaign needs something else, open it, find Integrations and press Customise. You can give it another calendar, a longer visit or shorter hours. The screen then shows what differs, and Use shared settings undoes it.",
+          text: "The shared set-up covers most businesses. When one phone line or campaign needs something else, open it, find Integrations and press Customise. You can give it another calendar, a longer visit or shorter hours. The screen then shows what differs, and Use the shared settings undoes it.",
         },
         {
           kind: "p",

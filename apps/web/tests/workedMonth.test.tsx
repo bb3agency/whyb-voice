@@ -58,8 +58,15 @@ describe("the worked month", () => {
     expect(lines.headline).toBe("A month of 3,000 minutes on Studio: ₹18,000 of talk time");
     expect(lines.headline).not.toMatch(/nothing added/);
     expect(lines.breakdown).toBe(
-      "That is ₹6.00 a minute. Your phone number's monthly fee is added to it, and shown before you buy the number.",
+      "That is ₹6.00 a minute. Your phone number’s monthly fee is added to it, and shown before you buy the number.",
     );
+  });
+
+  it("leaves the price of a minute out where the page has just said it", () => {
+    const short = workedMonthLines(RATE_CARD.worked_month, RATE_CARD.worked_month.voices[0], LABELS, "priced above");
+    expect(short.breakdown).toBe("Your phone number’s monthly fee is added to it, and shown before you buy the number.");
+    const full = workedMonthLines(ALL_IN.worked_month!, ALL_IN.worked_month!.voices[0], LABELS, "priced above");
+    expect(full.breakdown).toMatch(/^₹12,000 of talk time, one phone number at/);
   });
 
   it("is on /pricing for every offered voice, with the GST-registered sentence", async () => {

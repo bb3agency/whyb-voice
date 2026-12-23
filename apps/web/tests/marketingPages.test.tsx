@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import IndustriesPage from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
@@ -398,10 +398,9 @@ describe("the pricing page", () => {
     for (const figure of prose.match(/₹[\d,]+(\.\d{2})?/g) ?? []) {
       counted.set(figure, (counted.get(figure) ?? 0) + 1);
     }
-    // The worked month multiplies the same price out, so it says it a second time.
     const price = formatRateForTest(minuteRate(RATE_CARD, "studio"));
     for (const [figure, times] of counted) {
-      expect(times, `${figure} is quoted ${times} times outside the card`).toBe(figure === price ? 2 : 1);
+      expect(times, `${figure} is quoted ${times} times outside the card`).toBe(1);
     }
     // The headline is a price somebody can be put on, so it is the voice that is open.
     expect(container.querySelector("h1")?.textContent).toBe(
@@ -858,5 +857,24 @@ describe("the pricing page's billing step (G8-3)", () => {
     stubApi({ "/v1/public/rate-card": noReply() });
     const text = bodyText(render(await PricingPage()).container);
     expect(text).not.toMatch(/\d+-second steps/);
+  });
+});
+
+describe("the solutions page on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("folds what a job does not do, except where that list states a calling rule", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 639.98px") || query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { container } = render(<SolutionsPage />);
+    const folded = (id: string) =>
+      [...container.querySelectorAll(`#${id} details summary`)].some((s) => s.textContent === "What it does not do");
+    expect(folded("answering")).toBe(true);
+    expect(folded("follow-up")).toBe(false);
+    expect(container.querySelector("#follow-up")?.textContent).toContain("It does not dial outside 9am–9pm");
   });
 });

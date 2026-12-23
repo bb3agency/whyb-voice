@@ -144,7 +144,7 @@ const CONVENTIONS: readonly { term: string; detail: string }[] = [
   {
     term: "Limits",
     detail:
-      "Every answer carries RateLimit-Policy and RateLimit headers for the key's per-minute " +
+      "Every answer carries RateLimit-Policy and RateLimit headers for the key’s per-minute " +
       "allowance and, on a call, the calls your business account has placed through the API " +
       "today. A refusal is 429 with Retry-After.",
   },
@@ -212,7 +212,7 @@ export default function DevelopersPage() {
           id="api"
           eyebrow="Endpoints"
           title="Everything the API does"
-          lede={`Every path is under ${API_BASE_URL}. The permission is the one the key's maker must hold.`}
+          lede={`Every path is under ${API_BASE_URL}. The permission is the one the key’s maker must hold.`}
         >
           <div className={`${HOME.contentGap} space-y-10`}>
             {API_GROUPS.map((group) => (

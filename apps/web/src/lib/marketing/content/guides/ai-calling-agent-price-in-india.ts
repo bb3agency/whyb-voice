@@ -22,7 +22,7 @@ export const page: ContentPageCopy = {
           caption: "Each part of the price, and our answer to it",
           head: ["Part", "What to find out", "Our answer"],
           rows: [
-            ["Talk time", "The rate for a minute, and whether a better voice costs more", "For talk, {{prices}}"],
+            ["Talk time", "The rate for a minute, and whether a better voice costs more", "The price above. Our [pricing page](/pricing) has both voices"],
             ["Rounding", "Whether a 40-second call counts as 40 seconds or a full minute", "Counted in 30-second steps, rounded up"],
             ["Unanswered calls", "Whether ringing, busy and switched-off numbers are charged", "Free"],
             ["Phone number", "The rent for each number, and who holds it", "{{price.number}} for each number, taken from your credit"],

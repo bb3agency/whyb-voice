@@ -7,10 +7,11 @@ import type { ReactNode } from "react";
 import { DialRulesBand, NextReads, WorkedMonthBand } from "@/components/marketing/estate/blocks";
 import { ClosingCta, INLINE_LINK, MarketingPage, SHELL } from "@/components/marketing/pageShell";
 import { JsonLd } from "@/components/structuredData";
+import { KeptWords } from "@/components/marketing/keptWords";
 import { ScrollRegion } from "@/components/ui";
 import { fetchPublicRateCard, type PublicRateCard } from "@/lib/api/rateCard";
 import { CONTENT_BY_PATH, CONTENT_KINDS, contentPath, type ContentKind } from "@/lib/marketing/content";
-import { fillTokens, inlineParts, keptTogether } from "@/lib/marketing/content/fill";
+import { fillTokens, inlineParts } from "@/lib/marketing/content/fill";
 import type { ContentBlock, ContentPageCopy, ContentSection } from "@/lib/marketing/content/types";
 import { contentShareImage, publicPageMetadata, SITE_NAME } from "@/lib/seo/metadata";
 import { contentJsonLd } from "@/lib/seo/structuredData";
@@ -35,20 +36,6 @@ export function longDate(day: string): string {
   );
 }
 
-function Words({ text }: { text: string }) {
-  const pieces = keptTogether(text);
-  if (pieces.length === 1) return text;
-  return pieces.map((piece, index) =>
-    index % 2 === 1 ? (
-      <span key={index} className="whitespace-nowrap">
-        {piece}
-      </span>
-    ) : (
-      piece
-    ),
-  );
-}
-
 /** Prose with its links, its code and the live prices in place. */
 export function Prose({ text, card }: { text: string; card: PublicRateCard | null }) {
   return (
@@ -56,10 +43,10 @@ export function Prose({ text, card }: { text: string; card: PublicRateCard | nul
       {inlineParts(fillTokens(text, card)).map((part, index) =>
         part.code ? (
           <code key={index} className="font-mono text-base wrap-anywhere [font-variant-ligatures:none]">
-            {part.text}
+            <KeptWords text={part.text} />
           </code>
         ) : part.href === undefined ? (
-          <Words key={index} text={part.text} />
+          <KeptWords key={index} text={part.text} />
         ) : part.href.startsWith("https://") ? (
           <a key={index} href={part.href} rel="noopener" className={INLINE_LINK}>
             {part.text}
@@ -316,14 +303,14 @@ const SOURCES_HEADING = "Where this comes from";
 
 /** Under the closing line: what a reader of this kind of page does next. */
 function closingBody(kind: ContentKind, page: ContentPageCopy): string {
-  const name = "name" in page ? String(page.name) : "service" in page ? String(page.service) : "";
+  const name = "name" in page ? String(page.name) : "";
   switch (kind) {
     case "guides":
       return "Get an account and have an agent ring your own phone, or write to us with the question this page left open.";
     case "trades":
       return "Pick your trade when you sign up. The agent starts with the list above, and you change its questions before a customer hears one.";
     case "integrations":
-      return `Hear the agent on your own phone first. Then connect ${name}, and try it once before a customer’s call depends on it.`;
+      return "Hear the agent on your own phone first. Then set this connection up, and try it once before a customer’s call depends on it.";
     case "places":
       return `Have the agent ring your own phone in Telugu first. A caller in ${name} hears it only after you approve it.`;
   }

@@ -184,7 +184,7 @@ export function DoNotCallMock() {
         <span
           className="border-l-2 border-chart-danger bg-surface py-1 pl-2.5 text-[12px] leading-snug text-ink"
         >
-          This number is suppressed, so no agent will call it. It was added to your account&apos;s list.
+          This number is suppressed, so no agent will call it. It was added to your account’s list.
         </span>
       </span>
       <span className="mk-rise mk-s2 flex flex-col overflow-hidden rounded-lg border border-line bg-surface">

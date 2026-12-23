@@ -62,8 +62,8 @@ export function StatusSummary() {
         ? "warn"
         : "ok";
   return (
-    <span className="inline-flex items-baseline gap-3 text-left">
-      <span aria-hidden className={`size-3 shrink-0 translate-y-px rounded-[3px] ${SUMMARY_MARK[mark]}`} />
+    <span>
+      <span aria-hidden className={`mr-3 inline-block size-3 translate-y-px rounded-[3px] ${SUMMARY_MARK[mark]}`} />
       <span aria-live="polite">
         {checking
           ? "Checking…"

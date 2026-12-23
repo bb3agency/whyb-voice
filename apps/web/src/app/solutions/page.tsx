@@ -19,6 +19,7 @@ import {
   SECTION_TITLE,
   SHELL,
 } from "@/components/marketing/pageShell";
+import { KeptWords } from "@/components/marketing/keptWords";
 import { PhoneFold } from "@/components/marketing/phoneFold";
 import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
 import {
@@ -77,17 +78,14 @@ import {
  * beside the bullet is what the claim rests on, not the paragraph. So every justifying
  * clause was DELETED and no bullet was rewritten upward: each surviving sentence is a
  * subset of the sentence it replaced, which is the only edit hard rule 11 permits on a
- * public page. The six `never` lists were exempt from any structural demotion — they carry
- * the 9pm dialling window, the DNC scrub and the AI-disclosure sentence, and UX-DOCTRINE §3
- * forbids putting a compliance sentence behind a disclosure.
+ * public page.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/solutions",
   title: "What an AI phone agent does for you — WHYB Voice",
   description:
-    "The six jobs a WHYB Voice agent does for an Indian SMB: answering, follow-up, " +
-    "qualification, appointments, delivery to your own tools, and answering from facts " +
-    "you approved — with what each one does not do.",
+    "The six jobs a WHYB Voice agent does: answering, follow-up, qualification, appointments, " +
+    "sending leads to your own tools, and answering from your facts.",
 });
 
 interface Solution {
@@ -105,6 +103,8 @@ interface Solution {
   readonly yours: readonly string[];
   /** What it does NOT do. The most useful paragraph on the page. */
   readonly never: readonly string[];
+  /** `never` states calling rules (the 9pm window, do-not-call), so it is never folded. */
+  readonly rules?: true;
 }
 
 const SOLUTIONS: readonly Solution[] = [
@@ -154,6 +154,7 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "follow-up",
+    rules: true,
     figure: <FollowUpMock />,
     figureLabel:
       "Illustration of a pasted contact list, a web enquiry becoming a first call, and a campaign working through its list.",
@@ -178,10 +179,10 @@ const SOLUTIONS: readonly Solution[] = [
       // apps/workers/campaign_dispatch.py:1147 retry ladder.
       "When nobody answers it tries again, a set number of times and no more.",
       // apps/api/campaigns/routes.py:731 POST /{campaign_id}/pause.
-      "Pause it and it starts no more calls within moments. A repeat you scheduled can be stopped the same way before its next run.",
+      "Pause it and new calls stop within moments. A repeat you scheduled can be stopped the same way before its next run.",
     ],
     yours: [
-      "The list, and when it may run — inside the platform's own 9am–9pm window, never outside it.",
+      "The list, and when it may run — inside the platform’s own 9am–9pm window, never outside it.",
       // `check_dispatch` item 2c (D-692, D-762): what the product refuses without, not
       // what the law requires.
       "Verifying your business, and accepting the no-cold-calls pledge with our disclosure of how automated calls are placed. No outbound call goes out until both are in place.",
@@ -220,7 +221,7 @@ const SOLUTIONS: readonly Solution[] = [
       "You can read the whole thing back in steps — calls, the ones that became a conversation, and the ones that moved past new.",
     ],
     yours: [
-      "The questions that decide whether somebody is worth your team's time.",
+      "The questions that decide whether somebody is worth your team’s time.",
       "Who on your team sees the list at all, which is a role rather than a password shared around.",
     ],
     never: [
@@ -290,7 +291,7 @@ const SOLUTIONS: readonly Solution[] = [
       "Which columns leave the building — downloading the whole contact list is its own permission and writes an audit entry naming who took it.",
     ],
     never: [
-      "There is no certified integration with any named CRM, and this site shows no integration logos.",
+      "There is no certified integration with any named CRM.",
       "Nothing is delivered anywhere you have not configured.",
     ],
   },
@@ -327,12 +328,26 @@ const SOLUTIONS: readonly Solution[] = [
   },
 ];
 
+function NeverList({ lines }: { lines: readonly string[] }) {
+  return (
+    <ul className="mt-3 space-y-2.5">
+      {lines.map((line) => (
+        <li key={line} className="flex items-start gap-2.5 text-[15px] text-pretty text-ink-muted">
+          <X aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
+          <span>
+            <KeptWords text={line} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * One job: the claim and what happens beside it, the screen where it happens under them
  * at full width (a mockup squeezed into half a row reads as texture), then the two lists
- * the buyer with a pen reads. The `never` list stays on the page at full strength — it
- * carries the 9pm window, the do-not-call scrub and the AI-disclosure sentence, and
- * UX-DOCTRINE §3 forbids putting a compliance sentence behind a disclosure.
+ * the buyer with a pen reads. On a phone both fold, except a `never` list that states
+ * calling rules: UX-DOCTRINE §3 forbids putting a compliance sentence behind a disclosure.
  */
 function SolutionSection({
   solution,
@@ -370,7 +385,9 @@ function SolutionSection({
                     className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright"
                     strokeWidth={2.5}
                   />
-                  {line}
+                  <span>
+                    <KeptWords text={line} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -387,25 +404,23 @@ function SolutionSection({
               <ul className="mt-3 space-y-2.5">
                 {solution.yours.map((line) => (
                   <li key={line} className="text-[15px] text-pretty text-ink-muted">
-                    {line}
+                    <KeptWords text={line} />
                   </li>
                 ))}
               </ul>
             </PhoneFold>
           </div>
           <div className={CARD}>
-            <h3 className="text-base font-semibold text-ink">What it does not do</h3>
-            <ul className="mt-3 space-y-2.5">
-              {solution.never.map((line) => (
-                <li
-                  key={line}
-                  className="flex items-start gap-2.5 text-[15px] text-pretty text-ink-muted"
-                >
-                  <X aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
-                  {line}
-                </li>
-              ))}
-            </ul>
+            {solution.rules ? (
+              <>
+                <h3 className="text-base font-semibold text-ink">What it does not do</h3>
+                <NeverList lines={solution.never} />
+              </>
+            ) : (
+              <PhoneFold title="What it does not do">
+                <NeverList lines={solution.never} />
+              </PhoneFold>
+            )}
           </div>
         </div>
       </div>
@@ -439,7 +454,7 @@ export default function SolutionsPage() {
           <p className={SECTION_LEDE}>
             It is to automate the first layer of a call — the picking up, the
             asking, the writing down, the chasing. The conversation where
-            somebody decides is still your salesperson&apos;s.
+            somebody decides is still your salesperson’s.
           </p>
           <p className={SECTION_LEDE}>
             See{" "}

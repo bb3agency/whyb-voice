@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { KeptWords } from "@/components/marketing/keptWords";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import {
   DialRulesBand,
@@ -44,7 +45,7 @@ export async function JobPage({ slug }: { slug: string }) {
               <li key={step.title} className={HOME.panel}>
                 <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{step.title}</h3>
                 <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>
-                  {step.body}
+                  <KeptWords text={step.body} />
                   {step.source ? (
                     <>
                       {" "}
@@ -71,7 +72,7 @@ export async function JobPage({ slug }: { slug: string }) {
                 key={line}
                 className={`py-4 text-pretty text-ink max-sm:first:pt-0 max-sm:last:pb-0 ${HOME.bodySm}`}
               >
-                {line}
+                <KeptWords text={line} />
               </li>
             ))}
           </ul>

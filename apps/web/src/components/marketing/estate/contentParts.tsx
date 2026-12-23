@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Braces, FileText, Inbox, type LucideIcon } from "lucide-react";
 
 import { CARD_LINK, CardLinkTitle, FILL_ROW_2, INLINE_LINK } from "@/components/marketing/pageShell";
+import { KeptWords } from "@/components/marketing/keptWords";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { lookup } from "@/lib/lookup";
 import { BUSINESS_TYPE_COPY, CORE_FIELDS } from "@/lib/marketing/businessTypes";
@@ -103,10 +104,14 @@ export function PageCards({
               <CardLinkTitle>
                 <span className="flex items-center gap-2.5">
                   {mark}
-                  {title}
+                  <span>
+                    <KeptWords text={title} />
+                  </span>
                 </span>
               </CardLinkTitle>
-              <span className="mt-1.5 text-base text-pretty text-ink-muted">{body}</span>
+              <span className="mt-1.5 text-base text-pretty text-ink-muted">
+                <KeptWords text={body} />
+              </span>
             </Link>
           </li>
         );

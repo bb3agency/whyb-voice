@@ -72,7 +72,7 @@ export const INDUSTRIES: readonly Industry[] = [
     fields: ["Symptom / reason", "Preferred doctor", "Urgency", "Preferred slot", "Insurance"],
     suite: true,
     problem:
-      "An unanswered call from somebody in pain is a patient who rings the clinic down the road.",
+      "An unanswered call from somebody in pain is a patient who rings the clinic down the road",
     asks: "What is troubling you, how soon do you need to be seen, and who would you like to see?",
     result: ["Root canal", "Dr Rao", "This week", "Tuesday 6pm", "Cash"],
     advantage:
@@ -80,7 +80,7 @@ export const INDUSTRIES: readonly Industry[] = [
     typical: [
       "Answer every call, including the ones that arrive after the clinic closes.",
       "Ask what is wrong, how urgent it is, and which doctor they want.",
-      "Offer a slot and book it, once the clinic's Google account is connected.",
+      "Offer a slot and book it, once the clinic’s Google account is connected.",
       "Ring back the people who enquired online but never called.",
     ],
   },
@@ -92,14 +92,14 @@ export const INDUSTRIES: readonly Industry[] = [
     fields: ["Budget (lakhs)", "Location", "BHK", "Timeline", "Site visit"],
     suite: true,
     problem:
-      "Portal leads arrive in bulk, and most of them are not buying this year.",
+      "Portal leads arrive in bulk, and most of them are not buying this year",
     asks: "What budget are you working with, which area, how many bedrooms, and when do you want to move?",
     result: ["80 lakh budget", "Gachibowli", "3BHK", "This month", "Site visit: Sat"],
     advantage:
       "Your salesperson rings a qualified buyer, not an unexplained phone number.",
     typical: [
       "Take the first call to each portal enquiry you bring in, in the order they arrived.",
-      "Ask budget, area, configuration and timeline before anybody's time is spent.",
+      "Ask budget, area, configuration and timeline before anybody’s time is spent.",
       "Book the site visit while the person is still interested.",
       "Hand the salesperson a shortlist, with everybody else still on the list and marked.",
     ],
@@ -113,7 +113,7 @@ export const INDUSTRIES: readonly Industry[] = [
     suite: false,
     problem:
       "Claims and renewal questions arrive while every advisor is with a customer, and a " +
-      "worried caller does not ring twice.",
+      "worried caller does not ring twice",
     asks: "Which cover are you looking at, for how much, and when is your current policy due?",
     result: ["Health cover", "10 lakh sum assured", "Renewal in 3 weeks", "Existing: other insurer"],
     advantage:
@@ -134,13 +134,13 @@ export const INDUSTRIES: readonly Industry[] = [
     suite: false,
     problem:
       "Admission season is a month of calls in which the same four questions are asked " +
-      "several hundred times.",
+      "several hundred times",
     asks: "Which course, which year is the student in, and would you like to sit in on a class?",
     result: ["NEET repeater", "Class 12", "Asked about fees", "Demo: Friday"],
     advantage:
       "Your counsellor spends admission season on parents who have already asked for a demo.",
     typical: [
-      "Answer the season's volume without a temporary phone room.",
+      "Answer the season’s volume without a temporary phone room.",
       "Ask the course, the year, and whether fees are the sticking point.",
       "Note the demo class they want, and ring back the ones who did not answer.",
       "Give the counsellors a list sorted by who asked for a demo.",

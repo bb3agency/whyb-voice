@@ -54,8 +54,9 @@ function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode
  * only the first: the words above already say what the second one adds.
  */
 const PAIR = "grid grid-cols-1 gap-4 max-sm:[&>*:nth-child(n+2)]:hidden";
-/** One side of the pair with two pieces: the second takes the height the other side leaves. */
-const COLUMN = "flex flex-col gap-4 lg:[&>*:last-child]:grow";
+/** One side of the pair with two pieces: the first spreads over the height the other side leaves. */
+const COLUMN =
+  "flex flex-col gap-4 max-sm:[&>*:nth-child(n+2)]:hidden lg:[&>*:first-child]:grow lg:[&>*:first-child]:justify-between";
 
 /**
  * Answering — "Call log" (`app/c/[slug]/calls/CallsScreen.tsx`) beside the account's opening
@@ -111,7 +112,7 @@ export function AnsweringMock() {
       </Window>
 
       <span className={COLUMN}>
-        <Panel className="mk-rise mk-s2 flex grow flex-col justify-between gap-3 p-4">
+        <Panel className="mk-rise mk-s2 flex flex-col gap-3 p-4">
           <CardTitle>Opening notices</CardTitle>
           {[
             ["Say it is an AI assistant", "Every call says so when it starts."],
@@ -152,10 +153,9 @@ export function AnsweringMock() {
  * campaign (`CampaignBoardMock`, `campaigns/CampaignScreen.tsx`).
  */
 export function FollowUpMock() {
-  const pasted = ["417", "208", "553", "731", "096"] as const;
+  const pasted = ["417", "208", "553", "731"] as const;
   return (
     <span className={`${PAIR} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]`}>
-      <span className="flex flex-col gap-4">
         <Panel className="mk-rise mk-s1 flex flex-col gap-3 p-4">
           <CardTitle>New campaign</CardTitle>
           <span className="flex flex-col gap-1">
@@ -177,13 +177,12 @@ export function FollowUpMock() {
             </DrawnButton>
           </span>
         </Panel>
-        <Panel className="mk-rise mk-s2 p-4">
-          <FollowUpMini />
-        </Panel>
-      </span>
       <span className="mk-rise mk-s3 grid min-w-0">
         <CampaignBoardMock />
       </span>
+      <Panel className="mk-rise mk-s2 p-4 lg:col-span-2">
+        <FollowUpMini />
+      </Panel>
     </span>
   );
 }
@@ -310,7 +309,7 @@ export function AppointmentsMock() {
   ] as const;
   return (
     <span className={`${PAIR} lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]`}>
-      <Window title="Call-backs" actions={<Chip>Show only the ones still to come</Chip>}>
+      <Window title="Call-backs" actions={<Chip className="max-sm:hidden">Show only the ones still to come</Chip>}>
         {callbacks.map(({ heading, tail, when, note, action }, i) => (
           <span
             key={tail}
@@ -454,9 +453,9 @@ export function AnswersMock() {
           <span className="text-[12px] font-semibold text-ink-muted">What callers ask</span>
           <span className="rounded-lg border border-line px-3 py-2 text-[12px] text-ink">Root canal</span>
         </span>
-        <span className="flex flex-col gap-1">
+        <span className="flex grow flex-col gap-1">
           <span className="text-[12px] font-semibold text-ink-muted">What the agent should say</span>
-          <span className="rounded-lg border border-brand/50 px-3 py-2 text-[12px] leading-snug text-ink">
+          <span className="grow rounded-lg border border-brand/50 px-3 py-2 text-[12px] leading-snug text-ink">
             The cost depends on the tooth. Offer a check-up with Dr Rao first, and book it.
           </span>
         </span>

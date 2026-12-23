@@ -30,10 +30,14 @@ export interface WorkedMonthLines {
   breakdown: string;
 }
 
+/** Whether the month says what a minute costs, or stands on a page that has just said it. */
+type MinutePrice = "said here" | "priced above";
+
 export function workedMonthLines(
   month: WorkedMonth,
   row: WorkedMonthVoice,
   labels: Record<Voice, string>,
+  minute: MinutePrice = "said here",
 ): WorkedMonthLines {
   const opening = `A month of ${month.minutes.toLocaleString("en-IN")} minutes on ${labels[row.voice]}`;
   const rate = `${formatINRExact(row.inr_per_min)} a minute`;
@@ -41,7 +45,7 @@ export function workedMonthLines(
     return {
       voice: row.voice,
       headline: `${opening}: ${wholeRupees(row.talk_inr)} of talk time`,
-      breakdown: `That is ${rate}. Your phone number's monthly fee is added to it, and shown before you buy the number.`,
+      breakdown: `${minute === "said here" ? `That is ${rate}. ` : ""}Your phone number’s monthly fee is added to it, and shown before you buy the number.`,
     };
   }
   const number =
@@ -55,7 +59,7 @@ export function workedMonthLines(
   return {
     voice: row.voice,
     headline: `${opening}: ${wholeRupees(row.total_inr)}, nothing added`,
-    breakdown: `${wholeRupees(row.talk_inr)} of talk time at ${rate}, ${number}${fee}. That is ${formatINRExact(row.all_in_inr_per_min)} a minute with everything in it.`,
+    breakdown: `${wholeRupees(row.talk_inr)} of talk time${minute === "said here" ? ` at ${rate}` : ""}, ${number}${fee}. That is ${formatINRExact(row.all_in_inr_per_min)} a minute with everything in it.`,
   };
 }
 
@@ -64,9 +68,10 @@ export function workedMonthRows(
   month: WorkedMonth,
   lead: Voice | null,
   labels: Record<Voice, string>,
+  minute: MinutePrice = "said here",
 ): WorkedMonthLines[] {
   const rows = [...month.voices].sort((a, b) => Number(b.voice === lead) - Number(a.voice === lead));
-  return rows.map((row) => workedMonthLines(month, row, labels));
+  return rows.map((row) => workedMonthLines(month, row, labels, minute));
 }
 
 /** Said beside every worked month: it illustrates the card and promises nothing. */

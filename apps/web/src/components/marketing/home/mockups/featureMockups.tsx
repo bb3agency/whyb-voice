@@ -422,7 +422,7 @@ export function VoicePickerMock() {
       tier: "Clear voice",
       voices: [
         { name: "Anjali", selected: false },
-        { name: "Rakesh Khanna", selected: false },
+        { name: "Rakesh", selected: false },
       ],
     },
   ] as const;

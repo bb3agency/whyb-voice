@@ -80,8 +80,8 @@ export const metadata: Metadata = publicPageMetadata({
   path: "/pricing",
   title: "AI calling agent price per minute — WHYB Voice",
   description:
-    "What an AI calling agent costs in India: prepaid credit, a published rate per minute, " +
-    "the fee for a phone number, and a whole month worked out. Unanswered calls are free.",
+    "What an AI calling agent costs in India: prepaid credit, a published rate per minute, a " +
+    "phone number’s fee and a month worked out. Unanswered calls are free.",
 });
 
 /** What you are billed FOR. Each is a real meter, not a package name. */
@@ -222,7 +222,7 @@ export default async function PricingPage() {
                       agent screen (`app/c/[slug]/agents/panels/delivery.tsx`). Never route
                       the buyer to a person for a two-click control. */}
                   A voice is set per agent rather than for the whole account, and you choose
-                  it yourself on each agent&rsquo;s own screen — moving an agent to the other
+                  it yourself on each agent’s own screen — moving an agent to the other
                   voice costs nothing and changes none of your credit.
                 </p>
               </div>
@@ -288,7 +288,7 @@ export default async function PricingPage() {
               {workedMonthRows(rateCard.worked_month, lead, {
                 clear: tierLabel(rateCard, "clear"),
                 studio: tierLabel(rateCard, "studio"),
-              }).map((row) => (
+              }, "priced above").map((row) => (
                 <div key={row.voice} className={CELL}>
                   <dt className="text-[17px] font-semibold text-pretty text-ink tabular-nums sm:text-xl">
                     {row.headline}
@@ -373,7 +373,7 @@ export default async function PricingPage() {
                   {/* apps/api/billing/invoice.py — a statement is DERIVED from the usage
                       ledger at the plan in effect for that period (billing/plans.py), so it
                       does not change when you look at it twice. GST: lib/gstStatus.ts. */}
-                  A month&apos;s statement is assembled from those usage records at the plan in
+                  A month’s statement is assembled from those usage records at the plan in
                   effect for that month, and it reads the same next year as it does today.{" "}
                   {GST_STATUS_SENTENCE}
                 </p>
@@ -482,7 +482,7 @@ export default async function PricingPage() {
 
       <ClosingCta
         line="Ask us what it would cost for your call volume"
-        body="Tell us how many calls you make or take in a day and how long they last, and we work the month out with you."
+        body="Tell us how many calls you make or take in a day and how long they last."
       />
     </MarketingPage>
   );

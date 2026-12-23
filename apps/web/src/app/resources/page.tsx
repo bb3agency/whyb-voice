@@ -80,8 +80,8 @@ const READING: readonly { href: string; title: string; body: string }[] = [
     // figure appears HERE either: this page is handed no rate card, and a rate typed into a
     // link description is the drift `lib/api/rateCard.ts` exists to prevent.
     body:
-      "What is metered, how a plan is shaped, the two spending limits, and the published " +
-      "prepaid card — a per-minute rate on each of the two voices.",
+      "What is metered, the two spending limits, and the published price of a minute on each " +
+      "of the two voices.",
   },
   {
     href: "/guides",
@@ -198,7 +198,7 @@ const glossary = (term: string): readonly Entry[] => [
   {
     term: "Registration (DLT)",
     detail:
-      "The register of commercial callers that India's telecom access providers run, for " +
+      "The register of commercial callers that India’s telecom access providers run, for " +
       "businesses and for the telemarketers who place calls for them. The product does " +
       "not ask for a DLT registration before your agent calls out: it asks for a " +
       "verified business identity and an accepted no-cold-calls pledge. Inbound " +
@@ -287,7 +287,7 @@ const glossary = (term: string): readonly Entry[] => [
       "other — what you hear in a demo is what a customer hears at three in the morning — " +
       "but one costs more a minute than the other, so it shows on your bill. It is set " +
       "per agent rather than for the whole account, and you choose it yourself on each " +
-      "agent's own screen. Both are named, with their rates, on the price list.",
+      "agent’s own screen. Both are named, with their rates, on the price list.",
   },
   {
     term: "Spend cap",
@@ -361,7 +361,7 @@ export default async function ResourcesPage() {
           title="Everything we publish, in full"
           lede="Which of these applies to you depends on whether you buy WHYB Voice, work for a business that does, or received a call from one — each page says so at the top."
         >
-          <ul className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
+          <ul className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
             {LEGAL_DOCUMENTS.map((doc) => (
               <li key={doc.slug}>
                 <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
@@ -415,7 +415,7 @@ export default async function ResourcesPage() {
 
       <ClosingCta
         line="Still have a question this site does not answer?"
-        body="Write to us and a person answers. Or set up an agent and ask it yourself."
+        body="Write to us, or get an account and have an agent ring your own phone."
       />
     </MarketingPage>
   );

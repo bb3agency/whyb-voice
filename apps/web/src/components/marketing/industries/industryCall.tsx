@@ -259,7 +259,10 @@ function ConversationTurn({
   );
 }
 
-/** The opened call for one trade. Stacks below `md`; side column beside it from `md`. */
+/**
+ * The opened call for one trade. Stacks below `md`; side column beside it from `md`. A phone
+ * shows the conversation alone: the page's "What you receive" lists the same details under it.
+ */
 export function IndustryCallMock({ id }: { id: string }) {
   const call = lookup(INDUSTRY_CALLS, id);
   if (!call) return null;
@@ -284,7 +287,7 @@ export function IndustryCallMock({ id }: { id: string }) {
             />
           ))}
         </span>
-        <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 sm:p-5 md:w-64 md:shrink-0 md:border-t-0 md:border-l xl:w-72">
+        <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 max-sm:hidden sm:p-5 md:w-64 md:shrink-0 md:border-t-0 md:border-l xl:w-72">
           <span className="mk-rise mk-s2 flex flex-col rounded-lg border border-line bg-surface">
             <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
               Captured details

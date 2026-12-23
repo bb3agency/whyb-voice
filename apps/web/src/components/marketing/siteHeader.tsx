@@ -106,10 +106,11 @@ export function SiteHeader() {
     <header className="sticky top-0 z-header border-b border-line bg-surface print:hidden">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:gap-4 sm:px-6 xl:max-w-7xl xl:grid xl:grid-cols-[1fr_auto_1fr] 2xl:max-w-[90rem]">
         {/* Square mark on a phone, wordmark from `sm` — one element, one request. The row
-            does not fit at 320px otherwise; `BrandHeaderMark` carries the measurement. */}
+            does not fit at 320px otherwise; `BrandHeaderMark` carries the measurement. The
+            wordmark's file has clear space at its left, which the pull takes back. */}
         <Link
           href="/"
-          className="press inline-flex shrink-0 items-center justify-self-start rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:min-w-11"
+          className="press inline-flex shrink-0 items-center justify-self-start rounded-md sm:-ml-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:min-w-11"
         >
           <BrandHeaderMark />
         </Link>
