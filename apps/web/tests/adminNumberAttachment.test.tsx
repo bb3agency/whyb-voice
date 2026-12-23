@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -9,7 +10,7 @@ import type { TenantSummary } from "@/lib/api/admin";
 import { NUMBER_ACCOUNTS_PATH, type NumberAccount, type TenantNumberCost } from "@/lib/api/numbers";
 
 import { callLinesRoute } from "./fixtures/sharedReads";
-import { problem, stillLoading, type Routes } from "./harness";
+import { noReply, problem, stillLoading, type Routes } from "./harness";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 
 /**
@@ -414,6 +415,37 @@ describe("a number from our own account", () => {
         },
       ]),
     );
+  });
+
+  it("keeps the question, and what became of it, when the number leaves the list", async () => {
+    const offer = { e164: "+918045678999", provider: "plivo", region: "Karnataka", locality: "Bengaluru", monthly_price_usd: "5.00" };
+    let offers = [offer];
+    await render({
+      ...healthy([]),
+      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [HELD_PATH]: [],
+      "/v1/admin/numbers/available?engine=bolna": () => offers,
+      // Bought, and the answer lost.
+      [`POST /v1/admin/numbers/tenants/${TENANT}/buy`]: () => {
+        offers = [];
+        return noReply();
+      },
+    });
+    await openDrawer();
+    fireEvent.click(await screen.findByRole("button", { name: "Buy a new one" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /78999/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Buy for Attach Clinic" }));
+    const confirm = await screen.findByRole("dialog", { name: /^Buy / });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Buy it" }));
+    await within(confirm).findByRole("alert");
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    focusManager.setFocused(undefined);
+    expect(screen.queryByRole("radio", { name: /78999/ })).toBeNull();
+    expect(within(screen.getByRole("dialog", { name: /^Buy / })).getByRole("alert").textContent).toContain("could not confirm");
   });
 
   it.each([

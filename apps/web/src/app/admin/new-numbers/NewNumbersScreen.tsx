@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
@@ -45,6 +45,7 @@ import {
 import { useNumberAccounts } from "@/lib/api/numbers";
 import { providerLabel } from "@/lib/api/llmModels";
 import { engineInSentence } from "@/lib/engineLabel";
+import { lookup } from "@/lib/lookup";
 
 import { PapersDrawer } from "./PapersDrawer";
 
@@ -78,7 +79,7 @@ function place(client: ClientJourney): string {
   if (client.step === "number" && client.turn === "client") return "Approved. It can choose its number.";
   if (client.step === "approval" && client.application?.by_itself)
     return "Its documents went by themselves and are being checked.";
-  return PLACE[client.step];
+  return lookup(PLACE, client.step) ?? "At a step this page does not know. Reload the page.";
 }
 
 /** Its calls out are held (`engine/carrier_refusals`), and the daily reading never lifts that. */
@@ -242,8 +243,10 @@ function TellAll({
     errorDisplay: "inline",
     successToast: (data) => `Wrote to ${formatCountOf(data.told, "client")}`,
   });
-  const [asking, setAsking] = useState(false);
-  if (waiting.length < 2) return null;
+  // Who the question names, held from the press: the list behind it reads itself again, and a
+  // second try must go to the same clients.
+  const [asking, setAsking] = useState<ClientJourney[] | null>(null);
+  if (waiting.length < 2 && !asking) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
       <p className="text-body text-ink">
@@ -255,34 +258,34 @@ function TellAll({
         disabled={!write.allowed}
         onClick={() => {
           resetIfSettled(tell);
-          setAsking(true);
+          setAsking(batch);
         }}
       >
         Write to {batch.length < waiting.length ? "the first" : "all"} {batch.length}
       </ActionButton>
       {asking && (
         <ConfirmDialog
-          title={`Write to ${formatCountOf(batch.length, "client")}?`}
+          title={`Write to ${formatCountOf(asking.length, "client")}?`}
           confirmLabel="Write to them"
           tone="primary"
           pendingLabel="Writing…"
           successLabel="Sent"
           status={feedback.status}
           error={tell.error}
-          onCancel={() => setAsking(false)}
+          onCancel={() => setAsking(null)}
           onConfirm={() =>
             tell.mutate(
               {
-                tenant_ids: batch.map((client) => client.tenant_id),
+                tenant_ids: asking.map((client) => client.tenant_id),
                 engine,
               },
-              { onSuccess: () => setAsking(false) },
+              { onSuccess: () => setAsking(null) },
             )
           }
         >
           <p>Each gets one email and one bell note about its own next step:</p>
           <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {batch.map((client) => (
+            {asking.map((client) => (
               <li key={client.tenant_id} className="[overflow-wrap:anywhere]">
                 {client.client}
               </li>
@@ -307,7 +310,7 @@ function Row({
 }) {
   // Whatever step it is on, a suspension holds its calls out until an operator clears it.
   const suspended = isSuspended(client);
-  const turn = suspended ? TURN.operator : TURN[client.turn];
+  const turn = suspended ? TURN.operator : (lookup(TURN, client.turn) ?? { label: "Not known", tone: "neutral" as const });
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 basis-64 space-y-1">
@@ -559,12 +562,15 @@ function Check({ client, write }: { client: ClientJourney; write: AdminAccess })
 function Release({ client, write }: { client: ClientJourney; write: AdminAccess }) {
   const release = useReleaseOldNumber();
   const old = client.old_numbers[0];
+  const givenUp = useRef("");
   const feedback = useActionFeedback(release, {
     errorDisplay: "inline",
-    successToast: `${old ? formatPhone(old.e164) : "The old number"} given up`,
+    successToast: () => `${givenUp.current} given up`,
   });
-  const [asking, setAsking] = useState(false);
-  if (!old) return null;
+  // The number the question is about, held from the press: after a lost answer the list reads itself
+  // again, and "Give it up" under the first try would have been for the client's next old number.
+  const [asking, setAsking] = useState<typeof old | null>(null);
+  if (!old && !asking) return null;
   return (
     <>
       <ActionButton
@@ -573,30 +579,32 @@ function Release({ client, write }: { client: ClientJourney; write: AdminAccess 
         disabled={!write.allowed}
         aria-label={`Give up the old number: ${client.client}`}
         onClick={() => {
+          if (!old) return;
           resetIfSettled(release);
-          setAsking(true);
+          givenUp.current = formatPhone(old.e164);
+          setAsking(old);
         }}
       >
         Give up the old number
       </ActionButton>
       {asking && (
         <GiveUpDialog
-          title={`Give up ${formatPhone(old.e164)} for good?`}
+          title={`Give up ${formatPhone(asking.e164)} for good?`}
           confirmLabel="Give it up"
           pendingLabel="Giving it up…"
           successLabel="Given up"
           status={feedback.status}
           error={release.error}
-          onCancel={() => setAsking(false)}
+          onCancel={() => setAsking(null)}
           onConfirm={(knowingly) =>
             release.mutate(
-              { tenantId: client.tenant_id, numberId: old.id, knowingly },
-              { onSuccess: () => setAsking(false) },
+              { tenantId: client.tenant_id, numberId: asking.id, knowingly },
+              { onSuccess: () => setAsking(null) },
             )
           }
         >
           <p>
-            It is held by {engineInSentence(old.held_by)}. Calls to it reach nobody and its rent stops. It
+            It is held by {engineInSentence(asking.held_by)}. Calls to it reach nobody and its rent stops. It
             cannot be got back.
           </p>
         </GiveUpDialog>

@@ -65,7 +65,8 @@ export function KycReviewPanel({
   access: AdminAccess;
 }) {
   const kyc = useAdminTenantKyc(tenantId);
-  if (kyc.error)
+  // A re-read that failed over an answer we have keeps the review and the reason typed in it.
+  if (kyc.error && !kyc.data)
     return (
       <Panel>
         <ProblemNotice what="The client's documents did not load." error={kyc.error} onRetry={() => void kyc.refetch()} />
@@ -125,10 +126,14 @@ function ReviewCard({
   const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
   const [documentRef, setDocumentRef] = useState("");
   const [reason, setReason] = useState("");
-  const [panChecked, setPanChecked] = useState(false);
+  // The tick is about the files it was made for: a client that sends others while this page is open
+  // must be checked again.
+  const papers = record.documents.map((document) => document.id).join();
+  const [checkedPapers, setCheckedPapers] = useState<string | null>(null);
+  const panChecked = checkedPapers === papers;
   const [opening, setOpening] = useState<string | null>(null);
   const [openError, setOpenError] = useState<unknown>(null);
-  useUnsavedGuard(review.data == null && `${documentRef}${reason}`.trim() !== "");
+  useUnsavedGuard(`${documentRef}${reason}`.trim() !== "");
   const waiting = awaitsDecision(record);
   const business = record.documents.find((document) => document.slot === "business");
   const documentReview = record.kyc_path === "manual";
@@ -257,7 +262,7 @@ function ReviewCard({
                 className="mt-1"
                 checked={panChecked}
                 disabled={!access.allowed}
-                onChange={(event) => setPanChecked(event.target.checked)}
+                onChange={(event) => setCheckedPapers(event.target.checked ? papers : null)}
               />
               <span>PAN details matched at Income Tax (PAN, full name and date of birth)</span>
             </label>
@@ -307,7 +312,15 @@ function ReviewCard({
                     pan_checked: documentReview && panChecked,
                   }
                 : { decision: "reject", document_ref: null, reason: reason.trim(), pan_checked: false },
-              { onSuccess: () => setDeciding(null) },
+              {
+                onSuccess: () => {
+                  setDeciding(null);
+                  // A client that was turned down sends its papers again, to the same open page.
+                  setDocumentRef("");
+                  setReason("");
+                  setCheckedPapers(null);
+                },
+              },
             )
           }
         >

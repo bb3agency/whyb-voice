@@ -168,6 +168,11 @@ export function NumberRow({
                     }
                   >
                     <option value={DETACHED}>Nobody, so it does not ring</option>
+                    {/* An agent that is not in the list still holds the number: without its own option
+                        the box would show "Nobody". */}
+                    {number.agent_id && !answering.some((agent) => agent.id === number.agent_id) ? (
+                      <option value={number.agent_id}>{number.agent_name ?? "An agent not in this list"}</option>
+                    ) : null}
                     {answering.map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.name}

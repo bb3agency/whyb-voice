@@ -232,16 +232,17 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
     successToast: (_data, sent) => `${formatCountOf(sent.numbers.length, "number")} marked filed for ${client.name}`,
   });
   const unfiled = client.numbers.filter((n) => !n.filed_on).map((n) => n.number);
-  // What the operator UNticked, not what is ticked: the board refetches after a partial
-  // filing, and a ticked list captured at mount would still hold the numbers just filed,
-  // so the next submit would record them again under that filing's date and reference.
-  const [unticked, setUnticked] = useState<string[]>([]);
-  const ticked = unfiled.filter((number) => !unticked.includes(number));
+  // Ticked to begin with: what was still to file when the form was drawn, less what has been filed
+  // since. A number the client adds meanwhile starts unticked, or it would be recorded as filed under
+  // a receipt that does not name it.
+  const [offered, setOffered] = useState<string[]>(unfiled);
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  const ticked = unfiled.filter((number) => changed[number] ?? offered.includes(number));
   const [filedOn, setFiledOn] = useState<string>(todayIST());
   const [reference, setReference] = useState("");
   const referenceId = `filing-reference-${client.tenant_id}`;
 
-  useUnsavedGuard(reference.trim() !== "" || unticked.length > 0);
+  useUnsavedGuard(reference.trim() !== "" || Object.keys(changed).length > 0);
   const waitingFor = !write.allowed
     ? null
     : ticked.length === 0
@@ -252,8 +253,7 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
           ? "Type the reference first."
           : null;
 
-  const toggle = (number: string, on: boolean) =>
-    setUnticked((current) => (on ? current.filter((n) => n !== number) : [...current, number]));
+  const toggle = (number: string, on: boolean) => setChanged((was) => ({ ...was, [number]: on }));
 
   return (
     <form
@@ -268,7 +268,8 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
           {
             onSuccess: () => {
               setReference("");
-              setUnticked([]);
+              setOffered(unfiled);
+              setChanged({});
             },
           },
         );

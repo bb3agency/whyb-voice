@@ -365,12 +365,12 @@ export default function AdminClientsPage() {
       {tenants.error && (
         <ProblemNotice
           error={tenants.error}
-          what="Clients did not load."
+          what={rows ? "The client list did not refresh." : "Clients did not load."}
           onRetry={() => void tenants.refetch()}
         />
       )}
 
-      {tenants.error ? null : (
+      {tenants.error && !rows ? null : (
       <div>
         {tenants.isLoading || pastTheEnd ? (
           <WaitingTable tall rows={5} columns={5} label="Loading the clients" />
@@ -426,7 +426,7 @@ export default function AdminClientsPage() {
             </div>
             <ul aria-label="Clients" className="-mb-3 divide-y divide-line max-sm:ml-4">
               {rows.map((tenant) => (
-                <ClientRow key={tenant.id} tenant={tenant} />
+                <ClientRow key={tenant.id} tenant={tenant} sameName={rows.some((other) => other.id !== tenant.id && nameKey(other) === nameKey(tenant))} />
               ))}
             </ul>
             </div>
@@ -459,6 +459,11 @@ export default function AdminClientsPage() {
   );
 }
 
+/** A name as a person tells two apart: not by capitals or spaces. */
+function nameKey(tenant: TenantSummary): string {
+  return tenant.name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /** The IST calendar day an account was created, "3 Nov 2026"; null when unknown. */
 function addedOn(createdAt: string | null | undefined): string | null {
   if (!createdAt) return null;
@@ -485,7 +490,7 @@ const ROW_GRID =
  * accounts only — a name, a slug, figures and the gates holding them; nothing that
  * identifies a person.
  */
-function ClientRow({ tenant }: { tenant: TenantSummary }) {
+function ClientRow({ tenant, sameName }: { tenant: TenantSummary; sameName: boolean }) {
   const labelOf = useBusinessTypeLabel();
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
@@ -501,6 +506,8 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
         </Link>
         {/* Each on its own line: run together they broke in the middle of a date. The date is what
             newest-first sorts by. */}
+        {/* Two branches with one name are told apart by their address, or the wrong one is opened. */}
+        {sameName ? <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</div> : null}
         {typeLabel ? <div className="text-meta text-ink-muted">{typeLabel}</div> : null}
         {addedOn(tenant.created_at) ? (
           <div className="whitespace-nowrap text-meta text-ink-muted">Added {addedOn(tenant.created_at)}</div>

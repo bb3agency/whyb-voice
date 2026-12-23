@@ -2,7 +2,7 @@
 
 import { RowLink } from "@/components/console/checklist";
 import Link from "next/link";
-import { use } from "react";
+import { use, useEffect } from "react";
 
 import { NoticeBox } from "@/components/ui";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -43,6 +43,14 @@ export default function LifecyclePage({
   const tenantQuery = useTenant(tenantId);
   const move = useSetTenantStatus(adminSession(), tenantId);
   const moveFeedback = useActionFeedback(move, { errorDisplay: "inline" });
+  const status = tenantQuery.data?.status;
+  // The account moved after the answer was lost, or in another tab: the button under that answer
+  // is now for the opposite move, and its "Try again" would undo what was asked for.
+  const answered = move.isError && move.variables.status === status;
+  useEffect(() => {
+    if (answered) move.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `move` is new on every render
+  }, [answered]);
   const write = useAdminAccess("admin:tenants", "change an account's state");
 
   /*

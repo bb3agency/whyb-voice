@@ -41,6 +41,7 @@ import {
   useHeldNumbers,
   useNumbersForSale,
   type NumberAccount,
+  type NumberForSale,
 } from "@/lib/api/numbers";
 import { searchDigits } from "@/lib/api/ownNumbers";
 import { carrierRent } from "@/lib/numberDisplay";
@@ -384,7 +385,9 @@ function NewNumber({
       }`,
   });
   const [chosen, setChosen] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  // The offer the question is about, held from the press: the list behind it reads itself again,
+  // and a number that had just been bought took the question and its answer away with it.
+  const [confirming, setConfirming] = useState<NumberForSale | null>(null);
   const notAccepted = codeOf(buy.error) === "number_application_not_accepted";
   const picked = offers.data?.find((offer) => offer.e164 === chosen && offer.monthly_price_usd !== null);
 
@@ -432,15 +435,15 @@ function NewNumber({
           disabled={!canWrite || picked === undefined}
           onClick={() => {
             resetIfSettled(buy);
-            setConfirming(true);
+            setConfirming(picked ?? null);
           }}
         >
           Buy for {clientName}
         </ActionButton>
       </InFoot>
-      {confirming && picked && (
+      {confirming && (
         <ConfirmDialog
-          title={`Buy ${formatPhone(picked.e164)} for ${clientName}`}
+          title={`Buy ${formatPhone(confirming.e164)} for ${clientName}`}
           confirmLabel="Buy it"
           tone="primary"
           pendingLabel="Buying…"
@@ -449,15 +452,15 @@ function NewNumber({
           confirmDisabled={notAccepted}
           error={notAccepted ? null : buy.error}
           onCancel={() => {
-            if (!buy.isPending) setConfirming(false);
+            if (!buy.isPending) setConfirming(null);
           }}
           onConfirm={() =>
             buy.mutate(
               {
-                e164: picked.e164,
+                e164: confirming.e164,
                 country: "IN",
-                provider: picked.provider,
-                monthly_price_usd: picked.monthly_price_usd ?? "",
+                provider: confirming.provider,
+                monthly_price_usd: confirming.monthly_price_usd ?? "",
                 engine: account.engine,
                 direction,
               },
@@ -484,7 +487,7 @@ function NewNumber({
             </div>
           )}
           {!notAccepted && <p>
-            We pay {carrierRent(picked.monthly_price_usd ?? "", account.rent_currency, picked.monthly_price_inr)} now and every month until the number is given up.
+            We pay {carrierRent(confirming.monthly_price_usd ?? "", account.rent_currency, confirming.monthly_price_inr)} now and every month until the number is given up.
             If it fails, check this client&apos;s numbers before you try again.
           </p>}
         </ConfirmDialog>

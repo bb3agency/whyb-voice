@@ -105,8 +105,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         label: row.name,
         hint: `/c/${row.slug}`,
         // The server already matched the term on name or slug; repeating the term as a
-        // keyword keeps a server match from being dropped by the local ranker.
-        keywords: `${row.slug} ${term}`,
+        // keyword keeps a server match from being dropped by the local ranker. Not for the rows
+        // of the search before, kept until the new answer: Enter would open one of them.
+        keywords: directory.isPlaceholderData ? row.slug : `${row.slug} ${term}`,
         href: `/admin/tenants/${row.id}`,
       });
     }
@@ -159,7 +160,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       });
     }
     return out;
-  }, [directory.data, term, tenantId, client, me]);
+  }, [directory.data, directory.isPlaceholderData, term, tenantId, client, me]);
 
   // On a client's page its own sections come first: that is the likeliest jump.
   const groups = [...(client ? [client.name] : []), CLIENTS, PAGES, ACTIONS];
