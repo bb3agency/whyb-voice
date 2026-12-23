@@ -104,6 +104,7 @@ describe("a write whose answer never came", () => {
     browserOffline();
     fireEvent.click(screen.getByText("Close"));
     expect((await screen.findByRole("alert")).textContent).toContain("You are offline, so nothing was sent.");
+    expect(screen.getByRole("alert").textContent).not.toContain("Error code");
     expect(screen.getByText("At rest")).toBeTruthy();
     expect(writes).toHaveBeenCalledTimes(1);
   });
@@ -154,6 +155,23 @@ describe("a button whose write may have been done", () => {
     expect(outcomeUnknown(new TransportProblem(new TypeError(), { method: "GET", path: "/v1/x", correlationId: "c" }))).toBe(false);
     expect(outcomeUnknown(new TransportProblem(new TypeError(), { method: "POST", path: "/v1/x", correlationId: "c" }, "offline"))).toBe(false);
     expect(outcomeUnknown(new ApiProblem(500, {}))).toBe(false);
+  });
+});
+
+describe("a notice under a write", () => {
+  const lost = new TransportProblem(new TypeError("Failed to fetch"), { method: "POST", path: "/x", correlationId: "c1" });
+
+  it("does not say it did not happen when nobody knows", () => {
+    render(<ProblemNotice error={lost} what="Nothing was switched" />);
+    expect(screen.queryByText("Nothing was switched")).toBeNull();
+    expect(screen.getByText("We could not confirm that went through.")).toBeTruthy();
+  });
+
+  it("says so when the server refused it, and names a read that ran out of time", () => {
+    render(<ProblemNotice error={new ApiProblem(409, { detail: "Agents are moving." })} what="Nothing was switched" />);
+    expect(screen.getByText("Nothing was switched")).toBeTruthy();
+    render(<ProblemNotice error={new TimeoutProblem(1000)} what="We could not load the engines" onRetry={() => undefined} />);
+    expect(screen.getByText("We could not load the engines")).toBeTruthy();
   });
 });
 

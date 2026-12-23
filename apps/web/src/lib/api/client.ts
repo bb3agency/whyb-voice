@@ -315,7 +315,8 @@ export class TransportProblem extends ApiProblem {
     const interrupted = reason === "cancelled";
     const neverSent = !isRead && reason === "offline";
     super(0, {
-      kind: "transient",
+      // Offline has a kind of its own: nothing left the browser, so there is no error code to quote.
+      kind: neverSent ? "offline" : "transient",
       type: `urn:whyb:browser/transport_${reason}`,
       title: isRead
         ? "This did not load"

@@ -728,7 +728,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
       )}
       {...props}
     >
-      <span className="relative inline-flex min-w-0 max-w-full items-center justify-center">
+      <span className="relative inline-flex min-w-0 max-w-full grow items-center justify-center">
         <span
           className={clsx(
             "inline-flex min-w-0 items-center justify-center gap-2 motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
