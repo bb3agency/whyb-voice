@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
@@ -7,6 +7,8 @@ import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import OpsPage from "@/app/admin/ops/page";
 import { Providers } from "@/app/providers";
 import { ActionButton } from "@/components/arc/feedback";
+import { ProblemNotice } from "@/components/ui";
+import { ApiProblem, TimeoutProblem, TransportProblem } from "@/lib/api/client";
 import { CARRIER_RECORDINGS_PATH } from "@/lib/api/carrierRecordings";
 import { PIPECAT_CLOUD_PATH } from "@/lib/api/pipecatCloud";
 import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
@@ -261,5 +263,22 @@ describe("a button whose press started nothing", () => {
     await waitFor(() => expect(press).toHaveBeenCalledTimes(1));
     fireEvent.click(send);
     expect(press).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a notice under a write", () => {
+  const lost = new TransportProblem(new TypeError("Failed to fetch"), { method: "POST", path: "/x", correlationId: "c1" });
+
+  it("does not say it did not happen when nobody knows", () => {
+    render(<ProblemNotice error={lost} what="Nothing was switched" />);
+    expect(screen.queryByText("Nothing was switched")).toBeNull();
+    expect(screen.getByText("We could not confirm that went through.")).toBeTruthy();
+  });
+
+  it("says so when the server refused it, and names a read that ran out of time", () => {
+    render(<ProblemNotice error={new ApiProblem(409, { detail: "Agents are moving." })} what="Nothing was switched" />);
+    expect(screen.getByText("Nothing was switched")).toBeTruthy();
+    render(<ProblemNotice error={new TimeoutProblem(1000)} what="We could not load the engines" onRetry={() => undefined} />);
+    expect(screen.getByText("We could not load the engines")).toBeTruthy();
   });
 });

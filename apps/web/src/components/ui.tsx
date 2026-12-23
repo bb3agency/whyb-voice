@@ -24,6 +24,7 @@ import { NOTICE_DOT, STATE_DOT, StatusPill } from "@/components/console/statusPi
 import { TEXT_ACTION } from "@/components/console/section";
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
+import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import { lookFor } from "@/lib/look";
 import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
@@ -1113,7 +1114,14 @@ export function ProblemNotice({
 }) {
   const readAgain = useReadAgain(error);
   const onRetry = retryOfTheScreen ?? readAgain;
-  const what = named !== undefined && !SAYS_SOMETHING.test(named) ? `${named} did not load.` : named;
+  // "Nothing was switched" is not ours to say of a write whose answer was lost: the notice's own
+  // words send the person to look. A read passes its retry, and a read changes nothing.
+  const unsure = onRetry === undefined && outcomeUnknown(error);
+  const what = unsure
+    ? undefined
+    : named !== undefined && !SAYS_SOMETHING.test(named)
+      ? `${named} did not load.`
+      : named;
   if (!error) return null;
   if (isSavedGoesLiveLater(error)) {
     // Not a failure: the change is kept and goes live by itself. Said as a status, once.
@@ -1512,7 +1520,7 @@ export function NoticeBox({
         className,
       )}
     >
-      <div className="min-w-0 flex-1 basis-60">
+      <div className="min-w-0 flex-1 basis-60 break-words">
         {/* A div, not a p: callers pass a heading (FailureScreen's <h1>), and a p cannot hold one. */}
         {title && (
           <div data-notice-title className="flex items-baseline gap-2 font-emphasis text-ink">
