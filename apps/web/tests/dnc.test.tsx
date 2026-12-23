@@ -7,7 +7,7 @@ import type { Me } from "@/lib/api/client";
 import { DNC_LIST_LIMIT, type DncEntry } from "@/lib/api/dnc";
 import { OUTBOUND_CONSENT_POLICY_PATH } from "@/lib/api/outboundConsent";
 
-import { noContent, problem, renderClientPage } from "./harness";
+import { noContent, problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * The suppression list — ranked second, because it is the only client screen whose
@@ -577,6 +577,35 @@ describe("adding numbers", () => {
     expect(document.activeElement).toBe(await screen.findByRole("button", { name: /^Add 2 numbers/ }));
   });
 
+  it("keeps what was not a phone number in the box, to be put right", async () => {
+    await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      "/v1/dnc": { added: 1, already_suppressed: 0, malformed: 1 },
+    });
+    const box = (await screen.findByLabelText("Phone numbers")) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: `${PHONE}\n98765 4321` } });
+    fireEvent.click(screen.getByRole("button", { name: /^Add 2 numbers/ }));
+    await screen.findByText("1 skipped, not a phone number.");
+    expect(box.value).toBe("98765 4321");
+  });
+
+  it("takes no typing and no check while an add is on its way, so its answer is never lost", async () => {
+    const { calls } = await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      "POST /v1/dnc": stillLoading(),
+    });
+    const box = (await screen.findByLabelText("Phone numbers")) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: PHONE } });
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 number" }));
+    await waitFor(() => expect(box.readOnly).toBe(true));
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(calls.filter((call) => call.path === "/v1/dnc/check")).toHaveLength(0);
+  });
+
   it("renders a refusal instead of counts when the add fails", async () => {
     const { container } = await addTwo(
       problem(422, {
@@ -742,6 +771,27 @@ describe("un-suppressing is confirmed before it happens", () => {
     // …and the consequence, in the client's terms rather than as a restatement of the
     // command (NN/g, *Preventing User Errors*).
     expect(dialog.textContent).toContain("able to ring this person again");
+  });
+
+  it("takes back \"On the list\" for a number just taken off it", async () => {
+    let listed = true;
+    const { calls } = await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: () => (listed ? [entry()] : []),
+      "/v1/dnc/check": { valid: true, suppressed: true, scope: "tenant" },
+      "/v1/dnc/0192f0aa-4444-7000-8000-000000000001": () => {
+        listed = false;
+        return noContent();
+      },
+    });
+    await screen.findByText(SHOWN);
+    fireEvent.change(screen.getByLabelText("Phone numbers"), { target: { value: PHONE } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await screen.findByText("On the list");
+    fireEvent.click(removeButtons()[0]);
+    await confirmUnsuppress(calls);
+    await waitFor(() => expect(screen.queryByText("On the list")).toBeNull());
   });
 
   it("leaves the number suppressed when the client backs out", async () => {

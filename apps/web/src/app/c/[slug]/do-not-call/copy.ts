@@ -20,6 +20,7 @@ export const DNC_COPY = {
   check: "Check",
   checked: "Checked",
   added: "Added",
+  notAdded: "The numbers were not added",
   invalid: "That does not look like a phone number.",
   invalidHint: "Use 10 digits, or the full number with +.",
   /** The check's answer in a word, on its chip. */

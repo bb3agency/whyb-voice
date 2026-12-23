@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
@@ -32,6 +32,8 @@ export default function DoNotCallPage() {
   const write = useWriteAccess(session, "leads:dispatch", "add or remove numbers on this list");
   const [paste, setPaste] = useState("");
   const [source, setSource] = useState<DncSource>("manual");
+  const [listChanged, setListChanged] = useState(0);
+  const takenOff = useCallback(() => setListChanged((count) => count + 1), []);
   const parsed = parsePastedNumbers(paste);
   useDncCopilot({ session, paste, parsed, source, setSource, write });
 
@@ -69,10 +71,11 @@ export default function DoNotCallPage() {
             source={source}
             onSourceChange={setSource}
             canAdd={write.allowed}
+            listChanged={listChanged}
           />
         </InOrder>
         <InOrder place={4}>
-          <SuppressedList session={session} canSuppress={write.allowed} />
+          <SuppressedList session={session} canSuppress={write.allowed} onTakenOff={takenOff} />
         </InOrder>
       </PageColumns>
     </PageStack>

@@ -64,9 +64,12 @@ const PLAIN_ROWS = [
 export function SuppressedList({
   session,
   canSuppress,
+  onTakenOff,
 }: {
   session: Session;
   canSuppress: boolean;
+  /** A number was removed or restored: an answer about it elsewhere on the page is old. */
+  onTakenOff: () => void;
 }) {
   const entries = useDncList(session);
   // Restoring an opt-out is an attestation by someone at the business, so a view-as session
@@ -235,7 +238,12 @@ export function SuppressedList({
             setUnsuppressing(null);
           }}
           onConfirm={() =>
-            remove.mutate(unsuppressing.id, { onSuccess: () => setUnsuppressing(null) })
+            remove.mutate(unsuppressing.id, {
+              onSuccess: () => {
+                setUnsuppressing(null);
+                onTakenOff();
+              },
+            })
           }
         >
           <p>
@@ -251,7 +259,12 @@ export function SuppressedList({
         </ConfirmDialog>
       )}
       {restoring && (
-        <RestoreDialog session={session} entry={restoring} onClose={() => setRestoring(null)} />
+        <RestoreDialog
+          session={session}
+          entry={restoring}
+          onRestored={onTakenOff}
+          onClose={() => setRestoring(null)}
+        />
       )}
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import {
   FIELD,
@@ -24,6 +24,7 @@ import {
   type DncSource,
 } from "@/lib/api/dnc";
 import { type Session } from "@/lib/api/client";
+import { normalizePhone } from "@/lib/phoneNumber";
 import { useClientRealm } from "@/lib/api/session";
 
 import { SOURCE_OPTIONS } from "./sources";
@@ -51,6 +52,7 @@ export function NumberField({
   source,
   onSourceChange,
   canAdd,
+  listChanged,
 }: {
   session: Session;
   value: string;
@@ -59,14 +61,16 @@ export function NumberField({
   source: DncSource;
   onSourceChange: (next: DncSource) => void;
   canAdd: boolean;
+  /** Grows each time a number is taken off the list below. */
+  listChanged: number;
 }) {
   const { href } = useClientRealm();
   const check = useCheckDncNumber(session);
   const add = useAddDncNumbers(session);
   // Both answers are drawn under the field (the verdict, the counts, a failure), so the
   // buttons carry the state and nothing is toasted.
-  const checkFeedback = useActionFeedback(check, { errorDisplay: "inline" });
-  const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
+  const checkFeedback = useActionFeedback(check, { errorDisplay: "inline-only" });
+  const addFeedback = useActionFeedback(add, { errorTitle: COPY.notAdded, errorDisplay: "inline" });
   const fieldId = useId();
   const addButton = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -75,8 +79,14 @@ export function NumberField({
   // A number the check found on the list has nothing to add.
   const listed = check.data?.suppressed === true;
   const tooMany = parsed.length > MAX_NUMBERS_PER_ADD;
+  const adding = add.isPending;
+  // "On the list" is no longer true of a number just taken off it.
+  const { reset: forgetVerdict } = check;
+  useEffect(() => forgetVerdict(), [listChanged, forgetVerdict]);
 
   const runCheck = () => {
+    // Checking clears the last add's answer, and this one has not come yet.
+    if (adding) return;
     if (parsed.length !== 1) {
       setEmpty(parsed.length === 0);
       // Several numbers cannot be checked at once; adding them is what is left to press.
@@ -89,7 +99,12 @@ export function NumberField({
   };
   const runAdd = () => {
     check.reset();
-    add.mutate({ numbers: parsed, source }, { onSuccess: () => onChange("") });
+    // What was not a phone number stays in the box to be put right: the answer only counts them.
+    const unread = parsed.filter((number) => normalizePhone(number) === null);
+    add.mutate(
+      { numbers: parsed, source },
+      { onSuccess: (result) => onChange(result.malformed > 0 ? unread.join("\n") : "") },
+    );
   };
 
   return (
@@ -107,6 +122,8 @@ export function NumberField({
             value={value}
             rows={1}
             spellCheck={false}
+            // Typing clears the last answer, so a slow add would end with nothing said about it.
+            readOnly={adding}
             autoComplete="off"
             inputMode="tel"
             placeholder={COPY.fieldExample}
@@ -141,6 +158,7 @@ export function NumberField({
             <select
               id="dnc-source"
               value={source}
+              disabled={adding}
               onChange={(event) => onSourceChange(event.target.value as DncSource)}
               aria-describedby="dnc-source-note"
               className={FIELD}
@@ -165,7 +183,7 @@ export function NumberField({
 
         <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center">
           {!many && (
-            <ActionButton onClick={runCheck} status={checkFeedback.status} successLabel={COPY.checked}>
+            <ActionButton onClick={runCheck} status={checkFeedback.status} disabled={adding} successLabel={COPY.checked}>
               {COPY.check}
             </ActionButton>
           )}

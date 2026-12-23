@@ -59,10 +59,12 @@ function heardBy(record: DncEvidenceRecord): string {
 export function RestoreDialog({
   session,
   entry,
+  onRestored,
   onClose,
 }: {
   session: Session;
   entry: DncEntry;
+  onRestored: () => void;
   onClose: () => void;
 }) {
   const { href } = useClientRealm();
@@ -77,14 +79,19 @@ export function RestoreDialog({
   // Closed from the outcome, not a per-call `onSuccess`: only `run` raises the toast from
   // its own promise, which still settles after this dialog has unmounted.
   useEffect(() => {
-    if (restoreFeedback.status === "success") onClose();
-  }, [restoreFeedback.status, onClose]);
-  const [ground, setGround] = useState<DncRestoreGround | null>(null);
+    if (restoreFeedback.status !== "success") return;
+    onRestored();
+    onClose();
+  }, [restoreFeedback.status, onRestored, onClose]);
   const [note, setNote] = useState("");
   const noteId = useId();
   const groupId = useId();
 
   const records = evidence.data?.records;
+  const latest = records?.[0]?.id ?? null;
+  // The reason was given about the records shown then: a newer opt-out asks for it again.
+  const [chosen, setChosen] = useState<{ ground: DncRestoreGround; latest: string | null } | null>(null);
+  const ground = chosen !== null && chosen.latest === latest ? chosen.ground : null;
   const noteShort = ground === "asked_to_be_called" && note.trim().length < RESTORE_NOTE_MIN;
   const ready = records !== undefined && ground !== null && !noteShort;
 
@@ -107,7 +114,7 @@ export function RestoreDialog({
           entryId: entry.id,
           ground,
           note: ground === "asked_to_be_called" ? note.trim() : null,
-          latestEvidenceId: records[0]?.id ?? null,
+          latestEvidenceId: latest,
         });
       }}
     >
@@ -158,7 +165,7 @@ export function RestoreDialog({
         name={`${groupId}-ground`}
         value={ground}
         options={GROUNDS}
-        onChange={setGround}
+        onChange={(next) => setChosen({ ground: next, latest })}
       />
 
       {ground === "asked_to_be_called" && (
