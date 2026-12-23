@@ -150,8 +150,8 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
         },
   );
 
+  const missing = agent.error instanceof ApiProblem && agent.error.status === 404;
   if (agent.error && !agent.data) {
-    const missing = agent.error instanceof ApiProblem && agent.error.status === 404;
     // The way back stays: a 404 on a bookmarked agent is when a person most needs it.
     return (
       <>
@@ -190,9 +190,10 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
       {agent.error && (
         <Panel className="mb-5">
           <ProblemNotice
-            what="The newest settings of this agent did not load."
+            // Removed while this page was open: what is typed here has nowhere to go, but can be copied.
+            what={missing ? "This agent is not here any more." : "The newest settings of this agent did not load."}
             error={agent.error}
-            onRetry={() => void agent.refetch()}
+            onRetry={missing ? undefined : () => void agent.refetch()}
           />
         </Panel>
       )}
