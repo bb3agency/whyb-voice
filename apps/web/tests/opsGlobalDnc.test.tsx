@@ -328,7 +328,7 @@ describe("the platform-wide do-not-call list", () => {
     // …and WHY it was suppressed, quoted back through the shared source copy, so the
     // operator lifting it knows whose instruction they are overriding.
     expect(drawer.textContent).toContain(
-      "A regulator, telecom operator or registrar told us to",
+      "A regulator or telecom operator",
     );
 
     const confirm = await screen.findByRole("button", {

@@ -68,7 +68,11 @@ export function StatusDialog({ incident, onClose }: { incident: HealerIncident |
       onConfirm={() => feedback.run({ incidentId: incident?.id ?? null, title: trimmed, component })}
     >
       <p>The public reads this at whybvoice.com/status. Name no client and no supplier.</p>
-      <Field className="mt-3" label="What the public reads" hint="One short sentence, such as: Some calls are not connecting.">
+      <Field className="mt-3" label="What the public reads" hint={
+          trimmed.length < SHORTEST
+            ? "Write what the public reads, such as: Some calls are not connecting."
+            : "One short sentence."
+        }>
         {(aria) => (
           <input
             {...aria}

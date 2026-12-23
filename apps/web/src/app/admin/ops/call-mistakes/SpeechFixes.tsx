@@ -115,7 +115,7 @@ export function SpeechFixes() {
       cell: (row) => (
         <span>
           <StatusPill tone={TONES[row.state]}>{speechHealState(row)}</StatusPill>
-          <span className="block text-meta text-ink-muted sm:w-64">
+          <span className="block text-meta text-ink-muted sm:w-64 xl:w-96">
             {speechHealStory(row)} {replayLine(row) ? `${replayLine(row)}.` : null}
           </span>
           <span className="block text-meta text-ink-muted max-sm:hidden xl:hidden">
@@ -149,7 +149,7 @@ export function SpeechFixes() {
       }
     >
       {heals.error ? (
-        <ReadFailure error={heals.error} what="The rules tried could not be read." onRetry={() => void heals.refetch()} />
+        <ReadFailure error={heals.error} what="The rules tried could not be read" onRetry={() => void heals.refetch()} />
       ) : !heals.data ? (
         <Skeleton rows={3} label="Loading the rules tried" />
       ) : heals.data.items.length === 0 ? (
