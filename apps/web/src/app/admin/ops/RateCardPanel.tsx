@@ -1,32 +1,31 @@
 "use client";
 
-import { InfoTip } from "@/components/console/infoTip";
-import { TEXT_ACTION } from "@/components/console/section";
-import { useEffect, useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { CalendarClock, Save, TriangleAlert, Undo2 } from "lucide-react";
-
-import { MonoValue } from "@/app/admin/ops/opsLanguage";
-import { lookup } from "@/lib/lookup";
-import { VOICE_TIERS, unpricedTier, type VoiceTier } from "@/lib/api/rateCard";
+import { FormFoot } from "@/app/admin/ops/FormFoot";
+import { LockedReason, fxSourceCopy } from "@/app/admin/ops/opsLanguage";
+import { useInlineForm } from "@/app/admin/ops/useInlineForm";
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { useFormValidation } from "@/components/formValidation";
+import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SavedTick } from "@/components/console/savedTick";
+import { Section } from "@/components/console/section";
+import { useFormValidation } from "@/components/formValidation";
+import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import {
+  Disclosure,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   ScrollRegion,
-  formatINRExact,
   formatIST,
+  formatISTDate,
   formatWholeCount,
-  formatRupeeRateExact,
 } from "@/components/ui";
-import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import {
   cardInstant,
   cardRefusal,
@@ -38,623 +37,516 @@ import {
   rateDelta,
   rateOf,
   rowGroups,
-  rungs,
-  rungLabel,
   useCancelRateCard,
   useOpsRateCard,
   useRecordRateCard,
   type CartesiaVolume,
-  type SpeakingRate,
   type PendingCard,
   type RateCard,
   type RateCardCell,
-  type RateCardRowGroup,
   type RateDelta,
+  type SpeakingRate,
 } from "@/lib/api/opsRateCard";
+import { VOICE_TIERS, unpricedTier, type VoiceTier } from "@/lib/api/rateCard";
+import { lookup } from "@/lib/lookup";
+import {
+  formatINRExact,
+  formatPayableINR,
+  formatRupeeRateExact,
+  roundDecimalString,
+  withoutPadding,
+} from "@/lib/numberDisplay";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+type Access = { allowed: boolean; reason: string | null };
+
+/** Rupees a minute as the server sent them, without its column's padding: "4.5000" is ₹4.50. */
+function rate(value: string): string {
+  const figure = withoutPadding(value);
+  return figure.includes(".") ? formatRupeeRateExact(figure) : formatINRExact(figure);
+}
+
+/** The packs and the voice vendor's plans are served as code names ("starter", "pro"). */
+const named = (id: string): string => sentenceCase(id);
 
 /**
- * THE RATE CARD — the twelve cells in force, the cards already scheduled, and the form
- * that records the next one (D-547 for the read, D-550 for the write).
+ * THE RATE CARD: the price of a minute on each voice, the cards already scheduled, and the form
+ * that records the next one (D-547, D-550). Every pack sells a minute at the same price (D-1182).
  *
- * ## What an operator is actually deciding
+ * A new card changes nothing already sold: the rates of bought credit were fixed when the money
+ * arrived (`billing/list_rates.record_card`). The panel says so, because an operator who thinks
+ * he is about to change what everyone pays will not press the button at all.
  *
- * Recording a rate card does not re-price anything already sold: a lot's rates were frozen
- * when the money arrived, so a new card prices only the purchases that come AFTER it
- * (`billing/list_rates.record_card`). That sentence is on the panel because it is the
- * difference between "I am about to change what everyone pays" and what is really
- * happening, and an operator who believes the first will not press the button at all.
+ * Two facts stand beside that button and neither is worked out here: how many clients get an
+ * email (`RateCardOut.notice_recipients`), and the first day the server accepts
+ * (`earliest_effective_from`), so the picker's floor and the save's floor are one answer.
  *
- * ## Two numbers go beside the button, and neither is guessed
- *
- * **How many clients get an email**, because "every affected client is notified" is the
- * founder's own condition on this feature and the size of that is something you learn
- * BEFORE sending it, not from the replies. It is the server's count over the prepaid book
- * (`RateCardOut.notice_recipients`) — an API that does not publish it says so rather than
- * showing a zero. **The earliest date this deployment will accept**, from
- * `earliest_effective_from`, which the server computes with the same function that refuses
- * — so the picker's floor and the write's floor cannot be two answers.
- *
- * ## Thin is shown, and it is shown as a WARNING
- *
- * The whole Clear column is under the 20% target and above cost, by the founder's own
- * decision. So this panel prints the margin of every cell, marks the thin ones amber, and
- * never disables anything because of one — `cellVerdict` has no refusal tone to give. The
- * refusals an operator CAN hit are below-cost, too-soon, already-scheduled and malformed,
- * and each arrives from the server with the server's own sentences (`cardRefusal`).
- *
- * ## A card is written WHOLE
- *
- * There is no per-cell write, here or on the wire: `card_refusals` scores a rate against
- * its voice's cost floor AND against the rung either side of it, so a one-cell PATCH could
- * only be validated against eleven cells read back from somewhere else. The form therefore
- * posts every cell it is showing, pre-filled from the card in force.
+ * A thin margin is a mark, never a refusal: Clear is under the target and above cost on purpose.
  */
-export function RateCardPanel({
-  access,
-}: {
-  access: { allowed: boolean; reason: string | null };
-}) {
+export function RateCardPanel({ access }: { access: Access }) {
   const query = useOpsRateCard();
-  // The generated type IS the validation now (`RateCardOut`, every field required), so the
-  // read is used directly and the only remaining question is whether this deployment
-  // answered at all — which is a read state, not a shape.
   const card = query.data ?? null;
+  const form = useInlineForm();
+  const scheduled = useRef<HTMLHeadingElement>(null);
+  const [done, setDone] = useState({ at: 0, label: "" });
 
   return (
-    <section className="space-y-4">
-      <div>
-        <h3 className="text-heading text-ink">Rate card</h3>
-        <p className="text-meta text-ink-muted">
-          What a minute sells for on each voice. Every pack has the same price.{" "}
-          <InfoTip label="rate card changes">
-            A new card takes effect on a date you choose at least a month out, every client on
-            a wallet is emailed when you record it, and credit already bought keeps the rates
-            it was bought at.
-          </InfoTip>
+    <Section
+      title="Rate card"
+      description="What a minute sells for on each voice. Every pack has the same price."
+      info={
+        <p>
+          A new card takes effect on a date you choose at least a month out, every client on a
+          wallet is emailed when you record it, and credit already bought keeps the rates it was
+          bought at.
         </p>
+      }
+      action={
+        card !== null && !form.open ? (
+          <ActionButton
+            ref={form.opener}
+            variant="secondary-sm"
+            disabled={!access.allowed}
+            title={access.reason ?? undefined}
+            onClick={form.show}
+          >
+            Record a new card
+          </ActionButton>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        {/* A line and not a `Skeleton`: that is a status region, and one more would speak over
+            the answer to a save on the same screen. */}
+        {query.isLoading && <p className="text-meta text-ink-muted">Reading the rate card…</p>}
+        {!query.isLoading && (query.error || card === null) && (
+          // No price is shown in place of one that was not read.
+          <ProblemNotice
+            error={query.error ?? new Error("The rate card did not arrive.")}
+            what="We could not read the rate card"
+            note={
+              card === null
+                ? "The card in force is unaffected. No card can be recorded until this reads."
+                : "The card below is the last one we read."
+            }
+            onRetry={() => void query.refetch()}
+          />
+        )}
+        {card !== null && (
+          <>
+            {!access.allowed && (
+              <LockedReason
+                reason={access.reason ?? "Your admin account cannot change platform configuration."}
+              />
+            )}
+            {form.open && (
+              <RecordCardForm
+                card={card}
+                formRef={form.form}
+                onCancel={form.cancel}
+                onRecorded={() => {
+                  // The new card is listed under "Scheduled changes", below the prices.
+                  form.landing.current = scheduled.current;
+                  setDone({ at: Date.now(), label: "Recorded" });
+                  form.saved();
+                }}
+              />
+            )}
+            <RateCardTable card={card} />
+            <ScheduledCards card={card} access={access} heading={scheduled} done={done} onDone={setDone} />
+          </>
+        )}
       </div>
+    </Section>
+  );
+}
 
-      {/* A LINE, NOT A `Skeleton`. Every skeleton in this app is a `role="status"` live
-          region, and this panel sits on a screen whose write receipts are also status
-          regions — a second one would announce "reading the rate card" over the answer to
-          the save an operator just made, and would make `getByRole("status")` ambiguous for
-          anything reading the receipt. The panel is secondary; its loading state does not
-          need to interrupt. */}
-      {query.isLoading && <p className="text-meta text-ink-muted">Reading the rate card…</p>}
+type Sold = {
+  cell: RateCardCell;
+  /** Said only where a voice has more than one price: a card dated before D-1182. */
+  pack: string | null;
+  id: string;
+};
 
-      {/* §52: no table of invented cells. A card that could not be read is said as itself —
-          including the case that matters most while this is being built, which is a
-          deployment whose API does not publish this read at all. */}
-      {/* The server's reason and a way to read again: without them the warning below was a
-          dead end that only a reload of the whole screen got past. */}
-      {query.error && <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />}
+/** One entry for each distinct result, so a card of one price a voice is one Clear and one Studio. */
+function soldAt(card: RateCard): Sold[] {
+  const groups = rowGroups(card);
+  return groups.flatMap((group) =>
+    group.cells.map((cell) => ({
+      cell,
+      pack:
+        groups.filter((other) => other.cells.some((held) => held.voice_tier === cell.voice_tier)).length > 1
+          ? group.packs.map((pack) => `${formatPayableINR(pack.amount_inr)} (${named(pack.pack_id)})`).join(", ")
+          : null,
+      id: `${group.packs[0]?.pack_id ?? ""}:${cell.voice_tier}`,
+    })),
+  );
+}
 
-      {!query.isLoading && card === null && (
-        <NoticeBox
-          tone="warn"
-          title="We could not read the rate card"
-        >
-          <p>
-            The card in force is unaffected. No card can be recorded until this reads.{" "}
-            <InfoTip label="an unread rate card">
-              No rates are shown rather than guessed ones. Either this deployment&apos;s API does
-              not publish <MonoValue>/v1/ops/rate-card</MonoValue> yet, or the read failed.
-            </InfoTip>
-          </p>
-        </NoticeBox>
-      )}
-
-      {card !== null && (
-        <>
-          <RateCardTable card={card} />
-          <ScheduledCards card={card} access={access} />
-          <RecordCardSection card={card} access={access} />
-        </>
-      )}
-    </section>
+/** The packs that share one result, where the card says there are several. */
+function sharedPacks(card: RateCard): string | null {
+  const group = rowGroups(card).find((held) => held.packs.length > 1);
+  const first = group?.packs[0];
+  const last = group?.packs[group.packs.length - 1];
+  if (!group || !first || !last) return null;
+  return (
+    `The ${group.packs.length} packs from ${formatPayableINR(first.amount_inr)} to ` +
+    `${formatPayableINR(last.amount_inr)} (${group.packs.map((pack) => named(pack.pack_id)).join(", ")})`
   );
 }
 
 function RateCardTable({ card }: { card: RateCard }) {
-  // ONE ROW GROUP PER DISTINCT RESULT. Packs that sell and cost every voice the same are one
-  // group, so a flat card reads as one Clear and one Studio row rather than the same two rows
-  // once per pack. Counts and lists below are over these labelled cells.
-  const groups = rowGroups(card);
-  const labelled = groups.flatMap((group) =>
-    group.cells.map((cell) => ({ cell, packs: packsLabel(group) })),
-  );
-  const thin = labelled.filter(({ cell }) => cell.below_target);
-  const under = labelled.filter(({ cell }) => cell.below_floor);
-  // THE COUNT AT THIS MONTH'S PACE, beside the one on the next minute. On Studio the two
-  // differ by Cartesia's monthly plan fee, which only the first counts (founder, 9 Sep 2026).
-  const thinAtVolume = labelled.filter(
-    ({ cell }) => cell.below_target_at_volume || cell.below_floor_at_volume,
-  );
-  const underAtVolume = labelled.filter(({ cell }) => cell.below_floor_at_volume);
-  // `cartesia_volume` is REQUIRED on the wire, and this arm is not defensive padding: an
-  // API older than 9 Sep 2026 sends no such field, and the one thing this panel must never
-  // do is print a "costs us" column with no volume beside it — that IS the defect. So a
-  // response without it is said as itself and the table is not rendered, exactly as the
-  // whole-card failure above is. `?? null` rather than a non-null assertion because the
-  // generated type cannot describe an older deployment.
+  const sold = soldAt(card);
+  const packs = sharedPacks(card);
+  // Required on the wire, and an API older than this console sends neither. A cost with no
+  // volume beside it is never shown: a Studio minute's cost is a function of the month's minutes.
   const volume: CartesiaVolume | null = card.cartesia_volume ?? null;
-  // `?? null` for the same reason and with the same narrowing, one block down: the field is
-  // REQUIRED on the wire, and an API older than 9 Sep 2026 sends none — which the generated
-  // type cannot describe. Unlike the volume it does not suppress the table: a card whose
-  // Clear cost was struck at the assumed rate is still a readable card, it just cannot say
-  // which rate that was.
   const speakingRate: SpeakingRate | null = card.speaking_rate ?? null;
   if (volume === null) {
     return (
-      <NoticeBox
-        tone="warn"
-        title="This deployment did not send the Studio volume, so no cost is shown"
-      >
+      <NoticeBox tone="warn" title="This deployment did not send the Studio volume, so no cost is shown">
         <p>
-          The rates are unaffected; the API needs deploying.{" "}
-          <InfoTip label="the missing Studio volume">
-            A Studio minute is billed as a monthly subscription, so its cost depends on how many
-            minutes the platform spoke. A cost without that volume would be a guess.
-          </InfoTip>
+          The rates are unaffected; the API needs deploying. A Studio minute is billed as a monthly
+          plan, so its cost depends on how many minutes were spoken: without that it would be a guess.
         </p>
       </NoticeBox>
     );
   }
+  const thin = sold.filter(({ cell }) => cell.below_target);
+  // At this month's pace the voice's monthly plan fee counts too, so more prices can be thin.
+  const thinAtVolume = sold.filter(({ cell }) => cell.below_target_at_volume || cell.below_floor_at_volume);
+  const under = sold.filter(({ cell }) => cell.below_floor);
+  const underAtVolume = sold.filter(({ cell }) => cell.below_floor_at_volume);
+  const inputs = card.floor_inputs;
+  const unrecorded = inputs?.unattested ?? [];
+
   return (
-    <div className="space-y-3">
-      <p className="text-meta text-ink-muted">
-        {card.effective_from
-          ? `The card in force was dated ${formatIST(card.effective_from)}.`
-          : "No card has been dated on this deployment yet."}{" "}
-        Margins are the server&apos;s own, struck against the cost each minute carries.
-      </p>
+    <div className="space-y-4">
+      <PriceTable card={card} sold={sold} volume={volume} />
 
-      <CartesiaVolumeNotice volume={volume} />
-      {speakingRate !== null ? (
-        <SpeakingRateNotice rate={speakingRate} engine={card.engine} />
-      ) : null}
-      {card.floor_inputs ? <FloorInputsNotice inputs={card.floor_inputs} /> : null}
-      {card.own_model_prompt_basis ? (
-        <p className="border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
-          Calls answer on our own model, so every cost floor above adds the model&apos;s cost
-          per minute at {card.own_model_prompt_basis}.
-        </p>
-      ) : null}
-
-      <ScrollRegion label="The rate card, by pack and voice">
-        <table className="w-full min-w-[640px] text-body">
-          <thead>
-            <tr className="border-b border-line text-left text-meta font-medium text-ink-muted">
-              <th className="py-2 pr-4 font-semibold">Pack</th>
-              <th className="py-2 pr-4 font-semibold">Voice</th>
-              <th className="py-2 pr-4 text-right font-semibold">Price / min</th>
-              {/* TWO COST COLUMNS, and the only difference between them is Cartesia's
-                  monthly plan fee: the first is what one more minute costs, the second
-                  shares the fee over a whole month at this month's pace. */}
-              <th className="py-2 pr-4 text-right font-semibold">
-                Each extra minute
-                <span className="block text-meta font-normal normal-case tracking-normal">
-                  costs us
-                </span>
-              </th>
-              <th className="py-2 pr-4 text-right font-semibold">
-                Average minute
-                <span className="block text-meta font-normal normal-case tracking-normal">
-                  {volume.projected_call_minutes === null
-                    ? "no Studio minutes yet"
-                    : `at ~${formatWholeCount(volume.projected_call_minutes)} Studio min/mo`}
-                </span>
-              </th>
-              <th className="py-2 pr-4 text-right font-semibold">Margin</th>
-              <th className="py-2 pr-4 text-right font-semibold">
-                Break-even
-                <span className="block text-meta font-normal normal-case tracking-normal">
-                  Studio min/mo
-                </span>
-              </th>
-              <th className="py-2 font-semibold">Verdict</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {groups.map((group) =>
-              group.cells.map((cell, index) => (
-                <tr key={`${group.packs[0]?.pack_id ?? ""}:${cell.voice_tier}`}>
-                  <td className="py-2 pr-4">
-                    {index === 0 ? <PacksCell group={group} /> : null}
-                  </td>
-                  {/* The RUNG, not a vendor: which company speaks a rung is a setting
-                      (D-688: the Clear band is chosen in the console), and this card prices
-                      the rung. */}
-                  <td className="py-2 pr-4 text-ink-muted">{cell.tier_label}</td>
-                  <td className="py-2 pr-4 text-right tabular-nums text-ink">
-                    {formatRupeeRateExact(cell.inr_per_min)}
-                  </td>
-                  <td className="py-2 pr-4 text-right tabular-nums text-ink-muted">
-                    {formatRupeeRateExact(cell.cost_floor_inr_per_min)}
-                  </td>
-                  {/* A stated absence when nothing was spoken — never a zero, which would
-                      read as "this voice is free". */}
-                  <td
-                    className={
-                      "py-2 pr-4 text-right tabular-nums " +
-                      (cell.below_floor_at_volume ? "font-semibold text-danger" : "text-ink-muted")
-                    }
-                  >
-                    {cell.cost_inr_per_min_at_volume === null
-                      ? "—"
-                      : formatRupeeRateExact(cell.cost_inr_per_min_at_volume)}
-                  </td>
-                  <td className="py-2 pr-4 text-right tabular-nums text-ink">
-                    {/* The SERVER's percentages, printed; never a division done here. */}
-                    {cell.gross_margin_pct === null ? "—" : `${cell.gross_margin_pct}%`}
-                    {cell.gross_margin_pct_at_volume !== null &&
-                      cell.gross_margin_pct_at_volume !== cell.gross_margin_pct && (
-                        <span
-                          className={
-                            "block text-meta " +
-                            (cell.below_floor_at_volume
-                              ? "font-semibold text-danger"
-                              : "text-ink-faint")
-                          }
-                        >
-                          {cell.gross_margin_pct_at_volume}% after the plan fee
-                        </span>
-                      )}
-                  </td>
-                  {/* Blank on Clear, which carries no monthly fee; "never" where no volume
-                      rescues the rate, which is a different fact from a big number. */}
-                  <td className="py-2 pr-4 text-right tabular-nums text-ink-muted">
-                    {breakevenText(cell)}
-                  </td>
-                  <td className="py-2">
-                    <CellBadge cell={cell} targetPct={card.target_gross_margin_pct} />
-                  </td>
-                </tr>
-              )),
-            )}
-          </tbody>
-        </table>
-      </ScrollRegion>
-      {groups.length < rungs(card).length ? (
-        <p className="text-meta text-ink-muted">
-          Packs with the same rates are shown once.{" "}
-          <InfoTip label="packs shown once">
-            Every pack sells a minute at the same price, and the payment fee is a share of that
-            price, so a bigger pack earns the same margin.
-          </InfoTip>
-        </p>
-      ) : null}
-
-      {/* THE THIN SUMMARY, AS A WARNING. Amber, never red, and it blocks nothing: this is
-          the card that is on sale, and a screen that presented it as broken would be
-          arguing with the founder's own decision every time it loaded. */}
-      {thin.length > 0 && (
-        <MarginVerdict
+      {/* Below cost the server refuses the card, so an operator learns it here and not from a
+          failed save. */}
+      {under.length > 0 && (
+        <Finding tone="stop" title="Some prices sell a minute for less than it costs">
+          The server refuses to record a card in this state. Raise{" "}
+          {under.map(({ cell, pack }) => (pack ? `${cell.tier_label}, ${pack}` : cell.tier_label)).join("; ")}{" "}
+          above cost to save.
+        </Finding>
+      )}
+      {thin.length > 0 && under.length === 0 && (
+        <Finding
           tone="warn"
           title={
             thinAtVolume.length > thin.length
-              ? `${thinAtVolume.length} of ${labelled.length} rungs earn less than ` +
-                `${card.target_gross_margin_pct}% at this month's pace ` +
-                `(${thin.length} on each extra minute)`
-              : `${thin.length} of ${labelled.length} rungs earn less than ${card.target_gross_margin_pct}%`
+              ? `${thinAtVolume.length} of ${sold.length} prices earn less than ` +
+                `${card.target_gross_margin_pct}% at this month's pace (${thin.length} on each extra minute)`
+              : `${thin.length} of ${sold.length} prices earn less than ${card.target_gross_margin_pct}%`
           }
         >
-          <p className="mt-1">
-            Each still covers what each extra minute costs. Nothing is blocked.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {thin.map(({ cell, packs }) => (
-              <li key={`${packs}:${cell.voice_tier}`}>
-                {packs} on {cell.tier_label}:{" "}
-                {cell.gross_margin_pct === null ? "no margin struck" : `${cell.gross_margin_pct}%`}{" "}
-                at {formatRupeeRateExact(cell.inr_per_min)}/min against{" "}
-                {formatRupeeRateExact(cell.cost_floor_inr_per_min)}/min of cost.
-              </li>
-            ))}
-          </ul>
-        </MarginVerdict>
+          Each still covers what each extra minute costs. Nothing is blocked.
+        </Finding>
       )}
-
-      {/* LOSING MONEY AT THIS MONTH'S PACE. These rungs cover each extra minute (so the
-          server will record the card) and still do not cover Cartesia's monthly plan fee at
-          the volume this month is running at. Amber and not red: the answer is usually more
-          Studio minutes rather than a higher price. */}
+      {/* Each extra minute is covered, the month's plan fee is not yet: usually answered by more
+          minutes and not by a higher price, so a warning. */}
       {underAtVolume.length > 0 && (
-        <MarginVerdict
+        <Finding
           tone="warn"
           title={
-            `${underAtVolume.length} ` +
-            `${underAtVolume.length === 1 ? "rung loses" : "rungs lose"} money ` +
-            `at this month's pace once the plan fee is shared out`
+            `${underAtVolume.length} ${underAtVolume.length === 1 ? "price loses" : "prices lose"} money ` +
+            "at this month's pace once the plan fee is shared out"
           }
         >
-          <p className="mt-1">
-            Nothing is blocked. Break-even shows the Studio minutes a month needed.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {underAtVolume.map(({ cell, packs }) => (
-              <li key={`${packs}:${cell.voice_tier}`}>
-                {packs} on {cell.tier_label}:{" "}
-                {formatRupeeRateExact(cell.inr_per_min)}/min against{" "}
-                {cell.cost_inr_per_min_at_volume === null
-                  ? "an unstated cost"
-                  : `${formatRupeeRateExact(cell.cost_inr_per_min_at_volume)}/min on average`}
-                {cell.breakeven_call_minutes === null
-                  ? " — no volume makes this rung profitable"
-                  : `, break-even ${formatWholeCount(cell.breakeven_call_minutes)} Studio min/mo`}
-                .
-              </li>
-            ))}
-          </ul>
-        </MarginVerdict>
+          Nothing is blocked. The table says how many Studio minutes a month cover it.
+        </Finding>
+      )}
+      {unrecorded.length > 0 && (
+        <Finding
+          tone="warn"
+          title={`Not recorded, so left out of every floor: ${unrecorded.map((subject) => lookup(UNATTESTED_LABELS, subject) ?? subject).join(", ")}`}
+        >
+          The margins read better than they are by that much. Record it under Per-minute rates.
+        </Finding>
+      )}
+      {!volume.plan_bill_attested && (
+        <Finding tone="warn" title="The Studio plan fee is the list price, not this month's invoice">
+          Record the invoice under Voice plan fee.
+        </Finding>
+      )}
+      {volume.fx_as_of === null && (
+        <Finding
+          tone="warn"
+          title={`Dollars are converted at ${rate(volume.fx_usd_inr)}: ${fxSourceCopy(volume.fx_source).label}`}
+        >
+          Used because no published rate is current. These costs are as old as that setting.
+        </Finding>
       )}
 
-      {/* Below COST is the other thing entirely, and the server refuses the write. Shown
-          here because a card already in this state must not first be discovered by a failed
-          save three screens later. */}
-      {under.length > 0 && (
-        <MarginVerdict tone="stop" title="Some rungs sell a minute for less than it costs">
-          <p className="mt-1">
-            The server refuses to record a card in this state. Raise these above cost to save.
+      <Disclosure variant="inline" headingLevel={3} title="How these costs are worked out">
+        <div className="max-w-prose space-y-3 pb-2 text-meta text-ink-muted">
+          <p>
+            {card.effective_from
+              ? `The card in force was dated ${formatIST(card.effective_from, { year: true })}.`
+              : "No card has been dated on this deployment yet."}{" "}
+            Margins are the server&apos;s own, struck against the cost each minute carries.
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {under.map(({ cell, packs }) => (
-              <li key={`${packs}:${cell.voice_tier}`}>
-                {packs} on {rungLabel(cell.voice_tier)}:{" "}
-                {formatRupeeRateExact(cell.inr_per_min)}/min against{" "}
-                {formatRupeeRateExact(cell.cost_floor_inr_per_min)}/min of cost.
-              </li>
-            ))}
-          </ul>
-        </MarginVerdict>
-      )}
+          {packs !== null && (
+            <p>
+              {packs} sell at the same prices. The payment fee is a share of the price, so a bigger
+              pack earns the same margin.
+            </p>
+          )}
+          <StudioVolume volume={volume} />
+          {speakingRate !== null && <SpeakingRateNote rate={speakingRate} engine={card.engine} />}
+          {inputs && (
+            <p>
+              Cost floors count {inputs.chars_per_call_minute} characters a call minute
+              {speakingRate === null ? ` (${inputs.speaking_rate_basis})` : ""} and{" "}
+              {rate(inputs.usd_inr)} to the dollar ({fxSourceCopy(inputs.usd_inr_source).label}), with
+              the payment gateway&apos;s fee{" "}
+              {inputs.gateway_fee_percent === null
+                ? "not recorded yet."
+                : `at ${inputs.gateway_fee_percent}% of the minute's price.`}
+            </p>
+          )}
+          {card.own_model_prompt_basis && (
+            <p>
+              Calls answer on our own model, so every cost floor adds the model&apos;s cost per
+              minute at {card.own_model_prompt_basis}.
+            </p>
+          )}
+        </div>
+      </Disclosure>
     </div>
   );
 }
 
-/** How a row group names its packs: one pack by amount and id, several by their range. */
-function packsLabel(group: RateCardRowGroup): string {
-  const first = group.packs[0];
-  const last = group.packs[group.packs.length - 1];
-  if (first === undefined || last === undefined) return "";
-  if (group.packs.length === 1) return `${formatINRExact(first.amount_inr)} ${first.pack_id}`;
+const UNDER = "block text-meta font-normal text-ink-muted";
+
+/**
+ * One column a voice and one line a fact: two prices of a minute side by side keep to any width,
+ * where a line a voice ran past the edge of everything narrower than a desktop.
+ */
+function PriceTable({ card, sold, volume }: { card: RateCard; sold: Sold[]; volume: CartesiaVolume }) {
+  const facts: [name: string, value: (cell: RateCardCell) => ReactNode][] = [
+    ["Price a minute", (cell) => <span className="font-semibold">{rate(cell.inr_per_min)}</span>],
+    ["Each extra minute costs us", (cell) => rate(cell.cost_floor_inr_per_min)],
+    [
+      "Average minute costs us",
+      (cell) => (
+        <>
+          {/* Words when nothing was spoken: a zero would say this voice is free. */}
+          {cell.cost_inr_per_min_at_volume === null ? (
+            <span className="text-ink-muted">No minutes yet</span>
+          ) : (
+            <span className={cell.below_floor_at_volume ? "font-semibold text-danger" : undefined}>
+              {rate(cell.cost_inr_per_min_at_volume)}
+            </span>
+          )}
+          {cell.voice_tier === "studio" && volume.projected_call_minutes !== null && (
+            <span className={UNDER}>at about {formatWholeCount(volume.projected_call_minutes)} min a month</span>
+          )}
+        </>
+      ),
+    ],
+    [
+      "Margin",
+      // The server's percentages, never a division done here.
+      (cell) => (
+        <>
+          {cell.gross_margin_pct === null ? "Not known" : `${cell.gross_margin_pct}%`}
+          {cell.gross_margin_pct_at_volume !== null &&
+            cell.gross_margin_pct_at_volume !== cell.gross_margin_pct && (
+              <span className={cell.below_floor_at_volume ? "block text-meta font-semibold text-danger" : UNDER}>
+                {cell.gross_margin_pct_at_volume}% after the plan fee
+              </span>
+            )}
+        </>
+      ),
+    ],
+    [
+      "Breaks even at",
+      (cell) => (
+        <>
+          {breakevenText(cell) || <span className="text-ink-muted">No monthly fee</span>}
+          {cell.voice_tier === "studio" && cell.breakeven_call_minutes !== null && (
+            <span className={UNDER}>Studio min a month</span>
+          )}
+        </>
+      ),
+    ],
+    [
+      "Verdict",
+      (cell) => {
+        const verdict = cellVerdict(cell, card.target_gross_margin_pct);
+        return (
+          <span title={verdict.sentence}>
+            <StatusPill wrap tone={cell.below_floor ? "stop" : verdict.tone === "thin" ? "warn" : "ok"}>
+              {cell.below_floor ? "Below cost" : verdict.label}
+            </StatusPill>
+          </span>
+        );
+      },
+    ],
+  ];
   return (
-    `${formatINRExact(first.amount_inr)}–${formatINRExact(last.amount_inr)} ` +
-    `(${group.packs.length} packs)`
+    <ScrollRegion label="The rate card, by voice">
+      <table className="w-full text-body">
+        <caption className="sr-only">The rate card, by voice</caption>
+        <thead>
+          <tr className="border-b border-line align-bottom">
+            <th scope="col" className="py-2 text-left text-meta font-normal text-ink-muted">
+              A minute on
+            </th>
+            {/* The voice as clients read it: which company speaks it is a setting, and this card
+                prices the voice. */}
+            {sold.map(({ cell, pack, id }) => (
+              <th key={id} scope="col" className="min-w-28 py-2 pl-3 text-right font-semibold text-ink">
+                {cell.tier_label}
+                {pack && <span className={UNDER}>{pack}</span>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {facts.map(([name, value]) => (
+            <tr key={name} className="align-top">
+              <th scope="row" className="py-2.5 text-left font-normal text-ink-muted">
+                {name}
+              </th>
+              {sold.map(({ cell, id }) => (
+                <td key={id} className="py-2.5 pl-3 text-right tabular-nums text-ink">
+                  {value(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
   );
 }
 
-function PacksCell({ group }: { group: RateCardRowGroup }) {
-  const first = group.packs[0];
-  const last = group.packs[group.packs.length - 1];
-  if (first === undefined || last === undefined) return null;
-  if (group.packs.length === 1) {
-    return (
-      <>
-        <span className="font-medium text-ink">{formatINRExact(first.amount_inr)}</span>{" "}
-        <MonoValue className="text-ink-muted">{first.pack_id}</MonoValue>
-      </>
-    );
-  }
+/** Something to know about the card in force: a title, one line, and a mark in its tone. */
+function Finding({ tone, title, children }: { tone: "warn" | "stop"; title: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 text-meta text-ink-muted">
+      <TriangleAlert
+        aria-hidden
+        className={`mt-0.5 size-3.5 shrink-0 ${tone === "stop" ? "text-danger" : "text-warn"}`}
+      />
+      <div className="min-w-0 max-w-prose">
+        <p className={`font-semibold ${tone === "stop" ? "text-danger" : "text-ink"}`}>{title}</p>
+        <p>{children}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the Studio columns count. Its voice is bought on a monthly plan, a fixed fee for so many
+ * characters and a price for each one past them, so a Studio minute has two costs: one more
+ * minute, and the average minute once the fee is shared out over the month. Every figure is the
+ * server's.
+ */
+function StudioVolume({ volume }: { volume: CartesiaVolume }) {
+  const best = volume.plans[volume.plans.length - 1];
   return (
     <>
-      <span className="font-medium text-ink">
-        {formatINRExact(first.amount_inr)}–{formatINRExact(last.amount_inr)}
-      </span>
-      <span className="block text-meta text-ink-muted">
-        {group.packs.length} packs: {group.packs.map((pack) => pack.pack_id).join(", ")}
-      </span>
+      <p>
+        Studio&apos;s voice (Cartesia) is a monthly plan, so its cost per minute depends on how
+        many Studio minutes all clients use. So far this month:{" "}
+        {formatWholeCount(volume.measured_call_minutes)} Studio minutes (
+        {formatWholeCount(volume.measured_characters)} characters) in{" "}
+        {roundDecimalString(volume.month_days_elapsed, 2)} of {volume.month_days} days.{" "}
+        {volume.projected_call_minutes === null ? (
+          "Nothing was spoken yet. The plan is still owed."
+        ) : (
+          <>
+            At that pace the month comes to about {formatWholeCount(volume.projected_call_minutes)}{" "}
+            minutes
+            {volume.plan_bill_inr === null
+              ? ""
+              : `, and the ${volume.plan_id ? `${named(volume.plan_id)} plan` : "plan"} bills ${formatINRExact(volume.plan_bill_inr)} for it`}
+            {volume.cost_inr_per_min === null
+              ? "."
+              : `, so an average Studio minute costs ${rate(volume.cost_inr_per_min)} before the payment fee.`}
+          </>
+        )}{" "}
+        {volume.plan_bill_attested && "The plan bill is the invoice recorded for this month."}
+      </p>
+      <p>
+        Converted at {rate(volume.fx_usd_inr)} to the dollar ({fxSourceCopy(volume.fx_source).label}
+        {volume.fx_as_of === null ? "" : `, published ${formatISTDate(volume.fx_as_of) ?? volume.fx_as_of}`}).
+      </p>
+      <p>
+        Once the plan&apos;s characters are used up, one more Studio minute costs{" "}
+        {rate(volume.floor_inr_per_min)}, falling to {rate(volume.best_marginal_cost_inr_per_min)}{" "}
+        once a month passes {formatWholeCount(volume.plan_crossover_call_minutes)} minutes and the{" "}
+        {best ? `${named(best.plan_id)} plan` : "next plan"} becomes the cheaper one (both before the
+        payment fee). A card is refused below {rate(volume.refusal_floor_inr_per_min)}
+        {volume.refusal_floor_frozen
+          ? `, held at ${rate(volume.refusal_usd_inr)} to the dollar so a change in the currency never stops the card on sale from being recorded.`
+          : " plus the payment fee: the same live figure."}
+      </p>
+      <table className="w-full text-left tabular-nums">
+        <caption className="pb-1 text-left font-semibold text-ink">
+          What a Studio minute costs at each volume
+        </caption>
+        <thead>
+          <tr className="border-b border-line align-bottom">
+            <th scope="col" className="py-1 pr-3 font-normal">Studio minutes a month</th>
+            <th scope="col" className="py-1 pr-3 font-normal">Cheapest plan</th>
+            <th scope="col" className="py-1 text-right font-normal">Average minute costs us</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line text-ink">
+          {volume.ladder.map((point: CartesiaVolume["ladder"][number]) => (
+            <tr key={point.call_minutes}>
+              <td className="py-1 pr-3">{formatWholeCount(point.call_minutes)}</td>
+              <td className="py-1 pr-3">{named(point.plan_id)}</td>
+              <td className="py-1 text-right">{rate(point.cost_inr_per_min)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        Each volume counts {volume.modelled_chars_per_call_minute} characters a call minute, before
+        the payment fee. The figures above the table use the characters our meter counted this month.
+      </p>
     </>
   );
 }
 
-/**
- * **WHAT THE STUDIO COLUMNS ARE STRUCK AT.**
- *
- * Studio's voice is Cartesia on a monthly plan: a fixed fee for an allotment of characters,
- * then a price per character past it. So a Studio minute has two costs worth showing — one
- * more minute (the per-minute legs plus the overage), and the average minute once the fee is
- * shared out — and the second depends on how many minutes the month runs. This block says
- * what the month has run, how it is projected to a whole month, what the plan bills for it
- * and whether that bill is a recorded invoice or the list price. Every figure is the
- * SERVER's; no rupee is divided in the browser.
- */
-function CartesiaVolumeNotice({ volume }: { volume: CartesiaVolume }) {
-  const fxIsFallback = volume.fx_as_of === null;
-  return (
-    <div className="space-y-2 border-l-2 border-line py-1 pl-3 text-meta">
-      <p className="text-ink">
-        <span className="font-semibold">Studio&apos;s voice (Cartesia) is a monthly plan</span>,
-        so its cost per minute depends on how many Studio minutes all clients use. So far this
-        month:{" "}
-        <span className="font-semibold tabular-nums">
-          {formatWholeCount(volume.measured_call_minutes)}
-        </span>{" "}
-        Studio minutes ({formatWholeCount(volume.measured_characters)} characters) in{" "}
-        {volume.month_days_elapsed} of {volume.month_days} days.{" "}
-        {volume.projected_call_minutes === null ? (
-          <>
-            Nothing spoken yet. The plan is still owed.
-          </>
-        ) : (
-          <>
-            At that pace the month comes to about{" "}
-            <span className="font-semibold tabular-nums">
-              {formatWholeCount(volume.projected_call_minutes)}
-            </span>{" "}
-            minutes, and the <MonoValue>{volume.plan_id ?? "—"}</MonoValue> plan bills{" "}
-            <span className="font-semibold tabular-nums">
-              {volume.plan_bill_inr === null ? "—" : formatINRExact(volume.plan_bill_inr)}
-            </span>{" "}
-            for it, so an average Studio minute costs{" "}
-            <span className="font-semibold tabular-nums">
-              {volume.cost_inr_per_min === null
-                ? "—"
-                : formatRupeeRateExact(volume.cost_inr_per_min)}
-            </span>{" "}
-            before the payment fee.
-          </>
-        )}
-      </p>
-      {volume.plan_bill_attested ? (
-        <p className="text-ink-faint">The plan bill is the invoice recorded for this month.</p>
-      ) : (
-        <p className="font-medium text-warn">
-          List price, not this month&apos;s invoice. Record it under Voice plan fee.
-        </p>
-      )}
-
-      {/* THE FX PROVENANCE, ON THE FACE OF THE SCREEN. Cartesia bills in dollars and the
-          figures convert at the live published rate (founder, 9 Sep 2026). A figure quietly
-          struck at an operator's typed fallback is the same "best case as fact" defect,
-          so WHICH rate and how old it is are stated, never implied. */}
-      <p className={fxIsFallback ? "font-medium text-warn" : "text-ink-faint"}>
-        Converted at <span className="tabular-nums">{formatRupeeRateExact(volume.fx_usd_inr)}</span>{" "}
-        to the dollar
-        {fxIsFallback ? (
-          <>
-            {" "}
-            — the <MonoValue>{volume.fx_source}</MonoValue> fallback, because no published
-            rate is current. These figures are as old as that setting.
-          </>
-        ) : (
-          <>
-            {" "}
-            (<MonoValue>{volume.fx_source}</MonoValue>, published {volume.fx_as_of}).
-          </>
-        )}
-      </p>
-
-      <p className="text-ink-muted">
-        Once the plan&apos;s characters are used up, one more Studio minute costs{" "}
-        <span className="tabular-nums">{formatRupeeRateExact(volume.floor_inr_per_min)}</span>,
-        falling to{" "}
-        <span className="tabular-nums">
-          {formatRupeeRateExact(volume.best_marginal_cost_inr_per_min)}
-        </span>{" "}
-        once volume passes {formatWholeCount(volume.plan_crossover_call_minutes)} min/mo and the{" "}
-        {/* THE PLAN NAME IS READ, NOT TYPED: `plans` arrives in fee order, so the last is
-            the one that wins at high volume. */}
-        <MonoValue>{volume.plans[volume.plans.length - 1]?.plan_id ?? "—"}</MonoValue> plan
-        becomes the cheaper one (both before the payment fee). A card is refused below{" "}
-        <span className="tabular-nums">{formatRupeeRateExact(volume.refusal_floor_inr_per_min)}</span>
-        {volume.refusal_floor_frozen ? (
-          <>
-            , which is deliberately frozen at {formatRupeeRateExact(volume.refusal_usd_inr)} to
-            the dollar so a currency tick can never make the card that is on sale
-            un-recordable.
-          </>
-        ) : (
-          <> plus the payment fee: the same live figure.</>
-        )}
-      </p>
-
-      <ScrollRegion label="What a Studio minute costs at each monthly volume">
-        <table className="w-full min-w-[420px] text-meta">
-          <thead>
-            <tr className="border-b border-line text-left text-meta font-medium text-ink-muted">
-              <th className="py-1 pr-4 font-semibold">Studio min/mo</th>
-              <th className="py-1 pr-4 font-semibold">Cheapest plan</th>
-              <th className="py-1 text-right font-semibold">Average minute costs us</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {volume.ladder.map((point: CartesiaVolume["ladder"][number]) => (
-              <tr key={point.call_minutes}>
-                <td className="py-1 pr-4 tabular-nums text-ink-muted">
-                  {formatWholeCount(point.call_minutes)}
-                </td>
-                <td className="py-1 pr-4 text-ink-muted">
-                  <MonoValue>{point.plan_id}</MonoValue>
-                </td>
-                <td className="py-1 text-right tabular-nums text-ink">
-                  {formatRupeeRateExact(point.cost_inr_per_min)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollRegion>
-
-      <p className="text-ink-muted">
-        Each volume is modelled at {volume.modelled_chars_per_call_minute} characters a
-        call-minute ({volume.modelled_chars_basis}), before the payment fee. The figures above
-        the table use the characters our meter counted this month instead.
-      </p>
-    </div>
-  );
-}
-
-/**
- * **WHAT THE SPEAKING RATE PRICES (D-557).**
- *
- * How many characters an agent speaks in a call-minute turns a per-character voice price into
- * a per-minute cost. On the engines that run on our own keys it prices both voices, and the
- * floor already moves with it.
- *
- * The rendered arm is `null`-guarded for `CartesiaVolumeNotice`'s reason: an API older than
- * 9 Sep 2026 sends no such field, and the generated type cannot describe an older deployment.
- */
 /** The engines whose calls run on our own provider keys (`whyb_shared.config`). */
 const OWN_KEY_ENGINES: ReadonlySet<string> = new Set(["bolna", "pipecat"]);
 
-function SpeakingRateNotice({ rate, engine }: { rate: SpeakingRate; engine: string }) {
-  const measured = rate.measured ? (
-    <>
-      Measured across <span className="font-semibold tabular-nums">{rate.calls}</span> calls (
-      {rate.window}): <MonoValue>{rate.chars_per_call_minute}</MonoValue> characters a
-      call-minute
-    </>
-  ) : (
-    <>
-      Nobody has measured it yet — {rate.calls} of {rate.minimum_calls} calls with a
-      transcript — so the costs use the blueprint&apos;s assumed{" "}
-      <MonoValue>{rate.chars_per_call_minute}</MonoValue> characters a call-minute
-    </>
-  );
-  if (OWN_KEY_ENGINES.has(engine)) {
-    return (
-      <div className="space-y-2 border-l-2 border-line py-1 pl-3 text-meta">
-        <p className="text-ink">
-          <span className="font-semibold">
-            How much an agent talks sets what both voices cost a minute
-          </span>
-          . {measured}.
-        </p>
-      </div>
-    );
-  }
+/**
+ * How much an agent talks turns a price per character into a cost per minute (D-557). On the
+ * engines that run on our own keys it prices both voices.
+ */
+function SpeakingRateNote({ rate: speaking, engine }: { rate: SpeakingRate; engine: string }) {
+  const own = OWN_KEY_ENGINES.has(engine);
   return (
-    <div className="space-y-2 border-l-2 border-line py-1 pl-3 text-meta">
-      <p className="text-ink">
-        <span className="font-semibold">
-          Clear is priced per character, so its cost per minute depends on how much the agent
-          talks
-        </span>
-        . {measured}
-        {rate.measured ? (
-          <>
-            , which puts a Clear minute at{" "}
-            <span className="font-semibold tabular-nums">
-              {formatRupeeRateExact(rate.cost_floor_inr_per_min)}
+    <p>
+      {own
+        ? "How much an agent talks sets what both voices cost a minute."
+        : "Clear is priced per character, so its cost per minute depends on how much the agent talks."}{" "}
+      {speaking.measured
+        ? `Measured across ${speaking.calls} calls (${speaking.window}): ${speaking.chars_per_call_minute} characters a call minute.`
+        : `Nobody has measured it yet (${speaking.calls} of ${speaking.minimum_calls} calls with a transcript), so the costs assume ${speaking.chars_per_call_minute} characters a call minute.`}
+      {!own && (
+        <>
+          {speaking.measured && ` That puts a Clear minute at ${rate(speaking.cost_floor_inr_per_min)}.`}{" "}
+          A card is refused below {rate(speaking.refusal_floor_inr_per_min)} a minute.
+          {speaking.floor_above_refusal && (
+            <span className="font-semibold text-danger">
+              {" "}
+              The measured cost is above that: some rates may lose money.
             </span>
-            .
-          </>
-        ) : (
-          <>.</>
-        )}
-      </p>
-      <p className="text-ink-muted">
-        A card is refused below{" "}
-        <span className="tabular-nums">{formatRupeeRateExact(rate.refusal_floor_inr_per_min)}</span> a
-        minute.{" "}
-        {rate.floor_above_refusal ? (
-          <span className="font-semibold text-danger">
-            Measured cost is above that bound: some rungs may lose money.
-          </span>
-        ) : null}
-      </p>
-    </div>
+          )}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -663,85 +555,57 @@ const UNATTESTED_LABELS: Record<string, string> = {
   razorpay_topup_fee: "the payment gateway's fee on a client's top-up",
 };
 
-/**
- * What every cell's cost floor is struck at on an engine priced by attested minute (D-840):
- * the fleet's speaking rate, the dollar, and the attested gateway fee. A fee nobody recorded is
- * left out of the floor, so the margins above read better than they are by that fee.
- */
-function FloorInputsNotice({ inputs }: { inputs: RateCard["floor_inputs"] }) {
-  return (
-    <div className="space-y-1 border-l-2 border-line py-1 pl-3 text-meta">
-      <p className="text-ink">
-        Cost floors are struck at <MonoValue>{inputs.chars_per_call_minute}</MonoValue>{" "}
-        characters a call-minute ({inputs.speaking_rate_basis}) and ₹
-        <MonoValue>{inputs.usd_inr}</MonoValue> to the dollar ({inputs.usd_inr_source}), with
-        the payment gateway&apos;s fee at{" "}
-        {inputs.gateway_fee_percent === null ? "—" : `${inputs.gateway_fee_percent}%`} of the
-        minute&apos;s price.
-      </p>
-      {inputs.unattested.length > 0 ? (
-        <p className="font-semibold text-warn">
-          Not recorded, so left out of every floor:{" "}
-          {inputs.unattested.map((subject) => lookup(UNATTESTED_LABELS, subject) ?? subject).join(", ")}
-          . Record it under Per-minute rates.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function CellBadge({ cell, targetPct }: { cell: RateCardCell; targetPct: string }) {
-  const verdict = cellVerdict(cell, targetPct);
-  return (
-    <span
-      className={
-        verdict.tone === "thin"
-          ? "inline-flex items-center gap-1 text-meta font-medium text-warn"
-          : "inline-flex items-center gap-1 text-meta font-medium text-ink-faint"
-      }
-      title={verdict.sentence}
-    >
-      {verdict.tone === "thin" && <TriangleAlert aria-hidden className="h-3.5 w-3.5" />}
-      {verdict.label}
-    </span>
-  );
-}
-
 /* -- the cards already scheduled, and the one act that can take one back -------------- */
 
 /**
- * CARDS RECORDED WHOSE DATE HAS NOT ARRIVED.
+ * Cards recorded whose day has not come. None is said in words: it is what an operator checks
+ * before recording another.
  *
- * `pending` is the ordinary empty case, and an empty list is stated rather than left blank:
- * "nothing is scheduled" is a fact an operator checks before recording, and a blank space
- * answers it only by implication.
- *
- * WITHDRAWING IS THE COMPENSATING ENTRY, NOT A DELETE. Rate history is append-only, so the
- * API records the withdrawal as its own row and both facts stay readable — which is why
- * the button says Withdraw and the copy says the card stays in the history.
+ * Withdrawing is an entry of its own, not a delete: rate history only grows, so both facts stay
+ * readable, which is why the button says Withdraw.
  */
 function ScheduledCards({
   card,
   access,
+  heading,
+  done,
+  onDone,
 }: {
   card: RateCard;
-  access: { allowed: boolean; reason: string | null };
+  access: Access;
+  /** Takes focus after a card is recorded or withdrawn. */
+  heading: RefObject<HTMLHeadingElement | null>;
+  done: { at: number; label: string };
+  onDone: (done: { at: number; label: string }) => void;
 }) {
   const scheduled = pendingCards(card);
   return (
-    <section className="space-y-2 border-t border-line pt-3">
-      <h4 className="text-body font-semibold text-ink">
-        Scheduled changes
-      </h4>
+    <section className="border-t border-line pt-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3
+          ref={heading}
+          tabIndex={-1}
+          className="scroll-mt-20 rounded-sm text-body font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
+        >
+          Scheduled changes
+        </h3>
+        <SavedTick at={done.at} label={done.label} />
+      </div>
       {scheduled.length === 0 ? (
-        <p className="text-meta text-ink-muted">
+        <p className="mt-1 text-meta text-ink-muted">
           Nothing is scheduled. The card above prices every new purchase.
         </p>
       ) : (
         <ul className="divide-y divide-line">
           {scheduled.map((pending) => (
-            <li key={pending.effective_from}>
-              <ScheduledCard pending={pending} inForce={card} access={access} />
+            <li key={pending.effective_from} className="py-3 last:pb-0">
+              <ScheduledCard
+                pending={pending}
+                inForce={card}
+                access={access}
+                heading={heading}
+                onWithdrawn={() => onDone({ at: Date.now(), label: "Withdrawn" })}
+              />
             </li>
           ))}
         </ul>
@@ -754,83 +618,97 @@ function ScheduledCard({
   pending,
   inForce,
   access,
+  heading,
+  onWithdrawn,
 }: {
   pending: PendingCard;
   inForce: RateCard;
-  access: { allowed: boolean; reason: string | null };
+  access: Access;
+  heading: RefObject<HTMLHeadingElement | null>;
+  onWithdrawn: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const inline = useInlineForm();
+  const starts = formatIST(pending.effective_from, { year: true });
   return (
-    <div className="py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-body text-ink">
-          <CalendarClock aria-hidden className="mr-1 inline h-3.5 w-3.5" />
-          Starts {formatIST(pending.effective_from)}
-        </p>
-        {access.allowed && !open && (
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
-            <Undo2 aria-hidden className="h-3.5 w-3.5" />
+    <>
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
+        <div className="min-w-0">
+          <p className="text-body font-emphasis text-ink">Starts {starts}</p>
+          <ul className="mt-1 space-y-1 text-meta text-ink-muted">
+            {voicesOf(pending).map((cell) => {
+              const before = rateOf(inForce, cell.pack_id, cell.voice_tier);
+              return (
+                <li key={cell.voice_tier}>
+                  {cell.tier_label}: {rate(cell.inr_per_min)} a minute{" "}
+                  {before !== null && <DeltaNote delta={rateDelta(before, cell.inr_per_min)} />}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {access.allowed && !inline.open && (
+          <ActionButton
+            ref={inline.opener}
+            variant="secondary-sm"
+            aria-label={`Withdraw the card that starts ${starts}`}
+            onClick={inline.show}
+          >
             Withdraw
-          </button>
+          </ActionButton>
         )}
       </div>
-
-      <ul className="mt-2 space-y-1 text-meta text-ink-muted">
-        {voicesOf(pending).map((cell) => {
-          const before = rateOf(inForce, cell.pack_id, cell.voice_tier);
-          return (
-            <li key={cell.voice_tier}>
-              {cell.tier_label}:{" "}
-              {formatRupeeRateExact(cell.inr_per_min)}/min{" "}
-              {before !== null && <DeltaNote delta={rateDelta(before, cell.inr_per_min)} />}
-            </li>
-          );
-        })}
-      </ul>
-
-      {open && <WithdrawForm pending={pending} onDone={() => setOpen(false)} />}
-    </div>
+      {inline.open && (
+        <WithdrawForm
+          pending={pending}
+          formRef={inline.form}
+          onCancel={inline.cancel}
+          onWithdrawn={() => {
+            // This row leaves the list with the card.
+            inline.landing.current = heading.current;
+            onWithdrawn();
+            inline.saved();
+          }}
+        />
+      )}
+    </>
   );
 }
 
-function WithdrawForm({ pending, onDone }: { pending: PendingCard; onDone: () => void }) {
+function WithdrawForm({
+  pending,
+  formRef,
+  onCancel,
+  onWithdrawn,
+}: {
+  pending: PendingCard;
+  formRef: RefObject<HTMLFormElement | null>;
+  onCancel: () => void;
+  onWithdrawn: () => void;
+}) {
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
   const withdraw = useCancelRateCard();
-  const withdrawFeedback = useActionFeedback(withdraw, {
-    errorDisplay: "inline",
-    successToast: "Rate card withdrawn",
-  });
-  // Closed from the outcome, not a per-call `onSuccess`: only `run` raises the toast from
-  // its own promise, which still settles after this form has unmounted.
-  useEffect(() => {
-    if (withdrawFeedback.status === "success") onDone();
-  }, [withdrawFeedback.status, onDone]);
+  const feedback = useActionFeedback(withdraw, { errorDisplay: "inline" });
   const valid = useFormValidation();
-  const word = "WITHDRAW";
-  const ready = confirmationMatches(confirm, word, "exact");
-  // The earliest date is not part of a withdrawal's refusals, so nothing is passed for it.
+  useUnsavedGuard(reason.trim() !== "" || confirm !== "");
+  const ready = confirmationMatches(confirm, "WITHDRAW", "exact");
+  // The first day a card may start is not part of a withdrawal's refusals.
   const refusal = cardRefusal(withdraw.error, null);
 
   return (
     <form
-      className="mt-3 space-y-3 border-t border-line pt-3"
+      ref={formRef}
+      className="mt-3 space-y-4 border-t border-line pt-4"
       noValidate
       onSubmit={valid.onSubmit(() => {
         if (!ready || withdraw.isPending) return;
-        withdrawFeedback.run(
-          // THE SERVER'S OWN INSTANT, ECHOED. Re-deriving it here would be a second
-          // spelling of one fact, and the step-up header is built from this string.
+        withdraw.mutate(
+          // The server's own instant, sent back as it came: the step-up header is built from it.
           { effectiveFrom: pending.effective_from, reason: reason.trim() },
+          { onSuccess: onWithdrawn },
         );
       })}
     >
-      {refusal ? (
-        <CardRefusalNotice refusal={refusal} />
-      ) : (
-        withdraw.error && <WriteFailure error={withdraw.error} actionLabel="Withdraw" />
-      )}
-
       <label className="block">
         <span className={FIELD_LABEL}>Why are you withdrawing it?</span>
         <input
@@ -839,40 +717,42 @@ function WithdrawForm({ pending, onDone }: { pending: PendingCard; onDone: () =>
           minLength={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="e.g. superseded by the October card"
           className={FIELD}
         />
         {valid.error("withdrawReason")}
         <span className={FIELD_HINT}>
-          Saved with the withdrawal. The card stays in the history.
+          Saved with the withdrawal, like &ldquo;superseded by the October card&rdquo;. The card stays in the history.
         </span>
       </label>
-
       <TypedConfirmation
         match="exact"
         id={`withdraw-card-${pending.effective_from}`}
-        phrase={word}
+        phrase="WITHDRAW"
         value={confirm}
         onChange={setConfirm}
         hint="Clients already told are not told again. Tell them yourself."
       />
-
-      <div className="flex gap-2">
+      <FormFoot
+        problem={
+          refusal ? (
+            <CardRefusalNotice refusal={refusal} />
+          ) : withdraw.error ? (
+            <WriteFailure error={withdraw.error} actionLabel="Withdraw" />
+          ) : null
+        }
+        note={ready ? null : "Type WITHDRAW to go on."}
+        onCancel={onCancel}
+      >
         <ActionButton
           type="submit"
-          variant="primary-sm"
           disabled={!ready}
-          status={withdrawFeedback.status}
+          status={feedback.status}
           pendingLabel="Withdrawing…"
           successLabel="Withdrawn"
         >
-          <Undo2 aria-hidden className="h-3.5 w-3.5" />
           Withdraw
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
+      </FormFoot>
     </form>
   );
 }
@@ -932,176 +812,134 @@ function isVoiceTier(value: string): value is VoiceTier {
 }
 
 /**
- * One margin verdict about the card in force: its title on one line and the server's
- * figures under it, ruled on the left in its tone. Not a `NoticeBox`: three tinted boxes
- * under a table read as three failures, and only one of these (the refusal) is one.
+ * One price for each voice, a day, a reason and a typed word. No box per pack: every pack sells a
+ * minute at the same price (D-1182).
+ *
+ * The prices are text boxes: a number box hands JavaScript a float, which the API refuses. What is
+ * typed is what is sent. The day is sent as midnight in India (`cardInstant`).
  */
-function MarginVerdict({
-  tone,
-  title,
-  children,
-}: {
-  tone: "warn" | "stop";
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`border-l-2 py-1 pl-3 text-meta text-ink-muted ${tone === "stop" ? "border-danger" : "border-warn"}`}
-    >
-      <p className={`flex items-start gap-1.5 font-medium ${tone === "stop" ? "text-danger" : "text-ink"}`}>
-        <TriangleAlert aria-hidden className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone === "stop" ? "text-danger" : "text-warn"}`} />
-        <span>{title}</span>
-      </p>
-      {children}
-    </div>
-  );
-}
-
-function RecordCardSection({
+function RecordCardForm({
   card,
-  access,
+  formRef,
+  onCancel,
+  onRecorded,
 }: {
   card: RateCard;
-  access: { allowed: boolean; reason: string | null };
+  formRef: RefObject<HTMLFormElement | null>;
+  onCancel: () => void;
+  onRecorded: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  if (!access.allowed) {
-    return (
-      <p className="border-t border-line pt-3 text-meta text-ink-muted">
-        {access.reason ?? "Your admin account cannot change platform configuration."}
-      </p>
-    );
-  }
-  return (
-    <section className="space-y-2 border-t border-line pt-3">
-      {open ? (
-        <RecordCardForm card={card} onDone={() => setOpen(false)} />
-      ) : (
-        <button type="button" className={TEXT_ACTION} aria-expanded={false} onClick={() => setOpen(true)}>
-          Record a new card
-        </button>
-      )}
-    </section>
-  );
-}
-
-/**
- * THE FORM. One price per voice, a date, a reason and a typed confirmation. No box per pack:
- * every pack sells a minute at the same price (D-1182).
- *
- * The boxes are `type="text"` with `inputMode="decimal"` and NOT `type="number"`: a number
- * input hands JavaScript a float, and the API refuses a JSON number outright with a
- * sentence saying why ("a JSON number is a binary float and cannot hold a rupee amount").
- * What the operator typed is what is sent, character for character.
- *
- * The date is a DAY, sent as midnight IST with the offset written in — see `cardInstant`,
- * which also explains why the step-up header cannot be built from `toISOString()`.
- */
-function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }) {
   const voices = voicesOf(card);
-  const [draft, setDraft] = useState<Record<string, string>>(() => {
-    const seeded: Record<string, string> = {};
-    // Pre-filled from the card in force, so changing one price never means retyping the other.
-    for (const voice of voices) seeded[voice.voice_tier] = voice.inr_per_min;
-    return seeded;
-  });
+  // Filled from the card in force, so changing one price never means retyping the other.
+  const [filled] = useState<Record<string, string>>(() =>
+    Object.fromEntries(voices.map((voice) => [voice.voice_tier, voice.inr_per_min])),
+  );
+  const [draft, setDraft] = useState(filled);
   const [day, setDay] = useState("");
+  const [dayMissing, setDayMissing] = useState(false);
+  const dayBox = useRef<HTMLDivElement>(null);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
 
   const save = useRecordRateCard();
-  const saveFeedback = useActionFeedback(save, {
-    errorDisplay: "inline",
-    successToast: "Rate card recorded",
-  });
-  // Closed from the outcome, as the withdraw form is.
-  useEffect(() => {
-    if (saveFeedback.status === "success") onDone();
-  }, [saveFeedback.status, onDone]);
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const valid = useFormValidation();
-  const word = "RECORD";
-  const ready = confirmationMatches(confirm, word, "exact");
+  useUnsavedGuard(
+    day !== "" ||
+      reason.trim() !== "" ||
+      confirm !== "" ||
+      Object.keys(draft).some((voice) => draft[voice] !== filled[voice]),
+  );
+  const ready = confirmationMatches(confirm, "RECORD", "exact");
 
   const earliestDay = earliestPickableDate(card.earliest_effective_from);
+  const earliest = formatISTDate(earliestDay);
   const days = noticeDays(card);
   const recipients = noticeRecipients(card);
-  const refusal = cardRefusal(save.error, earliestDay);
-  const [dayMissing, setDayMissing] = useState(false);
+  const refusal = cardRefusal(save.error, earliest);
 
-  const submit = valid.onSubmit(() => {
+  const send = () => {
     if (!ready || save.isPending) return;
-    // Null for a day the parser could not read: nothing is sent for an instant nobody picked.
+    // Null for a day that could not be read: nothing is sent for an instant nobody picked.
     const effectiveFrom = cardInstant(day);
     if (effectiveFrom === null) return;
-    saveFeedback.run({
-      effectiveFrom,
-      reason: reason.trim(),
-      clear: (draft.clear ?? "").trim(),
-      studio: (draft.studio ?? "").trim(),
-    });
-  });
+    save.mutate(
+      {
+        effectiveFrom,
+        reason: reason.trim(),
+        clear: (draft.clear ?? "").trim(),
+        studio: (draft.studio ?? "").trim(),
+      },
+      { onSuccess: onRecorded },
+    );
+  };
 
   return (
     <form
-      className="space-y-3"
+      ref={formRef}
+      className="space-y-4 border-y border-line py-4"
       noValidate
       onSubmit={(event) => {
-        // The picker is a button, not a constrained input, so its "required" is said here,
-        // beside the other refusals rather than after them.
-        if (!day) setDayMissing(true);
-        submit(event);
+        let refused = true;
+        valid.onSubmit(() => {
+          refused = false;
+          send();
+        })(event);
+        if (day) return;
+        // The picker is a button, which the form's own check cannot see, so the day is asked for
+        // here and takes focus, unless that check already put it on an empty box above.
+        setDayMissing(true);
+        const box = dayBox.current;
+        const at = document.activeElement;
+        if (refused && box && at && box.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_PRECEDING) return;
+        // After the message is drawn, so it is read out with the button it belongs to.
+        requestAnimationFrame(() => box?.querySelector("button")?.focus());
       }}
     >
-      {refusal ? (
-        <CardRefusalNotice refusal={refusal} />
-      ) : (
-        save.error && <WriteFailure error={save.error} actionLabel="Record card" />
-      )}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {voices.map((voice) => {
-          const typed = draft[voice.voice_tier] ?? "";
-          return (
-            <label key={voice.voice_tier} className="block">
-              <span className={FIELD_LABEL}>{voice.tier_label}, ₹ a minute</span>
-              <input
-                {...valid.field(voice.voice_tier, `Enter the price of a ${voice.tier_label} minute.`)}
-                required
-                value={typed}
-                onChange={(e) => setDraft((held) => ({ ...held, [voice.voice_tier]: e.target.value }))}
-                // `text`, never `number`: money reaches the server as the exact string that
-                // was typed (hard rule 7).
-                inputMode="decimal"
-                className={`${FIELD} font-mono`}
-              />
-              {valid.error(voice.voice_tier)}
-              <span className="mt-1 block text-meta">
-                <DeltaNote delta={rateDelta(voice.inr_per_min, typed)} />
-              </span>
-            </label>
-          );
-        })}
+      <h3 className="text-body font-semibold text-ink">A new card</h3>
+      <div>
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          {voices.map((voice) => {
+            const typed = draft[voice.voice_tier] ?? "";
+            return (
+              <label key={voice.voice_tier} className="block">
+                <span className={FIELD_LABEL}>{voice.tier_label}, ₹ a minute</span>
+                <input
+                  {...valid.field(voice.voice_tier, `Enter the price of a ${voice.tier_label} minute.`)}
+                  required
+                  value={typed}
+                  onChange={(e) => setDraft((held) => ({ ...held, [voice.voice_tier]: e.target.value }))}
+                  inputMode="decimal"
+                  className={`${FIELD} font-mono`}
+                />
+                {valid.error(voice.voice_tier)}
+                <span className="mt-1 block text-meta">
+                  <DeltaNote delta={rateDelta(voice.inr_per_min, typed)} />
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-meta text-ink-muted">The same price applies to every pack.</p>
       </div>
-      <p className="text-meta text-ink-muted">The same price applies to every pack.</p>
 
-      <DatePicker
-        label="The day the new rates start (IST)"
-        value={day || null}
-        min={earliestDay ?? undefined}
-        error={dayMissing ? "Pick the day these rates start." : null}
-        onChange={(picked) => {
-          setDay(picked ?? "");
-          setDayMissing(false);
-        }}
-        hint={
-          earliestDay === null
-            ? "Clients get notice first, so a card cannot start today."
-            : `Clients are given ${
-                days === null ? "notice" : `${days} days' notice`
-              }, so the earliest day is ${earliestDay}. Starts at midnight IST.`
-        }
-      />
+      <div ref={dayBox} className="scroll-my-24">
+        <DatePicker
+          label="The day the new rates start (IST)"
+          value={day || null}
+          min={earliestDay ?? undefined}
+          error={dayMissing ? "Pick the day these rates start." : null}
+          onChange={(picked) => {
+            setDay(picked ?? "");
+            setDayMissing(false);
+          }}
+          hint={
+            earliest === null
+              ? "Clients get notice first, so a card cannot start today."
+              : `Clients are given ${days === null ? "notice" : `${days} days' notice`}, so the earliest day is ${earliest}. Starts at midnight IST.`
+          }
+        />
+      </div>
 
       <label className="block">
         <span className={FIELD_LABEL}>Why are these rates changing?</span>
@@ -1111,34 +949,26 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
           minLength={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="e.g. Cartesia raised its per-character price in September"
           className={FIELD}
         />
         {valid.error("reason")}
         <span className={FIELD_HINT}>
-          Saved on the card for later readers.
+          Saved on the card for later readers, like &ldquo;Cartesia raised its per-character price&rdquo;.
         </span>
       </label>
 
-      {/* THE SIZE OF WHAT IS ABOUT TO BE SENT, before it is sent. The founder's condition on
-          this whole feature is that every affected client is told; this is where an
-          operator learns how many that is, rather than from the replies. */}
       <NoticeBox
         tone="warn"
         title={
           recipients === null
             ? "We do not know how many clients would be emailed"
-            : `${recipients} client${
-                recipients === 1 ? "" : "s"
-              } will be emailed as soon as you record this`
+            : `${recipients} client${recipients === 1 ? "" : "s"} will be emailed as soon as you record this`
         }
       >
         <p className="mt-1">
           {recipients === null
             ? "Count not sent, so no number is shown rather than a guessed one. Every affected client is still emailed."
-            : "They hear the new rates and start day as soon as you record."}
-        </p>
-        <p>
+            : "They hear the new rates and the day they start."}{" "}
           Credit already bought is not repriced.
         </p>
       </NoticeBox>
@@ -1146,38 +976,38 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
       <TypedConfirmation
         match="exact"
         id="record-rate-card"
-        phrase={word}
+        phrase="RECORD"
         value={confirm}
         onChange={setConfirm}
         hint="A recorded card can't be edited, only withdrawn before its date. The email goes out at once."
       />
 
-      <div className="flex gap-2">
+      <FormFoot
+        problem={
+          refusal ? (
+            <CardRefusalNotice refusal={refusal} />
+          ) : save.error ? (
+            <WriteFailure error={save.error} actionLabel="Record card" />
+          ) : null
+        }
+        note={ready ? null : "Type RECORD to go on."}
+        onCancel={onCancel}
+      >
         <ActionButton
           type="submit"
-          variant="primary-sm"
           disabled={!ready}
-          status={saveFeedback.status}
+          status={feedback.status}
           pendingLabel="Recording…"
           successLabel="Recorded"
         >
-          <Save aria-hidden className="h-3.5 w-3.5" />
           Record card
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
+      </FormFoot>
     </form>
   );
 }
 
-/**
- * The refusal, in the server's sentences under this console's advice.
- *
- * `role="alert"`, like every other refusal on these screens: it interrupts an operator
- * mid-task and the words after "nothing was saved" are the ones they act on.
- */
+/** The refusal, in the server's sentences under this console's advice. */
 function CardRefusalNotice({
   refusal,
 }: {
@@ -1185,10 +1015,7 @@ function CardRefusalNotice({
 }) {
   return (
     <div role="alert">
-      <NoticeBox
-        tone="stop"
-        title={refusal.title}
-      >
+      <NoticeBox tone="stop" title={refusal.title}>
         <p className="mt-1">{refusal.advice}</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {refusal.sentences.map((sentence) => (
@@ -1215,7 +1042,7 @@ function DeltaNote({ delta }: { delta: RateDelta | null }) {
   return (
     <span className={up ? "text-warn" : "text-ink-muted"}>
       <span aria-hidden>{up ? "↑" : "↓"}</span> {up ? "up" : "down"}{" "}
-      {formatRupeeRateExact(delta.amount)}
+      {rate(delta.amount)}
       {delta.percent === null ? "" : ` (${delta.percent}%)`}
     </span>
   );
