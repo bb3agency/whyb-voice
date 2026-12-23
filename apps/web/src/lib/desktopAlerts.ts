@@ -131,11 +131,19 @@ export function useDesktopAlerts(
     for (const id of ids) known.add(id);
     if (state !== "on" || fresh.length === 0) return;
     for (const item of fresh) {
-      const note = new Notification(item.title, { body: item.detail, tag: item.id });
+      // `item.href` is realm-relative ("/leads/…"), like the queue screen reads it.
+      const path = href(`/c/${slug}${item.href ?? "/attention"}`);
+      let note: Notification;
+      try {
+        note = new Notification(item.title, { body: item.detail, tag: item.id });
+      } catch {
+        // Chrome on Android refuses the constructor; there an alert can only come from the service
+        // worker, which this phone has once phone alerts are on (its push says the same then).
+        continue;
+      }
       note.onclick = () => {
         window.focus();
-        // `item.href` is realm-relative ("/leads/…"), like the queue screen reads it.
-        router.push(href(`/c/${slug}${item.href ?? "/attention"}`));
+        router.push(path);
         note.close();
       };
     }

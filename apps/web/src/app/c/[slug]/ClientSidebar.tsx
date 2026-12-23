@@ -222,7 +222,7 @@ export function ClientSidebar({
           a block-level label is the wrong element), and a `<p>` inside a `<span>` is
           invalid markup that the parser silently unnests. */}
       <SidebarLabel isCollapsed={isCollapsed}>
-        {me.error != null ? (
+        {me.error != null && me.data === undefined ? (
           <>
             <span className="block truncate text-body font-semibold text-warn">
               Account not read

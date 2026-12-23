@@ -37,6 +37,7 @@ import { saveCsv } from "@/lib/csvDownload";
 import { accountAction, withAccountCode } from "./accountCode";
 
 import {
+  ApiProblem,
   apiRequest,
   type CallDetail,
   type CallSummary,
@@ -160,7 +161,10 @@ export function useWriteAccess(
 ): WriteAccess {
   const me = useMe(session);
 
-  if (me.error) {
+  // With an answer on hand, a re-read that got no answer changes nothing: a dropped connection
+  // would otherwise shut every control on the page until it was loaded again. A refusal does.
+  const refused = me.error instanceof ApiProblem && (me.error.status === 401 || me.error.status === 403);
+  if (me.error && (!me.data || refused)) {
     // A permanently dead control with no explanation is the worst of both worlds; say
     // that we could not find out rather than implying a refusal we did not receive.
     return {
