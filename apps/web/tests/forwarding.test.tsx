@@ -93,6 +93,9 @@ describe("Phone numbers > Your existing number", () => {
     const change = await screen.findByRole("button", { name: "Change" });
     await waitFor(() => expect((change as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(change);
+    // Nothing is changed yet, so there is nothing to save and no new code to dial.
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("How long your phone rings first"), { target: { value: "25" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("That change was refused.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

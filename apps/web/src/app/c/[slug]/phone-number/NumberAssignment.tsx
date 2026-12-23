@@ -35,6 +35,7 @@ import { useAgents, type AgentDirection } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { NOT_ACTIVATED_CODE, ON_INBOUND_LINE_CODE, useAssignNumber } from "@/lib/api/numberProvisioning";
 import { useClientRealm } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Detach: the recovery path from a wrong choice. */
 const NOBODY = "";
@@ -70,6 +71,7 @@ export function NumberAssignment({
   /** The choice not saved yet; undefined shows whichever agent the number is on now. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
   const agentId = chosen === undefined ? currentAgentId : chosen;
+  useUnsavedGuard(line === null && agentId !== currentAgentId && !(assign.isSuccess && assign.variables.agentId === agentId));
 
   if (line !== null) {
     return (

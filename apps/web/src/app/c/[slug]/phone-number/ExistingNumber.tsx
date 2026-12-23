@@ -192,12 +192,11 @@ function LineSettings({
   const [confirming, setConfirming] = useState(false);
   // A saved change is nothing until its codes are dialled, so they open with that said above them.
   const [toDial, setToDial] = useState(false);
-  useUnsavedGuard(
-    editing &&
-      (mode !== line.mode ||
-        targetId !== line.whyb_number_id ||
-        (mode === "conditional" && seconds !== (line.ring_seconds || DEFAULT_RING_SECONDS))),
-  );
+  const changed =
+    mode !== line.mode ||
+    targetId !== line.whyb_number_id ||
+    (mode === "conditional" && seconds !== (line.ring_seconds || DEFAULT_RING_SECONDS));
+  useUnsavedGuard(editing && changed);
   const target = line.whyb_number_e164;
   // The last test may have passed before the number it forwarded to went.
   const status = target ? STATUS_COPY[line.status] : ({ tone: "stop", text: "Not working" } as const);
@@ -311,7 +310,7 @@ function LineSettings({
               <p className="text-meta text-ink-muted">Then dial the new codes and test again.</p>
               {change.error != null && <ProblemNotice error={change.error} />}
               <div className="flex flex-wrap gap-2">
-                <ActionButton type="submit" status={changeFeedback.status} pendingLabel="Saving…" successLabel="Saved" disabled={!allowed}>
+                <ActionButton type="submit" status={changeFeedback.status} pendingLabel="Saving…" successLabel="Saved" disabled={!allowed || !changed}>
                   Save
                 </ActionButton>
                 <ActionButton variant="secondary" disabled={change.isPending} onClick={() => setEditing(false)}>
