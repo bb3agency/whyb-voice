@@ -83,6 +83,7 @@ export function TurnDetectionRow({
         value={`${TURN_DETECTION_LABELS[data.turn_detection_effective]}, pause ${formatPause(data.turn_silence_ms_effective)}`}
         action={
           <RowAction
+            name="How this agent knows the caller has finished"
             canChange={write.allowed}
             editing={editor.editing}
             changed={changed}

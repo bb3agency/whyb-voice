@@ -227,7 +227,7 @@ describe("coming back to the tab", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/earlier messages could not be loaded/i),
+        screen.getByText(/earlier messages did not load/i),
       ).toBeTruthy();
     });
   });

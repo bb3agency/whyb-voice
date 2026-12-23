@@ -9,9 +9,9 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 /** The page the button opens is closed to staff, so they are told who can act instead. */
-const ASK_OWNER = "Ask the account owner to add credit.";
+export const ASK_OWNER = "Ask the account owner to add credit.";
 
-function useCanAddCredit(): boolean {
+export function useCanAddCredit(): boolean {
   return useWriteAccess(useClientRealm().session, "org:manage", "add credit").allowed;
 }
 
@@ -59,7 +59,7 @@ export function HeldNumberNotice({
       <p>Nobody answers {plural ? "them" : "it"}, and no rent is charged.</p>
       {canAddCredit ? null : <p>{ASK_OWNER}</p>}
       {/* Kept on screen, not behind a tap: a released number is lost for good. */}
-      <p>Once released, we can&apos;t get it back.</p>
+      <p>Once released, we cannot get it back.</p>
     </NoticeBox>
   );
 }

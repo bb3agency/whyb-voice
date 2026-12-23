@@ -1027,7 +1027,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
       await screen.findByText(TITLE);
       expect(screen.getByText(REASON)).toBeTruthy();
       await act(async () => {
-        fireEvent.click(await pressable(document.body, /Turn both on/));
+        fireEvent.click(await pressable(document.body, /Switch both on/));
       });
       await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
       const writes = calls.filter((call) => call.method !== "GET").map((call) => call.path);
@@ -2283,7 +2283,7 @@ describe("the setup checklist reflects the real state", () => {
     const credit = row("Add calling credit");
     expect(credit.textContent).toContain("Done");
     expect(credit.textContent).toContain("₹5,000 left");
-    expect(within(credit).queryByRole("link", { name: /Top up/ })).toBeNull();
+    expect(within(credit).queryByRole("link", { name: /Add credit/ })).toBeNull();
   });
 
   it("asks for credit when the server says calls have stopped for want of it", async () => {
@@ -2297,7 +2297,7 @@ describe("the setup checklist reflects the real state", () => {
     await screen.findByText("Add calling credit");
     const credit = row("Add calling credit");
     expect(credit.textContent).toContain("To do");
-    expect(within(credit).getByRole("link", { name: /Top up/ })).toBeTruthy();
+    expect(within(credit).getByRole("link", { name: /Add credit/ })).toBeTruthy();
   });
 
   it("says it could not check, rather than 'to do', when the wallet read failed", async () => {
@@ -2308,7 +2308,7 @@ describe("the setup checklist reflects the real state", () => {
 
     await screen.findByText("Add calling credit");
     const credit = row("Add calling credit");
-    expect(credit.textContent).toContain("Couldn't check this.");
+    expect(credit.textContent).toContain("Could not check this.");
     expect(credit.textContent).not.toContain("To do");
   });
 
@@ -2473,7 +2473,7 @@ describe("progressive disclosure defaults", () => {
     expect(screen.getByRole("link", { name: "Change in Lead details" }).getAttribute("href")).toBe(
       "/c/acme/settings/lead-details",
     );
-    expect(screen.getByRole("link", { name: "Open line" }).getAttribute("href")).toBe("/c/acme/inbound/line-1");
+    expect(screen.getByRole("link", { name: "Open the line" }).getAttribute("href")).toBe("/c/acme/inbound/line-1");
     // Read-only: one editor per list, and it is on Lead details (D-1029).
     expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
   });

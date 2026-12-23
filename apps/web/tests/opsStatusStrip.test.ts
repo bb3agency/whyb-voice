@@ -40,10 +40,10 @@ describe("the ops status strip", () => {
     expect(stuckFact(older).tone).toBe("unknown");
   });
 
-  it("says not checked, never 0 drifted, when nothing was checked", () => {
+  it("says not checked, never 0 differ, when nothing was checked", () => {
     expect(driftFact({ ...DRIFT, never_checked: 70, in_sync: 0 })).toEqual({ value: "Not checked", tone: "unknown" });
     expect(driftFact({ ...DRIFT, never_checked: 5, in_sync: 65 })).toEqual({ value: "5 not checked", tone: "unknown" });
-    expect(driftFact({ ...DRIFT, out_of_sync: 2, in_sync: 68 })).toEqual({ value: "2 drifted", tone: "warn" });
-    expect(driftFact(DRIFT)).toEqual({ value: "0 drifted", tone: "ok" });
+    expect(driftFact({ ...DRIFT, out_of_sync: 2, in_sync: 68 })).toEqual({ value: "2 differ", tone: "warn" });
+    expect(driftFact(DRIFT)).toEqual({ value: "0 differ", tone: "ok" });
   });
 });

@@ -137,7 +137,7 @@ export function WhatsAppMessage({
     return (
       <ProblemNotice
         what="Your approved messages did not load."
-        error={templates.error ?? new Error("We could not load your approved messages.")}
+        error={templates.error ?? new Error("Your approved messages did not load.")}
         onRetry={() => void templates.refetch()}
       />
     );

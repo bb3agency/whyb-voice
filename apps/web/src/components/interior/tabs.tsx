@@ -197,8 +197,8 @@ export type TabsProps = {
 };
 
 /**
- * PLAIN UNDERLINE TABS (REDESIGN-2): a row of words on a hairline, the selected one in ink
- * with a brand underline. No card around them, no filled strip, no sliding plateau: the
+ * PLAIN UNDERLINE TABS (REDESIGN-2): a row of words on a hairline, the selected one in the
+ * selected green (in ink on the campaign screens) with a brand underline. No card around them, no filled strip, no sliding plateau: the
  * founder asked for almost no motion, and a tab switch is a state change the underline
  * already shows. The panel takes its spacing from the caller (`panelClassName`), so a tab
  * row, a form and a list on one screen share one left edge.
@@ -266,7 +266,7 @@ export function Tabs({
                   item.disabled
                     ? "cursor-default border-transparent text-ink-faint forced-colors:border-[color:Canvas]"
                     : selected
-                      ? "border-brand-strong font-emphasis text-ink"
+                      ? "border-brand-strong font-emphasis text-ink [:root:has([data-look=whyb])_&]:text-brand-strong"
                       : "border-transparent text-ink-muted forced-colors:border-[color:Canvas] hover:text-ink"
                 }`}
               >

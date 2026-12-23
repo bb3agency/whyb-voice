@@ -35,17 +35,17 @@ function sourceOf(value: string): Pick<Narrowing, "campaignId" | "lineId"> {
 
 export const FILTER_COPY = {
   agent: "Agent",
-  anyAgent: "Every agent",
+  anyAgent: "Any agent",
   source: "Campaign or line",
-  anySource: "Every campaign and line",
+  anySource: "Any campaign or line",
   lines: "Inbound lines",
   campaigns: "Campaigns",
   direction: "Which way",
-  bothWays: "In and out",
+  bothWays: "Both ways",
   clear: "Clear filters",
   goneAgent: "The agent you chose",
   goneSource: "The campaign or line you chose",
-  unread: "We could not list your agents, lines and campaigns.",
+  unread: "Your agents, lines and campaigns did not load.",
 } as const;
 
 /**
@@ -70,7 +70,7 @@ export function PerformanceFilters({
   const campaignChoices = (campaigns.data ? campaigns.data : []).filter((c) => !c.archived_at || c.id === value.campaignId);
   const lineChoices = lines.data ? lines.data : [];
   // What is chosen and not on its list (removed since, or the list did not load) is still named: the
-  // field would otherwise read "Every agent" over figures of one.
+  // field would otherwise read "Any agent" over figures of one.
   const agentMissing = value.agentId !== undefined && !agentChoices.some((agent) => agent.id === value.agentId);
   const sourceMissing =
     (value.campaignId !== undefined && !campaignChoices.some((c) => c.id === value.campaignId)) ||

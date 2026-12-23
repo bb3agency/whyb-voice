@@ -177,7 +177,7 @@ describe("the verdict", () => {
       routes(detail({ outcome_tag: "needs_you", callback_requested: true, callback: null })),
     );
     expect(await screen.findByRole("heading", { name: "Needs you" })).toBeTruthy();
-    expect(screen.getByText("They asked for a call back. None is booked.")).toBeTruthy();
+    expect(screen.getByText("They asked for a call-back. None is booked.")).toBeTruthy();
   });
 
   it("states the server's refusal as a sentence, not a dead button", async () => {
@@ -274,7 +274,7 @@ describe("the verdict", () => {
 
     await renderClientPage(page, routes(detail({ summary: null, summary_state: "failed" })));
     expect(
-      await screen.findByText("Couldn't write a summary. Read the conversation."),
+      await screen.findByText("Could not write a summary. Read the conversation."),
     ).toBeTruthy();
   });
 
@@ -415,7 +415,7 @@ describe("the conversation", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("radio", { name: "English" }));
-    expect(screen.getByText("Couldn't prepare the English.")).toBeTruthy();
+    expect(screen.getByText("Could not prepare the English.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/English is being prepared/)).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/calls/c1/translation")).toHaveLength(1);
@@ -969,7 +969,7 @@ describe("what the reading says after the call (4 Nov 2026 call review)", () => 
 
   it("says plainly when the whole reading failed", async () => {
     await renderClientPage(page, routes(detail({ extraction_valid: false, unclear_fields: [] })));
-    expect(await screen.findByText("We couldn't read this call's details. Read the conversation.")).toBeTruthy();
+    expect(await screen.findByText("We could not read the details. Read the conversation.")).toBeTruthy();
   });
 
   it("tags a name that came from the campaign list", async () => {
@@ -1001,7 +1001,7 @@ describe("the call back and the details, round two", () => {
 
   it("does not say the agent booked a call back the reading booked after the call", async () => {
     await renderClientPage(page, routes(detail({ outcome_tag: "call_back_booked", callback: booked })));
-    expect(await screen.findByText("They asked to talk again later, so a call back is booked.")).toBeTruthy();
+    expect(await screen.findByText("They asked to talk again later, so a call-back is booked.")).toBeTruthy();
     expect(screen.queryByText("The caller asked to be called back, and the agent booked it.")).toBeNull();
   });
 
@@ -1067,7 +1067,7 @@ describe("the call back and the details, round two", () => {
     const answered = detail({ outcome_tag: "answered", callback: { ...booked, status: "cancelled" } });
     expect(outcomeReason(answered)).toBe("They asked to talk later. That call-back was cancelled.");
     expect(outcomeReason({ ...answered, callback: { ...booked, status: "cancelled", booked_by: "person" } })).toBe(
-      "Your team booked a call back. It was cancelled.",
+      "Your team booked a call-back. It was cancelled.",
     );
     expect(outcomeReason({ ...answered, callback: null })).toBe(
       "The agent handled the call. Nothing more was asked of you.",

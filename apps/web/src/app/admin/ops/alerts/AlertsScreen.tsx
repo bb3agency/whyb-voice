@@ -236,7 +236,7 @@ export function AlertsScreen() {
             <Panel>
               <ReadFailure
                 error={report.error}
-                what="The platform's alerts could not be read"
+                what="The platform's alerts did not load."
                 onRetry={() => void report.refetch()}
               />
             </Panel>
@@ -449,6 +449,9 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
             </>
           }
         />
+        {recopy.length === 0 && typeof episode.ids?.tenant_id === "string" && (
+          <DetailRow label="Client" value={<AlarmClient tenantId={episode.ids.tenant_id} />} />
+        )}
         <DetailRow label="Times" value={formatCount(episode.occurrences)} />
         <DetailRow label="Started" value={formatIST(episode.first_seen_at, { year: true })} />
         <DetailRow label="Last seen" value={formatIST(episode.last_seen_at)} />
@@ -469,6 +472,16 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
       </dl>
       {recopy.length > 0 && <RecopyActions targets={recopy} />}
     </div>
+  );
+}
+
+/** Whose account the alarm is about: an id alone sent the operator looking through the client list. */
+function AlarmClient({ tenantId }: { tenantId: string }) {
+  const client = useClientRows()(tenantId);
+  return (
+    <Link href={`/admin/tenants/${tenantId}`} className="font-semibold underline underline-offset-2">
+      {client?.name ?? "Open the client"}
+    </Link>
   );
 }
 

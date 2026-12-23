@@ -253,7 +253,7 @@ export function Pagination({
                     key={item}
                     aria-hidden
                     style={{ width: slot }}
-                    className="flex h-8 shrink-0 items-center justify-center text-[12.5px] [:root:has([data-look=whyb])_&]:text-meta text-ink-faint touch:h-11"
+                    className="flex h-8 shrink-0 items-center justify-center text-[0.78125rem] [:root:has([data-look=whyb])_&]:text-meta text-ink-faint touch:h-11"
                   >
                     &hellip;
                   </li>
@@ -268,7 +268,7 @@ export function Pagination({
                     aria-label={`Page ${item}`}
                     aria-current={selected ? "page" : undefined}
                     onClick={() => pagination.goTo(item)}
-                    className={`flex h-8 w-full items-center justify-center rounded-[9px] text-[12.5px] [:root:has([data-look=whyb])_&]:text-meta touch:h-11 tabular-nums outline-none transition-colors duration-150 focus-visible:bg-brand/[0.06] focus-visible:shadow-[inset_0_0_0_1px_var(--brand)] dark:focus-visible:bg-brand-bright/[0.1] dark:focus-visible:shadow-[inset_0_0_0_1px_var(--brand-bright)] ${
+                    className={`flex h-8 w-full items-center justify-center rounded-[9px] text-[0.78125rem] [:root:has([data-look=whyb])_&]:text-meta touch:h-11 tabular-nums outline-none transition-colors duration-150 focus-visible:bg-brand/[0.06] focus-visible:shadow-[inset_0_0_0_1px_var(--brand)] dark:focus-visible:bg-brand-bright/[0.1] dark:focus-visible:shadow-[inset_0_0_0_1px_var(--brand-bright)] ${
                       selected
                         ? "font-emphasis text-white"
                         : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"

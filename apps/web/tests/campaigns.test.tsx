@@ -408,7 +408,7 @@ describe("calls at once on the create page", () => {
         "/v1/call-lines": problem(503, { title: "Unavailable", retryable: true }),
       }),
     );
-    expect(await screen.findByText("We couldn't check your account's limit. It still applies.")).toBeTruthy();
+    expect(await screen.findByText("We could not check your account's limit. It still applies.")).toBeTruthy();
   });
 });
 

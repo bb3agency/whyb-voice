@@ -273,7 +273,7 @@ export function TestCallFollow({
           href={href(`/c/${session.orgSlug}/calls/${call.id}`)}
           className={TEXT_ACTION}
         >
-          Open this call
+          Open the call
         </Link>
       )}
     </section>

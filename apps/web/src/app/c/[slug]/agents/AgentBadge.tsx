@@ -104,7 +104,7 @@ export function liveState(
   return {
     label: plainWords(agent.status),
     tone: "neutral",
-    detail: "We can't tell if it is taking calls. Ask us.",
+    detail: "We cannot tell if it is taking calls. Ask us.",
   };
 }
 

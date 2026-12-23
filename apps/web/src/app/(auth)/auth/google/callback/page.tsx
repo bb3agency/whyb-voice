@@ -89,7 +89,7 @@ export default function GoogleCallbackPage() {
   }
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           {view.kind === "cancelled" && (
             <>

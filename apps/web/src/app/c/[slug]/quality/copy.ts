@@ -12,7 +12,7 @@ export const QUALITY_COPY = {
   stale: "Your quality reports did not refresh.",
   failedBody: "This does not mean there are none.",
   retry: "Try again",
-  emptyTitle: "No quality report yet",
+  emptyTitle: "No quality report yet.",
   emptyBody: "Comes after our first practice calls.",
 
   fixing: "We are fixing these. A new report follows.",

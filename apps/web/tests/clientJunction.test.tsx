@@ -12,7 +12,7 @@ describe("the console junction when it cannot open an account", () => {
     await renderClientPage(<ClientConsoleJunction />, {
       "/v1/me": problem(500, { title: "Server error", detail: "Something went wrong." }),
     });
-    expect(await screen.findByText("We could not open your console")).toBeTruthy();
+    expect(await screen.findByText("We could not open your dashboard")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe(CLIENT_SIGN_IN_PATH);
     expect(document.body.textContent).not.toContain("no list of yours");
   });
@@ -29,16 +29,19 @@ describe("the console junction for a person in more than one account", () => {
       "/v1/auth/client/accounts": {
         accounts: [
           { slug: "rytu-khata", name: "Rytu Khata", role: "owner" },
-          { slug: "rytu-khata-trial", name: "Rytu Khata Trial", role: "owner" },
+          { slug: "rytu-khata-trial", name: "Rytu Khata Trial", role: "staff" },
         ],
         more: false,
       },
     });
-    expect(await screen.findByText("Choose an account")).toBeTruthy();
+    expect(await screen.findByText("Choose a business")).toBeTruthy();
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(hrefs).toContain("/c/rytu-khata");
     expect(hrefs).toContain("/c/rytu-khata-trial");
     expect(screen.getByText("Rytu Khata Trial")).toBeTruthy();
+    // The role's name on the Team page and in the sidebar.
+    expect(screen.getByText("Owner")).toBeTruthy();
+    expect(screen.getByText("Staff")).toBeTruthy();
     expect(document.body.textContent).not.toContain("X-Org-Slug");
   });
 });

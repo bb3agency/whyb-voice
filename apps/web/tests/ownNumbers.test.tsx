@@ -140,7 +140,7 @@ describe("what the page shows for the account's state", () => {
   it("on a trial: says calls use the shared number, offers credit, and marks no step next", async () => {
     await renderClientPage(<PhoneNumberPage />, routes(onTrial()));
     expect(await screen.findByRole("heading", { name: "Your own phone number comes after the trial" })).toBeTruthy();
-    expect(screen.getByText(/Trial calls use a shared number/)).toBeTruthy();
+    expect(screen.getByText(/Test calls use a shared number/)).toBeTruthy();
     const credit = screen.getAllByRole("link", { name: "Add credit" });
     expect(credit).toHaveLength(1);
     expect(credit[0].getAttribute("href")).toContain(CREDITS_HREF);
@@ -477,7 +477,7 @@ describe("buying a number", () => {
     fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Buy this number" }));
     expect(await screen.findByText(/Not enough credit for the first month/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Top up credit" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add credit" })).toBeTruthy();
   });
 
   async function buyAnswering(answer: Record<string, unknown>, extra: Record<string, unknown> = {}) {
@@ -501,8 +501,8 @@ describe("buying a number", () => {
 
   it("asks for a line when no line answers the new number", async () => {
     await buyAnswering({ attachment: "unchanged", replayed: false, first_period: "charged", inbound_line_id: null });
-    expect(screen.getByText("No inbound line answers it yet, so callers hear nothing.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Make a line" }).getAttribute("href")).toBe("/c/acme/inbound");
+    expect(screen.getByText("No Inbound line answers it yet, so callers hear nothing.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "New line" }).getAttribute("href")).toBe("/c/acme/inbound");
   });
 
   it("says the draft line the new number went to answers nobody until it is live", async () => {
@@ -745,7 +745,7 @@ describe("a number on an Inbound line (D-1008)", () => {
       }),
     );
     expect(await screen.findByText("Answers with your Inbound line “Front desk”.")).toBeTruthy();
-    const change = screen.getByRole("link", { name: "Change in Inbound" });
+    const change = screen.getByRole("link", { name: "Change in Inbound: Front desk" });
     expect(change.getAttribute("href")).toBe("/c/acme/inbound/line-1");
     expect(screen.queryByLabelText("Agent")).toBeNull();
     // The line decides who answers, so the card does not also say the agent does.
@@ -925,7 +925,7 @@ describe("the step card on Verify your business", () => {
     });
     expect(await screen.findByText("Phone numbers in your business's name")).toBeTruthy();
     expect(screen.getByText("Next: approval of your business details.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Go to phone numbers" }).getAttribute("href")).toContain(
+    expect(screen.getByRole("link", { name: "Open Phone numbers" }).getAttribute("href")).toContain(
       "/c/acme/phone-number",
     );
     expect(document.body.textContent ?? "").not.toMatch(/bolna/i);

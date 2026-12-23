@@ -182,6 +182,7 @@ export function FoldPanel({
                   tabIndex={0}
                   aria-expanded={open}
                   aria-controls={bodyId}
+                  id={`${bodyId}-name`}
                   onClick={(event) => press(event.currentTarget)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
@@ -214,8 +215,9 @@ export function FoldPanel({
             className={`pointer-events-none mt-1 size-4 shrink-0 self-start text-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
           />
         </div>
-        {/* Hidden, not unmounted, so a half-filled form survives a fold. */}
-        <div id={bodyId} hidden={!open} className="mt-3">
+        {/* Hidden, not unmounted, so a half-filled form survives a fold. A group with the panel's name,
+            because panels of one kind hold the same buttons ("Save", "Add a detail"). */}
+        <div id={bodyId} role="group" aria-labelledby={`${bodyId}-name`} hidden={!open} className="mt-3">
           {children}
         </div>
       </Panel>

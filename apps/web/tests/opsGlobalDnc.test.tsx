@@ -120,11 +120,11 @@ describe("the platform-wide do-not-call list", () => {
 
     const button = await openSuppress();
     expect(document.body.textContent).toContain(
-      "Every client stops dialling these numbers, from the next dispatch decision",
+      "Every client stops dialling these numbers, from the next call round",
     );
     // The half that is NOT affected, said in the same breath, and the distinction the
     // route's own docstring says operators get wrong.
-    expect(document.body.textContent).toContain("Inbound calls are unaffected");
+    expect(document.body.textContent).toContain("Incoming calls are still answered");
     expect(document.body.textContent).toContain(
       "not the national customer preference register",
     );

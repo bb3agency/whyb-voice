@@ -12,11 +12,11 @@
  * server, so while the editor holds unsaved edits Accept waits rather than replace them.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { X } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { ProblemNotice, QUIET_ICON_BUTTON, formatISTStamp } from "@/components/ui";
+import { ProblemNotice, QUIET_ICON_BUTTON, formatIST } from "@/components/ui";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { useLook } from "@/lib/look";
 import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
@@ -24,7 +24,7 @@ import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestio
 const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
   purpose: "What it's for",
   script: "Script",
-  business: "Business details",
+  business: "Business profile",
   facts: "Quick facts",
   calls: "Recent calls",
 };
@@ -86,7 +86,9 @@ export function LeadSuggestions({
   // look "Accept all" is bordered. Campaigns keep the old look, filled.
   const look = useLook();
   const { query, accept, acceptAll, undo, dismiss, check } = api;
-  useActionFeedback(undo, { errorTitle: "It was not put back", successToast: "Put back" });
+  // A screen of one per campaign and line draws this many times over.
+  const headingId = useId();
+  useActionFeedback(undo, { errorTitle: "Could not put it back", successToast: "Put back" });
   const accepting = useActionFeedback(accept, {
     errorDisplay: "inline",
     successToast: (out) => accepted(out.answered),
@@ -112,8 +114,8 @@ export function LeadSuggestions({
     // retry; hidden, it took "Check now" and every waiting change with it.
     if (!query.isError) return null;
     return (
-      <section aria-labelledby="lead-suggestions-heading" className={frame}>
-        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
+      <section aria-labelledby={headingId} className={frame}>
+        <h3 id={headingId} className="text-body font-semibold text-ink">
           Suggested changes
         </h3>
         <div className="mt-2">
@@ -128,9 +130,9 @@ export function LeadSuggestions({
   const count = suggestions.length;
 
   return (
-    <section aria-labelledby="lead-suggestions-heading" className={frame}>
+    <section aria-labelledby={headingId} className={frame}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
+        <h3 id={headingId} className="text-body font-semibold text-ink">
           {count ? `Suggested changes (${count})` : "Suggested changes"}
         </h3>
         {canWrite && !reading && (
@@ -261,6 +263,7 @@ function Row({
             type="button"
             className="-mx-1 inline-flex min-h-6 items-center rounded-sm px-1 text-meta text-ink-muted underline decoration-line underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11"
             aria-expanded={why}
+            aria-label={`${why ? "Hide" : "Why?"}: ${rowName(s)}`}
             aria-controls={reasonId}
             onClick={() => setWhy((open) => !open)}
           >
@@ -280,6 +283,7 @@ function Row({
               status={accept?.status ?? "idle"}
               retryable={accept?.retryable}
               pendingLabel="Accepting…"
+              aria-label={`Accept: ${rowName(s)}`}
               disabled={acceptDisabled && accept?.status !== "pending"}
               onClick={onAccept}
             >
@@ -314,7 +318,7 @@ function Status({
   if (state === "none") return <>Not checked yet.</>;
   if (state === "failed") return <>The last check could not finish.</>;
   if (state === "skipped") {
-    return <>Not checked: {audience === "client" ? "this month's" : "the client's"} AI allowance is used up.</>;
+    return <>Not checked: {audience === "client" ? "this month's" : "the client's"} AI help is used up.</>;
   }
-  return <>Nothing to change{checkedAt ? `, checked ${formatISTStamp(checkedAt)}` : ""}.</>;
+  return <>Nothing to change{checkedAt ? `, checked ${formatIST(checkedAt)}` : ""}.</>;
 }

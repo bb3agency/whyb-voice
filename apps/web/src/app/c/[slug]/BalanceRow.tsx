@@ -5,7 +5,7 @@ import { Wallet as WalletIcon } from "lucide-react";
 
 import { SIDEBAR_ROW_CLASS } from "@/components/sidebarCollapse";
 import { NOTICE_DOT, formatINR } from "@/components/ui";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { minutesLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
 
@@ -22,8 +22,10 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
   const read = useWallet(session);
   const wallet = read.data;
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
-  // Its place is kept for those who will see it, or the foot grows under the last link in view.
-  if (read.isPending && billing) {
+  const asking = useMe(session).isPending;
+  // Its place is kept for those who will see it, and while who that is is still being read, or the
+  // foot grows under the last link in view.
+  if (read.isPending && (billing || asking)) {
     return (
       <span aria-hidden className={`${SIDEBAR_ROW_CLASS} w-full`}>
         <span className="my-1 h-3 w-28 max-w-full animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />

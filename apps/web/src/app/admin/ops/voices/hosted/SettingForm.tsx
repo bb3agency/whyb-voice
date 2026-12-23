@@ -27,7 +27,7 @@ export function SettingForm({
   // A later read that fails leaves the form: every save is refused if the value has moved.
   if (config.error != null && !config.data) {
     return (
-      <ReadFailure error={config.error} what="The setting could not be read" onRetry={() => void config.refetch()} />
+      <ReadFailure error={config.error} what="The setting did not load." onRetry={() => void config.refetch()} />
     );
   }
   if (!config.data) return <Skeleton rows={3} label="Reading the setting" />;

@@ -55,7 +55,6 @@ export function RotateDrawer({
 
   return (
     <Drawer
-      formId={formId}
       open={source !== null}
       onClose={issuedClose.close}
       // The new secret is in the answer and is shown once, so this waits for it.

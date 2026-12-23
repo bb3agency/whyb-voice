@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Section } from "@/components/console/section";
 import { useState } from "react";
 import { Undo2 } from "lucide-react";
@@ -312,8 +314,8 @@ function ClosedPanel({ record }: { record: Closure }) {
         )}
       </dl>
       <p className="mt-2 text-meta">
-        Numbers are unhooked from the agents. The numbers are not released: only release or port
-        them if the client asks.
+        Nobody answers their numbers now. Each number we rent for them is released before its next
+        rent day, within 30 days. Reopen before then to keep it.
       </p>
     </NoticeBox>
     </Panel>
@@ -371,8 +373,10 @@ function CloseForm({
           </p>
           <Why label="What closing does" className="mt-1">
             Nobody at the client can sign in, no outgoing call or campaign runs, no agent can be
-            published and no invitation can be sent or used. The client is emailed, and messaged on
-            WhatsApp if they opted in. Nothing is deleted on the day you close.
+            published and no invite can be sent or used. The client is emailed, and messaged on
+            WhatsApp if they opted in. Nothing is deleted on the day you close. Their numbers stop
+            answering that day, and each one we rent for them is released before its next rent day,
+            within 30 days, unless you reopen.
           </Why>
         </div>
 
@@ -382,7 +386,11 @@ function CloseForm({
           </p>
           <Why className="mt-1">
             The Terms and the Refund Policy say so. If any of it is owed back for a charge made in
-            error, refund it on the credits page first.
+            error, refund it on{" "}
+            <Link href={`/admin/tenants/${tenantId}/credits`} className="font-semibold underline underline-offset-2">
+              Credits
+            </Link>{" "}
+            first.
           </Why>
         </NoticeBox>
 
@@ -438,8 +446,8 @@ function CloseForm({
           {blocked && write.allowed && (
             <span className={`text-meta ${touched ? "text-warn" : "text-ink-muted"}`}>
               {reasonMissing
-                ? "A reason is required: the client is sent it."
-                : "Type CLOSE above to confirm before this can be applied."}
+                ? "Say why. The client is sent it."
+                : "Type CLOSE to go on."}
             </span>
           )}
         </div>

@@ -80,7 +80,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
   return (
     <PageStack>
       <PageTop
-        summary="Fee, ceilings and model surcharge. Each change is a new dated agreement."
+        summary="Fee, limits and model surcharge. Each change is a new dated agreement."
         actions={
           terms.data ? (
             <button
@@ -107,7 +107,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
 
       {/* Two equal halves rather than a side column: the terms and the fee are as long as each other. */}
       <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       {terms.error && (
         <Panel>
@@ -128,7 +128,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
           title="Cannot record terms while the current agreement is unreadable"
         >
           <p className="mt-1 text-meta opacity-90">
-            New terms would replace an agreement nobody can see. Retry above.
+            New terms would replace an agreement nobody can see. Try again above.
           </p>
         </NoticeBox>
         </Panel>
@@ -186,8 +186,8 @@ function TermsFacts({ inEffect }: { inEffect: PlanRow | null }) {
             ? "none recorded"
             : `AI model surcharge ${rate(inEffect.llm_model_surcharge_inr) ?? "none"}/min, ` +
               (inEffect.hard_cap_minutes === null
-                ? "no minute ceiling"
-                : `minute ceiling ${inEffect.hard_cap_minutes}`),
+                ? "no minute limit"
+                : `minute limit ${inEffect.hard_cap_minutes}`),
       },
     ],
     apply: noFill,
@@ -221,9 +221,9 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
     { label: "Second overage rate / min", value: rate(secondOverageRate(row)) },
     // D-455: added for the minutes this client's OWN model choice upgraded.
     { label: "AI model surcharge / min", value: rate(row.llm_model_surcharge_inr) },
-    { label: "Spend ceiling (ours)", value: money(row.hard_cap_spend_inr) },
-    { label: "Minute ceiling (ours)", value: row.hard_cap_minutes === null ? null : formatCount(row.hard_cap_minutes) },
-    { label: "Client's own spend cap", value: money(row.client_cap_spend_inr) },
+    { label: "Spending limit (ours)", value: money(row.hard_cap_spend_inr) },
+    { label: "Minute limit (ours)", value: row.hard_cap_minutes === null ? null : formatCount(row.hard_cap_minutes) },
+    { label: "Client's own spending limit", value: money(row.client_cap_spend_inr) },
     { label: "Most campaign calls at once", value: formatCount(row.concurrency_ceiling) },
     { label: "In effect from", value: row.effective_from ? formatIST(row.effective_from, { year: true }) : "always" },
     { label: "Until", value: row.effective_to ? formatIST(row.effective_to, { year: true }) : "further notice" },

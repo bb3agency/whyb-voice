@@ -171,7 +171,7 @@ describe("checking a list", () => {
     const reasons = list.rows.filter((r) => r.status.kind === "invalid").map((r) =>
       r.status.kind === "invalid" ? r.status.reason : "",
     );
-    expect(reasons).toEqual(["We can't read this number", "Only Indian (+91) numbers are called"]);
+    expect(reasons).toEqual(["We cannot read this number", "Only Indian (+91) numbers are called"]);
   });
 
   it("marks a row whose name or value is longer than the server takes", () => {
@@ -273,9 +273,9 @@ describe("the contact editor", () => {
 
     await screen.findByText(/Added 3 rows from list\.csv/);
     expect(screen.getByText("1 ready")).toBeTruthy();
-    expect(screen.getByText(/1 can't be called/)).toBeTruthy();
+    expect(screen.getByText(/1 cannot be called/)).toBeTruthy();
     expect(screen.getByText(/1 duplicate/)).toBeTruthy();
-    expect(screen.getByText("We can't read this number")).toBeTruthy();
+    expect(screen.getByText("We cannot read this number")).toBeTruthy();
     // The list is only in this page until it is added, so leaving asks.
     expect(hasOpenDrafts()).toBe(true);
   });
@@ -324,7 +324,7 @@ describe("the contact editor", () => {
     await renderClientPage(<Harness initial={entries("phone\n9876543210\n12345\n9876543210")} />, {});
     fireEvent.click(screen.getByRole("button", { name: "Remove 2 that won't be called" }));
     expect(screen.getByText("1 ready")).toBeTruthy();
-    expect(screen.queryByText(/can't be called/)).toBeNull();
+    expect(screen.queryByText(/cannot be called/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove 9876543210" }));
     expect(screen.queryByText("1 ready")).toBeNull();
@@ -332,11 +332,11 @@ describe("the contact editor", () => {
 
   it("edits a row in place: a wrong number fixed becomes ready, and Escape keeps the old row", async () => {
     await renderClientPage(<Harness initial={entries("phone,name\n12345,Priya")} />, {});
-    expect(screen.getByText("We can't read this number")).toBeTruthy();
+    expect(screen.getByText("We cannot read this number")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit 12345" }));
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Phone" }), { key: "Escape" });
-    expect(screen.getByText("We can't read this number")).toBeTruthy();
+    expect(screen.getByText("We cannot read this number")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit 12345" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Phone" }), { target: { value: "98765 43210" } });

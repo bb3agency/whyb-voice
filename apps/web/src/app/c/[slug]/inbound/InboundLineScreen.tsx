@@ -35,6 +35,7 @@ import {
   ANY_LENGTH_LABEL,
   FIELD,
   FIELD_LABEL,
+  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -73,8 +74,10 @@ import { todayOf, useInboundToday } from "@/lib/api/inboundToday";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
+import { clockRange } from "@/lib/clock";
 import { callResult } from "@/lib/resultTone";
 
 import { RecordLoading } from "../ClientPageTop";
@@ -143,7 +146,7 @@ export const VOICE_INFO = "The agent gives the line its voice. Changing it updat
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
 export const SOURCES_INFO = "Pick from What your agents know. Pip reads them when it writes the script.";
 export const SCRIPT_INFO = "Pip writes it from what this line is for and its files and notes. Saving puts it live on this line.";
-const SCRIPT_LOCKED = "You can't change this line's script.";
+const SCRIPT_LOCKED = "You cannot change this line's script.";
 export const NUMBERS_INFO = "A number answers with one line. Adding it here moves it from its old line.";
 export const ARCHIVE_INFO = "A line that still answers a number cannot be archived. Move its numbers first.";
 const ARCHIVE_BLOCKED = "Move its numbers to another line first.";
@@ -154,7 +157,7 @@ type Props = { line: InboundLine; canWrite: boolean; refusal?: string };
 export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: string }) {
   const { session, href } = useClientRealm();
   const line = useInboundLine(session, lineId);
-  const write = useWriteAccess(session, "org:manage", "change inbound lines");
+  const write = useWriteAccess(session, "org:manage", "change Inbound lines");
   // A test call rings a phone, the campaign test call's permission.
   const canTest = useWriteAccess(session, "leads:dispatch", "place test calls");
   const refusal = write.allowed ? undefined : (write.reason ?? undefined);
@@ -165,8 +168,10 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
   const refusedHere = useLineAwaitsPutLive(session, lineId);
   const awaitsPutLive = refusedHere || line.data?.awaits_put_live === true;
   const from = useSearchParams().get("from");
-  const list = { href: href(`/c/${slug}/inbound`), label: "All inbound lines" };
-  const back = jobBack({
+  const list = { href: href(`/c/${slug}/inbound`), label: "All Inbound lines" };
+  // The go-live guide sends the owner here to put the line live or give it a number.
+  const wayBack = useWayBack();
+  const back = wayBack ?? jobBack({
     from,
     agentId: line.data?.agent_id,
     agentName: line.data?.agent_name,
@@ -225,7 +230,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             wrap
             disabled={!write.allowed}
             status={renameFeedback.status}
-            errorMessage={problemToast(rename.error, "That name did not save").description}
+            errorMessage={problemToast(rename.error, "Could not save that name").description}
             validate={(next) => (next.trim() ? null : "Give the line a name.")}
             onSave={(name) => renameFeedback.run({ name })}
           />
@@ -251,6 +256,10 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
               >
                 Put it live
               </ActionButton>
+            ) : wayBack && data.live ? (
+              <Link href={wayBack.href} className={PRIMARY_BUTTON}>
+                {wayBack.onward}
+              </Link>
             ) : null}
           </>
         }
@@ -785,7 +794,7 @@ function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string })
             <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
               {DAYS.filter((day) => byDay.has(day)).map((day) => {
                 const entry = byDay.get(day);
-                const text = entry?.closed ? "Closed" : `${entry?.opens ?? "?"} to ${entry?.closes ?? "?"}`;
+                const text = entry?.closed ? "Closed" : clockRange(entry?.opens ?? "?", entry?.closes ?? "?");
                 return (
                   <div key={day} className="contents">
                     <dt className="text-ink-muted">{DAY_LABELS[day]}</dt>
@@ -824,6 +833,7 @@ function NumbersSection({
   puttingLive,
 }: Props & { putLive: () => void; puttingLive: boolean }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const numbers = useCampaignNumbers(session);
   const lines = useInboundLines(session);
   // A live line's numbers are answered only while its voice is taking calls
@@ -900,7 +910,7 @@ function NumbersSection({
         {someUnreached && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-body text-ink-muted">Some calls do not reach this line yet.</p>
-            <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
+            <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={SECONDARY_BUTTON_SM}>
               Check your numbers
             </Link>
           </div>
@@ -1021,7 +1031,7 @@ function NumbersSection({
             </div>
             {feedback.error != null && <ProblemNotice error={feedback.error} />}
             {feedback.error instanceof ApiProblem && feedback.error.code === NOT_ACTIVATED_CODE && (
-              <Link href={href(`/c/${session.orgSlug}/verify-business`)} className={SECONDARY_BUTTON_SM}>
+              <Link href={from(href(`/c/${session.orgSlug}/verify-business`))} className={SECONDARY_BUTTON_SM}>
                 Verify your business
               </Link>
             )}
@@ -1090,7 +1100,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
                 >
                   {call.started_at ? formatIST(call.started_at) : "Not started"}
                 </Link>
-                <span className="text-meta tabular-nums text-ink-muted sm:order-last">{formatDuration(call.duration_s)}</span>
+                <span className="text-meta tabular-nums text-ink-muted sm:order-last">{formatDuration(call.duration_s || null)}</span>
                 {/* Coloured by what the server sends here: the tag and the status, not the business's
                   own outcome, which this list does not carry. */}
                 <span className="flex items-center justify-self-start max-sm:col-span-2">

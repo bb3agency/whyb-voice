@@ -1,16 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { beforeAll, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
-// `SIGNUP_OPEN` is read at module scope, so it must be set before the import (see signup.test.tsx).
-vi.hoisted(() => {
-  process.env.NEXT_PUBLIC_SELF_SERVE_SIGNUP_ENABLED = "true";
-});
-
-let Closing: typeof import("@/components/marketing/home/closing").Closing;
-
-beforeAll(async () => {
-  ({ Closing } = await import("@/components/marketing/home/closing"));
-});
+import { Closing } from "@/components/marketing/home/closing";
 
 it("offers the open door under its one name, not as a question about how to get one", () => {
   render(<Closing />);

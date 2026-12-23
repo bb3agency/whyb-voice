@@ -98,7 +98,7 @@ describe("an agent's test call on a paying account", () => {
     expect(screen.queryByText(/rings you from your number/)).toBeNull();
   });
 
-  it("holds Ring my phone while the call it placed is still on", async () => {
+  it("holds Call me while the call it placed is still on", async () => {
     const { calls } = await tryIt("+919000000001", {
       "POST /v1/trial/calls": { status: "queued", call_id: "call-9", caller_number: null, blocked_reason: null },
       "/v1/trial/calls/call-9": {
@@ -119,13 +119,13 @@ describe("an agent's test call on a paying account", () => {
       "/v1/me": noReply(),
     });
     fireEvent.click(await screen.findByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Ring my phone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     await screen.findByText("This test call");
     const placed = () => calls.filter((call) => call.method === "POST" && call.path === "/v1/trial/calls").length;
     expect(placed()).toBe(1);
     // Long enough for the button's own "Calling" to pass: what holds it after that is the call.
     expect(await screen.findByText("One call at a time.", undefined, { timeout: 4000 })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Ring my phone/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Call me/ }));
     expect(placed()).toBe(1);
   });
 });

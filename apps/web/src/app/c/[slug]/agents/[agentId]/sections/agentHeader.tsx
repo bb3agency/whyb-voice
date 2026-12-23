@@ -311,7 +311,7 @@ export function AgentHeader({
           }}
           onConfirm={() => undo.mutate(undefined, { onSuccess: () => setConfirmingUndo(false) })}
         >
-          <p>The waiting changes are thrown away.</p>
+          <p>The waiting changes are lost.</p>
           <p>Callers keep hearing what they hear now.</p>
         </ConfirmDialog>
       )}

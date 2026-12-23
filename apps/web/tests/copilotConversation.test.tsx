@@ -322,7 +322,7 @@ describe("a later re-read that fails (audit 10 Nov Y2-04)", () => {
     });
 
     expect(screen.getByText("Eleven.")).toBeTruthy();
-    expect(screen.queryByText(/earlier messages could not be loaded/i)).toBeNull();
+    expect(screen.queryByText(/earlier messages did not load/i)).toBeNull();
   });
 });
 

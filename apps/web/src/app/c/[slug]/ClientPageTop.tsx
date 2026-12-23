@@ -11,19 +11,42 @@ import { useAgents } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
 import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
+import { lookup } from "@/lib/lookup";
 import { useLook } from "@/lib/look";
 import { useTabTitle } from "@/lib/tabTitle";
 
 /** The page top over every screen of the console, and the account's agents for their marks. */
 export function ClientPageTop({ slug, children }: { slug: string; children: ReactNode }) {
-  const title = clientPageTitle(slug, usePathname(), useLeadNouns());
-  useTabTitle(title);
+  const pathname = usePathname();
+  const nouns = useLeadNouns();
+  const title = clientPageTitle(slug, pathname, nouns);
+  useTabTitle(recordTabTitle(addressWords(pathname).slice(3), nouns) ?? title);
   return (
     <PageTopFrame on={useLook() !== undefined} title={title}>
       {children}
     </PageTopFrame>
   );
 }
+
+/**
+ * The tab's name on one record's page, or null anywhere else. It is what a screen reader says when a
+ * page opens: with the list's own name, opening a call from the list sounded as if nothing happened.
+ * Never the person's name, which the browser would keep in its history (`useTabTitle`).
+ */
+export function recordTabTitle(words: readonly string[], nouns: LeadNouns): string | null {
+  const [list = "", id] = words;
+  if (id === undefined || NOT_A_RECORD.has(id)) return null;
+  if (list === "leads") return `One ${nouns.lead}`;
+  return lookup(RECORD_TITLES, list) ?? null;
+}
+
+const RECORD_TITLES: Readonly<Record<string, string>> = {
+  agents: "One agent",
+  calls: "One call",
+  campaigns: "One campaign",
+  "follow-ups": "One Follow-up",
+  inbound: "One Inbound line",
+};
 
 /**
  * The shape of the page on its way, by the first word of its address (a settings page by its
@@ -52,8 +75,8 @@ function shapeOf(words: readonly string[]): Shape {
 const RECORDS = {
   agents: { back: "All agents", opening: "Opening the agent…", shape: "columns" },
   calls: { back: "All calls", opening: "Opening the call…", shape: "columns" },
-  "follow-ups": { back: "All follow-ups", opening: "Opening the follow-up…", shape: "page" },
-  inbound: { back: "All inbound lines", opening: "Opening the line…", shape: "page" },
+  "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…", shape: "page" },
+  inbound: { back: "All Inbound lines", opening: "Opening the line…", shape: "page" },
 } as const;
 type RecordList = keyof typeof RECORDS | "leads";
 

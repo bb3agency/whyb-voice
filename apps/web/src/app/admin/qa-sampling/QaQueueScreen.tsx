@@ -377,11 +377,11 @@ function Empty({
   if (filtered) {
     return (
       <EmptyState
-        message="No calls match these filters"
+        message="No calls match these filters."
         hint={data.waiting_total > 0 ? `${calls(data.waiting_total)} ${data.waiting_total === 1 ? "is" : "are"} waiting across every client.` : undefined}
         action={
           <button type="button" onClick={onClear} className={TEXT_ACTION}>
-            Clear the filters
+            Clear filters
           </button>
         }
       />
@@ -389,7 +389,7 @@ function Empty({
   }
   return (
     <EmptyState
-      message="Every picked call has been reviewed"
+      message="Every picked call has been reviewed."
       hint="New calls are picked Monday at 07:20 IST."
     />
   );
@@ -449,9 +449,9 @@ function Results({
       {weeks.map((week) => (
         <Panel key={week.week}>
           <section aria-labelledby={`qa-week-${week.week}`}>
-            <h3 id={`qa-week-${week.week}`} className="text-heading text-ink">
+            <h2 id={`qa-week-${week.week}`} className="text-heading text-ink">
               Week of {weekLabel(week.week)}
-            </h3>
+            </h2>
             {/* Pulled into the panel's foot by the last row's own padding, so the space above and
                 below the list is the same. */}
             <ul className="-mb-3 mt-1 divide-y divide-line">

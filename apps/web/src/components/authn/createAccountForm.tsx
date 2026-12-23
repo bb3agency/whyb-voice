@@ -140,7 +140,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
             partner's code, when they came with one. */}
         <GoogleSignIn signingUp next={withPartnerCode(CLIENT_CONSOLE_PATH)} />
         <AuthField
-          label="Work email"
+          label="Email address"
           type="email"
           name="email"
           autoComplete="email"
@@ -261,7 +261,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
             resend.reset();
           }}
         >
-          <ArrowLeft aria-hidden className="h-4 w-4" />
+          <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
           Use a different email address
         </button>
       </div>

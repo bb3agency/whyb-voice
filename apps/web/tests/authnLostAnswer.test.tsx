@@ -64,7 +64,7 @@ describe("an account nobody heard was made", () => {
         <CreateAccountForm onCreated={() => undefined} />
       </Providers>,
     );
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "a@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
     fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "correct horse battery" } });

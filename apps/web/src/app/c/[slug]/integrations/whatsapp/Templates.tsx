@@ -126,7 +126,7 @@ export function Templates({
       ) : !templates.data ? (
         <ProblemNotice
           what="Your ready-made messages did not load."
-          error={templates.error ?? new Error("We could not load your ready-made messages.")}
+          error={templates.error ?? new Error("Your ready-made messages did not load.")}
           onRetry={() => void templates.refetch()}
         />
       ) : templates.data.filter((t) => t.account_id === account.id).length === 0 ? (

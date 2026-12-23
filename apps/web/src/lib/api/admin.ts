@@ -27,7 +27,6 @@ import { codeOf, needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { adminConsoleUrl } from "@/lib/consoleOrigin";
 
-import type { CampaignSummary } from "./campaigns";
 import { apiRequest, type GrantSource, type Session } from "./client";
 import {
   CLIENT_HEALTH_PATH,
@@ -814,10 +813,11 @@ export function useResendTenantInvitation() {
   });
 }
 
-export function usePlatformState(): UseQueryResult<PlatformState> {
+export function usePlatformState(options: { enabled?: boolean } = {}): UseQueryResult<PlatformState> {
   return useQuery({
     queryKey: ["admin", "platform"],
     queryFn: () => apiRequest<PlatformState>(adminSession(), "/v1/ops/platform"),
+    enabled: options.enabled ?? true,
     refetchInterval: livePoll(30_000),
   });
 }
@@ -950,21 +950,6 @@ export function useRecordKyc(tenantId: string) {
         // An unverified identity is one of `outbound_blocked`'s causes on the health board.
         client.invalidateQueries({ queryKey: CLIENT_HEALTH_QUERY_KEY }),
       ]),
-  });
-}
-
-/**
- * The tenant's campaigns, read through impersonation — the list the DND scrub screen
- * records a scrub against.
- *
- * `GET /v1/campaigns` is `leads:read`, which the operator role holds and which is not in
- * `MUTATING_PERMISSIONS`, so an impersonating session may read it.
- */
-export function useTenantCampaigns(slug: string): UseQueryResult<CampaignSummary[]> {
-  return useQuery({
-    queryKey: ["admin", "campaigns", slug],
-    queryFn: () => apiRequest<CampaignSummary[]>(viewAsSession(slug), "/v1/campaigns"),
-    enabled: Boolean(slug),
   });
 }
 

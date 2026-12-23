@@ -189,6 +189,9 @@ describe("copying a missing recording again from its alarm", () => {
 
     const dialog = await openDrawer("recording_copy_failed");
     expect(within(dialog).queryByRole("button", { name: "Copy recording again" })).toBeNull();
+    // Whose account it is, by name.
+    const client = within(within(dialog).getByText("Client").parentElement!).getByRole("link");
+    expect(client.getAttribute("href")).toMatch(/^\/admin\/tenants\/.+/);
   });
 
   it("is not offered when the alarm names no client", async () => {

@@ -66,13 +66,13 @@ export function UploadRow({
     errorDisplay: "inline",
     successToast: `Removed ${shown.name}`,
   });
-  // Held by the row rather than by the panels that start them: "Throw this away" closes
+  // Held by the row rather than by the panels that start them: "Discard this" closes
   // its panel and Replace file closes the reader on success, and a toast belongs to the
   // component that is still mounted when the answer lands.
   const discard = useDeleteUpload(session, { wasInUse: false });
   const discardFeedback = useActionFeedback(discard, {
     errorDisplay: "inline",
-    successToast: `Threw away what we read from ${shown.name}`,
+    successToast: `Discarded what we read from ${shown.name}`,
   });
   const replace = useUploadDocument(session);
   const [reading, setReading] = useState(false);
@@ -310,7 +310,7 @@ function ExtractedText({
 }: {
   upload: KbUpload;
   canWrite: boolean;
-  /** The row's own delete, so its "Threw away" toast outlives this panel. */
+  /** The row's own delete, so its "Discarded" toast outlives this panel. */
   discard: ReturnType<typeof useDeleteUpload>;
   discardStatus: FeedbackStatus;
   onDone: () => void;
@@ -400,18 +400,18 @@ function ExtractedText({
             }}
           >
             <Trash2 aria-hidden className="h-3.5 w-3.5" />
-            Throw this away
+            Discard this
           </ActionButton>
         ) : null}
       </div>
 
       {confirmingDiscard && (
         <ConfirmDialog
-          title={`Throw away what we read from ${upload.name}?`}
-          confirmLabel="Throw it away"
+          title={`Discard what we read from ${upload.name}?`}
+          confirmLabel="Discard it"
           pendingLabel="Removing…"
           status={discardStatus}
-          successLabel="Thrown away"
+          successLabel="Discarded"
           error={discard.error}
           onCancel={() => setConfirmingDiscard(false)}
           onConfirm={() =>

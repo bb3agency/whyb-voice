@@ -64,7 +64,7 @@ export function ProgressBar({
           className="grid shrink-0 justify-items-end text-ink-muted"
         >
           <motion.span
-            className="col-start-1 row-start-1 whitespace-nowrap text-[12px] [:root:has([data-look=whyb])_&]:text-meta leading-5"
+            className="col-start-1 row-start-1 whitespace-nowrap text-[0.75rem] [:root:has([data-look=whyb])_&]:text-meta leading-5"
             initial={false}
             animate={{ opacity: indeterminate ? 1 : 0 }}
             transition={reduced ? INSTANT : CROSSFADE}
@@ -73,7 +73,7 @@ export function ProgressBar({
           </motion.span>
 
           <motion.span
-            className="col-start-1 row-start-1 whitespace-nowrap text-[12px] [:root:has([data-look=whyb])_&]:text-meta leading-5 tabular-nums"
+            className="col-start-1 row-start-1 whitespace-nowrap text-[0.75rem] [:root:has([data-look=whyb])_&]:text-meta leading-5 tabular-nums"
             initial={false}
             animate={{ opacity: indeterminate ? 0 : 1 }}
             transition={reduced ? INSTANT : CROSSFADE}

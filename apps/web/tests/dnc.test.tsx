@@ -496,7 +496,7 @@ describe("when the list itself does not load", () => {
   it("renders no heading of its own — the shell already prints the page title", async () => {
     const { container } = await renderList([]);
 
-    await screen.findByText("No numbers on your list yet");
+    await screen.findByText("No numbers on your list yet.");
     expect(container.querySelector("h1")).toBeNull();
   });
 });

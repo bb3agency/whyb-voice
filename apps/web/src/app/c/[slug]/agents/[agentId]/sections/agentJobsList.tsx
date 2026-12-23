@@ -177,7 +177,7 @@ function JobRow({
           {state}
         </div>
         {failed ? (
-          <p className="text-meta text-ink-muted">Couldn&apos;t read its first words.</p>
+          <p className="text-meta text-ink-muted">Could not read its first words.</p>
         ) : opening === null ? (
           <Skeleton rows={1} label="Reading its first words" />
         ) : opening ? (
@@ -190,9 +190,9 @@ function JobRow({
         )}
         </div>
       </div>
-      <Link href={href(jobScriptPath(slug, job))} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start max-sm:ml-7`}>
+      <Link href={href(jobScriptPath(slug, job))} aria-label={`Change what it says: ${job.name}`} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start max-sm:ml-7`}>
         Change what it says
-        <ChevronRight aria-hidden className="h-4 w-4" />
+        <ChevronRight aria-hidden className="h-3.5 w-3.5" />
       </Link>
     </div>
   );
@@ -221,7 +221,7 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
             href={href(`/c/${slug}/campaigns/new?${AGENT_PARAM}=${encodeURIComponent(agent.id)}`)}
             className={SECONDARY_BUTTON_SM}
           >
-            <Phone aria-hidden className="h-4 w-4" />
+            <Phone aria-hidden className="h-3.5 w-3.5" />
             Call people
           </Link>
         )}
@@ -241,7 +241,7 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
               )
             }
           >
-            <PhoneIncoming aria-hidden className="h-4 w-4" />
+            <PhoneIncoming aria-hidden className="h-3.5 w-3.5" />
             Answer calls
           </ActionButton>
         )}

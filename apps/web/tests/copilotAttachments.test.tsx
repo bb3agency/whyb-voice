@@ -95,8 +95,8 @@ describe("the browser's own checks", () => {
     const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
     expect(refusalFor(file("budget.xlsm"))).toMatch(/macros/);
     expect(refusalFor(file("old.doc"))).toMatch(/older Office file/);
-    expect(refusalFor(file("tool.exe"))).toMatch(/can't be attached/);
-    expect(refusalFor(file("logo.svg"))).toMatch(/can't be attached/);
+    expect(refusalFor(file("tool.exe"))).toMatch(/cannot be attached/);
+    expect(refusalFor(file("logo.svg"))).toMatch(/cannot be attached/);
     expect(refusalFor(file("big.csv", MAX_FILE_BYTES + 1))).toMatch(/larger than 20 MB/);
     expect(refusalFor(file("notes.txt"))).toBeNull();
     expect(kindOf(file("photo.HEIC"))).toBe("picture");

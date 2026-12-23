@@ -57,7 +57,7 @@ export default function VoicesPage() {
         <Panel>
           <ReadFailure
             error={hosted.error}
-            what="The voices could not be read"
+            what="The voices did not load."
             onRetry={() => void hosted.refetch()}
           />
         </Panel>

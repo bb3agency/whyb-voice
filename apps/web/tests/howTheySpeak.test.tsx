@@ -106,10 +106,10 @@ describe("Company training", () => {
         "/v1/business-profile": noReply(),
       });
       fireEvent.click(await screen.findByRole("button", { name: "Edit training" }));
-      fireEvent.change(screen.getByLabelText("Training"), { target: { value: "Be short and kind." } });
+      fireEvent.change(screen.getByRole("textbox", { name: "Training" }), { target: { value: "Be short and kind." } });
       fireEvent.click(screen.getByRole("tab", { name: "What they know" }));
       fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
-      expect(screen.getByLabelText("Training")).toHaveProperty("value", "Be short and kind.");
+      expect(screen.getByRole("textbox", { name: "Training" })).toHaveProperty("value", "Be short and kind.");
       expect(window.location.search).toBe("?tab=training");
       fireEvent.click(screen.getByRole("tab", { name: "Questions to answer" }));
       fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));

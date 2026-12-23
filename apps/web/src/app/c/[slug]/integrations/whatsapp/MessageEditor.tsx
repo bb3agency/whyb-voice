@@ -119,7 +119,6 @@ function EditorDrawer({
       width="lg"
       title={title}
       description={description}
-      formId={formId}
       dirty={dirty && status !== "pending"}
       footer={
         <>
@@ -156,7 +155,7 @@ function EditorDrawer({
 function lockedWords(t: WhatsAppTemplate): string | null {
   if (t.edit_from) return `Meta allows one change a day. Change it from ${formatIST(t.edit_from)}.`;
   if (EDITABLE.has(t.status)) return null;
-  if (t.status === "disabled") return "Meta turned this message off. Write a new one instead.";
+  if (t.status === "disabled") return "Meta switched this message off. Write a new one instead.";
   return "Meta is checking this message. Change it after that.";
 }
 

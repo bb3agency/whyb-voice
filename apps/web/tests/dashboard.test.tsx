@@ -421,7 +421,7 @@ describe("the home screen ranks the day's work (ux-audit D2)", () => {
     await within(failed.container).findByRole("heading", { name: "This week" });
     await openNextSteps(within(failed.container));
     expect(failed.container.textContent).toContain(
-      "Couldn't check your to-do list",
+      "Could not check your to-do list",
     );
     // `findAllByRole`, because a transport-level failure banner carries its own "Try
     // again" and the singular query throws on two matches rather than on an absent one —
@@ -543,6 +543,30 @@ describe("the dashboard renders what the server said, or says it could not", () 
     const cost = screen.getByText("₹12.5");
     // Named for a screen reader beside the figure, since the list has no column header.
     expect(cost.previousElementSibling?.textContent).toBe("Cost ");
+  });
+
+  it("gives a call nobody answered no length, as the call log does", async () => {
+    const missed: CallSummary = {
+      id: "c4",
+      agent_id: "a1",
+      campaign: null,
+      inbound_line: null,
+      agent_name: "Reception",
+      direction: "inbound",
+      status: "no_answer",
+      caller_e164: "+919876543213",
+      started_at: "2026-08-13T04:30:00Z",
+      duration_s: 0,
+      outcome_tag: "missed",
+      summary_state: "empty",
+      test_call: false,
+      cut_short: false,
+      sentiment: null,
+      summary: null,
+      lead_id: null,
+    };
+    await renderClientPage(page, routes({ "/v1/calls?limit=6": [missed] }));
+    expect((await screen.findByText("Length")).parentElement?.textContent).toBe("Length —");
   });
 
   it("shows no cost when the server sent no cost, as it does for staff", async () => {
@@ -713,7 +737,7 @@ describe("a held number (D-860)", () => {
     );
     expect(await screen.findByText("Calls stopped. Add credit to keep your number.")).toBeTruthy();
     expect(screen.getByText("Released on Saturday, 7 November.")).toBeTruthy();
-    expect(screen.getByText("Once released, we can't get it back.")).toBeTruthy();
+    expect(screen.getByText("Once released, we cannot get it back.")).toBeTruthy();
     const links = screen.getAllByRole("link", { name: "Add credit" });
     expect(links.some((link) => link.getAttribute("href")?.endsWith("/billing?tab=credits"))).toBe(true);
   });
@@ -735,13 +759,13 @@ describe("a held number (D-860)", () => {
   it("says it could not check, rather than nothing, when the numbers do not load", async () => {
     await renderClientPage(page, routes({ "/v1/campaigns/numbers": problem(503) }));
     expect(
-      await screen.findByText("Couldn't check your numbers"),
+      await screen.findByText("Could not check your numbers"),
     ).toBeTruthy();
   });
 
   it("says it could not check the calls on now, rather than that nobody is on one", async () => {
     await renderClientPage(page, routes({ "/v1/calls?status=in_progress&limit=20": problem(503) }));
-    expect(await screen.findByText("Couldn't check which calls are on now")).toBeTruthy();
+    expect(await screen.findByText("Could not check which calls are on now")).toBeTruthy();
     expect(screen.queryByText(/on now\.$/)).toBeNull();
   });
 
@@ -1134,7 +1158,7 @@ describe("this week", () => {
     expect(buttons).toContainEqual({ name: "Meet your agent", primary: false });
     expect(buttons.every((button) => !button.primary)).toBe(true);
     expect(within(await openNextSteps()).getByRole("link", { name: /Build my agent/ }).className).toContain("bg-action");
-    expect(buttons.map((b) => b.name)).not.toContain("Open campaigns");
+    expect(buttons.map((b) => b.name)).not.toContain("Open Campaigns");
   });
 
   it("invites an owner with no agent to meet their first one (D-855)", async () => {
@@ -1156,7 +1180,7 @@ describe("this week", () => {
     });
     const steps = await openNextSteps();
     expect((await within(steps).findByRole("link", { name: /Continue/ })).getAttribute("href")).toBe("/c/acme/agents/first");
-    expect(screen.queryByText(/Finish your business details/)).toBeNull();
+    expect(screen.queryByText(/Finish your business profile/)).toBeNull();
   });
 
   it("leads with the agent when none is switched on", async () => {
@@ -1164,8 +1188,8 @@ describe("this week", () => {
       "/v1/agents": [agentRow({ status: "paused" })],
     });
     const buttons = await actions(card);
-    expect(buttons[0]).toEqual({ name: "Open agent", primary: true });
-    expect(screen.getAllByRole("link", { name: "Open agent" })[0]!.getAttribute("href")).toContain(
+    expect(buttons[0]).toEqual({ name: "Open the agent", primary: true });
+    expect(screen.getAllByRole("link", { name: "Open the agent" })[0]!.getAttribute("href")).toContain(
       "/agents/agent-1",
     );
   });
@@ -1176,7 +1200,7 @@ describe("this week", () => {
       "/v1/campaigns": [],
       "/v1/campaigns/numbers": [],
     });
-    expect((await actions(card))[0]).toEqual({ name: "Start a campaign", primary: true });
+    expect((await actions(card))[0]).toEqual({ name: "New campaign", primary: true });
   });
 
   it("leads with credit when calls have stopped", async () => {
@@ -1198,7 +1222,7 @@ describe("this week", () => {
     });
     const buttons = await actions(card);
     expect(buttons[0]).toEqual({ name: "Add credit", primary: true });
-    expect(buttons.map((b) => b.name)).not.toContain("Start a campaign");
+    expect(buttons.map((b) => b.name)).not.toContain("New campaign");
   });
 
   it("never asks for or shows this month's spend to someone without billing", async () => {
@@ -1361,7 +1385,7 @@ describe("unanswered questions", () => {
       routes({ "/v1/knowledge-gaps?status=open&limit=20": problem(503, { title: "Service unavailable" }) }),
     );
     const card = await needsYou();
-    expect(card.textContent).toContain("Couldn't check unanswered questions");
+    expect(card.textContent).toContain("Could not check unanswered questions");
     expect(within(card).getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(card.textContent).not.toContain("All clear. Nothing needs you.");
   });
@@ -1451,15 +1475,17 @@ describe("the dashboard arrives in one paint", () => {
       "/v1/business-profile",
       "/v1/forwarding",
       "/v1/knowledge-gaps?status=open&limit=20",
+      "/v1/copilot/notes",
+      "/v1/copilot/pins",
     ]) {
       expect(asked.has(path), path).toBe(true);
     }
   });
 
-  it("holds the skeleton until the notices above the figures are known", async () => {
+  it.each(["/v1/business-profile", "/v1/copilot/notes"])("holds the skeleton until the notices above the figures are known: %s", async (path) => {
     const { calls, container } = await renderClientPage(
       page,
-      routes({ "/v1/business-profile": stillLoading() }),
+      routes({ [path]: stillLoading() }),
     );
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/dashboard")).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1768,13 +1794,13 @@ describe("next steps", () => {
   it("leaves the business's facts off when the server says they are not due", async () => {
     await renderClientPage(page, routes({ "/v1/me": OWNER }));
     const card = await nextSteps();
-    expect(card.textContent).not.toContain("Finish your business details");
+    expect(card.textContent).not.toContain("Finish your business profile");
   });
 
   it("says it could not check readiness rather than all clear", async () => {
     await renderClientPage(page, routes({ "/v1/readiness": problem(503, { title: "Service unavailable" }) }));
     const card = await nextSteps();
-    expect(await within(card).findByText("Couldn't check how well your agents are set up")).toBeTruthy();
+    expect(await within(card).findByText("Could not check how well your agents are set up")).toBeTruthy();
     expect(card.textContent).not.toContain("All clear. Nothing needs you.");
   });
 });
@@ -1783,7 +1809,7 @@ describe("the go-live guide that did not load", () => {
   it("is named with a way to ask again, and nothing says all clear", async () => {
     await renderClientPage(page, routes({ "/v1/go-live": problem(503) }));
     const card = await openNextSteps();
-    expect(await within(card).findByText("Couldn't check what is left before you go live")).toBeTruthy();
+    expect(await within(card).findByText("Could not check what is left before you go live")).toBeTruthy();
     expect(card.textContent).not.toContain("All clear");
   });
 });
@@ -1932,6 +1958,6 @@ describe("what the home screen knew when a re-read fails", () => {
     expect(screen.getByRole("link", { name: "Reception" })).toBeTruthy();
     expect(screen.getByText("Your main line is not answering")).toBeTruthy();
     expect(container.querySelector('[data-step="queue"]')?.textContent).toContain("4");
-    expect(screen.getByText("Couldn't check your to-do list")).toBeTruthy();
+    expect(screen.getByText("Could not check your to-do list")).toBeTruthy();
   });
 });

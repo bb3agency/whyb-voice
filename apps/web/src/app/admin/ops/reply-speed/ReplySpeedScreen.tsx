@@ -160,13 +160,13 @@ export function ReplySpeedScreen() {
             {report.error != null ? (
               <ReadFailure
                 error={report.error}
-                what="The reply speed by language could not be read"
+                what="The reply speed by language did not load."
                 onRetry={() => void report.refetch()}
               />
             ) : !data ? (
               <Skeleton rows={6} label="Loading reply speed by language" />
             ) : rows.length === 0 ? (
-              <EmptyState align="start" message="No calls in these weeks" />
+              <EmptyState align="start" message="No calls in these weeks." />
             ) : (
               <DataTable
                 label="Reply speed by week and language"

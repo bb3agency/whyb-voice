@@ -62,7 +62,7 @@ export function DashboardDataUsePanel({
         {query.error && !query.data && (
           <ProblemNotice
             error={query.error}
-            what="We could not load the data-use records"
+            what="The data-use records did not load."
             onRetry={() => query.refetch()}
           />
         )}

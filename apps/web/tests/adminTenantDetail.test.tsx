@@ -288,7 +288,7 @@ describe("the client detail screen", () => {
     expect(card, "the knowledge card should render").not.toBeNull();
     // A paused read is refused (ProblemNotice carries role="alert"), never reported as an
     // empty queue.
-    expect(within(card!).queryByText("Nothing awaiting approval")).toBeNull();
+    expect(within(card!).queryByText("Nothing awaiting approval.")).toBeNull();
     expect(
       within(card!).getByRole("alert"),
       "a paused queue must refuse, not fall silent or claim emptiness",
@@ -320,7 +320,7 @@ describe("the client detail screen", () => {
   it("says an empty list is empty when the SERVER says so", async () => {
     const { container } = await render();
 
-    await screen.findByText("Nothing awaiting approval");
+    await screen.findByText("Nothing awaiting approval.");
 
     // The counterpart to the four tests above: with 200s in hand the screen must state
     // the emptiness plainly, because an operator reading a refusal where there is simply
@@ -346,8 +346,8 @@ describe("the client detail screen", () => {
     // supply a slug (it needs none), so the refusal can now paint a tick BEFORE the lists
     // whose controls it is refusing. Each control is awaited on its own panel's arrival.
     for (const name of [
-      "Approve",
-      "Reject…",
+      /^Approve /,
+      /^Reject .*…$/,
       // The registrar controls moved to Compliance › Campaign setup (D-661) and are
       // gated there; tests/adminCampaignSetup.test.tsx drives them.
     ]) {
@@ -363,7 +363,7 @@ describe("the client detail screen", () => {
     // Reading stays available — briefing the colleague who can decide requires seeing
     // what is queued.
     expect(
-      (screen.getByRole("button", { name: "Preview" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: /^Preview / }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
   });
@@ -376,7 +376,7 @@ describe("the client detail screen", () => {
     });
 
     // Stage one: the quiet trigger opens the confirmation and sends NOTHING.
-    const open = await screen.findByRole("button", { name: "Reject…" });
+    const open = await screen.findByRole("button", { name: /^Reject .*…$/ });
     await vi.waitFor(() =>
       expect((open as HTMLButtonElement).disabled).toBe(false),
     );
@@ -393,13 +393,13 @@ describe("the client detail screen", () => {
     }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText(/Why it can't be used/), {
+    fireEvent.change(screen.getByLabelText(/Why it cannot be used/), {
       target: { value: "Prices are last year's" },
     });
     // Folding the form away is not a decision, so what was written is still there when it opens again.
     fireEvent.click(open);
     fireEvent.click(open);
-    expect((screen.getByLabelText(/Why it can't be used/) as HTMLTextAreaElement).value).toBe("Prices are last year's");
+    expect((screen.getByLabelText(/Why it cannot be used/) as HTMLTextAreaElement).value).toBe("Prices are last year's");
     await vi.waitFor(() =>
       expect(
         (
@@ -433,7 +433,7 @@ describe("the client detail screen", () => {
 
     // The negative test above is only meaningful if the gate can ever be open — an
     // always-disabled console would pass it and be useless.
-    const approve = await screen.findByRole("button", { name: "Approve" });
+    const approve = await screen.findByRole("button", { name: /^Approve / });
     await vi.waitFor(() =>
       expect((approve as HTMLButtonElement).disabled).toBe(false),
     );
@@ -640,7 +640,7 @@ describe("the client's health summary", () => {
       [`/v1/admin/tenants/${TENANT}/wallet`]: problem(503, { title: "Service unavailable", detail: "Down." }),
       "/v1/healer/incidents?days=30&limit=20": { items: [], open: 0 },
     });
-    expect(await screen.findByText("Credit could not be read")).toBeTruthy();
+    expect(await screen.findByText("Credit did not load")).toBeTruthy();
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
@@ -650,7 +650,7 @@ describe("the client's health summary", () => {
       "/v1/healer/incidents?days=30&limit=20": { items: [], open: 0 },
       "/v1/calls?limit=5": problem(503, { title: "Service unavailable", detail: "Down." }),
     });
-    expect(await screen.findByText("Recent calls could not be read")).toBeTruthy();
+    expect(await screen.findByText("Recent calls did not load")).toBeTruthy();
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
@@ -744,7 +744,8 @@ describe("the client's health summary", () => {
     const pause = await screen.findByRole("link", { name: /Suspend the account/ });
     expect(pause.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/lifecycle`);
     const pay = screen.getAllByRole("link", { name: /Record a payment/ });
-    expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits`]);
+    // With the form open: the page it leads to has a button of the same name.
+    expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits?act=record`]);
   });
 });
 

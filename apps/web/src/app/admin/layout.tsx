@@ -70,6 +70,7 @@ import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal"
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { BalancesStrip } from "@/components/admin/balances";
+import { HaltStrip } from "@/components/admin/haltStrip";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
@@ -226,7 +227,7 @@ function Sidebar({
     if (item.hideUnlessAllowed && !access.allowed) return null;
 
     const row = active
-      ? "bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+      ? "bg-brand-soft font-semibold text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
       : access.refused
         ? "text-ink-faint hover:bg-ink/[0.04]"
         : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
@@ -255,7 +256,7 @@ function Sidebar({
               aria-describedby={reasonId}
               className={`${SIDEBAR_ROW_CLASS} w-full cursor-default ${row}`}
             >
-              <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`} />
+              <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`} />
               <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
               {/* Pulled out on both sides, or "Planned maintenance" would be cut. */}
               <Lock aria-hidden className={`-mx-2 h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
@@ -280,7 +281,7 @@ function Sidebar({
           className={`${SIDEBAR_ROW_CLASS} transition-colors ${row}`}
         >
           <Icon
-            className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`}
+            className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong dark:text-brand-bright" : "text-ink-faint"}`}
           />
           {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
               `components/sidebarCollapse.tsx`. */}
@@ -302,7 +303,7 @@ function Sidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice admin" subtitle="Operator console" />
 
-      <nav ref={navRef} className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
+      <nav ref={navRef} aria-label="Main menu" className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
         <div>
           {NAV.map((group, index) => {
             const { heading } = group;
@@ -374,7 +375,7 @@ function Sidebar({
 function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
   // Same query key as the nav's, so this shares that request rather than adding one.
   const me = useAdminMe().data;
-  const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Admin console";
+  const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Operator console";
   const reach = me?.email ?? "All clients";
   const at = reach.lastIndexOf("@");
 
@@ -620,15 +621,15 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
   return (
     // Same rail as the client shell's header, for the same reason and in the same place —
     // see `SHELL_RAIL_CLASS`. The strip is the window's; its contents are the page's.
-    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+    <header className={`max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
       {/* "Operator console" stays in view whatever the sidebar does: it is the words that say which
           of the two consoles this is, on hostnames that 404 each other's tree (D-177/P7.3). */}
       <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
       <div className="min-w-0 flex-1 px-4 lg:px-8">
         <div
-          className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-3`}
+          className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <span className="shrink-0 sm:hidden">
               <BrandIcon size={32} />
             </span>
@@ -656,7 +657,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 lg:gap-4">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">
             {!findFirst && <AdminCommandPalette />}
             <FrameGuard
               part="bell"
@@ -895,6 +896,9 @@ export default function AdminLayout({
                 {/* A service every call needs is out or nearly: said on every page (D-1169). */}
                 <FrameGuard part="balances strip">
                   <BalancesStrip />
+                </FrameGuard>
+                <FrameGuard part="halt strip">
+                  <HaltStrip />
                 </FrameGuard>
                 <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
                 <div className="flex min-h-0 flex-1">

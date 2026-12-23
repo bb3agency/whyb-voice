@@ -5,10 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   KeyField,
   MonoValue,
-  TimingBadge,
   dncSourceCopy,
   loadShedModeCopy,
-  provenanceCopy,
   testOutcomeCopy,
   timingCopy,
   tmStatusCopy,
@@ -51,12 +49,6 @@ describe("ops plain-language maps", () => {
   it("does not resolve a prototype member as a real timing", () => {
     // `lookup` must treat "constructor" as missing, not return Object's constructor.
     expect(timingCopy("constructor").label).toBe("Timing not known");
-  });
-
-  it("names provenance in operator terms", () => {
-    expect(provenanceCopy("db").label).toBe("Changed here");
-    expect(provenanceCopy("env").label).toBe("Locked by the server");
-    expect(provenanceCopy("default").label).toBe("Default");
   });
 
   it("separates a rejected credential from an unreachable vendor", () => {
@@ -177,14 +169,9 @@ describe("TypedConfirmation", () => {
   });
 });
 
-describe("MonoValue and TimingBadge", () => {
+describe("MonoValue", () => {
   it("renders a fixed-width value", () => {
     render(<MonoValue>…4821</MonoValue>);
     expect(screen.getByText("…4821").className).toContain("font-mono");
-  });
-
-  it("renders the timing label as a badge", () => {
-    render(<TimingBadge applies="live" />);
-    expect(screen.getByText("Applies immediately")).toBeTruthy();
   });
 });

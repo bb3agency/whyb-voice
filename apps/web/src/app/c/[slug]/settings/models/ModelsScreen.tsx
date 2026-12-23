@@ -92,7 +92,7 @@ export function ModelsScreen({ slug }: { slug: string }) {
             },
             {
               key: "options",
-              label: "Tiers on offer, and what each adds per minute (INR)",
+              label: "Tiers on offer, and what each adds a minute (INR)",
               value: state.data.available
                 .map(
                   (option) =>

@@ -165,11 +165,11 @@ function render(routes: Partial<Routes> = {}) {
  */
 async function arm(): Promise<HTMLButtonElement> {
   const button = (await screen.findByRole("button", {
-    name: /Recompute this client's spend cap/,
+    name: /Check this client's limit again/,
   })) as HTMLButtonElement;
   await waitFor(() => expect(button.disabled).toBe(false));
   fireEvent.click(button);
-  return within(await screen.findByRole("dialog")).getByRole("button", { name: "Recompute" }) as HTMLButtonElement;
+  return within(await screen.findByRole("dialog")).getByRole("button", { name: "Check again" }) as HTMLButtonElement;
 }
 
 describe("the two ceilings, and which of them this console can move", () => {
@@ -187,7 +187,7 @@ describe("the two ceilings, and which of them this console can move", () => {
     await render();
 
     const ours = await screen.findByRole("link", {
-      name: "Change our ceiling",
+      name: "Change our limit",
     });
     expect(ours.getAttribute("href")).toBe(
       `/admin/tenants/${TENANT}/commercials`,
@@ -195,9 +195,9 @@ describe("the two ceilings, and which of them this console can move", () => {
 
     // One link in the ceilings grid, not two.
     expect(
-      screen.getAllByRole("link", { name: /change our ceiling/i }),
+      screen.getAllByRole("link", { name: /change our limit/i }),
     ).toHaveLength(1);
-    expect(screen.getByText("Their own ceiling")).toBeTruthy();
+    expect(screen.getByText("Their own limit")).toBeTruthy();
   });
 });
 
@@ -212,16 +212,16 @@ describe("the spend-cap panel when the cap state cannot be read", () => {
     });
 
     await screen.findByText("We could not read this client's spending limits.");
-    expect(container.textContent).toContain("The cap state could not be read");
+    expect(container.textContent).toContain("Whether it is reached is not known");
     // Neither verdict, because we have neither.
     expect(
-      screen.queryByText(/Outbound calling is STOPPED for this client/),
+      screen.queryByText(/Outgoing calls are stopped: spending limit/),
     ).toBeNull();
-    expect(screen.queryByText(/Not capped/)).toBeNull();
+    expect(screen.queryByText(/Not reached/)).toBeNull();
     // And nothing to press over a flag nobody read.
     expect(
       screen.queryByRole("button", {
-        name: /Recompute this client's spend cap/,
+        name: /Check this client's limit again/,
       }),
     ).toBeNull();
   });
@@ -235,10 +235,10 @@ describe("the spend-cap panel's permission gate", () => {
     const { container, calls } = await render({ [ADMIN_ME_PATH]: OPERATOR });
 
     const button = (await screen.findByRole("button", {
-      name: /Recompute this client's spend cap/,
+      name: /Check this client's limit again/,
     })) as HTMLButtonElement;
     await waitFor(() => {
-      expect(container.textContent).toContain("recompute a client's spend cap");
+      expect(container.textContent).toContain("check a client's spending limit");
     });
     expect(container.textContent).toContain("does not have permission to");
     expect(container.textContent).toContain("Ask a super admin");
@@ -271,16 +271,16 @@ describe("the spend-cap recompute", () => {
     const { container } = await render({ [RECOMPUTE_PATH]: recomputed() });
 
     await screen.findByRole("button", {
-      name: /Recompute this client's spend cap/,
+      name: /Check this client's limit again/,
     });
     // The half that keeps this from being read as an "un-cap" button.
     expect(container.textContent).toContain(
-      "This checks the cap again. It does not lift it.",
+      "This only checks. It does not lift the limit.",
     );
     expect(container.textContent).toContain(
-      "so raise the ceiling first",
+      "so raise the limit first",
     );
-    expect(container.textContent).toContain("never affects incoming calls");
+    expect(container.textContent).toContain("Incoming calls are never affected");
   });
 
   it("sends the confirmation bound to THIS tenant, not to the verb", async () => {
@@ -317,7 +317,7 @@ describe("the spend-cap recompute", () => {
 
     fireEvent.click(await arm());
 
-    await screen.findByText("Recomputed. This client is still capped");
+    await screen.findByText("Checked. This client is still over the limit");
     expect(screen.queryByText(/the cap is released/)).toBeNull();
     // Money formatted from the STRING the server sent, never parsed.
     expect(container.textContent).toContain("₹5,002.40");
@@ -330,19 +330,19 @@ describe("the spend-cap recompute", () => {
     });
 
     fireEvent.click(await arm());
-    await screen.findByText("Recomputed. The cap is released");
+    await screen.findByText("Checked. Calls can go out again");
   });
 
   it("puts the answer in the form's place, and offers the check again", async () => {
     await render({ [RECOMPUTE_PATH]: recomputed({ capped_before: false, capped: false }) });
 
     fireEvent.click(await arm());
-    await screen.findByText("Not capped. Calls can go out.");
-    expect(screen.queryByRole("button", { name: /Recompute this client/ })).toBeNull();
+    await screen.findByText("Not over the limit. Calls can go out.");
+    expect(screen.queryByRole("button", { name: /Check this client/ })).toBeNull();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Result");
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-    expect(await screen.findByRole("button", { name: /Recompute this client/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Check this client/ })).toBeTruthy();
   });
 
   it("does not report a release when the recompute FAILED", async () => {
@@ -360,7 +360,7 @@ describe("the spend-cap recompute", () => {
     // The pre-click state is untouched: still capped, still stopped.
     expect(
       screen.getByText(
-        "Outbound calling is STOPPED for this client by the spend cap",
+        "Outgoing calls are stopped: spending limit reached",
       ),
     ).toBeDefined();
   });
@@ -378,9 +378,9 @@ describe("which flag the panel believes", () => {
       [CAPS_PATH]: caps({ capped: false }),
     });
 
-    await screen.findByText("Not capped");
+    await screen.findByText("Not reached");
     expect(container.textContent).toContain(
-      "The client directory says capped",
+      "The client list says reached",
     );
     expect(container.textContent).toContain("closed month");
   });
@@ -392,7 +392,7 @@ describe("which flag the panel believes", () => {
     });
 
     await screen.findByText(
-      "Outbound calling is STOPPED for this client by the spend cap",
+      "Outgoing calls are stopped: spending limit reached",
     );
     expect(container.textContent).not.toContain("which disagrees");
   });

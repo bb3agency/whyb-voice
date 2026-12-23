@@ -102,8 +102,8 @@ export function AutoRechargePanel({
       saved.mandate_status === "confirmed" ? "Payment method approved" : "Sent to your bank or UPI app",
     successDescription: (saved) =>
       saved.mandate_status === "confirmed"
-        ? "Turn on auto top-up when you are ready."
-        : "You can turn on auto top-up once they confirm it.",
+        ? "Switch on auto top-up when you are ready."
+        : "You can switch on auto top-up once they confirm it.",
   });
   const withdrawFeedback = useActionFeedback(withdraw, {
     errorDisplay: "inline",
@@ -171,7 +171,7 @@ export function AutoRechargePanel({
             <RefreshCw className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-[15px] font-semibold text-ink">Auto top-up</p>
+            <p className="text-[0.9375rem] font-semibold text-ink">Auto top-up</p>
             <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>
           </div>
         </div>
@@ -431,7 +431,7 @@ export function AutoRechargePanel({
         <Why label="How this works">
           <p>
             Your bank or UPI app tells you at least a day before each debit, so the credit
-            arrives one to two days later; calls keep running meanwhile. Turn it off or
+            arrives one to two days later; calls keep running meanwhile. Switch it off or
             withdraw the approval at any time.
           </p>
         </Why>

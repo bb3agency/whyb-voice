@@ -188,7 +188,7 @@ describe("the client's line protection screen", () => {
       <LineProtectionPage />,
       routes({ "/v1/healer/incidents?days=30&limit=20": { open: 2, items: [INCIDENT, second, fixed] } }),
     );
-    const buttons = await screen.findAllByRole("button", { name: "Turn line back on" });
+    const buttons = await screen.findAllByRole("button", { name: /^Switch line back on: / });
     expect(buttons.map((button) => button.className.includes("bg-action"))).toEqual([true, false]);
     expect(screen.getByText(fixed.headline).closest("details")).not.toBeNull();
     expect(screen.getByText(second.headline).closest("details")).toBeNull();
@@ -219,9 +219,9 @@ describe("the client's line protection screen", () => {
         "POST /v1/healer/incidents/inc-1/restore": { ...INCIDENT, state: "resolved", can_restore: false },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Turn line back on" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Switch line back on: / }));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Turn it back on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch it back on" }));
     await waitFor(() =>
       expect(calls.some((c) => c.path === "/v1/healer/incidents/inc-1/restore")).toBe(true),
     );
@@ -237,11 +237,11 @@ describe("the client's line protection screen", () => {
         }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Turn line back on" }));
-    fireEvent.click(screen.getByRole("button", { name: "Turn it back on" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Switch line back on: / }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch it back on" }));
     expect(await screen.findByText("That line is still failing its checks.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Turn line back on" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Switch line back on: / }));
     expect(screen.queryByText("That line is still failing its checks.")).toBeNull();
   });
 

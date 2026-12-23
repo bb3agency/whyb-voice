@@ -194,7 +194,7 @@ describe("the commercials screen", () => {
     await screen.findByText("No commercial terms set");
     expect(document.body.textContent).toContain("invoiced nothing");
     expect(document.body.textContent).toContain(
-      "no spend ceiling stops their dialling",
+      "no spending limit stops their calls",
     );
     // The form is still offered — this is the screen that fixes it.
     expect(
@@ -240,11 +240,11 @@ describe("the commercials screen", () => {
     // "50 000" would have been recorded as no ceiling at all.
     const { calls } = await renderWithTerms({ [TERMS_PATH]: terms({ in_effect: null, state: "none" }) });
 
-    fireEvent.change(await screen.findByLabelText(/Minute ceiling/), { target: { value: "50 000" } });
+    fireEvent.change(await screen.findByLabelText(/Minute limit/), { target: { value: "50 000" } });
     fireEvent.click(screen.getByRole("button", { name: /Record new terms/ }));
 
     expect((await screen.findAllByText(/whole number in digits only/i)).length).toBe(1);
-    expect(screen.getByLabelText(/Minute ceiling/).getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText(/Minute limit/).getAttribute("aria-invalid")).toBe("true");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
@@ -259,7 +259,7 @@ describe("the commercials screen", () => {
     });
 
     const cap = (await screen.findByLabelText(
-      /Spend ceiling/,
+      /Spending limit/,
     )) as HTMLInputElement;
     fireEvent.change(cap, { target: { value: "10000.00" } });
     fireEvent.click(screen.getByRole("button", { name: /Record new terms/ }));
@@ -282,13 +282,13 @@ describe("the commercials screen", () => {
     await renderWithTerms({
       [`POST ${TERMS_PATH}`]: { plan_id: "p", changed: true, superseded_plan_id: null, state: "set" },
     });
-    fireEvent.change(await screen.findByLabelText(/Spend ceiling/), { target: { value: "10000.00" } });
+    fireEvent.change(await screen.findByLabelText(/Spending limit/), { target: { value: "10000.00" } });
     fireEvent.click(screen.getByRole("button", { name: /Record new terms/ }));
     // Recorded: the drawer closes by itself; the toast says so.
-    await waitFor(() => expect(screen.queryByLabelText(/Spend ceiling/)).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText(/Spending limit/)).toBeNull());
 
     fireEvent.click(await screen.findByRole("button", { name: "Agree new terms" }));
-    await screen.findByLabelText(/Spend ceiling/);
+    await screen.findByLabelText(/Spending limit/);
     expect(screen.queryByText(/already the terms in effect/)).toBeNull();
   });
 
@@ -303,14 +303,14 @@ describe("the commercials screen", () => {
     });
 
     const cap = (await screen.findByLabelText(
-      /Spend ceiling/,
+      /Spending limit/,
     )) as HTMLInputElement;
     fireEvent.change(cap, { target: { value: "90000.00" } });
 
     await waitFor(() => {
       expect(document.body.textContent).toContain("Only a super admin can do this");
     });
-    expect(document.body.textContent).toContain("spend ceiling");
+    expect(document.body.textContent).toContain("spending limit");
 
     fireEvent.click(screen.getByRole("button", { name: /Record new terms/ }));
     await waitFor(() => {
@@ -333,7 +333,7 @@ describe("the commercials screen", () => {
     await renderWithTerms();
 
     const cap = (await screen.findByLabelText(
-      /Spend ceiling/,
+      /Spending limit/,
     )) as HTMLInputElement;
     fireEvent.change(cap, { target: { value: "" } });
 
@@ -493,8 +493,8 @@ describe("the terms the assistant is told about", () => {
 
     await waitFor(() => expect(seen.facts.length).toBeGreaterThan(0));
     const fact = seen.facts.join(" ");
-    expect(fact).toContain("no minute ceiling");
-    expect(fact).not.toContain("minute ceiling 0");
+    expect(fact).toContain("no minute limit");
+    expect(fact).not.toContain("minute limit 0");
   });
 
   it("reports a real ceiling as the number it is", async () => {
@@ -502,6 +502,6 @@ describe("the terms the assistant is told about", () => {
     await renderWithProbe(seen, { in_effect: plan({ hard_cap_minutes: 100 }) });
 
     await waitFor(() => expect(seen.facts.length).toBeGreaterThan(0));
-    expect(seen.facts.join(" ")).toContain("minute ceiling 100");
+    expect(seen.facts.join(" ")).toContain("minute limit 100");
   });
 });

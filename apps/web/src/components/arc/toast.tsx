@@ -84,6 +84,8 @@ type ToastRecord = Required<Pick<ToastOptions, "title">> &
     duration: number;
     /** Bumped on every update so the item's timer restarts. */
     version: number;
+    /** When it last said something new. */
+    raisedAt: number;
   };
 
 type Store = ToastApi & {
@@ -120,6 +122,7 @@ function createStore(): Store {
       // A changed kind takes its own default lifetime unless the patch names one.
       duration: patch.duration ?? (patch.kind ? durationFor(kind, undefined) : found.duration),
       version: found.version + 1,
+      raisedAt: Date.now(),
     };
     commit(toasts.map((t) => (t.id === id ? next : t)));
   };
@@ -128,7 +131,7 @@ function createStore(): Store {
     if (found) {
       // A whole new statement in the same place, not a patch (`update` is the patch): a
       // success replacing a failure must not keep the failure's code, sentence or Try again.
-      const next: ToastRecord = { ...rest, id: found.id, kind, duration: durationFor(kind, duration), version: found.version + 1 };
+      const next: ToastRecord = { ...rest, id: found.id, kind, duration: durationFor(kind, duration), version: found.version + 1, raisedAt: Date.now() };
       commit(toasts.map((t) => (t.id === found.id ? next : t)));
       return found.id;
     }
@@ -139,6 +142,7 @@ function createStore(): Store {
       kind,
       duration: durationFor(kind, duration),
       version: 0,
+      raisedAt: Date.now(),
     };
     commit([record, ...toasts].slice(0, QUEUE_LIMIT));
     return record.id;
@@ -171,6 +175,34 @@ export function useToast(): ToastApi {
   const store = useContext(ToastContext);
   return store ?? NO_OP;
 }
+
+/** How far apart a button's outcome and the message about it may be drawn. */
+const SAME_MOMENT_MS = 500;
+
+/**
+ * True once a message has said the outcome a button reached at `since` (null while there is none),
+ * so that the button need not say it to a screen reader too. It stays true until the next outcome,
+ * or a closed message would make the button speak up seconds later.
+ */
+export function useSaidByToast(since: number | null, failed: boolean): boolean {
+  const store = useContext(ToastContext);
+  const said = useRef<number | null>(null);
+  const read = () => {
+    if (since === null) return false;
+    const newest = store?.snapshot()[0];
+    if (
+      newest &&
+      Math.abs(newest.raisedAt - since) < SAME_MOMENT_MS &&
+      (failed ? newest.kind === "error" || newest.kind === "warning" : newest.kind === "success")
+    ) {
+      said.current = since;
+    }
+    return said.current === since;
+  };
+  return useSyncExternalStore(store?.subscribe ?? noSubscription, read, () => false);
+}
+
+const noSubscription = () => () => {};
 
 export type ToastProviderProps = {
   children: ReactNode;
@@ -246,6 +278,14 @@ function ToastViewport({
   const paused = hidden || hovered || focused;
   const visible = toasts.slice(0, MAX_VISIBLE);
   const region = useRef<HTMLElement>(null);
+  // The stack stands at the end of the page, so a pressed button in it that goes away with its card
+  // left the keyboard at the top. It goes back to where it was before it came here.
+  const cameFrom = useRef<HTMLElement | null>(null);
+  const goBack = useCallback(() => {
+    if (!region.current?.contains(document.activeElement)) return;
+    if (cameFrom.current?.isConnected) cameFrom.current.focus({ preventScroll: true });
+    cameFrom.current = null;
+  }, []);
   // Closing a toast removes the element the pointer or the focus was on, and a removed
   // element is not guaranteed to send `pointerout` or `focusout`, so the pause is re-read
   // from the page once a closed card has left. Without this, a toast closed with its X could
@@ -344,7 +384,11 @@ function ToastViewport({
       onPointerOut={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(false);
       }}
-      onFocus={() => setFocused(true)}
+      onFocus={(e) => {
+        setFocused(true);
+        const from = e.relatedTarget;
+        if (from instanceof HTMLElement && !e.currentTarget.contains(from)) cameFrom.current = from;
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
@@ -367,6 +411,7 @@ function ToastViewport({
             paused={paused}
             dismissLabel={dismissLabel}
             store={store}
+            goBack={goBack}
           />
         ))}
       </AnimatePresence>
@@ -385,11 +430,14 @@ function ToastCard({
   paused,
   dismissLabel,
   store,
+  goBack,
 }: {
   toast: ToastRecord;
   paused: boolean;
   dismissLabel: string;
   store: Store;
+  /** Gives the focus back to the page, for a press that takes this card away. */
+  goBack: () => void;
 }) {
   const { id } = toast;
   const onDismiss = useCallback(() => store.dismiss(id), [store, id]);
@@ -443,7 +491,9 @@ function ToastCard({
       aria-label={`${KIND_LABEL[toast.kind]}: ${toast.title}`}
       data-kind={toast.kind}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onDismiss();
+        if (event.key !== "Escape") return;
+        goBack();
+        onDismiss();
       }}
       className="pointer-events-auto touch-pan-y rounded-card border border-line bg-surface shadow-overlay"
     >
@@ -472,6 +522,7 @@ function ToastCard({
                 <button
                   type="button"
                   onClick={() => {
+                    goBack();
                     toast.action?.onClick();
                     onDismiss();
                   }}
@@ -485,7 +536,10 @@ function ToastCard({
         </div>
         <button
           type="button"
-          onClick={onDismiss}
+          onClick={() => {
+            goBack();
+            onDismiss();
+          }}
           aria-label={dismissLabel}
           className="-mr-1 -my-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:h-11 touch:w-11"
         >

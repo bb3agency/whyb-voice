@@ -157,7 +157,6 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                 </MetricRow>
                 <Disclosure
                   variant="inline"
-                  headingLevel={3}
                   title="More figures"
                   subtitle="First sound, the model's first word, longest wait, lookups, interruptions and silences."
                 >

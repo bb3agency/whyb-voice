@@ -27,7 +27,7 @@ type NextStep = NonNullable<Insights["next_step"]>;
 export const OUTCOME_WORDS: Record<Insights["outcome"], string> = {
   converted: "Said yes",
   interested: "Interested",
-  callback: "Wants a call back",
+  callback: "Wants a call-back",
   promise_to_pay: "Promised to pay",
   not_interested: "Not interested",
   no_decision: "No decision yet",

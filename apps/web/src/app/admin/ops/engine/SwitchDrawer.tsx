@@ -89,7 +89,7 @@ export function SwitchDrawer({
         ? "What would move must load first."
         : "Checking what would move."
       : said.length < 3
-        ? "Say why to go on."
+        ? "Say why."
         : null;
   return (
     <Drawer
@@ -116,7 +116,7 @@ export function SwitchDrawer({
           {preview.error !== null && (
             <ProblemNotice
               error={preview.error}
-              what="We could not load what would move"
+              what="What would move did not load."
               onRetry={() => void preview.refetch()}
             />
           )}
@@ -131,7 +131,7 @@ export function SwitchDrawer({
               onChange={(event) => setReason(event.target.value)}
               className={FIELD}
             />
-            <span className={FIELD_HINT}>Kept in the audit log.</span>
+            <span className={FIELD_HINT}>Kept in the activity log.</span>
           </label>
         </div>
         <FormFoot

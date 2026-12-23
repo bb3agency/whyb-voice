@@ -102,7 +102,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
   const takenNames = setups.data?.map((s) => s.name) ?? [];
   const add = (
     <button type="button" className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`} disabled={!canWrite} onClick={() => setAdding("choosing")}>
-      <Plus aria-hidden className="h-4 w-4" />
+      <Plus aria-hidden className="h-3.5 w-3.5" />
       Add an integration
     </button>
   );

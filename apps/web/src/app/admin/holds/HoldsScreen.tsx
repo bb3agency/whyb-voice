@@ -95,7 +95,7 @@ export function HoldsScreen() {
       {/* The count an operator carries away, "how many, and is anything rotting", derived from
           the rows rather than read off the first one, so it holds if the order ever changes. */}
       <PageTop
-        summaryPending={queue.isLoading}
+        summaryPending={queue.isLoading && "3 accounts waiting. Longest wait: 13 days. These clients cannot call out until we act."}
         status={
           answered && breaching.length > 0 ? (
             <StatusPill tone="stop">{breaching.length} waiting over a week</StatusPill>
@@ -136,7 +136,7 @@ export function HoldsScreen() {
             <p>Someone may still be waiting.</p>
           </NoticeBox>
         ) : rows.length === 0 ? (
-          <EmptyState message="Nobody is waiting on us" />
+          <EmptyState message="Nobody is waiting on us." />
         ) : (
           <HoldList rows={rows} now={now} />
         )}
@@ -222,7 +222,7 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
       </ul>
       <div className="flex flex-wrap gap-2 md:flex-col md:items-start">
         {[...remedies].map(([href, cta]) => (
-          <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+          <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             {cta}
             <ArrowRight aria-hidden className="h-3.5 w-3.5" />
           </Link>
@@ -232,6 +232,7 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
         {unknown.length > 0 && (
           <Link
             href={`/admin/tenants/${row.tenant_id}`}
+            aria-label={`Open the account: ${row.name}`}
             className={`${SECONDARY_BUTTON_SM} max-w-full`}
           >
             Open the account

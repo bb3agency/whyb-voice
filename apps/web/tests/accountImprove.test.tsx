@@ -104,7 +104,7 @@ describe("Number health", () => {
     expect(rows[0]!.textContent).toContain("before 50%");
     expect(within(rows[0]!).getByText("May be labelled spam")).toBeTruthy();
     expect(screen.getByText("One number is being answered far less than before.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open your phone numbers" }).getAttribute("href")).toBe("/c/acme/phone-number");
+    expect(screen.getByRole("link", { name: "Open Phone numbers" }).getAttribute("href")).toBe("/c/acme/phone-number");
     await expectNoA11yViolations(container, "NumberHealthCard");
   });
 });

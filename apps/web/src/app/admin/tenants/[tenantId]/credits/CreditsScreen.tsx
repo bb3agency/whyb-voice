@@ -1,7 +1,8 @@
 "use client";
 
 import { useIsMutating } from "@tanstack/react-query";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import {
@@ -80,7 +81,12 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
   const write = useAdminAccess("admin:tenants", "record a payment on this client's wallet");
   const amend = useAdminAccess("admin:tenants", "correct an entry on this client's wallet");
   const uprate = useAdminAccess("admin:tenants", "restate a payment on this client's wallet");
-  const [act, setAct] = useState<Act | null>(null);
+  const asked = useSearchParams()?.get("act") ?? null;
+  const [act, setAct] = useState<Act | null>(asked === "record" ? { kind: "record" } : null);
+  // Out of the address once opened, or a reload would open the form again over a finished payment.
+  useEffect(() => {
+    if (asked !== null) window.history.replaceState(null, "", window.location.pathname);
+  }, [asked]);
   /** Opens a write. What the last one answered belongs to it, and would sit above an empty form. */
   const open = (next: Act) => {
     resetIfSettled(save);
@@ -283,7 +289,7 @@ function BackToChoices({ onBack }: { onBack: () => void }) {
         disabled={sending}
         onClick={() => (hasOpenDrafts() ? setAsking(true) : onBack())}
       >
-        <ChevronLeft aria-hidden className="h-4 w-4" />
+        <ChevronLeft aria-hidden className="h-3.5 w-3.5" />
         All fixes
       </ActionButton>
       {asking && !sending && <LeaveDraftDialog onStay={() => setAsking(false)} onLeave={onBack} />}

@@ -14,9 +14,8 @@ import { founderLine } from "@/lib/founderLines";
 
 /**
  * One call, opened — `app/c/[slug]/calls/[callId]`: the header (number, status, outcome,
- * the "date · duration · agent · direction · sentiment" line), the "Transcript" card with
- * "Agent"/"Caller" turns, and the right-hand cards "Summary", "Captured details", "Key
- * points in this call" and "Recording".
+ * the "date · length · line · direction" line), the "Conversation" card with "Agent"/"Caller"
+ * turns, and the right-hand cards "Summary", "What they told you" and "Key moments".
  *
  * An illustrative dental clinic in Hyderabad, so this section shows a different trade from
  * the hero's coaching centre; the captured fields are the clinic template's
@@ -55,12 +54,12 @@ export function CallDetailMock() {
     ["Symptom / reason", "Root canal"],
     ["Preferred doctor", "Dr. Rao"],
     ["Urgency", "this week"],
-    ["Preferred slot", "Tuesday, 6:00 PM"],
+    ["Preferred slot", "Tuesday, 6:00 pm"],
   ] as const;
   const moments = [
-    { at: "~0:21", label: "Symptom / reason captured", ai: false },
-    { at: "~0:48", label: "Asked what a root canal costs", ai: true },
-    { at: "~1:36", label: "Check-up booked", ai: true },
+    { at: "~0:21", label: "Said why she called", kind: "What they said" },
+    { at: "~0:48", label: "Asked the price", kind: "What they said" },
+    { at: "~1:36", label: "Check-up booked", kind: "Next step" },
   ] as const;
   return (
     <Window
@@ -73,12 +72,12 @@ export function CallDetailMock() {
         <MaskedPhone className="text-[13px] font-semibold text-ink" />
         <Tag tone="brand">Answered</Tag>
         <span className="w-full text-[12px] text-ink-muted sm:ml-auto sm:w-auto">
-          Today, 10:42 AM · 2:14 · Front desk · Incoming
+          Today, 10:42 am · 2:14 · Front desk · Incoming
         </span>
       </span>
       <span className="flex flex-col md:flex-row">
         <span className="flex flex-1 flex-col gap-2 p-4 sm:p-5">
-          <span className="text-[12px] font-semibold text-ink">Transcript</span>
+          <span className="text-[12px] font-semibold text-ink">Conversation</span>
           {CLINIC_TURNS.map((turn, i) => (
             <Turn key={turn.en} {...turn} className={`mk-rise mk-s${Math.min(i + 1, 6)}`} />
           ))}
@@ -91,13 +90,13 @@ export function CallDetailMock() {
               explained it depends on the tooth and booked a check-up for Tuesday evening.
             </span>
             <span className="flex items-center gap-1 text-[12px] font-semibold text-brand-strong dark:text-brand-bright">
-              View the lead this call created
+              Open Priya’s lead
               <ArrowRight className="h-3 w-3" />
             </span>
           </span>
           <span className="flex flex-col rounded-lg border border-line bg-surface">
             <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
-              Captured details
+              What they told you
             </span>
             {captured.map(([label, value]) => (
               <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">
@@ -107,12 +106,12 @@ export function CallDetailMock() {
             ))}
           </span>
           <span className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[12px] font-semibold text-ink-muted">Key points in this call</span>
-            {moments.map(({ at, label, ai }) => (
+            <span className="text-[12px] font-semibold text-ink-muted">Key moments</span>
+            {moments.map(({ at, label, kind }) => (
               <span key={at} className="flex items-center gap-2 text-[12px]">
                 <span className="w-10 shrink-0 font-mono text-[12px] text-brand-strong dark:text-brand-bright">{at}</span>
                 <span className="min-w-0 flex-1 text-ink">{label}</span>
-                {ai && <span className="shrink-0 text-[12px] text-ink-faint">Suggested</span>}
+                <span className="shrink-0 text-[12px] text-ink-faint">{kind}</span>
               </span>
             ))}
           </span>
@@ -152,7 +151,7 @@ export function AnsweredMini() {
         <span className="text-ink-muted">Today</span>
       </span>
       <span className="mk-rise mk-s1 relative block h-12 overflow-hidden rounded-lg border border-line bg-surface">
-        {/* Closed hours: midnight to 9 AM, and 9 PM to midnight. */}
+        {/* Closed hours: midnight to 9 am, and 9 pm to midnight. */}
         <span className="absolute inset-y-0 left-0 w-[37.5%] bg-surface-muted" />
         <span className="absolute inset-y-0 right-0 w-[12.5%] bg-surface-muted" />
         {TICKS.map((left) => (
@@ -165,11 +164,11 @@ export function AnsweredMini() {
         ))}
       </span>
       <span className="flex justify-between font-mono text-[12px] text-ink-muted">
-        <span>12 AM</span>
-        <span>6 AM</span>
-        <span>12 PM</span>
-        <span>6 PM</span>
-        <span>12 AM</span>
+        <span>12 am</span>
+        <span>6 am</span>
+        <span>12 pm</span>
+        <span>6 pm</span>
+        <span>12 am</span>
       </span>
       <span className="mk-rise mk-s2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
         <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
@@ -252,9 +251,9 @@ export function QualifiedMini() {
 export function RowsMini() {
   const rows = [
     ["Suresh Babu", "1.5-ton split AC, fitted", "Sat morning"],
-    ["Ramya Devi", "Washing machine repair", "Today, 5:30 PM"],
+    ["Ramya Devi", "Washing machine repair", "Today, 5:30 pm"],
     ["Naveen Kumar", "Double-door fridge", "This week"],
-    ["Fatima Begum", "TV wall mounting", "Tomorrow, 11 AM"],
+    ["Fatima Begum", "TV wall mounting", "Tomorrow, 11 am"],
   ] as const;
   return (
     <span className="flex flex-col gap-2">
@@ -276,7 +275,7 @@ export function RowsMini() {
         ))}
       </span>
       <span className="flex justify-end">
-        <Chip>Export this view as CSV</Chip>
+        <Chip>Export CSV</Chip>
       </span>
     </span>
   );
@@ -286,8 +285,8 @@ export function RowsMini() {
 
 /**
  * An outbound list being worked — `app/c/[slug]/campaigns`: the status pill, the detail
- * tiles ("Contacts", "Connected" / calls answered, "Not called" / on the do-not-call list),
- * and the "Progress" card with the contact states and the Pause control. Every count is
+ * tiles (the people on the list, the calls answered, the people skipped for do-not-call),
+ * and the "Progress" card with the call results and the Pause control. Every count is
  * sample data, chosen to add up, for an illustrative school's admissions list.
  */
 export function CampaignBoardMock() {
@@ -299,9 +298,9 @@ export function CampaignBoardMock() {
     { label: "Call failed", n: "4", w: "w-[2%]", tone: "bg-chart-neutral" },
   ] as const;
   const tiles = [
-    { label: "Contacts", value: "240", hint: "on this list" },
+    { label: "People", value: "240", hint: "on this list" },
     { label: "Spoke to the agent", value: "152", hint: "calls answered" },
-    { label: "Not called", value: "6", hint: "on the do-not-call list" },
+    { label: "Skipped", value: "6", hint: "on the do-not-call list" },
   ] as const;
   return (
     <Window
@@ -336,7 +335,7 @@ export function CampaignBoardMock() {
         <span className="flex flex-col gap-2.5 rounded-lg border border-line p-3">
           <span className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-semibold text-ink">Progress</span>
-            <span className="text-[12px] text-ink-muted">Launched 14 Sep · up to 5 calls at a time</span>
+            <span className="text-[12px] text-ink-muted">Started 14 Sep · up to 5 at a time</span>
           </span>
           <span className="mk-rise mk-s4 flex h-2.5 overflow-hidden rounded-full bg-surface-muted">
             {progress.map(({ label, w, tone }) => (
@@ -361,26 +360,26 @@ export function CampaignBoardMock() {
 /* ------------------------------------------------------------- launch check */
 
 /**
- * The check a campaign passes before it can dial — `campaigns/LaunchGate.tsx` ("Before
- * you launch", "Everything checks out.", "Review this launch") with the gate's own items
- * satisfied (published agent, AI disclosure line, verified business identity, calling number,
- * contact list, where the list came from), and two lines of the confirm panel's own copy
- * from `LaunchConfirm.tsx` about calling hours and the do-not-call list.
+ * The check a campaign passes before it can dial — `campaigns/LaunchGate.tsx` ("Before it can
+ * call", "All checks done") and "Start campaign", with what the gate asks for satisfied (live
+ * agent, AI disclosure line, verified business, calling number, people, where the list came
+ * from), and the form's own two lines about calling hours and the do-not-call list
+ * (`NewCampaignSteps.tsx`).
  */
 export function LaunchCheckMock() {
   const checks = [
-    "Agent published",
+    "Agent is live",
     "AI disclosure line on file",
-    "Business identity verified",
+    "Business verified",
     "Calling number chosen",
-    "Contact list uploaded",
-    "List source: People who contacted us",
+    "People added",
+    "List came from: people who contacted us",
   ] as const;
   return (
     <Panel className="p-4 sm:p-5">
       <span className="flex items-center justify-between gap-3">
-        <span className="text-[14px] font-semibold text-ink">Before you launch</span>
-        <Tag tone="emerald">Everything checks out.</Tag>
+        <span className="text-[14px] font-semibold text-ink">Before it can call</span>
+        <Tag tone="emerald">All checks done</Tag>
       </span>
       <span className="mt-4 flex flex-col gap-1.5">
         {checks.map((label, i) => (
@@ -394,13 +393,12 @@ export function LaunchCheckMock() {
         ))}
       </span>
       <span className="mt-4 flex flex-col gap-1.5 rounded-lg bg-app px-3 py-2.5 text-[12px] leading-snug text-ink-muted">
-        <span>Calls go out between 9am and 9pm IST only.</span>
-        <span>Anyone already on your do-not-call list is dropped as it starts.</span>
+        <span>Never before 9am or after 9pm IST.</span>
+        <span>Numbers on your do-not-call list are always skipped.</span>
       </span>
       <span className="mt-4 flex justify-end">
         <DrawnButton>
-          Review this launch
-          <ArrowRight className="h-3 w-3" />
+          Start campaign
         </DrawnButton>
       </span>
     </Panel>

@@ -65,7 +65,7 @@ import {
 import { TEXT_ACTION } from "@/components/console/section";
 import { lookup } from "@/lib/lookup";
 
-import { useToast, type ToastApi } from "./toast";
+import { useSaidByToast, useToast, type ToastApi } from "./toast";
 
 /**
  * `error`: it did not go through, and pressing again may work. `refused`: it did not go
@@ -679,15 +679,23 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   const iconOnly = isIconOnly(children);
   // Under a refusal another press cannot cure the button keeps its own words.
   const labelShown = status === "idle" || (failed && !retryable);
+  // When the button came to its outcome: a message about it says it to a screen reader instead.
+  const outcome = status === "success" || failed;
+  const since = useRef<{ status: FeedbackStatus; at: number } | null>(null);
+  if (!outcome) since.current = null;
+  else if (since.current?.status !== status) since.current = { status, at: Date.now() };
+  const saidByToast = useSaidByToast(since.current?.at ?? null, failed);
   const spoken = busy
     ? "Working"
-    : status === "success"
-      ? typeof successLabel === "string"
-        ? successLabel
-        : "Done"
-      : failed
-        ? "Did not work"
-        : "";
+    : saidByToast
+      ? ""
+      : status === "success"
+        ? typeof successLabel === "string"
+          ? successLabel
+          : "Done"
+        : failed
+          ? "Did not work"
+          : "";
   return (
     <>
     {/* Outside the button, so the status words never join its accessible name; before it, so that in a
@@ -738,11 +746,12 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
       )}
       {...props}
     >
-      <span className="relative inline-flex min-w-0 max-w-full grow items-center justify-center">
+      <span className="relative inline-flex min-w-0 max-w-full grow items-center justify-center gap-[inherit]">
         <span
           className={clsx(
-            "inline-flex min-w-0 items-center justify-center gap-2 motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
-            wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
+            "inline-flex min-w-0 items-center justify-center gap-[inherit] motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
+            // 18rem: a phone whose text is set a third larger or more. There one line ran out of the button.
+            wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap max-[18rem]:whitespace-normal",
             labelShown ? "opacity-100" : "opacity-0",
           )}
         >

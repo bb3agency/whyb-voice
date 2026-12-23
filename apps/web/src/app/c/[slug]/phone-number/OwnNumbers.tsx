@@ -62,11 +62,13 @@ import {
 } from "@/lib/api/ownNumbers";
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useShellWallet } from "@/lib/api/wallet";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { lookup } from "@/lib/lookup";
 
 import { StatusPill } from "@/components/console/statusPill";
+import { ASK_OWNER, useCanAddCredit } from "../HeldNumberNotice";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { PurchaseCallingNumberTick } from "./CallingNumberConfirm";
 import type { NoticeTone } from "@/components/ui";
@@ -192,7 +194,7 @@ const KYC_COPY: Record<string, string> = {
 const DETAILS_COPY: Record<string, string> = {
   none: "We send them for approval. Nothing for you to do.",
   submitted: "Being checked.",
-  needs_gst: "Needs your GST registration. Please contact us.",
+  needs_gst: "Needs your GST registration. Contact us.",
   unknown: "Status unclear. We keep checking.",
 };
 
@@ -219,11 +221,13 @@ export function detailsSentence(status: OwnNumbersStatus): string {
  */
 function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "trial" | "needs_credit" }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
+  const canAddCredit = useCanAddCredit();
   const kycDone = status.kyc_status === "verified";
   const kycInReview = status.kyc_status === "submitted" || status.kyc_status === "in_review";
   const lead =
     stage === "trial"
-      ? "Trial calls use a shared number. Add credit for yours."
+      ? "Test calls use a shared number. Add credit for yours."
       : status.trial === "ended"
         ? "Your trial has ended."
         : null;
@@ -239,12 +243,16 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
     >
       <div className="space-y-4">
         {lead && <p className="text-body text-ink">{lead}</p>}
-        <Link
-          href={href(`/c/${session.orgSlug}/billing?tab=credits`)}
-          className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}
-        >
-          Add credit
-        </Link>
+        {canAddCredit ? (
+          <Link
+            href={from(href(`/c/${session.orgSlug}/billing?tab=credits`))}
+            className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}
+          >
+            Add credit
+          </Link>
+        ) : (
+          <p className="text-body text-ink-muted">{ASK_OWNER}</p>
+        )}
 
         <div className="border-t border-line pt-4">
           <h3 className="text-body font-semibold text-ink">After you add credit</h3>
@@ -284,7 +292,8 @@ export function OwnNumbersJourney({ status, children }: { status: OwnNumbersStat
 function Journey({ status, children }: { status: OwnNumbersStatus; children?: ReactNode }) {
   const { session, href } = useClientRealm();
   const write = useWriteAccess(session, "org:manage", "get a phone number");
-  const verifyHref = href(`/c/${session.orgSlug}/verify-business`);
+  const from = useFromHere();
+  const verifyHref = from(href(`/c/${session.orgSlug}/verify-business`));
 
   const kycDone = status.kyc_status === "verified";
   // Documents with the review team: nothing for the owner to do, so no "Next step" badge
@@ -338,7 +347,7 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
                 {detailsStatus === "rejected" && (
                   <a
                     className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Correct our business details")}`}
+                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Correct our business details")}`}
                   >
                     Ask us to correct them
                   </a>
@@ -346,7 +355,7 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
                 {detailsStatus === "needs_gst" && (
                   <a
                     className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our GST registration")}`}
+                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Our GST registration")}`}
                   >
                     Contact us
                   </a>
@@ -399,6 +408,7 @@ function BuyOwnNumber({
   onBought: () => void;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const cities = useOwnNumberCities(session, true);
   const agents = useAgents(session);
   const purchase = usePurchaseOwnNumber(session);
@@ -416,6 +426,7 @@ function BuyOwnNumber({
   // fresh key there would be told the number is taken and nothing was charged, of a number bought.
   const requestKeys = useRef(new Map<string, string>());
   const [bought, setBought] = useState<PurchasedOwnNumber | null>(null);
+  const wayBack = useWayBack();
   // A number bought to take calls is answered by a line (D-997); one bought only to call out is not.
   const [boughtTakesCalls, setBoughtTakesCalls] = useState(false);
   // The calling-numbers statement ticked on this purchase (D-1116), or null.
@@ -460,7 +471,7 @@ function BuyOwnNumber({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the number shows
   }, [landed]);
 
-  const creditsHref = href(`/c/${session.orgSlug}/billing?tab=credits`);
+  const creditsHref = from(href(`/c/${session.orgSlug}/billing?tab=credits`));
 
   function open(offer: OwnAvailableNumber) {
     purchase.reset();
@@ -497,6 +508,11 @@ function BuyOwnNumber({
             boughtDeclaring && <p className="mt-1">Not confirmed as a calling number. Confirm it below.</p>
           )}
           {boughtTakesCalls && <BoughtNumberLine lineId={bought.inbound_line_id ?? null} />}
+          {wayBack && (
+            <Link href={wayBack.href} className={`${SECONDARY_BUTTON_SM} mt-3`}>
+              {wayBack.onward}
+            </Link>
+          )}
         </NoticeBox>
         </div>
       )}
@@ -687,7 +703,7 @@ function BuyOwnNumber({
           <OwnNumberProblem error={purchase.error} />
           {codeOf(purchase.error) === "number_insufficient_credit" && (
             <Link href={creditsHref} className={SECONDARY_BUTTON_SM}>
-              Top up credit
+              Add credit
             </Link>
           )}
           {/* A changed price is refused on the price this dialog sent, so pressing Buy
@@ -743,9 +759,9 @@ function BoughtNumberLine({ lineId }: { lineId: string | null }) {
   if (lineId === null) {
     return (
       <div className="mt-2 space-y-2">
-        <p>No inbound line answers it yet, so callers hear nothing.</p>
+        <p>No Inbound line answers it yet, so callers hear nothing.</p>
         <Link href={href(`/c/${session.orgSlug}/inbound`)} className={SECONDARY_BUTTON_SM}>
-          Make a line
+          New line
         </Link>
       </div>
     );

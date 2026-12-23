@@ -7,7 +7,7 @@ import type { CallSummary, Me } from "@/lib/api/client";
 import { clientNavigation } from "@/lib/clientNav";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * Make a call (founder, 5 Nov 2026): the one form for one call to one person. What these
@@ -136,7 +136,7 @@ describe("making a call by number", () => {
     await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
     // The status line (the step track names "Ringing" too).
     await waitFor(() => expect(within(card).getAllByText("Ringing")).toHaveLength(2));
-    expect(within(card).getByRole("link", { name: "See the call" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
+    expect(within(card).getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
   });
 
   it("says how the call ended, links to it, and offers the next call", async () => {
@@ -255,9 +255,25 @@ describe("a refusal is the gate's answer", () => {
     expect(container.textContent).not.toContain("no_credits");
   });
 
+  it("finds what was typed for a refused call again after its cause was cleared on another page", async () => {
+    const table = routes({
+      "POST /v1/one-calls": { status: "blocked", blocked_reason: "There is no credit left.", blocked_rule: "no_credits" },
+    });
+    const first = await renderClientPage(page, table);
+    await fillNumberForm();
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
+    const fix = await screen.findByRole("link", { name: "Add credit" });
+    expect(fix.getAttribute("href")).toContain("/c/acme/billing?tab=credits");
+    first.unmount();
+
+    await renderClientPage(page, table);
+    expect(((await screen.findByLabelText("Phone number")) as HTMLInputElement).value).toBe("9876543210");
+    expect((screen.getByLabelText("Why are you calling?") as HTMLInputElement).value).toBe("Confirm Saturday's visit");
+  });
+
   it.each([
     ["kyc_not_verified", "Verify your business", "/c/acme/verify-business"],
-    ["platform_fee_overdue", "Pay in Billing", "/c/acme/billing"],
+    ["platform_fee_overdue", "Pay the fee", "/c/acme/billing"],
     ["truthful_answer_drift", "Open the agent", "/c/acme/agents/agent-out"],
   ])("gives a %s refusal the button that fixes it", async (rule, label, target) => {
     await renderClientPage(
@@ -365,9 +381,12 @@ describe("arriving from a lead or a call", () => {
     );
     expect(await screen.findByText("Lakshmi")).toBeTruthy();
     expect(screen.queryByLabelText("Phone number")).toBeNull();
+    const back = () => screen.getByRole("link", { name: "Back to the lead" }).getAttribute("href");
+    expect(back()).toBe("/c/acme/leads/lead-a");
     fireEvent.change(screen.getByLabelText("Why are you calling?"), { target: { value: "Your seeds are in" } });
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
     await screen.findByRole("region", { name: /^Calling / });
+    expect(back()).toBe("/c/acme/leads/lead-a");
     expect(sent(calls)).toEqual([
       { lead_id: "lead-a", agent_id: "agent-out", reason: "Your seeds are in", details: null },
     ]);
@@ -413,6 +432,13 @@ describe("the recent list and who may use the screen", () => {
     const [first, second] = within(panel).getAllByRole("listitem");
     expect(first!.textContent).toMatch(/^Lakshmi\+91 90000 00001/);
     expect(second!.textContent).toMatch(/^\+91 90000 00002/);
+  });
+
+  it("keeps the recent calls back until what is booked above them is read", async () => {
+    const { calls } = await renderClientPage(page, routes({ [BOOKED]: stillLoading(), [RECENT]: [recentCall()] }));
+    await waitFor(() => expect(calls.some((call) => call.path === RECENT)).toBe(true));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole("region", { name: "Recent calls you made" })).toBeNull();
   });
 
   it("says none yet only from an answer", async () => {

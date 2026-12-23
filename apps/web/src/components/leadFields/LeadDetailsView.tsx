@@ -323,7 +323,7 @@ function origin(data: LeadFields, your: string): ReactNode {
   if (data.draft?.status === "done" && !data.draft.reviewed) {
     return (
       <>
-        Drafted from {your} business details. Nothing changes until they are kept.
+        Drafted from {your} business profile. Nothing changes until they are kept.
       </>
     );
   }
@@ -331,7 +331,7 @@ function origin(data: LeadFields, your: string): ReactNode {
     const when = data.draft.completed_at ? ` on ${formatIST(data.draft.completed_at)}` : "";
     return (
       <>
-        Drafted from {your} business details{when}.{" "}
+        Drafted from {your} business profile{when}.{" "}
         <Why inline>They won&apos;t be drafted again. Each campaign and line keeps its own list.</Why>
       </>
     );
@@ -385,13 +385,13 @@ function Drafting({ audience }: { audience: "client" | "operator" }) {
       <p role="status" aria-live="polite" className="text-sm text-ink-muted">
         {audience === "client" ? "Drafting your details." : "Drafting their details."} About a minute.
       </p>
-      <Skeleton rows={4} label="Drafting the business details" />
+      <Skeleton rows={4} label="Drafting the business profile" />
     </div>
   );
 }
 
 /** What the client asks Pip; the operator's screen keeps its own button. */
-export const DRAFT_REQUEST = "Draft the lead details for my business from its business details.";
+export const DRAFT_REQUEST = "Draft the lead details for my business from its business profile.";
 
 function DraftOffer({
   data,
@@ -431,7 +431,7 @@ function DraftOffer({
           disabled={!canWrite}
           onClick={() => draft.mutate()}
         >
-          {failed ? "Try again" : "Draft from the business details"}
+          {failed ? "Try again" : "Draft from the business profile"}
         </ActionButton>
       ) : (
         <AskAssistant
@@ -678,7 +678,7 @@ const LIST_COPY: Record<JobKind, { title: string; empty: string; create: string;
   },
   line: {
     title: "Inbound lines",
-    empty: "No inbound lines yet",
+    empty: "No Inbound lines yet",
     create: "New line",
     hint: "Each line notes its own list.",
   },
@@ -835,7 +835,7 @@ function JobHint({ job, links }: { job: LeadFieldsJob; links: JobLinks | null })
       <span>In {job.agent_name}&apos;s voice.</span>
       {links && (
         <Link href={links.open(job.kind, job.id)} className="font-emphasis text-brand-strong hover:underline">
-          {job.kind === "campaign" ? "Open campaign" : "Open line"}
+          {job.kind === "campaign" ? "Open the campaign" : "Open the line"}
         </Link>
       )}
     </span>

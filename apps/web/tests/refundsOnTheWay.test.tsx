@@ -72,7 +72,7 @@ describe("refunds on the way", () => {
       set_aside: true,
     });
     const { container } = await renderBillingHub(routes([refund("300.00"), refund("211.00")]));
-    const more = await screen.findByRole("button", { name: "Show all 2" });
+    const more = await screen.findByRole("button", { name: "Show all 2 refunds" });
     expect(container.textContent).not.toContain("₹211");
     fireEvent.click(more);
     expect(container.textContent).toContain("₹211");

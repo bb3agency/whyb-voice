@@ -424,7 +424,7 @@ describe("recording a national DND scrub", () => {
       }),
     });
 
-    await screen.findByText("Cannot list this client's campaigns");
+    await screen.findByText("This client's campaigns did not load.");
     // "Nothing needs a scrub" is also a REAL state; rendering it over a failed read tells
     // an operator there is nothing to unblock on the screen they came to unblock it on.
     expect(container.textContent).toContain("not the same as having none");

@@ -167,7 +167,7 @@ function Overview({ data, canWrite, refusal }: Props) {
           ) : null}
           {save.error != null && (
             <div className="mt-2">
-              <ProblemNotice what="That was not saved." error={save.error} />
+              <ProblemNotice what="Could not save that." error={save.error} />
             </div>
           )}
         </>
@@ -206,7 +206,7 @@ function Overview({ data, canWrite, refusal }: Props) {
 const REASON_WORDS: Record<WriteReason, string> = {
   first_agent: "your first agent",
   knowledge_changed: "knowledge changed",
-  profile_changed: "business details changed",
+  profile_changed: "business profile changed",
   owner_words: "About the business changed",
   owner_asked: "you asked for it",
 };
@@ -249,7 +249,7 @@ function Training({ data, canWrite, refusal }: Props) {
     >
       {save.error != null && (
         <div className="mb-3 space-y-2">
-          <ProblemNotice what="That was not saved." error={save.error} />
+          <ProblemNotice what="Could not save that." error={save.error} />
         </div>
       )}
       {rewrite.error != null && (

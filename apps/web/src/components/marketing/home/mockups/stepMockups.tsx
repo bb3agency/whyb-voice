@@ -10,8 +10,8 @@ import { Chip, Panel, StatusPill, Waveform } from "./kit";
  */
 
 /**
- * Step 01: the agent's capture list, as the console's editor draws it ("What it writes
- * down", the type names from `agents/panels/extractionDraft.ts`, "Add variable"), filled
+ * Step 01: the agent's capture list, as the console's editor draws it ("What it notes", the
+ * type names from `agents/panels/extractionDraft.ts`, "Add a detail"), filled
  * with the education template from `whyb_shared/verticals.json`, for the hero's coaching centre.
  */
 export function FieldListMock() {
@@ -24,7 +24,7 @@ export function FieldListMock() {
   return (
     <Panel className="p-4">
       <span className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-ink">What it writes down</span>
+        <span className="text-[13px] font-semibold text-ink">What it notes</span>
         <Chip>Coaching</Chip>
       </span>
       <span className="mt-3 flex flex-col gap-1.5">
@@ -42,7 +42,7 @@ export function FieldListMock() {
         ))}
         <span className="flex items-center gap-2 rounded-lg border border-dashed border-ink/15 px-2.5 py-2 text-[12px] font-emphasis text-brand-strong dark:text-brand-bright">
           <Plus className="h-3.5 w-3.5" />
-          Add variable
+          Add a detail
         </span>
       </span>
     </Panel>
@@ -55,15 +55,15 @@ export function CallMock() {
 }
 
 /**
- * Step 03: the lead with its call attached — summary, the console's "Key points in this
- * call" (a captured field and two suggested moments, as `apps/workers/moments.py`
- * labels them; times are approximate, as the voice platform's are) and the recording.
+ * Step 03: the lead with its call attached — summary, the console's "Key moments" with the
+ * kind each one is (`lib/callMoments.ts`; times are approximate, as the voice platform's
+ * are) and the recording.
  */
 export function LeadRecordMock() {
   const moments = [
-    { at: "~0:18", label: "Course captured", ai: false },
-    { at: "~0:44", label: "Asked what the batch fee is", ai: true },
-    { at: "~1:32", label: "Demo class asked for", ai: true },
+    { at: "~0:18", label: "Course captured", kind: "What they said" },
+    { at: "~0:44", label: "Asked about the fee", kind: "What they said" },
+    { at: "~1:32", label: "Demo class asked for", kind: "Next step" },
   ] as const;
   return (
     <Panel className="mk-rise mk-s1 p-4">
@@ -76,15 +76,15 @@ export function LeadRecordMock() {
       </span>
       <span className="mt-3 flex flex-col gap-0.5 rounded-lg bg-app px-3 py-2 text-[12px] leading-snug">
         <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
-        <span className="text-ink">Asked about the EAMCET long-term batch and its fees; wants the demo class on Saturday, 10 AM, to be confirmed.</span>
+        <span className="text-ink">Asked about the EAMCET long-term batch and its fees; wants the demo class on Saturday, 10 am, to be confirmed.</span>
       </span>
-      <span className="mt-3 block text-[12px] font-semibold text-ink-muted">Key points in this call</span>
+      <span className="mt-3 block text-[12px] font-semibold text-ink-muted">Key moments</span>
       <span className="mt-1.5 flex flex-col gap-1">
-        {moments.map(({ at, label, ai }, i) => (
+        {moments.map(({ at, label, kind }, i) => (
           <span key={at} className={`mk-rise mk-s${i + 2} flex items-center gap-2 text-[12px]`}>
             <span className="w-10 shrink-0 font-mono text-[12px] text-brand-strong dark:text-brand-bright">{at}</span>
             <span className="min-w-0 flex-1 break-words text-ink">{label}</span>
-            {ai && <span className="shrink-0 text-[12px] text-ink-faint">Suggested</span>}
+            <span className="shrink-0 text-[12px] text-ink-faint">{kind}</span>
           </span>
         ))}
       </span>

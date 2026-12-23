@@ -63,8 +63,8 @@ export function AddOperatorDrawer({
     : email.trim() === ""
       ? "Enter their email address."
       : reason.trim() === ""
-        ? "Say why you are adding them."
-        : `Type ${confirmPhrase} first.`;
+        ? "Say why."
+        : `Type ${confirmPhrase} to go on.`;
   const dirty = email !== "" || name !== "" || reason !== "" || typed !== "";
   useUnsavedGuard(dirty);
 
@@ -76,7 +76,6 @@ export function AddOperatorDrawer({
       onClose={onClose}
       title="Add admin"
       description="Choose their role and say why they need access."
-      formId={formId}
       footer={
         <>
           {add.error != null && (
@@ -202,7 +201,7 @@ export function AddOperatorDrawer({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             aria-label="Why you are adding this admin"
-            placeholder="e.g. 'joining as our second onboarding operator'"
+            placeholder="Joining as our second onboarding operator"
             className={FIELD}
           />
           {valid.error("reason")}

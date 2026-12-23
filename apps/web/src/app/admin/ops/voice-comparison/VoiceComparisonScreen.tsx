@@ -129,7 +129,7 @@ function SetupCard({ enabled }: { enabled: boolean }) {
       {setup.error ? (
         <ReadFailure
           error={setup.error}
-          what="The set-up could not be read"
+          what="The set-up did not load."
           onRetry={() => void setup.refetch()}
         />
       ) : !data ? (
@@ -278,13 +278,13 @@ function NewRoundCard({
       {voices.isError ? (
         <ReadFailure
           error={voices.error}
-          what="The voices could not be read"
+          what="The voices did not load."
           onRetry={() => void voices.refetch()}
         />
       ) : defaults.isError ? (
         <ReadFailure
           error={defaults.error}
-          what="The sentences could not be read"
+          what="The sentences did not load."
           onRetry={() => void defaults.refetch()}
         />
       ) : voices.isPending || defaults.isPending ? (
@@ -454,11 +454,11 @@ function RoundsCard({ enabled, onOpen }: { enabled: boolean; onOpen: (id: string
   return (
     <Section panel title="Rounds">
       {rounds.error ? (
-        <ReadFailure error={rounds.error} what="The rounds could not be read" onRetry={() => void rounds.refetch()} />
+        <ReadFailure error={rounds.error} what="The rounds did not load." onRetry={() => void rounds.refetch()} />
       ) : !rounds.data ? (
         <Skeleton rows={2} label="Loading the rounds" />
       ) : rounds.data.rounds.length === 0 ? (
-        <EmptyState align="start" message="No rounds yet" />
+        <EmptyState align="start" message="No rounds yet." />
       ) : (
         <ul className="-my-2.5 divide-y divide-line">
           {rounds.data.rounds.map((round) => (
@@ -562,7 +562,7 @@ function ClipButton({
       </ActionButton>
       {clip.error && (
         <span className="text-meta text-danger" role="alert">
-          Could not load {name}. Press it to try again.
+          {name} did not load. Press it to try again.
         </span>
       )}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption -- The clip exists to be HEARD:
@@ -799,7 +799,7 @@ function RoundPanel({ roundId }: { roundId: string }) {
       {round.error ? (
         <ReadFailure
           error={round.error}
-          what="The round could not be read"
+          what="The round did not load."
           onRetry={() => void round.refetch()}
         />
       ) : !data ? (
@@ -939,7 +939,7 @@ function Reveal({ round }: { round: ComparisonRound }) {
   const data = summary.data;
   if (summary.error) {
     return (
-      <ReadFailure error={summary.error} what="The results could not be read" onRetry={() => void summary.refetch()} />
+      <ReadFailure error={summary.error} what="The results did not load." onRetry={() => void summary.refetch()} />
     );
   }
   if (!data) return <Skeleton rows={4} label="Loading the results" />;
@@ -978,7 +978,7 @@ function Reveal({ round }: { round: ComparisonRound }) {
           onClick={() => download.run()}
         >
           <Download aria-hidden className="h-4 w-4" />
-          Download CSV
+          Export CSV
         </ActionButton>
         <Refusal error={download.error} what="The file was not downloaded" />
       </div>

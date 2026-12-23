@@ -50,7 +50,7 @@ export function EngineSetupScreen({ name }: { name: string }) {
         <>
           {!current && (
             <Panel>
-              <ReadFailure error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
+              <ReadFailure error={query.error} what="The set-up steps did not load." onRetry={() => void query.refetch()} />
             </Panel>
           )}
           <Setup engine={engine} state={state} current={current} />
@@ -60,7 +60,7 @@ export function EngineSetupScreen({ name }: { name: string }) {
           <PageTop back={BACK} />
           <Panel>
           {query.error !== null ? (
-            <ReadFailure error={query.error} what="We could not load the set-up steps" onRetry={() => void query.refetch()} />
+            <ReadFailure error={query.error} what="The set-up steps did not load." onRetry={() => void query.refetch()} />
           ) : query.isLoading ? (
             <Skeleton rows={5} label="Loading the set-up steps" />
           ) : (

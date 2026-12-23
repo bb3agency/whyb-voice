@@ -46,7 +46,7 @@ export function LiveCallPanel({
           Live call{agentName ? ` with ${agentName}` : ""}
         </h2>
         {elapsed !== null && (
-          <span className="text-[13px] tabular-nums text-ink-muted">
+          <span className="text-[0.8125rem] tabular-nums text-ink-muted">
             <span className="sr-only">Running for </span>
             {formatDuration(elapsed)}
           </span>

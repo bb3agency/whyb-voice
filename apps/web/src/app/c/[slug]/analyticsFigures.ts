@@ -45,7 +45,7 @@ const HINTS: Partial<Record<MetricKey, string>> = {
   avg_duration_s: "Completed calls",
   talk_minutes: "Minutes spent talking on answered calls",
   interested_rate_pct: "Of the people who answered",
-  spent_inr: "What left your wallet",
+  spent_inr: "Taken from your credit",
 };
 
 /** "24 Oct" from an IST calendar day "2026-10-24", read and never re-parsed as an instant. */

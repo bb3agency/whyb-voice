@@ -45,12 +45,15 @@ const COUNT_LINK =
 export function TodayCounts({
   slug,
   lineId,
+  line,
   day,
   today,
   failed = false,
 }: {
   slug: string;
   lineId: string;
+  /** As in `CallBackButton`. */
+  line?: string;
   day: string | undefined;
   today: LineToday | undefined;
   failed?: boolean;
@@ -63,7 +66,7 @@ export function TodayCounts({
   }
   const parts = [
     { key: "answered", n: today.answered, words: "answered", ink: "text-ink", to: logPath(slug, lineId, day, "completed") },
-    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call back" : "want a call back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
+    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call-back" : "want a call-back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
     { key: "missed", n: today.missed, words: "missed", ink: "text-danger", to: logPath(slug, lineId, day, "missed") },
   ];
   return (
@@ -72,7 +75,7 @@ export function TodayCounts({
       {parts.map((part, i) => (
         <span key={part.key} className="inline-flex items-baseline">
           {part.n > 0 ? (
-            <Link href={href(part.to)} className={`${COUNT_LINK} ${part.ink} tabular-nums`}>
+            <Link href={href(part.to)} aria-label={line ? `${formatCount(part.n)} ${part.words}: ${line}` : undefined} className={`${COUNT_LINK} ${part.ink} tabular-nums`}>
               {formatCount(part.n)} {part.words}
             </Link>
           ) : (
@@ -88,12 +91,12 @@ export function TodayCounts({
 }
 
 /** The one button a line gets when someone is waiting, and nothing when nobody is. */
-export function CallBackButton({ slug, lineId, waiting }: { slug: string; lineId: string; waiting: number }) {
+export function CallBackButton({ slug, lineId, line, waiting }: { slug: string; lineId: string; /** The line, named to a screen reader where a list has one of these on each. */ line?: string; waiting: number }) {
   const { href } = useClientRealm();
   if (waiting === 0) return null;
   return (
-    <Link href={href(callersPath(slug, lineId))} className={`${SECONDARY_BUTTON_SM} relative z-raised`}>
-      <PhoneForwarded aria-hidden className="h-4 w-4 text-warn" />
+    <Link href={href(callersPath(slug, lineId))} aria-label={line ? `Call back ${formatCount(waiting)}: ${line}` : undefined} className={`${SECONDARY_BUTTON_SM} relative z-raised`}>
+      <PhoneForwarded aria-hidden className="h-3.5 w-3.5 text-warn" />
       Call back <span className="tabular-nums text-warn">{formatCount(waiting)}</span>
     </Link>
   );
@@ -104,7 +107,7 @@ function switchWords(data: LineCallBack): string {
     case "on":
       return "On. Your agent rings them back once, in calling hours.";
     case "covered":
-      return "On for every line, from your follow-ups.";
+      return "On for every line, from your Follow-ups.";
     case "cannot":
       return "None of your agents can place calls yet.";
     default:
@@ -132,7 +135,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
         status={feedback.status}
         onChange={(on) => save.mutate(on)}
       />
-      <p className="text-meta text-ink-muted">It never calls a number on your Do not call list.</p>
+      <p className="text-meta text-ink-muted">It never calls a number on your do-not-call list.</p>
       {data.state === "covered" && data.covered_by && (
         <Link href={href(`/c/${slug}/follow-ups/${data.covered_by}`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           Open {data.covered_by_name || "the follow-up"}
@@ -140,7 +143,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
       )}
       {data.state === "cannot" && (
         <Link href={href(`/c/${slug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
-          See your agents
+          Open Agents
         </Link>
       )}
       {!write.allowed && write.reason && <p className="text-meta text-ink-muted">{write.reason}</p>}

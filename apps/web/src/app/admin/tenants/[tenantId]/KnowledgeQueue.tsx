@@ -28,6 +28,7 @@ import {
   useTenantKbQueue,
   type KbSource,
 } from "@/lib/api/admin";
+import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 
@@ -160,7 +161,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         {source.name} <span className="text-meta font-normal text-ink-muted">v{source.version}</span>
                       </p>
                       <p className="text-meta text-ink-muted">
-                        {formatCountOf(source.chunks, "part")} · {lookup(SOURCE_KIND, source.kind) ?? source.kind}
+                        {formatCountOf(source.chunks, "part")} · {wordsFor(SOURCE_KIND, source.kind)}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -172,6 +173,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         type="button"
                         className={TEXT_ACTION}
                         aria-expanded={selected === source.id}
+                        aria-label={`${selected === source.id ? "Hide" : "Preview"} ${source.name}`}
                         onClick={() => {
                           setSelected(selected === source.id ? null : source.id);
                           setOpened((current) => new Set(current).add(source.id));
@@ -185,6 +187,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                       <ActionButton
                         variant="secondary-sm"
                         aria-expanded={rejecting === source.id}
+                        aria-label={`Reject ${source.name}…`}
                         title={heldTitle(source.id, "reject")}
                         disabled={decide.isPending || !kbWrite.allowed}
                         onClick={() => {
@@ -198,6 +201,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         variant="secondary-sm"
                         status={statusFor(source.id, "approve")}
                         successLabel="Approved"
+                        aria-label={`Approve ${source.name}`}
                         title={heldTitle(source.id, "approve")}
                         disabled={!kbWrite.allowed || held(source.id, "approve")}
                         onClick={() => (opened.has(source.id) ? approve(source) : setApproving(source))}
@@ -232,7 +236,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         on the document permanently: a repeat rejection does not rewrite it.
                       </p>
                       <label className="block">
-                        <span className={FIELD_LABEL}>Why it can&apos;t be used</span>
+                        <span className={FIELD_LABEL}>Why it cannot be used</span>
                         <textarea
                           rows={2}
                           maxLength={500}
@@ -307,7 +311,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
               ))}
             </ul>
           ) : (
-            <EmptyState message="Nothing awaiting approval" />
+            <EmptyState message="Nothing awaiting approval." />
           )}
         </Section>
 

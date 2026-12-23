@@ -419,8 +419,8 @@ describe("the engine set-up page", () => {
         answers,
       );
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Install Voice Worker API Token/ }));
-    const reason = screen.getByRole("textbox", { name: "Reason" });
+    fireEvent.click(await screen.findByRole("button", { name: /Save Voice Worker API Token/ }));
+    const reason = screen.getByRole("textbox", { name: "Why" });
     fireEvent.change(reason, { target: { value: "typed by hand" } });
     expect(screen.getByRole("button", { name: /^Switch to/ })).toBeTruthy();
     answers["/v1/ops/engine-switch"] = problem(500, { title: "The server had a problem" });
@@ -429,7 +429,7 @@ describe("the engine set-up page", () => {
       window.dispatchEvent(new Event("visibilitychange"));
     });
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Switch to/ })).toBeNull());
-    expect(screen.getByRole("textbox", { name: "Reason" })).toHaveProperty("value", "typed by hand");
+    expect(screen.getByRole("textbox", { name: "Why" })).toHaveProperty("value", "typed by hand");
   });
 
   it("goes on to the next step that needs something", async () => {

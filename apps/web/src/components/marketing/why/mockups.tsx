@@ -26,7 +26,7 @@ export function WhyHeroMock() {
     <span className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <Panel className="mk-rise mk-s1 flex min-w-0 flex-col gap-2 p-4">
         <span className="flex items-center justify-between gap-3">
-          <span className="text-[12px] font-semibold text-ink">Transcript</span>
+          <span className="text-[12px] font-semibold text-ink">Conversation</span>
           <Chip tone="brand">Telugu</Chip>
         </span>
         <Turn {...CALL_TURNS[0]} marked />
@@ -63,7 +63,7 @@ export function BusyHourMock() {
     <span className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between text-[12px]">
         <span className="font-semibold text-ink">Live calls</span>
-        <span className="font-mono text-[12px] text-ink-muted">11:04 AM</span>
+        <span className="font-mono text-[12px] text-ink-muted">11:04 am</span>
       </span>
       {calls.map(({ tail, lang, at }, i) => (
         <span
@@ -88,8 +88,8 @@ export function BusyHourMock() {
 
 /**
  * The rules every call passes, as a running campaign shows them: contact states from
- * the campaign's own list ("Spoke to the agent", "Do not call", "Not called yet") and the two lines of
- * `campaigns/LaunchConfirm.tsx` about calling hours and the do-not-call list.
+ * the campaign's own list ("Spoke to the agent", "Do not call", "Not called yet") and the two
+ * lines of `campaigns/NewCampaignSteps.tsx` about calling hours and the do-not-call list.
  */
 export function DialRulesMock() {
   const contacts = [
@@ -125,8 +125,8 @@ export function DialRulesMock() {
         ))}
       </span>
       <span className="mt-3 flex flex-col gap-1 rounded-lg bg-app px-3 py-2.5 text-[12px] leading-snug text-ink-muted">
-        <span>Calls go out between 9am and 9pm IST only.</span>
-        <span>Anyone already on your do-not-call list is dropped as it starts.</span>
+        <span>Never before 9am or after 9pm IST.</span>
+        <span>Numbers on your do-not-call list are always skipped.</span>
       </span>
     </Panel>
   );

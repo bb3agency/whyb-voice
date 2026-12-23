@@ -101,7 +101,7 @@ export function SetupWizard() {
         {profile.isPending ? (
           <Skeleton rows={6} />
         ) : (
-          <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} />
+          <ProblemNotice what="Your business profile did not load." error={profile.error} onRetry={() => void profile.refetch()} />
         )}
       </Panel>
     );
@@ -110,7 +110,7 @@ export function SetupWizard() {
     <>
       {profile.isError && (
         <Panel>
-          <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} />
+          <ProblemNotice what="Your business profile did not load." error={profile.error} onRetry={() => void profile.refetch()} />
         </Panel>
       )}
       <Wizard profile={profile.data} canWrite={write.allowed} reason={write.reason} href={href} />

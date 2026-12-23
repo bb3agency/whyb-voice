@@ -63,7 +63,7 @@ export function describeRepeat(recurrence: Pick<CampaignRecurrence, "days" | "at
  * `campaigns/scheduling.py` decision 2 makes on their behalf.
  */
 export const SKIP_COPY: Record<string, string> = {
-  missed: "It couldn't start near your time, so we waited rather than call late.",
+  missed: "It could not start near your time, so we waited rather than call late.",
 };
 
 /**
@@ -147,7 +147,7 @@ export function fireTimeLine(kind: "start" | "repeat", when: "arming" | "armed")
  * to fix: the card says so itself, and that the server tries again (`PUT_LIVE_RETRY`).
  */
 export const START_NOT_READY_RULE = "campaign_not_ready_to_call";
-export const START_NOT_READY = "Couldn’t get ready to call.";
+export const START_NOT_READY = "Could not get ready to call.";
 export const START_RETRYING = "We’re trying again every few minutes.";
 
 /** What the server does with a one-time start it cannot fire (`scheduling._expire`). */

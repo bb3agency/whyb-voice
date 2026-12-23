@@ -76,7 +76,7 @@ export function TestCallTranscript({ callId }: { callId: string }) {
         onSeek={() => undefined}
       />
       <Link href={callHref} className={TEXT_ACTION_SM}>
-        Open this call
+        Open the call
       </Link>
     </div>
   );

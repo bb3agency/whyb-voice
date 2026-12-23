@@ -151,7 +151,7 @@ function ReasonRow({ slug, reason, calls }: { slug: string; reason: RefusalReaso
           </div>
           {add.error != null && (
             <p role="alert" className="text-meta text-danger">
-              {problemToast(add.error, "The answer did not save").description}
+              {problemToast(add.error, "Could not save the answer").description}
             </p>
           )}
         </form>

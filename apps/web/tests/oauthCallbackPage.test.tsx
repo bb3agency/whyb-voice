@@ -25,8 +25,8 @@ describe("the connect callback when the provider refused", () => {
     window.history.replaceState(null, "", "/oauth/callback/google?error=access_denied");
     await mount();
     expect(await screen.findByText("Google is not connected")).toBeTruthy();
-    expect(screen.getByText(/Start again from your console\./)).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Open your console" });
+    expect(screen.getByText(/Start again from your dashboard\./)).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Open your dashboard" });
     expect(link.getAttribute("href")).toBe("/c");
   });
 
@@ -37,7 +37,7 @@ describe("the connect callback when the provider refused", () => {
     expect(await screen.findByText(/Start again from Integrations\./)).toBeTruthy();
     const link = screen.getByRole("link", { name: "Open Integrations" });
     expect(link.getAttribute("href")).toBe("/c/sri-clinic/integrations");
-    expect(screen.queryByRole("link", { name: "Open your console" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open your dashboard" })).toBeNull();
   });
 
   it("has one page heading in every state", async () => {

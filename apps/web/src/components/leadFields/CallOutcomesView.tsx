@@ -208,7 +208,7 @@ export function originLine(agent: Pick<CallOutcomesAgent, "starting" | "draft">)
     return "General outcomes. AI help was paused or used up.";
   }
   if (agent.starting && agent.draft === "failed") {
-    return "General outcomes. Yours couldn't be written.";
+    return "General outcomes. Yours could not be written.";
   }
   if (agent.starting) {
     return "General outcomes for now. Yours come when it goes live.";
@@ -504,7 +504,7 @@ function OutcomesEditor({
                         value={row.label}
                         disabled={disabled}
                         onChange={(event) => patch(row.uid, { label: event.target.value })}
-                        placeholder={`e.g. ${examples.outcomeLabel}`}
+                        placeholder={`${examples.outcomeLabel}`}
                         className={FIELD}
                       />
                     </label>
@@ -543,7 +543,7 @@ function OutcomesEditor({
                     onChange={(event) =>
                       patch(row.uid, { meaning: event.target.value.replace(/\s*\r?\n\s*/g, " ") })
                     }
-                    placeholder={`e.g. ${examples.outcomeMeaning}`}
+                    placeholder={`${examples.outcomeMeaning}`}
                     className={`${FIELD} field-sizing-content min-h-16 resize-none`}
                   />
                 </label>
@@ -557,7 +557,7 @@ function OutcomesEditor({
                       value={row.counts_when}
                       disabled={disabled}
                       onChange={(event) => patch(row.uid, { counts_when: event.target.value })}
-                      placeholder="e.g. They say yes to it"
+                      placeholder="They say yes to it"
                       className={FIELD}
                     />
                   </label>
@@ -568,7 +568,7 @@ function OutcomesEditor({
                       value={row.not_when}
                       disabled={disabled}
                       onChange={(event) => patch(row.uid, { not_when: event.target.value })}
-                      placeholder="e.g. They only want time to think"
+                      placeholder="They only want time to think"
                       className={FIELD}
                     />
                   </label>

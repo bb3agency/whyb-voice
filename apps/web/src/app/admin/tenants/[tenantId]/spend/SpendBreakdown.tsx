@@ -86,7 +86,7 @@ function MarginCell({ value }: { value: string }) {
 const num = "whitespace-nowrap tabular-nums";
 
 function AgentsTable({ rows }: { rows: AgentSpend[] }) {
-  if (rows.length === 0) return <EmptyState message="No calls to attribute this month" />;
+  if (rows.length === 0) return <EmptyState message="No calls to attribute this month." />;
   const columns: DataColumn<AgentSpend>[] = [
     {
       id: "agent",
@@ -162,7 +162,7 @@ function CallsTable({ rows, tenantId }: { rows: CallSpend[]; tenantId: string })
     rows.map((call) => call.call_id),
   ).data;
   const cached = new Map((shares?.calls ?? []).map((share) => [share.call_id, share]));
-  if (rows.length === 0) return <EmptyState message="No calls this month" />;
+  if (rows.length === 0) return <EmptyState message="No calls this month." />;
   const columns: DataColumn<CallSpend>[] = [
     {
       // Which way it went, how long it ran and how much of it was cached stand under its time:
@@ -249,7 +249,7 @@ function unitName(unit: string): string {
 }
 
 function UnitsTable({ rows }: { rows: UnitSpend[] }) {
-  if (rows.length === 0) return <EmptyState message="No metered units this month" />;
+  if (rows.length === 0) return <EmptyState message="No usage this month." />;
   const columns: DataColumn<UnitSpend>[] = [
     {
       id: "unit",
@@ -267,5 +267,5 @@ function UnitsTable({ rows }: { rows: UnitSpend[] }) {
     { id: "qty", header: "Quantity", align: "right", cell: (unit) => <span className={`${num} text-ink-muted`}>{unit.qty}</span> },
     { id: "cost", header: "Our cost", align: "right", cell: (unit) => <span className={`${num} font-semibold`}>{formatINRExact(unit.cost_inr)}</span> },
   ];
-  return <DataTable rows={rows} columns={columns} getRowId={(unit) => unit.unit_type} label="Our cost by metered unit" />;
+  return <DataTable rows={rows} columns={columns} getRowId={(unit) => unit.unit_type} label="Our cost by unit" />;
 }

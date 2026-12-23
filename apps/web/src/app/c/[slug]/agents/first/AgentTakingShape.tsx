@@ -315,14 +315,14 @@ function KnowsLine({ brief, documents }: { brief: string | null; documents: read
   // flight nothing is claimed, and a failed read says so rather than reading as none.
   let more: ReactNode = null;
   if (knows.isError) {
-    more = <p className="text-meta text-ink-muted">Couldn&apos;t check the rest of Knowledge.</p>;
+    more = <p className="text-meta text-ink-muted">Could not check the rest of what your agents know.</p>;
   } else if (!knows.isPending) {
     const added = new Set(documents.map((document) => document.name));
     const extra = knows.data.items.filter((item) => !added.has(item.name)).length + knows.data.facts.length;
     if (extra > 0)
       more = (
         <Link href={href(`/c/${session.orgSlug}/knowledge`)} className={TEXT_ACTION}>
-          {extra} more in Knowledge
+          {extra} more in What your agents know
         </Link>
       );
   }

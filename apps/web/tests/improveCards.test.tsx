@@ -319,7 +319,7 @@ describe("Give callers time on a campaign or line (founder, 25 Nov 2026)", () =>
     const toggle = screen.getByRole("switch", { name: /Give quiet callers time/ }) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     fireEvent.click(toggle);
-    await screen.findByText("Off. You turned it off.");
+    await screen.findByText("Off. You switched it off.");
     const sent = calls.filter((c) => c.method === "PUT" && c.path === PATH.line);
     expect(sent).toHaveLength(1);
     expect(JSON.parse(sent[0].body ?? "{}")).toEqual({ on: false });

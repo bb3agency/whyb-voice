@@ -160,7 +160,8 @@ export function PageTop(props: PageTopProps) {
         <span className="sr-only">Loading</span>
         <span
           aria-hidden
-          className="animate-pulse select-none rounded bg-ink/[0.06] box-decoration-clone text-transparent motion-reduce:animate-none"
+          // Forced colours paint transparent words, and these are no real figures.
+          className="animate-pulse select-none rounded bg-ink/[0.06] box-decoration-clone text-transparent motion-reduce:animate-none forced-colors:invisible print:invisible"
         >
           {props.summaryPending}
         </span>

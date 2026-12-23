@@ -80,7 +80,7 @@ async function openForm(name: RegExp, submit = name): Promise<HTMLButtonElement>
   return screen.getByRole<HTMLButtonElement>("button", { name: submit });
 }
 
-const HALT = /Halt all outbound calling/;
+const HALT = /Halt all outgoing calls/;
 const openModes = () => openForm(/^Change the mode$/, /^Switch the mode$/);
 
 /** A tool with nothing to do stands folded under the switches. */
@@ -619,7 +619,7 @@ describe("the ops screen leaves its title to the shell", () => {
     // The exact readout, not `/outbound calling/i`: a rendered success says that phrase in
     // a heading, a button and two paragraphs, and `findByText` throws on more than one
     // match — which reads as a broken selector rather than as the premise it is.
-    await screen.findByText("Outbound calling is running");
+    await screen.findByText("Outgoing calls are running");
     expect(container.querySelector("h1")).toBeNull();
   });
 });
@@ -639,17 +639,17 @@ describe("the ops screen when the platform state cannot be read", () => {
 
     // The honest statement, and it is the headline rather than a footnote.
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     // The two comfortable defaults, both absent.
-    expect(screen.queryByText("Outbound calling is running")).toBeNull();
-    expect(screen.queryByText(/Outbound calling is HALTED/)).toBeNull();
+    expect(screen.queryByText("Outgoing calls are running")).toBeNull();
+    expect(screen.queryByText(/Outgoing calls are HALTED/)).toBeNull();
     // And no switch to press over a state nobody has read.
     expect(
-      screen.queryByRole("button", { name: /Halt all outbound calling/ }),
+      screen.queryByRole("button", { name: /Halt all outgoing calls/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /Resume outbound calling/ }),
+      screen.queryByRole("button", { name: /Resume outgoing calls/ }),
     ).toBeNull();
   });
 
@@ -660,10 +660,10 @@ describe("the ops screen when the platform state cannot be read", () => {
     );
 
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     expect(container.textContent).toContain(
-      "the current state could not be read",
+      "the current state did not load",
     );
     // A 503 is not an authorization answer, so the screen must not invent one.
     expect(container.textContent).not.toContain("ops:manage");
@@ -684,7 +684,7 @@ describe("the ops screen when the platform state cannot be read", () => {
     );
 
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     // The refusal in words, beside the disabled control — the plain reason the operator
     // can act on ("ask a superadmin"), NOT the raw permission scope. The scope is engineer
@@ -693,9 +693,9 @@ describe("the ops screen when the platform state cannot be read", () => {
     expect(container.textContent).toContain("does not have permission to");
     expect(container.textContent).toContain("Ask a super admin");
     // Still no state claim, and still no control.
-    expect(screen.queryByText("Outbound calling is running")).toBeNull();
+    expect(screen.queryByText("Outgoing calls are running")).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /Halt all outbound calling/ }),
+      screen.queryByRole("button", { name: /Halt all outgoing calls/ }),
     ).toBeNull();
   });
 
@@ -711,10 +711,10 @@ describe("the ops screen when the platform state cannot be read", () => {
     );
 
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     expect(container.textContent).toContain(
-      "the current state could not be read",
+      "the current state did not load",
     );
     expect(container.textContent).not.toContain("ops:manage");
   });
@@ -732,16 +732,16 @@ describe("the ops screen when the platform state cannot be read", () => {
           : platform(),
       ),
     );
-    await screen.findByText("Outbound calling is running");
+    await screen.findByText("Outgoing calls are running");
 
     failing = true;
     focusManager.setFocused(false);
     focusManager.setFocused(true);
 
     await screen.findByText("The database is not reachable.");
-    expect(screen.queryByText("Outbound calling is running")).toBeNull();
+    expect(screen.queryByText("Outgoing calls are running")).toBeNull();
     expect(screen.queryByText("Running")).toBeNull();
-    expect(screen.getByText("We do not know whether outbound calling is halted")).toBeTruthy();
+    expect(screen.getByText("We do not know whether outgoing calls are halted")).toBeTruthy();
     focusManager.setFocused(undefined);
   });
 });
@@ -758,7 +758,7 @@ describe("the big red switch", () => {
     renderAdminPage(<OpsPage />, routes(platform()));
 
     const halt = await screen.findByRole("button", {
-      name: /Halt all outbound calling/,
+      name: /Halt all outgoing calls/,
     });
     const zone = halt.closest("section");
     expect(zone, "the halt lever is in no section of its own").not.toBeNull();
@@ -775,7 +775,7 @@ describe("the big red switch", () => {
     expect(halt.disabled).toBe(true);
 
     // A reason alone is not enough.
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
+    fireEvent.change(screen.getByLabelText(/^Why/), {
       target: { value: "complaints spiking" },
     });
     expect((halt as HTMLButtonElement).disabled).toBe(true);
@@ -801,7 +801,7 @@ describe("the big red switch", () => {
     const { calls } = renderAdminPage(<OpsPage />, routes(platform()));
 
     const halt = await openForm(HALT);
-    const reason = screen.getByLabelText(/^Reason/);
+    const reason = screen.getByLabelText(/^Why/);
     fireEvent.change(reason, { target: { value: "   " } });
     fireEvent.change(typed(), {
       target: { value: "HALT" },
@@ -821,13 +821,13 @@ describe("the big red switch", () => {
 
     const halt = await openForm(HALT);
     expect(container.textContent).toContain(
-      "Halting stops every client's outbound dialling immediately",
+      "Halting stops every client's outgoing calls at once",
     );
     // The half that is NOT affected, said in the same breath — an operator who believes
     // inbound stops too will not use the switch when they should.
-    expect(container.textContent).toContain("Inbound calls are unaffected");
+    expect(container.textContent).toContain("Incoming calls are still answered");
 
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
+    fireEvent.change(screen.getByLabelText(/^Why/), {
       target: { value: "  complaints spiking  " },
     });
     fireEvent.change(typed(), {
@@ -862,16 +862,16 @@ describe("the big red switch", () => {
       ),
     );
 
-    await screen.findByText("Outbound calling is halted for every client");
+    await screen.findByText("Outgoing calls are halted for every client");
     expect(container.textContent).toContain(
       "registrar suspension — do not lift without Sri",
     );
     // The direction flips with the state: the control offered is the one that changes it.
     expect(
-      screen.getByRole("button", { name: /Resume outbound calling/ }),
+      screen.getByRole("button", { name: /Resume outgoing calls/ }),
     ).toBeDefined();
     expect(
-      screen.queryByRole("button", { name: /Halt all outbound calling/ }),
+      screen.queryByRole("button", { name: /Halt all outgoing calls/ }),
     ).toBeNull();
   });
 
@@ -881,7 +881,7 @@ describe("the big red switch", () => {
       routes(platform({ outbound_halted: true, halt_reason: null })),
     );
 
-    await screen.findByText("Outbound calling is halted for every client");
+    await screen.findByText("Outgoing calls are halted for every client");
     expect(container.textContent).toContain("none was recorded with this halt");
   });
 
@@ -896,7 +896,7 @@ describe("the big red switch", () => {
       ),
     );
 
-    await screen.findByText("Outbound calling is running");
+    await screen.findByText("Outgoing calls are running");
     expect(container.textContent).toContain(
       "database under heavy load — lift when replication catches up",
     );
@@ -908,7 +908,7 @@ describe("the big red switch", () => {
       routes(platform({ load_shed_mode: "reduced", load_shed_reason: null })),
     );
 
-    await screen.findByText("Outbound calling is running");
+    await screen.findByText("Outgoing calls are running");
     expect(container.textContent).toContain("none was recorded with this change");
   });
 
@@ -922,7 +922,7 @@ describe("the big red switch", () => {
       routes(platform({ load_shed_mode: "constructor" })),
     );
 
-    await screen.findByText("Outbound calling is running");
+    await screen.findByText("Outgoing calls are running");
     expect(container.textContent).toContain("constructor");
     expect(container.textContent).not.toContain("native code");
     expect(container.textContent).toContain(
@@ -942,7 +942,7 @@ describe("the load-shed mode", () => {
     );
 
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     expect(container.textContent).toContain(
       "The slowdown setting and our registration are read with it, so they are unknown too.",
@@ -981,7 +981,7 @@ describe("the load-shed mode", () => {
     // a mode change that went through on "   " teaches the operator that the API is
     // flaky. The rule lives on the CONTROL now, so the button is alive once the word is
     // typed and the press produces a sentence instead of silence.
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
+    fireEvent.change(screen.getByLabelText(/^Why/), {
       target: { value: "   " },
     });
     fireEvent.change(typed(), {
@@ -992,7 +992,7 @@ describe("the load-shed mode", () => {
 
     // The wrong mode's word is not enough either — this is the guard that keeps consent
     // to `reduced` from authorising `maintenance`.
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
+    fireEvent.change(screen.getByLabelText(/^Why/), {
       target: { value: "index build" },
     });
     fireEvent.change(typed(), {
@@ -1015,7 +1015,7 @@ describe("the load-shed mode", () => {
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
       target: { value: "maintenance" },
     });
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
+    fireEvent.change(screen.getByLabelText(/^Why/), {
       target: { value: "index build" },
     });
     fireEvent.change(typed(), {
@@ -1055,7 +1055,7 @@ describe("the load-shed mode", () => {
       "this console keep working",
     );
 
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
+    fireEvent.change(screen.getByLabelText(/^Why/), {
       target: { value: "  planned migration window  " },
     });
     fireEvent.change(typed(), {
@@ -1209,7 +1209,7 @@ describe("the outbox dead-letter replay", () => {
     );
 
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     fireEvent.click(await armReplay());
     await waitFor(() => {
@@ -1463,7 +1463,7 @@ describe("the dead-letter depth, before the click", () => {
     );
 
     await screen.findByText("Nothing is stuck");
-    await openFold("Stuck outbound messages");
+    await openFold("Stuck messages");
     const button = (await screen.findByRole("button", {
       name: /Resend stuck messages/,
     })) as HTMLButtonElement;
@@ -1474,7 +1474,7 @@ describe("the dead-letter depth, before the click", () => {
     // The panel is still HERE. runbooks/webhook-delivery-failures.md sends operators to it
     // by name, and one that vanished would make "the runbook is wrong" indistinguishable
     // from "there is nothing parked".
-    expect(container.textContent).toContain("Stuck outbound messages");
+    expect(container.textContent).toContain("Stuck messages");
   });
 
   it("does NOT say all-clear while messages are deferred behind a backoff", async () => {
@@ -1699,7 +1699,7 @@ describe("what the voice platform is running", () => {
     );
 
     await screen.findByText("2 of 10 engine agents are running something else");
-    expect(container.textContent).toContain("Oldest divergence");
+    expect(container.textContent).toContain("Oldest since");
     expect(container.textContent).not.toContain("4 of 10");
     // NO LEVER. Re-publishing over a drift overwrites whatever the vendor's console was
     // used to change, so the console must not offer that as one click from a summary.
@@ -2142,7 +2142,7 @@ describe("our own telemarketer registration", () => {
     // D-692: the server's is_live wins over a reassuring status, and not live is no
     // longer a launch blocker.
     expect((await screen.findAllByText("Not live")).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Not required for outbound/)).toBeTruthy();
+    expect(screen.getByText(/Not required for outgoing calls/)).toBeTruthy();
     expect(screen.queryByText("Live and on record")).toBeNull();
   });
 
@@ -2153,7 +2153,7 @@ describe("our own telemarketer registration", () => {
     );
 
     await screen.findByText(
-      "We do not know whether outbound calling is halted",
+      "We do not know whether outgoing calls are halted",
     );
     // The panel needs the read to render at all, so the refused session gets no form —
     // which is the strongest form of "disabled with its reason" available here.
@@ -2216,7 +2216,7 @@ describe("our own telemarketer registration", () => {
       fireEvent.click(screen.getByRole("button", { name: "Day" }));
       fireEvent.click(await screen.findByRole("button", { name: /, 9 January 2026/ }));
       fireEvent.change(screen.getByDisplayValue("12:00"), { target: { value: "14:45" } });
-      fireEvent.change(screen.getByLabelText(/^Reason/), {
+      fireEvent.change(screen.getByLabelText(/^Why/), {
         target: { value: "registrar grant letter 2026-01-09" },
       });
       fireEvent.change(typed(), {
@@ -2308,7 +2308,7 @@ describe("the platform configuration panel", () => {
       }),
     );
 
-    await screen.findByText("We could not load the platform configuration");
+    await screen.findByText("The settings did not load.");
     // Not a table of defaults, and not an empty state that reads as "nothing is managed".
     expect(screen.queryByText("self_serve_inr_per_min")).toBeNull();
   });
@@ -2908,7 +2908,7 @@ describe("the credentials panel", () => {
 
     await screen.findByText("cartesia_api_key");
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
     const secret = "bn-live-secret-abcdef";
     fireEvent.change(secretInput(), { target: { value: secret } });
@@ -2944,7 +2944,7 @@ describe("the credentials panel", () => {
     );
     await screen.findByText("cartesia_api_key");
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
     fireEvent.change(secretInput(), { target: { value: "a-wrong-key-wxyz" } });
     fireEvent.click(
@@ -2966,7 +2966,7 @@ describe("the credentials panel", () => {
       }),
     );
     await screen.findByText(
-      "We could not load the credentials",
+      "The credentials did not load.",
     );
     expect(screen.queryByText("cartesia_api_key")).toBeNull();
   });
@@ -2974,14 +2974,14 @@ describe("the credentials panel", () => {
   it("keeps a key being typed when a later read of the list fails, and says the read failed", async () => {
     const routes = configRoutes(SUPERADMIN);
     renderAdminPage(<OpsConfigPage />, routes);
-    fireEvent.click((await screen.findAllByRole("button", { name: /^(Install|Rotate) / }))[0]!);
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "typed by hand" } });
+    fireEvent.click((await screen.findAllByRole("button", { name: /^(Save|Replace) / }))[0]!);
+    fireEvent.change(screen.getByLabelText("Why"), { target: { value: "typed by hand" } });
     routes[OPS_SECRETS_PATH] = problem(503, { title: "Service unavailable" });
     act(() => {
       window.dispatchEvent(new Event("visibilitychange"));
     });
-    await screen.findByText("We could not read the credentials again");
-    expect(screen.getByLabelText("Reason")).toHaveProperty("value", "typed by hand");
+    await screen.findByText("The credentials did not refresh.");
+    expect(screen.getByLabelText("Why")).toHaveProperty("value", "typed by hand");
   });
 
   it("says when a stored credential is inert because the environment sets it", async () => {
@@ -3006,18 +3006,18 @@ describe("the credentials panel", () => {
     );
     await screen.findByText("cartesia_api_key");
     fireEvent.click(
-      screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
+      screen.getAllByRole("button", { name: /Replace|Save / })[0],
     );
     fireEvent.change(secretInput(), {
       target: { value: "bn-live-new-key-0001" },
     });
-    fireEvent.change(screen.getByLabelText("Reason"), {
+    fireEvent.change(screen.getByLabelText("Why"), {
       target: { value: "vendor breach notice" },
     });
     fireEvent.change(typed(), {
       target: { value: "CARTESIA_API_KEY" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^Rotate$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Replace$/ }));
 
     await waitFor(() =>
       expect(calls.some((c) => c.method === "PUT")).toBe(true),
@@ -3184,7 +3184,7 @@ describe("the key-management panel", () => {
     expect(
       screen.queryByRole("button", { name: /Re-lock every key/ }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: /Install/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save / })).toBeNull();
     // NOT AN INVENTORY. The fixture holds a Cartesia key and a missing Sarvam one; a
     // withheld panel that leaked either — the name, the last four, or a count — would be
     // the oracle the permission exists to withhold.
@@ -3229,7 +3229,7 @@ describe("the key-management panel", () => {
       "This account does not have the platform:secrets permission.",
     );
     expect(container.textContent).not.toContain(
-      "We could not load the credentials",
+      "The credentials did not load.",
     );
     expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   });
@@ -3243,7 +3243,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
    * `ModelOfferability` answered `credential_installed AND price_billable` and left out the
    * third ground — `LlmModelSpec.selectable`, this repository's own judgement on merit. Its
    * docstring said so, explicitly, and the panel had no field for it. So every unofferable
-   * model got the same sentence: "becomes available to customers only once you confirm a
+   * model got the same sentence: "becomes available to clients only once you confirm a
    * price".
    *
    * For `gemini-3.*` that is false however carefully the price is attested. On that family
@@ -3284,7 +3284,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     );
     await screen.findByText("gpt-5.6-luna");
     expect(view.container.textContent).not.toContain(
-      "Not offered to customers until you confirm a price",
+      "Not offered to clients until you confirm a price",
     );
   });
 
@@ -3401,7 +3401,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     );
     await screen.findByText("gpt-5.4-mini");
     expect(view.container.textContent).toContain(
-      "Not offered to customers until you confirm a price",
+      "Not offered to clients until you confirm a price",
     );
   });
 });
@@ -3462,12 +3462,12 @@ describe("a first key", () => {
       ...configRoutes(SUPERADMIN, fresh({})),
       [`PUT ${OPS_SECRETS_PATH}/gemini_api_key`]: { ...GEMINI_ROW },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Install Gemini API Key" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save Gemini API Key" }));
     fireEvent.change(screen.getByLabelText(/^Key/), { target: { value: "AIza-first-key" } });
     const form = screen.getByLabelText(/^Key/).closest("form");
     if (!form) throw new Error("the form did not open");
     expect(within(form).queryByText(/to confirm/)).toBeNull();
-    fireEvent.click(within(form).getByRole("button", { name: "Install" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       const sent = calls.find((r) => r.method === "PUT" && r.path.endsWith("/gemini_api_key"));
       expect(JSON.parse(sent?.body ?? "null")).toEqual({ value: "AIza-first-key", reason: "First set-up" });
@@ -3479,7 +3479,7 @@ describe("a first key", () => {
       <OpsConfigPage />,
       configRoutes(SUPERADMIN, fresh({ testable: false, ours_also_goes: "Put the same value on the server." })),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Install Gemini API Key" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save Gemini API Key" }));
     expect(screen.queryByRole("button", { name: /Test with the vendor/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Make one" }));
     expect((screen.getByLabelText(/^Key/) as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/);
@@ -3531,7 +3531,7 @@ describe("removing a credential", () => {
     // The row says it, and offers to install a new key.
     expect(await screen.findByText("Removed")).toBeTruthy();
     expect(container.textContent).toContain("3 (3 kept)");
-    expect(screen.getByRole("button", { name: "Install Gemini API Key" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save Gemini API Key" })).toBeTruthy();
   });
 
   it("closes on Cancel without sending anything", async () => {
@@ -3576,7 +3576,7 @@ describe("removing a credential", () => {
     expect(container.textContent).toMatch(/Removed .* by Ops/);
     expect(container.textContent).toContain("3 (3 kept)");
     expect(container.textContent).not.toContain("never stored one here");
-    expect(screen.getByRole("button", { name: "Install Gemini API Key" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save Gemini API Key" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 });

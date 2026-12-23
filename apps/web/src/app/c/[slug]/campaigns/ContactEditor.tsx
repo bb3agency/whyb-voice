@@ -302,7 +302,7 @@ export function ContactEditor({
           <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
             <span className="text-heading text-ink">{formatCount(checked.counts.ready)} ready</span>
             {checked.counts.invalid > 0 && (
-              <span className="text-meta text-danger">{formatCount(checked.counts.invalid)} can&apos;t be called</span>
+              <span className="text-meta text-danger">{formatCount(checked.counts.invalid)} cannot be called</span>
             )}
             {checked.counts.duplicate > 0 && (
               <span className="text-meta text-ink-muted">
@@ -550,11 +550,11 @@ function ContactTable({
             ) : (
             // On a phone the status stands under the number: beside it, the bin was off the edge.
             <tr key={entry.id} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center">
-              <td className="px-3 py-2 max-sm:pb-0.5">
+              <th scope="row" className="px-3 py-2 text-left font-normal max-sm:pb-0.5">
                 <MonoValue className="tabular-nums text-ink [overflow-wrap:anywhere]">
                   {status.kind === "invalid" ? entry.phone || "—" : formatPhone(status.e164)}
                 </MonoValue>
-              </td>
+              </th>
               <td className="hidden px-3 py-2 text-ink-muted [overflow-wrap:anywhere] sm:table-cell">{entry.name || "—"}</td>
               {variables.map((key) => (
                 <td key={key} className="hidden px-3 py-2 text-ink-muted [overflow-wrap:anywhere] md:table-cell">

@@ -51,7 +51,7 @@ export function LatestCalls({
       headingLevel={headingLevel}
       action={
         <Link href={allHref} className={TEXT_ACTION}>
-          View all
+          See all
         </Link>
       }
     >
@@ -203,7 +203,7 @@ function CallRow({
       <p className={`${WHEN} whitespace-nowrap text-meta tabular-nums text-ink-muted`}>{formatIST(callAt(call))}</p>
       <p className={`${MEASURES} whitespace-nowrap text-meta tabular-nums text-ink-muted`}>
         <span className="sr-only">Length </span>
-        {formatDuration(call.duration_s)}
+        {formatDuration(call.duration_s || null)}
         {hasCost ? (
           <>
             <span aria-hidden> · </span>

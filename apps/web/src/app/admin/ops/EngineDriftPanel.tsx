@@ -75,11 +75,11 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           <NoticeBox
             tone="warn"
             title={`${formatCount(read.out_of_sync)} of ${formatCount(read.live_agents)} engine agents are running something else`}
-            infoLabel="a drifted agent"
+            infoLabel="an agent that differs"
             info="Their script, greeting or voice differs from ours. Publishing again overwrites it, and it may be a deliberate emergency change."
           >
             <p className="mt-1">
-              Oldest divergence: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
+              Oldest since: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
               Compare the agent with the voice platform.
             </p>
           </NoticeBox>
@@ -93,7 +93,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             <p className="mt-1">
               {read.undetermined > 0
                 ? `${formatCount(read.undetermined)} could not be read. Retried next check; if it persists, check the voice platform.`
-                : "No divergence found."}
+                : "Nothing differs."}
             </p>
           </NoticeBox>
         )}
@@ -103,35 +103,35 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             <caption className="sr-only">Engine agents by configuration check</caption>
             <tbody>
               <tr>
-                <td className="py-0.5 text-ink-muted">Engine agents (lines, campaigns, test copies)</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Engine agents (lines, campaigns, test copies)</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.live_agents)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Running what we published</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Running what we published</th>
                 <td className="py-0.5 text-right tabular-nums">{formatCount(read.in_sync)}</td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Running something else</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Running something else</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.out_of_sync)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Could not be read back</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Could not be read back</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.undetermined)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Not yet checked</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Not yet checked</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.never_checked)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Oldest check</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Oldest check</th>
                 <td className="whitespace-nowrap py-0.5 text-right">
                   {swept ? formatIST(read.oldest_checked_at) : "never"}
                 </td>

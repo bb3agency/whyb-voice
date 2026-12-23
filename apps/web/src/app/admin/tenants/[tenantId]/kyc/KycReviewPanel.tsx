@@ -2,12 +2,14 @@
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PanelSections, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import Link from "next/link";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/confirmDialog";
 import {
+  ANY_LENGTH_LABEL,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
@@ -26,10 +28,12 @@ import {
   KycViewerBlockedError,
   openKycDocument,
   useAdminTenantKyc,
+  useKycReviewQueue,
   useReviewKyc,
   useSetDigiLockerRequirement,
   type AdminKyc,
 } from "@/lib/api/kycReview";
+import { wordsFor } from "@/lib/plainWords";
 import { useLanded } from "@/app/admin/useLanded";
 import { useToast } from "@/components/arc/toast";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -137,11 +141,13 @@ function ReviewCard({
   const [openError, setOpenError] = useState<unknown>(null);
   useUnsavedGuard(`${documentRef}${reason}`.trim() !== "");
   const waiting = awaitsDecision(record);
+  const [decided, setDecided] = useState(false);
   const { toast } = useToast();
   useLanded(review.error, deciding !== null && !waiting, () => {
     toast({ kind: "success", title: `${tenantName}: ${kycStatusLabel(record.status).toLowerCase()}` });
     review.reset();
     setDeciding(null);
+    setDecided(true);
   });
   const business = record.documents.find((document) => document.slot === "business");
   const documentReview = record.kyc_path === "manual";
@@ -195,7 +201,7 @@ function ReviewCard({
         <ul className="mt-1 divide-y divide-line text-body">
           {record.documents.map((document) => (
             <li key={document.id} className="flex items-center justify-between gap-3 py-2 last:pb-0">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{lookup(KIND_LABEL, document.kind) ?? document.kind}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{wordsFor(KIND_LABEL, document.kind)}</span>
               {document.held ? (
                 <button
                   type="button"
@@ -301,6 +307,7 @@ function ReviewCard({
           <p className={FIELD_HINT}>{FILE_GOES}</p>
         </div>
       )}
+      {decided && !waiting && <NextReview after={tenantId} />}
       </PanelSections>
       {deciding && (
         <ConfirmDialog
@@ -324,6 +331,7 @@ function ReviewCard({
               {
                 onSuccess: () => {
                   setDeciding(null);
+                  setDecided(true);
                   // A client that was turned down sends its papers again, to the same open page.
                   setDocumentRef("");
                   setReason("");
@@ -338,6 +346,25 @@ function ReviewCard({
         </ConfirmDialog>
       )}
     </Section>
+  );
+}
+
+/** After a decision, the next client in the queue: the reviewer went back to the list for each one. */
+function NextReview({ after }: { after: string }) {
+  const rest = useKycReviewQueue().data?.filter((item) => item.tenant_id !== after);
+  if (!rest) return null;
+  const next = rest[0];
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body text-ink">
+      <span className="text-ink-muted">
+        {next ? `${rest.length} more to review.` : "Nobody else is waiting for review."}
+      </span>
+      {next && (
+        <Link href={`/admin/tenants/${next.tenant_id}/kyc`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+          Next: {next.name}
+        </Link>
+      )}
+    </p>
   );
 }
 

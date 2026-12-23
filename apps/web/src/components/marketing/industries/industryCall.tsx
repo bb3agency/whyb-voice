@@ -54,7 +54,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "te",
     language: "Telugu",
     tail: "123",
-    meta: "Today, 10:42 AM · 2:14 · Incoming",
+    meta: "Today, 10:42 am · 2:14 · Incoming",
     outcome: "Answered",
     turns: [
       {
@@ -99,7 +99,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "te",
     language: "Telugu",
     tail: "418",
-    meta: "Today, 7:18 PM · 3:02 · Incoming",
+    meta: "Today, 7:18 pm · 3:02 · Incoming",
     outcome: "Answered",
     turns: [
       {
@@ -149,7 +149,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     lang: "en",
     language: "English",
     tail: "552",
-    meta: "Yesterday, 4:05 PM · 2:41 · Incoming",
+    meta: "Yesterday, 4:05 pm · 2:41 · Incoming",
     outcome: "Call-back booked",
     turns: [
       {
@@ -170,7 +170,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       },
       {
         who: "Agent",
-        said: "Thank you. Shall your advisor call you back on Thursday at 11 AM to go through it?",
+        said: "Thank you. Shall your advisor call you back on Thursday at 11 am to go through it?",
       },
       { who: "Caller", said: "Yes, Thursday is fine." },
     ],
@@ -182,14 +182,14 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     ],
     summary:
       "Health policy due for renewal in three weeks with another insurer; wants around ten lakh of cover. Call-back booked for Thursday.",
-    action: { label: "Call-back: Thu 11 AM", tone: "sky" },
+    action: { label: "Call-back: Thu 11 am", tone: "sky" },
   },
   coaching: {
     business: "Vision Academy",
     lang: "hi",
     language: "Hindi",
     tail: "907",
-    meta: "Today, 11:26 AM · 1:58 · Incoming",
+    meta: "Today, 11:26 am · 1:58 · Incoming",
     outcome: "Answered",
     turns: [
       {
@@ -277,7 +277,7 @@ export function IndustryCallMock({ id }: { id: string }) {
       </span>
       <span className="flex flex-col md:flex-row">
         <span className="flex min-w-0 flex-1 flex-col gap-2 p-4 sm:p-5">
-          <span className="text-[12px] font-semibold text-ink">Transcript</span>
+          <span className="text-[12px] font-semibold text-ink">Conversation</span>
           {call.turns.map((turn, i) => (
             <ConversationTurn
               key={turn.said}
@@ -290,7 +290,7 @@ export function IndustryCallMock({ id }: { id: string }) {
         <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 max-sm:hidden sm:p-5 md:w-64 md:shrink-0 md:border-t-0 md:border-l xl:w-72">
           <span className="mk-rise mk-s2 flex flex-col rounded-lg border border-line bg-surface">
             <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
-              Captured details
+              What they told you
             </span>
             {call.captured.map(([label, value]) => (
               <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">

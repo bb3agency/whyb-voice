@@ -90,21 +90,6 @@ export function quotesPrices(caps: BusinessCapabilities, priceLabel?: string | n
 }
 
 
-/**
- * The switch that lets an agent go ahead on a caller's behalf, named for what this business
- * takes, or null when it takes neither. A business that only takes orders reads "Take
- * orders", one that only books reads its copy's own booking job ("Book visits"), and an
- * unjudged one keeps the general "Take bookings and orders".
- */
-export function goAheadLabel(caps: BusinessCapabilities): string | null {
-  const bookings = caps.takesBookings;
-  const orders = caps.takesOrders;
-  if (bookings === false && orders === false) return null;
-  if (bookings === false) return "Take orders";
-  if (orders === false) return caps.bookingJobTitle ?? "Take bookings";
-  return "Take bookings and orders";
-}
-
 /** The language a new agent of this account starts in, as the server's create path decides
  *  it (`startLanguageOf`), or null until the server's language list has been read. */
 export function useBusinessLanguage(): AgentLanguage | null {
@@ -133,13 +118,6 @@ export function offerNoun(caps: BusinessCapabilities): string | null {
   if (caps.takesOrders === true) return "an order";
   if (caps.takesBookings === true) return "a booking";
   return null;
-}
-
-/** Whether the copy run has judged what this business does; false shows "still learning". */
-export function capabilitiesJudged(caps: BusinessCapabilities): boolean {
-  return [caps.takesBookings, caps.takesOrders, caps.quotesPrices, caps.hasPremises, caps.sells].every(
-    (value) => value !== null,
-  );
 }
 
 /** The lead ladder's words for this business, lower case, for a sentence. */

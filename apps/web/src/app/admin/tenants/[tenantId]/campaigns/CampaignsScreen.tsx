@@ -163,6 +163,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
                   <button
                     type="button"
                     className={SECONDARY_BUTTON_SM}
+                    aria-label={`Delete ${campaign.name}`}
                     disabled={!write.allowed}
                     onClick={() => open("delete", campaign)}
                   >
@@ -175,6 +176,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
                     status={restore.variables === campaign.id ? restoreFeedback.status : "idle"}
                     pendingLabel="Restoring…"
                     successLabel="Restored"
+                    aria-label={`Restore ${campaign.name}`}
                     disabled={!write.allowed || restore.isPending}
                     onClick={() =>
                       restore.mutate(campaign.id, {
@@ -188,6 +190,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
                   <button
                     type="button"
                     className={SECONDARY_BUTTON_SM}
+                    aria-label={`Archive ${campaign.name}`}
                     disabled={!write.allowed}
                     onClick={() => open("archive", campaign)}
                   >

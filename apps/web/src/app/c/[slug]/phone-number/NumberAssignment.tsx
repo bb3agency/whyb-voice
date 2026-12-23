@@ -35,6 +35,7 @@ import { useAgents, type AgentDirection } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { NOT_ACTIVATED_CODE, ON_INBOUND_LINE_CODE, useAssignNumber } from "@/lib/api/numberProvisioning";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Detach: the recovery path from a wrong choice. */
@@ -61,9 +62,10 @@ export function NumberAssignment({
   /** `NumberOut.agent_id`: the agent the number is on now, or null. */
   currentAgentId: string | null;
   /** `NumberOut.inbound_line_id` / `inbound_line_name`: the line it answers with, or null. */
-  line: { id: string; name: string } | null;
+  line: { id: string; name: string; waiting: boolean } | null;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const agents = useAgents(session);
   const assign = useAssignNumber(session);
   const assignFeedback = useActionFeedback(assign, { errorDisplay: "inline" });
@@ -77,10 +79,11 @@ export function NumberAssignment({
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">
-          {line.name ? `Answers with your Inbound line “${line.name}”.` : "Answers with one of your Inbound lines."}
+          {line.name ? `Answers with your Inbound line “${line.name}”` : "Answers with one of your Inbound lines"}
+          {line.waiting ? ", once that line is live." : "."}
         </p>
-        <Link href={href(`/c/${session.orgSlug}/inbound/${line.id}`)} className={SECONDARY_BUTTON_SM}>
-          Change in Inbound
+        <Link href={href(`/c/${session.orgSlug}/inbound/${line.id}`)} aria-label={line.name ? `${line.waiting ? "Open the line" : "Change in Inbound"}: ${line.name}` : undefined} className={SECONDARY_BUTTON_SM}>
+          {line.waiting ? "Open the line" : "Change in Inbound"}
         </Link>
       </div>
     );
@@ -142,7 +145,7 @@ export function NumberAssignment({
           <ProblemNotice error={assign.error} />
           {/* The refusals the client can act on themselves, each with its way out. */}
           {refusalCode(assign.error) === NOT_ACTIVATED_CODE && (
-            <Link href={href(`/c/${session.orgSlug}/verify-business`)} className={SECONDARY_BUTTON_SM}>
+            <Link href={from(href(`/c/${session.orgSlug}/verify-business`))} className={SECONDARY_BUTTON_SM}>
               Verify your business
             </Link>
           )}

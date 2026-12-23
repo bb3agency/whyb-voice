@@ -115,7 +115,7 @@ export function OperatorRow({
     ...(operator.stay_signed_in
       ? [{ id: "stay", label: 'Switch off "Stay signed in"', onSelect: () => setOpen("stay") }]
       : []),
-    { id: "revoke", label: "Revoke access", tone: "danger", onSelect: () => setOpen("revoke") },
+    { id: "revoke", label: "Remove access", tone: "danger", onSelect: () => setOpen("revoke") },
   ];
 
   return (
@@ -162,7 +162,7 @@ export function OperatorRow({
           ) : (
             target === null && (
               <p className="mt-2 text-meta text-ink-muted">
-                Unknown role <span className="font-mono">{operator.role}</span>. Only revoking works.
+                Unknown role <span className="font-mono">{operator.role}</span>. Only removing their access works.
               </p>
             )
           )}

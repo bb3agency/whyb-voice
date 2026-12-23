@@ -260,7 +260,7 @@ describe("Admin > Clients' WhatsApp", () => {
     });
     expect(await screen.findByText(/^Ends /)).toBeTruthy();
     // Each setting this page names opens where it is changed.
-    expect(screen.getAllByRole("link", { name: "Open" })[0]!.getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Open: Meta app ID and Embedded Signup configuration" }).getAttribute("href")).toBe(
       "/admin/ops/config?section=integrations&setting=meta_app_id",
     );
   });

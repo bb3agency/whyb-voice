@@ -34,7 +34,7 @@ export function OnceDrawer({
       onClose={() => setHeld(true)}
       dirty={false}
       title={title}
-      description="Copy it now. We can't show it again."
+      description="Copy it now. We cannot show it again."
       width="md"
       footer={
         <button type="button" onClick={saved} className={PRIMARY_BUTTON}>

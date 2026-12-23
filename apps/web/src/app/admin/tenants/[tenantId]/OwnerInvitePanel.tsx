@@ -22,6 +22,9 @@ import {
   useTenantInvitations,
 } from "@/lib/api/admin";
 import { ApiProblem } from "@/lib/api/client";
+import { ROLE_COPY } from "@/lib/api/members";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { ownerPhone, ownerPhoneProblem, refusalReason } from "@/app/admin/new/shared";
@@ -183,7 +186,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
               className="max-sm:w-full"
             >
               <Mail aria-hidden className="h-4 w-4" />
-              Create invite
+              Send invite
             </ActionButton>
             </div>
           </form>
@@ -213,7 +216,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                    `error === null`, so both arms above were skipped and `?? []` rendered
                    "no pending invites" against the 409 that put this panel on screen. */
                 <ProblemNotice
-                  what="The pending invitations did not load."
+                  what="The unused invites did not load."
                   error={pending.error ?? new Error("No answer came back.")}
                   onRetry={() => void pending.refetch()}
                 />
@@ -222,7 +225,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                   <div key={row.id} className="flex flex-wrap items-center gap-2 border-y border-line py-2.5 text-meta">
                     <MonoValue className="text-ink [overflow-wrap:anywhere]">{row.email}</MonoValue>
                     <span className="text-ink-muted">
-                      {row.role} · expires {formatIST(row.expires_at)}
+                      {lookup(ROLE_COPY, row.role)?.label ?? plainWords(row.role)} · expires {formatIST(row.expires_at)}
                     </span>
                     <ActionButton
                       variant="secondary-sm"
@@ -243,7 +246,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                       successLabel="Cancelled"
                       waitingFor={
                         revoke.isPending && revoke.variables?.invitationId !== row.id
-                          ? "Waiting for the other cancellation to finish."
+                          ? "Waiting for the other invite to be cancelled."
                           : null
                       }
                       onClick={() => revokeFeedback.run({ tenantId: created.id, invitationId: row.id })}
@@ -307,17 +310,17 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
           {sentTo && (
             <NoticeBox
               tone="ok"
-              title="Invitation sent"
+              title="Invite sent"
             >
               <p className="mt-1">
                 The link is on its way to <MonoValue className="[overflow-wrap:anywhere]">{sentTo}</MonoValue>. It is not shown
-                here and cannot be read again. Only a fingerprint of it is stored.
+                here and cannot be read again.
               </p>
               <p className="mt-2 flex items-start gap-2">
                 <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 Whoever opens it becomes an owner of{" "}
                 <MonoValue>/c/{created.slug}</MonoValue>. If it went to the wrong address,
-                cancel the invitation rather than sending a second one.
+                cancel the invite rather than sending a second one.
               </p>
             </NoticeBox>
           )}

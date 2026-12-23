@@ -163,6 +163,7 @@ export function MemberRow({
           </select>
           <ActionButton
             variant="secondary"
+            aria-label={`Remove access for ${who}`}
             disabled={busy || !write.allowed}
             onClick={() => {
               setRemoving(true);
@@ -271,7 +272,7 @@ export function MemberRow({
                   ? "They have no leads."
                   : `Their ${formatCountOf(member.leads_assigned, "lead")} ${member.leads_assigned === 1 ? "stays" : "stay"} assigned to them.`}{" "}
                 <span className="font-semibold text-ink">There is no undo on our side:</span> to give
-                access back, send a new invitation.
+                access back, send a new invite.
               </p>
               <TypedConfirmation
                 phrase="REMOVE"

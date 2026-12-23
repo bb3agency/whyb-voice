@@ -192,6 +192,6 @@ describe("suggested fixes: the facts to pin", () => {
       />,
       { "/v1/me": OWNER },
     );
-    expect(screen.getByRole("link", { name: "Set up a line" }).getAttribute("href")).toContain("/inbound");
+    expect(screen.getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toContain("/inbound");
   });
 });

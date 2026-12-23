@@ -8,7 +8,7 @@ export const funnelTitle = (callers: string) => `From calls to ${callers}`;
 export const PERFORMANCE_COPY = {
   refused: "You need access to call records. Ask the account owner.",
   dates: "Dates",
-  testCalls: "Include my test calls",
+  testCalls: "Include test calls",
   /** Beside "Your own test calls are not counted.", where there is no other call to show. */
   countTests: "Count them",
   glanceTitle: "This period",

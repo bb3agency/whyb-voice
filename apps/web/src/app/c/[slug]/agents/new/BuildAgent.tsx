@@ -19,7 +19,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { languageLabel } from "@/lib/languageNames";
 import { hasKey, lookup } from "@/lib/lookup";
-import { useLanded } from "@/lib/useLanded";
+import { useMadeRow } from "@/lib/useMadeRow";
 
 import { DIRECTIONS, DirectionPicker } from "../DirectionChoice";
 import { CallCapField, ComplianceFloor, callCapProblem } from "./BuildAgentForm";
@@ -168,7 +168,7 @@ function BlankAgentFlow({
   const [capMinutes, setCapMinutes] = useState("");
   const [tried, setTried] = useState(false);
   const capProblem = callCapProblem(lanes, capMinutes);
-  const sending = useLanded(
+  const sending = useMadeRow(
     create.error,
     useAgents(session).data,
     (agent) => agent.name === create.variables?.name,

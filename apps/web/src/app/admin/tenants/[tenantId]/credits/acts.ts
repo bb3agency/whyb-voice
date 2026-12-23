@@ -10,6 +10,11 @@ export type Act =
   | { kind: "refund"; paymentRef?: string }
   | { kind: "grant" };
 
+/** The Credits page with the payment form already open: what every "Record a payment" link means. */
+export function recordPaymentHref(tenantId: string): string {
+  return `/admin/tenants/${tenantId}/credits?act=record`;
+}
+
 /** The drawer title for each act — the same words the old panels carried as headings. */
 export const ACT_TITLE: Record<Act["kind"], string> = {
   choose: "Fix or adjust",

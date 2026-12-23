@@ -50,7 +50,7 @@ describe("creating an account with a refused code", () => {
           <CreateAccountForm onCreated={() => undefined} />
         </QueryClientProvider>,
       );
-      fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "a@example.com" } });
+      fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "a@example.com" } });
       fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
       fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
       fireEvent.change(screen.getByLabelText("Choose a password"), { target: { value: "correct horse battery" } });
@@ -76,7 +76,7 @@ describe("creating an account, going back to change the address", () => {
         <CreateAccountForm onCreated={() => undefined} />
       </QueryClientProvider>,
     );
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "a@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     await screen.findByText("Check your email");
 
@@ -89,7 +89,7 @@ describe("creating an account, going back to change the address", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Use a different email address/ }));
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "b@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "b@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     await screen.findByText("Check your email");
     expect(screen.queryByRole("alert")).toBeNull();

@@ -159,7 +159,7 @@ function PersonMark({ name }: { name: string | null | undefined }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-8 shrink-0 select-none items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold leading-none text-brand-strong"
+      className="inline-flex size-8 shrink-0 select-none items-center justify-center rounded-full bg-brand-soft text-[0.8125rem] font-semibold leading-none text-brand-strong"
     >
       {agentInitial(name)}
     </span>

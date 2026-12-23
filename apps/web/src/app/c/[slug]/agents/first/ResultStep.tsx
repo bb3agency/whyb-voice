@@ -24,6 +24,7 @@ import type { FirstRun } from "@/lib/api/firstRun";
 import { useFinishFirstRun } from "@/lib/api/firstRun";
 import { useGoLive, type GoLive } from "@/lib/api/goLive";
 import { useCall } from "@/lib/api/hooks";
+import { useCheckNeedsCredit } from "@/lib/api/kyc";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
 import { callsLeft, jobOf, jobsTitle, workHref, type FirstWork } from "@/lib/firstAgent";
@@ -43,7 +44,7 @@ import { Why } from "@/components/why";
 
 /** A call that did not connect has nothing to show; it is called again instead. */
 const NOT_CONNECTED: Record<string, string> = {
-  no_answer: "You didn't pick up, so it couldn't talk to you.",
+  no_answer: "You didn't pick up, so it could not talk to you.",
   busy: "Your line was busy.",
   failed: "The call didn't connect.",
   voicemail: "It reached your voicemail.",
@@ -113,13 +114,13 @@ export function ResultStep({
       onSubmit={onNext}
       aside={
         <button type="button" className={TEXT_ACTION} onClick={onCallAgain}>
-          <PhoneCall aria-hidden className="h-4 w-4" />
+          <PhoneCall aria-hidden className="h-3.5 w-3.5" />
           Call me again
         </button>
       }
     >
       {detail.isPending ? (
-        <Skeleton rows={4} label="Reading your call" />
+        <Skeleton rows={4} label="Loading your call" />
       ) : detail.isError ? (
         <ProblemNotice what="Your call did not load." error={detail.error} onRetry={() => void detail.refetch()} />
       ) : (
@@ -220,7 +221,7 @@ function ChangeIt({ scriptHref, speakHref, callHref }: { scriptHref: string; spe
           </li>
           <li>
             <Link href={callHref} className={TEXT_ACTION}>
-              Open this call
+              Open the call
             </Link>
             <p className="text-meta text-ink-muted">Everything we kept from it.</p>
           </li>
@@ -340,7 +341,7 @@ export function TeamStep({
           successLabel="Opening"
           onClick={() => finishThen(homeHref)}
         >
-          Go to my dashboard
+          Go to Dashboard
           <ArrowRight aria-hidden className="h-4 w-4" />
         </ActionButton>
       </div>
@@ -395,8 +396,9 @@ function GoLiveCard({
   const steps = goLiveSteps(guide.data);
   const step = steps.find((entry) => entry.state !== "done" && entry.state !== "waiting") ?? null;
   const needsCredit = guide.data?.number === "add_credit" || (guide.data !== undefined && !guide.data.owed_at);
-  const credit = step?.id === "number" && needsCredit;
-  const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits` : `/c/${session.orgSlug}/go-live`);
+  const checkNeedsCredit = useCheckNeedsCredit(session, guide.data?.verify === "todo");
+  const credit = (step?.id === "number" && needsCredit) || (step?.id === "verify" && checkNeedsCredit);
+  const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits&from=go-live` : `/c/${session.orgSlug}/go-live`);
   // The guide has the step's own button, so this one says only that it leads there.
   const label = credit ? "Add credit" : "See your steps";
   return (
@@ -415,7 +417,8 @@ function GoLiveCard({
                 <span className={`min-w-0 flex-1 text-body ${entry.state === "waiting" ? "text-ink-muted" : "text-ink"}`}>
                   {entry.label}
                   {STEP_NOTE[entry.state] ? <span className="text-ink-muted"> · {STEP_NOTE[entry.state]}</span> : null}
-                  {entry.id === "number" && entry.state !== "done" && needsCredit ? (
+                  {(entry.id === "number" && entry.state !== "done" && needsCredit) ||
+                  (entry.id === "verify" && entry.state === "current" && checkNeedsCredit) ? (
                     <span className="text-ink-muted"> · Needs credit</span>
                   ) : null}
                 </span>

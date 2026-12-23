@@ -144,7 +144,7 @@ export default function ClientHealthPage() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={board.isLoading}
+        summaryPending={board.isLoading && "3 accounts need attention. Worked out 12 Dec, 11:30 am."}
         summary={
           board.isLoading ? undefined : (
           <>
@@ -194,10 +194,10 @@ export default function ClientHealthPage() {
           </NoticeBox>
         ) : rows.length === 0 ? (
           <EmptyState
-            message="Every client looks healthy"
+            message="Every client looks healthy."
             hint={
               <Why inline label="What is checked?">
-                No account is silent, blocked, near its cap, failing deliveries, or waiting on
+                No account is silent, blocked, near its spending limit, failing deliveries, or waiting on
                 us to approve knowledge. This list fills up on its own.
               </Why>
             }
@@ -289,7 +289,7 @@ function HealthRow({ row }: { row: ClientHealth }) {
       </div>
       <div className="flex flex-wrap gap-2 xl:flex-col">
         {[...remedies(row)].map(([href, cta]) => (
-          <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+          <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             <span className="min-w-0">{cta}</span>
             <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
           </Link>

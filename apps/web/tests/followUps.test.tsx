@@ -297,7 +297,7 @@ describe("the step tree", () => {
     expect(resultWords("already_told")).toBe("Team already told");
     expect(resultWords("date_passed")).toBe("That date has passed");
     expect(resultWords("no_date")).toBe("No date on file");
-    expect(resultWords("failed:action_off")).toBe("The action is turned off");
+    expect(resultWords("failed:action_off")).toBe("The action is switched off");
     expect(resultWords("failed:unconfirmed")).toBe("Not repeated: it may already be done");
     expect(resultWords("not_sent:no_call")).toBe("Not sent: no call yet");
     expect(resultWords("not_sent:no_address")).toBe("Not sent: nobody to tell");
@@ -601,12 +601,12 @@ describe("publishing", () => {
 describe("the status controls", () => {
   it("confirms turning off before stopping every lead in it", async () => {
     const { calls } = await detail({ [`POST ${PATH}/turn-off`]: followUp({ status: "off" }) });
-    fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
-    const dialog = await screen.findByRole("dialog", { name: "Turn off “Qualify new leads”?" });
+    fireEvent.click(await screen.findByRole("button", { name: "Switch off" }));
+    const dialog = await screen.findByRole("dialog", { name: "Switch off “Qualify new leads”?" });
     expect(dialog.textContent).toContain("Every lead in it now stops.");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Turn it off" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Switch it off" }));
     });
     await waitFor(() => expect(calls.some((call) => call.path === `${PATH}/turn-off`)).toBe(true));
   });
@@ -614,7 +614,7 @@ describe("the status controls", () => {
   it("shows a read-only role no button that would be refused", async () => {
     const { calls } = await detail({}, STAFF);
     expect(await screen.findByRole("heading", { level: 1, name: "Qualify new leads" })).toBeTruthy();
-    for (const name of ["Pause", "Turn off", "Publish"]) {
+    for (const name of ["Pause", "Switch off", "Publish"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     expect(screen.queryByRole("button", { name: /More actions for/ })).toBeNull();

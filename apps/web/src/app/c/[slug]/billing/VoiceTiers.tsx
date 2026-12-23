@@ -98,7 +98,7 @@ export function VoiceTiers({ session, agentsHref }: { session: Session; agentsHr
         </p>
         <p>Change the voice on each agent.</p>
         <Link href={agentsHref} className={`${SECONDARY_BUTTON_SM} w-full justify-center sm:w-auto`}>
-          Open your agents
+          Open Agents
         </Link>
       </div>
     </div>

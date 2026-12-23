@@ -6,7 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ModelTierSetting } from "@/components/modelTierSetting";
 import { Panel } from "@/components/console/panel";
 import { Disclosure, NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useWriteAccess } from "@/lib/api/hooks";
 import {
   platformDefaultTier,
@@ -70,10 +70,10 @@ export function OrganizationDefault({
         notice={
           defaults.effective_is_available ? undefined : (
             <NoticeBox tone="warn" title={`${defaults.effective_tier_label} is not on yet`}>
-              <p>Calls use our standard model. Ask us to turn it on.</p>
+              <p>Calls use our standard model. Ask us to switch it on.</p>
               <a
                 className={`${SECONDARY_BUTTON_SM} mt-2`}
-                href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent(`Turn on ${defaults.effective_tier_label}`)}`}
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Switch on ${defaults.effective_tier_label}`)}`}
               >
                 Contact us
               </a>

@@ -112,7 +112,7 @@ export function UnfinishedPayments({
           </button>
           ) : null}
           {open.length > 1 ? (
-            <button type="button" aria-expanded={all} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
+            <button type="button" aria-expanded={all} aria-label={all ? "Show the newest unfinished payment only" : `Show all ${open.length} unfinished payments`} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
               {all ? "Show the newest only" : `Show all ${open.length}`}
             </button>
           ) : null}
@@ -154,7 +154,7 @@ const OUTCOMES: Record<string, { tone: NoticeTone; title: string; line: string; 
   unfinished: {
     tone: "warn",
     title: "Never finished",
-    line: "We couldn't confirm this payment.",
+    line: "We could not confirm this payment.",
     body:
       "No credit was added. If your bank shows the money taken, send us the reference " +
       "below.",

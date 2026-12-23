@@ -39,6 +39,7 @@ import {
 } from "@/lib/copilot/launcher";
 import { StreamDroppedProblem } from "@/lib/copilot/stream";
 import { useCopilotConversation, type CopilotTurn } from "@/lib/copilot/useCopilotConversation";
+import { scriptLang } from "@/lib/languageNames";
 
 import { AnswerText } from "./answerText";
 import { ActionReceipt } from "./ActionReceipt";
@@ -530,7 +531,7 @@ export function CopilotPanel({
             {realm === "admin" && (
               <>
                 {" "}
-                <span className="font-normal text-ink-muted">· admin console</span>
+                <span className="font-normal text-ink-muted">· operator console</span>
               </>
             )}
           </h2>
@@ -667,7 +668,7 @@ export function CopilotPanel({
               status about the panel, not an answer, and the live region is for answers. */}
           {conversation.historyUnavailable && !conversation.loading && (
             <p className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
-              Your earlier messages could not be loaded. They are not lost.
+              Your earlier messages did not load. They are not lost.
               <button
                 type="button"
                 onClick={conversation.reloadHistory}
@@ -1279,6 +1280,7 @@ function UserTurn({ turn }: { turn: CopilotTurn }) {
           // ASKED ON ANOTHER DEVICE while this panel was open: the console's live entrance
           // (`live-enter`, 220 ms fade and 4 px drop, off under reduced motion).
           data-pip="you"
+          lang={scriptLang(text)}
           className={`ml-auto w-fit whitespace-pre-wrap rounded-2xl rounded-br-md bg-ink/[0.05] px-3 py-2 text-ink ${
             turn.fresh === "elsewhere" ? "live-enter" : ""
           }`}

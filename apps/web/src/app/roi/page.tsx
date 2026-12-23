@@ -141,7 +141,7 @@ export default async function RoiPage() {
             <dl className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
               {AGAINST.map(({ term, detail }) => (
                 <div key={term} className="bg-surface p-5 sm:p-8">
-                  <dt className="text-[17px] font-semibold text-balance text-ink sm:text-xl">
+                  <dt className="text-[1.0625rem] font-semibold text-balance text-ink sm:text-xl">
                     {term}
                   </dt>
                   <dd className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">{detail}</dd>
@@ -159,8 +159,8 @@ export default async function RoiPage() {
             <Eyebrow>Once it is running</Eyebrow>
             <h2 className={`mt-4 ${SECTION_TITLE}`}>The minutes on one screen, the leads they produced on the next</h2>
             <p className={SECTION_LEDE}>
-              The calculator works from your estimates. In the console the same month is
-              counted as it happens: every billed minute on the Usage tab, and every caller as
+              The calculator works from your estimates. In your dashboard the same month is
+              counted as it happens: every billed minute on the Usage tab of Credits &amp; billing, and every caller as
               a lead your team can work through.
             </p>
           </Reveal>

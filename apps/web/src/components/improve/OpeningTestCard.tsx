@@ -94,7 +94,7 @@ export function OpeningTestCard({
               Undo
             </ActionButton>
           )}
-          <MoveError error={undo.error} fallback="The old opening was not put back" />
+          <MoveError error={undo.error} fallback="Could not put back the old opening" />
         </div>
       )}
       <label className="block text-meta font-emphasis text-ink" htmlFor={`${campaignId}-opening-b`}>
@@ -149,8 +149,8 @@ export function OpeningTestCard({
           </ActionButton>
         )}
       </div>
-      <MoveError error={save.error} fallback="That did not save" />
-      <MoveError error={practice.error} fallback="The comparison did not run" />
+      <MoveError error={save.error} fallback="Could not save that" />
+      <MoveError error={practice.error} fallback="Could not run the comparison" />
       {practice.data && !running && <PracticeResult result={practice.data} />}
       {running && <Measuring data={data} />}
     </ImproveCard>
@@ -181,12 +181,12 @@ function Measuring({ data }: { data: OpeningTest }) {
       )}
       <table className="w-full text-meta">
         <caption className="sr-only">The two openings so far</caption>
-        <thead className="text-ink-muted">
+        <thead className="text-[0.75rem] text-ink-faint">
           <tr>
-            <th scope="col" className="text-left font-emphasis">Opening</th>
-            <th scope="col" className="text-right font-emphasis">Picked up</th>
-            <th scope="col" className="text-right font-emphasis">Stayed</th>
-            <th scope="col" className="text-right font-emphasis">Goal reached</th>
+            <th scope="col" className="text-left">Opening</th>
+            <th scope="col" className="text-right">Picked up</th>
+            <th scope="col" className="text-right">Stayed</th>
+            <th scope="col" className="text-right">Goal reached</th>
           </tr>
         </thead>
         <tbody className="text-ink">

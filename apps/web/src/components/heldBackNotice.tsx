@@ -7,19 +7,6 @@ export interface PartLength {
 }
 
 /**
- * The script is longer than the calling system takes (D-752). The sentence is the server's
- * (`engine_limits.too_long_sentence`), the same one a refused "Put it live" gives, and the
- * parts are the script's longest sections, so the owner knows what to shorten.
- */
-export function TooLongNotice({ message, longest }: { message: string; longest: PartLength[] }) {
-  return (
-    <NoticeBox tone="stop" role="alert" title={message}>
-      {longest.length > 0 && <LongestParts parts={longest} />}
-    </NoticeBox>
-  );
-}
-
-/**
  * An update the live agent did not take, so callers still hear its previous settings
  * (`PendingOut.held_back`). Shown to the owner on the Script page and to an operator on the
  * agent's page, in the same words.

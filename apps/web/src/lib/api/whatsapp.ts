@@ -117,7 +117,7 @@ export const PAUSE_REASONS: Record<string, string> = {
   FIRST_PAUSE: "Customers blocked or reported it, so Meta paused it for now.",
   SECOND_PAUSE: "Customers blocked or reported it again, so Meta paused it for now.",
   RATE_LIMITING_PAUSE: "Meta paused it for now. Too many were sent at once.",
-  DISABLED: "Meta turned it off for good after repeated pauses. Write a new one.",
+  DISABLED: "Meta switched it off for good after repeated pauses. Write a new one.",
 };
 
 /** Why Meta turned a template down, paused or turned it off, in the owner's words; never the raw code. */
@@ -143,7 +143,7 @@ export const SEND_ERRORS: Record<string, string> = {
   "131031": "Meta has restricted your account. Check WhatsApp Manager.",
   "132001": "The template is not approved in that language.",
   "132015": "Meta paused the template after reports from customers.",
-  "132016": "Meta turned the template off for good. Write a new one.",
+  "132016": "Meta switched the template off for good. Write a new one.",
   "130429": "Too many messages at once. Meta will take more shortly.",
   "131000": "Meta could not send it. Try again later.",
 };
@@ -157,9 +157,9 @@ export function sendErrorWords(code: string | null): string {
  * should do. Anything unlisted is not shown: most events are routine.
  */
 export const ACCOUNT_ALERTS: Record<string, string> = {
-  DISABLE: "Meta has turned off your WhatsApp account.",
+  DISABLE: "Meta has switched off your WhatsApp account.",
   DISABLED_UPDATE: "Meta has changed your account's status.",
-  SCHEDULE_FOR_DISABLE: "Meta plans to turn off your WhatsApp account.",
+  SCHEDULE_FOR_DISABLE: "Meta plans to switch off your WhatsApp account.",
   ACCOUNT_VIOLATION: "Meta says your account broke their rules.",
   ACCOUNT_RESTRICTION: "Meta has restricted your WhatsApp account.",
   RESTRICTED_BIZ_INITIATED_MESSAGING: "Meta has stopped your number starting chats for now.",
@@ -217,7 +217,7 @@ export function templateState(status: string): { text: string; tone: "ok" | "war
     case "paused":
       return { text: "Paused by Meta", tone: "warn" };
     case "disabled":
-      return { text: "Turned off by Meta", tone: "stop" };
+      return { text: "Switched off by Meta", tone: "stop" };
     case "submit_failed":
       return { text: "Not sent to Meta", tone: "warn" };
     default:

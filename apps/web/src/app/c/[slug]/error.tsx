@@ -56,7 +56,7 @@ export default function ClientRealmError({
       heading="This screen stopped."
       error={error}
       reset={reset}
-      exits={[{ href: dashboard, label: "Back to your dashboard" }]}
+      exits={[{ href: dashboard, label: "Go to Dashboard" }]}
     />
   );
 }

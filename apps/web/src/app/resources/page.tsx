@@ -181,21 +181,21 @@ const glossary = (term: string): readonly Entry[] => [
     term: "Calling check",
     detail:
       // The refusals named here are `compliance/service.check_dispatch`'s own items,
-      // including 2c (`compliance/kyc.py`, `compliance/outbound_pledge.py`). A glossary
+      // including 2c (`compliance/kyc.py`, `compliance/outbound_pledge.py`) and `compliance/autodialer.py`. A glossary
       // entry that lists some of them reads as the whole list.
       "The check that runs before a campaign may start and before every dial. It is what " +
       "refuses a call outside 9am–9pm, a number on your do-not-call list, an account " +
-      "whose business identity we have not verified, and an account whose owner has not " +
-      "accepted the current no-cold-calls pledge. It is not a warning; the dial does not " +
-      "happen.",
+      "whose business identity we have not verified, an account whose owner has not " +
+      "accepted the current no-cold-calls pledge, and a number the owner has not confirmed " +
+      "as one your agents call from. It is not a warning; the dial does not happen.",
   },
   {
     term: "Do-not-call list",
     detail:
       "Numbers that must not be rung. Yours, checked before every call. You can add " +
-      "numbers and remove ones you added — but an entry recording a caller’s own request " +
-      "to be removed is not removable by anybody, because it was not our decision or " +
-      "yours to begin with.",
+      "numbers and remove ones you added. A caller’s own request stays, unless the " +
+      "account’s owner restores the number and says why: it was put down by mistake, or the " +
+      "person has since asked to be called.",
   },
   {
     term: "Registration (DLT)",
@@ -203,7 +203,8 @@ const glossary = (term: string): readonly Entry[] => [
       "The register of commercial callers that India’s telecom access providers run, for " +
       "businesses and for the telemarketers who place calls for them. The product does " +
       "not ask for a DLT registration before your agent calls out: it asks for a " +
-      "verified business identity and an accepted no-cold-calls pledge. Inbound " +
+      "verified business identity, an accepted no-cold-calls pledge and your confirmation of " +
+      "the numbers your agents call from. Inbound " +
       "answering is not affected. What the obligation itself is belongs in the terms " +
       "rather than in a paragraph here.",
   },
@@ -255,7 +256,9 @@ const glossary = (term: string): readonly Entry[] => [
      * The term is the rate card's own, as on `/pricing`, and without a card it is not stated.
      * No rate and no voice's name: those are `/pricing`'s to say.
      */
-    term: "Wallet and credits",
+    // The address other pages and bookmarks may hold is the older name.
+    id: "term-wallet-and-credits",
+    term: "Calling credit",
     detail:
       "Prepaid balance, if your account runs that way, with the ledger it came out of. " +
       "You buy it in packs. What a minute costs on each of the two voices when you buy is " +
@@ -294,11 +297,14 @@ const glossary = (term: string): readonly Entry[] => [
       "agent’s own screen. Both are named, with their rates, on the price list.",
   },
   {
-    term: "Spend cap",
+    // The address other pages and bookmarks may hold is the older name.
+    id: "term-spend-cap",
+    term: "Spending limit",
     detail:
-      "A limit on what an account may spend in a month. There are two — one in your " +
-      "arrangement that your staff cannot raise, and one you set yourself which may be as " +
-      "low as you like, including zero. The stricter of the pair applies.",
+      "A limit on what an account may use in a month, in minutes or in rupees. There are two — one on your " +
+      "plan that your staff cannot raise, and one you set yourself which may be as " +
+      "low as you like, including zero. The stricter of the pair applies. Outgoing calls stop at " +
+      "it; incoming calls are still answered.",
   },
   {
     term: "Quality report",

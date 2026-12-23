@@ -47,7 +47,7 @@ export function AddCallLine({ session }: { session: Session }) {
           title={write.allowed ? undefined : (write.reason ?? undefined)}
           onClick={() => feedback.run(data.call_lines + 1)}
         >
-          <Plus aria-hidden className="h-4 w-4" />
+          <Plus aria-hidden className="h-3.5 w-3.5" />
           {`Add a line (up to ${upTo})`}
         </ActionButton>
       ) : null}

@@ -67,7 +67,7 @@ describe("calling off a call-back", () => {
   it("is offered to a role that holds leads:dispatch", async () => {
     await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: [WAITING] });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cancel the call-back to / }));
     expect(await screen.findByText("Cancel this call-back?")).toBeTruthy();
   });
 
@@ -78,14 +78,14 @@ describe("calling off a call-back", () => {
       [`DELETE /v1/callbacks/${WAITING.id}`]: stillLoading(),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cancel the call-back to / }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel it" }));
     });
-    const move = (await screen.findByRole("button", { name: "Move" })) as HTMLButtonElement;
+    const move = (await screen.findByRole("button", { name: /^Move the call-back to / })) as HTMLButtonElement;
     expect(move.disabled).toBe(true);
     // The pressed row's Cancel spins; its name stays the action.
-    expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Cancel the call-back to / }).getAttribute("aria-busy")).toBe("true");
   });
 
   it("is not offered to staff, and the screen says why instead", async () => {
@@ -98,7 +98,7 @@ describe("calling off a call-back", () => {
     expect(
       await screen.findByText("Only an account owner can change these."),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel/ })).toBeNull();
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
   });
 });
@@ -114,7 +114,7 @@ describe("a call-back's note", () => {
     expect(screen.queryByText(/They said/)).toBeNull();
 
     // Nor does the confirmation say the person asked: a retry or a team's booking did not.
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel the call-back to / }));
     expect(await screen.findByText(/· due/)).toBeTruthy();
     expect(screen.queryByText(/asked to be rung back/)).toBeNull();
   });

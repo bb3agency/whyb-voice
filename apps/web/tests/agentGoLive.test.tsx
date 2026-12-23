@@ -274,7 +274,7 @@ describe("putting an agent on the voice platform for the first time", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Change the longest call" }));
-    await screen.findByText(/The allowed range could not be read/);
+    await screen.findByText(/The allowed range did not load/);
     // Not a manufactured range, and not silence either.
     expect(container.textContent).not.toContain("60 to 3,600 seconds");
     // The box is still there: the operator can act, they are just told what we do not know.
@@ -289,7 +289,7 @@ describe("putting an agent on the voice platform for the first time", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Change the longest call" }));
     await screen.findByText(/^60 to 3,600 seconds\. Empty uses the platform default, 10 minutes\./);
     expect(container.textContent).not.toContain(
-      "The allowed range could not be read",
+      "The allowed range did not load",
     );
   });
 

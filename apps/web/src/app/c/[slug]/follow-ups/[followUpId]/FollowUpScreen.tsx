@@ -92,7 +92,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
     );
   }
 
-  const back = { href: href(`/c/${slug}/follow-ups`), label: "All follow-ups" };
+  const back = { href: href(`/c/${slug}/follow-ups`), label: "All Follow-ups" };
   if (query.isLoading) {
     return <RecordLoading list="follow-ups" />;
   }
@@ -200,7 +200,7 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
     errorDisplay: confirmOff ? "inline" : (error) => (isFollowUpConflict(error) ? "inline" : "toast"),
     errorTitle: "Nothing was changed",
     successToast: (_data, vars) =>
-      vars.move === "pause" ? "Paused" : vars.move === "resume" ? "Turned on" : vars.move === "turn-off" ? "Turned off" : null,
+      vars.move === "pause" ? "Paused" : vars.move === "resume" ? "Switched on" : vars.move === "turn-off" ? "Switched off" : null,
   });
   const pending = feedback.status === "pending";
   // The pressed move spins; the others hold until it lands.
@@ -225,11 +225,11 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
         <ActionButton
           variant="secondary"
           status={moving("resume") ? "pending" : "idle"}
-          pendingLabel="Turning on…"
+          pendingLabel="Switching on…"
           disabled={pending && !moving("resume")}
           onClick={() => run("resume")}
         >
-          {followUp.status === "paused" ? "Resume" : "Turn back on"}
+          {followUp.status === "paused" ? "Resume" : "Switch back on"}
         </ActionButton>
       )}
       {(followUp.status === "live" || followUp.status === "paused") && (
@@ -242,15 +242,15 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
             setConfirmOff(true);
           }}
         >
-          Turn off
+          Switch off
         </ActionButton>
       )}
 
       {confirmOff && (
         <ConfirmDialog
-          title={`Turn off “${followUp.name}”?`}
-          confirmLabel="Turn it off"
-          pendingLabel="Turning off…"
+          title={`Switch off “${followUp.name}”?`}
+          confirmLabel="Switch it off"
+          pendingLabel="Switching off…"
           cancelLabel={followUp.status === "paused" ? "Keep it" : "Keep it on"}
           status={feedback.status}
           error={move.error}

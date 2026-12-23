@@ -10,7 +10,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
 import { LifecycleError } from "../agents/AgentLifecycle";
@@ -23,9 +23,10 @@ import {
   type GoLiveStep,
 } from "@/lib/api/goLive";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { useCheckNeedsCredit } from "@/lib/api/kyc";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
-import { FROM_GO_LIVE } from "@/lib/useBackToGoLive";
+import { useFromHere } from "@/lib/useWayBack";
 
 import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
 import { lookup } from "@/lib/lookup";
@@ -35,8 +36,7 @@ import { PutLineLive } from "../inbound/PutLineLive";
 import { GO_LIVE } from "../_ui/copy";
 import { Why } from "@/components/why";
 
-/** The route this screen lives on, for links into it. */
-export const GO_LIVE_ROUTE = "/c/{slug}/go-live";
+const ADD_CREDIT_PATH = "/billing?tab=credits";
 
 /** The owner's steps. */
 type Stage = GoLiveStepId;
@@ -86,13 +86,22 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   const live = stage === "switch_on" && guide.data?.switch_on === "done";
   const step = live ? GO_LIVE_STEPS.length : stage === null ? 0 : GO_LIVE_STEPS.findIndex((entry) => entry.id === stage);
   const go = (to: Stage) => setStage(to);
-  const to = (path: string) => href(`/c/${slug}${path}`);
+  const from = useFromHere();
+  const to = (path: string) => from(href(`/c/${slug}${path}`));
 
   let body: React.ReactNode;
   // A later read that fails must not take the step away.
   if (guide.isError && !guide.data) body = <Panel><ProblemNotice what="Your steps did not load." error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
   else if (guide.data === undefined || stage === null || write.unknown) body = <Panel><Skeleton rows={5} label="Checking where you are…" /></Panel>;
-  else if (!write.allowed) body = <Panel><RestrictionNote reason={write.reason} /></Panel>;
+  else if (!write.allowed)
+    body = (
+      <Panel className="space-y-4">
+        {live ? null : <RestrictionNote reason={write.reason} />}
+        <Link href={to("")} className={SECONDARY_BUTTON}>
+          {GO_LIVE.dashboard}
+        </Link>
+      </Panel>
+    );
   else {
     const data = guide.data;
     switch (stage) {
@@ -107,7 +116,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
           <SwitchOnStep
             guide={data}
             agentHref={(id) => to(`/agents/${id}`)}
-            lineHref={(id) => (id === null ? to("/inbound") : `${to(`/inbound/${id}`)}#line-numbers`)}
+            lineHref={(id) => to(id === null ? "/inbound" : `/inbound/${id}?from=go-live#line-numbers`)}
             newAgentHref={to("/agents/new")}
             onBack={() => go("number")}
             onFinished={() => router.push(to(""))}
@@ -199,6 +208,13 @@ export const VERIFY_COPY: Record<GoLive["verify"], StepCopy & { action: string |
   },
 };
 
+/** A free trial whose business check opens with the first payment: that page would only say so. */
+const VERIFY_NEEDS_CREDIT: StepCopy & { action: string } = {
+  title: "Verify your business",
+  hint: "Opens once you add credit.",
+  action: "Add credit",
+};
+
 /** The three things the first step holds, as the rows the owner ticks off. */
 export const VERIFY_ITEMS = {
   business: {
@@ -220,6 +236,8 @@ export const VERIFY_ITEMS = {
 
 function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) => string; onNext: () => void }) {
   const router = useRouter();
+  const { session } = useClientRealm();
+  const needsCredit = useCheckNeedsCredit(session, guide.verify === "todo") && guide.verify === "todo";
   const kycDone = guide.verify === "done";
   const agreementsDone = guide.agreements === "done";
   const done = kycDone && agreementsDone;
@@ -229,7 +247,7 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
   const next: "business" | "agreements" | "pledge" | null =
     !kycDone && !inReview ? "business" : !agreementsDone ? "agreements" : inReview && guide.pledge !== "done" ? "pledge" : null;
   // A state this page was built before leads to the page that knows it.
-  const check = lookup(VERIFY_COPY, guide.verify) ?? VERIFY_COPY.todo;
+  const check = needsCredit ? VERIFY_NEEDS_CREDIT : (lookup(VERIFY_COPY, guide.verify) ?? VERIFY_COPY.todo);
   const copy: StepCopy = done
     ? VERIFY_COPY.done
     : kycDone
@@ -239,9 +257,9 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
         : check;
   // Each opens a page that leads back here.
   const doors = {
-    business: { href: to(`/verify-business?${FROM_GO_LIVE}`), label: check.action ?? GO_LIVE.seeSent },
-    agreements: { href: to(`/agreements?${FROM_GO_LIVE}`), label: VERIFY_ITEMS.agreements.action },
-    pledge: { href: to(`/verify-business?${FROM_GO_LIVE}#step-pledge`), label: VERIFY_ITEMS.pledge.action },
+    business: { href: to(needsCredit ? ADD_CREDIT_PATH : "/verify-business"), label: check.action ?? GO_LIVE.seeSent },
+    agreements: { href: to("/agreements"), label: VERIFY_ITEMS.agreements.action },
+    pledge: { href: to("/verify-business#step-pledge"), label: VERIFY_ITEMS.pledge.action },
   };
   // The row the main button already serves carries no second button for it.
   const door = (id: keyof typeof doors) => (id === next ? null : doors[id]);
@@ -359,7 +377,7 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
     hint: "Opens once you add credit.",
     why: "Numbers are for paying accounts. Your free trial uses our shared test line.",
     action: "Add credit",
-    path: "/billing?tab=credits",
+    path: ADD_CREDIT_PATH,
   },
   ask: {
     title: "Get your number",

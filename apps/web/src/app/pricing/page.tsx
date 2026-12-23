@@ -280,7 +280,7 @@ export default async function PricingPage() {
                 studio: tierLabel(rateCard, "studio"),
               }, "priced above").map((row) => (
                 <div key={row.voice} className={CELL}>
-                  <dt className="text-[17px] font-semibold text-pretty text-ink tabular-nums sm:text-xl">
+                  <dt className="text-[1.0625rem] font-semibold text-pretty text-ink tabular-nums sm:text-xl">
                     {row.headline}
                   </dt>
                   <dd className="mt-2 text-sm text-pretty text-ink-muted tabular-nums sm:text-base">
@@ -311,7 +311,7 @@ export default async function PricingPage() {
           <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 lg:grid-cols-12">
             <section className="col-span-full grid min-w-0 grid-cols-1 gap-6 rounded-xl border border-line bg-surface p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10">
               <div className="min-w-0">
-                <h3 className="text-[17px] font-semibold text-ink sm:text-xl">Prepaid credit</h3>
+                <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">Prepaid credit</h3>
                 <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
                   {/* apps/api/billing/wallet.py and credit_packs.py; `compliance.service.
                       credits_exhausted` is the ONE predicate, and since D-551 it decides both
@@ -326,7 +326,7 @@ export default async function PricingPage() {
               </div>
               <MockStage
                 className={`${MOCK_GROUND} flex flex-col gap-3`}
-                label="Illustration: the Billing overview — the calling credit with its amount hidden, about 23 days of calling left at the recent pace, two purchases listed oldest first, and the warning that credit is running low."
+                label="Illustration: the Credits & billing page — the calling credit with its amount hidden, about 23 days left, two purchases listed oldest first, and the warning that credit is running low."
               >
                 <CreditOverviewMock voiceLabel={offeredVoice} />
                 <LowCreditNoticeMock />
@@ -334,17 +334,18 @@ export default async function PricingPage() {
             </section>
 
             <section className={`${CELL} col-span-full lg:col-span-6`}>
-              <h3 className="text-[17px] font-semibold text-ink sm:text-xl">
+              <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">
                 Two limits, and the stricter one wins
               </h3>
               <p className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">
                 {/* `plans.hard_cap_*` are ADMIN-owned; `client_cap_*` are the client's and
                     may never be set looser (`apps/api/billing/models.py`). The EFFECTIVE cap
                     is the stricter of the pair, derived in `apps/api/billing/caps.py`. */}
-                A cap is a limit on the account rather than a warning email. There is one in
-                your arrangement that your staff cannot raise, and one you set yourself that
-                can be as low as you like — including zero, which stops your outbound calling
-                on the spot. Whichever is stricter is the one that applies.
+                A spending limit stops calls; it is not a warning email. There is one on your
+                plan that your staff cannot raise, and one you set yourself that can be as low
+                as you like — including zero, which stops your outbound calling on the spot.
+                Whichever is stricter is the one that applies, and incoming calls are still
+                answered.
               </p>
               <MockStage
                 className={`${MOCK_GROUND} mt-6 flex flex-1 flex-col justify-center`}
@@ -356,8 +357,8 @@ export default async function PricingPage() {
 
             <section className={`${CELL} col-span-full lg:col-span-6`}>
               <div className="min-w-0">
-                <h3 className="text-[17px] font-semibold text-ink sm:text-xl">
-                  An invoice you can check
+                <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">
+                  A statement you can check
                 </h3>
                 <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
                   {/* apps/api/billing/invoice.py — a statement is DERIVED from the usage
@@ -402,7 +403,7 @@ export default async function PricingPage() {
             <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
               {metered(step).map(({ title, body }) => (
                 <section key={title} className="bg-surface p-5 sm:p-8">
-                  <h3 className="text-[17px] font-semibold text-ink sm:text-xl">{title}</h3>
+                  <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">{title}</h3>
                   <p className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">{body}</p>
                 </section>
               ))}
@@ -426,7 +427,7 @@ export default async function PricingPage() {
                   the platform-wide switch is off. */}
               {fee === null
                 ? "You pay for calling credit, and the monthly fee of any phone number you rent through us comes out of it. If we ever charge a monthly platform fee, it will be the same for every client, it will be shown here, and it will always be a separate payment that never comes out of your calling credit."
-                : "It is a separate payment, never taken from your calling credit, and you pay it from your Billing page each month. Free-trial accounts do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid — incoming calls keep being answered."}
+                : "It is a separate payment, never taken from your calling credit, and you pay it from Credits & billing each month. Free-trial accounts do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid — incoming calls keep being answered."}
             </p>
             <p className={SECTION_LEDE}>
               There is no setup fee, for anyone.

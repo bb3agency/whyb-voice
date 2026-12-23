@@ -51,7 +51,7 @@ const DEFAULTS_PATH = adminLlmDefaultsPath(TENANT);
  *
  * `Number("0.4830") - Number("0.2400")` is 0.24300000000000002 in IEEE-754 doubles, so a
  * screen that subtracted these as numbers would offer to move a client for
- * "₹0.24300000000000002 per minute less". The assertion on the rendered difference below
+ * "₹0.24300000000000002 a minute less". The assertion on the rendered difference below
  * is what makes that unwriteable.
  */
 const PREMIUM_RATE = "0.4830";
@@ -191,7 +191,7 @@ describe("the per-client language-model screen", () => {
       }),
     });
 
-    await screen.findByText("The language model did not load.");
+    await screen.findByText("The AI model did not load.");
 
     // Not a disabled radio and not an empty form: no choice control exists at all,
     // because a blind write here replaces a colleague's change AND re-prices the client.
@@ -231,12 +231,12 @@ describe("the per-client language-model screen", () => {
     // (D-455): what the CLIENT is charged extra, and what it costs US. Every rate is
     // printed at the precision the server sent it — NOT `formatINR`'s two decimals, which
     // would round ₹0.4830 to ₹0.48 on a field an invoice multiplies by.
-    await screen.findByText(new RegExp(`₹${PREMIUM_RATE} per minute to us`));
+    await screen.findByText(new RegExp(`₹${PREMIUM_RATE} a minute to us`));
     expect(container.textContent).toContain(
-      `₹${DEFAULT_RATE} per minute to us`,
+      `₹${DEFAULT_RATE} a minute to us`,
     );
     expect(container.textContent).toContain(
-      `+₹${PREMIUM_SURCHARGE} per minute to them`,
+      `+₹${PREMIUM_SURCHARGE} a minute to them`,
     );
     // A plan quoting no surcharge for the base model says so in words, on the operator's
     // screen as on the client's: "₹0.0000" is a rupee amount of nothing.
@@ -246,7 +246,7 @@ describe("the per-client language-model screen", () => {
     // deltas appear in the summary above the button, where the decision is confirmed.
     // The difference is the exact decimal, which a float subtraction cannot produce.
     expect(container.textContent).toContain(
-      `₹${PREMIUM_SURCHARGE} per minute more than now`,
+      `₹${PREMIUM_SURCHARGE} a minute more than now`,
     );
     expect(container.textContent).not.toContain("0.24300000000000002");
   });
@@ -262,10 +262,10 @@ describe("the per-client language-model screen", () => {
     // be one of the two, and the screen's own prose contradicted itself about which for
     // as long as there was only one figure.
     expect(container.textContent).toContain(
-      `They are charged extra₹${PREMIUM_SURCHARGE} per minute, ₹${PREMIUM_SURCHARGE} per minute more than now.`,
+      `They are charged extra₹${PREMIUM_SURCHARGE} a minute, ₹${PREMIUM_SURCHARGE} a minute more than now.`,
     );
     expect(container.textContent).toContain(
-      `It costs us₹${PREMIUM_RATE} per minute of a five-minute call, ${EXACT_DIFFERENCE} per minute more than now.`,
+      `It costs us₹${PREMIUM_RATE} a minute of a five-minute call, ${EXACT_DIFFERENCE} a minute more than now.`,
     );
   });
 
@@ -432,7 +432,7 @@ describe("the per-client language-model screen", () => {
     /**
      * The documented departure from the flag screen's wrapped label, pinned so it cannot
      * quietly come undone. Text nodes concatenate with NO separator in the accessible-name
-     * computation, so the wrapped form announced "gpt-4o-mini₹0.2400 per minute · what the
+     * computation, so the wrapped form announced "gpt-4o-mini₹0.2400 a minute · what the
      * platform runs by default…" as the control's NAME — the id and the price run together,
      * and the whole row arrives before the reader knows what the control is. `aria-label` +
      * `aria-describedby` is ARIA's own answer for a radio with a rich description, and it
@@ -461,7 +461,7 @@ describe("the per-client language-model screen", () => {
       "aria-describedby must point at an element that exists",
     ).toBeTruthy();
     // The money is the row's description; the provider is not — it labels the group.
-    expect(detail!.textContent).toContain(`₹${DEFAULT_RATE} per minute`);
+    expect(detail!.textContent).toContain(`₹${DEFAULT_RATE} a minute`);
     expect(detail!.textContent).not.toContain("azure_openai");
     // The provider LABEL heads a group, and it is the friendly form, never the wire token.
     const group = screen.getByRole("group", { name: "Azure OpenAI" });

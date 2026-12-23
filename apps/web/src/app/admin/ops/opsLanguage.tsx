@@ -37,7 +37,6 @@
  * every write form is built from.
  */
 
-import { StatusPill } from "@/components/admin/kit";
 import { Panel } from "@/components/console/panel";
 import clsx from "clsx";
 import { Eye, EyeOff, Lock } from "lucide-react";
@@ -113,7 +112,7 @@ const TIMING: Record<ConfigApplies, TimingCopy> = {
   },
   unclassified: {
     label: "Timing not known",
-    help: "When a change takes effect is not recorded, so it can't be changed here.",
+    help: "When a change takes effect is not recorded, so it cannot be changed here.",
     tone: "neutral",
   },
 };
@@ -134,64 +133,8 @@ export function timingCopy(applies: string): TimingCopy {
   );
 }
 
-/**
- * A state in one of the four notice tones: the ops console's one badge, so
- * a setting's state, its timing and its source read alike. Wraps rather than overflowing
- * at 320px.
- */
-export function ToneBadge({ tone, children }: { tone: NoticeTone; children: ReactNode }) {
-  return (
-    <StatusPill tone={tone} wrap>
-      {children}
-    </StatusPill>
-  );
-}
-
-/** A small inline badge stating when a change takes effect. */
-export function TimingBadge({ applies }: { applies: string }) {
-  const copy = timingCopy(applies);
-  return <ToneBadge tone={copy.tone}>{copy.label}</ToneBadge>;
-}
-
 /* ────────────────────────────────────────────────────────────────────────────
- * 2. WHERE A VALUE CAME FROM  (provenance)
- *
- * A setting's current value is either typed here, fixed by the deployment, or the
- * built-in default. The operator needs to know which, because "set at deploy time" means
- * "changing it here does nothing" — the same idea enterprise consoles show as "managed by
- * your organisation".
- * ──────────────────────────────────────────────────────────────────────────── */
-
-export type ConfigSource = "env" | "db" | "default";
-
-type ProvenanceCopy = { label: string; help: string };
-
-const PROVENANCE: Record<ConfigSource, ProvenanceCopy> = {
-  db: {
-    label: "Changed here",
-    help: "This value was set from this screen.",
-  },
-  env: {
-    label: "Locked by the server",
-    help: "Set in the server's environment, which overrides this screen.",
-  },
-  default: {
-    label: "Default",
-    help: "No one has changed this, so it uses the value this release ships with.",
-  },
-};
-
-export function provenanceCopy(source: string): ProvenanceCopy {
-  return (
-    lookup(PROVENANCE, source) ?? {
-      label: "Source not known",
-      help: `Unknown source ("${source}").`,
-    }
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
- * 3. TESTING A CREDENTIAL  (five honest outcomes)
+ * 2. TESTING A CREDENTIAL  (five honest outcomes)
  *
  * The "test this key" button never reveals the value; it reports one of five states. The
  * copy is deliberately plain and non-blaming, and separates "the vendor said no" from "we
@@ -214,7 +157,7 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
     tone: "stop",
   },
   unreachable: {
-    title: "We couldn't reach the vendor to check",
+    title: "We could not reach the vendor to check",
     help: "The key may be fine. Try again in a moment.",
     tone: "warn",
   },
@@ -224,7 +167,7 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
     tone: "neutral",
   },
   no_probe: {
-    title: "We can't test this type of key yet",
+    title: "We cannot test this type of key yet",
     help: "No automatic check. It shows as working once it is used.",
     tone: "neutral",
   },
@@ -239,14 +182,14 @@ export function testOutcomeCopy(outcome: string, verified = true): OutcomeCopy {
   const base =
     lookup(TEST_OUTCOME, outcome) ??
     ({
-      title: "We couldn't read the test result",
+      title: "We could not read the test result",
       help: "Unexpected result. Try again, or check it when it is next used.",
       tone: "neutral",
     } satisfies OutcomeCopy);
   if (outcome === "accepted" && !verified) {
     return {
       title: "This key looks right",
-      help: "Not rejected, but this key type can't be fully confirmed. A good sign, not a guarantee.",
+      help: "Not rejected, but this key type cannot be fully confirmed. A good sign, not a guarantee.",
       tone: "neutral",
     };
   }
@@ -281,7 +224,7 @@ export function TestOutcome({
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 4. SYSTEM STATE  (load-shed modes, told like a status page)
+ * 3. SYSTEM STATE  (load-shed modes, told like a status page)
  *
  * The internal modes are `normal` / `reduced` / `emergency` / `maintenance`. Mapped onto
  * the plain, ordered vocabulary a status page uses (Operational / Degraded / …), which an
@@ -312,7 +255,7 @@ export function loadShedModeCopy(mode: string): ModeCopy {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 5. OUR TELEMARKETER REGISTRATION  (DLT)
+ * 4. OUR TELEMARKETER REGISTRATION  (DLT)
  *
  * Enum → plain sentence. The telecom acronyms stay (they are the legal terms an operator
  * will see on the registrar's own letter) and are glossed via `<Term id="tm" />`
@@ -326,18 +269,21 @@ export type TmStatus =
   | "suspended"
   | "revoked";
 
-const TM_STATUS: Record<TmStatus, ProvenanceCopy> = {
+/** A label, and one sentence that explains it. */
+type Labelled = { label: string; help: string };
+
+const TM_STATUS: Record<TmStatus, Labelled> = {
   not_registered: {
     label: "Not registered",
-    help: "We haven't filed our telemarketer registration yet.",
+    help: "We have not filed our telemarketer registration yet.",
   },
   submitted: {
     label: "Filed, waiting on the registrar",
-    help: "We've applied, but the registrar hasn't granted it yet.",
+    help: "We have applied, but the registrar has not granted it yet.",
   },
   active: {
     label: "Active",
-    help: "Granted and in force. Kept on record; no outbound campaign waits on it.",
+    help: "Granted and in force. Kept on record; no campaign waits on it.",
   },
   suspended: {
     label: "Suspended",
@@ -349,7 +295,7 @@ const TM_STATUS: Record<TmStatus, ProvenanceCopy> = {
   },
 };
 
-export function tmStatusCopy(status: string): ProvenanceCopy {
+export function tmStatusCopy(status: string): Labelled {
   return (
     lookup(TM_STATUS, status) ?? {
       label: status.replace(/_/g, " "),
@@ -359,29 +305,29 @@ export function tmStatusCopy(status: string): ProvenanceCopy {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 6. DO-NOT-CALL SOURCES
+ * 5. DO-NOT-CALL SOURCES
  * ──────────────────────────────────────────────────────────────────────────── */
 
 export type DncSource = "regulator" | "platform_block";
 
-const DNC_SOURCE: Record<DncSource, ProvenanceCopy> = {
+const DNC_SOURCE: Record<DncSource, Labelled> = {
   regulator: {
     label: "A regulator or telecom operator",
     help: "Or a registrar. Put the ticket or escalation reference in the reason.",
   },
   platform_block: {
     label: "Our own decision never to call it",
-    help: "Write the reason for someone who wasn't here.",
+    help: "Write the reason for someone who was not here.",
   },
 };
 
-export function dncSourceCopy(source: string): ProvenanceCopy {
+export function dncSourceCopy(source: string): Labelled {
   const words = source.replace(/_/g, " ");
   return lookup(DNC_SOURCE, source) ?? { label: words.charAt(0).toUpperCase() + words.slice(1), help: "" };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 7. WHERE AN EXCHANGE RATE CAME FROM
+ * 6. WHERE AN EXCHANGE RATE CAME FROM
  *
  * `fx_rate_observations.source` is `"<api>:<publication>"` — `fbil:refrates`,
  * `frankfurter:FBIL`, `frankfurter:default`, `configured:usd_inr_rate`. It is stamped on
@@ -403,7 +349,7 @@ export function dncSourceCopy(source: string): ProvenanceCopy {
  * make one (hard rule 11).
  * ──────────────────────────────────────────────────────────────────────────── */
 
-const FX_SOURCE: Record<string, ProvenanceCopy> = {
+const FX_SOURCE: Record<string, Labelled> = {
   "fbil:refrates": {
     label: "FBIL, direct",
     help: "Financial Benchmarks India — the administrator that publishes the Indian benchmark USD/INR rate — read from its own service. This is the rate you want on a ledger.",
@@ -423,12 +369,12 @@ const FX_SOURCE: Record<string, ProvenanceCopy> = {
 };
 
 /** The operator's name for an FX source string, or the string itself when unrecognised. */
-export function fxSourceCopy(source: string): ProvenanceCopy {
+export function fxSourceCopy(source: string): Labelled {
   return lookup(FX_SOURCE, source) ?? { label: source, help: "" };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 8. THE KEY / SECRET INPUT
+ * 7. THE KEY / SECRET INPUT
  *
  * The field an operator pastes an API key into. This is the control the whole rebuild was
  * asked for, so its rules are deliberate:

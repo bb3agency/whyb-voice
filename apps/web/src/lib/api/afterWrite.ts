@@ -30,6 +30,13 @@ function couldNotRead(error: unknown): boolean {
 }
 
 /**
+ * The `meta` of a write the page makes by itself ("these notes were seen"). Nobody waits for its
+ * outcome, so its failure reads nothing again: the dashboard opened while the server was failing
+ * sent its thirty-five reads a second time for one such write.
+ */
+export const UNASKED = { unasked: true };
+
+/**
  * Reads again what is on the screen after such a write, so "check whether it went through" is
  * answered by the page itself. Without it an accepted dispute still said "Open", beside a button
  * that accepts it.

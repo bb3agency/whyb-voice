@@ -38,7 +38,7 @@ describe("CarrierRecordingsPanel", () => {
     });
     expect(await screen.findByText("Showing 1 of 3.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete this recording" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Look at the recording of/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open the recording of/ }));
     expect(await screen.findByText("normal, mp3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete this recording" }));
     // Asked first, and the question says it cannot be undone.
@@ -62,12 +62,12 @@ describe("CarrierRecordingsPanel", () => {
         return ONE;
       },
     });
-    fireEvent.click((await screen.findAllByRole("button", { name: /^Look at the recording of/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Open the recording of/ }))[0]);
     fireEvent.click(await screen.findByRole("button", { name: "Delete this recording" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete it" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Look at the recording of 9 Dec/ })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Open the recording of 9 Dec/ })),
     );
   });
 

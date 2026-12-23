@@ -138,7 +138,7 @@ describe("what an agent may use", () => {
     expect(await screen.findByText("Check stock is on for Varsha")).toBeTruthy();
     // The next step is a press away, in the row that was switched.
     expect(screen.getByRole("link", { name: "campaigns" }).getAttribute("href")).toContain("/campaigns");
-    expect(screen.getByRole("link", { name: "inbound lines" }).getAttribute("href")).toContain("/inbound");
+    expect(screen.getByRole("link", { name: "Inbound lines" }).getAttribute("href")).toContain("/inbound");
   });
 
   it("names the campaigns and lines that lose it before it is switched off", async () => {
@@ -153,7 +153,7 @@ describe("what an agent may use", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Take bookings" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch off Take bookings for Varsha?" });
     expect(within(dialog).getByText("Diwali offer (campaign)")).toBeTruthy();
-    expect(within(dialog).getByText("Front desk (inbound line)")).toBeTruthy();
+    expect(within(dialog).getByText("Front desk (Inbound line)")).toBeTruthy();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch it off" }));
     await waitFor(() =>

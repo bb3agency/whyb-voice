@@ -193,9 +193,9 @@ export function NoteBody({
         />
         {discarding ? (
           <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
-            <span className="basis-full">Throw away your change?</span>
+            <span className="basis-full">Discard your change?</span>
             <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
-              Throw it away
+              Discard
             </button>
             <button type="button" className={TEXT_ACTION} onClick={() => setDiscarding(false)}>
               Keep editing

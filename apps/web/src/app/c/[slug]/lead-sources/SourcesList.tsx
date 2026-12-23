@@ -24,6 +24,7 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { API_BASE } from "@/lib/api/client";
 import type { IngestActivity, LeadSource, useLeadSources } from "@/lib/api/leadSources";
 import { useClientRealm } from "@/lib/api/session";
+import { useFreshRow } from "@/lib/useFreshRow";
 
 import { META_SOURCE, addedWords, fieldsMenuLabel, isPushSource, savesWithoutCalling, sourceIcon, sourceLabel, sourceLogo } from "./sourceKinds";
 
@@ -78,7 +79,7 @@ function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source
     );
   }
   const line = source.active ? "Leads arrive but nobody calls them" : "Leads turned away";
-  const action = !caller.called ? "Turn on calling" : caller.agent_name ? "Change" : "Choose an agent";
+  const action = !caller.called ? "Switch on calling" : caller.agent_name ? "Change" : "Choose an agent";
   return (
     <div className="min-w-0">
       {caller.called && caller.agent_name ? (
@@ -117,6 +118,7 @@ function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source
  */
 export function SourcesList({
   sources,
+  fresh = null,
   activity,
   canWrite,
   switching,
@@ -128,6 +130,8 @@ export function SourcesList({
   onAdd,
 }: {
   sources: ReturnType<typeof useLeadSources>;
+  /** The id of the one just added: its row, where a test lead is sent from, takes the focus. */
+  fresh?: string | null;
   activity: IngestActivity | undefined;
   canWrite: boolean;
   /** The source whose switch is on its way to the server. */
@@ -140,6 +144,7 @@ export function SourcesList({
   /** Absent for a viewer who may not add one. */
   onAdd?: () => void;
 }) {
+  const { rowRef, lit } = useFreshRow(fresh, sources.data?.items);
   if (sources.isLoading) {
     return (
       <div className="max-sm:min-h-247">
@@ -185,7 +190,11 @@ export function SourcesList({
       header: "Source",
       sort: { value: (row) => row.source },
       cell: (row) => (
-        <div className="flex min-w-0 items-start gap-3">
+        <div
+          ref={row.id === fresh ? rowRef : undefined}
+          tabIndex={row.id === fresh ? -1 : undefined}
+          className="flex min-w-0 items-start gap-3"
+        >
         <IconTile service={sourceLogo(row.source)} icon={sourceIcon(row.source)} />
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">{sourceLabel(row.source)}</p>
@@ -293,5 +302,5 @@ export function SourcesList({
     },
   ];
 
-  return <DataTable label="Your lead sources" rows={items} columns={columns} getRowId={(row) => row.id} />;
+  return <DataTable label="Your lead sources" rows={items} columns={columns} getRowId={(row) => row.id} rowClassName={(row) => (row.id === lit ? "bg-brand-soft" : "")} />;
 }

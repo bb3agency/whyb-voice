@@ -57,7 +57,7 @@ function MistakeRow({
         <div className="min-w-0 grow basis-72">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{row.label}</h3>
-            {row.state === "back" ? <StatusPill tone="stop">Came back</StatusPill> : null}
+            {row.state === "back" ? <StatusPill tone="warn">Came back</StatusPill> : null}
           </div>
           <p className="mt-0.5 text-meta tabular-nums text-ink">{factLine(row, checkedCalls)}</p>
           {REACHING.has(row.state) ? (

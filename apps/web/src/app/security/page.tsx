@@ -15,7 +15,6 @@ import {
   MarketingPage,
 } from "@/components/marketing/pageShell";
 import {
-  AuditLogMock,
   CallingWindowMock,
   DoNotCallMock,
   OpeningNoticesMock,
@@ -120,14 +119,11 @@ export default function SecurityPage() {
         nav={<JumpLinks links={SECTIONS} />}
         product={
           <MockStage
-            label="Illustration of a call transcript as a staff member sees it: phone numbers and personal details replaced with redaction marks, the full-transcript control refused because the full transcript is for account owners, and an audit log naming who opened a full transcript, downloaded the contact list and played a recording."
-            className="grid gap-4 lg:grid-cols-[1.4fr_1fr]"
+            label="Illustration of a call transcript as a staff member sees it: phone numbers and personal details replaced with redaction marks, and the full-transcript control refused because the full transcript is for account owners."
+            className="mx-auto max-w-3xl"
           >
             <span className="mk-rise mk-s1 grid">
               <RedactedTranscriptMock />
-            </span>
-            <span className="mk-rise mk-s2 grid">
-              <AuditLogMock />
             </span>
           </MockStage>
         }
@@ -168,9 +164,9 @@ export default function SecurityPage() {
                 Before a first outbound call
               </h3>
               <p>
-                Outbound calling also needs a verified business and an accepted
-                no-cold-calls pledge. The product refuses to dial a campaign until
-                both are in place, and inbound answering is unaffected by either.
+                Outbound calling also needs a verified business, an accepted
+                no-cold-calls pledge and confirmed calling numbers. The product refuses to
+                dial a campaign until all three are in place.
                 What those obligations are is set out in{" "}
                 <Link href="/legal/terms" className={INLINE_LINK}>
                   the terms
@@ -178,21 +174,22 @@ export default function SecurityPage() {
                 rather than summarised here.
               </p>
               {/* `check_dispatch` item 2c (`compliance/kyc.py`,
-                  `compliance/outbound_pledge.py`), outbound-only. This may not say that
+                  `compliance/outbound_pledge.py`) and `compliance/autodialer.py`, outbound-only. This may not say that
                   the client is compliant, nor that a new account can switch outbound on
                   by itself, which the number arrangement still prevents. */}
               <p>
                 We verify the business behind the account before its calls go out,
                 and the account owner accepts the no-cold-calls pledge together with
                 our disclosure of how automated calls are placed and what we keep for
-                each one. Until both are in place every outbound dial is refused.
+                each one. The owner also confirms the numbers the agents call from. Until all
+                three are in place every outbound dial is refused.
                 The number your calls go out from is registered to your business, and
                 every gate in front of outbound calling is one you can see and clear. Answering incoming calls is
                 unaffected by any of it.
               </p>
             </div>
             <MockStage
-              label="Illustration of the check a campaign passes before it can call anyone: a published agent, its AI disclosure line, the voice template, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
+              label="Illustration of the check a campaign passes before it can call anyone: a live agent, its AI disclosure line, a verified business, the calling number, the contact list and where it came from — then calls only between 9am and 9pm, with the do-not-call list removed."
               className="lg:sticky lg:top-28"
             >
               <LaunchCheckMock />

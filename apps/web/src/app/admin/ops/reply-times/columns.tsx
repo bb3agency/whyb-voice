@@ -26,7 +26,7 @@ import {
   type TurnSplit,
 } from "@/lib/api/replyTimes";
 import { viewAsHref } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 
 /**
  * The breakdowns hold more figures than any screen is wide, so they are shown a few at a time:
@@ -226,7 +226,7 @@ export const tierColumns = (view: FigureView): DataColumn<TierReplyTimes>[] => [
     id: "tier",
     header: "Voice",
     ...NAME,
-    cell: (row) => <span className="font-semibold text-ink">{lookup(TIER_LABELS, row.tier) ?? row.tier}</span>,
+    cell: (row) => <span className="font-semibold text-ink">{wordsFor(TIER_LABELS, row.tier)}</span>,
   },
   ...figureColumns<TierReplyTimes>(view),
 ];
@@ -240,7 +240,7 @@ export const settingColumns = (view: FigureView): DataColumn<SettingReplyTimes>[
       <span className="block">
         <span className="font-semibold text-ink">{settingValueLabel(row.value)}</span>
         <span className="block text-meta font-normal text-ink-muted">
-          {lookup(SETTING_LABELS, row.setting) ?? row.setting}
+          {wordsFor(SETTING_LABELS, row.setting)}
         </span>
       </span>
     ),
@@ -251,7 +251,7 @@ export const settingColumns = (view: FigureView): DataColumn<SettingReplyTimes>[
 export const dayColumns = (view: FigureView): DataColumn<DayReplyTimes>[] => [
   {
     id: "day",
-    header: "Day (IST)",
+    header: "Day",
     ...NAME,
     sort: { value: (row) => row.day, first: "desc" },
     cell: (row) => <span className="whitespace-nowrap">{formatDay(row.day)}</span>,
@@ -305,7 +305,7 @@ export function callColumns(view: FigureView): DataColumn<SlowCall>[] {
       { id: "first-sound", header: "First sound, slow", className: NUMBER, cell: (row) => formatWait(row.first_sound_p90_ms) },
       { id: "model-own", header: "Model alone, slow", className: NUMBER, cell: (row) => formatMs(row.thinking_first_byte_p90_ms) },
       { id: "voice-own", header: "Voice alone, slow", className: NUMBER, cell: (row) => formatMs(row.speaking_first_byte_p90_ms) },
-      { id: "voice", header: "Voice", cell: (row) => lookup(TIER_LABELS, row.voice_tier) ?? row.voice_tier },
+      { id: "voice", header: "Voice", cell: (row) => wordsFor(TIER_LABELS, row.voice_tier) },
     ];
   }
   return [

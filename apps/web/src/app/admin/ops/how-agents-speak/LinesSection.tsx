@@ -247,7 +247,7 @@ export function LinesSection({ language, enabled }: { language: string; enabled:
   const editing = useOpenRows();
   if (!list.data) {
     return list.error != null ? (
-      <ProblemNotice error={list.error} what="The lines could not be read" onRetry={() => void list.refetch()} />
+      <ProblemNotice error={list.error} what="The lines did not load." onRetry={() => void list.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the lines" />
     );

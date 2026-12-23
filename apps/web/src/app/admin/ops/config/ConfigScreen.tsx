@@ -56,7 +56,7 @@ const NO_FILTER: ConfigFilter = { query: "", changedOnly: false };
  */
 export function ConfigScreen() {
   const mayConfigure = useAdminAccess("platform:config", "change platform configuration");
-  const maySecrets = useAdminAccess("platform:secrets", "install or rotate credentials");
+  const maySecrets = useAdminAccess("platform:secrets", "save or replace credentials");
   const identityLoading = identityAnswerPending(useAdminMe());
 
   if (identityLoading || mayConfigure.refused) {
@@ -84,11 +84,11 @@ function ReadableConfigScreen({ mayConfigure, maySecrets }: { mayConfigure: Acce
       maySecrets={maySecrets}
       problem={
         !query.error ? null : query.data ? (
-          <ReadAgainFailed what="The settings did not load again." read={query} />
+          <ReadAgainFailed what="The settings did not refresh." read={query} />
         ) : (
           <ProblemNotice
             error={query.error}
-            what="We could not load the platform configuration"
+            what="The settings did not load."
             note="The settings in force are unaffected."
             onRetry={() => query.refetch()}
           />
@@ -243,7 +243,7 @@ function SectionContent({
   if (id === CREDENTIALS_SECTION.id) {
     // THE SHARPEST EDGE IN EITHER CONSOLE: the withheld cards say what each panel is for
     // and nothing whatever about what is installed.
-    const why = maySecrets.reason ?? "Your admin account cannot install or rotate credentials.";
+    const why = maySecrets.reason ?? "Your admin account cannot save or replace credentials.";
     return (
       <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
         {lead}

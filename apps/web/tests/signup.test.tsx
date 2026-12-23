@@ -25,15 +25,6 @@ import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
  * unchanged: the network is still the only seam, and `calls` is where hard rule 6 is
  * asserted.
  *
- * ## Why the flag is set in `vi.hoisted`
- *
- * `SIGNUP_OPEN` is a build-time constant read at module scope, so it is fixed by the time
- * the page is imported. `vi.hoisted` runs above the imports, which is the only place a
- * value read at import time can be set. The CLOSED half of the behaviour — the default,
- * and the state most deployments are in — lives in `signupClosed.test.tsx` for the same
- * reason: it needs the constant to have the other value, and `vi.resetModules()` would
- * hand the page a second copy of React.
- *
  * Every test here is negative. The screen's danger is not that it fails to create a
  * workspace; it is that it says it did.
  */
@@ -157,7 +148,7 @@ describe("while the session is still being restored", () => {
   it("shows a tab that held a session the business form's own shape, never the create-account form", async () => {
     rememberSession("client");
     await open();
-    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
     expect(screen.getByRole("heading", { name: "Tell us about your business" })).toBeTruthy();
     expect(screen.getAllByText("Opening the form…").length).toBeGreaterThan(0);
   });
@@ -165,7 +156,7 @@ describe("while the session is still being restored", () => {
   it("shows anybody else the create-account form at once", async () => {
     window.sessionStorage.clear();
     await open();
-    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.getByLabelText("Email address")).toBeTruthy();
   });
 });
 
@@ -746,7 +737,7 @@ describe("the code step", () => {
     await act(async () => {
       render(<SignupPage />);
     });
-    fireEvent.change(await screen.findByLabelText("Work email"), {
+    fireEvent.change(await screen.findByLabelText("Email address"), {
       target: { value: "owner@srisai.exmaple" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
@@ -798,7 +789,7 @@ describe("the two steps, each at its own address (D-1184)", () => {
     stubApi({});
     await act(async () => void render(<SignupPage />));
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/signup/business?partner=TILES24"));
-    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
     window.history.replaceState(null, "", "/signup");
   });
 

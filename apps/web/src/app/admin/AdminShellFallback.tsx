@@ -42,7 +42,7 @@ export function AdminShellFallback() {
 
   return (
     <div data-app-shell className="fixed inset-0 flex flex-col overflow-hidden bg-app font-sans">
-      <header className={`flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+      <header className={`max-sm:[--spacing:4px] flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
         <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
         <div className="min-w-0 flex-1 px-4 lg:px-8">
           <div className={`${SHELL_RAIL_CLASS} flex items-center gap-3`}>
@@ -81,9 +81,9 @@ export function AdminShellFallback() {
                         return (
                           <span
                             key={item.href}
-                            className={`${SIDEBAR_ROW_CLASS} ${active ? "bg-brand-soft text-brand-strong" : "text-ink-muted"}`}
+                            className={`${SIDEBAR_ROW_CLASS} ${active ? "bg-brand-soft font-semibold text-brand-strong" : "text-ink-muted"}`}
                           >
-                            <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`} />
+                            <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`} />
                             <SidebarLabel isCollapsed={false}>{item.label}</SidebarLabel>
                           </span>
                         );

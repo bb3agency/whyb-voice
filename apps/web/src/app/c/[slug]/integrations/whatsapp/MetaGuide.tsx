@@ -36,7 +36,7 @@ type Page = {
 /** The number that ties a line of the instructions to its place on the drawing. */
 function Mark({ n }: { n: number }) {
   return (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[12px] font-semibold tabular-nums text-surface">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[0.75rem] font-semibold tabular-nums text-surface">
       {n}
     </span>
   );
@@ -270,7 +270,7 @@ const PAGES: Page[] = [
     id: "details",
     title: "Check your details",
     todo: ["Check your name and email.", "Choose a category. Scroll down and choose India.", "Press Next."],
-    note: "Currency: choose Indian rupee. It can't be changed later.",
+    note: "Currency: choose Indian rupee. It cannot be changed later.",
     draw: ({ name, email, website }) => (
       <Screen title="Enter business information for new assets" at={2} press="Next" mark={3} scrolls>
         <div className="space-y-2">
@@ -385,7 +385,7 @@ export function MetaGuide({ business }: { business: GuideBusiness }) {
           <figure>
             <div
               aria-hidden
-              className="flex h-[24rem] select-none flex-col overflow-hidden rounded-card border border-line bg-surface text-[12px] leading-snug text-ink"
+              className="flex h-[24rem] select-none flex-col overflow-hidden rounded-card border border-line bg-surface text-[0.75rem] leading-snug text-ink"
             >
               {page.draw(business)}
             </div>

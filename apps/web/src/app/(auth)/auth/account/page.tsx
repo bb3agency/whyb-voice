@@ -115,7 +115,7 @@ function SignedInAccount() {
 function AccountFrame({ noBusiness = false, children }: { noBusiness?: boolean; children?: ReactNode }) {
   const { status } = useClientSession();
   return (
-    <AuthPageFrame realmLabel="Client console" width="page" ground="surface">
+    <AuthPageFrame realmLabel="Client dashboard" width="page" ground="surface">
       <div>
         <header className="space-y-3">
           {/* A person the server has said has no business has no console to go back to. */}
@@ -138,7 +138,7 @@ function BackLink() {
   return (
     <Link href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={BACK_LINK}>
       <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-      Back to your console
+      Back to your dashboard
     </Link>
   );
 }

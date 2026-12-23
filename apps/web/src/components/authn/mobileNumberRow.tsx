@@ -40,7 +40,7 @@ type Step = "closed" | "typing" | "checking";
 /** What the row says once a save lands. A new number needs the alert agreement again. */
 function savedLine(change: MobileNumberChange): string {
   if (change === "removed") return "Mobile number removed.";
-  if (change === "changed") return "Saved. Turn WhatsApp alerts on again for the new number.";
+  if (change === "changed") return "Saved. Switch WhatsApp alerts on again for the new number.";
   return "Mobile number saved.";
 }
 

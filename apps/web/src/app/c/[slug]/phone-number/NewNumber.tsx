@@ -32,6 +32,7 @@ import {
   type NewNumber,
 } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import {
   ACCEPT_ATTRIBUTE,
   KYC_FILE_HINT,
@@ -100,6 +101,7 @@ export function doneByBuying(task: NewNumber): boolean {
 
 function Body({ task }: { task: NewNumber }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const verify = `/c/${session.orgSlug}/verify-business`;
   switch (task.step) {
     case "business":
@@ -107,7 +109,7 @@ function Body({ task }: { task: NewNumber }) {
         <Says
           lead="We rent it in your name, so we check your business first."
           action={
-            <Link href={href(verify)} className={`${PRIMARY_BUTTON} ${FULL}`}>
+            <Link href={from(href(verify))} className={`${PRIMARY_BUTTON} ${FULL}`}>
               Verify your business
             </Link>
           }
@@ -123,7 +125,7 @@ function Body({ task }: { task: NewNumber }) {
           number={task.e164}
           lead="Confirm it, so your agents can call from it."
           action={
-            <Link href={href(`${verify}#calling-numbers`)} className={`${PRIMARY_BUTTON} ${FULL}`}>
+            <Link href={from(href(`${verify}#calling-numbers`))} className={`${PRIMARY_BUTTON} ${FULL}`}>
               Confirm it
             </Link>
           }

@@ -101,19 +101,19 @@ export function BestHoursCard({
               : "Measuring. No block of the day stands out yet."}
         </p>
       )}
-      <MoveError error={move.error} fallback="That did not change the hours" />
+      <MoveError error={move.error} fallback="Could not change the hours" />
       {data.hours.length > 0 && <HourBars hours={data.hours} best={best} />}
       <ToggleSwitch
         className="mt-3"
         label="Let Pip do this once it is clear"
-        hint="Off until you turn it on. You can undo what Pip changes."
+        hint="Off until you switch it on. You can undo what Pip changes."
         checked={data.auto}
         disabled={!canWrite}
         held={move.isPending}
         status={autoFeedback.status}
         onChange={(on) => auto.mutate(on)}
       />
-      <MoveError error={auto.error} fallback="That did not save" />
+      <MoveError error={auto.error} fallback="Could not save that" />
     </ImproveCard>
   );
 }

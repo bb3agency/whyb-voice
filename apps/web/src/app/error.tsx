@@ -69,7 +69,7 @@ export default function RootError({
         reset={reset}
         exits={[
           { href: "/", label: "Go to the homepage" },
-          { href: clientConsoleUrl("/c"), label: "Open your console" },
+          { href: clientConsoleUrl("/c"), label: "Open your dashboard" },
         ]}
       />
     </>

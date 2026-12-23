@@ -34,6 +34,7 @@ import { useHeldRows } from "@/lib/useHeldRows";
 import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { ShowAll } from "@/components/showAll";
+import { scriptLang } from "@/lib/languageNames";
 
 import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions";
 import { useVoiceWords } from "./useVoiceWords";
@@ -280,11 +281,11 @@ export function QuestionRow({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
           <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
-            {question.question}
+            <span lang={scriptLang(question.question)}>{question.question}</span>
           </RowHeading>
           {question.example && question.example !== question.question ? (
             <p className="mt-0.5 text-meta text-ink-muted [overflow-wrap:anywhere]">
-              Caller: “{question.example}”
+              Caller: “<span lang={scriptLang(question.example)}>{question.example}</span>”
             </p>
           ) : null}
           {/* A flex row, not a " · " in running text: on a phone the link wraps to its own
@@ -309,6 +310,7 @@ export function QuestionRow({
             className={SECONDARY_BUTTON_SM}
             aria-expanded={false}
             aria-controls={panelId}
+            aria-label={`${question.draft ? "Review answer" : "Answer"}: ${question.question}`}
             onClick={() => {
               setCancelled(false);
               setOpen(true);

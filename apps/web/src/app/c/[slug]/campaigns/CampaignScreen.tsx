@@ -543,7 +543,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                 wrap
                 validate={(next) => (next.length < 2 ? "Use at least 2 characters." : null)}
                 status={renameFeedback.status}
-                errorMessage={problemToast(rename.error, "That name did not save").description}
+                errorMessage={problemToast(rename.error, "Could not save that name").description}
                 disabled={!write.allowed}
                 onSave={(name) => renameFeedback.run({ name })}
               />

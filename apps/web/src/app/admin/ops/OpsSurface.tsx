@@ -282,7 +282,7 @@ export function OpsSurface() {
         <Panel>
           <ReadFailure
             error={state.error}
-            what="We could not load the platform's switches"
+            what="The platform's switches did not load."
             onRetry={() => state.refetch()}
           />
         </Panel>
@@ -322,7 +322,7 @@ export function OpsSurface() {
               {state.data && (
                 <>
                   <div id={platform && "outbound"} hidden={!platform}>
-                    <PanelBoundary title="Outbound calling">
+                    <PanelBoundary title="Outgoing calls">
                       <KeepRoom name="ops.outbound">
                         <OutboundHaltPanel state={state.data} known={platform !== undefined} access={access} />
                       </KeepRoom>
@@ -374,7 +374,7 @@ export function OpsSurface() {
           the platform row, so an unreadable row is no reason to withhold them. */}
       <OpsJumps.Provider value={jumps}>
         <FoldPanels header={<h2 className="text-heading text-ink">Recovery and records</h2>}>
-          <PanelBoundary title="Stuck outbound messages">
+          <PanelBoundary title="Stuck messages">
             <OutboxReplayPanel access={mayRecover} queue={deadLetters} />
           </PanelBoundary>
           {/* Where vendors report to us: set up or not, last heard, last refused (D-1136). */}

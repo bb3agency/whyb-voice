@@ -20,7 +20,7 @@ export const DNC_COPY = {
   check: "Check",
   checked: "Checked",
   added: "Added",
-  notAdded: "The numbers were not added",
+  notAdded: "Could not add the numbers",
   invalid: "That does not look like a phone number.",
   invalidHint: "Use 10 digits, or the full number with +.",
   /** The check's answer in a word, on its chip. */
@@ -41,7 +41,7 @@ export const DNC_COPY = {
   listFind: "Looking for one? Check it above.",
   platformWide: "blocked by WHYB Voice for every account",
   unknownReason: "unknown reason",
-  emptyTitle: "No numbers on your list yet",
+  emptyTitle: "No numbers on your list yet.",
   emptyHint: "Callers who ask to stop are added here.",
   ownerCanRestore: "opt-out — an owner can restore it",
   opsOnly: "only WHYB Voice can remove it",

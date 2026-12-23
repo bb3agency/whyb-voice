@@ -85,7 +85,7 @@ export function SpendCapPanel({
   // `ops:manage`, not `admin:tenants` — this is the one control on this screen whose route
   // lives under `/v1/ops`, and only `superadmin` holds it (core/rbac.py). Gating it with
   // the panel's neighbours would offer an `operator` a button whose only outcome is a 403.
-  const write = useAdminAccess("ops:manage", "recompute a client's spend cap");
+  const write = useAdminAccess("ops:manage", "check a client's spending limit");
   const [asking, setAsking] = useState(false);
 
   const data = caps.data;
@@ -94,13 +94,13 @@ export function SpendCapPanel({
     <Section
       panel
       headingLevel={3}
-      title="Spend cap"
-      action={data ? <StatusPill tone={data.capped ? "stop" : "ok"}>{data.capped ? "Capped" : "Not capped"}</StatusPill> : undefined}
+      title="Spending limit"
+      action={data ? <StatusPill tone={data.capped ? "stop" : "ok"}>{data.capped ? "Limit reached" : "Not reached"}</StatusPill> : undefined}
     >
       {caps.error ? (
         <>
           <p className="mb-3 text-body text-ink-muted">
-            The cap state could not be read, so nothing is offered here.
+            Whether it is reached is not known, so nothing is offered here.
           </p>
           <ProblemNotice what="The spending limit did not load." error={caps.error} onRetry={() => caps.refetch()} />
         </>
@@ -109,12 +109,16 @@ export function SpendCapPanel({
       ) : (
         <div className="space-y-4">
           {data.capped ? (
-            <NoticeBox tone="stop" title="Outbound calling is STOPPED for this client by the spend cap">
-              <p className="mt-1">Outgoing calls are refused. Incoming calls carry on.</p>
+            <NoticeBox tone="stop" title="Outgoing calls are stopped: spending limit reached">
+              <p className="mt-1">Incoming calls are still answered.</p>
             </NoticeBox>
           ) : (
             <p className="text-body text-ink-muted">
-              Other blockers are under Compliance, on Before their first call.
+              Other blockers are on{" "}
+              <Link href={`/admin/tenants/${tenantId}/readiness`} className="underline underline-offset-2">
+                Before their first call
+              </Link>
+              .
             </p>
           )}
           {/* The two flags come from different predicates and CAN disagree; when they
@@ -122,11 +126,11 @@ export function SpendCapPanel({
               month. Saying so turns a confusing screen into a diagnosis. */}
           {directoryCapped !== data.capped && (
             <NoticeBox tone="neutral">
-              The client directory says {directoryCapped ? "capped" : "not capped"}, which disagrees.
+              The client list says {directoryCapped ? "reached" : "not reached"}, which disagrees.
               Usually a row left from a closed month.{" "}
-              <InfoTip label="the directory badge">
-                The badge reads the flag without checking its billing month; this panel applies
-                the gate&apos;s month test. Recomputing writes nothing for such a row.
+              <InfoTip label="the mark in the client list">
+                The client list does not look at which month the mark is from; this panel does, as
+                the calls do. Checking again changes nothing for such a row.
               </InfoTip>
             </NoticeBox>
           )}
@@ -142,20 +146,20 @@ export function SpendCapPanel({
               note={`${formatDecimal(data.minutes_used)} minutes`}
             />
             <CapFact
-              label="Ceiling in force"
+              label="Limit in force"
               value={formatINRExact(data.effective_cap_spend_inr)}
               note={
                 data.effective_cap_minutes === null
-                  ? "no minute ceiling"
+                  ? "no minute limit"
                   : `${formatCount(data.effective_cap_minutes)} minutes`
               }
             />
             <CapFact
-              label="Our ceiling"
+              label="Our limit"
               value={formatINRExact(data.plan_cap_spend_inr)}
               note={
                 data.plan_cap_minutes === null
-                  ? "no minute ceiling"
+                  ? "no minute limit"
                   : `${formatCount(data.plan_cap_minutes)} minutes`
               }
             />
@@ -165,22 +169,22 @@ export function SpendCapPanel({
                 console has no route that writes it (see `billing/cap_routes.py`). A link
                 here would promise a control that does not exist. */}
             <CapFact
-              label="Their own ceiling"
+              label="Their own limit"
               value={formatINRExact(data.client_cap_spend_inr)}
               note={
                 data.client_cap_minutes === null
-                  ? "no minute ceiling"
+                  ? "no minute limit"
                   : `${formatCount(data.client_cap_minutes)} minutes`
               }
             />
           </dl>
           {data.trial_active && (
-            <p className="mt-2 text-meta text-ink-muted">On a free trial, no rupees count against the cap.</p>
+            <p className="mt-2 text-meta text-ink-muted">On a free trial, no rupees count towards the limit.</p>
           )}
           {/* "Raise the ceiling first" says where. Only OUR ceiling is ours to move:
               `PUT /v1/billing/caps` is client-realm and stays that way. */}
           <Link href={`/admin/tenants/${tenantId}/commercials`} className={`${TEXT_ACTION} mt-1`}>
-            Change our ceiling
+            Change our limit
           </Link>
           </div>
 
@@ -193,23 +197,23 @@ export function SpendCapPanel({
               tone={recompute.data.capped ? "warn" : "ok"}
               title={
                 recompute.data.capped
-                  ? "Recomputed. This client is still capped"
+                  ? "Checked. This client is still over the limit"
                   : recompute.data.capped_before
-                    ? "Recomputed. The cap is released"
-                    : "Not capped. Calls can go out."
+                    ? "Checked. Calls can go out again"
+                    : "Not over the limit. Calls can go out."
               }
             >
               {recompute.data.capped ? (
               <p className="mt-1">
                 {`They have spent ${formatINRExact(recompute.data.spend_used_inr)} of ${formatINRExact(
                       recompute.data.effective_cap_spend_inr,
-                    )} this month, so the ceiling in force is still the smaller number. Raise it (or ask them to raise theirs, if the effective ceiling is the client's) and run this again.`}
+                    )} this month, so the limit in force is still the smaller number. Raise ours, or ask them to raise theirs, and check again.`}
               </p>
               ) : (
                 <Why label="Details" className="mt-1">
                   {recompute.data.capped_before
                     ? "Their next call is allowed. Campaigns start again by themselves."
-                    : "They were not capped before this check either. Campaigns run as they did."}
+                    : "They were not over it before this check either. Campaigns run as they did."}
                 </Why>
               )}
             </NoticeBox>
@@ -218,7 +222,7 @@ export function SpendCapPanel({
           <Disclosure
             variant="inline"
             headingLevel={4}
-            title="Recompute the cap"
+            title="Check the limit again"
             // Open where it can be the next step: a client this stops, or two flags that disagree.
             defaultOpen={data.capped || directoryCapped !== data.capped}
             className="border-t border-line"
@@ -227,11 +231,10 @@ export function SpendCapPanel({
             {/* WHAT IT DOES AND WHAT IT CANNOT DO, before the click. The second half is
                 what stops this being read as an "un-cap" button. */}
             <div className="text-body">
-              <p className="font-semibold text-ink">This checks the cap again. It does not lift it.</p>
+              <p className="font-semibold text-ink">This only checks. It does not lift the limit.</p>
               <p className="mt-1 text-ink-muted">
-                Re-checks this month&apos;s metered usage against today&apos;s ceiling; a
-                client still over it stays stopped, so raise the ceiling first. This client
-                only. It never moves a counter and never affects incoming calls.
+                Compares what they spent this month with today&apos;s limit. A client still over it
+                stays stopped, so raise the limit first. Incoming calls are never affected.
               </p>
             </div>
             <ActionButton
@@ -242,7 +245,7 @@ export function SpendCapPanel({
                 setAsking(true);
               }}
             >
-              Recompute this client&apos;s spend cap
+              Check this client&apos;s limit again
             </ActionButton>
             <RestrictionNote reason={write.reason} />
           </div>
@@ -250,16 +253,16 @@ export function SpendCapPanel({
           )}
           {asking && (
             <ConfirmDialog
-              title="Recompute this client's spend cap?"
-              confirmLabel="Recompute"
-              pendingLabel="Recomputing…"
+              title="Check this client's spending limit again?"
+              confirmLabel="Check again"
+              pendingLabel="Checking…"
               tone="primary"
               status={recomputeFeedback.status}
               error={recompute.error}
               onCancel={() => setAsking(false)}
               onConfirm={() => recompute.mutate(undefined, { onSuccess: () => setAsking(false) })}
             >
-              Under the ceiling, their outgoing calls and campaigns start again at once. At or over it,
+              Under the limit, their outgoing calls and campaigns start again at once. At or over it,
               they stop.
             </ConfirmDialog>
           )}

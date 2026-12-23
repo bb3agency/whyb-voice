@@ -9,7 +9,7 @@ import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useCreateInboundLine, useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { useLanded } from "@/lib/useLanded";
+import { useMadeRow } from "@/lib/useMadeRow";
 
 import { AGENT_PARAM } from "../../campaigns/NewCampaignScreen";
 
@@ -40,7 +40,7 @@ export function GiveItAJob({
   const write = useWriteAccess(session, "org:manage", "give this agent a job");
   const onePress = useOnePress();
   const open = (line: { id: string }) => router.push(href(`/c/${slug}/inbound/${line.id}`));
-  const sending = useLanded(createLine.error, useInboundLines(session).data, (line) => line.agent_id === agentId, open);
+  const sending = useMadeRow(createLine.error, useInboundLines(session).data, (line) => line.agent_id === agentId, open);
 
   return (
     <div className="space-y-3">

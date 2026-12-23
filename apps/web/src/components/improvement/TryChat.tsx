@@ -13,6 +13,7 @@ import { useTryChat } from "@/lib/api/teach";
 import { TryPart } from "./TryPart";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { scriptLang } from "@/lib/languageNames";
 
 type Turn = { from: "you" | "agent"; text: string; lookedUp?: boolean };
 
@@ -146,7 +147,7 @@ export function TryChat({
               send.reset();
             }}
           >
-            Start over
+            Start again
           </ActionButton>
         ) : undefined
       }
@@ -162,7 +163,7 @@ export function TryChat({
                 }`}
               >
                 <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
-                {turn.text}
+                <span lang={scriptLang(turn.text)}>{turn.text}</span>
                 {turn.lookedUp ? (
                   <span className="block text-meta text-ink-muted">Found it in what you taught</span>
                 ) : null}

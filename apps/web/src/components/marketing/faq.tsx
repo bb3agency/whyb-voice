@@ -144,8 +144,9 @@ const QUESTIONS: { q: string; a: string }[] = [
     a:
       "They go on your do-not-call list during that call, and the list is checked before " +
       "every call after it. You can add numbers to it yourself and take those ones " +
-      "back off — but an entry that records a caller’s own request is not removable by " +
-      "anyone, because it was not our decision or yours to begin with.",
+      "back off. A caller’s own request stays, unless the account’s owner restores the " +
+      "number and says why: it was put down by mistake, or the person has since asked to be " +
+      "called. That is kept with the owner’s name.",
   },
   {
     q: "Do we need a DLT registration to make outbound calls?",
@@ -163,7 +164,7 @@ const QUESTIONS: { q: string; a: string }[] = [
       "agent can call out, we verify the identity of the business behind the account, " +
       "and you accept our no-cold-calls pledge: your agent calls only people who asked " +
       "to hear from you, with our disclosure of how your automated calls are placed and " +
-      "what we keep for each one. From 17 Nov 2026 you also confirm the numbers your " +
+      "what we keep for each one. You also confirm the numbers your " +
       "automated calls come from, and we register them with the telephone company for " +
       "you. The product refuses to dial until these are in place. " +
       "Inbound answering is not affected by any of them.",

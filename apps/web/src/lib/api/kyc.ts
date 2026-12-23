@@ -44,6 +44,7 @@ import { hasKey, lookup } from "@/lib/lookup";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
+import { useShellWallet } from "./wallet";
 
 type Schemas = components["schemas"];
 
@@ -113,7 +114,7 @@ export const KYC_STATUS_COPY: Record<KycStatus, KycStatusCopy> = {
   },
   rejected: {
     label: "Rejected",
-    headline: "We couldn't verify your business.",
+    headline: "We could not verify your business.",
     next: "Fix what our note says below, then send again.",
     tone: "stop",
     operator: "Rejected: refused, must say why",
@@ -337,9 +338,21 @@ export function toRecordBody(body: KycRecordIn): KycRecordIn {
  * focus (TanStack Query's default) covers the case that actually matters: the client
  * coming back to the tab after we told them it had cleared.
  */
-export function useKycRecord(session: Session): UseQueryResult<KycRecord> {
+export function useKycRecord(session: Session, enabled = true): UseQueryResult<KycRecord> {
   return useQuery({
     queryKey: ["kyc", session.orgSlug],
     queryFn: () => apiRequest<KycRecord>(session, KYC_PATH),
+    enabled,
   });
+}
+
+/**
+ * The business check cannot be sent yet: on a free trial it opens only where self-serve
+ * verification is live (W1.6, `trial_access.kyc_open_on_trial`, read here through the same selector
+ * as `self_verification_available`), and otherwise with the first payment.
+ */
+export function useCheckNeedsCredit(session: Session, asked = true): boolean {
+  const onTrial = useShellWallet(session)?.trial?.test_calls_only === true;
+  const kyc = useKycRecord(session, asked && onTrial);
+  return onTrial && (kyc.data ? !kyc.data.self_verification_available : kyc.isError);
 }

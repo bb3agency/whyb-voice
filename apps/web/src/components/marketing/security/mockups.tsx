@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Check, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 
 import { DrawnButton, MaskedPhone, Panel, Tag } from "@/components/marketing/home/mockups/kit";
 
@@ -42,7 +42,7 @@ function Masked({ children }: { children: ReactNode }) {
 }
 
 /**
- * The "Transcript" card of an opened call (`calls/[callId]/TranscriptCard.tsx`) as a staff
+ * The "Conversation" card of an opened call (`calls/[callId]/TranscriptCard.tsx`) as a staff
  * member sees it: the "Show full transcript" control refused, the reason under it
  * (`transcriptAccess.tsx`), the redaction notice, and turns with the redaction marks in.
  */
@@ -50,7 +50,7 @@ export function RedactedTranscriptMock() {
   return (
     <Panel className="flex flex-col gap-3 p-4 sm:p-5">
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[14px] font-semibold text-ink">Transcript</span>
+        <span className="text-[14px] font-semibold text-ink">Conversation</span>
         <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-app px-3 py-1.5 text-[12px] font-emphasis text-ink-faint">
           <Eye className="h-3.5 w-3.5" />
           Show full transcript
@@ -62,8 +62,7 @@ export function RedactedTranscriptMock() {
       <span
         className="mk-rise mk-s2 border-l-2 border-chart-neutral bg-surface py-1 pl-3 text-[12px] leading-snug text-ink"
       >
-        Personal details — phone numbers, account numbers, dates of birth — are hidden in this
-        view.
+        Personal details are hidden here.
       </span>
       <span className="mk-rise mk-s3 flex flex-col gap-2">
         <Line who="Agent">Which number should we send the site-visit details to?</Line>
@@ -80,42 +79,9 @@ export function RedactedTranscriptMock() {
 }
 
 /**
- * Audit entries for the reads that write one: the full transcript, a recording and the
- * contact-list download (`apps/api/crm/routes.py` audits all three). Plain words rather than
- * the stored action names, which are identifiers rather than copy.
- */
-export function AuditLogMock() {
-  const rows = [
-    { when: "Today, 10:47 AM", who: "Lakshmi Reddy", role: "Owner", what: "Opened the full transcript" },
-    { when: "Today, 9:12 AM", who: "Lakshmi Reddy", role: "Owner", what: "Downloaded the contact list" },
-    { when: "Yesterday, 6:30 PM", who: "Lakshmi Reddy", role: "Owner", what: "Played a call recording" },
-  ] as const;
-  return (
-    <Panel className="flex flex-col overflow-hidden">
-      <span className="flex items-center justify-between gap-2 border-b border-line bg-app/70 px-4 py-2.5">
-        <span className="text-[13px] font-semibold text-ink">Audit log</span>
-      </span>
-      {rows.map(({ when, who, role, what }, i) => (
-        <span
-          key={when}
-          className={`mk-rise mk-s${i + 1} flex flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0`}
-        >
-          <span className="text-[12px] font-semibold text-ink">{what}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-muted">
-            <span className="font-emphasis text-ink">{who}</span>
-            <Tag tone="brand">{role}</Tag>
-            <span className="font-mono">{when}</span>
-          </span>
-        </span>
-      ))}
-    </Panel>
-  );
-}
-
-/**
- * The calling window on a new campaign (`campaigns/callingWindow.ts`): the platform's
- * 9am–9pm bound drawn on a day, and the optional narrower window inside it, with the form's
- * own "Only call during specific hours" and its caption.
+ * The calling hours of a campaign (`campaigns/NewCampaignSteps.tsx`): the platform's
+ * 9am–9pm bound drawn on a day, and the narrower window inside it, with the form's own "When
+ * it may call" on "Set hours" and its caption.
  */
 export function CallingWindowMock() {
   return (
@@ -127,21 +93,19 @@ export function CallingWindowMock() {
       </span>
       {/* Each hour under its own place on the ribbon. */}
       <span className="relative block h-4 font-mono text-[12px] leading-4 text-ink-muted">
-        <span className="absolute left-0">12 AM</span>
-        <span className="absolute left-[37.5%] -translate-x-1/2">9 AM</span>
-        <span className="absolute left-[87.5%] -translate-x-1/2">9 PM</span>
+        <span className="absolute left-0">12 am</span>
+        <span className="absolute left-[37.5%] -translate-x-1/2">9 am</span>
+        <span className="absolute left-[87.5%] -translate-x-1/2">9 pm</span>
       </span>
       <span className="mk-rise mk-s2 flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
         <span className="flex items-center gap-2 text-[12px] font-emphasis text-ink">
-          <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-brand-strong text-white">
-            <Check aria-hidden className="h-2.5 w-2.5" strokeWidth={3} />
-          </span>
-          Only call during specific hours
+          <span className="flex-1">When it may call</span>
+          <span className="text-ink-muted">Set hours</span>
         </span>
         <span className="flex gap-2">
           {[
             ["From", "10:00"],
-            ["To", "19:00"],
+            ["Until", "19:00"],
           ].map(([label, value]) => (
             <span key={label} className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-[12px] text-ink-muted">{label}</span>
@@ -152,7 +116,7 @@ export function CallingWindowMock() {
           ))}
         </span>
         <span className="text-[12px] leading-snug text-ink-muted">
-          Calls never go out before 9am or after 9pm — this narrows that further.
+          Never before 9am or after 9pm IST.
         </span>
       </span>
     </span>
@@ -160,9 +124,9 @@ export function CallingWindowMock() {
 }
 
 /**
- * The do-not-call screen (`app/c/[slug]/do-not-call`): "Check a number" with its
- * suppressed verdict, and two rows of "Suppressed numbers" with their source labels
- * (`do-not-call/sources.ts`) — a caller's own opt-out carries no Remove control.
+ * The do-not-call screen (`app/c/[slug]/do-not-call`): "Check or add a number" with its
+ * verdict, and two rows of "Numbers on your list" with their reasons (`do-not-call/sources.ts`).
+ * Drawn as staff see it: a caller's own opt-out has no Remove, and only an owner can restore it.
  */
 export function DoNotCallMock() {
   const rows = [
@@ -172,7 +136,7 @@ export function DoNotCallMock() {
   return (
     <span className="flex flex-col gap-2">
       <span className="mk-rise mk-s1 flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
-        <span className="text-[12px] font-semibold text-ink">Check a number</span>
+        <span className="text-[12px] font-semibold text-ink">Check or add a number</span>
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1 break-words rounded-md border border-line px-2 py-1">
             <MaskedPhone />
@@ -189,7 +153,7 @@ export function DoNotCallMock() {
       </span>
       <span className="mk-rise mk-s2 flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
         <span className="border-b border-line bg-app/70 px-3 py-2 text-[12px] font-semibold text-ink-muted">
-          Suppressed numbers
+          Numbers on your list
         </span>
         {rows.map(({ tail, source, removable }) => (
           <span
@@ -202,7 +166,7 @@ export function DoNotCallMock() {
               {removable ? (
                 <span className="rounded-md px-2 py-0.5 ring-1 ring-line">Remove</span>
               ) : (
-                "Permanent"
+                "An owner can restore it"
               )}
             </span>
           </span>
@@ -213,32 +177,30 @@ export function DoNotCallMock() {
 }
 
 /**
- * "What it says at the start of every call" (`agents/panels/openingNotices.tsx`): the two
- * per-agent switches with the agent's own sentence quoted, under the guarantee that heads
- * the panel. Only the guarantee's first sentence is printed — it is the half the page's own
- * card already states.
+ * "Call notices" (`settings/call-notices/CallNoticesScreen.tsx`): the account's two switches,
+ * under the guarantee an agent's own page prints above them (`agents/panels/openingNotices.tsx`).
  */
 export function OpeningNoticesMock() {
   const toggles = [
-    { label: "Say it is an AI assistant", on: true, quote: "I am an AI assistant." },
-    { label: "Say the call is being recorded", on: true, quote: "This call is recorded." },
+    { label: "Say it is an AI assistant", on: true },
+    { label: "Say the call is being recorded", on: true },
   ] as const;
   return (
     <span className="flex flex-col gap-2">
-      <span className="text-[12px] font-semibold text-ink">What it says at the start of every call</span>
+      <span className="text-[12px] font-semibold text-ink">Said at the start of a call</span>
       <span
         className="mk-rise mk-s1 border-l-2 border-chart-neutral bg-surface py-1 pl-3 text-[12px] leading-snug text-ink"
       >
         Whatever these settings say, the agent always answers honestly when a caller asks.
       </span>
-      {toggles.map(({ label, on, quote }, i) => (
+      {toggles.map(({ label, on }, i) => (
         <span
           key={label}
           className={`mk-rise mk-s${i + 2} flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2`}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-[12px] font-emphasis text-ink">{label}</span>
-            <span className="break-words text-[12px] text-ink-muted italic">“{quote}”</span>
+            <span className="break-words text-[12px] text-ink-muted">Every call says so when it starts.</span>
           </span>
           <span
             className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${
@@ -254,7 +216,7 @@ export function OpeningNoticesMock() {
 }
 
 /**
- * "How long you keep it" on the caller notice (`caller-notice/page.tsx`), with the
+ * "How long we keep it" in the privacy notice a client gives its callers, with the
  * category labels `apps/api/compliance/caller_notice.py` prints, and
  * the database-enforced floor on the recording row. The other periods name the policy that
  * sets them: `/security` leaves the figures to the privacy policy rather than stating them.
@@ -268,7 +230,7 @@ export function RetentionMock() {
   return (
     <span className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
       <span className="border-b border-line bg-app/70 px-3 py-2 text-[12px] font-semibold text-ink">
-        How long you keep it
+        How long we keep it
       </span>
       {rows.map(({ what, days, floor }, i) => (
         <span
@@ -303,11 +265,11 @@ export function RolesMock() {
   const roles = [
     {
       label: "Owner",
-      can: "Everything, including billing, full phone numbers in exports, launching campaigns, and managing this team.",
+      can: "Everything: billing, campaigns, team, full numbers.",
     },
     {
       label: "Staff",
-      can: "Day-to-day work: leads, calls and agents. No billing, no team changes, and phone numbers stay masked.",
+      can: "Leads, calls and agents. No billing or team; numbers masked.",
     },
   ] as const;
   return (

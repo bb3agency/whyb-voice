@@ -94,7 +94,7 @@ export function NotificationCenter({
   seeAll,
   emptyText = "Nothing needs you right now.",
   loadingText = "Checking…",
-  errorText = "We couldn't check for new items.",
+  errorText = "We could not check for new items.",
   onRetry,
   retryLabel = "Try again",
   onDismiss,
@@ -133,7 +133,7 @@ export function NotificationCenter({
             count > 0 && (
               <span
                 aria-hidden
-                className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-danger px-0.5 text-[11px] font-bold leading-none text-white dark:text-app"
+                className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-danger px-0.5 text-[length:calc(var(--spacing)*2.75)] font-bold leading-none text-white dark:text-app"
               >
                 {count > 99 ? "99+" : count}
               </span>

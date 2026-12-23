@@ -36,7 +36,7 @@ type LedgerKind = "all" | "topups" | "calls" | "corrections";
 /** The chips above the ledger, each the server reasons it shows. */
 const LEDGER_KINDS: Record<LedgerKind, { label: string; reasons: readonly string[] }> = {
   all: { label: "All", reasons: [] },
-  topups: { label: "Top-ups", reasons: ["topup"] },
+  topups: { label: "Credit added", reasons: ["topup"] },
   calls: { label: "Calls and rentals", reasons: ["usage"] },
   corrections: { label: "Corrections and refunds", reasons: ["adjustment", "refund"] },
 };
@@ -105,7 +105,7 @@ export function WalletLedgerPanel({
              designed rather than defaulted: it says what will appear here and why the
              table is empty, instead of showing headers over nothing. */
           <EmptyState illustration={<EmptySketch kind="deliveries" />}
-            message="Nothing has moved on your credit yet"
+            message="Nothing has moved on your credit yet."
             hint="Payments and calls will show here."
           />
         ) : (
@@ -126,20 +126,20 @@ export function WalletLedgerPanel({
                   Your credit history, newest first — {formatCountOf(ledger.data.entries.length, "entry", "entries")}
                 </caption>
                 <thead className={CARD.head}>
-                  <tr className="border-b border-line text-left text-meta text-ink-muted">
-                    <th scope="col" className="py-2 pr-3 font-semibold">
+                  <tr className={CARD.headRow}>
+                    <th scope="col" className="py-2 pr-3">
                       When
                     </th>
-                    <th scope="col" className="py-2 pr-3 font-semibold">
+                    <th scope="col" className="py-2 pr-3">
                       What
                     </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                    <th scope="col" className="py-2 pr-3 text-right">
                       Amount
                     </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                    <th scope="col" className="py-2 pr-3 text-right">
                       Balance after
                     </th>
-                    <th scope="col" className="py-2 font-semibold">
+                    <th scope="col" className="py-2">
                       <span className="sr-only">Receipt</span>
                     </th>
                   </tr>
@@ -196,9 +196,9 @@ function LedgerRow({
   return (
     <>
       <tr className={`border-b border-line/60 last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0! max-sm:last:pb-0! max-sm:has-[+[hidden]:last-child]:pb-0! has-[+[hidden]:last-child]:border-b-0`}>
-        <td className={`py-3 pr-3 whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
+        <th scope="row" className={`py-3 pr-3 text-left font-normal whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
           {formatIST(entry.occurred_at, { year: true })}
-        </td>
+        </th>
         <td className={`py-3 pr-3 text-ink ${CARD.title} max-sm:font-normal`}>
           {splits === undefined ? (
             <EntryName entry={entry} />
@@ -317,7 +317,7 @@ function splitSentence(
   // A phone number rental draws rupees the way an AI block does, so its splits are
   // `ai_assist` on the wire; the entry's own label is what tells the two apart (D-665).
   if (split.kind === "ai_assist" && split.lot_id === undefined) {
-    return `${formatINR(split.credits)} with no credit left, owed until the next top-up`;
+    return `${formatINR(split.credits)} with no credit left, owed until you add credit`;
   }
   if (split.kind === "ai_assist" && labelled) {
     return `${formatINR(split.credits)} from credit bought earlier`;
@@ -328,5 +328,5 @@ function splitSentence(
   const quality = labels ? ` on ${labels[split.voice_tier]}` : "";
   return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINRExact(
     split.inr_per_min,
-  )}/min${quality}${split.lot_id === undefined ? ", with no credit left, owed until the next top-up" : ""}`;
+  )} a minute${quality}${split.lot_id === undefined ? ", with no credit left, owed until you add credit" : ""}`;
 }

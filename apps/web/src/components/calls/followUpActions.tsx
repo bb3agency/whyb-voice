@@ -98,12 +98,6 @@ const CALL_MARKS: { state: CallFollowUpState | null; label: string; hint: string
   { state: null, label: "No mark", hint: "Take the mark off." },
 ];
 
-export function followUpWords(state: string | null | undefined): string | null {
-  if (state === "resolved") return "Marked done";
-  if (state === "needs_you") return "Marked: needs you";
-  return null;
-}
-
 function callMarkWords(state: CallFollowUpState | null): string {
   return CALL_MARKS.find((m) => m.state === state)?.label ?? "No mark";
 }
@@ -781,7 +775,7 @@ function WhatsAppDialog({
         {body}
         {answered ? (
           <NoticeBox tone="warn" role="status">
-            {result?.reason ?? "The message was not sent."}
+            {result?.reason ?? "Could not send the message."}
           </NoticeBox>
         ) : null}
         <ProblemNotice error={error} />

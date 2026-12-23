@@ -137,8 +137,8 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
             className={FIELD}
           />
         </div>
-        {make.error ? <ProblemNotice what="The test did not save." error={make.error} /> : null}
-        {discard.error ? <ProblemNotice what="The test was not discarded." error={discard.error} /> : null}
+        {make.error ? <ProblemNotice what="Could not save the test." error={make.error} /> : null}
+        {discard.error ? <ProblemNotice what="Could not discard the test." error={discard.error} /> : null}
         <div className="flex gap-2">
           <ActionButton
             type="submit"

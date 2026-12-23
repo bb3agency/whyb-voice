@@ -106,6 +106,8 @@ export type CopyButtonProps = {
   value: string;
   /** Names the thing: "Copy phone number". Also the visible text in the `text` variant. */
   label: string;
+  /** Which of several, said to a screen reader only: "Copy", about "Short notice for callers". */
+  about?: string;
   copiedLabel?: string;
   errorLabel?: string;
   /** The failure toast's second line: what to do instead. */
@@ -118,6 +120,7 @@ export type CopyButtonProps = {
 export function CopyButton({
   value,
   label,
+  about,
   copiedLabel = "Copied",
   errorLabel = "Could not copy",
   errorHint = "Your browser did not allow it. Select the text and copy it yourself.",
@@ -163,7 +166,7 @@ export function CopyButton({
       <button
         type="button"
         disabled={disabled}
-        aria-label={label}
+        aria-label={about ? `${label}: ${about}` : label}
         title={variant === "icon" ? label : undefined}
         onClick={() => void run()}
         style={{ touchAction: "manipulation" }}

@@ -92,7 +92,7 @@ export function CallerHelpSuggestion({ agent }: { agent: Agent }) {
   if (!screen && !time) return null;
 
   const reason = screen ? data.screen_guide.reason : data.give_time.reason;
-  const label = screen && time ? "Turn both on" : screen ? "Guide them on screen" : "Give them time";
+  const label = screen && time ? "Switch both on" : screen ? "Guide them on screen" : "Give them time";
   return (
     <NoticeBox
       tone="info"
@@ -125,7 +125,7 @@ export function CallerHelpSuggestion({ agent }: { agent: Agent }) {
             status={turnOnFeedback.status}
             disabled={notNow.isPending}
             onClick={() => turnOnFeedback.run({ screenGuide: screen, giveTime: time })}
-            pendingLabel="Turning on…"
+            pendingLabel="Switching on…"
             successLabel="On"
           >
             {label}

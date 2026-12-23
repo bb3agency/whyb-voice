@@ -34,7 +34,7 @@ import {
   type BusinessProfile,
 } from "@/lib/api/businessProfile";
 import type { Dashboard, Session } from "@/lib/api/client";
-import type { GoLive } from "@/lib/api/goLive";
+import { goLiveOffered, type GoLive } from "@/lib/api/goLive";
 import type { useKnowledgeGaps } from "@/lib/api/knowledgeGaps";
 import type { AccountReadiness, ReadinessFix } from "@/lib/api/readiness";
 import { QUESTION_PARAM, QUESTIONS_TAB } from "@/lib/api/teachQuestions";
@@ -104,16 +104,6 @@ function destination(to: string): string {
   return section ? `${path}#${section}` : path;
 }
 
-/** The go-live guide is offered from the first payment until the owner finishes it;
- *  putting it aside keeps it here (D-859). */
-export function goLiveOffered(guide: GoLive | undefined): boolean {
-  return (
-    guide !== undefined &&
-    guide.owed_at !== null &&
-    (guide.finished_at ?? null) === null &&
-    guide.current !== "done"
-  );
-}
 const GO_LIVE_ORDER: readonly GoLive["current"][] = ["verify", "number", "switch_on"];
 
 /** Setup steps whose answers are the "what it knows" the readiness score counts (D-968). */

@@ -92,7 +92,7 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
         loadingLabel="Loading this campaign's days"
         error={
           timelines.error
-            ? "Couldn't load the daily figures. Totals above are fine."
+            ? "The daily figures did not load. Totals above are fine."
             : undefined
         }
       />

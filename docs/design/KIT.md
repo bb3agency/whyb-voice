@@ -35,6 +35,10 @@ are under "Page frame and lists" below; how a screen was moved onto it is in `do
   screens there is no such net.
 - **Touch.** Under a coarse pointer every target is at least 44px (`touch:min-h-11`,
   `touch:h-11 touch:w-11`); text inputs are 16px there so iOS does not zoom.
+- **Icons in a button.** 16px (`h-4 w-4`) in a full button, 14px (`h-3.5 w-3.5`) in a small one and in a text action. The gap is the button's own.
+- **Text sizes** are a step of the scale, or `rem` (`text-[0.75rem]`), never px: px does not grow when a reader sets their browser's text larger.
+- **Large text on a phone.** Under 18rem of width (375px with the text at 134% or more) `globals.css` holds margins, gaps and icons at their usual size, lets
+  only the words grow, and lets every label wrap. Look at a new screen that way too: a browser set to a 32px font at 375px.
 - **Layers.** Only the `z-*` utilities (`tests/zIndex.test.ts`). Floating panels anchored to
   a trigger (popover, menu, tooltip, hover card) are portalled on **`z-popover`**, above
   dialogs and drawers, so a menu opened inside a drawer is never painted under it. In-flow
@@ -231,7 +235,7 @@ Choosing the right control:
 `Field({ label, hideLabel?, hint?, error?, id?, className?, children: (control) => ReactNode })` — spread `control` (`id`, `aria-describedby`, `aria-invalid`) onto the control. `FIELD_FLUSH` = `FIELD` without its top margin, for a control inside a positioned wrapper. `FIELD_PRESS` is the box that is pressed and opens a list or a calendar; `pressedBox(control)` makes what it shows its description, because its name is the label alone. `FIELD_NOTE` (`ui.tsx`) is the size of a field's small words, `FIELD_GROUP` a box with a "+91" or "₹" cell in it.
 
 ### SearchField / ExpandingSearch (`arc/search-field.tsx`)
-`SearchField({ label, hideLabel?, value, onValueChange, onSearch?, debounceMs = 300, clearLabel = "Clear search", slashToFocus?, maxLength = 100, ...input })`. `onValueChange` every keystroke; `onSearch` once the typing settles, at once on Enter and on clear (never the same query twice). Escape empties the box (a second Escape is left to the page). Clear button 44px on touch. `ExpandingSearch` (same props + `openLabel`) is an icon button below `sm` that opens full width, closes on Escape or on blur when empty and returns focus to the button.
+`SearchField({ label, hideLabel?, value, onValueChange, onSearch?, debounceMs = 300, clearLabel = "Clear search", slashToFocus?, deferred?, maxLength = 100, ...input })`. `onValueChange` every keystroke; `deferred` for a box over a long table its own screen draws: the letter shows at once and the screen follows; `onSearch` once the typing settles, at once on Enter and on clear (never the same query twice). Escape empties the box (a second Escape is left to the page). Clear button 44px on touch. `ExpandingSearch` (same props + `openLabel`) is an icon button below `sm` that opens full width, closes on Escape or on blur when empty and returns focus to the button.
 Do: one `slashToFocus` per screen; send `onSearch` to the API. Don't: hand-roll `Search` icon + `FIELD_INLINE_ICON`.
 
 ### Combobox (`arc/combobox.tsx`) — replaces `console/searchSelect.tsx`
@@ -354,7 +358,7 @@ One dialog family. Below 640px every one of them is a **bottom sheet**: anchored
 
 - Drag rules (`useSheetDrag`): only from the grab strip (the body scrolls), 1:1 tracking with pointer capture, rubber band upwards, closes on release past 30% of the sheet's height **or** a downward flick faster than 0.5 px/ms. Off for a mouse, above 640px and under reduced motion; Escape, the scrim and the close/cancel button always work.
 - `Drawer` with unsaved typing (`dirty` or `useUnsavedGuard` inside) springs back and asks "Close without saving?" instead of closing. It notices typing by itself; `dirty={false}` switches that off.
-- `Drawer`: `open`, `onClose`, `title`, `description?`, `children`, `footer?`, `width?`, `initialFocus?`, `formId?`, `dirty?`. Focus starts on the panel, or in its first box with a mouse, never on the close cross. In a window under 32rem tall the title and the foot scroll with the body. `DrawerSubmit` in the footer submits the form named by `formId`; `useInDrawer()` is for a piece that must not repeat the drawer's title.
+- `Drawer`: `open`, `onClose`, `title`, `description?`, `children`, `footer?`, `width?`, `initialFocus?`, `dirty?`. Focus starts on the panel, or in its first box with a mouse, never on the close cross. In a window under 32rem tall the title and the foot scroll with the body. A submit button in the footer names its form (`form={id}`); `useInDrawer()` is for a piece that must not repeat the drawer's title.
 - `FormFoot` (`components/formFoot.tsx`) holds a form's buttons: at the foot of a `FootedDrawer`, in place anywhere else. `problem` is said over them.
 - `LeaveGuard` stands once in each console and asks before a link leaves a form that called `useUnsavedGuard(dirty)`; `LeaveDraftDialog` is the same question for a drawer's own Cancel.
 - Focus contract is `lib/focusTrap` (in, cycle, Escape, back to opener). The page behind is NOT made inert, on purpose: a toast raised from inside a sheet must still be announced.
@@ -411,6 +415,7 @@ The head of the campaign screens only. Every other page uses `PageTop`.
 
 THE table: `rows`, `columns`, `getRowId`, `label`, `sort` / `defaultSort` / `onSortChange`, `partialNote?` (said beside a sort that orders only the
 rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArrivals?`, `empty?` (an `EmptyState`). On a phone each row is a card, with the order chosen from a list above.
+- A table that cannot be a `DataTable` takes `CARD` (its phone cards) and `CARD.headRow` (the size and grey of its column names) from the same file.
 - A column: `id`, `header`, `cell(row)`, `sort?`, `align?`, `width?` (`grow` takes the room left and wraps, `fit` never wraps), `hideBelow?`, `pin?` (`left-0`, `left-12`, `right-0`: stays in view while the table slides), `card?` (how it stands in a phone's card: `field`, `block`, `half`, `corner` for the row's menu, `none`), `flash?` (marks a polled value that changed).
 - `selection?: { selected, onChange, rowLabel, canSelect?, allLabel? }` — a tick column whose head shows the mixed state. Pair with `SelectionBar`. The ticks are one stop for Tab, moved with the arrows.
 - `NewItemsPill` (`count`, `onJump`, `anchor?`) offers rows that came while the reader was further down; `Pagination` (`count`, `page`, `onPageChange`) is a list of pages, one choice on a phone; `LoadMore` (`onLoad`, `hasMore`) adds to the end.

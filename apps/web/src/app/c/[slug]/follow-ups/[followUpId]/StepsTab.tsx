@@ -72,7 +72,7 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
   /** The draft as it was before the last change, for the toast's Undo. */
   const before = useRef<FollowUpOut | null>(null);
   const restore = useRestoreFollowUpDraft(session, followUp.id);
-  useActionFeedback(restore, { successToast: "Put back", errorTitle: "It was not put back" });
+  useActionFeedback(restore, { successToast: "Put back", errorTitle: "Could not put it back" });
   const conflict = useConflictToast();
   const feedback = useActionFeedback(edit, {
     errorDisplay: "inline",

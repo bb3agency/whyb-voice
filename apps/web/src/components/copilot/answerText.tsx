@@ -33,6 +33,7 @@ import { memo, useEffect, useRef, type ReactNode } from "react";
 
 import { ScrollRegion } from "@/components/ui";
 import { blocks, type Block } from "@/lib/copilot/answerBlocks";
+import { scriptLang } from "@/lib/languageNames";
 
 /** Bold, then inline code. Ordered so a `**` inside backticks stays literal. */
 const INLINE = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
@@ -83,7 +84,7 @@ export const AnswerText = memo(function AnswerText({
         const cls = revealClass(i);
         if (block.kind === "lead") {
           return (
-            <p key={i} className={`mt-2 font-semibold text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
+            <p key={i} lang={scriptLang(block.text)} className={`mt-2 font-semibold text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
               {block.text}
             </p>
           );
@@ -92,7 +93,7 @@ export const AnswerText = memo(function AnswerText({
           return (
             <ul key={i} className={`mt-1 list-disc space-y-1 pl-5 text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
               {block.items.map((item, j) => (
-                <li key={j}>{inline(item, `${i}-${j}`)}</li>
+                <li key={j} lang={scriptLang(item)}>{inline(item, `${i}-${j}`)}</li>
               ))}
             </ul>
           );
@@ -101,7 +102,7 @@ export const AnswerText = memo(function AnswerText({
           return (
             <ol key={i} className={`mt-1 list-decimal space-y-1 pl-5 text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
               {block.items.map((item, j) => (
-                <li key={j}>{inline(item, `${i}-${j}`)}</li>
+                <li key={j} lang={scriptLang(item)}>{inline(item, `${i}-${j}`)}</li>
               ))}
             </ol>
           );
@@ -123,11 +124,14 @@ export const AnswerText = memo(function AnswerText({
                 <tbody className="divide-y divide-line border-t border-line">
                   {body.map((row, r) => (
                     <tr key={r}>
-                      {row.map((cell, j) => (
-                        <td key={j} className="py-1 pr-4 align-top">
-                          {inline(cell, `${i}-${r}-${j}`)}
-                        </td>
-                      ))}
+                      {row.map((cell, j) => {
+                        const Cell = j === 0 ? "th" : "td";
+                        return (
+                          <Cell key={j} scope={j === 0 ? "row" : undefined} className="py-1 pr-4 text-left align-top font-normal">
+                            {inline(cell, `${i}-${r}-${j}`)}
+                          </Cell>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
@@ -136,7 +140,7 @@ export const AnswerText = memo(function AnswerText({
           );
         }
         return (
-          <p key={i} className={`mt-2 whitespace-pre-wrap text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
+          <p key={i} lang={scriptLang(block.lines.join(" "))} className={`mt-2 whitespace-pre-wrap text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
             {inline(block.lines.join("\n"), String(i))}
           </p>
         );

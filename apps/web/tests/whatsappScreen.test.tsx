@@ -112,7 +112,7 @@ describe("the five steps and the header's word", () => {
       ],
       [{ name_status: "DECLINED", name_rejection: "NAME_FORMAT_UNACCEPTABLE" }, "Name declined", "done done done problem done"],
       [{ payment: "problem" }, "Payment problem", "done done done done done"],
-      [{ send_block_code: "131031" }, "Can't send yet", "done done done done done"],
+      [{ send_block_code: "131031" }, "Cannot send yet", "done done done done done"],
     ];
     for (const [account, word, states] of cases) expect(read(account)).toMatchObject({ word, states });
   });

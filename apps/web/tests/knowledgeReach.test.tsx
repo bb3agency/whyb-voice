@@ -86,7 +86,7 @@ describe("which kinds reach the agents", () => {
         ingest_detail: "Your agents could not read that page. The page may require a login.",
       }),
     );
-    expect(refused.label).toBe("Agents couldn't read it");
+    expect(refused.label).toBe("Agents could not read it");
     expect(refused.meaning).toContain("may require a login");
     expect(refused.tone).toBe("stop");
   });
@@ -96,7 +96,7 @@ describe("which kinds reach the agents", () => {
     expect(uploadState(reading).label).toBe("Being read");
     expect(uploadSteps(reading)).toBeNull();
     const failed = upload({ read_state: "failed", read_detail: "This PDF is locked with a password." });
-    expect(uploadState(failed).label).toBe("Couldn't read");
+    expect(uploadState(failed).label).toBe("Could not be read");
     expect(uploadState(failed).meaning).toBe("This PDF is locked with a password.");
   });
 
@@ -265,10 +265,10 @@ describe("what the agents know, grouped", () => {
     const menu = within(files).getByText("Menu.docx").closest("li") as HTMLElement;
     expect(menu.textContent).toContain("In use");
     const brochure = within(files).getByText("Brochure.pdf").closest("li") as HTMLElement;
-    expect(brochure.textContent).toContain("Couldn't read");
+    expect(brochure.textContent).toContain("Could not be read");
     expect(brochure.textContent).not.toContain("In use");
     const page = within(links).getByText("Prices page").closest("li") as HTMLElement;
-    expect(page.textContent).toContain("Agents couldn't read it");
+    expect(page.textContent).toContain("Agents could not read it");
     expect(page.textContent).not.toContain("In use");
     expect(screen.queryByText("Old menu.docx")).toBeNull();
   });

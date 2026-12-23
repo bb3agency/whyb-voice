@@ -174,7 +174,7 @@ describe("Pip writing a campaign's script", () => {
       }),
     });
     fireEvent.click(await screen.findByRole("button", { name: "Let Pip write it" }));
-    expect(await screen.findByText("Your AI allowance is used up")).toBeTruthy();
+    expect(await screen.findByText("This month's AI help is used up")).toBeTruthy();
     expect(screen.getByRole("link", { name: "See AI usage" })).toBeTruthy();
   });
 

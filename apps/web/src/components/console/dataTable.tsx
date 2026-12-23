@@ -139,7 +139,7 @@ const CARD_TITLE =
 // control has no text baseline of its own, so `items-baseline` left the name hanging below. One
 // that opens into a choice with its own buttons keeps the name beside the choice, at its top.
 const CARD_FIELD =
-  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden max-sm:[&_[data-notice]]:text-left max-sm:has-[select]:has-[button]:items-start max-sm:has-[select]:has-[button]:text-left max-sm:has-[select]:has-[button]:before:pt-2.5";
+  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[0.75rem] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden max-sm:[&_[data-notice]]:text-left max-sm:has-[select]:has-[button]:items-start max-sm:has-[select]:has-[button]:text-left max-sm:has-[select]:has-[button]:before:pt-2.5";
 // `[&>div]:justify-start`: a row of buttons is right-aligned on the desktop row (`justify-end`);
 // in a card it starts at the card's left edge with the text above it, never ragged-right.
 const CARD_BLOCK =
@@ -177,6 +177,8 @@ function cardOf(column: { header: string; card?: DataColumn<unknown>["card"] }) 
 export const CARD = {
   table: CARD_TABLE,
   head: "max-sm:hidden",
+  /** On the head's own `<tr>`: the size and grey of a `DataTable`'s column names. */
+  headRow: "border-b border-line text-left text-[0.75rem] text-ink-faint",
   body: CARD_TABLE,
   row: CARD_ROW,
   title: CARD_TITLE,
@@ -620,7 +622,7 @@ export function DataTable<T>({
                     scope="col"
                     data-hide={column.hideBelow}
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
-                    className={`whitespace-nowrap px-3 py-2 text-[12px] text-ink-faint ${
+                    className={`whitespace-nowrap px-3 py-2 text-[0.75rem] text-ink-faint ${
                       column.align === "right" ? "text-right" : ""
                     } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${pinOf(column, index)}`}
                   >
@@ -700,12 +702,18 @@ export function DataTable<T>({
                       )}
                     </td>
                   ) : null}
-                  {columns.map((column, index) => (
-                    <td
+                  {columns.map((column, index) => {
+                    // The first cell names its row, so a screen reader says whose figure or button the next ones are.
+                    const Cell = index === 0 ? "th" : "td";
+                    return (
+                    <Cell
                       key={column.id}
+                      scope={index === 0 ? "row" : undefined}
                       data-label={column.header}
                       data-hide={column.hideBelow}
-                      className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : ""} ${
+                      className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : index === 0 ? "text-left" : ""} ${
+                        index === 0 && !column.className?.includes("font-") ? "font-normal" : ""
+                      } ${
                         index === 0 && column.card !== "none"
                           ? // Clear of the tick box, which stands in the card's top corner.
                             `${CARD_TITLE} ${selection && cornered ? "max-sm:pr-22" : selection || cornered ? "max-sm:pr-10" : ""}`
@@ -725,8 +733,9 @@ export function DataTable<T>({
                       ) : (
                         together(column.cell(row))
                       )}
-                    </td>
-                  ))}
+                    </Cell>
+                    );
+                  })}
                 </motion.tr>
               );
             })}
@@ -749,7 +758,7 @@ export function DataTable<T>({
         {announcement}
       </p>
       {sort && partialNote && (
-        <p aria-hidden className="px-3 pb-1 pt-2 text-[12px] text-ink-faint">
+        <p aria-hidden className="px-3 pb-1 pt-2 text-[0.75rem] text-ink-faint">
           {partialNote}
         </p>
       )}

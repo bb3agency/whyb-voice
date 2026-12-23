@@ -82,7 +82,7 @@ export function FilterToolbar({
             onClick={() => setOpen((was) => !was)}
             className={clsx(SECONDARY_BUTTON, "shrink-0 aria-expanded:bg-ink/[0.06] sm:hidden")}
           >
-            <SlidersHorizontal aria-hidden className="h-3.5 w-3.5" />
+            <SlidersHorizontal aria-hidden className="h-4 w-4" />
             {filtersLabel}
             {active.length > 0 ? <span className="tabular-nums text-ink-muted">· {active.length}</span> : null}
           </button>

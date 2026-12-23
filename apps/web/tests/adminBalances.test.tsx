@@ -90,7 +90,7 @@ describe("the balances page", () => {
 
   it("says a failed page does not mean they are fine", async () => {
     await renderAdminRoute(<BalancesPage />, routes(FAILS));
-    expect(await screen.findByText(/Balances could not be read/)).toBeTruthy();
+    expect(await screen.findByText(/Balances did not load/)).toBeTruthy();
     expect(screen.getByText(/does not mean they are fine/)).toBeTruthy();
   });
 
@@ -312,7 +312,7 @@ describe("outside the page", () => {
 
   it("does not fall silent on the home when the read fails", async () => {
     await renderAdminRoute(<BalancesHomeCard />, routes(FAILS));
-    expect(await screen.findByText("Balances could not be read.")).toBeTruthy();
+    expect(await screen.findByText("Balances did not load.")).toBeTruthy();
   });
 
   it("puts a strip over the console only when calls are at risk", async () => {

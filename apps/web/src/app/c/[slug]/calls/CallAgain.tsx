@@ -97,7 +97,7 @@ export function CallAgain({
           <p className="text-body font-semibold text-ink">Call again the ones who did not answer</p>
           <p className="text-meta text-ink-muted">
             {dialersUnread
-              ? "Couldn't load your agents. Reload to call."
+              ? "Your agents did not load. Reload to call."
               : dialers && dialers.length === 0
                 ? "No agent can call out right now."
                 : "You see who and the cost first."}
@@ -239,7 +239,7 @@ function CallAgainDialog({
             </select>
           )}
         </Field>
-        <ProblemNotice what="The plan was not made." error={propose.error} />
+        <ProblemNotice what="Could not make the plan." error={propose.error} />
       </form>
     </ModalDialog>
   );

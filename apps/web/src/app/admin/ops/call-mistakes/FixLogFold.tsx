@@ -32,7 +32,7 @@ export function FixLogFold({
       info={info}
       aside={
         error ? (
-          <StatusPill tone="stop">Could not be read</StatusPill>
+          <StatusPill tone="stop">Did not load</StatusPill>
         ) : (
           owed || (data ? `${formatCount(data.items.length)}${data.more ? "+" : ""}` : undefined)
         )

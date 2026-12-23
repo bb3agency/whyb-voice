@@ -182,7 +182,7 @@ export function CallMistakesScreen() {
             <Panel>
               <ReadFailure
                 error={board.error}
-                what="The call mistakes could not be read"
+                what="The call mistakes did not load."
                 onRetry={() => void board.refetch()}
               />
             </Panel>
@@ -196,7 +196,7 @@ export function CallMistakesScreen() {
                 <Panel>
                   <ReadFailure
                     error={repairs.error}
-                    what="The repairs could not be read"
+                    what="The repairs did not load."
                     onRetry={() => void repairs.refetch()}
                   />
                 </Panel>
@@ -357,7 +357,7 @@ function standing(row: FleetFix): { words: string; tone: NoticeTone } {
 
 /** Why it stands there: what stopped it, or the script versions a fix moved between. */
 function fixStory(row: FleetFix): string {
-  const reason = row.ended_because ? (lookup(FIX_ENDED_WORDS, row.ended_because) ?? row.ended_because) : null;
+  const reason = row.ended_because ? wordsFor(FIX_ENDED_WORDS, row.ended_because) : null;
   if (isHistory(row)) return `No new call shows it. Last time, ${reason ?? "it needed a person"}.`;
   const versions =
     row.version_before != null && row.version_after != null
@@ -423,7 +423,7 @@ function ScriptFixes() {
     },
     {
       id: "opened",
-      header: "Last try (IST)",
+      header: "Last try",
       width: "fit",
       hideBelow: "xl",
       className: TOP,
@@ -447,7 +447,7 @@ function ScriptFixes() {
       }
     >
       {fixes.error ? (
-        <ReadFailure error={fixes.error} what="The script fixes could not be read" onRetry={() => void fixes.refetch()} />
+        <ReadFailure error={fixes.error} what="The script fixes did not load." onRetry={() => void fixes.refetch()} />
       ) : !fixes.data ? (
         <Skeleton rows={3} label="Loading the script fixes" />
       ) : fixes.data.items.length === 0 ? (

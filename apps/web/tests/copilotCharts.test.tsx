@@ -6,7 +6,7 @@ import { ChartCard } from "@/components/copilot/ChartCard";
 import { ChartView } from "@/components/copilot/ChartView";
 import { PinnedCards } from "@/components/copilot/PinnedCards";
 import type { Session } from "@/lib/api/client";
-import { openHref, specCsv, specTable, type ChartSpec } from "@/lib/copilot/charts";
+import { displayValue, openHref, specCsv, type ChartSpec } from "@/lib/copilot/charts";
 import { askCopilot, type CopilotAskBody } from "@/lib/copilot/stream";
 
 import { problem, renderClientPage, stillLoading } from "./harness";
@@ -84,8 +84,8 @@ describe("chart specs", () => {
     expect(specCsv(BY_DAY).split("\n")[1]).toBe("2026-10-27,4,1");
   });
 
-  it("shows money with the rupee sign in the table fallback", () => {
-    expect(specTable(SPEND).rows[0]).toEqual(["27 Oct", "₹10.5"]);
+  it("shows money with the rupee sign", () => {
+    expect(displayValue(SPEND, SPEND.series[0]!.values[0]!)).toBe("₹10.5");
   });
 
   it("opens the realm's own screen with the same filter, and nothing else", () => {
@@ -101,13 +101,13 @@ describe("drawing", () => {
   it("draws a table spec as a real table with its cut said", async () => {
     await renderClientPage(<ChartView spec={HOT} />, {});
     expect(screen.getByRole("columnheader", { name: "Calls" })).toBeTruthy();
-    expect(screen.getByRole("cell", { name: "Sita" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "Sita" })).toBeTruthy();
     expect(screen.getByText(/Top 2 of 14/)).toBeTruthy();
   });
 
   it("says nothing of a cut when every row is shown", async () => {
     await renderClientPage(<ChartView spec={{ ...HOT, shown: 2, of: 2 }} />, {});
-    expect(screen.getByRole("cell", { name: "Sita" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "Sita" })).toBeTruthy();
     expect(screen.queryByText(/Top 2/)).toBeNull();
   });
 

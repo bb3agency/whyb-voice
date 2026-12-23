@@ -22,6 +22,7 @@ import { useMe } from "@/lib/api/hooks";
 import { oldestUnpaid, usePlatformFee } from "@/lib/api/platformFee";
 import { currentISTMonth } from "@/lib/api/invoice";
 import { useClientRealm } from "@/lib/api/session";
+import { useWayBack } from "@/lib/useWayBack";
 import {
   activeTrial,
   runwaySentence,
@@ -105,6 +106,7 @@ export function BillingScreen({ slug }: { slug: string }) {
   const me = useMe(session);
   const wallet = useWallet(session);
   const searchParams = useSearchParams();
+  const wayBack = useWayBack();
 
   /*
    * THE HISTORY, read HERE as well as in the Transactions tab — and it costs no request:
@@ -316,7 +318,7 @@ export function BillingScreen({ slug }: { slug: string }) {
                           const priced = VOICE_TIERS.flatMap((tier) => {
                             const runway = tierRunway(lots, tier);
                             return runway
-                              ? [`${formatINRExact(lotRate(lot, tier))}/min on ${runway.label}`]
+                              ? [`${formatINRExact(lotRate(lot, tier))} a minute on ${runway.label}`]
                               : [];
                           });
                           return `${formatINR(lot.credits_remaining)} of credit at ${priced.join(" or ")}`;
@@ -477,6 +479,7 @@ export function BillingScreen({ slug }: { slug: string }) {
   return (
     <PageStack>
       <PageTop
+        back={wayBack}
         // No figure here: the balance stands at the same height beside it, and first on a phone.
         summary={money ? "What you have left, where it went, and your statements." : undefined}
         actions={

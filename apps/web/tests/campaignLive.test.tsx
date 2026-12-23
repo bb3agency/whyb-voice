@@ -93,7 +93,7 @@ describe("the live panel of a running campaign", () => {
     });
 
     // The list polls every few seconds; one failure says so and keeps the people it had.
-    expect(await screen.findByText(/Couldn't (load|refresh) who is on a call./)).toBeTruthy();
+    expect(await screen.findByText(/Who is on a call did not (load|refresh)./)).toBeTruthy();
     expect(screen.getByText("Lakshmi")).toBeTruthy();
   });
 

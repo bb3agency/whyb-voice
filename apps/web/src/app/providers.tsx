@@ -5,7 +5,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { useState, type ReactNode } from "react";
 
 import { TooltipProvider } from "@/components/arc/tooltip";
-import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
+import { UNASKED, readAgainAfterDoubt } from "@/lib/api/afterWrite";
 import { askAgainOnMount, queryRetryDelay, shouldRetryQuery } from "@/lib/api/queryRetry";
 import { liveStaleTime } from "@/lib/live/liveStatus";
 
@@ -19,7 +19,11 @@ import { liveStaleTime } from "@/lib/live/liveStatus";
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const made: QueryClient = new QueryClient({
-      mutationCache: new MutationCache({ onError: (error) => void readAgainAfterDoubt(made, error) }),
+      mutationCache: new MutationCache({
+        onError: (error, _sent, _context, write) => {
+          if (write.meta !== UNASKED) void readAgainAfterDoubt(made, error);
+        },
+      }),
       defaultOptions: {
         queries: {
           staleTime: liveStaleTime,

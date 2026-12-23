@@ -286,7 +286,11 @@ function Problems({
               <li key={call.call_id}>
                 <Link href={href(`/c/${slug}/calls/${call.call_id}`)} className={SECONDARY_BUTTON_SM}>
                   <PhoneCall aria-hidden className="h-3.5 w-3.5" />
-                  Ring back, called {formatIST(call.at)}
+                  {/* On a phone the line over the list says it, and the time keeps to one line. */}
+                  <span>
+                    <span className="max-sm:sr-only">Ring back, called </span>
+                    {formatIST(call.at)}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -300,9 +304,10 @@ function Problems({
           className="w-full sm:w-auto"
           // Its dialog shows the wait.
           disabled={!allowed || restore.isPending}
+          aria-label={`Switch line back on: ${item.headline}`}
           onClick={() => setConfirming(item)}
         >
-          Turn line back on
+          Switch line back on
         </ActionButton>
       )}
     </li>
@@ -335,10 +340,10 @@ function Problems({
       )}
       {asking && (
         <ConfirmDialog
-          title="Turn the line back on?"
-          confirmLabel="Turn it back on"
+          title="Switch the line back on?"
+          confirmLabel="Switch it back on"
           tone="primary"
-          pendingLabel="Turning it on…"
+          pendingLabel="Switching it on…"
           status={restoreFeedback.status}
           error={restore.error}
           onCancel={() => {

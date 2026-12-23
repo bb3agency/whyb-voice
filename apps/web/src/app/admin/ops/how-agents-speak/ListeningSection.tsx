@@ -307,7 +307,7 @@ export function ListeningSection({ enabled }: { enabled: boolean }) {
 
   if (!list.data) {
     return list.error != null ? (
-      <ProblemNotice error={list.error} what="The word lists could not be read" onRetry={() => void list.refetch()} />
+      <ProblemNotice error={list.error} what="The word lists did not load." onRetry={() => void list.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the word lists" />
     );

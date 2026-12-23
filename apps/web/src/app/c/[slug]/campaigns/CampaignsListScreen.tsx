@@ -38,6 +38,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
+import { useKeptState } from "@/lib/keptState";
 
 import { CallingOutNotice } from "../CallingOutNotice";
 import { listBlockerNote } from "./blockerCopy";
@@ -102,6 +103,10 @@ function segmentOptions(
   ];
 }
 
+/** What the list was narrowed to when it was last left. */
+type ListLeft = { status: string | null; archived: boolean; search: string; page: number };
+const NOTHING_CHOSEN: ListLeft = { status: null, archived: false, search: "", page: 1 };
+
 /**
  * `/c/{slug}/campaigns`: every campaign, a page at a time (FLOWS §5).
  *
@@ -123,14 +128,21 @@ function segmentOptions(
 export function CampaignsListScreen({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const params = useSearchParams();
-  const [status, setStatus] = useState<CampaignStatus | undefined>(() =>
-    initialStatus(params.get("status")),
+  // Opening a campaign and coming back finds the list as it was left; a link that names a status
+  // opens on that alone.
+  const [left, keep] = useKeptState<ListLeft>(`campaigns:${slug}`, NOTHING_CHOSEN);
+  const [opened] = useState<ListLeft>(() =>
+    params.has("status") || params.has("archived")
+      ? { ...NOTHING_CHOSEN, status: params.get("status"), archived: params.get("archived") === "1" }
+      : left,
   );
+  const [status, setStatus] = useState<CampaignStatus | undefined>(() => initialStatus(opened.status));
   // What is typed, and the settled query the server is asked for (`SearchField.onSearch`).
-  const [archived, setArchived] = useState(() => params.get("archived") === "1");
-  const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [archived, setArchived] = useState(opened.archived);
+  const [typed, setTyped] = useState(opened.search);
+  const [search, setSearch] = useState(opened.search);
+  const [page, setPage] = useState(opened.page);
+  useEffect(() => keep({ status: status ?? null, archived, search, page }), [keep, status, archived, search, page]);
   const write = useWriteAccess(session, "leads:dispatch", "start or run campaigns");
   const refusal = write.allowed ? undefined : (write.reason ?? undefined);
   const campaigns = useCampaignPage(session, { page, pageSize: PAGE_SIZE, status, search, archived });
@@ -320,7 +332,7 @@ function CampaignRow({
         </div>
         <Link
           href={href}
-          className="block rounded-sm text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="block rounded-sm text-[0.9375rem] font-semibold leading-snug text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {campaign.name}
         </Link>
@@ -437,7 +449,7 @@ function FirstRun({ canWrite, newHref }: { canWrite: boolean; newHref: string })
         {canWrite && (
           <Link href={newHref} className={`${PRIMARY_BUTTON_LG} mt-6 justify-center max-sm:w-full`}>
             <Plus aria-hidden className="h-4 w-4" />
-            Start a campaign
+            New campaign
           </Link>
         )}
         <HowItWorks

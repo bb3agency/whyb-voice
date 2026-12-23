@@ -13,7 +13,7 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { stageLabel } from "@/lib/goalStage";
@@ -89,7 +89,7 @@ export function Card({
           }
         >
           {title && (
-            <div className={`min-w-0 ${compact ? "text-[15px]" : "text-[17px]"}`}>
+            <div className={`min-w-0 ${compact ? "text-[0.9375rem]" : "text-[1.0625rem]"}`}>
               <h2 className="inline font-semibold text-ink">{title}</h2>
               {info && (
                 <InfoTip label={title} afterWords>
@@ -469,7 +469,7 @@ export function Disclosure({
       >
         <summary className="flex cursor-pointer list-none items-baseline gap-x-3 gap-y-0.5 rounded-card max-sm:flex-wrap px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <Heading className="text-[15px] font-semibold leading-5 text-ink">{title}</Heading>
+            <Heading className="text-[0.9375rem] font-semibold leading-5 text-ink">{title}</Heading>
             {subtitle && <span className="min-w-0 text-meta text-ink-muted">{subtitle}</span>}
           </span>
           {/* Under the title on a phone, where the two on one line left the title a word a line. */}
@@ -529,7 +529,7 @@ export function Disclosure({
           <Heading
             className={clsx(
               "text-ink",
-              inline ? "text-body font-emphasis" : "text-[15px] font-semibold",
+              inline ? "text-body font-emphasis" : "text-[0.9375rem] font-semibold",
             )}
           >
             {title}
@@ -703,7 +703,7 @@ export function Avatar({
     <span
       aria-hidden
       className={clsx(
-        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[12px] font-bold text-brand-strong",
+        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[0.75rem] font-bold text-brand-strong",
         className ?? "h-9 w-9",
       )}
     >
@@ -1112,6 +1112,7 @@ export function ProblemNotice({
   /** Field names whose message the screen draws beside its control, so it is not said twice. */
   shownAtField?: readonly string[];
 }) {
+  const whatId = useId();
   const readAgain = useReadAgain(error);
   const onRetry = retryOfTheScreen ?? readAgain;
   // "Nothing was switched" is not ours to say of a write whose answer was lost: the notice's own
@@ -1166,7 +1167,7 @@ export function ProblemNotice({
       : null;
   return (
     <div role="alert" data-notice="stop" className={clsx(NOTICE_BASE, NOTICE_BAR.stop)}>
-      {what && <p className="break-words font-semibold text-ink">{what}</p>}
+      {what && <p id={whatId} className="break-words font-semibold text-ink">{what}</p>}
       {note && <p className="break-words text-ink-muted">{note}</p>}
       {headline && !(what && SAYS_ONLY_THAT_IT_FAILED.test(headline)) && (
         <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>
@@ -1204,7 +1205,7 @@ export function ProblemNotice({
         // The finger's room under the last line is the notice's own foot, not more of it.
         <div className={clsx("mt-1 flex flex-wrap items-center gap-x-4 gap-y-1", canRetry && "touch:-mb-3")}>
           {canRetry && (
-            <button type="button" onClick={onRetry} className={TEXT_ACTION}>
+            <button type="button" onClick={onRetry} aria-describedby={what ? whatId : undefined} className={TEXT_ACTION}>
               Try again
             </button>
           )}

@@ -114,7 +114,7 @@ export function ActionRow({
             onClick={open.onClick}
           >
             {open.label}
-            <ChevronRight aria-hidden className="-mr-1 h-4 w-4" />
+            <ChevronRight aria-hidden className="-mr-1 h-3.5 w-3.5" />
           </button>
         ) : (
           // With the margin the button there has, so the two take the same room.

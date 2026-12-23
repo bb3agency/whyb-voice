@@ -176,8 +176,8 @@ function Draft({ notice }: { notice: CallerNotice }) {
             title={COPY.fullHeading}
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <CopyButton value={filled} label={COPY.copy} variant="text" />
-                <ActionButton variant="secondary-sm" status={download.status} successLabel={COPY.downloaded} onClick={() => download.run()}>
+                <CopyButton value={filled} label={COPY.copy} about={COPY.fullHeading} variant="text" />
+                <ActionButton variant="secondary-sm" status={download.status} successLabel={COPY.downloaded} aria-label={`${COPY.download}: ${COPY.fullHeading}`} onClick={() => download.run()}>
                   {COPY.download}
                 </ActionButton>
                 <RowMenu

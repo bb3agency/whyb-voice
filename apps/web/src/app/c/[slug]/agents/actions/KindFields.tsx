@@ -436,7 +436,7 @@ export function KindFields({
       return (
         <ProblemNotice
           what="Your connected accounts did not load."
-          error={creds.error ?? new Error("Your connected accounts could not be loaded.")}
+          error={creds.error ?? new Error("Your connected accounts did not load.")}
           onRetry={() => void creds.refetch()}
         />
       );
@@ -570,7 +570,7 @@ found with or without +91 or a 0 in front. A record we find is updated, so no
             label="Columns the agent may read"
             value={draft.return_headers}
             onChange={set("return_headers")}
-            hint={`Column headings, comma-separated. E.g. Name, ${sheetColumnExample}`}
+            hint={`Column headings, comma-separated. For example: Name, ${sheetColumnExample}`}
           />
         </div>
       </div>

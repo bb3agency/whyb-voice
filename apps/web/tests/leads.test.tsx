@@ -1016,7 +1016,7 @@ describe("who owns a lead", () => {
     );
 
     const link = (await screen.findByRole("link", {
-      name: /Ramesh Kumar/,
+      name: /^Ramesh Kumar/,
     })) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe("/c/acme/leads/lead-a");
     // A URL reaches browser history, referrers and access logs — hard rule 6 is stricter
@@ -1055,7 +1055,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
 
     await screen.findByRole("link", { name: /Ramesh Kumar/ });
     expect(container.textContent).toContain(
-      "Couldn't load your agents.",
+      "Your agents did not load.",
     );
     expect(container.textContent).toContain(
       "Reload to call.",
@@ -1080,14 +1080,14 @@ describe("dispatching a call from the table, when a read did not answer", () => 
 
     await screen.findByRole("link", { name: /Ramesh Kumar/ });
     expect(container.textContent).toContain(
-      "Couldn't check your sign-in.",
+      "Could not check your sign-in.",
     );
     expect(screen.queryByRole("link", { name: /Call now/ })).toBeNull();
     // The owner filter goes with it, and the same sentence covers it — the chip used to
     // vanish on its own, which reads as "there is no such filter".
     expect(screen.queryByRole("button", { name: "Assigned to me" })).toBeNull();
     expect(container.textContent).toContain(
-      "Couldn't check your sign-in. Reload to call.",
+      "Could not check your sign-in. Reload to call.",
     );
   });
 
@@ -1106,7 +1106,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
       "Calls go from",
     );
     expect(container.textContent).not.toContain(
-      "Couldn't load your agents.",
+      "Your agents did not load.",
     );
   });
 

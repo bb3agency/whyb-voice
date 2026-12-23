@@ -185,6 +185,6 @@ describe("the business profile on What your agents know", () => {
     // The form is not drawn dead: the reason stands in its place.
     fireEvent.click(await screen.findByRole("radio", { name: "Plan and monthly fee" }));
     expect(screen.queryByLabelText("Plan")).toBeNull();
-    expect(screen.getAllByText(/change your business details/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/change your business profile/).length).toBeGreaterThan(0);
   });
 });

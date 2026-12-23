@@ -298,7 +298,7 @@ export function Actions({
             )
           }
         >
-          <p>{agentName}&apos;s own settings for it are thrown away.</p>
+          <p>{agentName}&apos;s own settings for it are lost.</p>
         </ConfirmDialog>
       ) : null}
     </PageStack>
@@ -418,7 +418,7 @@ function IntegrationRow({
               </Link>{" "}
               and{" "}
               <Link className={IN_TEXT_LINK} href={href(`/c/${session.orgSlug}/inbound`)}>
-                inbound lines
+                Inbound lines
               </Link>
               .
             </NoticeBox>
@@ -444,7 +444,7 @@ function IntegrationRow({
           <ul className="list-disc pl-5">
             {jobs.map((job) => (
               <li key={job.id} className="[overflow-wrap:anywhere]">
-                {job.name} ({job.kind === "campaign" ? "campaign" : "inbound line"})
+                {job.name} ({job.kind === "campaign" ? "campaign" : "Inbound line"})
               </li>
             ))}
           </ul>

@@ -18,7 +18,7 @@ import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 export default function ClientForgotPasswordPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           <ResetRequestForm title="Reset your password" authn={clientAuthn} />
         </AuthCard>

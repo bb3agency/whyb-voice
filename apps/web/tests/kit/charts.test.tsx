@@ -53,10 +53,10 @@ describe("LineChart", () => {
 
   it("shows the table on request and says so on the button", () => {
     render(<LineChart title="Calls per day" labels={labels} series={[{ label: "Answered", values: [1, 2, 3] }]} />);
-    const toggle = screen.getByRole("button", { name: "Show as table" });
+    const toggle = screen.getByRole("button", { name: "Show as table: Calls per day" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
-    expect(screen.getByRole("button", { name: "Hide table" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Hide table: Calls per day" }).getAttribute("aria-expanded")).toBe("true");
   });
 
   it("says loading, empty and failed in words, never as an empty plot", () => {
@@ -83,7 +83,7 @@ describe("A chart that is its own panel", () => {
 
   it("offers no table where every figure is printed beside the ring, and still reads it aloud", () => {
     render(<DonutChart title="How calls ended" segments={[{ label: "Booked", value: 3 }, { label: "Asked", value: 1 }]} />);
-    expect(screen.queryByRole("button", { name: "Show as table" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show as table/ })).toBeNull();
     expect(screen.getByRole("table", { name: "How calls ended" })).toBeTruthy();
   });
 
@@ -102,7 +102,7 @@ describe("A chart that is its own panel", () => {
     expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
       "About Busy hours",
       "Leads",
-      "Show as table",
+      "Show as table: Busy hours",
     ]);
   });
 });

@@ -60,7 +60,7 @@ export function TryItOn({
       </div>
       <ShowAll count={list.length} shown={offered.length} all={all} onChange={setAll} listId={listId} />
       {jobs.isPending ? <Skeleton rows={4} label="Finding its Inbound lines and campaigns" /> : null}
-      {jobs.isError ? <ProblemNotice what="Its inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
+      {jobs.isError ? <ProblemNotice what="Its Inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
       {jobs.data && list.length === 0 ? (
         <p className="text-meta text-ink-muted">No Inbound line or campaign uses it yet.</p>
       ) : null}

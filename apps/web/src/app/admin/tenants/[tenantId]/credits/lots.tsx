@@ -5,7 +5,7 @@ import { formatINRExact, formatIST } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { RestatementResult } from "@/lib/api/credits";
 import type { CreditLot } from "@/lib/api/creditLots";
-import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 
 /**
  * One lot, as the rows of the wallet's Lots view and the receipts of the writes that open
@@ -20,10 +20,10 @@ export function LotRates({ lot }: { lot: CreditLot }) {
   return (
     <>
       <span className="block whitespace-nowrap">
-        {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}/min
+        {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}
       </span>
       <span className="block whitespace-nowrap">
-        {lot.studio_label} {formatINRExact(lot.studio_inr_per_min)}/min
+        {lot.studio_label} {formatINRExact(lot.studio_inr_per_min)}
       </span>
     </>
   );
@@ -47,8 +47,8 @@ export function LotReceipt({ lot, lead }: { lot: CreditLot | null; lead: string 
   return (
     <p>
       {lead} of {formatINRExact(lot.credits_total)} at{" "}
-      {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}/min and {lot.studio_label}{" "}
-      {formatINRExact(lot.studio_inr_per_min)}/min. Those rates are frozen on it: a later change to the rate
+      {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)} and {lot.studio_label}{" "}
+      {formatINRExact(lot.studio_inr_per_min)} a minute. Those rates are frozen on it: a later change to the rate
       card does not move them.
     </p>
   );
@@ -69,14 +69,14 @@ export function LotRestatementReceipt({ result }: { result: RestatementResult })
     <>
       <p className="mt-1">
         Its lot now holds {formatINRExact(lot.credits_remaining)} of {formatINRExact(lot.credits_total)}. Its rates are
-        unchanged at {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)}/min and{" "}
-        {lot.studio_label} {formatINRExact(lot.studio_inr_per_min)}/min:{" "}
+        unchanged at {lot.clear_label} {formatINRExact(lot.clear_inr_per_min)} and{" "}
+        {lot.studio_label} {formatINRExact(lot.studio_inr_per_min)} a minute:{" "}
         <span className="font-semibold">a restatement moves totals, never rates.</span>
       </p>
       {shortfall_inr && (
         <p className="mt-1">
           {formatINRExact(shortfall_inr)} of the correction was more than the lot had left, so it
-          became overdraft on the wallet. The next payment repays that before it opens a new
+          became a debt on the wallet. The next payment repays that before it opens a new
           lot.
         </p>
       )}
@@ -98,7 +98,7 @@ const LOT_SOURCE: Readonly<Record<string, string>> = {
 export function LotOrigin({ lot }: { lot: CreditLot }) {
   return (
     <>
-      {formatIST(lot.opened_at, { year: true })}, {lookup(LOT_SOURCE, lot.source) ?? lot.source}
+      {formatIST(lot.opened_at, { year: true })}, {wordsFor(LOT_SOURCE, lot.source)}
       <Why label="Details">
         <span className="flex items-center gap-1">
           Id for support

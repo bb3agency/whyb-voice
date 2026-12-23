@@ -132,7 +132,7 @@ export function QuestionsStep({
             disabled={pending && !retry.isPending}
             onClick={() => retryFeedback.run({ brief: run.brief ?? "" })}
           >
-            <RotateCw aria-hidden className="h-4 w-4" />
+            <RotateCw aria-hidden className="h-3.5 w-3.5" />
             Try again
           </ActionButton>
         }
@@ -401,7 +401,7 @@ function TextAnswer({
         maxLength={MAX_TEXT_CHARS}
         value={answer.text}
         onChange={(event) => onChange({ ...answer, text: event.target.value })}
-        className={`${FIELD} resize-y text-[16px] leading-relaxed`}
+        className={`${FIELD} resize-y text-[1rem] leading-relaxed`}
       />
       <p className="mt-1 text-right text-meta tabular-nums text-ink-faint">
         {Array.from(answer.text).length} of {MAX_TEXT_CHARS}
@@ -432,7 +432,7 @@ function AddressAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (a
           aria-describedby={`${id}-hint`}
           value={answer.text}
           onChange={(event) => onChange({ ...answer, text: event.target.value })}
-          className={`${FIELD_GROUP_INPUT} resize-y py-2 pl-14 text-[16px] leading-relaxed`}
+          className={`${FIELD_GROUP_INPUT} resize-y py-2 pl-14 text-[1rem] leading-relaxed`}
         />
       </div>
       <p id={`${id}-hint`} className="mt-1 text-meta text-ink-faint">
@@ -488,9 +488,9 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
                 id={`${base}-name-${index}`}
                 value={row.name}
                 maxLength={120}
-                placeholder={index === 0 ? (offerExample ? `e.g. ${offerExample}` : "What callers ask about") : "Another one"}
+                placeholder={index === 0 ? (offerExample ? offerExample : "What callers ask about") : "Another one"}
                 onChange={(event) => set(index, { ...row, name: event.target.value })}
-                className={`${FIELD_INLINE} w-full text-[16px]`}
+                className={`${FIELD_INLINE} w-full text-[1rem]`}
               />
               {priced ? (
               <>
@@ -508,7 +508,7 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
                   maxLength={12}
                   placeholder="0"
                   onChange={(event) => set(index, { ...row, price: event.target.value })}
-                  className={`${FIELD_GROUP_INPUT} pl-9 text-[16px] tabular-nums`}
+                  className={`${FIELD_GROUP_INPUT} pl-9 text-[1rem] tabular-nums`}
                 />
               </span>
               </>
@@ -665,7 +665,7 @@ function TimeField({
         type="time"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD} text-[16px] tabular-nums`}
+        className={`${FIELD} text-[1rem] tabular-nums`}
       />
     </div>
   );

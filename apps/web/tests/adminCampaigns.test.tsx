@@ -88,7 +88,7 @@ describe("admin campaigns", () => {
     const { calls } = await render({
       [path]: { changed: true, status: "paused", client_notified: true },
     });
-    const rows = await screen.findAllByRole("button", { name: "Archive" });
+    const rows = await screen.findAllByRole("button", { name: /^Archive / });
     fireEvent.click(rows[1]);
     const confirm = await screen.findByRole("button", { name: "Archive it" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
@@ -107,7 +107,7 @@ describe("admin campaigns", () => {
     const { calls } = await render({
       [path]: { changed: true, status: "deleted", client_notified: true },
     });
-    const deletes = await screen.findAllByRole("button", { name: "Delete" });
+    const deletes = await screen.findAllByRole("button", { name: /^Delete / });
     expect(deletes).toHaveLength(1);
     fireEvent.click(deletes[0]);
     fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Duplicate draft" } });
@@ -126,7 +126,7 @@ describe("admin campaigns", () => {
       },
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Archived\s*1$/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restore / }));
     await screen.findByText("Restored as paused. The client was not sent a notice.");
     // The count stays while the archived list is the one on screen.
     expect(screen.getByRole("radio", { name: /^Archived\s*1$/ }).getAttribute("aria-checked")).toBe("true");
@@ -140,15 +140,15 @@ describe("admin campaigns", () => {
       }),
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Archived/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restore / }));
     await screen.findByText("This campaign was deleted.");
-    expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Restore / })).toBeTruthy();
   });
 
   it("disables every write without admin:tenants", async () => {
     await render({}, ["org:read"]);
     await screen.findAllByText(/does not have permission to/);
-    for (const button of await screen.findAllByRole("button", { name: /^(Archive|Delete)$/ })) {
+    for (const button of await screen.findAllByRole("button", { name: /^(Archive|Delete) / })) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
     }
   });

@@ -100,6 +100,6 @@ describe("a launched campaign's day-by-day chart", () => {
   it("says the read failed in words, never as zeros", async () => {
     await renderClientPage(campaignPage(), routes(problem(503, { title: "Unavailable" })));
     await openTab("Progress");
-    expect(await screen.findByText(/Couldn't load the daily figures/)).toBeTruthy();
+    expect(await screen.findByText(/The daily figures did not load/)).toBeTruthy();
   });
 });

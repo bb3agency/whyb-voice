@@ -16,18 +16,17 @@ import { ChevronsUpDown } from "lucide-react";
 
 import { Menu, type MenuItem } from "@/components/arc/menu";
 import { SIDEBAR_STRIP_BUTTON_CLASS } from "@/components/sidebarCollapse";
+import { ROLE_COPY } from "@/lib/api/members";
 import { MY_ACCOUNTS_KEY, listMyAccounts, type MyAccount } from "@/lib/authn/myAccounts";
 import { lookup } from "@/lib/lookup";
 
 export const SWITCH_LABEL = "Switch business";
 
-const ROLE_WORD: Readonly<Record<string, string>> = { owner: "Owner", staff: "Team" };
-
 export function businessItems(accounts: readonly MyAccount[], current: string, open: (slug: string) => void): MenuItem[] {
   return accounts.map((account) => ({
     id: account.slug,
     label: account.name,
-    hint: account.slug === current ? "Open now" : (lookup(ROLE_WORD, account.role) ?? undefined),
+    hint: account.slug === current ? "Open now" : (lookup(ROLE_COPY, account.role)?.label),
     disabled: account.slug === current,
     onSelect: () => open(account.slug),
   }));

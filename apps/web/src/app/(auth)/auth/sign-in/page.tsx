@@ -62,7 +62,7 @@ export default function ClientSignInPage() {
   useEffect(() => setPlace(lastPlace()), []);
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console" aside={<AuthShowcase />}>
+      <AuthPageFrame realmLabel="Client dashboard" aside={<AuthShowcase />}>
         <SignedOutToast realm="client" realmLabel="WHYB Voice" />
         <AuthCard>
           <ClientGuestOnly opening={opening(place)}>

@@ -62,6 +62,22 @@ function nonJson(status: number, statusText: string): Response {
   });
 }
 
+describe("one page with several failed reads", () => {
+  it("says which read each Try again is for", () => {
+    render(
+      <>
+        <ProblemNotice what="Your notes" error={new Error("")} onRetry={() => {}} />
+        <ProblemNotice what="Your files did not load." error={new Error("")} onRetry={() => {}} />
+      </>,
+    );
+    const said = screen.getAllByRole("button", { name: "Try again" }).map((button) => {
+      const about = button.getAttribute("aria-describedby");
+      return about ? document.getElementById(about)?.textContent : null;
+    });
+    expect(said).toEqual(["Your notes did not load.", "Your files did not load."]);
+  });
+});
+
 describe("a failure whose body was not ours", () => {
   it("still says something, when HTTP/2 leaves the reason phrase empty", async () => {
     const problem = await problemFrom(nonJson(502, ""));

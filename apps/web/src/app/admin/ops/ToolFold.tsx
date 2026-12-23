@@ -61,7 +61,7 @@ export function ToolFold({
       title={title}
       hint={description}
       info={info}
-      aside={read === "failed" ? <StatusPill tone="stop">Could not be read</StatusPill> : state}
+      aside={read === "failed" ? <StatusPill tone="stop">Did not load</StatusPill> : state}
       defaultOpen={owed || read === "failed"}
       reveal={jumps[id]}
     >

@@ -119,7 +119,7 @@ export function RestatementForm({
         }}
         onClose={onClose}
       >
-        The wallet now holds {formatINRExact(wallet.balance_inr)}.
+        Balance is now {formatINRExact(wallet.balance_inr)}.
       </LandedReceipt>
     );
   }
@@ -300,7 +300,7 @@ export function RestatementForm({
                     : !confirmed
                       ? "Type the total again to confirm."
                       : !reasonReady
-                        ? "Say why. It is stored on the entry."
+                        ? "Say why. It is kept on the entry."
                         : null
             }
           >

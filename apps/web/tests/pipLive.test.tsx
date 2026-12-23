@@ -626,10 +626,10 @@ describe("the draft view", () => {
 
   it("holds Keep and Discard behind the reason when the person cannot change the script", () => {
     render(
-      <ScriptDraftView state={readyState()} now={T0} reduced keep={idle} discard={idle} outcome={null} waitingFor="You can't change this campaign's script." />,
+      <ScriptDraftView state={readyState()} now={T0} reduced keep={idle} discard={idle} outcome={null} waitingFor="You cannot change this campaign's script." />,
     );
     expect(screen.getByRole("button", { name: "Keep" }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("You can't change this campaign's script.")).toBeTruthy();
+    expect(screen.getByText("You cannot change this campaign's script.")).toBeTruthy();
   });
 
   it("says what was saved when it was cancelled or failed", () => {

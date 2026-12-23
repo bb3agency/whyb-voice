@@ -18,6 +18,7 @@ import {
 import { shortDay, useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { type CampaignProgress, type useCampaignProgress, type useLaunchCheck } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 
 import { ConsentProvenanceAnswer, ConsentProvenanceFields } from "./ConsentProvenance";
@@ -114,6 +115,7 @@ export function LaunchGate({
   onAddPeople: () => void;
 }) {
   const { href, session } = useClientRealm();
+  const from = useFromHere();
   const declaration = useCallingNumbers(session);
   // Unknown (null) until the registration read lands: the rule's own copy stands meanwhile.
   const registration = usePeRegistration(session).data;
@@ -127,7 +129,7 @@ export function LaunchGate({
 
   const blockers = check.data?.blockers ?? [];
   const { listed, provenanceRule, todo } = checksOf(blockers, promotionalOpen);
-  const at = (path: string) => href(`/c/${slug}${path}`);
+  const at = (path: string) => from(href(`/c/${slug}${path}`));
 
   const noPeople = blockers.some((b) => b.rule === "no_contacts");
   const agentNotLive = blockers.some((b) => b.rule === "agent_not_live");

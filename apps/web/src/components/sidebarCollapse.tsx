@@ -114,10 +114,13 @@ import { BrandIcon } from "@/components/brand";
 /**
  * The panel's own classes — width in both states, plus the width transition.
  *
- * `w-[255px]` is UNPREFIXED in both arms and the rail width is `lg:`-only, which is a
+ * 255px at the usual text size, in `rem` so that the names still fit when the browser's text is set
+ * larger, and never the whole width of a phone.
+ *
+ * That width is UNPREFIXED in both arms and the rail width is `lg:`-only, which is a
  * correctness requirement rather than a style: `isCollapsed` is a desktop control (its
  * button is `lg:flex`) but it is component state that SURVIVES A RESIZE, so a bare
- * `lg:w-[72px]` left the mobile overlay drawer with no width of its own and it
+ * `lg:w-[4.5rem]` left the mobile overlay drawer with no width of its own and it
  * shrink-wrapped its content instead of being a 255px drawer. Both shells had that bug;
  * `tests/responsive.test.ts` pins it, and pins it here now that there is one expression
  * instead of two.
@@ -130,11 +133,11 @@ import { BrandIcon } from "@/components/brand";
  */
 export function sidebarPanelClass(isCollapsed: boolean): string {
   return [
-    "w-[255px]",
+    "w-[min(15.9375rem,85vw)]",
     "lg:motion-safe:transition-[width]",
     "lg:motion-safe:duration-200",
     "lg:motion-safe:ease-out",
-    isCollapsed ? "lg:w-[72px]" : "",
+    isCollapsed ? "lg:w-[4.5rem]" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -183,7 +186,7 @@ export function SidebarLabel({
  * laptop screen without scrolling; a longer list tightens them with `--row-y`.
  */
 export const SIDEBAR_ROW_CLASS =
-  "mb-px flex items-center gap-3 overflow-hidden rounded-lg px-4 py-(--row-y,0.375rem) text-[14px] leading-5 [:root:has([data-look=whyb])_&]:text-body touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+  "mb-px flex items-center gap-3 overflow-hidden rounded-lg px-4 py-(--row-y,0.375rem) text-[0.875rem] leading-5 [:root:has([data-look=whyb])_&]:text-body touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 /** An icon button at the end of the identity strip: switch business, sign out. */
 export const SIDEBAR_STRIP_BUTTON_CLASS =
@@ -239,7 +242,7 @@ function BrandWords({ title, subtitle }: { title: string; subtitle: string }) {
           {title}
         </span>
       </span>
-      <span className="block text-[11px] text-ink-muted [:root:has([data-look=whyb])_&]:text-meta">{subtitle}</span>
+      <span className="block text-[0.6875rem] text-ink-muted [:root:has([data-look=whyb])_&]:text-meta">{subtitle}</span>
     </span>
   );
 }
@@ -260,7 +263,7 @@ export function HeaderBrand({ title, subtitle }: { title: string; subtitle: stri
       <span className="hidden shrink-0 pl-4 sm:flex lg:hidden">
         <BrandIcon size={32} />
       </span>
-      <div data-header-brand className="hidden w-[255px] shrink-0 items-center gap-3 px-[18px] lg:flex">
+      <div data-header-brand className="hidden w-[15.9375rem] shrink-0 items-center gap-3 px-[1.125rem] lg:flex">
         <BrandIcon size={36} />
         <BrandWords title={title} subtitle={subtitle} />
       </div>
@@ -397,7 +400,7 @@ export function SidebarGroupHeading({
    */
   toggle?: { open: boolean; onToggle: () => void; controls: string; held?: string };
 }) {
-  const label = `absolute inset-0 truncate px-4 text-[12px] text-ink-faint leading-7 [:root:has([data-look=whyb])_&]:text-meta ${sidebarFadeClass(
+  const label = `absolute inset-0 truncate px-4 text-[0.75rem] text-ink-faint leading-7 [:root:has([data-look=whyb])_&]:text-meta ${sidebarFadeClass(
     isCollapsed,
   )}`;
   return (

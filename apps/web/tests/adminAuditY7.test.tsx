@@ -90,7 +90,7 @@ describe("ending a trial as converted", () => {
 });
 
 /*
- * Y7-02. "Cancel it" in an invitation's row menu cut the owner's live link the moment it
+ * Y7-02. "Cancel invite" in an invitation's row menu cut the owner's live link the moment it
  * was chosen: one mis-tap in a menu, beside "Wrong address?", and the owner's email stops
  * working. Every other row menu on the admin console that ends something asks first.
  */
@@ -143,7 +143,7 @@ describe("cancelling an invitation", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: `More actions for ${INVITE.email}` }));
     });
-    const choice = await screen.findByRole("menuitem", { name: "Cancel it" });
+    const choice = await screen.findByRole("menuitem", { name: "Cancel invite" });
     await act(async () => {
       fireEvent.click(choice);
     });
@@ -152,7 +152,7 @@ describe("cancelling an invitation", () => {
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
 
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel the invitation" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel invite" }));
     });
     await waitFor(() =>
       expect(calls.some((call) => call.method === "DELETE" && call.path.endsWith(INVITE.id))).toBe(true),

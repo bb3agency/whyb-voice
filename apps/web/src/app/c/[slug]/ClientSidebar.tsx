@@ -79,7 +79,7 @@ export const SELECTED_ICON = "text-ink";
 /** The same under the WHYB look, where green is also the colour of what is chosen (D-1129). */
 export function selectedRow(look: Look | undefined): { row: string; icon: string } {
   return look
-    ? { row: "bg-brand-soft font-semibold text-brand-strong", icon: "text-brand-strong" }
+    ? { row: "bg-brand-soft font-semibold text-brand-strong dark:text-brand-bright", icon: "text-brand-strong dark:text-brand-bright" }
     : { row: SELECTED_ROW, icon: SELECTED_ICON };
 }
 
@@ -188,7 +188,7 @@ export function ClientSidebar({
         {item.badge !== undefined && item.badge > 0 && (
           <span
             aria-label={`${item.badge} outstanding`}
-            className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 ${look ? "bg-danger-soft text-meta font-semibold text-danger" : `text-[10px] font-bold text-white ${BADGE_FILL[item.badgeTone ?? "stop"]}`} ${sidebarFadeClass(
+            className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 ${look ? "bg-danger-soft text-meta font-semibold text-danger" : `text-[0.625rem] font-bold text-white ${BADGE_FILL[item.badgeTone ?? "stop"]}`} ${sidebarFadeClass(
               isCollapsed,
             )}`}
           >
@@ -270,7 +270,7 @@ export function ClientSidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice" subtitle="AI agents" />
 
-      <nav ref={navRef} className={sidebarNavClass}>
+      <nav ref={navRef} aria-label="Main menu" className={sidebarNavClass}>
         <div>
           {trialView ? (
             <TrialNav

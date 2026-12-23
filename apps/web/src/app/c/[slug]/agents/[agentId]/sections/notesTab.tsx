@@ -110,7 +110,7 @@ function JobNotesRow({ job, slug }: { job: AgentJob; slug: string }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</p>
         <Link href={href(page)} className={TEXT_ACTION}>
-          {job.kind === "inbound_line" ? "Open line" : "Open campaign"}
+          {job.kind === "inbound_line" ? "Open the line" : "Open the campaign"}
         </Link>
       </div>
       {notes.isPending ? (

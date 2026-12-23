@@ -15,6 +15,7 @@ import { createContext, useContext, useState } from "react";
 
 import type { TestTry, TestTurn } from "@/lib/api/script";
 import { lookup } from "@/lib/lookup";
+import { scriptLang } from "@/lib/languageNames";
 
 import { ACTION_LABEL, languageOf } from "./testCopy";
 
@@ -123,6 +124,7 @@ function Bubble({
           {language && <span>, {language}</span>}
         </p>
         <p
+          lang={scriptLang(text)}
           className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-body text-ink ${
             right ? "rounded-br-md bg-ink/[0.06]" : "rounded-bl-md border border-line bg-surface"
           }`}

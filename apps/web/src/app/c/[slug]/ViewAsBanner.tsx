@@ -32,13 +32,17 @@ export function ViewAsBanner({ slug }: { slug: string }) {
             A hard navigation, for `SidebarSignOut`'s reason: the in-memory grant cache
             (`admin.ts::grantCache`) and this tab's TanStack cache both hold another
             account's data, and a client-side route change would carry both into the admin
-            console. `/admin` rather than the tenant's own page because this shell holds
-            the SLUG and never the tenant id — inventing a lookup to land one screen
-            deeper would be a request that can fail on the way out of a session. */}
+            console. It lands on this client's own page, where nearly every visit starts:
+            the client list made the operator find the same client a second time. */}
         <button
           type="button"
-          aria-label="Exit and return to the admin console"
-          onClick={() => window.location.assign(adminConsoleUrl(ADMIN_CONSOLE_PATH))}
+          aria-label="Exit and return to the operator console"
+          onClick={() => {
+            const id = me.data?.organization?.id;
+            window.location.assign(
+              id ? adminConsoleUrl(`${ADMIN_CONSOLE_PATH}/tenants/${id}`) : adminConsoleUrl(ADMIN_CONSOLE_PATH),
+            );
+          }}
           className="press shrink-0 rounded border border-white/50 px-3 py-0.5 text-meta font-semibold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white touch:min-h-11"
         >
           Exit
@@ -74,7 +78,7 @@ export function ViewAsBanner({ slug }: { slug: string }) {
       <div className="space-y-2 border-b border-line bg-surface px-4 py-2 lg:px-8">
         <ProblemNotice error={me.error} onRetry={() => void me.refetch()} />
         <p className="text-body text-ink-muted">
-          Opened as an operator. Open it from the admin console, or{" "}
+          Opened as an operator. Open it from the operator console, or{" "}
           <Link href={`/c/${slug}`} className="font-emphasis text-brand-strong underline">
             continue as a normal user
           </Link>

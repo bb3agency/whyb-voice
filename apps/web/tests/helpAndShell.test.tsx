@@ -107,7 +107,7 @@ describe("help pages", () => {
 
   it("offers every topic at an address with no topic", async () => {
     await renderClientPage(<HelpTopicPage params={topicParams("nothing")} />, { "/v1/me": OWNER });
-    expect(await screen.findByRole("heading", { name: "That page is not here" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: new RegExp(HELP_PAGES[3].line) })[0].getAttribute("href")).toBe(
       "/c/acme/help/leads",
     );
@@ -152,7 +152,7 @@ describe("switching business", () => {
     );
     expect(items.map((i) => [i.label, i.hint, i.disabled])).toEqual([
       ["Acme", "Open now", true],
-      ["Bhavani Seeds", "Team", false],
+      ["Bhavani Seeds", "Staff", false],
     ]);
     items[1].onSelect?.();
     expect(opened).toEqual(["bhavani"]);
@@ -231,7 +231,7 @@ describe("what your agents remember", () => {
         already_open: false,
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Forget Caller ending 4321" }));
     const dialog = await screen.findByRole("dialog", { name: /Forget Caller ending 4321/ });
     // As irreversible as "Erase someone's data", so it takes the same typed word.
     const confirm = within(dialog).getByRole("button", { name: "Forget this caller" }) as HTMLButtonElement;

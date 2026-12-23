@@ -259,7 +259,7 @@ export function TrialChipView({
   // not a panel to open first.
   if (view.kind === "ended") {
     return (
-      <Link href={creditsHref} aria-label={`Free trial ended. ${askOwner ? HOME.creditOwner : HOME.creditAction}`} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} text-ink`}>
+      <Link data-trial href={creditsHref} aria-label={`Free trial ended. ${askOwner ? HOME.creditOwner : HOME.creditAction}`} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} text-ink max-md:gap-1 max-md:px-1.5`}>
         <TrialMeter left={0} className="h-4 w-4" />
         <span>Trial ended</span>
         {askOwner ? null : <span className="hidden text-brand-strong sm:inline">{HOME.creditAction}</span>}
@@ -284,6 +284,7 @@ export function TrialChipView({
       trigger={
         <button
           type="button"
+          data-trial
           aria-label={`Free trial: ${long}. Show details`}
           className={`${BAR_STATUS} text-ink-muted hover:text-ink max-md:gap-1 max-md:px-1.5`}
         >

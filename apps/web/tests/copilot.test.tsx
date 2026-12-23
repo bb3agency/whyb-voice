@@ -1463,7 +1463,7 @@ describe("the fallback surface", () => {
     expect(fallbackTitle("/admin/tenants/:hidden/do-not-call", "admin")).toBe(
       "Do not call",
     );
-    expect(fallbackTitle("/", "admin")).toBe("Admin console");
+    expect(fallbackTitle("/", "admin")).toBe("Operator console");
   });
 
   it("STILL RENDERS THE LAUNCHER, and sends the route, no fields, and the honest fact", async () => {
@@ -1597,7 +1597,7 @@ describe("the fallback surface", () => {
     expect(await screen.findByText("Pause this campaign", { selector: "p" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: CONFIRM  }).length).toBe(1);
     expect(
-      screen.queryAllByText(/Confirming isn't available in the admin console yet/).length,
+      screen.queryAllByText(/Confirming isn't available in the operator console yet/).length,
     ).toBe(0);
   });
 
@@ -1616,7 +1616,7 @@ describe("the fallback surface", () => {
     );
     expect(
       screen.queryAllByText(
-        /Confirming isn't available in the admin console yet/,
+        /Confirming isn't available in the operator console yet/,
       ).length,
     ).toBe(0);
   });
@@ -2170,7 +2170,7 @@ describe("the assistant inside a view-as session", () => {
     // rest of this console writable in a view-as session, so a panel calling the session
     // read-only would read as a fault in the product rather than as the one rule that
     // still holds here.
-    expect(screen.getByText(/AI allowance/i)).toBeTruthy();
+    expect(screen.getByText(/this client's AI help/i)).toBeTruthy();
     expect(screen.getByText("Pip is off while you view this account")).toBeTruthy();
     expect(screen.queryByText(/read-only/i)).toBeNull();
     // FAILS IF: the ordinary panel is rendered — it loads the stored conversation on
@@ -2387,7 +2387,7 @@ describe("telling the two realms apart", () => {
     // user then has nothing at all, because the slate is `aria-hidden` by nature.
     expect(
       await screen.findByRole("heading", {
-        name: "Pip · admin console",
+        name: "Pip · operator console",
       }),
     ).toBeTruthy();
   });

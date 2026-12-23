@@ -136,7 +136,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
       {everything.error != null ? (
         <ReadFailure
           error={everything.error}
-          what="The platform's voices could not be read"
+          what="The platform's voices did not load."
           onRetry={() => void everything.refetch()}
         />
       ) : !everything.data ? (
@@ -196,7 +196,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
                   <FoundVoice voice={found} checked={selected.has(found.voice_id)} onToggle={() => toggle(found.voice_id)} />
                 ) : (
                   <p className="text-body text-ink-muted" role="status">
-                    This voice isn&rsquo;t in the last list we read. Refresh the voices, then look
+                    This voice is not in the last list we read. Refresh the voices, then look
                     again.
                   </p>
                 ))}
@@ -206,7 +206,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
 
           {filtered.length === 0 ? (
             candidates.length === 0 ? (
-              <EmptyState align="start" message="Every voice we can sell is already added" />
+              <EmptyState align="start" message="Every voice we can sell is already added." />
             ) : (
               <EmptyState
                 variant="filtered"

@@ -226,7 +226,7 @@ export function StartCampaign({
       </button>
       {asking && (
         <ConfirmDialog
-          title={shown.length > 0 ? "This campaign can't start yet" : "Start this campaign?"}
+          title={shown.length > 0 ? "This campaign cannot start yet" : "Start this campaign?"}
           confirmLabel="Start campaign"
           tone="primary"
           pendingLabel="Starting"

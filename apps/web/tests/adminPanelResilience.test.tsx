@@ -72,7 +72,7 @@ describe("a client overview panel", () => {
     expect(JSON.parse(put?.body ?? "{}")).toEqual({ applies: false });
   });
 
-  it("says it is still learning an unjudged business, with a Retry (G-D2)", async () => {
+  it("says it is still learning an unjudged business, with a Try again (G-D2)", async () => {
     const copy = {
       ...NO_BUSINESS_COPY,
       model: null,
@@ -89,7 +89,7 @@ describe("a client overview panel", () => {
       [`POST ${path}/refresh`]: { ...copy, refreshing: true },
     });
     expect(await screen.findByText("Still learning what this business does")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === `${path}/refresh`)).toBe(true),
     );

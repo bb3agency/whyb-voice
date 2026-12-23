@@ -24,7 +24,7 @@
  * and it was deleted rather than left as a second, unrendered way to draw one of these.
  * The geometry helpers below were always re-derived here rather than imported — they were
  * module-private there, and a 404 must not import from `components/marketing/` at all,
- * because that directory's figures animate through the `mk-iso-*` classes globals.css
+ * because that directory's figures animate through the `mk-*` classes globals.css
  * scopes to `[data-marketing-root]`, a marker this page does not and should not render.
  * So the deletion took nothing away from this file. It is STATIC: no animation, no JS,
  * nothing to freeze for a `prefers-reduced-motion` reader, and nothing that can rest on a

@@ -134,7 +134,7 @@ export function VoiceButton({
         setError(
           name === "NotFoundError"
             ? "No microphone found on this device."
-            : "We couldn't use your microphone. Allow it, or type it.",
+            : "We could not use your microphone. Allow it, or type it.",
         );
       }
     } finally {

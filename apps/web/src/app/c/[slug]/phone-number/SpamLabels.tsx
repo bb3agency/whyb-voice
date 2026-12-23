@@ -47,11 +47,11 @@ export function SpamLabels() {
     >
       <ol className="list-decimal space-y-3 pl-5 text-body text-ink">
         <li>
-          {SPAM_COPY.save} <Why inline>{SPAM_WHY.save}</Why>
+          {SPAM_COPY.save} <Why inline about={SPAM_COPY.save}>{SPAM_WHY.save}</Why>
         </li>
         <li className="space-y-2">
           <span className="block">
-            {SPAM_COPY.register} <Why inline>{SPAM_WHY.register}</Why>
+            {SPAM_COPY.register} <Why inline about={SPAM_COPY.register}>{SPAM_WHY.register}</Why>
           </span>
           <a
             href={HIYA_REGISTRATION_URL}
@@ -64,7 +64,7 @@ export function SpamLabels() {
           </a>
         </li>
         <li>
-          {SPAM_COPY.pause} <Why inline>{SPAM_WHY.pause}</Why>
+          {SPAM_COPY.pause} <Why inline about={SPAM_COPY.pause}>{SPAM_WHY.pause}</Why>
         </li>
       </ol>
     </Disclosure>

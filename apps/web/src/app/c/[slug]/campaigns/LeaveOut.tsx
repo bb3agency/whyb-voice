@@ -85,7 +85,7 @@ export function LeaveOut({
     <FoldSection
       title="Leave people out"
       tone="people"
-      hint="Only this campaign. Your Do-not-call list still applies to every call."
+      hint="Only this campaign. Your do-not-call list still applies to every call."
     >
       <Landlines campaignId={campaignId} disabled={disabled} refusal={refusal} />
       {stopped && <p className="mb-3 text-meta text-ink-muted">It is stopped. Start it again to change who is left out.</p>}

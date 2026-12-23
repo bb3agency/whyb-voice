@@ -85,7 +85,7 @@ export function LeadDetailsScreen() {
           })),
           {
             key: "draft",
-            label: "Drafted once from the business details",
+            label: "Drafted once from the business profile",
             value:
               fields.data.draft?.status === "done" && !fields.data.draft.reviewed
                 ? "drafted; waiting for the owner to keep the ones that fit, on this screen"

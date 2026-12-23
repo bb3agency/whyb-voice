@@ -85,7 +85,7 @@ export function HealerScreen() {
             <Panel>
               <ReadFailure
                 error={overview.error}
-                what="Whether the auto-healer is on could not be read"
+                what="Whether the auto-healer is on did not load."
                 onRetry={() => void overview.refetch()}
               />
             </Panel>
@@ -167,7 +167,7 @@ function whatsappMissing(paging: Paging): { says: string; label: string; href: s
   if (!paging.whatsapp_enabled) {
     return {
       says: "WhatsApp sending is switched off.",
-      label: "Turn it on",
+      label: "Switch it on",
       href: configHref("notifications", { setting: "whatsapp_enabled" }),
     };
   }
@@ -187,7 +187,7 @@ function SwitchedOff() {
       title="The auto-healer is switched off"
       action={
         <Link href={configHref("healer", { setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>
-          Turn it on
+          Switch it on
         </Link>
       }
       info="Only the agent settings check runs, because it also enforces the AI disclosure. Detection and notices carry on."

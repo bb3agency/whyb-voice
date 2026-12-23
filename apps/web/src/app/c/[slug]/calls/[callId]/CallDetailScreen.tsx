@@ -21,6 +21,7 @@ import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import {
   useCall,
   useCallbackEligibility,
@@ -188,6 +189,7 @@ export function CallDetailScreen({
 }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href, viewAsRequested } = useClientRealm();
+  const from = useFromHere();
   const call = useCall(session, callId);
   const eligibility = useCallbackEligibility(session, callId);
   /**
@@ -226,7 +228,7 @@ export function CallDetailScreen({
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
     noDialerReason:
       agents.error != null
-        ? "Couldn't load your agents. Reload to call."
+        ? "Your agents did not load. Reload to call."
         : !agents.data
           ? "Checking your agents…"
           : undefined,
@@ -250,7 +252,8 @@ export function CallDetailScreen({
     setShowRaw(true);
     raw.mutate();
   };
-  const back = { href: href(`/c/${slug}/calls`), label: "All calls" };
+  const wayBack = useWayBack();
+  const back = wayBack ?? { href: href(`/c/${slug}/calls`), label: "All calls" };
   // Shared between the two panels: the player publishes where it is, the transcript
   // reads it to highlight the turn being spoken and writes back when a turn is clicked.
   const playerRef = useRef<CallAudioPlayerHandle>(null);
@@ -400,7 +403,7 @@ export function CallDetailScreen({
     const missing = (
       <NoticeBox
         tone="neutral"
-        title="Couldn't load this call"
+        title="This call did not load"
         action={
           <span className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void call.refetch()}>
@@ -615,7 +618,7 @@ export function CallDetailScreen({
               ) : null
             ) : (
               <CallBackAction
-                fix={fixDestination(eligibility.data?.rule ?? "", (path) => href(`/c/${slug}${path}`), detail.agent_id)}
+                fix={fixDestination(eligibility.data?.rule ?? "", (path) => from(href(`/c/${slug}${path}`)), detail.agent_id)}
                 eligibility={eligibility}
                 callHref={callHref}
                 buttonAbove={buttonAbove}
@@ -737,8 +740,8 @@ export function CallDetailScreen({
               {notes}
               {/* Told apart from the facts above: how the call ran, and what can be made of it. */}
               <Panel>
-                <Disclosure variant="inline" title="More about this call" defaultOpen={viewAsRequested} className="-my-2">
-                  <div className="space-y-6 pt-3">
+                <Disclosure variant="row" title="More about this call" defaultOpen={viewAsRequested}>
+                  <div className="space-y-6">
                     {talk}
                     {quality}
                     {steps}

@@ -16,6 +16,7 @@ import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { BELL_ROWS, unseenAttention, useMarkNotificationsSeen, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { useKeptState } from "@/lib/keptState";
 import { lookup } from "@/lib/lookup";
 
@@ -40,6 +41,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   const { slug } = use(params);
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const queue = useAttention(session);
   const stageLabel = useStageLabel();
   const me = useMe(session);
@@ -97,7 +99,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // what is wrong and offers no button.
   const ownsCredit = useWriteAccess(session, "org:manage", "add credit").allowed;
   const linkOf = (item: AttentionItem) =>
-    item.href && (ownsCredit || !item.href.startsWith("/credits")) ? href(`/c/${slug}${item.href}`) : null;
+    item.href && (ownsCredit || !item.href.startsWith("/credits")) ? from(href(`/c/${slug}${item.href}`)) : null;
 
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {

@@ -79,7 +79,7 @@ const STATE_COPY: Record<MaintenanceWindow["state"], StateCopy> = {
     label: "Portals closed",
     tone: "stop",
     what:
-      "Client portals are closed. Inbound calls are still answered, with the maintenance message. " +
+      "Client portals are closed. Incoming calls are still answered, with the maintenance message. " +
       "Nothing is deleted.",
   },
   completed: { label: "Finished", tone: "done", what: "Everything is back." },

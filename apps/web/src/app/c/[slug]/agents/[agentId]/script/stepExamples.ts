@@ -31,7 +31,7 @@ export const MOMENT_LABEL: Record<Moment, string> = {
 /** Says which moment it is, in place of a sample line (the line is in the call's language). */
 export const MOMENT_PLACEHOLDER: Record<Moment, string> = {
   confused: "When they ask “after what?”",
-  stuck: "When they can't do it",
+  stuck: "When they cannot do it",
   busy: "When now is not a good time",
 };
 

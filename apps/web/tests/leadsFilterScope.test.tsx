@@ -26,7 +26,7 @@ import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
  * and owner — and three of its sentences were derived from two of them:
  *
  * 1. **The empty state.** `status || searchTerm` decided the title, the hint and whether a
- *    "Clear the filters" button appeared at all. An owner who ticked "Assigned to me", or
+ *    "Clear filters" button appeared at all. An owner who ticked "Assigned to me", or
  *    chose one facet value, got a correct zero-row response and the words "No leads yet —
  *    Every answered call becomes a lead within two minutes." over an account holding
  *    twelve hundred leads, with nothing offered to undo it. UX-DOCTRINE §52: a statement
@@ -183,7 +183,7 @@ describe("the empty state belongs to the filters, not to the business", () => {
     expect(screen.getByText("No people match these filters.")).toBeTruthy();
     // And the way out is OFFERED, not merely named (ux-audit F-18).
     expect(
-      screen.getByRole("button", { name: "Clear the filters" }),
+      screen.getByRole("button", { name: "Clear filters" }),
     ).toBeTruthy();
   });
 
@@ -204,7 +204,7 @@ describe("the empty state belongs to the filters, not to the business", () => {
       "Each answered call adds the caller here.",
     );
     expect(
-      screen.getByRole("button", { name: "Clear the filters" }),
+      screen.getByRole("button", { name: "Clear filters" }),
     ).toBeTruthy();
   });
 
@@ -217,12 +217,12 @@ describe("the empty state belongs to the filters, not to the business", () => {
     );
     // Nothing to clear, so nothing is offered.
     expect(
-      screen.queryByRole("button", { name: "Clear the filters" }),
+      screen.queryByRole("button", { name: "Clear filters" }),
     ).toBeNull();
   });
 });
 
-describe("'Clear the filters' clears the filters — all of them", () => {
+describe("'Clear filters' clears the filters — all of them", () => {
   it("drops the owner filter and the question, not just the status chip and the search", async () => {
     const { calls } = await renderClientPage(<LeadsPage />, routes());
     await screen.findByLabelText("Find leads by what they asked for");
@@ -240,7 +240,7 @@ describe("'Clear the filters' clears the filters — all of them", () => {
     expect(narrowed.ask).toBe("3BHK in Gachibowli");
     expect(narrowed.assigned_to).toBe("u1");
 
-    const clear = await screen.findByRole("button", { name: "Clear the filters" });
+    const clear = await screen.findByRole("button", { name: "Clear filters" });
     await act(async () => {
       fireEvent.click(clear);
     });
@@ -267,7 +267,7 @@ describe("'Clear the filters' clears the filters — all of them", () => {
       fireEvent.change(picker, { target: { value: "view-1" } });
     });
     expect(picker.value).toBe("view-1");
-    fireEvent.click(await screen.findByRole("button", { name: "Clear the filters" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(picker.value).toBe(""));
   });
 });
@@ -322,7 +322,7 @@ describe("while the next answer is on its way", () => {
     );
     await screen.findByText("No people match these filters.");
     slow = true;
-    fireEvent.click(screen.getByRole("button", { name: "Clear the filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Loading your leads")).toBeTruthy();
     expect(container.textContent).not.toContain("Nobody here yet");
     expect(screen.getByLabelText("Search leads")).toBeTruthy();
@@ -344,6 +344,18 @@ describe("while the next answer is on its way", () => {
     const { calls } = await renderClientPage(<LeadsPage />, routes());
     await waitFor(() => expect(lastSearchLens(calls).assigned_to).toBe("u1"));
     window.sessionStorage.clear();
+  });
+
+  it("keeps the search for Back from a person, and out of the browser's storage", async () => {
+    const first = await renderClientPage(<LeadsPage />, routes());
+    fireEvent.change(await screen.findByLabelText("Search leads"), { target: { value: "+919876543210" } });
+    await waitFor(() => expect(lastSearchLens(first.calls).search).toBe("+919876543210"));
+    expect(JSON.stringify({ ...window.sessionStorage, ...window.localStorage })).not.toContain("9876543210");
+    first.unmount();
+
+    const second = await renderClientPage(<LeadsPage />, routes());
+    expect(((await screen.findByLabelText("Search leads")) as HTMLInputElement).value).toBe("+919876543210");
+    await waitFor(() => expect(lastSearchLens(second.calls).search).toBe("+919876543210"));
   });
 
   it("keeps the count with the filters it was counted under", async () => {
@@ -388,7 +400,7 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
     // The assertion that would have caught it: the sentence is in the DOCUMENT, not in
     // an attribute of a control that takes no focus and receives no hover on touch.
     expect(container.textContent).toContain(
-      "A question can't be exported",
+      "A question cannot be exported",
     );
     expect(container.textContent).toContain(
       "Clear it first.",
@@ -435,7 +447,7 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     expect(container.textContent).not.toContain(
-      "A question can't be exported",
+      "A question cannot be exported",
     );
     expect(container.textContent).not.toContain(
       "Only an account owner can export leads.",
@@ -476,7 +488,7 @@ describe("the call filters (D-893) are server filters on the one lens", () => {
     expect(screen.getByRole("button", { name: /^Filters/ }).textContent).toBe("Filters· 3");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Clear the filters" }));
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     });
     await waitFor(() => {
       const lens = lastSearchLens(calls);
@@ -571,7 +583,7 @@ describe("the derivation is exhaustive over the lens, not over the filters we re
 
   it("orders the export refusal the way the button is disabled", () => {
     // A question refuses the export even for an owner who holds the permission.
-    expect(exportRefusal("3BHK", true, null)).toContain("can't be exported");
+    expect(exportRefusal("3BHK", true, null)).toContain("cannot be exported");
     expect(
       exportRefusal("", false, "Only an account owner can export leads."),
     ).toBe("Only an account owner can export leads.");

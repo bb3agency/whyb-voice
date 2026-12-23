@@ -228,8 +228,8 @@ describe("closing a client account", () => {
     expect(container.textContent).toContain("13 days");
     expect(container.textContent).toContain("Not renewing after the pilot.");
     // The disclosure the client's own notice makes, made here too.
-    expect(container.textContent).toContain("Numbers are unhooked from the agents");
-    expect(container.textContent).toContain("The numbers are not released");
+    expect(container.textContent).toContain("Nobody answers their numbers now");
+    expect(container.textContent).toContain("released before its next rent day, within 30 days");
     expect(
       screen.queryByRole("button", { name: /Close this account/ }),
     ).toBeNull();
@@ -707,11 +707,11 @@ describe("a client's invitations", () => {
     });
 
     // The form opens in a drawer from the page's one action (D-661).
-    fireEvent.click(await screen.findByRole("button", { name: "Invite somebody" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Invite someone" }));
     const address = await screen.findByLabelText("Their email address");
     await waitFor(() => expect((address as HTMLInputElement).disabled).toBe(false));
     fireEvent.change(address, { target: { value: "new.person@sri.example" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send the invitation/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Send invite/ }));
 
     expect(await screen.findByText("n***@sri.example")).toBeTruthy();
     // It closes on the answer, so a second press cannot send a second link.

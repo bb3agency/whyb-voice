@@ -12,6 +12,7 @@ import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
 import { outcomeLabel, sentimentWord } from "@/lib/callReview";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 
 /** The outcome of one person, in the owner's words. Shared with the people table. */
 export const OUTCOME_WORDS: Record<ContactOutcome, string> = {
@@ -138,6 +139,7 @@ export function CampaignResults({
   action?: ReactNode;
 }) {
   const { href } = useClientRealm();
+  const from = useFromHere();
   const nouns = useLeadNouns();
   const stageLabel = useStageLabel();
   if (results.isLoading) return <Skeleton rows={3} />;
@@ -216,7 +218,7 @@ export function CampaignResults({
             {r.recent_leads.map((lead) => (
               <li key={lead.id} className="relative flex items-center justify-between gap-3 py-2.5 touch:py-3">
                 <Link
-                  href={href(`/c/${slug}/leads/${lead.id}`)}
+                  href={from(href(`/c/${slug}/leads/${lead.id}`))}
                   className="min-w-0 text-body font-emphasis text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
                 >
                   {lead.name?.trim() || "Unnamed lead"}

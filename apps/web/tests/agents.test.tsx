@@ -802,7 +802,7 @@ describe("the page's own chrome", () => {
   it("makes each row a link to that agent", async () => {
     await renderClientPage(page, routes());
 
-    const row = await screen.findByRole("link", { name: /Reception/ });
+    const row = await screen.findByRole("link", { name: /^Reception/ });
     expect(row.getAttribute("href")).toBe("/c/acme/agents/agent-1");
   });
 });
@@ -843,7 +843,7 @@ describe("is it working today? (W8.3)", () => {
       }),
     );
     expect(await screen.findByText(/Today: 12 calls · 3 interested/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Try it" }).getAttribute("href")).toContain(
+    expect(screen.getByRole("link", { name: /^Try it: / }).getAttribute("href")).toContain(
       "/agents/agent-1?section=training",
     );
   });

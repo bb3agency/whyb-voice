@@ -112,7 +112,7 @@ export function AccountRow({
     return (
       <div className="py-3.5">
         <ProblemNotice
-          error={creds.error ?? new Error("Your connected accounts could not be loaded.")}
+          error={creds.error ?? new Error("Your connected accounts did not load.")}
           onRetry={() => void creds.refetch()}
         />
       </div>
@@ -148,7 +148,7 @@ export function AccountRow({
       <SettingRow
         label={label}
         value={<span className="text-ink-muted">{optional ? "None" : "Not connected"}</span>}
-        hint={oauth && !available ? "Not available on your account yet. Ask your WHYB Voice team." : undefined}
+        hint={oauth && !available ? "Not available on your account yet. Ask us." : undefined}
         action={connectButton}
       />
     );

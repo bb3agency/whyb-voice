@@ -36,6 +36,7 @@ import {
   useShowComplaintAddress,
 } from "@/lib/api/callComplaints";
 import { lookup } from "@/lib/lookup";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 const STATUS: Record<string, { label: string; tone: NoticeTone }> = {
   open: { label: "Proof owed", tone: "warn" },
@@ -48,7 +49,7 @@ const STATUS: Record<string, { label: string; tone: NoticeTone }> = {
 const CONSENT_STATUS: Record<string, string> = { granted: "Agreed", declined: "Said no", withdrawn: "Took it back" };
 const CONSENT_PURPOSE: Record<string, string> = {
   marketing: "marketing calls",
-  callback: "a call back",
+  callback: "a call-back",
   messaging: "messages",
   recording: "call recording",
 };
@@ -57,7 +58,7 @@ const HOUR_MS = 3_600_000;
 
 /** The one state a row shows: when its proof is due while proof is owed, else what became of it. */
 function rowState(complaint: AdminComplaint, now: number): { label: string; tone: NoticeTone } {
-  const status = lookup(STATUS, complaint.status) ?? { label: complaint.status, tone: "neutral" as const };
+  const status = lookup(STATUS, complaint.status) ?? { label: plainWords(complaint.status), tone: "neutral" as const };
   if (!AWAITING_PROOF.has(complaint.status)) return status;
   const due = complaint.proof_due_at;
   return Date.parse(due) <= now
@@ -260,7 +261,7 @@ function ComplaintDetail({ complaint, onSent }: { complaint: AdminComplaint; onS
               <li key={`${e.captured_at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-meta">
                 <span className="text-ink">{formatIST(e.captured_at)}</span>
                 <span className="text-ink-muted">
-                  {lookup(CONSENT_STATUS, e.status) ?? e.status}, {lookup(CONSENT_PURPOSE, e.purpose) ?? e.purpose}.{" "}
+                  {wordsFor(CONSENT_STATUS, e.status)}, {wordsFor(CONSENT_PURPOSE, e.purpose)}.{" "}
                   {e.source ? `From: ${e.source.replace(/_/g, " ")}` : "Source not recorded"}
                 </span>
                 {e.in_window && <StatusPill tone="ok">Inside 6 months</StatusPill>}

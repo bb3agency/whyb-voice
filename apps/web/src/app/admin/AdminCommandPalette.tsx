@@ -138,9 +138,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     out.push({
       id: "action-halt",
       group: ACTIONS,
-      label: "Stop all outbound calls",
+      label: "Halt all outgoing calls",
       hint: "Opens Operations",
-      keywords: "big red switch halt kill",
+      keywords: "big red switch stop outbound kill",
       href: "/admin/ops",
     });
     if (tenantId && client) {

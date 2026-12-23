@@ -573,12 +573,12 @@ describe("saved tests and the chat", () => {
     fireEvent.change(await screen.findByLabelText("What the caller says"), { target: { value: "chilli undha?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Avunu andi.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Start over" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Start again" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.change(screen.getByLabelText("What the caller says"), { target: { value: "delivery?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     // Clearing now would let the late reply land in the new chat under the old session.
     await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Start over" }) as HTMLButtonElement).disabled).toBe(true),
+      expect((screen.getByRole("button", { name: "Start again" }) as HTMLButtonElement).disabled).toBe(true),
     );
   });
 

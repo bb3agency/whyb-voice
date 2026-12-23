@@ -269,6 +269,7 @@ export function useRowChange(editor: { editing: boolean; close: () => void; self
  * closes the editor, so the row says "Saved" here and takes back the keyboard's place.
  */
 export function RowAction({
+  name,
   canChange,
   editing,
   changed,
@@ -276,6 +277,8 @@ export function RowAction({
   onOpen,
   onClose,
 }: {
+  /** The row's own words: a page has up to nine of these buttons. */
+  name: string;
   canChange: boolean;
   editing: boolean;
   changed: boolean;
@@ -309,6 +312,7 @@ export function RowAction({
         type="button"
         onClick={editing ? onClose : onOpen}
         aria-expanded={editing}
+        aria-label={`${editing ? "Close" : "Change"}: ${name}`}
         className={TEXT_ACTION}
       >
         {editing ? "Close" : "Change"}
@@ -501,7 +505,7 @@ function InheritedRow<T>({
         info={info}
         value={summary}
         action={
-          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
+          <RowAction name={label} canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
       {below}

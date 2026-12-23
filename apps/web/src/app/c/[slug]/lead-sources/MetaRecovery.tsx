@@ -98,7 +98,7 @@ export function MetaRecovery({
             disabled={!canWrite || waiting.length === 0}
             onClick={() => redrive.mutate(sourceId)}
           >
-            <RotateCcw aria-hidden className="h-4 w-4" />
+            <RotateCcw aria-hidden className="h-3.5 w-3.5" />
             Recover unread leads
           </ActionButton>
           <span className="text-meta text-ink-faint">

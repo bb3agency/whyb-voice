@@ -978,7 +978,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Raghava Organics");
-    expect(tileValue(container, "Trial cost we cover")).toBe("₹13.80");
+    expect(tileValue(container, "Trial calls we cover")).toBe("₹13.80");
     expect(container.textContent).not.toContain("Losing money");
     const row = container.querySelector("tbody tr") as HTMLElement;
     expect(within(row).getByText("Free trial")).toBeTruthy();
@@ -1143,14 +1143,14 @@ describe("the operator's half", () => {
     // The server's digits, trailing zeros trimmed by string surgery and never re-rounded:
     // 437.1429 stays 437.1429 (a float path would print 437.14290000000005 somewhere).
     expect(text).toContain("437.1429");
-    expect(text).toContain("₹1.1803/min");
+    expect(text).toContain("₹1.1803 a minute");
     expect(text).toContain("412");
     expect(text).toContain("688.5");
-    expect(text).toContain("₹1.8590/min");
+    expect(text).toContain("₹1.8590 a minute");
     expect(text).toContain("41 calls with a transcript across 2 clients");
     // The band is labelled as the figure this REPLACED, and is still on the card.
     expect(text).toContain(
-      "Replaces the assumed 360–540 characters a minute (₹0.9720–₹1.4580/min)",
+      "Replaces the assumed 360–540 characters a minute (₹0.9720–₹1.4580 a minute)",
     );
     expect(text).not.toContain("Not enough calls");
   });
@@ -1318,7 +1318,7 @@ describe("the voice vendors' bill on the money board", () => {
     await screen.findByText("What that rate costs on each voice");
     const text = container.textContent ?? "";
     expect(text).toContain(
-      "Cartesia (Studio): ₹3.4496 per 1,000 characters, which is ₹1.5080/min",
+      "Cartesia (Studio): ₹3.4496 per 1,000 characters, which is ₹1.5080 a minute",
     );
     // The vendor with no confirmed price gets the consequence, not a figure — even though
     // the payload carried a catalogue rate for it.

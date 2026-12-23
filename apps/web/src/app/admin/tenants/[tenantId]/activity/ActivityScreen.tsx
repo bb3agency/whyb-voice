@@ -22,6 +22,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 type ActorFilter = ActorType | "all";
 
@@ -53,18 +54,39 @@ function ViewAsMark() {
   );
 }
 
+/** The short names in the log's codes that are not words by themselves. */
+const SHORT_NAMES: Record<string, string> = {
+  auth: "Sign-in",
+  dnc: "Do-not-call",
+  dnc_list: "Do-not-call list",
+  kb: "Knowledge",
+  kb_fact: "Knowledge fact",
+  kb_source: "Knowledge",
+  kyc: "Identity check",
+  kyc_record: "Identity check",
+  ops: "Operations",
+};
+
+/** `agent.published` → "Agent published". No table of actions: a new one still reads as itself. */
+export function actionWords(action: string): string {
+  const [subject = "", ...rest] = action.split(".");
+  // "admin" only says that one of us did it, which is the column beside this one.
+  if (subject === "admin" && rest.length > 0) return plainWords(rest.join("_"));
+  return [lookup(SHORT_NAMES, subject) ?? plainWords(subject), ...rest.map((part) => part.replace(/_+/g, " "))].join(" ");
+}
+
 function onText(entry: ActivityEntry) {
   if (!entry.object_type) return "—";
   return (
     <>
-      {entry.object_type}
+      {lookup(SHORT_NAMES, entry.object_type) ?? plainWords(entry.object_type)}
       {/* The end of the id tells two rows apart; the whole of it is what a search needs. */}
       {entry.object_id && (
         <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap align-middle">
           <span className="font-mono" title={entry.object_id}>
             {entry.object_id.length > 8 ? `…${entry.object_id.slice(-6)}` : entry.object_id}
           </span>
-          {entry.object_id.length > 8 && <CopyButton value={entry.object_id} label="Copy the whole id" />}
+          {entry.object_id.length > 8 && <CopyButton value={entry.object_id} label={`Copy the whole id ending ${entry.object_id.slice(-6)}`} />}
         </span>
       )}
     </>
@@ -81,7 +103,7 @@ function onText(entry: ActivityEntry) {
 const COLUMNS: DataColumn<ActivityEntry>[] = [
   {
     id: "at",
-    header: "When (IST)",
+    header: "When",
     hideBelow: "sm", card: "none",
     className: "whitespace-nowrap text-meta text-ink-muted",
     cell: (entry) => formatIST(entry.at, { year: true }),
@@ -93,9 +115,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
     cell: (entry) => (
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Printed as itself: the vocabulary is open, and a translation table would drop
-              or mislabel the names it did not know. */}
-          <span className="break-all font-mono text-meta text-ink">{entry.action}</span>
+          <span title={entry.action} className="text-ink [overflow-wrap:anywhere]">{actionWords(entry.action)}</span>
           {entry.via_grant_id && <ViewAsMark />}
         </div>
         <p className="mt-1 text-meta text-ink-muted sm:hidden">
@@ -192,11 +212,11 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
                 newest first.{" "}
               </>
             ) : (
-              "Every audited act on this account, newest first. "
+              "Everything done on this account, newest first. "
             )}
-            <InfoTip label="the activity trail">
+            <InfoTip label="the activity log">
               <p>
-                This is a view of the tamper-evident audit ledger itself, so nothing on it
+                This is the sealed activity log itself, so nothing on it
                 can be edited or removed.
               </p>
               <p>

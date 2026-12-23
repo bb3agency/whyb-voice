@@ -227,6 +227,7 @@ export default function DevelopersPage() {
                   {/* On a phone each call is a block of its own: the request, what it does, the
                       permission. The roles are stated because `display: block` takes a table's away. */}
                   <table role="table" className="w-full text-left text-base max-sm:block sm:min-w-[40rem]">
+                    <caption className="sr-only">{group.title} endpoints</caption>
                     <thead className="bg-surface-muted text-sm text-ink-muted max-sm:sr-only">
                       <tr role="row">
                         {["Request", "What it does", "Permission"].map((column) => (
@@ -248,11 +249,11 @@ export default function DevelopersPage() {
                           role="row"
                           className="max-sm:block max-sm:space-y-2 max-sm:p-4"
                         >
-                          <Cell className="sm:whitespace-nowrap">
+                          <th role="rowheader" scope="row" className="text-left align-top font-normal max-sm:block sm:px-4 sm:py-3 sm:whitespace-nowrap">
                             <code className={`text-sm font-semibold break-words text-ink ${CODE}`}>
                               {op.method} {op.path.replace("/api/v1", "")}
                             </code>
-                          </Cell>
+                          </th>
                           <Cell className="text-pretty text-ink">
                             <Summary text={op.summary} />
                           </Cell>

@@ -377,7 +377,7 @@ export function TrialCallCard({
                   inputMode="tel"
                   autoComplete="off"
                   placeholder="9876543210 or +919876543210"
-                  className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[13px] sm:w-72`}
+                  className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[0.8125rem] sm:w-72`}
                 />
               </label>
               <div className="basis-full">
@@ -412,7 +412,7 @@ export function TrialCallCard({
                         pendingLabel={prepare.isPending ? "Getting it ready" : "Starting"}
                       >
                         <PhoneOutgoing aria-hidden className="h-4 w-4" />
-                        Make a test call
+                        Call me
                       </ActionButton>
                     </div>
                   );
@@ -428,7 +428,7 @@ export function TrialCallCard({
             )}
             {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
             {place.error && errorIsPause && !paused && <TestCallsPausedNote className="" />}
-            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what="The test call was not made." error={place.error} />}
+            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what="Could not make the test call." error={place.error} />}
             {place.error instanceof ApiProblem && place.error.code === STUDIO_MINUTES_USED && (
               <Link href={href(`/c/${session.orgSlug}/agents/${chosen}?section=voice`)} className={PRIMARY_BUTTON_SM}>
                 Choose a Clear voice

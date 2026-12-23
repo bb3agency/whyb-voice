@@ -48,8 +48,9 @@ import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
 import { stageDot } from "@/lib/resultTone";
 import { useReadAhead } from "@/lib/readAhead";
+import { unanswered, useHold } from "@/lib/useHold";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { useStageLabel } from "@/lib/api/leadStages";
+import { useLeadStages, useStageLabel } from "@/lib/api/leadStages";
 
 import { AddToCampaign, AddedNotice, type AddedToCampaign } from "./AddToCampaign";
 import {
@@ -128,6 +129,9 @@ export function LeadsScreen() {
   const stageLabel = useStageLabel();
   // `href` carries the D-22 operator marker forward on the links to each lead.
   const { session, href } = useClientRealm();
+  // The business's own stage names: the sentence above the table waits for them, or it says one
+  // name, then another, and the longer one takes a second line.
+  const unnamed = useHold(unanswered(useLeadStages(session)));
   /** Which captured field is "what they want". A failed read falls back to the core key. */
   const leadFields = useLeadFields(session);
   const needKey = leadFields.data?.need_key ?? "need";
@@ -286,9 +290,9 @@ export function LeadsScreen() {
    */
   const unavailable =
     agents.error != null
-      ? "Couldn't load your agents. Reload to call."
+      ? "Your agents did not load. Reload to call."
       : me.error != null
-        ? "Couldn't check your sign-in. Reload to call."
+        ? "Could not check your sign-in. Reload to call."
         : null;
 
   const selectedDialer = dialers?.find((agent) => agent.id === selectedAgentId);
@@ -426,11 +430,11 @@ export function LeadsScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={leads.isLoading}
+        summaryPending={(leads.isLoading || unnamed) && "120 people. 12 at Interested, 8 at Ready to book."}
         // No count until there IS one: "0 leads" while loading is a statement about the
         // business, and the wrong one.
         summary={
-          leads.data ? (
+          leads.data && !unnamed ? (
             <>
               <b className="tabular-nums">{formatCount(leads.data.total)}</b>{" "}
               {scopeLabel(shown.lens, leads.data.total, stageLabel)}.
@@ -521,7 +525,7 @@ export function LeadsScreen() {
 
             {/* STAGE, with the server's count for each beside it — the one filter a client
               uses most, and the stage tally in the same place. */}
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 max-[18rem]:flex-wrap">
               <SegmentedControl
                 label="Filter by stage"
                 value={f.status ?? ""}
@@ -540,7 +544,7 @@ export function LeadsScreen() {
               {/* L3-12: seven stages do not fit 375px, and a strip scrolled sideways hides the
                 stages a client looks for most. A phone gets the native picker instead, with
                 the same counts; `display: none` keeps only one of the two in the page. */}
-              <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted sm:hidden">
+              <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted max-[18rem]:basis-full sm:hidden">
                 Stage
                 <select
                   value={desk ? deskStage : (f.status ?? "")}

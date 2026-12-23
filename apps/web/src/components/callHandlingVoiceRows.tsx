@@ -218,7 +218,7 @@ export function SilenceRow({
             </span>
           ))}
         action={
-          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
+          <RowAction name="If the caller goes quiet" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
       {effective.nudge_phrase !== "" && (
@@ -470,7 +470,7 @@ export function FillerLinesRow({
         }
         value={fillerSummary(effective)}
         action={
-          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
+          <RowAction name="Lines the agent says while it looks something up" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
       {editing && (
@@ -630,7 +630,7 @@ export function BackgroundSoundRow({
         }
         value={ambienceSummary(effective.ambience, effective.ambience_volume_pct)}
         action={
-          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
+          <RowAction name="Background sound" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
       {editing && (

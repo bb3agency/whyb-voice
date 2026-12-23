@@ -309,7 +309,7 @@ export function BulkActionBar({
       </SelectionBar>
       {count === undefined ? (
         <p className="text-meta text-ink-muted">
-          Couldn&apos;t count the matching people. Reload to try again.
+          Could not count the matching people. Reload to try again.
         </p>
       ) : null}
 

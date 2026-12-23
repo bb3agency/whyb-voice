@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -120,6 +121,7 @@ export function LeadSourcesScreen() {
   const panelsShown = answered(held) && answered(plan);
 
   const [adding, setAdding] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null);
   const [rotating, setRotating] = useState<LeadSource | null>(null);
   const [editingFields, setEditingFields] = useState<LeadSource | null>(null);
   const [testSourceId, setTestSourceId] = useState("");
@@ -141,7 +143,7 @@ export function LeadSourcesScreen() {
     try {
       payload = JSON.parse(text);
     } catch {
-      setJsonError("This sample can’t be read. Check the quotes and commas.");
+      setJsonError("This sample cannot be read. Check the quotes and commas.");
       return;
     }
     if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
@@ -215,6 +217,7 @@ export function LeadSourcesScreen() {
               title={write.reason ?? undefined}
               className={PRIMARY_BUTTON}
             >
+              <Plus aria-hidden className="h-4 w-4" />
               Add source
             </button>
           </>
@@ -249,6 +252,7 @@ export function LeadSourcesScreen() {
         <Section panel title="Where leads come from">
             <SourcesList
               sources={sources}
+              fresh={fresh}
               activity={activity.data}
               canWrite={write.allowed}
               switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
@@ -277,7 +281,10 @@ export function LeadSourcesScreen() {
 
       <AddSourceDrawer
         open={adding}
-        onClose={() => setAdding(false)}
+        onClose={(addedId) => {
+          setAdding(false);
+          setFresh(addedId ?? null);
+        }}
         create={create}
         createStatus={createFeedback.status}
         canWrite={write.allowed}

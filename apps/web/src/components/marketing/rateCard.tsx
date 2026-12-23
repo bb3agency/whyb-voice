@@ -193,16 +193,16 @@ function PackColumns({ card, voice }: { card: PublicRateCard; voice: VoiceTier }
       // Tailwind class would be a test that a class name has not changed.
       data-rate-layout="columns"
       // `md:` on the minimum width: this table is only rendered from `md` up (its
-      // `ScrollRegion` is `hidden md:block`), so an unprefixed floor would be a 672px
+      // `ScrollRegion` is `hidden md:block`), so an unprefixed floor would be a 640px
       // minimum asserted on viewports that never paint it (`tests/responsive.test.ts`).
-      className="w-full table-fixed border-collapse text-left text-sm tabular-nums md:min-w-[42rem]"
+      className="w-full table-fixed border-collapse text-left text-sm tabular-nums md:min-w-[40rem]"
     >
       <caption className="sr-only">{caption(card, voice)}</caption>
       <thead>
         <tr className="border-y border-line">
-          <td className="w-28 py-4 text-ink-muted">You put on</td>
+          <td className="w-20 py-4 text-ink-muted lg:w-28">You put on</td>
           {card.packs.map((pack) => (
-            <th key={pack.pack_id} scope="col" className="px-3 py-4 text-lg font-semibold text-ink">
+            <th key={pack.pack_id} scope="col" className="px-1.5 py-4 text-lg font-semibold text-ink lg:px-3">
               {formatINR(pack.amount_inr)}
             </th>
           ))}
@@ -210,11 +210,11 @@ function PackColumns({ card, voice }: { card: PublicRateCard; voice: VoiceTier }
       </thead>
       <tbody>
         <tr>
-          <th scope="row" className="py-4 pe-4 font-emphasis text-ink">
+          <th scope="row" className="py-4 font-emphasis whitespace-nowrap text-ink">
             Talk time
           </th>
           {card.packs.map((pack) => (
-            <td key={pack.pack_id} className="px-3 py-4 text-base text-ink">
+            <td key={pack.pack_id} className="px-1.5 py-4 text-base whitespace-nowrap text-ink lg:px-3">
               {packMinutes(pack, voice).toLocaleString("en-IN")} min
             </td>
           ))}

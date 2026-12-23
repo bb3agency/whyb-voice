@@ -86,7 +86,7 @@ export function SetupDone({
           </Link>
         ) : null}
         <Link href={href("")} className={ready && !first ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
-          Go to dashboard
+          Go to Dashboard
         </Link>
         <Link href={href("/settings/business")} className={SECONDARY_BUTTON}>
           See all answers

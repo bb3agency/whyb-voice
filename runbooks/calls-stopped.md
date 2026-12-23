@@ -59,7 +59,7 @@ is not, it is the only one.
 | 3 | WHYB Voice's TM registration | `platform_state.tm_registration_status` | ops only — blocks EVERY tenant's campaign |
 | 4 | Admin spend cap | `plans.hard_cap_min` / `hard_cap_spend` | ops only (SQL on the audited path, then the recompute in step 2) |
 | 5 | The client's OWN spend cap | `plans.client_cap_min` / `client_cap_spend` | **client, immediately** |
-| 6 | The cap flag itself | `spend_state.capped` | ops (client screen → "Spend cap") or the client — see step 2 |
+| 6 | The cap flag itself | `spend_state.capped` | ops (client screen → "Spending limit") or the client — see step 2 |
 | 7 | Prepaid wallet empty — **the only cause here that also stops INBOUND answering (D-551)** | `credit_ledger` balance, every prepaid tier | client (top-up) or ops |
 | 8 | The client's PE registration / TM link | `dlt_registrations` | ops record it; the registrar decides it |
 | 9 | Subscriber KYC not verified | `kyc_records.status`, self-serve/trial only | ops record it (`POST /v1/admin/tenants/{id}/kyc`); the client cannot self-verify |
@@ -202,7 +202,7 @@ Three things recompute it, and one of them is not "wait":
 
 1. **ops**, immediately, on the audited path.
 
-   **Console: the client's Spend page — `/admin/tenants/{tenant_id}/spend` → "Spend cap"**
+   **Console: the client's Spend page — `/admin/tenants/{tenant_id}/spend` → "Spending limit"**
    (admin realm, `ops:manage`: this is the one control on that page whose route lives
    under `/v1/ops`). It is on the CLIENT's screen rather than on Operations because the
    route names a tenant and binds its confirmation to that tenant's id — the panel puts
@@ -537,8 +537,8 @@ the call log and reads "Ended — details coming" once it is past the longest a 
 - **Never UPDATE `spend_state.capped`, `platform_state` or a campaign's `status` by
   hand.** Each has an audited write path and a cache to invalidate; the SQL skips both.
   For `spend_state` specifically the flag is derived — the correct lever is the cap, and
-  the recompute rides with it: move the ceiling, then press **Recompute this client's
-  spend cap** on `/admin/tenants/{tenant_id}/spend` (step 2). There is a route and a screen for
+  the recompute rides with it: move the ceiling, then press **Check this client's
+  limit again** on `/admin/tenants/{tenant_id}/spend` (step 2). There is a route and a screen for
   this now, so there is no longer any reason to reach for the UPDATE.
 - **Never clear a hold with SQL.** `kyc_records` is not a flag to flip: the value of the
   row is that a named person recorded what they checked, and the audited routes write

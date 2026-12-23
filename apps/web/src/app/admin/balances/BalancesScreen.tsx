@@ -114,7 +114,7 @@ export function BalancesScreen() {
             <Panel>
               <ProblemNotice
                 error={balances.error}
-                what="Balances could not be read."
+                what="Balances did not load."
                 note="This does not mean they are fine."
                 onRetry={() => void balances.refetch()}
               />

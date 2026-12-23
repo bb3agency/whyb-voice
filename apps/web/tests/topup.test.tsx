@@ -307,6 +307,8 @@ function routes(over: Record<string, unknown> = {}) {
       max_topup_inr: "100000.00",
     },
     [PACKS]: PACK_CARD,
+    // Asked once credit has landed: a first payment opens the go-live guide.
+    "/v1/go-live": { owed_at: null, finished_at: null, current: "verify" },
     ...over,
   };
 }
@@ -913,6 +915,7 @@ describe("the payment window", () => {
             order_id: CHECKOUT_RESPONSE.razorpay_order_id,
             credit_pending: true,
           },
+          "/v1/go-live": { owed_at: "2026-09-26T04:00:30Z", finished_at: null, current: "verify" },
         }),
         "Credits",
       );
@@ -924,12 +927,17 @@ describe("the payment window", () => {
       });
       expect(await screen.findByText("Payment approved")).toBeTruthy();
       expect(screen.getByText("Adding your credit…")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
 
       credited = true;
       await act(async () => {
         await vi.advanceTimersByTimeAsync(CREDIT_POLL_MS);
       });
       expect(await screen.findByText("It is on your balance now.")).toBeTruthy();
+      // A first payment opens the go-live guide, so that is the next step rather than "Done".
+      const onward = await screen.findByRole("link", { name: "Continue going live" });
+      expect(onward.getAttribute("href")).toBe("/c/acme/go-live");
+      expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
     } finally {
       vi.useRealTimers();
     }

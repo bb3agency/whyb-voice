@@ -14,7 +14,7 @@ import {
 import { AWAITING_PROOF, useOwnComplaints } from "@/lib/api/callComplaints";
 import { type Session } from "@/lib/api/client";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 
@@ -34,7 +34,7 @@ function proofHref(phone: string | null, complaintId: string): string {
   if (phone) return whatsAppHref(phone);
   // The complaint's id, not the person's number: a mail subject is not where a number belongs.
   const subject = encodeURIComponent(`Proof of consent, complaint ${complaintId}`);
-  return `mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${subject}`;
+  return `mailto:${SUPPORT_EMAIL}?subject=${subject}`;
 }
 
 /**

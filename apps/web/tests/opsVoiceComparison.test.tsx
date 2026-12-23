@@ -129,7 +129,7 @@ afterEach(() => {
 describe("Ops > Voice comparison", () => {
   it("opens on the new round while there is none to go on with", async () => {
     renderAdminPage(<VoiceComparisonPage />, routes({ [COMPARISON_ROUNDS_PATH]: { ...COMPARISON_ROUNDS, rounds: [] } }));
-    expect(await screen.findByText("No rounds yet")).toBeTruthy();
+    expect(await screen.findByText("No rounds yet.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Start the round" })).toBeTruthy();
     // Already open, so the header does not offer to open it, and there is nothing to cancel back to.
     expect(screen.queryByRole("button", { name: "New round" })).toBeNull();
@@ -320,7 +320,7 @@ describe("Ops > Voice comparison", () => {
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     const button = within(pair).getByRole("button", { name: "Play Voice A" });
     fireEvent.click(button);
-    await within(pair).findByText(/Could not load Voice A/);
+    await within(pair).findByText(/Voice A did not load/);
     await waitFor(() => expect(button.matches(":disabled")).toBe(false));
     fireEvent.click(button);
     await waitFor(() =>
@@ -330,7 +330,7 @@ describe("Ops > Voice comparison", () => {
       { timeout: 5000 },
     );
     await waitFor(() =>
-      expect(within(pair).queryByText(/Could not load Voice A/)).toBeNull(),
+      expect(within(pair).queryByText(/Voice A did not load/)).toBeNull(),
       { timeout: 5000 },
     );
   });
@@ -399,7 +399,7 @@ describe("Ops > Voice comparison", () => {
     });
     expect(within(table).getByText("Priya Studio")).toBeTruthy();
     expect(within(table).getByText("Sarvam")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Download CSV" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeTruthy();
   });
 
   it("holds Save and next, with its reason, until both scores and a choice are in", async () => {
@@ -439,7 +439,7 @@ describe("Ops > Voice comparison", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
-    const download = await screen.findByRole("button", { name: "Download CSV" });
+    const download = await screen.findByRole("button", { name: "Export CSV" });
     fireEvent.click(download);
     expect(download.getAttribute("aria-busy")).toBe("true");
     // A second press while the first is out sends nothing.

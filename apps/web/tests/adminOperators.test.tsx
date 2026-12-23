@@ -387,7 +387,7 @@ describe("the account you are signed in as", () => {
       .filter((item) => item.getAttribute("aria-disabled") !== "true")
       .map((item) => item.textContent);
     expect(offered).toContain("Change role");
-    expect(offered).toContain("Revoke access");
+    expect(offered).toContain("Remove access");
   });
 
   it("refuses to guess a direction for a tier this build has no words for", async () => {
@@ -407,7 +407,7 @@ describe("the account you are signed in as", () => {
     const items = await rowMenuItems("Asha Rao");
     const change = items.find((item) => item.textContent?.startsWith("Change role"));
     expect(change?.getAttribute("aria-disabled")).toBe("true");
-    const revoke = items.find((item) => item.textContent === "Revoke access");
+    const revoke = items.find((item) => item.textContent === "Remove access");
     expect(revoke?.getAttribute("aria-disabled")).toBeNull();
     expect(container.textContent).toContain("auditor");
 
@@ -637,7 +637,7 @@ describe("revoking an account", () => {
     );
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Revoke access/);
+    await chooseRowAction("Asha Rao", /^Remove access/);
     // TWO STRINGS, AND THAT SEPARATION IS THE FEATURE. `phrase` is what a person reads
     // and types — the account's address. `wire` is what `X-Confirm-Action` carries, which
     // the API builds and validates and which may never be an email, because headers land
@@ -646,11 +646,11 @@ describe("revoking an account", () => {
     const phrase = operatorConfirmPhrase(operator());
     const wire = operatorRevocationConfirmation(ASHA_ID);
     type(
-      /Why you are revoking Asha Rao's access/,
+      /Why you are removing Asha Rao's access/,
       "left the company on Friday",
     );
     type(new RegExp(`Type ${phrase} to confirm`), phrase);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke access" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove access" }));
 
     await waitFor(() => {
       const sent = calls.find((call) => call.path.endsWith("/revocation"));
@@ -670,8 +670,8 @@ describe("revoking an account", () => {
     );
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Revoke access/);
-    const dialog = screen.getByRole("dialog", { name: "Revoke Asha Rao's access?" });
+    await chooseRowAction("Asha Rao", /^Remove access/);
+    const dialog = screen.getByRole("dialog", { name: "Remove Asha Rao's access?" });
     expect(dialog.textContent).toContain("Their name stays on what they decided; no record is erased.");
   });
 });
@@ -897,7 +897,7 @@ describe("what the screen says when it has no answer", () => {
     });
 
     await screen.findByText("Asha Rao");
-    await chooseRowAction("Asha Rao", /^Revoke access/);
+    await chooseRowAction("Asha Rao", /^Remove access/);
     // TWO STRINGS, AND THAT SEPARATION IS THE FEATURE. `phrase` is what a person reads
     // and types — the account's address. `wire` is what `X-Confirm-Action` carries, which
     // the API builds and validates and which may never be an email, because headers land
@@ -905,11 +905,11 @@ describe("what the screen says when it has no answer", () => {
     // `wire`, i.e. a UUID.
     const phrase = operatorConfirmPhrase(operator());
     type(
-      /Why you are revoking Asha Rao's access/,
+      /Why you are removing Asha Rao's access/,
       "left the company on Friday",
     );
     type(new RegExp(`Type ${phrase} to confirm`), phrase);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke access" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove access" }));
 
     await screen.findByText("The database is unreachable.");
     expect(container.textContent).not.toContain("Asha Rao");
@@ -919,7 +919,7 @@ describe("what the screen says when it has no answer", () => {
   it("states an empty list only when the server actually sent one", async () => {
     const { container } = renderAdminPage(<OperatorsPage />, routes(listOf()));
 
-    await screen.findByText("No admin accounts are listed");
+    await screen.findByText("No admin accounts are listed.");
     // And it says out loud that the state is impossible, because it is: the reader is
     // signed in, so at least their own account exists.
     expect(container.textContent).toContain("treat it as an incident");

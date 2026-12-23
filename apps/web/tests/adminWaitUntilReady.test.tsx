@@ -279,13 +279,13 @@ describe("the knowledge queue's one decision at a time", () => {
   it("holds every other decision, the same row's reject too, while an approval is out", async () => {
     const { calls } = renderQueue(stillLoading());
     await screen.findByText("Price list");
-    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Preview" }));
-    const approve = within(rowOf("Price list")).getByRole("button", { name: "Approve" });
+    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Preview Price list" }));
+    const approve = within(rowOf("Price list")).getByRole("button", { name: "Approve Price list" });
     await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(approve);
     await waitFor(() => expect(approve.getAttribute("aria-busy")).toBe("true"));
 
-    const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve" });
+    const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve Opening hours" });
     expect((other as HTMLButtonElement).disabled).toBe(true);
     expect(other.title).toBe("Waiting for the other decision to save.");
     fireEvent.click(other);
@@ -296,10 +296,10 @@ describe("the knowledge queue's one decision at a time", () => {
   it("gives every decision back once the approval is refused", async () => {
     renderQueue(problem(409, { title: "Already decided" }));
     await screen.findByText("Price list");
-    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Preview" }));
-    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Approve" }));
+    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Preview Price list" }));
+    fireEvent.click(within(rowOf("Price list")).getByRole("button", { name: "Approve Price list" }));
     await screen.findByText("Already decided");
-    const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    const other = within(rowOf("Opening hours")).getByRole("button", { name: "Approve Opening hours" }) as HTMLButtonElement;
     expect(other.disabled).toBe(false);
     expect(other.title).toBe("");
   });
@@ -307,7 +307,7 @@ describe("the knowledge queue's one decision at a time", () => {
   it("asks before approving a document nobody has opened", async () => {
     const { calls } = renderQueue(stillLoading());
     await screen.findByText("Price list");
-    const approve = within(rowOf("Price list")).getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    const approve = within(rowOf("Price list")).getByRole("button", { name: "Approve Price list" }) as HTMLButtonElement;
     await waitFor(() => expect(approve.disabled).toBe(false));
     fireEvent.click(approve);
     const dialog = await screen.findByRole("dialog", { name: "Approve Price list?" });

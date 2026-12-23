@@ -150,11 +150,11 @@ describe("Y6-01 a file's row offers no change to someone who may not make it", (
     expect(screen.queryByRole("menuitem", { name: /^remove$/i })).toBeNull();
   });
 
-  it("has no Throw this away under a photo's reading for staff", async () => {
+  it("has no Discard this under a photo's reading for staff", async () => {
     await knowledge(STAFF, [PHOTO]);
     fireEvent.click(await screen.findByRole("button", { name: "Read it and confirm" }));
     await screen.findByText("Thali 180");
-    expect(screen.queryByRole("button", { name: /throw this away/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /discard this/i })).toBeNull();
   });
 
   it("still offers Remove to the owner", async () => {
@@ -195,9 +195,9 @@ describe("Y6-02 what the reader did is said after it closes", () => {
   it("says a thrown-away reading was thrown away after its panel closes", async () => {
     await knowledge(OWNER, [PHOTO], { "DELETE /v1/kb/uploads/u2": { still_in_scripts: [] } });
     fireEvent.click(await screen.findByRole("button", { name: "Read it and confirm" }));
-    fireEvent.click(await screen.findByRole("button", { name: /throw this away/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Throw it away" }));
-    expect(await screen.findByText("Threw away what we read from Price board.jpg")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /discard this/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard it" }));
+    expect(await screen.findByText("Discarded what we read from Price board.jpg")).toBeTruthy();
   });
 });
 

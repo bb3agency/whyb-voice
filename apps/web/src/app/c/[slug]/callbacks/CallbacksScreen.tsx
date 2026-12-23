@@ -43,6 +43,7 @@ import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
@@ -202,7 +203,7 @@ const canChange = (row: ScheduledCallback) => row.status === "scheduled";
 export function CallbacksScreen() {
   // `href` keeps the D-22 operator session on the link to the agents screen.
   const { session, href } = useClientRealm();
-  const [view, setView] = useState("all");
+  const [view, setView] = useKeptState<string>(`callbacks:${session.orgSlug}`, "all");
   const openOnly = view === "open";
   const callbacks = useCallbacks(session, openOnly);
   // The list the menu already holds: a row carries only its agent's id.
@@ -324,9 +325,9 @@ export function CallbacksScreen() {
     ...(callable(row)
       ? [{ id: "call-now", label: "Call now", href: href(makeCallHref(session.orgSlug, { lead: row.lead_id ?? undefined, agent: row.agent_id })) }]
       : []),
-    ...(row.lead_id ? [{ id: "lead", label: "Open lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }] : []),
+    ...(row.lead_id ? [{ id: "lead", label: "Open the lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }] : []),
     ...(row.last_call_id
-      ? [{ id: "call", label: "Open call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
+      ? [{ id: "call", label: "Open the call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
       : []),
   ];
 
@@ -345,6 +346,7 @@ export function CallbacksScreen() {
               move.reset();
               setMoving({ ids: [row.id], one: row });
             }}
+            aria-label={`Move the call-back to ${whoFor(row)}`}
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <CalendarClock aria-hidden className="h-3.5 w-3.5" />
@@ -355,6 +357,7 @@ export function CallbacksScreen() {
             status={cancel.isPending && cancel.variables === row.id ? "pending" : "idle"}
             pendingLabel="Cancelling…"
             onClick={() => setStopping(row)}
+            aria-label={`Cancel the call-back to ${whoFor(row)}`}
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <PhoneOff aria-hidden className="h-3.5 w-3.5" />
@@ -567,7 +570,7 @@ export function CallbacksScreen() {
               ) : (
                 // Call-backs are switched on per agent, under its Remembering callers.
                 <Link href={href(`/c/${session.orgSlug}/agents`)} className={SECONDARY_BUTTON_SM}>
-                  Turn on in Agents
+                  Switch on in Agents
                 </Link>
               )
             }

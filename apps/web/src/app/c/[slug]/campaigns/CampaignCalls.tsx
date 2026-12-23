@@ -17,6 +17,7 @@ import { SearchField } from "@/components/arc/search-field";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatDuration, formatIST } from "@/components/ui";
 import { useCallsLog } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 
 import { CallDetailScreen } from "../calls/[callId]/CallDetailScreen";
 
@@ -31,6 +32,7 @@ function ending(call: { outcome_tag?: CallSummary["outcome_tag"]; business_outco
 
 export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: string }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const log = useCallsLog(session, { campaignId, pageSize: 25 });
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta tabular-nums text-ink-muted page-lg:flex-none page-lg:flex-nowrap">
                 <span className="[overflow-wrap:anywhere] page-lg:w-32">{ending(call)}</span>
-                <span className="page-lg:w-12 page-lg:text-right">{formatDuration(call.duration_s)}</span>
+                <span className="page-lg:w-12 page-lg:text-right">{formatDuration(call.duration_s || null)}</span>
                 <span className="whitespace-nowrap text-ink-faint page-lg:w-30">{formatIST(call.started_at ?? call.created_at)}</span>
               </div>
               <button
@@ -117,7 +119,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                     <ChevronUp aria-hidden className="h-3.5 w-3.5" />
                     Fold this call
                   </button>
-                  <Link href={href(`/c/${slug}/calls/${call.id}`)} className={SECONDARY_BUTTON_SM}>
+                  <Link href={from(href(`/c/${slug}/calls/${call.id}`))} className={SECONDARY_BUTTON_SM}>
                     <ExternalLink aria-hidden className="h-3.5 w-3.5" />
                     Open on its own page
                   </Link>

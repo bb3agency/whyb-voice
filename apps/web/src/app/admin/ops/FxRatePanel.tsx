@@ -118,7 +118,7 @@ export function FxRatePanel() {
       ) : query.error ? (
         <ProblemNotice
           error={query.error}
-          what="We could not load the exchange rate"
+          what="The exchange rate did not load."
           note="Billing keeps the last rate it had."
           onRetry={() => query.refetch()}
         />
@@ -188,22 +188,23 @@ function FxRateBody({ rate }: { rate: FxRate }) {
             <p className="text-meta text-ink-muted">First seen is when the rate first reached us, not when it was last checked.</p>
           </div>
           <table className="w-full text-left text-meta text-ink">
-            <thead className="text-ink-muted">
+            <caption className="sr-only">Recent publications</caption>
+            <thead className="text-[0.75rem] text-ink-faint">
               <tr className="border-b border-line">
-                <th scope="col" className="py-1.5 pr-3 font-normal">Rate for</th>
-                <th scope="col" className="py-1.5 pr-3 text-right font-normal">Rupees</th>
-                <th scope="col" className="py-1.5 text-right font-normal">First seen</th>
+                <th scope="col" className="py-1.5 pr-3">Rate for</th>
+                <th scope="col" className="py-1.5 pr-3 text-right">Rupees</th>
+                <th scope="col" className="py-1.5 text-right">First seen</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line align-top tabular-nums">
               {rate.history.map((row) => (
                 <tr key={`${row.source}-${row.as_of}-${row.rate}`}>
-                  <td className="py-2 pr-3 break-words">
+                  <th scope="row" className="py-2 pr-3 text-left font-normal break-words">
                     {formatISTDate(row.as_of)}
                     <span className="block text-ink-muted">
                       <FxSource source={row.source} />
                     </span>
-                  </td>
+                  </th>
                   <td className="py-2 pr-3 text-right">{row.rate}</td>
                   <td className="py-2 text-right text-ink-muted">{formatIST(row.observed_at)}</td>
                 </tr>

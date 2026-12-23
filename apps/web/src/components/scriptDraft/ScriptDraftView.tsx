@@ -11,6 +11,7 @@ import { formatWorkTime } from "@/lib/copilot/liveEvents";
 import { isTerminalPhase, type DraftPhase, type DraftStreamState } from "@/lib/scriptDraft/stream";
 
 import { LeftOutNotice } from "@/app/c/[slug]/agents/[agentId]/script/PipProposal";
+import { scriptLang } from "@/lib/languageNames";
 
 import { ScriptDiff } from "./ScriptDiff";
 
@@ -198,7 +199,7 @@ export function ScriptDraftView({
           {lines.map((line, index) => (
             <li key={line.path} className={!reduced && index === lines.length - 1 ? "live-enter" : undefined}>
               <p className="text-meta text-ink-muted">{line.label}</p>
-              <p className="text-body text-ink [overflow-wrap:anywhere]">{line.text}</p>
+              <p lang={scriptLang(line.text)} className="text-body text-ink [overflow-wrap:anywhere]">{line.text}</p>
             </li>
           ))}
         </ol>

@@ -78,10 +78,10 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
       }
     >
       {/* A later read that fails leaves the rows: one may be open with a vendor's key typed into it. */}
-      {list.data && <ReadAgainFailed className="mb-4" what="The webhooks did not load again." read={list} />}
+      {list.data && <ReadAgainFailed className="mb-4" what="The webhooks did not refresh." read={list} />}
       {!list.data ? (
         list.error ? (
-          <ProblemNotice error={list.error} what="We could not load the webhooks" onRetry={() => void list.refetch()} />
+          <ProblemNotice error={list.error} what="The webhooks did not load." onRetry={() => void list.refetch()} />
         ) : (
           <Skeleton rows={4} />
         )

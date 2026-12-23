@@ -84,7 +84,7 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
 
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client console">
+      <AuthPageFrame realmLabel="Client dashboard">
         {/* The same card and heading as the sign-in return beside it: on the public doors'
             moving ground, text without a card behind it runs over the pattern. */}
         <AuthCard>
@@ -101,7 +101,7 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
                     ? "Close this window and start again on Integrations."
                     : restart
                       ? "Start again from Integrations."
-                      : "Start again from your console."
+                      : "Start again from your dashboard."
                 }`}
               />
               {inPopup ? (
@@ -118,7 +118,7 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
                 </Link>
               ) : (
                 <Link href={clientConsoleUrl("/c")} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
-                  Open your console
+                  Open your dashboard
                 </Link>
               )}
             </>

@@ -118,6 +118,16 @@ describe("SegmentedControl", () => {
     expect(screen.getByRole("radio", { name: "Archived" }).getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("draws the chosen one of a long row in the selected green, at every width", () => {
+    const labels = ["All", "New", "Contacted", "Interested", "Ready to book"];
+    render(
+      <SegmentedControl label="Stage" value="New" onValueChange={() => undefined} options={labels.map((label) => ({ value: label, label }))} />,
+    );
+    const face = (name: string) => screen.getByRole("radio", { name }).className.split(/\s+/);
+    expect(face("New")).toEqual(expect.arrayContaining(["border-transparent", "bg-brand-soft", "text-brand-strong"]));
+    expect(face("All")).toEqual(expect.arrayContaining(["border-line", "bg-surface"]));
+  });
+
   it("checks nothing when the value matches no option, rather than pretending the first", () => {
     render(<Segmented initial="unknown" />);
     for (const radio of screen.getAllByRole("radio")) {
@@ -217,7 +227,7 @@ describe("DataTable", () => {
       { id: "seconds", header: "Length", cell: (c) => String(c.seconds) },
     ];
     render(<DataTable rows={rows} columns={withBlock} getRowId={(c) => c.id} label="Calls" />);
-    const title = screen.getByText("Asha").closest("td")!;
+    const title = screen.getByRole("rowheader", { name: "Asha" });
     // `max-w-0` truncates inside a table and collapses a block to nothing: the card undoes it.
     expect(title.className).toContain("max-sm:max-w-none");
     const block = screen.getAllByText("in_progress")[0]!.closest("td")!;
@@ -249,7 +259,7 @@ describe("DataTable", () => {
     ];
     render(<DataTable rows={rows} columns={withActions} getRowId={(c) => c.id} label="Team" />);
     const ashaRow = screen.getByText("Asha").closest("tr")!;
-    const [, actions, note] = [...ashaRow.querySelectorAll("td")];
+    const [actions, note] = [...ashaRow.querySelectorAll("td")];
     // An empty cell: `:empty` in CSS. jsdom applies no Tailwind, so the class is the contract.
     expect(actions!.matches(":empty")).toBe(true);
     expect(actions!.className).toContain("max-sm:empty:hidden");

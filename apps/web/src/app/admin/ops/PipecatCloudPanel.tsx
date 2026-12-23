@@ -82,10 +82,10 @@ export function PipecatCloudPanel({
         )
       }
     >
-      {overview.data && <ReadAgainFailed className="mb-4" what="The call loop did not load again." read={overview} />}
+      {overview.data && <ReadAgainFailed className="mb-4" what="The call loop did not refresh." read={overview} />}
       {!overview.data ? (
         overview.error ? (
-          <ProblemNotice error={overview.error} what="We could not read our call loop on Pipecat Cloud" onRetry={() => void overview.refetch()} />
+          <ProblemNotice error={overview.error} what="The call loop did not load." onRetry={() => void overview.refetch()} />
         ) : (
           <Skeleton rows={3} />
         )
@@ -304,10 +304,10 @@ function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
                 ref={next.control(row.session_id)}
                 className={SECONDARY_BUTTON_SM}
                 aria-expanded={open}
-                aria-label={`${open ? "Close" : "Look at"} the session: ${since}`}
+                aria-label={`${open ? "Close" : "Open"} the session: ${since}`}
                 onClick={() => setOpenId(open ? null : row.session_id)}
               >
-                {open ? "Close" : "Look at it"}
+                {open ? "Close" : "Open"}
               </button>
             </div>
             {open && (
@@ -366,7 +366,7 @@ function SessionDetail({
     return (
       <ProblemNotice
         error={seen.error}
-        what="We could not read this session"
+        what="This session did not load."
         onRetry={() => void seen.refetch()}
       />
     );
@@ -508,11 +508,11 @@ function Account() {
     );
   }
   return (
-    <div ref={opened} tabIndex={-1} aria-label="The Pipecat Cloud account" className="outline-none">
+    <div ref={opened} tabIndex={-1} role="group" aria-label="The Pipecat Cloud account" className="outline-none">
       {account.error ? (
         <ProblemNotice
           error={account.error}
-          what="We could not read the Pipecat Cloud account"
+          what="The Pipecat Cloud account did not load."
           onRetry={() => void account.refetch()}
         />
       ) : !account.data ? (
@@ -584,14 +584,14 @@ function Logs() {
     <div className="space-y-3">
       <SearchField
         label="Find in the log"
-        placeholder="Call id or event, e.g. call_ended"
+        placeholder="Call id or event, like call_ended"
         value={typed}
         onValueChange={setTyped}
         onSearch={(words) => setFind(searchable(words))}
         className="max-w-xl"
       />
       {logs.error ? (
-        <ProblemNotice error={logs.error} what="We could not load the log" onRetry={() => void logs.refetch()} />
+        <ProblemNotice error={logs.error} what="The log did not load." onRetry={() => void logs.refetch()} />
       ) : !logs.data ? (
         <Skeleton rows={2} />
       ) : logs.data.lines.length === 0 ? (

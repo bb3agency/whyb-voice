@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { useAdminAccess } from "@/app/admin/access";
+import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
@@ -81,8 +81,10 @@ function stoppedLine(balances: Balances): string {
 /** On the admin home: one quiet line while nothing runs out, the worst services when one does. */
 export function BalancesHomeCard() {
   const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
+  const asking = identityAnswerPending(useAdminMe());
   const balances = useBalances(access.allowed);
-  if (!access.allowed) return null;
+  // Its place is kept while who is asking is still being read: the list under it is typed into.
+  if (!access.allowed && !asking) return null;
   const open = (
     // Pulled back by the height its touch target adds, so the panel's foot is not deeper than its head.
     <Link href={BALANCES_HREF} className={`${TEXT_ACTION} touch:-my-2.5`}>
@@ -102,7 +104,7 @@ export function BalancesHomeCard() {
     return (
       <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="text-body text-ink">
-          <span className="font-semibold">Balances could not be read.</span>{" "}
+          <span className="font-semibold">Balances did not load.</span>{" "}
           <span className="text-ink-muted">Check them yourself.</span>
         </p>
         {open}

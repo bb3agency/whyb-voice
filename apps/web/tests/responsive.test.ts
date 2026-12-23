@@ -78,7 +78,7 @@ describe("form controls do not trigger the iOS zoom", () => {
     const block = /@media \(pointer: coarse\) \{[\s\S]*?\n\}/.exec(css)?.[0] ?? "";
     expect(block, "no `@media (pointer: coarse)` block in globals.css").not.toEqual("");
     expect(block).toMatch(/input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/);
-    expect(block).toMatch(/font-size:\s*16px/);
+    expect(block).toMatch(/font-size:\s*max\(16px, 1rem\)/);
   });
 
   it("keeps that rule out of a cascade layer, where `text-sm` would beat it", () => {

@@ -185,7 +185,7 @@ function PracticeFrame({
   return (
     <Frame
       headingLevel={3}
-      title={bare ? "Call" : "Practice call"}
+      title={bare ? "Call" : "Test call"}
       description={description}
       action={action}
     >
@@ -314,7 +314,7 @@ function TrialTestCall({
           }
         >
           <PhoneOutgoing aria-hidden className="h-4 w-4" />
-          Ring my phone
+          Call me
         </ActionButton>
         {!trial.can_call && trial.blocked_reason ? (
           <p role="status" className="text-meta text-warn">

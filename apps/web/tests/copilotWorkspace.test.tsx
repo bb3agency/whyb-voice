@@ -197,10 +197,10 @@ describe("Pip's own page", () => {
     const routes: Record<string, unknown> = { ...workspaceRoutes(), "/v1/copilot/approvals": new NoReply() };
     await renderClientPage(page, routes);
     const again = await screen.findByRole("button", { name: /Try again/ });
-    expect(screen.getByText("Couldn't check")).toBeTruthy();
+    expect(screen.getByText("Could not check")).toBeTruthy();
     routes["/v1/copilot/approvals"] = workspaceRoutes()["/v1/copilot/approvals"];
     fireEvent.click(again);
-    await waitFor(() => expect(screen.queryByText("Couldn't check")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Could not check")).toBeNull());
   });
 
   it("names a task that waits for the person once, in the list of what waits", async () => {
@@ -231,7 +231,7 @@ describe("the figures beside the conversation when nothing answers", () => {
       "/v1/copilot/routines": new NoReply(),
     });
     expect(await screen.findByText("What waits for you and what is running did not load.")).toBeTruthy();
-    expect(screen.queryByText("Couldn't check")).toBeNull();
+    expect(screen.queryByText("Could not check")).toBeNull();
   });
 });
 

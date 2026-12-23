@@ -93,7 +93,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   classification_not_campaignable: {
     text: "Choose Service or Promotional for this campaign.",
-    why: "It is filed as transactional, which a campaign can't be.",
+    why: "It is filed as transactional, which a campaign cannot be.",
     owner: "client",
   },
   no_contacts: { text: "Add the people to call.", owner: "client" },
@@ -112,7 +112,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     owner: "whyb",
   },
   number_not_on_carrier: {
-    text: "Your number can't make calls any more.",
+    text: "Your number cannot make calls any more.",
     why: "Get a new number and the campaign goes on by itself.",
     owner: "client",
   },
@@ -145,7 +145,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   platform_fee_overdue: {
     text: "Platform fee unpaid. Outgoing calls paused.",
-    why: "Pay it from Billing and calls start again.",
+    why: "Pay it in Credits & billing and calls start again.",
     owner: "client",
   },
   payment_dispute: {
@@ -155,11 +155,11 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   agreements_not_accepted: { text: "Accept the updated terms.", owner: "client" },
   account_suspended: {
-    text: "This account is suspended. It can't make calls.",
+    text: "This account is suspended. It cannot make calls.",
     why: "Contact us to find out why.",
     owner: "whyb",
   },
-  account_closed: { text: "This account is closed. It can't make calls.", owner: "whyb" },
+  account_closed: { text: "This account is closed. It cannot make calls.", owner: "whyb" },
   national_dnd_scrub_missing: {
     text: "Waiting for today's national do-not-disturb check.",
     why:
@@ -179,7 +179,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   consent_provenance_missing: {
     text: "Say where this list came from.",
-    why: "A list we can't trace to people agreeing to be called can't be called.",
+    why: "A list we cannot trace to people agreeing to be called cannot be called.",
     owner: "client",
   },
   consent_source_refused: {
@@ -236,7 +236,7 @@ export const LIST_PROVENANCE_COPY: Record<
   { badge: string; tone: NoticeTone }
 > = {
   consent_provenance_missing: { badge: "Needs where the list came from", tone: "warn" },
-  consent_source_refused: { badge: "Can't be launched: bought list", tone: "stop" },
+  consent_source_refused: { badge: "Cannot be launched: bought list", tone: "stop" },
 };
 
 /**
@@ -253,7 +253,7 @@ export function listBlockerNote(
     return LIST_PROVENANCE_COPY.consent_source_refused;
   const count = campaign.launch_blockers ?? 0;
   if (count > 0)
-    return { badge: count === 1 ? "Can't launch yet: 1 thing to fix" : `Can't launch yet: ${count} things to fix`, tone: "warn" };
+    return { badge: count === 1 ? "Cannot launch yet: 1 thing to fix" : `Cannot launch yet: ${count} things to fix`, tone: "warn" };
   return lookup(LIST_PROVENANCE_COPY, campaign.consent_provenance_blocker ?? null);
 }
 
@@ -296,7 +296,7 @@ export function fixDestination(
   if (rule === "no_credits" || rule === "trial_campaigns_unavailable")
     return { href: at("/billing?tab=credits"), label: "Add credit" };
   if (rule === "spend_cap") return { href: at("/billing?tab=usage"), label: "Raise spending limit" };
-  if (rule === "platform_fee_overdue") return { href: at("/billing"), label: "Pay in Billing" };
+  if (rule === "platform_fee_overdue") return { href: at("/billing"), label: "Pay the fee" };
   if (rule === "agreements_not_accepted") return { href: at("/agreements"), label: "Read and accept" };
   if (KYC_BLOCKERS.includes(rule)) return { href: at("/verify-business"), label: "Verify your business" };
   if (A2P_DECLARATION_BLOCKERS.includes(rule))
@@ -304,7 +304,7 @@ export function fixDestination(
     return { href: `${at("/verify-business")}#calling-numbers`, label: "Confirm your calling numbers" };
   if (rule === "number_missing" || rule === "number_not_on_carrier")
     return { href: at("/phone-number"), label: "Get a number" };
-  if (rule.startsWith("number_")) return { href: at("/phone-number"), label: "Open Phone number" };
+  if (rule.startsWith("number_")) return { href: at("/phone-number"), label: "Open Phone numbers" };
   if (rule === "agent_not_live" || rule === "agent_inbound_only" || rule === "disclosure_missing")
     return { href: at("/agents"), label: "Open Agents" };
   return undefined;

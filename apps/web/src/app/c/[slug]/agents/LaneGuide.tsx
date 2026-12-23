@@ -97,7 +97,7 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
         />
         <LaneList
           title="Ask us"
-          hint="We can't tell when these apply."
+          hint="We cannot tell when these apply."
           lanes={unclassified}
         />
       </div>

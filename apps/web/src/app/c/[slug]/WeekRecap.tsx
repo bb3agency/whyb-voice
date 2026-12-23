@@ -211,14 +211,14 @@ export function recapActions({
     agents && agents.length > 0
       ? {
           key: "open-agents",
-          label: agents.length === 1 ? "Open agent" : "See agents",
+          label: agents.length === 1 ? "Open the agent" : "Open Agents",
           href: agents.length === 1 ? `/agents/${agents[0]!.id}` : "/agents",
         }
       : null;
   const canCampaign = access.runCampaigns && !testCallsOnly && (agents ?? []).some(canDialOut);
   const noCampaign = campaigns !== undefined && campaigns.length === 0;
   const campaign: Candidate | null = canCampaign
-    ? { key: "campaign", label: noCampaign ? "Start a campaign" : "Open campaigns", href: "/campaigns" }
+    ? { key: "campaign", label: noCampaign ? "New campaign" : "Open Campaigns", href: "/campaigns" }
     : null;
   const calls: Candidate | null = data.calls_7d > 0 ? { key: "calls", label: "See calls", href: "/calls" } : null;
 

@@ -258,7 +258,8 @@ describe("the setup wizard", () => {
       "/v1/business-profile": profile({ hours: [] }),
     });
     await screen.findByRole("heading", { name: "Opening hours" });
-    const opens = document.getElementById("profile-business_hours-tue-opens") as HTMLInputElement;
+    // Named with its day: seven boxes each called "Opens" say nothing to a screen reader.
+    const opens = screen.getByLabelText("Tuesday, opens") as HTMLInputElement;
     fireEvent.change(opens, { target: { value: "09:00" } });
     // Half a day is not a mistake while it is being typed; asking to save it is.
     expect(screen.queryByText("Give both times, or tick Closed.")).toBeNull();

@@ -29,7 +29,7 @@ export function IconTile({
       {hasLogo ? (
         <ServiceLogo service={service} className="h-6 w-6" />
       ) : Icon ? (
-        <Icon className="h-5 w-5 text-ink-muted" strokeWidth={1.75} />
+        <Icon className="h-5 w-5 text-ink-muted" />
       ) : null}
     </span>
   );

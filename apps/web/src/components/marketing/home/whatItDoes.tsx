@@ -23,10 +23,8 @@ import { MockStage } from "./mockups/stage";
  *  1. inbound answering — `apps/api/agents/models.py:43` (`AgentDirection`), 24/7 default
  *     per `apps/api/agents/business_hours.py`;
  *  2. outbound follow-up — `apps/api/campaigns/service.py` + the retry ladder in
- *     `apps/workers/campaign_dispatch.py:1147`; contacts are PASTED — the CAMPAIGN screens
- *     take no file. The ground is the CAMPAIGN screens specifically: the console does have
- *     a file input (`app/c/[slug]/knowledge/AddDocument.tsx`, D-534), so "no file input
- *     anywhere in this console" is not available as a reason;
+ *     `apps/workers/campaign_dispatch.py:1147`; the list is an Excel or CSV file, or
+ *     pasted rows (`campaigns/ContactEditor.tsx`);
  *  3. qualification — `apps/api/crm/schemas.py:29`, `apps/workers/pipeline.py:179`;
  *  4. appointments and callbacks — the `calendar` action kind
  *     (`apps/api/actions/models.py:53`, `apps/api/actions/calendar.py`, gated by
@@ -75,7 +73,7 @@ const CAPABILITIES: readonly {
     title: "Follow-up",
     benefit: "Every enquiry gets a first attempt",
     body:
-      "Paste in a list, or let a web enquiry become a call on its own. No-answers are " +
+      "Upload a list, or let a web enquiry become a call on its own. No-answers are " +
       "tried again a set number of times, and it stops when you pause it.",
     figure: <FollowUpVignette />,
     span: "lg:col-span-2",
@@ -144,7 +142,7 @@ export function WhatItDoes() {
               className={`flex flex-col overflow-hidden rounded-xl border border-line bg-surface ${
                 span === "lg:col-span-6"
                   ? "sm:max-lg:col-span-full lg:flex-row"
-                  : "sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0"
+                  : "sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0 sm:max-lg:nth-[5]:col-span-full"
               } ${HOME.panelLift} ${span}`}
             >
               <div className={`p-5 sm:p-7 ${span === "lg:col-span-6" ? "lg:w-1/2 lg:self-center" : ""}`}>

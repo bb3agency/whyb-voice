@@ -121,7 +121,7 @@ export function WhatItKnows({
           <Skeleton rows={4} label="Loading pinned facts" />
         </Panel>
         <Panel>
-          <Skeleton rows={8} label="Loading your business details" />
+          <Skeleton rows={8} label="Loading your business profile" />
         </Panel>
       </div>
     );
@@ -409,7 +409,7 @@ function FactsStatus({ state, any }: { state: string; any: boolean }) {
   if (state === "publishing") {
     return <span className="text-shimmer text-meta text-ink-muted">Reaching your agents…</span>;
   }
-  if (state === "in_review") return <StatusPill tone="warn">Waiting for review</StatusPill>;
+  if (state === "in_review") return <StatusPill tone="warn">In review</StatusPill>;
   if (state === "live") return <StatusPill tone="ok">In use</StatusPill>;
   return null;
 }
@@ -493,7 +493,7 @@ function PinnedFacts({
     >
       <div className={ROWS_IN_PANEL}>
         {adding ? <PinnedForm onDone={() => setAdding(false)} /> : null}
-        {reorder.error ? <ProblemNotice what="The order did not change." error={reorder.error} /> : null}
+        {reorder.error ? <ProblemNotice what="Could not change the order." error={reorder.error} /> : null}
         {notYetOn.length > 0 ? (
           <ul className="mt-0! mb-3! space-y-1" aria-label="Agents that do not have these facts yet">
             {notYetOn.map((entry) => (
@@ -792,7 +792,7 @@ function FactRow({
             />
             {valid.error("text")}
           </div>
-          {edit.error ? <ProblemNotice what="That fact was not saved." error={edit.error} /> : null}
+          {edit.error ? <ProblemNotice what="Could not save that fact." error={edit.error} /> : null}
           <div className="flex gap-2">
             <ActionButton
               type="submit"
@@ -929,7 +929,7 @@ export function knowledgeTally({
 function TallyList({ tally }: { tally: KnowledgeTally }) {
   const entries: { anchor: string; label: string }[] = [];
   if (tally.business > 0) {
-    entries.push({ anchor: ANCHORS.business, label: `${formatCount(tally.business)} from business details` });
+    entries.push({ anchor: ANCHORS.business, label: `${formatCount(tally.business)} from your business profile` });
   }
   if (tally.pinned > 0)
     entries.push({ anchor: ANCHORS.pinned, label: `${formatCount(tally.pinned)} pinned` });

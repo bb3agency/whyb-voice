@@ -72,7 +72,7 @@ describe("the campaign list", () => {
     expect(link.getAttribute("href")).toBe(`/c/acme/campaigns/${CAMPAIGN_ID}?from=list`);
     const list = screen.getByRole("list", { name: "Your campaigns" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(container.textContent).toContain("Can't be launched");
+    expect(container.textContent).toContain("Cannot be launched");
     expect(container.textContent).not.toContain("consent_source_refused");
     // The row's fix names what it fixes: a bare "Correct" or "Answer" asked no visible question.
     expect(screen.getByRole("link", { name: "Fix list source: Bought list pilot" }).getAttribute("href")).toBe(
@@ -200,6 +200,26 @@ describe("the campaign list", () => {
     );
   });
 
+  it("opens as it was left after one of its campaigns was opened", async () => {
+    const table = {
+      "/v1/me": ME,
+      [LIST_PATH]: pageFixture([CAMPAIGN, RUNNING]),
+      "/v1/campaigns/page?limit=25&offset=0&status=draft": pageFixture([CAMPAIGN]),
+      "/v1/campaigns/page?limit=25&offset=0&status=draft&q=diw": pageFixture([CAMPAIGN]),
+    };
+    const first = await renderClientPage(listPage(), table);
+    const search = await screen.findByRole("searchbox", { name: "Search campaigns by name" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Drafts/ }));
+    fireEvent.change(search, { target: { value: "diw" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await vi.waitFor(() => expect(first.calls.some((c) => c.path.endsWith("q=diw"))).toBe(true));
+    first.unmount();
+
+    await renderClientPage(listPage(), table);
+    expect(((await screen.findByRole("searchbox", { name: "Search campaigns by name" })) as HTMLInputElement).value).toBe("diw");
+    expect((await screen.findByRole("radio", { name: /Drafts/ })).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("says nothing matches, not that there are none, when a search hides every campaign", async () => {
     const rendered = await renderClientPage(listPage(), {
       "/v1/me": ME,
@@ -325,10 +345,10 @@ describe("the first visit", () => {
       [LIST_PATH]: pageFixture([]),
     });
     await screen.findByRole("heading", { name: "No campaigns yet" });
-    expect(screen.getByRole("link", { name: "Start a campaign" }).getAttribute("href")).toBe(
+    // One link by that name on the page: the toolbar's own waits for a first campaign.
+    expect(screen.getByRole("link", { name: "New campaign" }).getAttribute("href")).toBe(
       "/c/acme/campaigns/new",
     );
-    expect(screen.queryByRole("link", { name: "New campaign" })).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(container.querySelectorAll("ol li")).toHaveLength(3);
@@ -341,7 +361,7 @@ describe("the first visit", () => {
       [LIST_PATH]: pageFixture([]),
     });
     await screen.findByRole("heading", { name: "No campaigns yet" });
-    expect(screen.queryByRole("link", { name: "Start a campaign" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "New campaign" })).toBeNull();
   });
 });
 

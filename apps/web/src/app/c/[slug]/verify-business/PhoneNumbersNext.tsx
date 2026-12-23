@@ -6,6 +6,7 @@ import { Section } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { numberStage, useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 
 /**
  * Verifying the business is step 1 of getting a phone number in its own name (D-693); this
@@ -15,6 +16,7 @@ import { useClientRealm } from "@/lib/api/session";
  */
 export function PhoneNumbersNext() {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const status = useOwnNumbersStatus(session);
   if (!status.data?.available) return null;
   const step = status.data.step;
@@ -31,8 +33,8 @@ export function PhoneNumbersNext() {
   return (
     <Section panel title="Phone numbers in your business's name">
       <p className="text-body text-ink">{sentence}</p>
-      <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={`mt-3 ${SECONDARY_BUTTON_SM}`}>
-        Go to phone numbers
+      <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={`mt-3 ${SECONDARY_BUTTON_SM}`}>
+        Open Phone numbers
       </Link>
     </Section>
   );

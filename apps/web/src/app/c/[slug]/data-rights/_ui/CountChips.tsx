@@ -15,7 +15,7 @@ export function CountChips({ counts }: { counts: [label: string, value: number][
       {counts.map(([label, value]) => (
         <div key={label} className="flex flex-col-reverse justify-end">
           <dt className="text-meta text-ink-muted">{label}</dt>
-          <dd className="text-[18px] font-semibold tabular-nums text-ink">{formatCount(value)}</dd>
+          <dd className="text-[1.125rem] font-semibold tabular-nums text-ink">{formatCount(value)}</dd>
         </div>
       ))}
     </dl>

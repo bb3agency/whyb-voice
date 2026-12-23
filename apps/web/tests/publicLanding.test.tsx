@@ -199,7 +199,11 @@ describe("the landing page's claims", () => {
   it("claims no data residency, storage location or certification", async () => {
     const { container } = render(await Home());
     const text = container.textContent ?? "";
-    expect(text).not.toMatch(
+    // The one sentence that may hold the banned words, because it denies them. Required whole and
+    // taken out whole: without its "does not mean" it is a claim again and fails below.
+    const denial = "That the company is Indian does not mean the data stays in India: ";
+    expect(text).toContain(denial);
+    expect(text.replaceAll(denial, "")).not.toMatch(
       /stays? in india|remains? in india|never leaves india/i,
     );
     expect(text).not.toMatch(

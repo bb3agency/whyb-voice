@@ -298,7 +298,7 @@ describe("the operator's screen", () => {
       "/v1/ops/maintenance": problem(503, { title: "Unavailable" }),
     });
     expect(
-      await view.findByText("The maintenance board could not be read"),
+      await view.findByText("The maintenance board did not load."),
     ).toBeTruthy();
     expect(screen.queryByText("Schedule it")).toBeNull();
     expect(screen.queryByRole("button", { name: "Schedule a window" })).toBeNull();

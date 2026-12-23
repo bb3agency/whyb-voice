@@ -143,7 +143,7 @@ export function Problems() {
         {incidents.error != null && (
           <ReadFailure
             error={incidents.error}
-            what="The problems could not be read"
+            what="The problems did not load."
             onRetry={() => void incidents.refetch()}
           />
         )}
@@ -389,7 +389,7 @@ function Steps({ incidentId }: { incidentId: string }) {
 function StepList({ incidentId }: { incidentId: string }) {
   const steps = useHealerActions(incidentId);
   if (steps.error != null) {
-    return <ReadFailure error={steps.error} what="The steps could not be read" onRetry={() => void steps.refetch()} />;
+    return <ReadFailure error={steps.error} what="The steps did not load." onRetry={() => void steps.refetch()} />;
   }
   if (!steps.data) return <Skeleton rows={2} label="Loading the steps" />;
   if (steps.data.items.length === 0) return <p>No step recorded yet.</p>;

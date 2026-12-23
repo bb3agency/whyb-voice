@@ -143,7 +143,7 @@ export default function TenantProfilePage({
   if (!profile.data)
     return (
       <Panel>
-        <EmptyState message="Client not found" />
+        <EmptyState message="Client not found." />
       </Panel>
     );
 
@@ -229,7 +229,7 @@ function EditForm({
       : emailMalformed
         ? "That does not look like an email address."
         : confirmMissing
-          ? "Type CHANGE ADDRESS above to confirm before this can be applied."
+          ? "Type CHANGE ADDRESS to go on."
           : null;
 
   return (

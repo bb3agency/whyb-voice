@@ -515,7 +515,7 @@ describe("what each state means to the person who sent the file", () => {
     await screen.findByText("Scan.pdf");
     expect(container.textContent).toContain("Could not be read");
     expect(container.textContent).toContain("only pictures");
-    expect(container.textContent).not.toContain("Waiting for review");
+    expect(container.textContent).not.toContain("In review");
     expect(
       screen.queryByRole("button", { name: /read it and confirm/i }),
     ).toBeNull();
@@ -650,12 +650,12 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       screen.getByRole("button", { name: /read it and confirm/i }),
     );
     await screen.findByText(/Haircut ₹280/);
-    fireEvent.click(screen.getByRole("button", { name: /throw this away/i }));
+    fireEvent.click(screen.getByRole("button", { name: /discard this/i }));
 
     // The consequence, before the irreversible act (`components/confirmDialog.tsx`).
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Agents never see it");
-    fireEvent.click(screen.getByRole("button", { name: /throw it away/i }));
+    fireEvent.click(screen.getByRole("button", { name: /discard it/i }));
 
     await waitFor(() =>
       expect(

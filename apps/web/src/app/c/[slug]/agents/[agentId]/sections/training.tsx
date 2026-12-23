@@ -11,7 +11,7 @@
  * 1b. Mistakes on real calls (D-949): what it got wrong on live calls, each a rule we fix,
  *    with the last call it happened on.
  * 2. Try it, on "Just the business" (the agent with the company training and knowledge and no
- *    job's script: a chat beside a practice call on a real phone; there is no in-browser
+ *    job's script: a chat beside a test call on a real phone; there is no in-browser
  *    call) or on one of its Inbound lines and campaigns, whose own test call it links to
  *    (`./tryOn`, founder 16 Nov 2026).
  * 3. One line each that opens on click: what it knows, and Test your
@@ -76,7 +76,7 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
           key: "what_is_here",
           label: "What this tab holds",
           value:
-            "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a practice call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know, with a link to teach them more, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
+            "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a test call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know, with a link to teach them more, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
         },
       ]}
     >
@@ -109,13 +109,13 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
 
   useCopilotSurface({
     route: "/c/{slug}/agents/{id}",
-    title: "Practice call",
+    title: "Test call",
     realm: "client",
     fields: onTrial
       ? [
           {
             id: "agent-test-call-number",
-            label: "Your phone number for a practice call",
+            label: "Your phone number for a test call",
             type: "text",
             value: testNumber,
             personal: "phone",
@@ -264,7 +264,7 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
         {/* The pinned facts above, then which of the others this agent answers at once. */}
         <KnownFactsPanel agentId={agentId} />
         <Link href={href(`/c/${slug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
-          <BookOpen aria-hidden className="h-4 w-4" />
+          <BookOpen aria-hidden className="h-3.5 w-3.5" />
           {teach.allowed ? "Teach it more" : "See all it knows"}
         </Link>
       </div>

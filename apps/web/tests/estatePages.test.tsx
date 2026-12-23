@@ -141,7 +141,9 @@ describe("the developers page", () => {
     expect(rows.length).toBeGreaterThan(5);
     for (const row of rows) {
       expect(row.getAttribute("role")).toBe("row");
-      expect(row.querySelectorAll('[role="cell"]')).toHaveLength(3);
+      // The request names the row; what it does and its permission are read with it.
+      expect(row.querySelectorAll('[role="rowheader"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[role="cell"]')).toHaveLength(2);
     }
     expect(container.querySelector("#api")?.textContent).not.toContain("`");
   });

@@ -426,7 +426,7 @@ function firstBatch(rows: CheckedRow[], ready: ContactPayload[]): UploadBatch {
 
 function verdict(entry: ContactEntry, seen: Set<string>): RowStatus {
   const e164 = normalizePhone(entry.phone);
-  if (!e164) return { kind: "invalid", reason: "We can't read this number" };
+  if (!e164) return { kind: "invalid", reason: "We cannot read this number" };
   if (!e164.startsWith("+91")) return { kind: "invalid", reason: "Only Indian (+91) numbers are called" };
   if (entry.name.length > MAX_NAME) return { kind: "invalid", reason: `Name is over ${MAX_NAME} characters` };
   if (Object.values(entry.vars).some((value) => value.length > MAX_VARIABLE_VALUE)) {

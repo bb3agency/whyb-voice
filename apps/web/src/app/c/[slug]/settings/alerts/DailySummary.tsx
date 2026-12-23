@@ -26,7 +26,7 @@ export function DailySummary() {
   const save = useSetDailySummary(session);
   // The switch itself shows the new state; a refusal is drawn beside it.
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const write = useWriteAccess(session, "org:manage", "turn the daily summary on or off");
+  const write = useWriteAccess(session, "org:manage", "switch the daily summary on or off");
   // The last press was on the time, not on the switch.
   const timing = typeof save.variables === "object" ? save.variables : null;
 

@@ -25,7 +25,7 @@ const GROUNDS: { value: DncRestoreGround; label: string; hint: string }[] = [
   {
     value: "never_asked",
     label: "They never asked to stop",
-    hint: "Recorded by mistake, e.g. they only said “not interested”.",
+    hint: "Recorded by mistake: for example, they only said “not interested”.",
   },
   {
     value: "asked_to_be_called",

@@ -11,9 +11,7 @@ import { useClientSession } from "@/lib/api/session";
 import {
   UNKNOWN_CAPABILITIES,
   callersWord,
-  capabilitiesJudged,
   capabilitiesOf,
-  goAheadLabel,
   leadWords,
   quotesPrices,
 } from "@/lib/businessCapabilities";
@@ -62,24 +60,14 @@ const SHOP: BusinessCopy = {
 const UNKNOWN: BusinessCopy = NO_BUSINESS_COPY;
 
 describe("the capability profile, read", () => {
-  it("is unknown before any copy, and keeps every switch and question then", () => {
+  it("is unknown before any copy, and keeps every question then", () => {
     expect(capabilitiesOf(undefined)).toEqual(UNKNOWN_CAPABILITIES);
     const unknown = capabilitiesOf(UNKNOWN);
-    expect(goAheadLabel(unknown)).toBe("Take bookings and orders");
     expect(quotesPrices(unknown)).toBe(true);
     expect(quotesPrices(unknown, undefined)).toBe(true);
     expect(callersWord(unknown, "customers")).toBe("customers");
     expect(suggestedQuestions("/c/x/agents/a1", unknown)).toContain("How do I let it take bookings?");
     expect(suggestedQuestions("/c/x/knowledge", unknown)).toContain("How do I add my price list?");
-  });
-
-  it("names the go-ahead switch for what the business takes, or drops it", () => {
-    expect(goAheadLabel(capabilitiesOf(SHOP))).toBe("Take bookings and orders");
-    expect(goAheadLabel(capabilitiesOf(HELPS_USERS))).toBeNull();
-    const ordersOnly = { ...capabilitiesOf(SHOP), takesBookings: false };
-    expect(goAheadLabel(ordersOnly)).toBe("Take orders");
-    const visitsOnly = { ...capabilitiesOf(SHOP), takesOrders: false, bookingJobTitle: "Book site visits" };
-    expect(goAheadLabel(visitsOnly)).toBe("Book site visits");
   });
 
   it("drops prices when the copy says no prices, or the profile has no price label", () => {
@@ -110,11 +98,6 @@ describe("the lead ladder's words (G1-1)", () => {
       hotLeads: "most interested users",
     });
     expect(leadWords(capabilitiesOf(UNKNOWN)).hotLeads).toBe("most interested callers");
-  });
-
-  it("knows whether the business has been judged yet", () => {
-    expect(capabilitiesJudged(capabilitiesOf(UNKNOWN))).toBe(false);
-    expect(capabilitiesJudged(capabilitiesOf(SHOP))).toBe(true);
   });
 });
 

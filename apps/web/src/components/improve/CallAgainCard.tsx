@@ -70,7 +70,7 @@ export function CallAgainCard({
         Make a draft for the unanswered
       </ActionButton>
       {held && canWrite && <p className="mt-2 text-meta text-ink-muted">{held}</p>}
-      <MoveError error={duplicate.error} fallback="The draft was not made" />
+      <MoveError error={duplicate.error} fallback="Could not make the draft" />
     </ImproveCard>
   );
 }

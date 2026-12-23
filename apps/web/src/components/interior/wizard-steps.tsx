@@ -250,7 +250,7 @@ export function WizardSteps({
       {showCurrentLabel && (
       <span
         aria-hidden
-        className="mb-2 grid select-none text-[13px] font-semibold text-ink"
+        className="mb-2 grid select-none text-[0.8125rem] font-semibold text-ink"
       >
         {steps.map((s, i) => (
           <motion.span
@@ -277,7 +277,7 @@ export function WizardSteps({
           const tile = (
             <motion.span
               aria-hidden
-              className={`grid size-7 place-items-center rounded-md border text-[11.5px] font-semibold tabular-nums transition-colors duration-150 ${
+              className={`grid size-7 place-items-center rounded-md border text-[0.71875rem] font-semibold tabular-nums transition-colors duration-150 ${
                 done
                   ? "border-brand-strong bg-brand-strong text-white"
                   : here
@@ -313,7 +313,7 @@ export function WizardSteps({
           const name = (
             <span
               aria-hidden
-              className={`hidden whitespace-nowrap pl-2 pr-1 text-[13px] sm:inline ${
+              className={`hidden whitespace-nowrap pl-2 pr-1 text-[0.8125rem] sm:inline ${
                 here ? "font-emphasis text-ink" : done ? "text-ink-muted" : "text-ink-faint"
               }`}
             >
@@ -412,15 +412,15 @@ export function WizardSteps({
             exit="exit"
             transition={panelTransition}
             style={{ scrollbarGutter: "stable" }}
-            className="absolute inset-0 overflow-y-auto overscroll-contain p-4 text-[13.5px] leading-relaxed text-ink"
+            className="absolute inset-0 overflow-y-auto overscroll-contain p-4 text-[0.84375rem] leading-relaxed text-ink"
           >
 
             {complete ? (
               <div className="flex h-full flex-col items-center justify-center gap-1.5">
-                <p className="text-[13px] font-semibold text-ink">
+                <p className="text-[0.8125rem] font-semibold text-ink">
                   {completeLabel}
                 </p>
-                <p className="text-[12.5px] text-ink-faint">
+                <p className="text-[0.78125rem] text-ink-faint">
                   {completeHint}
                 </p>
               </div>
@@ -448,7 +448,7 @@ export function WizardSteps({
                 intent.current = "panel";
                 back();
               }}
-              className="button-words h-9 touch:h-11 rounded-md border border-line bg-surface px-3 text-[13px] font-emphasis text-ink outline-none transition-[border-color] duration-150 hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              className="button-words h-9 touch:h-11 rounded-md border border-line bg-surface px-3 text-[0.8125rem] font-emphasis text-ink outline-none transition-[border-color] duration-150 hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
               {backLabel}
             </motion.button>
@@ -473,7 +473,7 @@ export function WizardSteps({
                   : { duration: 0.14, ease: EXIT_EASE },
               }}
               transition={reduced ? { duration: 0 } : CROSSFADE}
-              className={`${extraActions ? "" : "ml-auto"} button-words grid h-9 touch:h-11 place-items-center rounded-md bg-action px-3.5 text-[13px] font-emphasis text-on-action outline-none transition-colors duration-150 [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
+              className={`${extraActions ? "" : "ml-auto"} button-words grid h-9 touch:h-11 place-items-center rounded-md bg-action px-3.5 text-[0.8125rem] font-emphasis text-on-action outline-none transition-colors duration-150 [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
             >
               <span aria-hidden className="invisible col-start-1 row-start-1">
                 {finishLabel.length > nextLabel.length ? finishLabel : nextLabel}

@@ -25,16 +25,19 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
+import { useLeadCallPermission } from "@/lib/api/callConsent";
 import { useAgents } from "@/lib/api/agents";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useEditLead, useLead, useLeadTimeline, useMembers } from "@/lib/api/leads";
 import { useStageLabels } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
+import { useWayBack } from "@/lib/useWayBack";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { stageResult } from "@/lib/resultTone";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
+import { unanswered, useHold } from "@/lib/useHold";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { AssigneeSelect } from "../AssigneeSelect";
@@ -93,6 +96,8 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const { session, href } = useClientRealm();
   const stageLabels = useStageLabels();
   const lead = useLead(session, leadId);
+  // Whether we may call stands in the heading, and arriving late it takes a line and moves the page.
+  const held = useHold(unanswered(useLeadCallPermission(session, leadId)));
   const timeline = useLeadTimeline(session, leadId, TIMELINE_LIMIT);
   const members = useMembers(session);
   // ONE mutation for every edit of a lead — the same `useEditLead` the table uses,
@@ -107,12 +112,13 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const me = useMe(session);
   const agents = useAgents(session);
   const nouns = useLeadNouns();
+  const wayBack = useWayBack();
   const dialer = agents.data?.find(canDialOut);
   const followUp = useFollowUpActions(session, {
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
     noDialerReason:
       agents.error != null
-        ? "Couldn't load your agents. Reload to call."
+        ? "Your agents did not load. Reload to call."
         : !agents.data
           ? "Checking your agents…"
           : undefined,
@@ -263,12 +269,12 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
     />
   );
 
-  if (lead.isLoading) return <RecordLoading list="leads" />;
+  if (lead.isLoading || held) return <RecordLoading list="leads" />;
 
   return (
     <PageStack>
       <PageTop
-        back={{ href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
+        back={wayBack ?? { href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
         title={person ? leadTitle(person) : nouns.Lead}
         titleControl={
           person ? (
@@ -283,7 +289,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               wrap
               disabled={!mayAssign.allowed}
               status={renaming.status}
-              errorMessage={problemToast(rename.error, "That name did not save").description}
+              errorMessage={problemToast(rename.error, "Could not save that name").description}
               onSave={(name) => renaming.run({ leadId, edit: { name } })}
             />
           ) : undefined
@@ -402,7 +408,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           // having none.
           <NoticeBox
             tone="neutral"
-            title="Couldn't load this lead"
+            title="This lead did not load"
             action={
               <span className="flex flex-wrap gap-2">
                 <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void lead.refetch()}>
@@ -448,7 +454,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                         members={members.data}
                         unavailableReason={
                           members.error
-                            ? "Couldn't load your team. Reload to change owner."
+                            ? "Your team did not load. Reload to change owner."
                             : mayAssign.reason
                         }
                         disabled={!mayAssign.allowed || editLead.isPending}

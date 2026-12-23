@@ -99,7 +99,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
                 successLabel="Asked"
                 onClick={() => ask("notice")}
               >
-                Retry
+                Try again
               </ActionButton>
             ) : undefined
           }

@@ -232,7 +232,7 @@ describe("the lead details screen", () => {
       }),
       "/v1/inbound-lines/l1/notes": notes([field("produce", "Produce", true)]),
     });
-    await screen.findByText(/Drafted from your business details/);
+    await screen.findByText(/Drafted from your business profile/);
     // The reason is behind its "Why?", one tap away.
     fireEvent.click(screen.getAllByRole("button", { name: /Why\?/ })[0]!);
     expect(screen.getByText(/won't be drafted again/)).toBeTruthy();
@@ -249,7 +249,7 @@ describe("the lead details screen", () => {
       "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true)]),
     });
     expect(await screen.findByRole("button", { name: "Front desk" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open line" }).getAttribute("href")).toContain("/inbound/l1");
+    expect(screen.getByRole("link", { name: "Open the line" }).getAttribute("href")).toContain("/inbound/l1");
     expect(screen.getByText("In Anjali's voice.")).toBeTruthy();
     // No campaign yet: one plain line and the button that makes one.
     expect(screen.getByText("No campaigns yet")).toBeTruthy();
@@ -611,7 +611,7 @@ describe("write them for me (D-841)", () => {
       "POST /v1/agents/a1/call-outcomes/draft": { ...STARTING_AGENT, draft: "queued" },
     });
     await screen.findByRole("heading", { name: "How calls end" });
-    expect(screen.getByText(/couldn't be written/)).toBeTruthy();
+    expect(screen.getByText(/could not be written/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Write them for me" }));
     await waitFor(() => {
       expect(
@@ -676,6 +676,17 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
   const BASE = "/v1/inbound-lines/l1/lead-suggestions";
 
+  it("says when it last checked as every other time on the screen", async () => {
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": withBhk(),
+      "/v1/inbound-lines/l1/notes": BHK_NOTES,
+      [BASE]: suggestions({ suggestions: [] }),
+    });
+    expect(await screen.findByText(/^Nothing to change, checked 25 Oct, 5:30\spm\.$/)).toBeTruthy();
+  });
+
   it("shows each change with why, and accepting one asks the server and re-reads the list", async () => {
     const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
@@ -697,11 +708,11 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     expect(screen.getByText(/^Script/)).toBeTruthy();
     // The reason waits behind "Why?" so the list stays short on a phone.
     expect(screen.queryByText("Three callers asked for a six bedroom flat.")).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Why?" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Why\?: / })[0]);
     expect(screen.getByText("Three callers asked for a six bedroom flat.")).toBeTruthy();
 
     const before = calls.filter((c) => c.path === "/v1/inbound-lines/l1/notes").length;
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     await waitFor(() => expect(screen.queryByText("Add to BHK")).toBeNull());
     expect(calls.some((c) => c.method === "POST" && c.path === `${BASE}/0123456789abcdef/accept`)).toBe(true);
     await waitFor(() => {
@@ -818,7 +829,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       },
     );
     await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     expect(await screen.findByText("Added to BHK")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => {
@@ -873,7 +884,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     const reads = () => calls.filter((c) => c.method === "GET" && c.path === NOTES_PATH).length;
     const before = reads();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     expect(await screen.findByText("The calling platform did not answer.")).toBeTruthy();
     // The editor re-read the list the accept saved, and the message outlived its remount.
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
@@ -910,7 +921,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Add a detail/ }));
     expect(screen.getByText("Save or undo the changes below to accept one.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /^Accept: / }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("says when it is checking, when the allowance stopped it, and checks again on request", async () => {
@@ -922,7 +933,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       [BASE]: suggestions({ state: "skipped", suggestions: [] }),
       [`POST ${BASE}/check`]: suggestions({ state: "queued", suggestions: [] }),
     });
-    await screen.findByText(/this month's AI allowance is used up/);
+    await screen.findByText(/this month's AI help is used up/);
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await screen.findByText("Checking what it’s for, the script and recent calls…");
     expect(calls.some((c) => c.method === "POST" && c.path === `${BASE}/check`)).toBe(true);

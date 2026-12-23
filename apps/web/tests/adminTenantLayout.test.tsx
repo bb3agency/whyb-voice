@@ -78,7 +78,7 @@ describe("the client header", () => {
     expect(h1s).toHaveLength(1);
     expect(h1s[0].textContent).toBe("Sri Traders");
     expect(container.textContent).toContain("Suspended");
-    expect(container.textContent).toContain("Capped");
+    expect(container.textContent).toContain("Limit reached");
     expect(container.textContent).toContain(`/c/${SLUG}`);
     expect(screen.getByRole("heading", { level: 2, name: "Sub-page body" })).toBeTruthy();
   });
@@ -154,9 +154,9 @@ describe("the section menu", () => {
     expect(nav.querySelector('[aria-current="page"]')).toBeNull();
   });
 
-  it("carries a deeper route up to its item, and the merged invitations route to People", () => {
+  it("carries a deeper route up to its item, and the merged invitations route to Team", () => {
     expect(currentTenantSection(TENANT, `${BASE}/agents/a1/prompt`)?.label).toBe("Agents");
-    expect(currentTenantSection(TENANT, `${BASE}/invitations`)?.label).toBe("People");
+    expect(currentTenantSection(TENANT, `${BASE}/invitations`)?.label).toBe("Team");
     expect(currentTenantSection(TENANT, BASE)?.label).toBe("Overview");
     expect(currentTenantSection(TENANT, `${BASE}/`)?.label).toBe("Overview");
     expect(currentTenantSection(TENANT, `${BASE}/no-such-page`)).toBeUndefined();

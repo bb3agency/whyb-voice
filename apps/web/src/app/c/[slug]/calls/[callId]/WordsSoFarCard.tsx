@@ -10,6 +10,7 @@ import { apiRequest, type Session } from "@/lib/api/client";
 import { untilRefused } from "@/lib/api/queryRetry";
 import type { components } from "@/lib/api/schema";
 import { useLook } from "@/lib/look";
+import { scriptLang } from "@/lib/languageNames";
 
 /**
  * What has been said so far on a call that is still on, for an operator viewing the account.
@@ -67,7 +68,7 @@ export function WordsSoFarCard({ session, callId }: { session: Session; callId: 
                 <span className="tabular-nums">{formatDuration(Math.floor(turn.start_ms / 1000))}</span>
               </span>
               <br />
-              {turn.text_redacted}
+              <span lang={scriptLang(turn.text_redacted)}>{turn.text_redacted}</span>
             </li>
           ))}
         </ol>

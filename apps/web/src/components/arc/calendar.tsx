@@ -153,7 +153,7 @@ export function Calendar({
         <thead>
           <tr>
             {names.map((name) => (
-              <th key={name} scope="col" abbr={name} className="pb-1 text-center text-[12px] text-ink-faint">
+              <th key={name} scope="col" abbr={name} className="pb-1 text-center text-[0.75rem] text-ink-faint">
                 {name}
               </th>
             ))}

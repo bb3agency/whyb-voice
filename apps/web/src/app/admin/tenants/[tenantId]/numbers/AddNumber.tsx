@@ -215,7 +215,7 @@ function FromAccount({
         <NoticeBox tone="warn" title="Incoming calls are not ready">
           {account.answering_blocked}{" "}
           <Link href={configHref("voice-engine")} className="underline underline-offset-4">
-            Open voice engine settings
+            Open the engine settings
           </Link>
         </NoticeBox>
       )}

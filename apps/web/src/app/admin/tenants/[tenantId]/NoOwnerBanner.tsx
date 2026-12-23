@@ -38,7 +38,7 @@ export function NoOwnerBanner({ tenantId, slug }: { tenantId: string; slug: stri
           href={`/admin/tenants/${tenantId}/invitations`}
           className="font-semibold text-brand-strong hover:underline"
         >
-          See the invitation
+          See the invite
         </Link>
       </p>
       </Panel>

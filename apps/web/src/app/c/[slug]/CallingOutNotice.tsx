@@ -3,7 +3,7 @@
 import { NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 import { TrialLockNotice } from "./TrialLockNotice";
 
@@ -29,7 +29,7 @@ export function ContactUs() {
   return (
     <a
       className={SECONDARY_BUTTON_SM}
-      href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Calling out from our business")}`}
+      href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Calling out from our business")}`}
     >
       Contact us
     </a>

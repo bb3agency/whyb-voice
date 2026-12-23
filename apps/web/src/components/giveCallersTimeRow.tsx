@@ -68,7 +68,7 @@ export function GiveCallersTimeRow({
             </ul>
             <p className="mt-2">
               Change any of these in the rows below. Switched off, the quiet-caller settings go
-              back; the longest call stays. Callers following on a screen? Turn that setting on
+              back; the longest call stays. Callers following on a screen? Switch that setting on
               too.
             </p>
           </>

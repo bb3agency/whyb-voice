@@ -41,6 +41,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill, type CopilotFact } from "@/lib/copilot/types";
+import { scriptLang } from "@/lib/languageNames";
 
 import { RowFacts } from "../RowFacts";
 import { ReviewWaiting } from "./ReviewWaiting";
@@ -248,7 +249,7 @@ function Review({
     >
         {call.summary && (
           <Section panel title="Summary">
-            <p className="max-w-prose text-body text-ink">{call.summary}</p>
+            <p lang={scriptLang(call.summary)} className="max-w-prose text-body text-ink">{call.summary}</p>
           </Section>
         )}
         <Section panel title="Transcript">
@@ -266,7 +267,7 @@ function Review({
                   // was said, and a styled side reads as a verdict on who said it.
                   <li key={turn.idx}>
                     <p className="text-meta font-semibold text-ink-muted">{speaker?.label ?? turn.speaker}</p>
-                    <p className="mt-0.5 max-w-prose break-words text-body text-ink">{turn.text}</p>
+                    <p lang={scriptLang(turn.text)} className="mt-0.5 max-w-prose break-words text-body text-ink">{turn.text}</p>
                   </li>
                 );
               })}
@@ -385,7 +386,7 @@ function VerdictForm({
             Record verdict
           </ActionButton>
           {choice !== null && (
-            <p className="text-meta text-ink-muted">A verdict can&apos;t be changed once it is recorded.</p>
+            <p className="text-meta text-ink-muted">A verdict cannot be changed once it is recorded.</p>
           )}
         </FormEnd>
       </div>

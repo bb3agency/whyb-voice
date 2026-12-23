@@ -12,7 +12,7 @@ import { leavesDoubt } from "@/lib/api/afterWrite";
  *
  * Call the returned function just before sending: a row counts only if it was not there then.
  */
-export function useLanded<Row extends { id: string }>(
+export function useMadeRow<Row extends { id: string }>(
   error: unknown,
   rows: readonly Row[] | undefined,
   isIt: (row: Row) => boolean,

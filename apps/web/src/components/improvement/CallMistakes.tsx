@@ -173,6 +173,7 @@ function MistakeRow({
               className={`${TEXT_ACTION_SM} -mx-2`}
               aria-expanded={open}
               aria-controls={panelId}
+              aria-label={`${open ? "Hide what it should do" : "What it should do"}: ${mistake.label}`}
               onClick={() => setOpen((current) => !current)}
             >
               {open ? "Hide what it should do" : "What it should do"}
@@ -210,6 +211,7 @@ function MistakeRow({
           {mistake.last_call_id ? (
             <Link
               href={href(`/c/${session.orgSlug}/calls/${mistake.last_call_id}`)}
+              aria-label={`Hear the last one: ${mistake.label}`}
               className={SECONDARY_BUTTON_SM}
             >
               Hear the last one

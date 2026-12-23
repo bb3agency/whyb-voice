@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { useRef, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -154,6 +154,8 @@ async function renderClientShell(): Promise<HTMLElement> {
     );
     container = render(ui).container;
   });
+  // The account link says who is signed in once that is read; a name taken before then changes by itself.
+  await waitFor(() => expect(sidebarLinkNames(container).some((name) => name.includes("Owner"))).toBe(true));
   return container;
 }
 
@@ -228,7 +230,7 @@ describe.each([
     const before = aside.className;
     collapse();
     expect(aside.className).not.toEqual(before);
-    expect(aside.className).toContain("lg:w-[72px]");
+    expect(aside.className).toContain("lg:w-[4.5rem]");
   });
 });
 
@@ -272,10 +274,10 @@ describe("prefers-reduced-motion", () => {
     // rail instantly, not a sidebar stuck half open.
     const collapsed = sidebarPanelClass(true).split(/\s+/);
     const expandedPanel = sidebarPanelClass(false).split(/\s+/);
-    expect(collapsed).toContain("lg:w-[72px]");
-    expect(expandedPanel).not.toContain("lg:w-[72px]");
-    expect(collapsed).toContain("w-[255px]");
-    expect(expandedPanel).toContain("w-[255px]");
+    expect(collapsed).toContain("lg:w-[4.5rem]");
+    expect(expandedPanel).not.toContain("lg:w-[4.5rem]");
+    expect(collapsed).toContain("w-[min(15.9375rem,85vw)]");
+    expect(expandedPanel).toContain("w-[min(15.9375rem,85vw)]");
 
     expect(sidebarFadeClass(true).split(/\s+/)).toContain("lg:opacity-0");
     expect(sidebarFadeClass(false).split(/\s+/)).toContain("lg:opacity-100");

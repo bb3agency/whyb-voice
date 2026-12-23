@@ -133,7 +133,7 @@ function PinnedCard({
               wrap
               className="min-w-0 flex-1 basis-32"
               status={renameFeedback.status}
-              errorMessage={problemToast(rename.error, "That name did not save").description}
+              errorMessage={problemToast(rename.error, "Could not save that name").description}
               onSave={(title) => renameFeedback.run({ id: pin.id, title })}
             />
           ) : (

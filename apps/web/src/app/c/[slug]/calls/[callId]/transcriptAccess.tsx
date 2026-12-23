@@ -96,7 +96,7 @@ export function useRawTranscriptAccess(session: Session): RawTranscriptAccess {
   if (me.error) {
     return {
       allowed: false,
-      reason: "Couldn't check your access. Reload to try again.",
+      reason: "Could not check your access. Reload to try again.",
     };
   }
   if (!me.data) return { allowed: false, reason: null };

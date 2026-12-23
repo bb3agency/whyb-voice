@@ -180,7 +180,7 @@ export function WhatsAppAdminScreen() {
         </>
       ) : report.isError ? (
         <Panel>
-          <ReadFailure error={report.error} what="Clients' WhatsApp could not be read" onRetry={() => void report.refetch()} />
+          <ReadFailure error={report.error} what="Clients' WhatsApp did not load." onRetry={() => void report.refetch()} />
         </Panel>
       ) : data ? (
         <>
@@ -189,7 +189,7 @@ export function WhatsAppAdminScreen() {
             {rows.length === 0 ? (
               <EmptyState
                 align="start"
-                message="No client has connected WhatsApp yet"
+                message="No client has connected WhatsApp yet."
                 hint="A client connects its own number on its Integrations page."
               />
             ) : (

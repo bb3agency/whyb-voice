@@ -251,7 +251,7 @@ function ButtonFields({
 }
 
 const FAILED: Record<string, string> = {
-  allowance: "Your AI allowance for this month is used up.",
+  allowance: "This month's AI help is used up.",
   not_written: "AI could not write this one. Add more words and try again.",
 };
 

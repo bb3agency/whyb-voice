@@ -140,7 +140,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
           { key: "last_call_at", label: "Last call", value: formatISTStamp(tenant.last_call_at, "never") },
           {
             key: "capped",
-            label: "At the spend ceiling (outbound refused pre-dispatch)",
+            label: "At the spending limit (outgoing calls refused)",
             value: tenant.capped ? "yes" : "no",
           },
           {

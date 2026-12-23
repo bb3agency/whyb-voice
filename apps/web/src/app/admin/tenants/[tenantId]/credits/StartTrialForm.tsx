@@ -162,7 +162,7 @@ export function StartTrialForm({
         <Field
           label="Days on us"
           id="trial-days"
-          hint={`${MIN_TRIAL_DAYS} to ${MAX_TRIAL_DAYS} days. A trial has no spend ceiling.`}
+          hint={`${MIN_TRIAL_DAYS} to ${MAX_TRIAL_DAYS} days. A trial has no spending limit.`}
           why="So the days are the only limit on what it costs us."
           error={daysProblem}
         >
@@ -271,11 +271,11 @@ export function StartTrialForm({
         }
       >
           <p>
-            Test calls only, until their first top-up. Every minute is still metered.
+            Test calls only, until their first top-up. Every minute is still counted.
           </p>
           <Why label="What they can do" className="mt-1">
-            A client that has not paid builds agents and places outbound test calls from the
-            shared trial number, nothing else: no inbound, campaigns, numbers,{" "}
+            A client that has not paid builds agents and places test calls from the
+            shared trial number, nothing else: no incoming calls, campaigns, numbers,{" "}
             <Term id="kyc" audience="operator" /> or live calling until their first top-up,
             which also ends the trial. The trial ends on its last day or when the free
             minutes are used, whichever comes first. The Credits page shows what it

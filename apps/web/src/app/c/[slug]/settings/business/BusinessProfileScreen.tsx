@@ -173,7 +173,7 @@ function AllAnswers() {
     return (
       <Panel>
         {profile.error ? (
-          <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} />
+          <ProblemNotice what="Your business profile did not load." error={profile.error} onRetry={() => void profile.refetch()} />
         ) : (
           <Skeleton rows={8} />
         )}
@@ -181,7 +181,7 @@ function AllAnswers() {
     );
   return (
     <>
-    {profile.error ? <ProblemNotice what="Your business details did not load." error={profile.error} onRetry={() => void profile.refetch()} /> : null}
+    {profile.error ? <ProblemNotice what="Your business profile did not load." error={profile.error} onRetry={() => void profile.refetch()} /> : null}
     <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason}>
       <BusinessCopySection session={session} canWrite={write.allowed} />
     </Profile>

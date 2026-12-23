@@ -149,7 +149,7 @@ export function MovePanel({
             {actionOf(status)}
           </ActionButton>
           {blocked && write.allowed && (
-            <span className="text-meta text-ink-muted">A reason is required before this can be applied.</span>
+            <span className="text-meta text-ink-muted">Say why.</span>
           )}
         </div>
         {move.data && (

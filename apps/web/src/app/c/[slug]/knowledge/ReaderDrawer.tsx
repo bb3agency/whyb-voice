@@ -254,7 +254,7 @@ function RenameForm({
         onChange={(event) => setName(event.target.value)}
         className={FIELD}
       />
-      {rename.error ? <ProblemNotice what="That name was not saved." error={rename.error} /> : null}
+      {rename.error ? <ProblemNotice what="Could not save that name." error={rename.error} /> : null}
       <div className="flex gap-2">
         <ActionButton
           type="submit"
@@ -317,7 +317,7 @@ function ReplaceFile({
           );
         }}
       />
-      {send.error ? <ProblemNotice what={refused ? `${refused} was not added.` : undefined} error={send.error} /> : null}
+      {send.error ? <ProblemNotice what={refused ? `Could not add ${refused}.` : undefined} error={send.error} /> : null}
     </div>
   );
 }

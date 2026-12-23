@@ -71,7 +71,7 @@ function sentence(error: unknown): string {
   if (error instanceof ApiProblem) {
     return [error.message, error.remediation].filter(Boolean).join(" ");
   }
-  return "The file couldn't be sent. Check your connection and try again.";
+  return "The file could not be sent. Check your connection and try again.";
 }
 
 /**
@@ -340,7 +340,7 @@ function statusLine(item: TrayItem): string {
     case "ready":
       return "Attached";
     default:
-      return item.error ?? "Couldn't attach";
+      return item.error ?? "Could not attach";
   }
 }
 

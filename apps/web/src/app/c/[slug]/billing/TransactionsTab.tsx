@@ -66,8 +66,8 @@ function WalletExport({ session, entries }: { session: Session; entries: WalletE
       successLabel="Downloaded"
       onClick={() => download.run(entries)}
     >
-      <Download className="h-4 w-4" aria-hidden />
-      Download CSV
+      <Download className="h-3.5 w-3.5" aria-hidden />
+      Export CSV
     </ActionButton>
   );
 }

@@ -278,7 +278,7 @@ describe("the QA sampling queue", () => {
 
   it("says an empty queue is the GOOD state, and what happens next", async () => {
     const { container } = await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([]) });
-    await screen.findByText("Every picked call has been reviewed");
+    await screen.findByText("Every picked call has been reviewed.");
     expect(container.textContent).toContain("Monday at 07:20 IST");
     expect(container.textContent).not.toContain("could not be read");
   });
@@ -288,8 +288,8 @@ describe("the QA sampling queue", () => {
     await renderAdminRoute(<QaSamplingPage />, {
       [queuePath({ ...DEFAULT_FILTERS, client: "t1" })]: page([], { waiting_total: 4 }),
     });
-    await screen.findByText("No calls match these filters");
-    expect(screen.getByRole("button", { name: "Clear the filters" })).toBeTruthy();
+    await screen.findByText("No calls match these filters.");
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
   });
 
   it("carries no phone number and no transcript on the list", async () => {

@@ -36,6 +36,7 @@
 import { formatCount, formatCountOf, type NoticeTone } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 
+import { viewAsStartUrl } from "./admin";
 import { holdRule } from "./holds";
 import type { components } from "./schema";
 
@@ -106,17 +107,18 @@ export const SIGNAL_COPY: Record<string, SignalCopy> = {
     cta: "Open the account",
   },
   spend_cap_near: {
-    label: "Spend cap about to bite",
+    label: "Spending limit nearly reached",
     meaning:
-      "Most of this month's spend ceiling is used. Calls stop when it is reached.",
-    screen: (tenantId) => `/admin/tenants/${tenantId}`,
-    cta: "Open the account",
+      "Most of this month's spending limit is used. Calls stop when it is reached.",
+    screen: (tenantId) => `/admin/tenants/${tenantId}/spend`,
+    cta: "Open spend",
   },
   deliveries_failing: {
     label: "Leads not arriving",
     meaning:
       "Leads we send to their CRM or spreadsheet are failing. To them it looks like we stopped.",
-    screen: (_tenantId, slug) => `/c/${slug}/integrations`,
+    // The client console lives on another host, and only this door opens it for an operator.
+    screen: (_tenantId, slug) => viewAsStartUrl(slug, "/integrations"),
     cta: "Fix deliveries",
   },
   knowledge_waiting: {
@@ -189,7 +191,7 @@ const CAUSE_LABELS: Record<string, string> = {
   // The gate does not say whether this is a first acceptance or a re-acceptance of a
   // changed document, so the wording fits both.
   agreements_not_accepted: "Needs to accept the updated agreements",
-  spend_cap: "Monthly spend cap reached",
+  spend_cap: "Monthly spending limit reached",
   regulated_number_required: "Check if a finance regulator licenses them",
   payment_dispute: "Payment dispute open",
   platform_fee_overdue: "Platform fee unpaid",
@@ -222,19 +224,28 @@ export function causeLabel(cause: string): string {
   return holdRule(cause)?.label ?? lookup(CAUSE_LABELS, cause) ?? cause;
 }
 
+/** The money causes, each with the page that settles it: the overview holds none of them. */
+const MONEY_SCREENS: Record<string, { screen: (tenantId: string) => string; cta: string }> = {
+  no_credits: { screen: (id) => `/admin/tenants/${id}/credits`, cta: "Open credits" },
+  trial_ended: { screen: (id) => `/admin/tenants/${id}/credits`, cta: "Open credits" },
+  trial_minutes_used: { screen: (id) => `/admin/tenants/${id}/credits`, cta: "Open credits" },
+  spend_cap: { screen: (id) => `/admin/tenants/${id}/spend`, cta: "Open spend" },
+  platform_fee_overdue: { screen: (id) => `/admin/tenants/${id}/commercials`, cta: "Open the fee" },
+  payment_dispute: { screen: () => "/admin/payments", cta: "Open disputes" },
+};
+
 /**
  * Where an operator goes to clear this cause.
  *
  * A hold goes to the screen `HOLD_RULES` names — the queue owns those two gates and their
  * remedies, and this board is not a second place to work them. The pledge and DigiLocker
- * go to the account's verification screen; everything else goes to the account, which is
- * where the caps and the credit ledger are.
+ * go to the account's verification screen, money to `MONEY_SCREENS`, the rest to the account.
  */
 export function causeHref(cause: string, tenantId: string): string {
   const hold = holdRule(cause);
   if (hold) return hold.screen(tenantId);
   if (KYC_SCREEN_CAUSES.has(cause)) return `/admin/tenants/${tenantId}/kyc`;
-  return `/admin/tenants/${tenantId}`;
+  return lookup(MONEY_SCREENS, cause)?.screen(tenantId) ?? `/admin/tenants/${tenantId}`;
 }
 
 /**
@@ -247,7 +258,8 @@ export function causeHref(cause: string, tenantId: string): string {
 export function causeCta(cause: string): string {
   const hold = holdRule(cause);
   if (hold) return hold.cta;
-  return KYC_SCREEN_CAUSES.has(cause) ? "Check identity" : "Open the account";
+  if (KYC_SCREEN_CAUSES.has(cause)) return "Check identity";
+  return lookup(MONEY_SCREENS, cause)?.cta ?? "Open the account";
 }
 
 export type TrendClaim =
@@ -334,7 +346,7 @@ export function signalCount(signal: HealthSignal): string | null {
     case "knowledge_waiting":
       return `${formatCountOf(signal.count, "source")} waiting`;
     case "spend_cap_near":
-      return `${signal.count}% of the ceiling used`;
+      return `${signal.count}% of the limit used`;
     case "calls_stopped":
       return signal.severity === "stop"
         ? `${formatCountOf(signal.count, "call")} last week, none this week`

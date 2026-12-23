@@ -311,9 +311,9 @@ describe("the owner invite", () => {
     fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
       target: { value: "owner@sunrise.example" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
 
-    await screen.findByText("Invitation sent");
+    await screen.findByText("Invite sent");
     expect(container.textContent).toContain("owner@sunrise.example");
     expect(container.textContent).toContain("becomes an owner of");
     // D-198: the secret exists in the invitee's mailbox and nowhere else. A screen that
@@ -332,8 +332,8 @@ describe("the owner invite", () => {
 
     const emailBox = screen.getByPlaceholderText("owner@business.com");
     fireEvent.change(emailBox, { target: { value: "owner@sunrise.example" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
-    await screen.findByText("Invitation sent");
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    await screen.findByText("Invite sent");
 
     // The second address is refused. Re-stubbing the network mid-test is the only way to
     // give one path two answers, and the point of the test is the SEQUENCE: the first
@@ -349,10 +349,10 @@ describe("the owner invite", () => {
     // own validation, and that now stops at the field: a plausible-looking address the
     // server rejects is the only way to drive the sequence this test exists for.
     fireEvent.change(emailBox, { target: { value: "owner@typo.example" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
 
     await screen.findByText("That address is not deliverable.");
-    expect(screen.queryByText("Invitation sent")).toBeNull();
+    expect(screen.queryByText("Invite sent")).toBeNull();
   });
 
   it("mints nothing for an address nobody typed", async () => {
@@ -370,7 +370,7 @@ describe("the owner invite", () => {
     // The button is LIVE and the press is refused at the field, which is the change: a
     // dead button beside an empty box told the operator nothing about which box or why.
     const button = screen.getByRole("button", {
-      name: "Create invite",
+      name: "Send invite",
     }) as HTMLButtonElement;
     fireEvent.click(button);
     await screen.findByText("Enter the owner's email address.");
@@ -415,8 +415,8 @@ describe("cancelling an invite the wizard already issued", () => {
 
     const emailBox = screen.getByPlaceholderText("owner@business.com");
     fireEvent.change(emailBox, { target: { value: "owner@sunrise.example" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
-    await screen.findByText("Invitation sent");
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    await screen.findByText("Invite sent");
     // No cancel yet: a successful mint is not a reason to offer to undo it.
     expect(
       screen.queryByRole("button", { name: /Cancel the unused invite/ }),
@@ -433,7 +433,7 @@ describe("cancelling an invite the wizard already issued", () => {
       }),
       [`DELETE ${REVOKE}`]: null,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
     await screen.findByText(
       "There is already an unused invitation for that address.",
     );
@@ -454,8 +454,8 @@ describe("cancelling an invite the wizard already issued", () => {
     fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
       target: { value: "owner@sunrise.example" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
-    await screen.findByText("Invitation sent");
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    await screen.findByText("Invite sent");
 
     stubApi({
       [INVITATIONS]: problem(409, {
@@ -468,7 +468,7 @@ describe("cancelling an invite the wizard already issued", () => {
         detail: "That invitation has already been used.",
       }),
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
     await screen.findByText("Already pending.");
     fireEvent.click(
       await screen.findByRole("button", { name: /Cancel the unused invite/ }),
@@ -504,7 +504,7 @@ describe("cancelling an invite the wizard already issued", () => {
     fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
       target: { value: "owner@sunrise.example" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
 
     await screen.findByText(
       "There is already an unused invitation for that address.",
@@ -530,8 +530,8 @@ describe("cancelling an invite the wizard already issued", () => {
     fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
       target: { value: "owner@sunrise.example" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
-    await screen.findByText("Invitation sent");
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    await screen.findByText("Invite sent");
 
     const calls = stubApi({
       [INVITATIONS]: problem(409, {
@@ -548,7 +548,7 @@ describe("cancelling an invite the wizard already issued", () => {
         send_count: 2,
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
     await screen.findByText(
       "There is already an unused invitation for that address.",
     );
@@ -585,7 +585,7 @@ describe("cancelling an invite the wizard already issued", () => {
     fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
       target: { value: "owner@sunrise.example" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite" }));
 
     await screen.findByText(
       "We could not read the invitations for this account.",

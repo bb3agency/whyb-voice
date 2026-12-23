@@ -142,7 +142,7 @@ export function EngineMinutePricePanel({
         ) : prices.error || !rows ? (
           <ProblemNotice
             error={prices.error}
-            what="We could not load the per-minute rates"
+            what="The per-minute rates did not load."
             onRetry={() => prices.refetch()}
           />
         ) : null}
@@ -280,7 +280,7 @@ function RateForm({ row, inline }: { row: EngineMinutePrice; inline: InlineForm 
       </div>
       <FormFoot
         problem={attest.error ? <WriteFailure error={attest.error} actionLabel="Record the rate" /> : null}
-        note="Minutes from now on are metered at this rate."
+        note="Minutes from now on are counted at this rate."
         onCancel={inline.cancel}
       >
         <ActionButton

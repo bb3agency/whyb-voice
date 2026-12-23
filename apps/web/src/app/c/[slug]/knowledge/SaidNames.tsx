@@ -186,7 +186,7 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
         ) : null}
         {save.error != null ? (
           <div className="mt-3">
-            <ProblemNotice what="The names were not saved." error={save.error} />
+            <ProblemNotice what="Could not save the names." error={save.error} />
           </div>
         ) : null}
         {draft !== null ? (

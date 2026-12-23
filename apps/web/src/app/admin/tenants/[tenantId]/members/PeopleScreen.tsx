@@ -71,7 +71,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
    */
   useCopilotSurface({
     route: "/admin/tenants/{id}/members",
-    title: "People",
+    title: "Team",
     realm: "admin",
     fields: [],
     facts: [
@@ -144,7 +144,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
       onClick={() => setInviting(true)}
     >
       <UserPlus aria-hidden className="h-4 w-4" />
-      Invite somebody
+      Invite someone
     </button>
   );
 
@@ -155,10 +155,10 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
           canSignIn !== undefined && waiting !== undefined ? (
             <>
               <b>{formatCount(canSignIn)}</b> can sign in, <b>{formatCount(waiting)}</b>{" "}
-              {waiting === 1 ? "invitation" : "invitations"} waiting.
+              unused {waiting === 1 ? "invite" : "invites"}.
             </>
           ) : (
-            "Who can sign in to this account, and the invitations still waiting."
+            "Who can sign in to this account, and the unused invites."
           )
         }
         actions={inviteAction}
@@ -184,7 +184,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
             ))}
             <p>
               Removing somebody takes effect on their very next request and cannot be undone
-              from here. Their leads stay assigned to them. Invitations they sent that nobody
+              from here. Their leads stay assigned to them. Invites they sent that nobody
               used stop working.
             </p>
           </>
@@ -233,7 +233,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
         panel
         headingLevel={3}
         title="Waiting to sign up"
-        info="A link sits in somebody's inbox until they redeem it. Re-sending cuts a fresh link and kills the previous one in the same movement, so it is safe to press twice. The link itself is emailed and never shown here."
+        info="The link waits in their inbox until they use it. Sending it again makes a new link and stops the old one, so it is safe to press twice. The link is never shown here."
       >
         {invitations.isLoading ? (
           <div>
@@ -245,13 +245,13 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
              already holds one. */
           <div>
             <ProblemNotice
-              what="The invitation list did not load."
+              what="The unused invites did not load."
               error={invitations.error ?? new Error("No answer came back.")}
               onRetry={() => invitations.refetch()}
             />
           </div>
         ) : invitations.data.length === 0 ? (
-          <EmptyState message="Nobody is holding a key to this account: no invitation is outstanding." />
+          <EmptyState message="No unused invites. Nobody else can sign up to this account." />
         ) : (
           <ul aria-label="Waiting to sign up" className="divide-y divide-line">
             {invitations.data.map((invite) => (
@@ -299,12 +299,12 @@ function InviteDrawer({
   const { toast } = useToast();
   const sentTo = invite.variables?.email;
   useLanded(invite.error, sentTo !== undefined && (waiting?.includes(sentTo.toLowerCase()) ?? false), () => {
-    toast({ kind: "success", title: `Invitation sent to ${sentTo}` });
+    toast({ kind: "success", title: `Invite sent to ${sentTo}` });
     onClose();
   });
   const inviteFeedback = useActionFeedback(invite, {
     errorDisplay: "inline",
-    successToast: (_data, vars) => `Invitation sent to ${vars.email}`,
+    successToast: (_data, vars) => `Invite sent to ${vars.email}`,
   });
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("owner");
@@ -314,9 +314,8 @@ function InviteDrawer({
     <Drawer
       open
       onClose={onClose}
-      title="Invite somebody"
+      title="Invite someone"
       description="The link is emailed to them and never shown here."
-      formId="invite-somebody"
       footer={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={invite.isPending}>
@@ -331,7 +330,7 @@ function InviteDrawer({
             disabled={malformed || !write.allowed}
           >
             <Send aria-hidden className="h-4 w-4" />
-            Send the invitation
+            Send invite
           </ActionButton>
         </>
       }

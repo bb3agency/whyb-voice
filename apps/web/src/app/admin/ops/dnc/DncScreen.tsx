@@ -306,7 +306,7 @@ export function DncScreen() {
             // An operator who cannot see the list is the one most likely to assume it is empty.
             <ProblemNotice
               error={entries.error}
-              what="The platform-wide list could not be read"
+              what="The platform-wide list did not load."
               note="This screen will not tell you what is suppressed, and it will not tell you nothing is. Suppressed numbers are still never called."
               onRetry={() => void entries.refetch()}
             />

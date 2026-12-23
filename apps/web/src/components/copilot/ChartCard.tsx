@@ -56,7 +56,7 @@ export function ChartCard({
           successLabel="Pinned"
           aria-label={`Pin “${spec.title}” to the home screen`}
         >
-          <Pin aria-hidden className="h-3.5 w-3.5" />
+          <Pin aria-hidden className="h-4 w-4" />
           Pin to home
         </ActionButton>
         {href && spec.open ? (

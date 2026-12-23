@@ -131,7 +131,7 @@ describe("the count at the top", () => {
     // Hours (one line), one address, one team member, and two things from the file.
     expect(await screen.findByText("5 things your agents know")).toBeTruthy();
     const where = screen.getByRole("list", { name: "Where it came from" });
-    expect(within(where).getByRole("link", { name: "3 from business details" }).getAttribute("href")).toBe(
+    expect(within(where).getByRole("link", { name: "3 from your business profile" }).getAttribute("href")).toBe(
       "#knows-business",
     );
     expect(within(where).getByRole("link", { name: "2 from 1 file" })).toBeTruthy();
@@ -149,7 +149,7 @@ describe("what the business details tell every agent", () => {
   it("lists hours, addresses and the team, not only offers and questions", async () => {
     await renderKnowledge();
     expect(await screen.findByText("About your business")).toBeTruthy();
-    expect(screen.getByText("Monday 09:00 to 18:00")).toBeTruthy();
+    expect(screen.getByText("Monday 9am to 6pm")).toBeTruthy();
     expect(screen.getByText("1 Test Road, Hyderabad")).toBeTruthy();
     expect(screen.getByText("Ravi")).toBeTruthy();
   });

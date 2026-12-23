@@ -29,7 +29,7 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
   const teach = useTeachVoiceNote(session, agentId);
   const retire = useRetireVoiceNote(session, agentId);
   const teachFeedback = useActionFeedback(teach, { errorDisplay: "inline" });
-  useActionFeedback(retire, { errorTitle: "The note was not removed", successToast: "Note removed" });
+  useActionFeedback(retire, { errorTitle: "Could not remove the note", successToast: "Note removed" });
   const [typed, setTyped] = useState("");
   useUnsavedGuard(typed.trim() !== "");
 

@@ -127,7 +127,7 @@ function ImproveTop() {
   const perGoal = compare?.total_cost_per_goal_inr ?? null;
   return (
     <PageTop
-      summaryPending={read.isLoading}
+      summaryPending={read.isLoading && "₹120 per goal in the last 30 days. Best: one of your campaigns, 50% reach the goal. Ideas to get better results."}
       summary={
         read.isLoading ? undefined : (
           <>

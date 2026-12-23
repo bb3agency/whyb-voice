@@ -75,7 +75,7 @@ export function ScriptLanguagePick({
       </label>
       {save.error != null && (
         <p role="alert" className="mt-1 text-meta text-danger">
-          {problemToast(save.error, "The language did not save").description ?? "The language did not save"}
+          {problemToast(save.error, "Could not save the language").description ?? "Could not save the language"}
         </p>
       )}
     </div>

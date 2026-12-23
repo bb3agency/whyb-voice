@@ -92,7 +92,7 @@ export const OUTCOME_COPY: Record<NonNullable<ForwardingTest["outcome"]>, { text
   arrived: { text: "The test call reached your agent.", tone: "ok" },
   not_arrived: { text: "It didn't reach your agent. Is call forwarding on?", tone: "stop" },
   answered_on_phone: { text: "You answered it, so it wasn't forwarded. Let it ring.", tone: "warn" },
-  not_placed: { text: "We couldn't place the call. Try again soon.", tone: "stop" },
+  not_placed: { text: "We could not place the call. Try again soon.", tone: "stop" },
 };
 
 /** The same facts for an operator reading a client's line: the client is not "you" there. */
@@ -115,7 +115,7 @@ export const OPERATOR_COPY = {
     arrived: "The test call reached their agent.",
     not_arrived: "It didn't reach their agent.",
     answered_on_phone: "The client answered it, so it wasn't forwarded.",
-    not_placed: "We couldn't place the call.",
+    not_placed: "We could not place the call.",
   } satisfies Record<NonNullable<ForwardingTest["outcome"]>, string>,
 };
 

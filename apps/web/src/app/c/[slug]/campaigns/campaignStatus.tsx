@@ -1,5 +1,5 @@
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import { formatCount, type NoticeTone } from "@/components/ui";
+import { type NoticeTone } from "@/components/ui";
 import type { PauseReason } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
@@ -84,27 +84,4 @@ export const TEMPLATE_STATUS_WORDS: Record<string, string> = {
 export function campaignStatusWord(status: string): string {
   const label = wordsFor(WORDS, status);
   return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-/**
- * "12 of 120 reached" with a hairline bar. `scaleX` rather than `width`, so a poll that
- * moves it repaints without layout. A campaign with no contacts shows the words only.
- */
-export function ReachBar({ reached, total }: { reached: number; total: number }) {
-  const fraction = total > 0 ? Math.min(1, reached / total) : 0;
-  return (
-    <div className="space-y-1 sm:min-w-[8.5rem]">
-      <p className="whitespace-nowrap text-xs tabular-nums text-ink-muted">
-        {formatCount(reached)} of {formatCount(total)} reached
-      </p>
-      {total > 0 && (
-        <div aria-hidden className="h-1 overflow-hidden rounded-full bg-ink/[0.07]">
-          <div
-            className="h-full origin-left rounded-full bg-brand transition-transform duration-(--duration-slow) ease-(--ease-out-strong) motion-reduce:transition-none"
-            style={{ transform: `scaleX(${fraction})` }}
-          />
-        </div>
-      )}
-    </div>
-  );
 }

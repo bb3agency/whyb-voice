@@ -276,7 +276,7 @@ describe("Phone numbers > Your existing number", () => {
   it("offers the save-our-number switch, off by default", async () => {
     await renderClientPage(<SaveNumberSetting />, settingsRoutes());
     // No business copy yet: named for a call back, never an assumed booking (G1-1).
-    const toggle = await screen.findByRole("switch", { name: /Save our number.*after a call back/ });
+    const toggle = await screen.findByRole("switch", { name: /Save our number.*after a call-back/ });
     expect((toggle as HTMLInputElement).checked).toBe(false);
     // The other message to callers has no business on this screen.
     expect(screen.queryByRole("switch", { name: /Missed your call/ })).toBeNull();

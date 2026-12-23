@@ -384,7 +384,7 @@ function OpeningLineOffer({
     <div role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.neutral}`}>
       <p>Its notices are now in {name}.</p>
       <p>Each line and campaign has its own opening. Change it there.</p>
-      {jobs.isError && <p>We could not list its lines and campaigns.</p>}
+      {jobs.isError && <p>Its lines and campaigns did not load.</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {listed?.map((job) => (
           <Link

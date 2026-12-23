@@ -195,7 +195,7 @@ function Columns({
         {ticks.map((t) => (
           <g key={t}>
             <line x1={margin.left} x2={width - margin.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-            <text x={0} y={y(t)} dy="0.32em" className="fill-ink-faint text-[12px] tabular-nums">
+            <text x={0} y={y(t)} dy="0.32em" className="fill-ink-faint text-[0.75rem] tabular-nums">
               {formatTick(t)}
             </text>
           </g>
@@ -222,7 +222,7 @@ function Columns({
                   x={i === last && band < LABEL_ROOM ? width - margin.right : margin.left + band * i + band / 2}
                   y={height - 6}
                   textAnchor={i === last && band < LABEL_ROOM ? "end" : "middle"}
-                  className="fill-ink-faint text-[12px]"
+                  className="fill-ink-faint text-[0.75rem]"
                 >
                   {c}
                 </text>

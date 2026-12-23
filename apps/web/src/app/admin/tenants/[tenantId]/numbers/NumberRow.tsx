@@ -145,7 +145,7 @@ export function NumberRow({
             {attach.error && <ProblemNotice error={attach.error} />}
             {agentsFailed ? (
               <p className="text-meta text-ink-muted">
-                Could not load their agents. Reload the page to try again.
+                Their agents did not load. Reload the page to try again.
               </p>
             ) : answering === undefined ? (
               <p className="text-meta text-ink-muted">Reading this client&apos;s agents…</p>

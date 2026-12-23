@@ -86,7 +86,7 @@ export function HowItWorks({ data, run }: { data: TestConversations; run?: TestR
       className="w-80"
       trigger={
         <button type="button" className={`${TEXT_ACTION_SM} -mx-2 text-ink-muted`}>
-          <Info aria-hidden className="h-4 w-4" />
+          <Info aria-hidden className="h-3.5 w-3.5" />
           How this works
         </button>
       }

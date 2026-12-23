@@ -26,6 +26,7 @@ import {
   type ContactResult,
 } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
+import { useFromHere } from "@/lib/useWayBack";
 import { GOAL_WORDS } from "@/lib/callReview";
 
 import { OUTCOME_ORDER, OUTCOME_WORDS } from "./CampaignResults";
@@ -79,6 +80,7 @@ export function ContactResults({
   refusal: string | undefined;
 }) {
   const { session, href } = useClientRealm();
+  const from = useFromHere();
   const [outcome, setOutcome] = useState<ContactOutcome | undefined>();
   // What is typed, and the settled query the server is asked for (`SearchField.onSearch`).
   const [typed, setTyped] = useState("");
@@ -141,12 +143,12 @@ export function ContactResults({
   const action = (row: ContactResult, who: string) =>
     row.call_id ? (
       <Link
-        href={href(`/c/${slug}/calls/${row.call_id}`)}
+        href={from(href(`/c/${slug}/calls/${row.call_id}`))}
         className={`${TEXT_ACTION_SM} -mr-2 justify-center touch:min-w-11`}
         aria-label={`Open the call with ${who}`}
       >
         <PhoneCall aria-hidden className="h-3.5 w-3.5" />
-        <span className="max-sm:sr-only">Open call</span>
+        <span className="max-sm:sr-only">Open the call</span>
       </Link>
     ) : null;
 
@@ -245,7 +247,7 @@ export function ContactResults({
                           />
                         </label>
                       </td>
-                      <td className={CELL}>
+                      <th scope="row" className={`${CELL} text-left font-normal`}>
                         <p
                           className={`text-body font-emphasis [overflow-wrap:anywhere] ${row.included === false ? "text-ink-muted" : "text-ink"}`}
                         >
@@ -257,7 +259,7 @@ export function ContactResults({
                         <div className="mt-1.5 sm:hidden">
                           <PersonOutcome row={row} maxAttempts={maxAttempts} />
                         </div>
-                      </td>
+                      </th>
                       <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>

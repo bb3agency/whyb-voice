@@ -49,7 +49,7 @@ export function opsAccess(
     return {
       allowed: false,
       reason:
-        "These controls are disabled because the current state could not be read. Moving a " +
+        "These controls are off because the current state did not load. Moving a " +
         "switch we cannot see the position of is how a halt gets applied twice, or lifted " +
         "by someone who meant to apply it.",
     };

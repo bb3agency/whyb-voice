@@ -12,9 +12,8 @@ import { NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, type NoticeTone } from "@/
 import { needsAction, type LegalReadiness, type ReadinessBlocker } from "@/lib/api/agreements";
 import { useClientRealm } from "@/lib/api/session";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
-import { useBackToGoLive } from "@/lib/useBackToGoLive";
+import { useFromHere, useWayBack } from "@/lib/useWayBack";
 
-import { GO_LIVE } from "../_ui/copy";
 import { AcceptPanel } from "./AcceptPanel";
 import { AGREEMENTS_COPY as COPY } from "./copy";
 import { DocumentRows } from "./documents";
@@ -63,7 +62,8 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
 
   const sectionTitle = outstanding ? COPY.sectionTitle : COPY.acceptedTitle;
   const { ref: agreementsPanel, arrive } = useArrivalFocus<HTMLDivElement>();
-  const backToGoLive = useBackToGoLive();
+  const wayBack = useWayBack();
+  const from = useFromHere();
 
   const actionFor = (row: ReadinessBlocker): NextAction | null => {
     if (row.actor !== "client") return null;
@@ -71,11 +71,11 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
       return { href: "#accept", label: COPY.reviewAndAccept, internal: true };
     }
     if (VERIFY_BUSINESS_RULES.has(row.rule)) {
-      return { href: href(`/c/${session.orgSlug}/verify-business`), label: COPY.verifyBusiness, internal: false };
+      return { href: from(href(`/c/${session.orgSlug}/verify-business`)), label: COPY.verifyBusiness, internal: false };
     }
     if (PLEDGE_RULES.has(row.rule)) {
       return {
-        href: `${href(`/c/${session.orgSlug}/verify-business`)}#step-pledge`,
+        href: from(`${href(`/c/${session.orgSlug}/verify-business`)}#step-pledge`),
         label: COPY.acceptPledge,
         internal: false,
       };
@@ -83,7 +83,7 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
     if (CALLING_NUMBER_RULES.has(row.rule) && row.rule !== "a2p_declaration_not_yet_effective") {
       return {
         // The fragment after the realm query, so a view-as session keeps both.
-        href: `${href(`/c/${session.orgSlug}/verify-business`)}#calling-numbers`,
+        href: from(`${href(`/c/${session.orgSlug}/verify-business`)}#calling-numbers`),
         label: COPY.confirmNumbers,
         internal: false,
       };
@@ -107,7 +107,7 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
   return (
     <PageStack>
       <PageTop
-        back={backToGoLive}
+        back={wayBack}
         status={
           <StatusPill tone={readiness.may_operate ? "ok" : "stop"}>
             {readiness.may_operate ? COPY.ready : COPY.blocked}
@@ -116,9 +116,9 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
         summary={readiness.verdict}
         // A jump on this page stays quiet: the filled button it leads to is the act.
         actions={
-          !outstanding && backToGoLive ? (
-            <Link href={backToGoLive.href} className={PRIMARY_BUTTON}>
-              {GO_LIVE.onward}
+          !outstanding && wayBack ? (
+            <Link href={wayBack.href} className={PRIMARY_BUTTON}>
+              {wayBack.onward}
             </Link>
           ) : primary && (readiness.can_accept || !primary.internal) ? (
             <ActionLink

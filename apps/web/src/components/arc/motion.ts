@@ -23,5 +23,3 @@ export const MOTION = {
     smooth: { type: "spring", visualDuration: 0.32, bounce: 0 },
   },
 } as const;
-
-export const INSTANT = { duration: 0 } as const;

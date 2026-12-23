@@ -79,7 +79,7 @@ export function LoopHome({
     setMovedTo(null);
   }, [movedTo, moving, places.data]);
   if (places.error !== null && !places.data) {
-    return <ProblemNotice error={places.error} what="We could not load where calls go" onRetry={() => void places.refetch()} />;
+    return <ProblemNotice error={places.error} what="Where calls go did not load." onRetry={() => void places.refetch()} />;
   }
   if (!places.data) return <Skeleton rows={4} label="Reading where calls go" />;
   const held = places.data;
@@ -300,7 +300,7 @@ function MoveDrawer({
     : !passed
       ? "The check has to pass first."
       : said.length < 3
-        ? "Say why to go on."
+        ? "Say why."
         : null;
   return (
     <Drawer
@@ -354,7 +354,7 @@ function MoveDrawer({
               onChange={(event) => setReason(event.target.value)}
               className={FIELD}
             />
-            <span className={FIELD_HINT}>Kept in the audit log.</span>
+            <span className={FIELD_HINT}>Kept in the activity log.</span>
           </label>
         </div>
         <FormFoot
@@ -424,14 +424,14 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
         )}
         <table aria-label="What hosting a minute costs" className="w-full text-meta tabular-nums">
           <thead>
-            <tr className="align-bottom text-ink-muted">
-              <th scope="col" className="py-1.5 pr-3 text-left font-normal">
+            <tr className="align-bottom text-[0.75rem] text-ink-faint">
+              <th scope="col" className="py-1.5 pr-3 text-left">
                 Minutes a month
               </th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-normal">
+              <th scope="col" className="py-1.5 pr-3 text-right">
                 Our server
               </th>
-              <th scope="col" className="py-1.5 text-right font-normal">
+              <th scope="col" className="py-1.5 text-right">
                 Pipecat Cloud
               </th>
             </tr>

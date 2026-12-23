@@ -114,7 +114,7 @@ export function LineChart({
           {ticks.map((t) => (
             <g key={t}>
               <line x1={left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-              <text x={0} y={y(t)} dy="0.32em" className="fill-ink-faint text-[12px] tabular-nums">
+              <text x={0} y={y(t)} dy="0.32em" className="fill-ink-faint text-[0.75rem] tabular-nums">
                 {formatTick(t)}
               </text>
             </g>
@@ -126,7 +126,7 @@ export function LineChart({
                 x={x(i)}
                 y={height - 6}
                 textAnchor={i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"}
-                className="fill-ink-faint text-[12px]"
+                className="fill-ink-faint text-[0.75rem]"
               >
                 {label}
               </text>

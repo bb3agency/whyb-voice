@@ -37,7 +37,7 @@ export function WalletSummary({
           a balance broke mid-number ("₹1,00 / 0.00", founder, 3 Nov 2026). */}
       <MetricRow className="sm:[--figure-min:14rem]">
           <Metric
-            label="Minutes left"
+            label="Credit left"
             value={
               minutes ? (
                 // One voice to a line: the pair at figure size ran over four.
@@ -60,7 +60,7 @@ export function WalletSummary({
             }
           />
           <Metric
-            label="On the wallet now"
+            label="Balance"
             value={formatINRExact(wallet.balance_inr)}
             tone={spent ? "danger" : wallet.is_low ? "warn" : "default"}
             hint={
@@ -105,15 +105,13 @@ export function LedgerUnreadable() {
     <Panel>
     <NoticeBox
       tone="warn"
-      title="We could not read this wallet, so nothing can be credited to it here"
+      title="This wallet did not load, so nothing can be credited to it here"
     >
       <p>
-        The balance is unknown, not zero. Retry above.{" "}
-        <InfoTip label="Why the forms are withheld">
-          The form is withheld rather than merely blank on purpose. A top-up recorded
-          against a ledger nobody can see is a top-up recorded without the one check that
-          catches a payment already credited, and no entry on this ledger can be taken
-          back.
+        The balance is unknown, not zero. Try again above.{" "}
+        <InfoTip label="the missing forms">
+          Without the history nobody can see whether a payment is already credited, and no entry
+          can be removed afterwards.
         </InfoTip>
       </p>
       <p className="mt-2 text-meta">
@@ -142,7 +140,7 @@ export function CorrectionCard() {
           <span className="font-semibold text-ink">Too much was credited.</span> Press Fix or adjust, then{" "}
           <span className="font-semibold">Correct a wrong entry</span>. The balance may go below zero: outgoing calls stop and their agents stop answering incoming ones until you add credit
           back.{" "}
-          <Why inline>
+          <Why inline about="Too much was credited">
             It cancels at most what that entry put in, sets the direction itself, and clicking twice
             corrects once.
           </Why>
@@ -157,7 +155,7 @@ export function CorrectionCard() {
         <li>
           <span className="font-semibold text-ink">The same payment credited twice.</span> Ask
           engineering to run the reconciliation tool for this client.{" "}
-          <Why inline>
+          <Why inline about="The same payment credited twice">
             It finds the duplicate by the exact rows involved, checks before it changes anything, and
             deletes nothing.
           </Why>

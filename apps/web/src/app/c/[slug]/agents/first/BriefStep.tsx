@@ -44,7 +44,7 @@ import { Why } from "@/components/why";
 import { BRIEF_MAX_CHARS } from "@/lib/textLimits";
 
 export const HEARD_FAILURES: Record<string, string> = {
-  voice_unreadable: "Couldn't make that out. Try somewhere quieter.",
+  voice_unreadable: "Could not make that out. Try somewhere quieter.",
   nothing_heard: "No words heard. Hold the phone closer.",
 };
 
@@ -195,10 +195,10 @@ export function BriefStep({
             onFocus={adopt}
             onChange={(event) => setBrief(event.target.value)}
             rows={5}
-            className={`${FIELD} mt-0 w-full resize-y text-[16px] leading-relaxed`}
+            className={`${FIELD} mt-0 w-full resize-y text-[1rem] leading-relaxed`}
           />
           <p className="mt-1 flex justify-between gap-3 text-meta text-ink-faint">
-            <span>{fromDetails ? "Written from your business details. Change anything." : ""}</span>
+            <span>{fromDetails ? "Written from your business profile. Change anything." : ""}</span>
             <span className="shrink-0 whitespace-nowrap tabular-nums">
               {Array.from(text).length} of {BRIEF_MAX_CHARS}
             </span>
@@ -249,7 +249,7 @@ function LanguagePick({
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD_INLINE} py-1 pr-7 text-[16px] sm:text-sm`}
+        className={`${FIELD_INLINE} py-1 pr-7 text-[1rem] sm:text-sm`}
       >
         {options.map((choice) => (
           <option key={choice.value} value={choice.value} lang={choice.value}>
@@ -501,7 +501,7 @@ function SpokenBrief({
       </span>
       {status === "failed" ? (
         <p role="alert" className={`basis-full text-meta text-ink ${PHONE_LINE}`}>
-          {lookup(HEARD_FAILURES, heard.data?.error_code ?? "") ?? "Couldn't hear that. Type it instead."}
+          {lookup(HEARD_FAILURES, heard.data?.error_code ?? "") ?? "Could not hear that. Type it instead."}
         </p>
       ) : null}
       {record.error ? (

@@ -511,7 +511,7 @@ export function settingState(field: ConfigField): SettingState {
 }
 
 export interface AppliesCopy {
-  /** The server's word, for `TimingBadge`. */
+  /** The server's word for when a change takes effect. */
   applies: string;
   /** The short line on the row, from the ops console's one timing vocabulary. */
   label: string;

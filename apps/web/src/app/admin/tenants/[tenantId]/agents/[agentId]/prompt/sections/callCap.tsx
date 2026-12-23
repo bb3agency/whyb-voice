@@ -97,7 +97,7 @@ export function CallCapRows({
                  said; the server checks the number either way (§52). */
               hint={
                 lanes.isError
-                  ? "The allowed range could not be read. We still check it when you save."
+                  ? "The allowed range did not load. We still check it when you save."
                   : lanes.data
                     ? `${formatCount(lanes.data.call_cap_min_s)} to ${formatCount(lanes.data.call_cap_max_s)} seconds. Empty uses the platform default, ${formatCallCap(lanes.data.call_cap_default_s)}.`
                     : "Empty uses the platform default, never unlimited."

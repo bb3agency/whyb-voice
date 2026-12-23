@@ -54,7 +54,7 @@ export function ReviewScreen({
           {error != null ? (
             <ReadFailure
               error={error}
-              what="This review could not be read"
+              what="This review did not load."
               onRetry={() => {
                 void review.refetch();
                 void view.refetch();

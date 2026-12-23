@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import AdminClientsPage from "@/app/admin/page";
 import TenantActivityPage from "@/app/admin/tenants/[tenantId]/activity/page";
+import { actionWords } from "@/app/admin/tenants/[tenantId]/activity/ActivityScreen";
 import TenantReadinessPage from "@/app/admin/tenants/[tenantId]/readiness/page";
 import type { TenantSummary } from "@/lib/api/admin";
 import type { ActivityEntry, ReadinessRow } from "@/lib/api/adminAccount";
@@ -345,7 +346,17 @@ describe("readiness, as an operator reads it", () => {
   });
 });
 
-describe("the activity trail", () => {
+describe("the activity log", () => {
+  it.each([
+    ["agent.published", "Agent published"],
+    ["kb.link_added", "Knowledge link added"],
+    ["dnc.removed", "Do-not-call removed"],
+    ["admin.plan_tier_changed", "Plan tier changed"],
+    ["billing.low_balance_alert.set", "Billing low balance alert set"],
+  ])("says %s in words", (action, words) => {
+    expect(actionWords(action)).toBe(words);
+  });
+
   it("names the operator and marks an act done through view-as", async () => {
     const { container } = await renderAdminRoute(
       <TenantActivityPage params={routeParams({ tenantId: TENANT })} />,
@@ -368,7 +379,7 @@ describe("the activity trail", () => {
       },
     );
 
-    await screen.findByText("admin.plan_tier_changed");
+    await screen.findByText("Plan tier changed");
     expect(container.textContent).toContain("Ops Anand");
     // "One of us did this wearing the client's face" is a different fact from either
     // "we did this" or "they did this", and it has to be visible as one.
@@ -394,7 +405,7 @@ describe("the activity trail", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Older/ }));
 
     await waitFor(() => expect(container.textContent).toContain("Loading…"));
-    expect(screen.getByText("admin.plan_tier_changed").closest("[aria-busy='true']")).not.toBeNull();
+    expect(screen.getByText("Plan tier changed").closest("[aria-busy='true']")).not.toBeNull();
     expect(held(screen.getByRole("button", { name: /Older/ }))).toBe(true);
   });
 
@@ -420,7 +431,7 @@ describe("the activity trail", () => {
       },
     );
 
-    await screen.findByText("admin.plan_tier_changed");
+    await screen.findByText("Plan tier changed");
     // A segmented control (D-655: one filter over one list), so its options are radios.
     fireEvent.click(screen.getByRole("radio", { name: "Client" }));
 

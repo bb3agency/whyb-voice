@@ -38,8 +38,6 @@ export type SpendWindowDays = 7 | 30 | 90;
 /** Either a preset length ending today (IST), or an inclusive IST date range (max 92 days). */
 export type SpendWindow = { days: SpendWindowDays } | { from: string; to: string };
 
-/** The server's ceilings, mirrored for the controls that choose a window or a page size. */
-export const MAX_SPEND_SERIES_DAYS = 92;
 export const MAX_STATEMENTS_PER_PAGE = 12;
 
 export const billingHistoryKeys = {

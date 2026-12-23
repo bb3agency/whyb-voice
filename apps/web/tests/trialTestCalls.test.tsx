@@ -161,7 +161,7 @@ describe("the test-call panel", () => {
     });
     fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     const post = page.calls.find((call) => call.method === "POST" && call.path === "/v1/trial/calls");
     expect(JSON.parse(post!.body!)).toEqual({ agent_id: "agent-out", number: "9876543210", number_is_mine: true });
@@ -173,7 +173,7 @@ describe("the test-call panel", () => {
     expect(said).toContain("0:40");
     expect(said).toContain("Answered");
     expect(said).toContain("Asked about opening hours.");
-    expect(screen.getByRole("link", { name: "Open this call" }).getAttribute("href")).toBe("/c/acme/calls/call-t1");
+    expect(screen.getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe("/c/acme/calls/call-t1");
     expect(page.calls.some((call) => call.path.startsWith("/v1/calls?"))).toBe(false);
   });
 
@@ -189,7 +189,7 @@ describe("the test-call panel", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
       target: { value: "9876543210" },
     });
-    const call = screen.getByRole("button", { name: "Make a test call" });
+    const call = screen.getByRole("button", { name: "Call me" });
     // Unticked, the button waits and says why; a press places nothing.
     expect(call.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Tick that this number is your own.")).toBeTruthy();
@@ -201,7 +201,7 @@ describe("the test-call panel", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     expect(call.getAttribute("aria-disabled")).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     const post = page.calls.find((call) => call.method === "POST" && call.path === "/v1/trial/calls");
     expect(JSON.parse(post!.body!)).toEqual({ agent_id: "agent-out", number: "9876543210", number_is_mine: true });
@@ -227,7 +227,7 @@ describe("the test-call panel", () => {
     });
     fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     expect(await screen.findByText(/15 minutes of test calls on Studio voices/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Choose a Clear voice" }).getAttribute("href")).toBe(
@@ -247,7 +247,7 @@ describe("the test-call panel", () => {
       { "/v1/agents": [agentRow({ direction: "outbound" })] },
     );
     expect(screen.getByText("Accept the no-cold-calls promise")).toBeTruthy();
-    const button = screen.getByRole("button", { name: "Make a test call" }) as HTMLButtonElement;
+    const button = screen.getByRole("button", { name: "Call me" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);
   });
@@ -316,7 +316,7 @@ describe("the test-call panel's agents (D-853)", () => {
     });
     fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     await screen.findByRole("region", { name: "This test call" });
     const posts = page.calls.filter((call) => call.method === "POST").map((call) => call.path);
@@ -366,13 +366,13 @@ describe("following a test call on the card (D-885)", () => {
     await next();
     expect(await says("You're talking to your agent.")).toContain("Connected");
     expect(screen.getByRole("timer").textContent).toMatch(/^1:0\d$/);
-    expect(screen.queryByRole("link", { name: "Open this call" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the call" })).toBeNull();
 
     await next();
     const ended = await says("The call has ended.");
     expect(ended).toContain("1:12");
     expect(ended).toContain("Answered");
-    expect(screen.getByRole("link", { name: "Open this call" }).getAttribute("href")).toBe("/c/acme/calls/call-s");
+    expect(screen.getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe("/c/acme/calls/call-s");
   });
 
   it("polls a running call often and stops once it has ended", () => {

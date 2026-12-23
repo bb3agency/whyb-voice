@@ -48,7 +48,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "payments", label: "Payments" },
   { value: "usage", label: CREDIT_REASON_LABEL.usage },
-  { value: "adjustment", label: "Adjustments" },
+  { value: "adjustment", label: "Corrections" },
   { value: "refund", label: "Refunds" },
   { value: "grant", label: "Given" },
 ];
@@ -125,7 +125,7 @@ function LedgerView({
     // `LedgerUnreadable` and never arrives here.
     return (
       <EmptyState
-        message="Nothing has ever been written to this ledger"
+        message="No entries on this wallet yet."
         illustration={
           <EmptySketch kind="deliveries" />
         }
@@ -134,7 +134,7 @@ function LedgerView({
   }
   const rows = reason === null ? wallet.entries : wallet.entries.filter((entry) => entry.reason === reason);
   if (rows.length === 0) {
-    return <EmptyState message="No entry of this type among the newest on the ledger." />;
+    return <EmptyState message="No entry of this type among the newest." />;
   }
   const correctable = new Set(correctableEntries(wallet.entries).map((entry) => entry.id));
   const columns: DataColumn<LedgerEntry>[] = [
@@ -221,12 +221,12 @@ function LedgerView({
         rows={rows}
         columns={readable(columns, onAct !== null)}
         getRowId={(entry) => entry.id}
-        label="Credit ledger, newest first"
+        label="Wallet entries, newest first"
       />
       <p className="pt-2 text-meta text-ink-muted">
         The newest {LEDGER_LIMIT}. An older payment may not be listed.{" "}
         <InfoTip label="a missing reference">
-          The server checks a repeated reference against the whole ledger, not only what is shown here.
+          The server checks a repeated reference against the whole history, not only what is shown here.
         </InfoTip>
       </p>
     </>
@@ -259,7 +259,7 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
     },
     {
       id: "entries",
-      header: "Ledger entries",
+      header: "Entries",
       align: "right",
       hideBelow: "sm",
       cell: (payment) => (
@@ -295,17 +295,16 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
   return (
     <>
       <ViewCaption title="Payments, one line per bank transfer">
-        <InfoTip label="Why payments and ledger rows differ">
-          A payment restated after being entered for too little occupies more than one row
-          on the ledger and still exactly one line here. That is what keeps the reference
-          usable as the thing reconciliation keys on.
+        <InfoTip label="payments and entries">
+          A payment first entered for too little has more than one entry, and still one line
+          here, so each line can be checked against one line of the bank statement.
         </InfoTip>
       </ViewCaption>
       <DataTable
         rows={wallet.payments}
         columns={readable(columns, onAct !== null)}
         getRowId={(payment) => payment.payment_ref}
-        label="Bank transfers behind the ledger"
+        label="Bank transfers, one line each"
       />
       <p className="pt-2 text-meta text-ink-muted">
         Compare <span className="font-semibold">Credited</span> against the statement, one
@@ -358,7 +357,7 @@ function LotsView({ wallet }: { wallet: Credits }) {
       </p>
       {lots.length === 0 ? (
         <div>
-          <EmptyState message="No open lots" />
+          <EmptyState message="No open lots." />
           <p className="text-center text-meta text-ink-muted">
             Nothing credited yet, or all spent. The next payment repays any overdraft first.
           </p>

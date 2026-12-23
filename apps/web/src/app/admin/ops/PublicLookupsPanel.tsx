@@ -44,7 +44,7 @@ export function PublicLookupsPanel({ access }: { access: OpsAccess }) {
       {data ? (
         <div className="space-y-4">
           {!data.engine_offers_it ? (
-            <NoticeBox tone="info" title="Not used on the present voice engine">
+            <NoticeBox tone="info" title="Not used on the present engine">
               Only our own call loop can offer it.
             </NoticeBox>
           ) : null}

@@ -225,7 +225,7 @@ export function FieldsDrawer({
                     onChange={(e) =>
                       setExtras(extras.map((x) => (x.id === extra.id ? { ...x, ours: e.target.value } : x)))
                     }
-                    placeholder={exampleKey ? `e.g. ${exampleKey}` : undefined}
+                    placeholder={exampleKey || undefined}
                     list={`${ids}-details`}
                     maxLength={128}
                     autoComplete="off"

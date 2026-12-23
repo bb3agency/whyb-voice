@@ -196,7 +196,7 @@ describe("the campaign screens' default view", () => {
       ...dltRegistrationRoute(true),
     });
     await screen.findByText("No agent is set up yet.");
-    expect(screen.getByRole("link", { name: "Create an agent" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "New agent" })).toBeTruthy();
     expect(tooLong(visibleLines(container))).toEqual([]);
   });
 

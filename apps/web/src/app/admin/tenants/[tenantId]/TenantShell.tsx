@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Eye } from "lucide-react";
 
@@ -155,6 +155,9 @@ function ErasedClientShell({ tenantId, children }: { tenantId: string; children:
     </div>
   );
 }
+/** The pages that show one billing month, which is handed on between them. */
+const MONTHLY: ReadonlySet<string> = new Set(["/spend", "/invoice"]);
+
 /** The plan as a phrase that stands without a label: "Credits" alone read as a heading for
  *  nothing. */
 function planInHeader(tier: string): string {
@@ -183,7 +186,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
             {tenantStateLabel(tenant.status)}
           </StatusPill>
           {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
-          {tenant.capped && <StatusPill tone="stop">Capped</StatusPill>}
+          {tenant.capped && <StatusPill tone="stop">Limit reached</StatusPill>}
         </div>
         <p className="mt-1 text-meta text-ink-muted">
           /c/{tenant.slug} · {planInHeader(tenant.plan_tier)}
@@ -235,6 +238,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   const pathname = usePathname() ?? "";
   const look = useLook();
   const chosen = `font-semibold ${look ? "text-brand-strong" : "text-ink"}`;
+  const month = useSearchParams()?.get("month") ?? null;
   const current = currentTenantSection(tenantId, pathname);
   const openGroup = TENANT_SECTION_GROUPS.find((group) =>
     group.items.some((item) => item === current),
@@ -296,7 +300,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
               <li key={section.path}>
                 <Link
                   ref={on ? pageRef : undefined}
-                  href={tenantSectionHref(tenantId, section)}
+                  href={`${tenantSectionHref(tenantId, section)}${month && MONTHLY.has(section.path) ? `?month=${encodeURIComponent(month)}` : ""}`}
                   aria-current={on ? "true" : undefined}
                   className={`press flex h-8 items-center whitespace-nowrap rounded-sm text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
                     on ? chosen : "font-emphasis text-ink-muted hover:text-ink"

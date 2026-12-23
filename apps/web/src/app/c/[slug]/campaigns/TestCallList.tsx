@@ -169,6 +169,7 @@ function TestCallRow({
               variant="secondary-sm"
               status={link.isPending ? "pending" : "idle"}
               pendingLabel="Opening…"
+              aria-label={`Play recording: test call of ${formatIST(call.placed_at)}`}
               onClick={() => link.mutate()}
             >
               <Play aria-hidden className="h-3.5 w-3.5" />
@@ -190,6 +191,7 @@ function TestCallRow({
           )}
           <Link
             href={href(`/c/${slug}/calls/${call.call_id}`)}
+            aria-label={`Open the call: test call of ${formatIST(call.placed_at)}`}
             className={SECONDARY_BUTTON_SM}
           >
             Open the call
@@ -229,7 +231,7 @@ function RemoveTestCall({
   // Every row watches the one shared mutation, so only the row whose call was removed says so.
   const removeFeedback = useActionFeedback(remove, {
     errorDisplay: "inline",
-    successToast: (_data, id) => (id === call.call_id ? "Test call removed" : null),
+    successToast: (_data, id) => (id === call.call_id ? "Test call deleted" : null),
   });
   const [confirming, setConfirming] = useState(false);
   return (

@@ -107,7 +107,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
     points: [
       "If asked, your agent always says it is an AI and whether the call is recorded.",
       "You choose whether it says so at the start of each call.",
-      "Nobody on your Do not call list is called.",
+      "Nobody on your do-not-call list is called.",
     ],
     next: { path: "/settings/call-notices", label: "Open Call notices" },
     updated: CHECKED,

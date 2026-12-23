@@ -1,6 +1,8 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { recordTabTitle } from "@/app/c/[slug]/ClientPageTop";
+import { leadNouns } from "@/lib/businessCapabilities";
 import { useTabTitle } from "@/lib/tabTitle";
 
 /** The browser tab says which screen it holds, so two tabs and the history can be told apart. */
@@ -28,5 +30,13 @@ describe("the browser tab's name", () => {
     document.title = "Sri Clinic: Billing · WHYB Voice";
     renderHook(() => useTabTitle(null));
     expect(document.title).toBe("Sri Clinic: Billing · WHYB Voice");
+  });
+
+  it("tells one record from its list, and never by a person's name", () => {
+    const nouns = leadNouns(false);
+    expect(recordTabTitle(["calls", "0190"], nouns)).toBe("One call");
+    expect(recordTabTitle(["leads", "0190"], nouns)).toBe("One lead");
+    expect(recordTabTitle(["calls"], nouns)).toBeNull();
+    expect(recordTabTitle(["agents", "new"], nouns)).toBeNull();
   });
 });

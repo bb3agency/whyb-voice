@@ -113,19 +113,19 @@ export const TERMS_STATE_COPY: Record<TermsState, TermsStateCopy> = {
   none: {
     label: "No commercial terms set",
     detail:
-      "Nothing has ever been agreed for this account. They are invoiced nothing, have no included minutes, and no spend ceiling stops their dialling. Onboarding does not invent a price — set the terms here.",
+      "Nothing has ever been agreed for this account. They are invoiced nothing, have no included minutes, and no spending limit stops their calls. Onboarding does not invent a price — set the terms here.",
     tone: "stop",
   },
   unpriced: {
     label: "No price agreed",
     detail:
-      "The only plan row in effect carries the client's own spend cap and no commercial terms. They are still invoiced nothing.",
+      "The only plan row in effect carries the client's own spending limit and no commercial terms. They are still invoiced nothing.",
     tone: "stop",
   },
   lapsed: {
     label: "Terms have lapsed",
     detail:
-      "This account has plan rows and none is in effect — an end date was set with no successor, so the rate and the ceiling both stopped binding on that instant. Record the successor, or reopen the current terms.",
+      "This account has plan rows and none is in effect — an end date was set with no successor, so the rate and the limit both stopped binding on that instant. Record the successor, or reopen the current terms.",
     tone: "stop",
   },
   set: {
@@ -176,7 +176,7 @@ export function loosenedCeilings(
     inEffect.hard_cap_minutes !== null &&
     (newMinutes === null || newMinutes > inEffect.hard_cap_minutes)
   ) {
-    raised.push("minute ceiling");
+    raised.push("minute limit");
   }
   const oldSpend = inEffect.hard_cap_spend_inr;
   const newSpend = draft.hard_cap_spend_inr ?? null;
@@ -187,7 +187,7 @@ export function loosenedCeilings(
     // decides which header to send, not a value that is stored or displayed. The server
     // repeats the comparison in Decimal and refuses if this preview was wrong.
   ) {
-    raised.push("spend ceiling");
+    raised.push("spending limit");
   }
   return raised;
 }

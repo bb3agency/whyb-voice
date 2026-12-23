@@ -96,6 +96,7 @@ export function RememberedCallers({ session }: { session: Session }) {
                     }}
                     disabled={!access.allowed}
                     title={access.reason ?? undefined}
+                    aria-label={`${REMEMBER_COPY.forget} ${callerName(caller)}`}
                     className={`${SECONDARY_BUTTON_SM} shrink-0 enabled:text-danger`}
                   >
                     {REMEMBER_COPY.forget}

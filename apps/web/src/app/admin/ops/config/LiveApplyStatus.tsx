@@ -39,7 +39,7 @@ export function LiveApplyLine({ run, version }: { run: LiveApplyRun; version?: R
           {stalled ? " Check the background worker." : ""}
         </span>
       </p>
-      <Disclosure variant="inline" headingLevel={3} title="What changed" className="-mb-2 open:mb-0 [&>div]:pb-0!">
+      <Disclosure variant="inline" title="What changed" className="-mb-2 open:mb-0 [&>div]:pb-0!">
         <div className="max-w-prose space-y-1.5 break-words text-ink-muted">
           <p>
             {changed}, {formatIST(run.created_at)}. A call in progress finishes first.

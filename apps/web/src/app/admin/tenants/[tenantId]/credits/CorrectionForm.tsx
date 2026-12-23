@@ -134,7 +134,7 @@ export function CorrectionForm({
         }}
         onClose={onClose}
       >
-        The wallet now holds {formatINRExact(wallet.balance_inr)}.
+        Balance is now {formatINRExact(wallet.balance_inr)}.
       </LandedReceipt>
     );
   }
@@ -334,7 +334,7 @@ export function CorrectionForm({
                       : !confirmed
                         ? "Type the amount again to confirm."
                         : !reasonReady
-                          ? "Say why. It is stored on the entry."
+                          ? "Say why. It is kept on the entry."
                           : null
               }
             >
@@ -396,7 +396,7 @@ function CorrectionOutcome({
         {result.recorded ? (
           <>
             <p className="mt-1">
-              The wallet now holds {formatINRExact(result.balance_inr)}
+              Balance is now {formatINRExact(result.balance_inr)}
               {result.is_low ? ", which is under the low-balance line." : "."}
             </p>
             <p className="mt-1">

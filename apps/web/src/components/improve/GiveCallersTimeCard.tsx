@@ -25,7 +25,7 @@ function stateWords(data: HolderGiveTime): string {
       ? "On, because the script asks callers to do things on their phone."
       : "Off. The script does not ask callers to do things on their phone.";
   }
-  return data.on ? "On. You turned it on." : "Off. You turned it off.";
+  return data.on ? "On. You switched it on." : "Off. You switched it off.";
 }
 
 export function GiveCallersTimeCard({ holder, canWrite, refusal }: ImproveCardProps) {
@@ -64,7 +64,7 @@ export function GiveCallersTimeCard({ holder, canWrite, refusal }: ImproveCardPr
             onChange={(on) => save.mutate(on)}
           />
           {!canWrite && refusal && <p className="mt-2 text-meta text-ink-muted">{refusal}</p>}
-          <MoveError error={save.error} fallback="That did not save" />
+          <MoveError error={save.error} fallback="Could not save that" />
         </>
       )}
     </ImproveCard>

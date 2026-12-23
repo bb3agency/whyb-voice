@@ -72,7 +72,7 @@ describe("the client's quality report", () => {
       "/v1/me": ME,
       "/v1/quality/reports": [],
     });
-    await screen.findByText("No quality report yet");
+    await screen.findByText("No quality report yet.");
     expect(container.textContent).not.toContain("No problems found");
     expect(container.textContent).not.toContain("0 scenarios");
   });

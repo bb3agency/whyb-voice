@@ -52,7 +52,7 @@ export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
   const query = useTtsSpeakingRate();
   const rate = query.data;
   const headline = query.error
-    ? "The speaking rate could not be read."
+    ? "The speaking rate did not load."
     : !rate
       ? <span className="text-shimmer">Reading every client&apos;s transcripts…</span>
       : rate.measured
@@ -230,7 +230,7 @@ function RatePoint({ point }: { point: SpeakingRatePoint }) {
       <span className="font-semibold tabular-nums text-ink">
         {trimRate(point.chars_per_minute)}
       </span>{" "}
-      characters a minute, {formatRupeeRateExact(point.tts_inr_per_minute)}/min
+      characters a minute, {formatRupeeRateExact(point.tts_inr_per_minute)} a minute
     </>
   );
 }
@@ -285,7 +285,7 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
           Replaces the assumed {trimRate(rate.assumed_low.chars_per_minute)}–
           {trimRate(rate.assumed_high.chars_per_minute)} characters a minute (
           {formatRupeeRateExact(rate.assumed_low.tts_inr_per_minute)}–
-          {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)}/min) used in the cost model.
+          {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)} a minute) used in the cost model.
         </p>
         <FleetFloorLine rate={rate} />
       </div>
@@ -309,7 +309,7 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
         {trimRate(rate.assumed_low.chars_per_minute)}–
         {trimRate(rate.assumed_high.chars_per_minute)} characters a minute (
         {formatRupeeRateExact(rate.assumed_low.tts_inr_per_minute)}–
-        {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)}/min).
+        {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)} a minute).
       </p>
       <FleetFloorLine rate={rate} />
     </div>
@@ -373,7 +373,7 @@ function VendorRateLine({ row }: { row: SpeakingRateByProvider }) {
       {formatRupeeRateExact(row.inr_per_1k_chars)} per 1,000 characters
       {/* The server's own multiplication or nothing: the browser does not multiply money. */}
       {row.pooled_inr_per_minute !== null
-        ? `, which is ${formatRupeeRateExact(row.pooled_inr_per_minute)}/min for all calls together.`
+        ? `, which is ${formatRupeeRateExact(row.pooled_inr_per_minute)} a minute for all calls together.`
         : "."}
     </>
   );

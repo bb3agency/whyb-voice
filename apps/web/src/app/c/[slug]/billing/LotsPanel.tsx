@@ -63,16 +63,16 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
           {lots.lots.length === 1 ? "purchase" : "purchases"}
         </caption>
         <thead className={CARD.head}>
-          <tr className="border-b border-line text-left text-meta text-ink-muted">
-            <th scope="col" className="py-2 pr-3 font-semibold">
+          <tr className={CARD.headRow}>
+            <th scope="col" className="py-2 pr-3">
               Credit left
             </th>
             {lots.tiers.map((tier) => (
-              <th key={tier.voice_tier} scope="col" className="py-2 pr-3 text-right font-semibold">
+              <th key={tier.voice_tier} scope="col" className="py-2 pr-3 text-right">
                 {tier.label}
               </th>
             ))}
-            <th scope="col" className="py-2 text-right font-semibold">
+            <th scope="col" className="py-2 text-right">
               Bought
             </th>
           </tr>
@@ -80,7 +80,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
         <tbody className={CARD.body}>
           {lots.lots.map((lot, index) => (
             <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0! max-sm:last:pb-0!`}>
-              <th scope="row" className={`py-3.5 pr-3 text-left font-semibold tabular-nums text-ink ${CARD.title}`}>
+              <th scope="row" className={`py-3 pr-3 text-left font-semibold tabular-nums text-ink ${CARD.title}`}>
                 {formatINR(lot.credits_remaining)}
                 {index === 0 && (
                   <span className="ml-2 text-meta font-normal text-ink-muted">
@@ -92,14 +92,14 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
                 <td
                   key={tier.voice_tier}
                   data-label={tier.label}
-                  className={`py-3.5 pr-3 text-right tabular-nums text-ink-muted ${CARD.field}`}
+                  className={`py-3 pr-3 text-right tabular-nums text-ink-muted ${CARD.field}`}
                 >
                   {isVoiceTier(tier.voice_tier)
-                    ? `${formatINRExact(lotRate(lot, tier.voice_tier))}/min`
+                    ? `${formatINRExact(lotRate(lot, tier.voice_tier))} a minute`
                     : null}
                 </td>
               ))}
-              <td data-label="Bought" className={`py-3.5 text-right text-ink-muted ${CARD.field}`}>
+              <td data-label="Bought" className={`py-3 text-right text-ink-muted ${CARD.field}`}>
                 <span>
                 {formatIST(lot.opened_at, { year: true })}
                 {/* Each purchase keeps the term it was bought on (Terms 6.1): one bought

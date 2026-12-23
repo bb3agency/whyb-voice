@@ -120,3 +120,18 @@ export function scriptLanguageName(script: string, spoken: readonly string[] = [
   const theirs = bases.filter((base) => own.includes(base));
   return languageName(theirs.length === 1 ? theirs[0] : bases[0]);
 }
+
+const SCRIPT_LETTERS = Object.entries(SCRIPT_LANGUAGES).map(
+  ([script, bases]) => [new RegExp(`\\p{Script=${script}}`, "u"), bases[0]] as const,
+);
+
+/**
+ * The `lang` attribute for words that came without a language of their own (a masked transcript
+ * line, an answer from Pip), read from their letters: a screen reader's English voice skips Telugu
+ * letters altogether. Undefined for Latin ones, which may be any language. Where the language is
+ * known (`turn.lang`), use that instead.
+ */
+export function scriptLang(text: string | null | undefined): string | undefined {
+  if (!text) return undefined;
+  return SCRIPT_LETTERS.find(([letters]) => letters.test(text))?.[1];
+}

@@ -53,7 +53,7 @@ import { ReadFailure } from "@/components/admin/readFailure";
 import { useToast } from "@/components/arc/toast";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
-import { useLanded } from "@/lib/useLanded";
+import { useMadeRow } from "@/lib/useMadeRow";
 
 const STATE: Record<AdminAnnouncement["state"], { label: string; tone: NoticeTone }> = {
   showing: { label: "Showing now", tone: "ok" },
@@ -105,7 +105,7 @@ export function AnnouncementsScreen() {
   const formId = useId();
   const { toast } = useToast();
   // Published though the answer was lost: pressed again it would show clients the same thing twice.
-  const beforeSending = useLanded(
+  const beforeSending = useMadeRow(
     create.error,
     list.data?.items,
     (row) => row.message === create.variables?.message,
@@ -273,7 +273,6 @@ export function AnnouncementsScreen() {
               : "Nothing is shown until you publish."
         }
         width="lg"
-        formId={formId}
         dirty={dirty && saving.status !== "success"}
         busy={saving.status === "pending"}
         footer={

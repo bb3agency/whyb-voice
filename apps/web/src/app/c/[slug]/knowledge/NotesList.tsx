@@ -143,7 +143,7 @@ function NoteRow({
                 status={renameFeedback.status}
                 onSave={(name) => rename.mutate({ noteId: note.id, name })}
                 validate={(name) => (name.length < 2 ? "A name needs at least 2 characters." : null)}
-                errorMessage={problemToast(rename.error, "That name did not save").description}
+                errorMessage={problemToast(rename.error, "Could not save that name").description}
                 maxLength={MAX_NAME}
                 editLabel={() => "Rename note"}
                 textClassName="text-body font-emphasis"

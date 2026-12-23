@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
@@ -30,14 +31,16 @@ import {
   type CreditPacks,
   type TopUpIntent,
 } from "@/lib/api/billing";
+import { goLiveOffered, useGoLive } from "@/lib/api/goLive";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { resolvePlaceholders } from "@/lib/legal/placeholders";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import type { CreditLanding } from "@/lib/api/wallet";
 import { paymentFailedProblem } from "@/lib/razorpayCheckout";
 import { ApiProblem, type Session } from "@/lib/api/client";
 
+import { useWayBack } from "@/lib/useWayBack";
 import { Why } from "@/components/why";
 import {
   VOICE_TIERS,
@@ -106,6 +109,11 @@ export function TopUp({
     outcome.current?.focus({ preventScroll: true });
   }, [news]);
 
+  /* Credit was added for something: what sent the owner here, or the guide a first payment opens.
+     Offered once the credit is on the balance, which is what that place was waiting for. */
+  const guide = useGoLive(session, landing === "landed");
+  const onward = useWayBack(landing === "landed" && goLiveOffered(guide.data) ? "go-live" : null);
+
   if (capability.isLoading) return <PickerSkeleton />;
   if (capability.error) {
     return (
@@ -161,9 +169,15 @@ export function TopUp({
                   {paid ? "Add more" : "Change amount"}
                 </button>
               )}
-              <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
-                Done
-              </button>
+              {onward && landing === "landed" ? (
+                <Link href={onward.href} className={PRIMARY_BUTTON}>
+                  {onward.onward}
+                </Link>
+              ) : (
+                <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
+                  Done
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -219,7 +233,7 @@ export function TopUp({
             <p>{selected ? TOPUP_COPY.bankDetails : TOPUP_COPY.bankPick}</p>
             <a
               className={`${SECONDARY_BUTTON} mt-2 w-full justify-center sm:w-auto`}
-              href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent(
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
                 `Bank details for a top-up${wanted} (${session.orgSlug})`,
               )}`}
             >

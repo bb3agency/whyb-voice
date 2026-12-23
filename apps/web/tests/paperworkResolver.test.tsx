@@ -179,7 +179,7 @@ describe("the dashboard's trial card", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), { target: { value: "9876543210" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     // The dialog asks for it, so the card behind says nothing of its own.
     await screen.findByRole("dialog", { name: "Take the no-cold-calls pledge first" });
@@ -238,7 +238,7 @@ describe("an agent's Try it", () => {
     });
     fireEvent.click(await screen.findByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Ring my phone" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     await acceptInDialog("Accept the agreements first", [/I accept the Terms of Service and the Privacy Policy/]);
 
@@ -272,7 +272,7 @@ describe("an agent's Try it", () => {
     });
     fireEvent.click(await screen.findByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Ring my phone" }));
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
     });
     const agreements = /I accept the Terms of Service and the Privacy Policy/;
     await acceptInDialog("Accept the agreements first", [agreements]);
@@ -297,7 +297,7 @@ describe("an agent's Try it", () => {
 
   it("requires the own-number tick, saying why, before the call can be placed", async () => {
     const page = await renderTryIt({});
-    const ring = await screen.findByRole("button", { name: "Ring my phone" });
+    const ring = await screen.findByRole("button", { name: "Call me" });
     expect(ring.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Tick that this number is your own.")).toBeTruthy();
     expect(screen.getByText("Test calls can only ring a phone that is yours.")).toBeTruthy();
@@ -314,7 +314,7 @@ describe("an agent's Try it", () => {
     const asked = posts(page.calls, "/v1/trial/own-number");
     expect(JSON.parse(asked[0].body ?? "{}")).toEqual({ number: "98765 43210" });
     expect(asked[0].url).not.toContain("98765");
-    expect(screen.getByRole("button", { name: "Ring my phone" }).getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByRole("button", { name: "Call me" }).getAttribute("aria-disabled")).toBeNull();
     // Unticking is the person's word and holds.
     fireEvent.click(tick);
     expect(tick.checked).toBe(false);
