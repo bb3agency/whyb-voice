@@ -103,7 +103,7 @@ def _plan(row: Any) -> LeadCallPlan:
 async def load_plan(session: AsyncSession) -> LeadCallPlan:
     """The tenant's plan (the session's RLS decides whose). A business that has saved none
     starts from its own opening hours (`plan_from_hours`), so a shop shut on Sunday is not
-    rung on Sunday before anyone opens Leads & hours."""
+    rung on Sunday before anyone opens Lead sources & hours."""
     row = (
         await session.execute(text(f"SELECT {_COLUMNS} FROM lead_call_policies LIMIT 1"))
     ).first()
@@ -221,7 +221,7 @@ async def save_callback_policy(
 
 
 async def business_holidays(session: AsyncSession) -> tuple[date, ...]:
-    """The business's holidays, sorted: the ONE list (Leads & hours) that new-lead calls and
+    """The business's holidays, sorted: the ONE list (Lead sources & hours) that new-lead calls and
     campaigns both skip (W6.3), so an owner edits it in one place. Empty with no plan."""
     value = (
         await session.execute(text("SELECT holidays FROM lead_call_policies LIMIT 1"))

@@ -157,7 +157,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name="Needs attention",
         group=None,
         summary="The daily queue: leads and calls waiting for a person to do something.",
-        aliases=("to do", "queue", "follow ups", "pending", "inbox"),
+        aliases=("to do", "queue", "pending", "inbox"),
         permission="leads:read",
     ),
     Screen(
@@ -264,7 +264,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "picked leads, see where each lead is."
         ),
         aliases=(
-            "follow-ups",
+            "follow ups",
             "followup",
             "workflow",
             "automation",
@@ -361,16 +361,19 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     ),
     Screen(
         route="/c/{slug}/lead-sources",
-        name="Leads & hours",
+        name="Lead sources & hours",
         group=RULES,
         summary=(
-            "How new leads are called (agent, timing, hours, holidays, held leads, retries, "
-            "answering machines) and where they come from."
+            "Where new leads come from and how they are called: agent, timing, hours, holidays, "
+            "held leads."
         ),
         aliases=(
+            "leads & hours",
+            "leads and hours",
             "lead sources",
             "where leads came from",
             "calling hours",
+            "holidays",
             "after hours",
             "retries",
             "answering machine",
@@ -537,10 +540,11 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     ),
     Screen(
         route="/c/{slug}/ai-assist",
-        name="AI help",
+        name="AI usage",
         group=ACCOUNT,
-        summary="How much of the plan's AI-help allowance this account has used.",
-        aliases=("ai allowance", "assistant usage", "copilot usage"),
+        # The noun stays "AI help": it is what the invoice and the ledger call the extra block.
+        summary="This month's AI help: used, left, adding more.",
+        aliases=("ai help", "ai allowance", "ai assistance"),
         permission="billing:read",
     ),
     Screen(

@@ -172,7 +172,7 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/messaging-consent`, label: "Messaging consent", icon: MessageSquare },
         // One screen per client (D-716): how new leads are called, the after-hours queue
         // and the sources they come from.
-        { href: `/c/${slug}/lead-sources`, label: "Leads & hours", icon: GitMerge },
+        { href: `/c/${slug}/lead-sources`, label: "Lead sources & hours", icon: GitMerge },
         { href: `/c/${slug}/data-rights`, label: "Data rights", icon: ScrollText },
         { href: `/c/${slug}/caller-notice`, label: "Your privacy notice", icon: BookLock },
         // D-943: what to do, in order, if customers' data leaks.
@@ -207,7 +207,7 @@ export function clientNavigation(slug: string): NavGroup[] {
         // dialling stopped; the owner's figures are refused per tab inside the screen.
         { href: `/c/${slug}/billing`, label: "Credits & billing", icon: Wallet },
         // What WHYB Voice absorbs until a ceiling, as against what the client is billed for.
-        { href: `/c/${slug}/ai-assist`, label: "AI help", icon: Sparkles },
+        { href: `/c/${slug}/ai-assist`, label: "AI usage", icon: Sparkles },
       ],
     },
     {

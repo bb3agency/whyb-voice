@@ -1372,7 +1372,7 @@ describe("a portal or CRM that pushes to an address", () => {
   );
 });
 
-describe("Call new leads, as Leads & hours shows it", () => {
+describe("Call new leads, as Lead sources & hours shows it", () => {
   const calling = (status: "paused" | "off") => ({
     "/v1/lead-calling": {
       ...LEAD_CALLING_ROUTES["/v1/lead-calling"],

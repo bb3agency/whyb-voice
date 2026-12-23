@@ -56,7 +56,7 @@ describe("Pip's campaign script when it could not be written", () => {
       {},
     );
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(screen.getByRole("link", { name: "See AI allowance" }).getAttribute("href")).toContain("/ai-assist");
+    expect(screen.getByRole("link", { name: "See AI usage" }).getAttribute("href")).toContain("/ai-assist");
   });
 
   it("names each cause, and a cause it does not know plainly", () => {

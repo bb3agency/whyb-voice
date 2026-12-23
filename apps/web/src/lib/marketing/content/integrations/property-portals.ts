@@ -34,7 +34,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "steps",
           items: [
-            { title: "Make one source for each portal", body: "Open Leads & hours, add a lead source, choose Portal or CRM and pick the portal. An office on all three portals makes three, so you can see which one a buyer came from." },
+            { title: "Make one source for each portal", body: "Open Lead sources & hours, press Add source, choose Portal or CRM and pick the portal. An office on all three portals makes three, so you can see which one a buyer came from." },
             { title: "Copy the address", body: "It appears once. It carries a secret, so send it only to the portal." },
             { title: "Use Copy message for account manager", body: "This button writes the request for you: the address, how to send (HTTPS POST, as JSON or a form) and the names of the fields." },
             { title: "Ask for one test lead", body: "When they say it is on, have them send one with your own number. It should show under Recent deliveries." },

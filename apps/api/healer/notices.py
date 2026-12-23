@@ -206,7 +206,7 @@ def script_fix_notice(*, kind: str, name: str, state: str, outcome: str | None =
             headline=f"A fix for {name} is waiting",
             what_happened=found,
             what_we_did="We have not changed it yet: your AI help for this month is used up.",
-            your_part="Add more AI help on the AI help page, and we make the fix at once.",
+            your_part="Add more AI help on the AI usage page, and we make the fix at once.",
             must_act=True,
         )
     if outcome == "undone":

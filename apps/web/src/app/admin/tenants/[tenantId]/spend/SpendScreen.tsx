@@ -395,8 +395,7 @@ function Absorbed({ data }: { data: TenantSpend }) {
             revenue, cost or margin above.{" "}
             <InfoTip label="About absorbed AI cost">
               Copilot, re-summarise and script drafting. WHYB Voice absorbs this cost; the
-              client sees their own AI usage on their AI-assistance screen, against a monthly
-              allowance.
+              client sees it on their AI usage page, against a monthly allowance.
             </InfoTip>
           </p>
           <dl className="mt-3 flex items-baseline justify-between gap-4 border-t border-line pt-3">

@@ -123,7 +123,7 @@ export function SettingsTab({
               <div className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
                 <p>Calling hours are set once for your whole business.</p>
                 <Link href={href(`/c/${slug}/lead-sources`)} className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}>
-                  Open leads and hours
+                  Open Lead sources &amp; hours
                 </Link>
               </div>
             }

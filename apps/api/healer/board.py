@@ -582,7 +582,7 @@ def main_action(incident: Incident, facts: Facts, *, waits: str | None) -> Actio
     if waits in ("engine_keys", "carrier_keys"):
         return _key_action(waits)
     if waits == "client_allowance":
-        return Action("open_client_ai", "Open their AI allowance")
+        return Action("open_client_ai", "Open their AI usage")
     if waits == "switched_off":
         return _switch_action("Turn the repair on")
     if waits in ("agent_not_live", "line_held"):

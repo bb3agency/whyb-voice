@@ -70,7 +70,7 @@ from apps.workers.redaction import redact
 
 #: How long past the promised time we keep trying before giving up and SAYING SO, for a
 #: business that has not set its own (`lead_call_policies.callback_grace_minutes`, 30
-#: minutes to six hours, on Leads & hours; `expire_stale` reads it per call-back).
+#: minutes to six hours, on Lead sources & hours; `expire_stale` reads it per call-back).
 #:
 #: Two hours is chosen against what a caller remembers rather than against what a queue
 #: can afford. A callback that arrives ninety minutes late is still recognisably the call

@@ -108,7 +108,7 @@ opened a fix for that agent and kind (`call_mistake_seen`, `record`). The playbo
    agent's current line or campaign whose script shows the same cause. With none, or one
    archived or with no script, there is no script to fix: it is handed on (§2d);
 2. waits while that line or campaign already has a Pip draft open, or the client's AI
-   allowance is used up (the owner is told, with the AI help page), until that changes. A
+   allowance is used up (the owner is told, with the AI usage page), until that changes. A
    hand-written script is looked at every `call_mistake_fix_wait_minutes` and handed on
    after `call_mistake_fix_max_waits` looks;
 3. runs the kind's script check on that script. No line causes it: handed on. Only the opening

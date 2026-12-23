@@ -742,7 +742,7 @@ async def stop_for_won_lost(
 
 
 async def hours_plan(session: AsyncSession) -> lead_policy.LeadCallPlan:
-    """The account's calling hours, days and holidays (Leads & hours), which every Follow-up
+    """The account's calling hours, days and holidays (Lead sources & hours), which every Follow-up
     call keeps to; the agent, wait and retries are the step's."""
     return await lead_policy.load_plan(session)
 

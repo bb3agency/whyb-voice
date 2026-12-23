@@ -16,6 +16,7 @@ import uuid
 
 import httpx
 import pytest
+from apps.api.copilot import navigation
 from apps.api.crm import find
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
@@ -312,6 +313,24 @@ async def test_find_screens_follow_the_role() -> None:
     owner = find.find_screens("billing", role="owner", limit=8)
     staff = find.find_screens("billing", role="staff", limit=8)
     assert owner and {s.route for s in staff} <= {s.route for s in owner}
+
+
+@pytest.mark.parametrize(
+    ("typed", "route"),
+    [
+        ("Leads & hours", "/c/{slug}/lead-sources"),
+        ("lead sources", "/c/{slug}/lead-sources"),
+        ("calling hours", "/c/{slug}/lead-sources"),
+        ("AI help", "/c/{slug}/ai-assist"),
+        ("AI allowance", "/c/{slug}/ai-assist"),
+        ("follow ups", "/c/{slug}/follow-ups"),
+    ],
+)
+def test_a_renamed_screen_is_still_found_by_its_old_name(typed: str, route: str) -> None:
+    """Find and Pip both. FAILS IF: an owner who learnt "AI help" or "Leads & hours" types it
+    and the screen it became is not the first one offered."""
+    assert find.find_screens(typed, role="owner", limit=8)[0].route == route
+    assert (screen := navigation.find_screen(typed)) is not None and screen.route == route
 
 
 async def test_untenanted_reads_of_lead_notes_see_nothing() -> None:

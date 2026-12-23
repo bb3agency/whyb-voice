@@ -338,7 +338,7 @@ Client realm (`/c/<slug>/…`)
   reaches them once its words are read (D-868). A file is never refused for its symbols or its script: the words are kept as they were read and
   nothing is drawn from them,
   **`/usage`** (usage panel + the §2b client cap editor) ·
-  **`/ai-assist`** ("AI help" — what the console's dashboard AI has used this month
+  **`/ai-assist`** ("AI usage" — what the console's dashboard AI has used this month
   against the allowance the plan includes, and the ONE place in either realm where a
   client agrees to spend money on more. D-127 G-5: at the ceiling the feature blocks and
   the screen opens a dialog naming the exact rupee figure, what it buys, that the unused

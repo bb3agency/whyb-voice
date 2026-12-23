@@ -41,7 +41,7 @@ async def _with_plan(plan: LeadCallPlan, **call: Any) -> tuple[uuid.UUID, Any]:
 
 
 def test_a_business_with_no_plan_starts_from_its_own_opening_hours() -> None:
-    """FAILS IF: a business that never opened Leads & hours has new leads rung every day
+    """FAILS IF: a business that never opened Lead sources & hours has new leads rung every day
     09:00-21:00 whatever its profile says, so a shop shut on Sunday is called on Sunday."""
     hours = {
         "mon": {"opens": "10:00", "closes": "19:00"},

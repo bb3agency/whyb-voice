@@ -95,7 +95,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "If nobody answers a new enquiry, you can have the agent try again up to three times after that first call. Your lead sources screen then shows the usual wait between an enquiry and the first call, and how many were rung within a minute, so you can judge us by your own figures.",
+          text: "If nobody answers a new enquiry, you can have the agent try again up to three times after that first call. Lead sources & hours then shows the usual wait between an enquiry and the first call, and how many were rung within a minute, so you can judge us by your own figures.",
         },
       ],
     },

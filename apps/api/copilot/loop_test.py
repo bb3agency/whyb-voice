@@ -1697,20 +1697,20 @@ async def test_a_screen_the_person_cannot_open_is_refused_and_the_model_is_told_
     azure_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Navigating somebody into a refusal is worse than not navigating. The refusal goes
-    BACK to the model, which is what lets the answer be "AI help is the account owner's"
+    BACK to the model, which is what lets the answer be "AI usage is the account owner's"
     rather than an interrupted stream.
 
-    AI help and not Invoice, which this used to use: Invoice is a TAB of Credits & billing
+    AI usage and not Invoice, which this used to use: Invoice is a TAB of Credits & billing
     now (D-525), a screen staff can open, so asking for it by that word correctly opens
-    the hub. AI help is the last client screen that refuses at the door, which is exactly
+    the hub. AI usage is the last client screen that refuses at the door, which is exactly
     what this test needs one of.
     """
     staff = tools_module.ToolContext(tenant_id=TOOL_CONTEXT.tenant_id, role="staff")
     sent = _scripted(
         monkeypatch,
         [
-            _tool_turn(("open_screen", '{"screen": "AI help"}')),
-            _turn(content="AI help is your owner's screen."),
+            _tool_turn(("open_screen", '{"screen": "AI usage"}')),
+            _turn(content="AI usage is your owner's screen."),
         ],
     )
     events = [event async for event in service.run_copilot(PAYLOAD, tool_context=staff)]
@@ -1722,7 +1722,7 @@ async def test_a_screen_the_person_cannot_open_is_refused_and_the_model_is_told_
     refused = [event.step for event in events if event.step and event.step.status == "refused"]
     assert refused and refused[0].tool == "open_screen"
     # The person reads their sentence; "do not open it. Tell them..." is the model's.
-    assert refused[0].detail == "Only the account owner can open AI help."
+    assert refused[0].detail == "Only the account owner can open AI usage."
 
 
 async def test_one_answer_opens_at_most_one_screen(

@@ -71,8 +71,8 @@ FAILURES: Final[dict[str, str]] = {
     "message_not_sent": "WhatsApp did not take the message for review. Try again in a minute.",
     "unavailable": "Pip could not write it just now. Try again in a minute.",
     "allowance": (
-        "This month's included AI assistance is used up. Add credit, or wait for the next "
-        "billing month."
+        "This month's included AI help is used up. Open AI usage to see if you can add more, "
+        "or wait for next month."
     ),
 }
 

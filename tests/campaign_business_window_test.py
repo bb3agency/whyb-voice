@@ -1,5 +1,5 @@
 """A campaign calls inside the business's hours and days unless it sets its own, and the
-business sets its own call-back grace and default day (Leads & hours).
+business sets its own call-back grace and default day (Lead sources & hours).
 
 1. **The clock.** Days in the resolved window close a campaign, move a first dial and skip a
    spread retry; a window with days only keeps the platform's hours.
