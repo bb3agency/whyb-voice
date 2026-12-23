@@ -175,6 +175,25 @@ function plural(n: number, one: string, many: string): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
 
+/** Who a call-back is for, in one line: their name, or the number when no name is known. */
+const whoFor = (row: ScheduledCallback) => row.name ?? formatPhone(row.phone_e164);
+
+/** The person, name first and number under it, as Leads and Call logs show them. */
+function Person({ row }: { row: ScheduledCallback }) {
+  const number = (
+    <MonoValue className={`whitespace-nowrap tabular-nums ${row.name ? "text-meta text-ink-muted" : "text-ink"}`}>
+      {formatPhone(row.phone_e164)}
+    </MonoValue>
+  );
+  if (!row.name) return number;
+  return (
+    <>
+      <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{row.name}</span>
+      {number}
+    </>
+  );
+}
+
 /** Only a call-back still waiting can be moved or cancelled. */
 const canChange = (row: ScheduledCallback) => row.status === "scheduled";
 
@@ -335,12 +354,10 @@ export function CallbacksScreen() {
   const columns: DataColumn<ScheduledCallback>[] = [
     {
       id: "who",
-      header: "Number",
+      header: "Who",
       cell: (row) => (
-        <div className="min-w-0">
-          <MonoValue className="whitespace-nowrap tabular-nums text-ink">
-            {formatPhone(row.phone_e164)}
-          </MonoValue>
+        <div className="min-w-0 sm:min-w-40 xl:min-w-52">
+          <Person row={row} />
           {/* Below `sm` the time column is dropped, so it rides under the number. */}
           <p className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted sm:hidden">
             {formatIST(row.requested_at)}
@@ -424,7 +441,7 @@ export function CallbacksScreen() {
           </span>
         ) : (
           <span className="ml-auto">
-            <RowMenu label={`the call-back to ${formatPhone(row.phone_e164)}`} items={linksOf(row)} />
+            <RowMenu label={`the call-back to ${whoFor(row)}`} items={linksOf(row)} />
           </span>
         )}
         </div>
@@ -516,7 +533,7 @@ export function CallbacksScreen() {
                 ? {
                     selected,
                     onChange: setSelected,
-                    rowLabel: (row) => `Select the call-back to ${formatPhone(row.phone_e164)}`,
+                    rowLabel: (row) => `Select the call-back to ${whoFor(row)}`,
                     allLabel: "Select every waiting call-back",
                     canSelect: canChange,
                   }
@@ -578,7 +595,8 @@ export function CallbacksScreen() {
           onConfirm={() => cancel.mutate(stopping.id, { onSuccess: () => setStopping(null) })}
         >
           <p>
-            <MonoValue className="tabular-nums text-ink">{formatPhone(stopping.phone_e164)}</MonoValue>
+            {stopping.name ? <strong className="font-semibold text-ink">{stopping.name} </strong> : null}
+            <MonoValue className="whitespace-nowrap tabular-nums text-ink">{formatPhone(stopping.phone_e164)}</MonoValue>
             {" · due "}
             <strong className="font-semibold text-ink">{formatIST(stopping.requested_at)}</strong>
           </p>
@@ -620,9 +638,9 @@ export function CallbacksScreen() {
           description={
             moving.one ? (
               <>
-                <MonoValue className="block tabular-nums font-semibold text-ink">
-                  {formatPhone(moving.one.phone_e164)}
-                </MonoValue>
+                <span className="mb-1 block">
+                  <Person row={moving.one} />
+                </span>
                 Now due {formatIST(moving.one.requested_at)}. Pick a time, {windowWords()}.
               </>
             ) : (

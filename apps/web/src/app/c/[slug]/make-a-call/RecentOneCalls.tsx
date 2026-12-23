@@ -36,7 +36,12 @@ export function useBookedPanel(): ReactNode {
             .map((row) => (
             <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0">
-                <p className="text-body tabular-nums text-ink">{formatPhone(row.phone_e164)}</p>
+                {row.name ? (
+                  <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{row.name}</p>
+                ) : null}
+                <p className={`tabular-nums ${row.name ? "text-meta text-ink-muted" : "text-body text-ink"}`}>
+                  {formatPhone(row.phone_e164)}
+                </p>
                 {row.note ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{row.note}</p> : null}
               </div>
               <p className="shrink-0 text-right text-meta tabular-nums text-ink-muted">

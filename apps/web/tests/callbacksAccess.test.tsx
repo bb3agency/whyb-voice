@@ -34,6 +34,7 @@ const WAITING: ScheduledCallback = {
   id: "0192f0aa-3333-7000-8000-000000000003",
   agent_id: "0192f0aa-2222-7000-8000-000000000002",
   lead_id: null,
+  name: null,
   phone_e164: "+91******3210",
   requested_at: "2026-09-29T10:30:00Z",
   status: "scheduled",
