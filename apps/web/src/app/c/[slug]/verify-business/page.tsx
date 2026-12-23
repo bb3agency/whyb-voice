@@ -136,11 +136,11 @@ export default function VerifyBusinessPage() {
         }
         // A jump on this page stays quiet: the filled button is the step's own.
         actions={
-          next ? (
+          next && (next.id === "pledge" ? access.pledge : access.write).allowed ? (
             <a href={`#step-${next.id}`} className={SECONDARY_BUTTON}>
               Go to step {next.number}
             </a>
-          ) : backToGoLive ? (
+          ) : backToGoLive && !next ? (
             <Link href={backToGoLive.href} className={numbersStopCalls ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
               {GO_LIVE.onward}
             </Link>
