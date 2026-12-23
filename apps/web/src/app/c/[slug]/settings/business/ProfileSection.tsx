@@ -10,11 +10,12 @@ import { ApiProblem } from "@/lib/api/client";
 import {
   draftFromProfile,
   fieldMessage,
+  pruneDraft,
+  takeSavedStep,
   toPatch,
   useSaveBusinessProfile,
   type ProfileDraft,
   type SectionCopy,
-  type SectionId,
 } from "@/lib/api/businessProfile";
 import { useClientSession } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -58,13 +59,13 @@ export function ProfileSection({
         onSubmit={(event) => {
           event.preventDefault();
           if (!dirty || problem) return;
+          // Blank rows are not sent, so they go here too: a refusal names a row by its number.
+          onDraft((current) => takeSavedStep(current, pruneDraft(current), step.id));
           save.mutate(toPatch(draft, step.id), {
-            // The stored answer comes back tidied (blank rows dropped, ids assigned); take
-            // this topic from it so the form shows exactly what the agents now say.
-            onSuccess: (profile) => {
-              const key = sectionKey(step.id);
-              onDraft((current) => ({ ...current, [key]: draftFromProfile(profile)[key] }));
-            },
+            // The stored answer comes back tidied (ids assigned, text trimmed); take this topic
+            // from it so the form shows exactly what the agents now say.
+            onSuccess: (profile) =>
+              onDraft((current) => takeSavedStep(current, draftFromProfile(profile), step.id)),
           });
         }}
         className="space-y-4"
@@ -103,17 +104,4 @@ export function ProfileSection({
       </form>
     </Section>
   );
-}
-
-function sectionKey(step: SectionId): keyof ProfileDraft {
-  switch (step) {
-    case "hours":
-      return "business_hours";
-    case "booking":
-      return "booking_rules";
-    case "contacts":
-      return "escalation_contacts";
-    default:
-      return step;
-  }
 }

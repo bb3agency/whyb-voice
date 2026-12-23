@@ -17,6 +17,7 @@ import {
   FACTS_SECTION,
   STEPS_MODE,
   draftFromProfile,
+  rebaseDraft,
   setupHref,
   stepStates,
   stepsFor,
@@ -203,10 +204,16 @@ function Profile({
   /** Under the topics, which "Your examples" points back up to. */
   children: ReactNode;
 }) {
-  // Seeded once; each section saves its own topic, and this draft keeps whatever is
-  // being typed in the other sections.
+  // Each section saves its own topic, and this draft keeps whatever is being typed in the
+  // others. A topic nobody has touched follows the newer profile (`rebaseDraft`): left at its
+  // old copy it would read as unsaved, and its Save would put the old answer back.
   const [draft, setDraft] = useState<ProfileDraft>(() => draftFromProfile(profile));
   const saved = draftFromProfile(profile);
+  const [loaded, setLoaded] = useState(() => ({ profile, draft: saved }));
+  if (loaded.profile !== profile) {
+    setDraft(rebaseDraft(draft, loaded.draft, saved));
+    setLoaded({ profile, draft: saved });
+  }
   const languages = useAgentLanguageChoices(useClientRealm().session);
   const states: Partial<Record<SectionId, "done" | "skipped" | "todo">> = stepStates(profile);
   // "Needed" is not asked of somebody who cannot answer.
@@ -322,7 +329,7 @@ function Profile({
   );
 }
 
-/** A list the owner went through and left with nothing in it. */
+/** A topic the owner went through and left with nothing in it. */
 function isEmpty(profile: ProfileDraft, section: SectionId): boolean {
   switch (section) {
     case "branches":
@@ -332,6 +339,8 @@ function isEmpty(profile: ProfileDraft, section: SectionId): boolean {
       return profile[section].length === 0;
     case "contacts":
       return profile.escalation_contacts.length === 0;
+    case "booking":
+      return profile.booking_rules.trim() === "";
     default:
       return false;
   }

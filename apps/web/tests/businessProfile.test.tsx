@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SetupWizard } from "@/app/c/[slug]/settings/business/SetupWizard";
@@ -120,6 +121,32 @@ describe("the wire mapping", () => {
     draft.services[0].price_inr = "1500.50";
     expect(toPatch(draft, "services").services?.[0].price_inr).toBe("1500.50");
     expect(toPatch(draft, "contacts").contacts?.[0].id).toBe("c1");
+  });
+
+  it("takes a price as people write one, and leaves anything else for the server to refuse", () => {
+    const draft = draftFromProfile(profile());
+    const sent = (typed: string) => {
+      draft.services[0].price_inr = typed;
+      return toPatch(draft, "services").services?.[0].price_inr;
+    };
+    for (const typed of ["1,500", "₹1,500", "Rs. 1500/-", "1 500 only"]) expect(sent(typed)).toBe("1500");
+    expect(sent("1500 to 2000")).toBe("1500 to 2000");
+    expect(sent(" ")).toBeNull();
+  });
+
+  it("lets a business with one place leave its name out, and asks for it once there are two", () => {
+    const draft = draftFromProfile(profile());
+    draft.branches = [{ label: "", address: "12 MG Road" }];
+    expect(toPatch(draft, "branches").branches?.[0].label).toBe("Main");
+    draft.branches.push({ label: "Kukatpally", address: "4 Main Road" });
+    expect(toPatch(draft, "branches").branches?.[0].label).toBe("");
+  });
+
+  it("puts the typing in the row Add just gave", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=faqs");
+    await renderClientPage(<SetupWizard />, { "/v1/me": OWNER, "/v1/business-profile": profile() });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a question" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Question"));
   });
 
   it("drops rows nobody typed in", () => {
@@ -302,6 +329,52 @@ describe("the business profile screen", () => {
     fireEvent.change(other, { target: { value: "Walk-ins before noon only" } });
     await screen.findByText("Saved. Your agents use this now.");
     expect((textboxesOf(5)[0] as HTMLInputElement).value).toBe("Walk-ins before noon only");
+  });
+
+  it("marks the row a refusal is about when an empty row stood above it", async () => {
+    const { container } = await renderClientPage(<BusinessProfileScreen />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({ services: [] }),
+      "PATCH /v1/business-profile": problem(422, {
+        title: "Check this",
+        fields: [{ field: "services.0.price_inr", message: "Use digits only." }],
+      }),
+    });
+    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    const section = () => container.querySelector("#answers-services form") as HTMLFormElement;
+    const button = within(section()).getByRole("button", { name: /^Add / });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    const names = within(section()).getAllByRole("textbox");
+    fireEvent.change(names[names.length / 2], { target: { value: "Cleaning" } });
+    fireEvent.submit(section());
+    await screen.findByText("Use digits only.");
+    expect(within(section()).getAllByRole("textbox")).toHaveLength(names.length / 2);
+    expect((within(section()).getAllByRole("textbox")[0] as HTMLTextAreaElement).value).toBe("Cleaning");
+  });
+
+  it("does not call an empty answer done", async () => {
+    const done = profile();
+    done.setup = { ...done.setup, steps: STEPS.map((id) => ({ id, state: "done" as const })) };
+    const { container } = await renderClientPage(<BusinessProfileScreen />, { "/v1/me": OWNER, "/v1/business-profile": done });
+    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    expect((container.querySelector("#answers-booking") as HTMLElement).textContent).toContain("None yet");
+  });
+
+  it("follows a newer profile where nothing was typed, so an old answer is never put back", async () => {
+    let answer = profile();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await renderClientPage(
+      <BusinessProfileScreen />,
+      { "/v1/me": OWNER, "/v1/business-profile": () => answer },
+      "acme",
+      client,
+    );
+    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    answer = profile({ branches: [{ label: "Main", address: "14 MG Road, Hyderabad" }] });
+    await act(() => client.invalidateQueries({ queryKey: ["business-profile"] }));
+    await screen.findByDisplayValue("14 MG Road, Hyderabad");
+    expect(screen.queryByText("Not saved yet.")).toBeNull();
   });
 
   it("shows the business type's facts under their own names, and saves only them", async () => {

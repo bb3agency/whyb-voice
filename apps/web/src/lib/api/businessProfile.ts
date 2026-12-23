@@ -22,7 +22,7 @@ import {
 } from "@tanstack/react-query";
 
 import { STEPS_MODE } from "@/lib/businessProfileMode";
-import { normalizePhone } from "@/lib/phoneNumber";
+import { asciiDigits, normalizePhone } from "@/lib/phoneNumber";
 
 import { adminSession } from "./admin";
 import { agentLanguageKeys } from "./agentLanguages";
@@ -295,6 +295,16 @@ export function pruneDraft(draft: ProfileDraft): ProfileDraft {
   };
 }
 
+/** A price as people write one ("1,500", "₹ 1500/-", a Telugu keyboard's digits) as the digits the
+ *  server takes. Anything else goes as typed, for the server to say what is wrong with it. */
+export function typedPrice(value: string): string | null {
+  const digits = value
+    .replace(/^\s*(?:₹|rs\.?|inr)|\s*(?:\/-|only)?\s*$/gi, "")
+    .replace(/[,\s]/g, "")
+    .replace(/\p{Nd}/gu, (digit) => asciiDigits(digit));
+  return /^\d+(\.\d{1,2})?$/.test(digits) ? digits : trimmed(value);
+}
+
 /** The PATCH body for ONE section: only that topic is sent, so it replaces only that topic. */
 export function toPatch(draft: ProfileDraft, step: SectionId): ProfilePatch {
   const pruned = pruneDraft(draft);
@@ -311,12 +321,18 @@ export function toPatch(draft: ProfileDraft, step: SectionId): ProfilePatch {
           })),
       };
     case "branches":
-      return { branches: pruned.branches.map((row) => ({ label: row.label.trim(), address: row.address.trim() })) };
+      // A business with one place has nothing to tell it apart from, so its name may be left out.
+      return {
+        branches: pruned.branches.map((row, _, all) => ({
+          label: row.label.trim() || (all.length === 1 ? "Main" : ""),
+          address: row.address.trim(),
+        })),
+      };
     case "services":
       return {
         services: pruned.services.map((row) => ({
           name: row.name.trim(),
-          price_inr: trimmed(row.price_inr),
+          price_inr: typedPrice(row.price_inr),
           notes: trimmed(row.notes),
         })),
       };

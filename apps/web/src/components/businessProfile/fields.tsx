@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
@@ -134,12 +134,18 @@ export function RowList<T>({
   children: (row: T, index: number, patch: (change: Partial<T>) => void) => ReactNode;
 }) {
   const [removed, setRemoved] = useState<{ row: T; index: number } | null>(null);
+  // Add is pressed to type in the row it gives, so its first box is where the person goes.
+  const list = useRef<HTMLDivElement>(null);
+  const [added, setAdded] = useState(0);
+  useEffect(() => {
+    if (added > 0) list.current?.lastElementChild?.querySelector<HTMLElement>("input, textarea")?.focus();
+  }, [added]);
   const grid = columns === 3 ? "sm:grid-cols-3" : columns === 2 ? "sm:grid-cols-2" : "";
   return (
     <div className="space-y-3">
       {rows.length === 0 && <p className="text-body text-ink-muted">{empty}</p>}
       {rows.length > 0 && (
-        <div className="divide-y divide-line">
+        <div ref={list} className="divide-y divide-line">
           {rows.map((row, index) => (
             <div key={index} className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:gap-2">
               <div className={`grid min-w-0 flex-1 grid-cols-1 gap-3 ${grid}`}>
@@ -188,6 +194,7 @@ export function RowList<T>({
         onClick={() => {
           setRemoved(null);
           onChange([...rows, blank()]);
+          setAdded((count) => count + 1);
         }}
         className={SECONDARY_BUTTON_SM}
       >

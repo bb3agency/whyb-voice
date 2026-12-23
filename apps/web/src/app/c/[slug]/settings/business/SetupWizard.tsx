@@ -19,6 +19,7 @@ import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import { ApiProblem } from "@/lib/api/client";
 import {
   draftFromProfile,
+  pruneDraft,
   rebaseDraft,
   takeSavedStep,
   fieldMessage,
@@ -203,6 +204,8 @@ function Wizard({
     if (kept) return go(index + 1);
     // One refusal at a time: the one for the button just pressed.
     setup.reset();
+    // Blank rows are not sent, so they go here too: a refusal names a row by its number.
+    setDraft((current) => takeSavedStep(current, pruneDraft(current), step.id));
     save.mutate(toPatch(draft, step.id), {
       onSuccess: (saved) => {
         setSavedAt(Date.now());
@@ -324,7 +327,8 @@ function Wizard({
                   {problem}
                 </p>
               )}
-              {save.error && <ProblemNotice error={save.error} />}
+              {/* Each answer that needs a change says so under its own box. */}
+              {save.error && <ProblemNotice error={save.error} shownAtField={fields?.map((f) => f.field)} />}
               {setup.error && <ProblemNotice error={setup.error} />}
               {/* On a phone the main action comes first and fills the row, the ways round it under it. */}
               <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
