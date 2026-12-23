@@ -17,6 +17,7 @@ import {
   Skeleton,
   formatCount,
   formatINRExact,
+  hasNonZeroDigit,
 } from "@/components/ui";
 import { useStatements, type StatementSummary } from "@/lib/api/billingHistory";
 import type { Session } from "@/lib/api/client";
@@ -80,7 +81,9 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       cell: (row) => (
         <span className="tabular-nums text-ink-muted">
           {formatINRExact(row.wallet_spent_inr)}
-          <span className="hidden text-meta md:block 2xl:hidden">{formatINRExact(row.credit_expired_inr)} expired</span>
+          {hasNonZeroDigit(row.credit_expired_inr) ? (
+            <span className="hidden text-meta md:block 2xl:hidden">{formatINRExact(row.credit_expired_inr)} expired</span>
+          ) : null}
         </span>
       ),
     },
@@ -144,6 +147,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
             <ActionButton
               variant="secondary"
               status={statements.isFetchingNextPage ? "pending" : statements.isFetchNextPageError ? "error" : "idle"}
+              className="max-sm:mt-3"
               onClick={() => void statements.fetchNextPage()}
             >
               Show earlier months

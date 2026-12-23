@@ -2,7 +2,7 @@
 
 import { Panel } from "@/components/console/panel";
 import { formatPayableINR } from "@/lib/numberDisplay";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 
@@ -115,6 +115,13 @@ export function AutoRechargePanel({
   const [windowNote, setWindowNote] = useState<string | null>(null);
   const [checkoutProblem, setCheckoutProblem] = useState<unknown>(null);
 
+  /* The payment window takes the focus and leaves it nowhere; what came of it takes it back. */
+  const approval = useRef<HTMLDivElement>(null);
+  const said = windowNote ? "note" : checkoutProblem || confirm.isError ? "problem" : confirm.isSuccess ? "sent" : null;
+  useEffect(() => {
+    if (said) approval.current?.focus();
+  }, [said]);
+
   const data = settings.data;
   /* Re-seeded when the SAVED amounts change, not whenever the settings object does: an
      approval confirmed or withdrawn answers with the saved amounts, and re-seeding on that
@@ -138,7 +145,7 @@ export function AutoRechargePanel({
         ) : (
           <ProblemNotice
             error={settings.error ?? new Error("Your auto top-up settings did not load.")}
-            what="Auto top-up"
+            what="Your auto top-up did not load."
             onRetry={() => void settings.refetch()}
           />
         )}
@@ -262,11 +269,19 @@ export function AutoRechargePanel({
               </button>
             )}
           </div>
+          <div ref={approval} tabIndex={-1} className="space-y-2 outline-none">
+          {windowNote && (
+            <p role="status" className="text-body text-ink">
+              {windowNote}
+            </p>
+          )}
+          <ProblemNotice error={approvalProblem} />
           <p className="text-body text-ink-muted">
             {confirmed && data.mandate_method
               ? `${methodName} approved, up to ${formatPayableINR(data.mandate_max_inr)} per top-up.`
               : wordsFor(MANDATE_STATUS_TEXT, data.mandate_status)}
           </p>
+          </div>
           {!available && <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>}
           {canManage && available && !confirmed && !withTheBank && (
             <div className="flex flex-wrap items-center gap-3">
@@ -290,12 +305,6 @@ export function AutoRechargePanel({
               </ActionButton>
             </div>
           )}
-          {windowNote && (
-            <p role="status" className="text-meta text-ink-muted">
-              {windowNote}
-            </p>
-          )}
-          <ProblemNotice error={approvalProblem} />
           {start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT && (
             // The approval needs the approver's mobile, added on Your account (D-976).
             <Link className={SECONDARY_BUTTON_SM} href={addMobileNumberPath(session.orgSlug)}>

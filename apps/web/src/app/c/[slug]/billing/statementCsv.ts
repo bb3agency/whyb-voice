@@ -60,7 +60,7 @@ const HEADERS = ["Date (IST)", "What", "Reference", "Amount (INR)", "Balance aft
  */
 export function walletStatementCsv(entries: WalletEntry[]): string {
   const rows = entries.map((entry) => [
-    cell(formatIST(entry.occurred_at), { guardFormulas: true }),
+    cell(formatIST(entry.occurred_at, { year: true }), { guardFormulas: true }),
     cell(walletEntryLabel(entry),{ guardFormulas: true }),
     cell(entry.ref ?? "", { guardFormulas: true }),
     // Money: the server's own digits, never guarded and never grouped. See the header.

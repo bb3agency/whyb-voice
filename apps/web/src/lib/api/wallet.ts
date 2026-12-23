@@ -146,8 +146,9 @@ export function useWalletLedger(session: Session): UseQueryResult<WalletLedger> 
  * list, and an older attempt is answered by the ledger if it became money and by nothing
  * if it did not.
  */
-export function useTopUpAttempts(session: Session): UseQueryResult<TopUpAttempt[]> {
+export function useTopUpAttempts(session: Session, enabled = true): UseQueryResult<TopUpAttempt[]> {
   return useQuery({
+    enabled,
     queryKey: walletAttemptsKey(session.orgSlug),
     queryFn: () => apiRequest<TopUpAttempt[]>(session, TOPUP_ATTEMPTS_PATH),
   });
@@ -159,8 +160,9 @@ const TOPUP_ATTEMPTS_PATH = "/v1/billing/wallet/topups";
  * Refunds on their way back. A processed refund leaves this list and is a "Refunded to
  * you" row on the ledger; a failed one leaves it too, and we tell the owner.
  */
-export function useRefundsInFlight(session: Session): UseQueryResult<RefundInFlight[]> {
+export function useRefundsInFlight(session: Session, enabled = true): UseQueryResult<RefundInFlight[]> {
   return useQuery({
+    enabled,
     queryKey: walletRefundsKey(session.orgSlug),
     queryFn: () => apiRequest<RefundInFlight[]>(session, "/v1/billing/wallet/refunds"),
   });

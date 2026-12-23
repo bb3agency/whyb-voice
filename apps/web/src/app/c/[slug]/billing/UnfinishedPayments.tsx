@@ -1,9 +1,10 @@
 "use client";
 
 import { formatPayableINR } from "@/lib/numberDisplay";
+import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   MonoValue,
@@ -49,16 +50,20 @@ import { Why } from "@/components/why";
 export function UnfinishedPayments({
   session,
   onAddCredit,
+  held = false,
 }: {
   session: Session;
+  /** Draws nothing until everything above the views is known, so it all arrives at once. */
+  held?: boolean;
   /** Opens the Add credit drawer, the one place a payment starts, so a retry here cannot
       mint a second order beside it. */
   onAddCredit?: () => void;
 }) {
   const attempts = useTopUpAttempts(session);
+  const [all, setAll] = useState(false);
 
   // Most accounts have none, so nothing is drawn until there is something to say.
-  if (attempts.isLoading) return null;
+  if (held || attempts.isLoading) return null;
   // `|| !attempts.data` and not `attempts.error` alone: TanStack PARKS a query rather than
   // starting it while the browser is offline, and a paused query reports
   // `isLoading === false` AND `error === null` with `data === undefined` — so an `?? []`
@@ -67,25 +72,28 @@ export function UnfinishedPayments({
   if (attempts.error || !attempts.data) {
     return (
       <Section panel title="Unfinished payments">
-        <ProblemNotice error={attempts.error ?? new Error("Your unfinished payments did not load.")} onRetry={() => void attempts.refetch()} />
+        <ProblemNotice what="Your unfinished payments did not load." error={attempts.error ?? new Error("Your unfinished payments did not load.")} onRetry={() => void attempts.refetch()} />
       </Section>
     );
   }
   // Captured attempts belong on the ledger, not here. Nothing outstanding means no card.
   const open = attempts.data.filter((row) => row.outcome !== "captured");
   if (open.length === 0) return null;
+  const retryable = onAddCredit !== undefined && open.some((row) => RETRYABLE.has(row.outcome));
 
   return (
     <Section panel title="Unfinished payments">
       <ul className="divide-y divide-line">
-        {open.map((attempt) => (
+        {/* The newest one, so the page's views stay in reach under it. */}
+        {(all ? open : open.slice(0, 1)).map((attempt) => (
           <li key={attempt.id} className="py-3.5 text-body first:pt-0 last:pb-0">
             <AttemptRow attempt={attempt} />
           </li>
         ))}
       </ul>
-      {onAddCredit && open.some((row) => RETRYABLE.has(row.outcome)) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4">
+      {(retryable || open.length > 1) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-line pt-4">
+          {retryable ? (
           <button
             type="button"
             onClick={onAddCredit}
@@ -94,12 +102,20 @@ export function UnfinishedPayments({
             <RotateCcw aria-hidden className="h-4 w-4" />
             Try again
           </button>
+          ) : null}
+          {open.length > 1 ? (
+            <button type="button" aria-expanded={all} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
+              {all ? "Show the newest only" : `Show all ${open.length}`}
+            </button>
+          ) : null}
+          {retryable ? (
           <Why label="Is it safe?">
             <p>
               A new payment is always safe: credit is only ever added once for each payment
               that goes through.
             </p>
           </Why>
+          ) : null}
         </div>
       )}
     </Section>

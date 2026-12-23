@@ -1,8 +1,9 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { RefundInFlight } from "@/lib/api/wallet";
 
+import { stillLoading } from "./harness";
 import { hubUsageIdle, renderBillingHub } from "./billingHub";
 import { prepaidWallet } from "./fixtures/sharedReads";
 
@@ -62,6 +63,28 @@ describe("refunds on the way", () => {
     expect(await screen.findByText("Refunds on the way")).toBeTruthy();
     expect(container.textContent).not.toContain("Set aside from your balance.");
   });
+
+  it("shows the newest of several, and the rest on request", async () => {
+    const refund = (amount_inr: string) => ({
+      amount_inr,
+      requested_at: "2026-12-10T06:30:00Z",
+      reaches_you_within_working_days: 7,
+      set_aside: true,
+    });
+    const { container } = await renderBillingHub(routes([refund("300.00"), refund("211.00")]));
+    const more = await screen.findByRole("button", { name: "Show all 2" });
+    expect(container.textContent).not.toContain("₹211");
+    fireEvent.click(more);
+    expect(container.textContent).toContain("₹211");
+  });
+
+  it("holds the views until it is known, so a late refund never pushes them down", async () => {
+    await renderBillingHub({ ...routes([]), "/v1/billing/wallet/refunds": stillLoading() });
+    await screen.findByText("Calling credit");
+    expect(screen.queryByRole("radio", { name: "Statements" })).toBeNull();
+    // An answer that never comes does not hide them for good.
+    expect(await screen.findByRole("radio", { name: "Statements" }, { timeout: 6_000 })).toBeTruthy();
+  }, 10_000);
 
   it("draws nothing when no refund is in flight", async () => {
     const { container } = await renderBillingHub(routes([]));

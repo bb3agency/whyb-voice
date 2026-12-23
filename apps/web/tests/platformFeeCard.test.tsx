@@ -149,13 +149,21 @@ describe("after paying the fee in the checkout window", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: /Pay ₹1,999/ }));
+    const place = () =>
+      screen.getByRole("heading", { name: "Monthly platform fee" }).closest<HTMLElement>("[data-place]")?.dataset.place;
+    const before = place();
     await waitFor(() => expect(opened).toHaveLength(1));
     await act(async () => opened[0]!.handler(CHECKOUT_RESPONSE));
 
-    await screen.findByText(/Shows as paid within about a minute\./);
+    const received = await screen.findByText(/Shows as paid within about a minute\./);
+    // The payment window leaves the focus nowhere: the answer takes it.
+    expect(document.activeElement?.contains(received)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
     expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
 
     await waitFor(() => expect(screen.getByText("Fee paid.")).toBeTruthy(), { timeout: 8_000 });
+    // Paid, the card stays where the person is looking at it.
+    expect(place()).toBe(before);
     expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
   }, 15_000);
 

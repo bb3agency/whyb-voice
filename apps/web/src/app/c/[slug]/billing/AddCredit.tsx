@@ -35,7 +35,7 @@ export function AddCreditDrawer({
       open={open}
       onClose={close}
       title="Add credit"
-      description="1 credit = ₹1. Pick a pack."
+      description={payment.order ? "1 credit = ₹1." : "1 credit = ₹1. Pick a pack."}
       width="lg"
     >
       {billingRefused ? (

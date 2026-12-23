@@ -108,7 +108,7 @@ export function TopUp({
   if (capability.isLoading) return <PickerSkeleton />;
   if (capability.error) {
     return (
-      <ProblemNotice error={capability.error} what="Your ways to pay" onRetry={() => void capability.refetch()} />
+      <ProblemNotice error={capability.error} what="Your ways to pay did not load." onRetry={() => void capability.refetch()} />
     );
   }
   if (!capability.data) return null;
@@ -232,7 +232,7 @@ export function TopUp({
 
         {packs.isLoading && <PickerSkeleton />}
         {packs.error && (
-          <ProblemNotice error={packs.error} what="The credit packs" onRetry={() => void packs.refetch()} />
+          <ProblemNotice error={packs.error} what="The credit packs did not load." onRetry={() => void packs.refetch()} />
         )}
         {card && (
           <PackPicker

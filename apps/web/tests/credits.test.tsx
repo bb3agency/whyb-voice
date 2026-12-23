@@ -1500,7 +1500,7 @@ describe("the explainer's claims about the money", () => {
     ) as HTMLElement;
     expect(explainer.textContent).toMatch(/you choose it yourself/i);
     expect(explainer.textContent).toMatch(
-      /How it sounds, and how long a call may run/,
+      /under “How it sounds”/,
     );
     expect(explainer.textContent).not.toMatch(/tell us/i);
   });

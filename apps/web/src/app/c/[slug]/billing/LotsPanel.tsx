@@ -99,7 +99,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
             </thead>
             <tbody className={CARD.body}>
               {lots.lots.map((lot, index) => (
-                <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0!`}>
+                <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0! max-sm:last:pb-0!`}>
                   <th scope="row" className={`py-3.5 pr-3 text-left font-semibold tabular-nums text-ink ${CARD.title}`}>
                     {formatINR(lot.credits_remaining)}
                     {index === 0 && (

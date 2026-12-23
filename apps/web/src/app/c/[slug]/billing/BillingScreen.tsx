@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
@@ -26,6 +26,8 @@ import {
   runwaySentence,
   trialEndsAt,
   trialTimeLeft,
+  useRefundsInFlight,
+  useTopUpAttempts,
   useWallet,
   useWalletLedger,
   walletState,
@@ -56,6 +58,7 @@ import { SpendLimit } from "./UsageTab";
 import { UsageView } from "./UsageView";
 import { useTopUpPayment } from "./useTopUpPayment";
 import { WalletHero, WalletNotice } from "./WalletHero";
+import { WhereItWent } from "./WhereItWent";
 import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
 
 /**
@@ -95,6 +98,12 @@ import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } fro
  *
  * NO `<h1>`: the app shell renders the page title from the nav list it also renders.
  */
+/** How long the views wait for what stands above them, at most. */
+const VIEWS_WAIT_MS = 4_000;
+
+/** No answer yet, and one may still come: a read the browser holds back while offline is not one. */
+const unanswered = (read: { isPending: boolean; fetchStatus: string }) => read.isPending && read.fetchStatus !== "paused";
+
 export function BillingScreen({ slug }: { slug: string }) {
   const { session } = useClientRealm();
   const me = useMe(session);
@@ -152,7 +161,31 @@ export function BillingScreen({ slug }: { slug: string }) {
   const [view, setView] = useState<BillingView>(initial.view);
   const payment = useTopUpPayment(session);
   const fee = usePlatformFee(session);
+  // Once owed, its card keeps the place it had: paying moves it nowhere while the page is open.
   const feeOwed = fee.data ? oldestUnpaid(fee.data) !== null : false;
+  const [feeLeads, setFeeLeads] = useState(feeOwed);
+  if (feeOwed && !feeLeads) setFeeLeads(true);
+  const money = wallet.data !== undefined && walletState(wallet.data) !== "not-prepaid" ? wallet.data : undefined;
+  /* A balance that did not load hides only itself: what has its own read (the fee, auto top-up,
+     unfinished payments, adding credit) still shows, except on an account known to be invoiced. */
+  const prepaid = !unanswered(wallet) && (wallet.data === undefined || money !== undefined);
+  const attempts = useTopUpAttempts(session, prepaid);
+  const refunds = useRefundsInFlight(session, prepaid);
+  const billingRefused = me.data !== undefined && !me.data.permissions.includes("billing:read");
+  /* What stands above the views is known before the views are drawn, or a payment that did not
+     finish pushes them down under the reader's finger. */
+  const waiting =
+    unanswered(wallet) ||
+    (prepaid && (unanswered(attempts) || unanswered(refunds) || (!billingRefused && unanswered(fee))));
+  // Once only: asking again for a read that failed must not take the views away. And a read that
+  // never answers holds them no longer than this.
+  const [arrived, setArrived] = useState(false);
+  if (!waiting && !arrived) setArrived(true);
+  useEffect(() => {
+    const enough = window.setTimeout(() => setArrived(true), VIEWS_WAIT_MS);
+    return () => window.clearTimeout(enough);
+  }, []);
+  const arriving = !arrived;
   const [addingCredit, setAddingCredit] = useState(initial.addCredit);
   const [followedTab, setFollowedTab] = useState(tabParam);
   if (tabParam !== followedTab) {
@@ -387,7 +420,6 @@ export function BillingScreen({ slug }: { slug: string }) {
       </Panel>
     );
   }
-  const billingRefused = me.data !== undefined && !me.data.permissions.includes("billing:read");
   /* For the owner-only reads this screen GATES (the statement list and the daily series):
      `null` while `/v1/me` is in flight, so nothing is sent or refused yet; and when `/v1/me`
      itself failed we do not know, so the read goes out and the API's answer renders. */
@@ -401,7 +433,6 @@ export function BillingScreen({ slug }: { slug: string }) {
    * data. It is scoped to this part, not the screen: a failed balance read must not take
    * the statements and the month's figures down with it.
    */
-  const money = wallet.data !== undefined && walletState(wallet.data) !== "not-prepaid" ? wallet.data : undefined;
   const credit = () => {
     if (wallet.isLoading || wallet.error || !wallet.data) {
       return (
@@ -410,7 +441,7 @@ export function BillingScreen({ slug }: { slug: string }) {
             <Skeleton rows={3} label="Loading your balance" />
           ) : (
             <ProblemNotice
-              what="Your calling credit"
+              what="Your calling credit did not load."
               error={wallet.error ?? new Error("Your balance did not load.")}
               onRetry={() => void wallet.refetch()}
             />
@@ -455,7 +486,7 @@ export function BillingScreen({ slug }: { slug: string }) {
         // No figure here: the balance stands at the same height beside it, and first on a phone.
         summary={money ? "What you have left, where it went, and your statements." : undefined}
         actions={
-          money ? (
+          prepaid ? (
             <button type="button" onClick={() => setAddingCredit(true)} className={PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
               Add credit
@@ -470,17 +501,23 @@ export function BillingScreen({ slug }: { slug: string }) {
         side={
           <>
             <InOrder place={1}>{credit()}</InOrder>
-            {money && !billingRefused ? (
+            {/* It reads as part of the Usage view, and stands on this side to keep the page short. */}
+            {money && view === "usage" && billingAllowed === true ? (
+              <InOrder place={5}>
+                <WhereItWent session={session} />
+              </InOrder>
+            ) : null}
+            {prepaid && !billingRefused ? (
               <>
                 {/* D-707: the monthly platform fee, a separate payment from calling credit. In one
                     column it stands over the views only while there is a fee to pay. */}
-                <InOrder place={feeOwed ? 3 : 5}>
+                <InOrder place={feeLeads ? 3 : 6}>
                   <PlatformFeeCard session={session} />
                 </InOrder>
-                <InOrder place={6}>
+                <InOrder place={7}>
                   <div className="flex flex-col gap-3">
                     <AutoTopUp session={session} />
-                    <LowBalanceAlertPanel session={session} wallet={money} />
+                    {money ? <LowBalanceAlertPanel session={session} wallet={money} /> : null}
                     {/* D-1055: this account's partner link, owner-only like the panels above. */}
                     <PartnerLinkPanel session={session} />
                   </div>
@@ -489,7 +526,7 @@ export function BillingScreen({ slug }: { slug: string }) {
             ) : null}
             {/* Its own read, so a failed month's figures never hide the control that caps them. */}
             {billingRefused ? null : (
-              <InOrder place={7}>
+              <InOrder place={8}>
                 <SpendLimit session={session} />
               </InOrder>
             )}
@@ -497,10 +534,11 @@ export function BillingScreen({ slug }: { slug: string }) {
         }
       >
         {/* Beside the balance, never above it: what did not finish comes after what is left. */}
-        {money ? (
+        {prepaid ? (
           <InOrder place={2}>
             <UnfinishedPayments
               session={session}
+              held={arriving}
               onAddCredit={() => {
                 // A new payment, whatever the drawer was left on: this row has had its answer.
                 payment.clear();
@@ -509,14 +547,23 @@ export function BillingScreen({ slug }: { slug: string }) {
             />
           </InOrder>
         ) : null}
-        {money ? (
+        {prepaid ? (
           <InOrder place={2}>
-            <RefundsOnTheWay session={session} />
+            <RefundsOnTheWay session={session} held={arriving} />
           </InOrder>
         ) : null}
         {/* D-525 + D-655: three peer views of the account's money. */}
+        {/* A block of its own, so it goes rather than moves when what stands above arrives. */}
+        {arriving ? (
+          <InOrder place={3}>
+            <Panel>
+              <Skeleton rows={6} label="Loading your spending" />
+            </Panel>
+          </InOrder>
+        ) : null}
         <InOrder place={4}>
-          <div className="flex flex-col gap-(--panel-gap)">
+          {/* Hidden, not held back, while it waits: its own reads start with the page's. */}
+          <div hidden={arriving} className="flex flex-col gap-(--panel-gap)">
             <SegmentedControl
               label="Billing view"
               fill

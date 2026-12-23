@@ -12,7 +12,6 @@ import { UsageTab } from "./UsageTab";
 import { VoiceTiers } from "./VoiceTiers";
 import { WhatCallsCost } from "./WhatCallsCost";
 import { LotsPanel } from "./LotsPanel";
-import { WhereItWent } from "./WhereItWent";
 import type { TierLabels, WalletLots } from "./lots";
 
 export const RATES_TITLE = "Voices and rates";
@@ -20,7 +19,8 @@ export const RATES_SUBTITLE = "Clear or Studio, and how calls are charged";
 
 /**
  * The Usage view: spending over time, this month's charges and limit, then — for a
- * prepaid wallet — where the credit went, Clear against Studio, and how calls are charged.
+ * prepaid wallet — the credit purchase by purchase, Clear against Studio, and how calls are charged.
+ * Where the credit went stands in the side column (`BillingScreen`).
  *
  * The wallet panels render only for a PREPAID account: an invoiced one has no credit to
  * draw down and no packs to price, and a rate card on its screen would be a price for
@@ -70,8 +70,6 @@ export function UsageView({
       />
       {wallet?.prepaid && (
         <>
-          {/* Owner figures: sent only once `/v1/me` says this session may read them. */}
-          {billingAllowed === true && <WhereItWent session={session} />}
           {lots ? <LotsPanel lots={lots} /> : null}
           {/* Reference, not this month's figures: closed until asked for, so a phone does
               not scroll past two rate tables to reach nothing (e2e audit OB-15). */}

@@ -13,6 +13,7 @@ import {
   TotalsBlock,
 } from "@/components/billing/documentParts";
 import { formatINRExact, formatIST } from "@/components/ui";
+import { WrapAddress } from "@/components/wrapAddress";
 import type { PaymentReceipt } from "@/lib/api/wallet";
 import { PLACEHOLDERS } from "@/lib/legal/placeholders";
 
@@ -71,11 +72,13 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
         ]}
       />
 
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.5rem),1fr))] gap-3">
         <PartyCard heading="Paid by">
           <p className="font-semibold">{data.organization_name}</p>
           {data.organization_billing_email !== null && (
-            <PartyDetail>{data.organization_billing_email}</PartyDetail>
+            <PartyDetail>
+              <WrapAddress>{data.organization_billing_email}</WrapAddress>
+            </PartyDetail>
           )}
         </PartyCard>
         <PartyCard heading="Paid to">

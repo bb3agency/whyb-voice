@@ -15,6 +15,7 @@ import {
 } from "@/components/billing/documentParts";
 import { groupTyped } from "@/components/arc/money-input";
 import { ScrollRegion, formatINRExact, formatIST, formatRupeeRateExact } from "@/components/ui";
+import { WrapAddress } from "@/components/wrapAddress";
 import type { Invoice } from "@/lib/api/invoice";
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
@@ -117,7 +118,13 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
 
         <PartyCard heading="Billed to">
           <p className="font-semibold">{data.organization.name}</p>
-          <PartyDetail>{data.organization.billing_email ?? "no billing email on file"}</PartyDetail>
+          <PartyDetail>
+            {data.organization.billing_email ? (
+              <WrapAddress>{data.organization.billing_email}</WrapAddress>
+            ) : (
+              "no billing email on file"
+            )}
+          </PartyDetail>
           {/* Rule 46(e)-(f). The absence is stated rather than left blank: a client
               looking for their own GSTIN on a bill they cannot claim credit against
               needs to know that WE do not hold one, not to wonder where it went. */}
@@ -177,10 +184,10 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
                 {/* Qty and unit as the server sent them — this is the multiplication a
                     client checks by hand. */}
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:p-0">{digits(item.qty)}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:mr-auto max-sm:p-0 max-sm:before:content-['×_']">
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:p-0 max-sm:before:content-['×_']">
                   {rate(item.unit_inr)}
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:p-0">
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums max-sm:ml-auto max-sm:p-0">
                   {formatINRExact(item.amount_inr)}
                 </td>
               </tr>
@@ -201,11 +208,11 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
       <div className="mt-6 flex flex-col-reverse gap-6 sm:flex-row sm:items-end sm:justify-between">
         <footer className="space-y-1 text-xs text-neutral-600 sm:max-w-md">
           <p>
-            {data.usage.minutes_used} minutes across {data.usage.calls} calls this month
+            {digits(data.usage.minutes_used)} minutes across {digits(String(data.usage.calls))} calls this month
             {data.usage.included_minutes > 0 ? (
               <>
                 {" "}
-                <span className="whitespace-nowrap">({data.usage.included_minutes} minutes included in plan).</span>
+                <span className="whitespace-nowrap">({digits(String(data.usage.included_minutes))} minutes included in plan).</span>
               </>
             ) : (
               "."

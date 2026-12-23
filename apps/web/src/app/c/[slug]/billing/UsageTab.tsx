@@ -413,7 +413,7 @@ export function SpendLimit({ session }: { session: Session }) {
         {caps.isLoading ? (
           <Skeleton rows={3} />
         ) : (
-          <ProblemNotice error={caps.error} what="Your spending limit" onRetry={() => void caps.refetch()} />
+          <ProblemNotice error={caps.error} what="Your spending limit did not load." onRetry={() => void caps.refetch()} />
         )}
       </Panel>
     );
@@ -427,6 +427,8 @@ export function SpendLimit({ session }: { session: Session }) {
   const used = current.spend_used_inr.replace(/(\.\d{2})\d+$/, "$1");
   const belowSpent =
     edited &&
+    // Saved: what it did is said under the button.
+    !save.data &&
     !current.trial_active &&
     ((minutesField !== null && minutesField < Number(current.minutes_used)) ||
       (toPaise(spendField) !== null && toPaise(used) !== null && compareMoney(spendField, used) < 0));
@@ -452,10 +454,9 @@ export function SpendLimit({ session }: { session: Session }) {
           <Row
             label="Used so far"
             value={
-              current.trial_active
-                ? `${formatDecimal(current.minutes_used)} min · ${formatINR(current.spend_used_inr)}, free during your trial`
-                : `${formatDecimal(current.minutes_used)} min · ${formatINR(current.spend_used_inr)}`
+              `${formatDecimal(current.minutes_used)} min · ${formatINR(current.spend_used_inr)}`
             }
+            note={current.trial_active ? "Free during your trial" : undefined}
           />
         </dl>
 
@@ -631,7 +632,7 @@ export function monthTiles(data: UsagePanel): StatItem[] {
   ];
 }
 
-function Row({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
+function Row({ label, value, note, emphasis }: { label: string; value: string; note?: string; emphasis?: boolean }) {
   return (
     <div className="flex justify-between gap-x-4 py-3">
       <dt className="min-w-0 text-ink-muted">{label}</dt>
@@ -643,6 +644,7 @@ function Row({ label, value, emphasis }: { label: string; value: string; emphasi
         }
       >
         {value}
+        {note ? <span className="block text-meta">{note}</span> : null}
       </dd>
     </div>
   );

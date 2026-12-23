@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPayableINR } from "@/lib/numberDisplay";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
@@ -53,7 +53,7 @@ export function PlatformFeeCard({ session }: { session: Session }) {
         {fee.isLoading ? (
           <Skeleton rows={2} label="Loading the platform fee" />
         ) : (
-          <ProblemNotice error={fee.error} onRetry={() => void fee.refetch()} />
+          <ProblemNotice what="Your platform fee did not load." error={fee.error} onRetry={() => void fee.refetch()} />
         )}
       </Section>
     );
@@ -82,6 +82,12 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   const queries = useQueryClient();
   const [stage, setStage] = useState<PayStage>({ at: "idle" });
   const landed = useFeeLanding(session, stage.at === "received" ? stage.awaited : null);
+  /* The payment window takes the focus and leaves it nowhere; the button pressed may be gone too. */
+  const outcome = useRef<HTMLDivElement>(null);
+  const said = stage.at === "idle" || stage.at === "opening" || stage.at === "verifying" ? null : stage.at;
+  useEffect(() => {
+    if (said) outcome.current?.focus();
+  }, [said]);
   const owed = oldestUnpaid(fee);
   /** The month whose payment is on its way but not on the record yet. */
   const checking =
@@ -200,6 +206,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
           </div>
         )}
 
+        <div ref={outcome} tabIndex={-1} className="space-y-4 outline-none empty:hidden">
         {stage.at === "bank" && (
           <NoticeBox tone="neutral" title="Pay by bank transfer">
             <p>
@@ -246,6 +253,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
         {confirm.error != null && stage.at !== "failed" && stage.at !== "unverified" && (
           <ProblemNotice error={confirm.error} />
         )}
+        </div>
 
         {fee.charges.length > 0 && (
           <table className="w-full text-left text-body">

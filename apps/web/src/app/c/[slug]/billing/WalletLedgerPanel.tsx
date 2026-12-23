@@ -195,7 +195,7 @@ function LedgerRow({
   const detailId = `${entry.id}-splits`;
   return (
     <>
-      <tr className={`border-b border-line/60 last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0!`}>
+      <tr className={`border-b border-line/60 last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0! max-sm:last:pb-0! max-sm:has-[+[hidden]:last-child]:pb-0! has-[+[hidden]:last-child]:border-b-0`}>
         <td className={`py-3 pr-3 whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
           {formatIST(entry.occurred_at, { year: true })}
         </td>

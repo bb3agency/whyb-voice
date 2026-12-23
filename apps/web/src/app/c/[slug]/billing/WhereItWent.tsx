@@ -68,6 +68,8 @@ export function WhereItWent({ session }: { session: Session }) {
             hideTitle
             description={`Spent ${scope}`}
             labelColumn="Part"
+            // In a narrow column the list goes under the ring, or its words break letter by letter.
+            className="[&_ul]:basis-56"
             segments={PARTS.filter((part) => hasNonZeroDigit(String(figures[part.key]))).map((part) => {
               const value = String(figures[part.key]);
               return { label: part.label, value: Math.max(0, Number(value)), display: formatINR(value) };

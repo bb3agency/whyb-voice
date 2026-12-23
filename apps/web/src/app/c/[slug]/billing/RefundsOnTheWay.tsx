@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
+
 import { formatPayableINR } from "@/lib/numberDisplay";
 
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, formatIST } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -16,14 +18,16 @@ import type { Session } from "@/lib/api/client";
  * leaves this list; with nothing in flight the panel is not drawn at all, like
  * `UnfinishedPayments`.
  */
-export function RefundsOnTheWay({ session }: { session: Session }) {
+export function RefundsOnTheWay({ session, held = false }: { session: Session; held?: boolean }) {
   const refunds = useRefundsInFlight(session);
+  const [all, setAll] = useState(false);
 
-  if (refunds.isLoading) return null;
+  if (held || refunds.isLoading) return null;
   if (refunds.error || !refunds.data) {
     return (
       <Section panel title="Refunds on the way">
         <ProblemNotice
+          what="Your refunds did not load."
           error={refunds.error ?? new Error("Your refunds did not load.")}
           onRetry={() => void refunds.refetch()}
         />
@@ -35,7 +39,7 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
   return (
     <Section panel title="Refunds on the way">
       <ul className="divide-y divide-line">
-        {refunds.data.map((refund) => (
+        {(all ? refunds.data : refunds.data.slice(0, 1)).map((refund) => (
           <li
             key={`${refund.requested_at}-${refund.amount_inr}`}
             className="py-3.5 text-body first:pt-0 last:pb-0"
@@ -56,6 +60,12 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
           </li>
         ))}
       </ul>
+      <div className="mt-2 flex flex-wrap items-center gap-x-6">
+      {refunds.data.length > 1 ? (
+        <button type="button" aria-expanded={all} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
+          {all ? "Show the newest only" : `Show all ${refunds.data.length}`}
+        </button>
+      ) : null}
       <Why label="When does my balance change?">
         {refunds.data.some((refund) => refund.set_aside) && (
           <p>
@@ -70,6 +80,7 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
           </p>
         )}
       </Why>
+      </div>
     </Section>
   );
 }
