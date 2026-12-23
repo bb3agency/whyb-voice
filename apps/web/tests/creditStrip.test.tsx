@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CreditStrip } from "@/app/c/[slug]/ClientTopHeader";
 
 import { renderClientPage } from "./harness";
-import { prepaidWallet } from "./fixtures/sharedReads";
+import { OWNER_ME, prepaidWallet } from "./fixtures/sharedReads";
 
 /**
  * THE CREDIT WARNING ON A PHONE. The bar's credit chip is hidden under `sm` for want of
@@ -32,6 +32,7 @@ describe("the phone credit strip", () => {
   it("says calls have stopped, with Add credit as the one button", async () => {
     where.pathname = "/c/acme/leads";
     await renderClientPage(strip, {
+      "/v1/me": OWNER_ME,
       "/v1/billing/wallet": prepaidWallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
     });
     const status = await screen.findByRole("status");
@@ -42,20 +43,31 @@ describe("the phone credit strip", () => {
     expect(status.className).toContain("sm:hidden");
   });
 
+  it("tells someone who may not add credit who can, with no button to a page that has none", async () => {
+    where.pathname = "/c/acme/leads";
+    await renderClientPage(strip, {
+      "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["leads:read", "wallet:read"] },
+      "/v1/billing/wallet": prepaidWallet({ is_low: true }),
+    });
+    await screen.findByText("Ask the account owner to add credit.");
+    expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
+  });
+
   it("says credit is low", async () => {
     where.pathname = "/c/acme/agents";
-    await renderClientPage(strip, { "/v1/billing/wallet": prepaidWallet({ is_low: true }) });
+    await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/billing/wallet": prepaidWallet({ is_low: true }) });
     expect((await screen.findByRole("status")).textContent).toContain("Credit is low");
   });
 
   it("says nothing on a healthy balance, an invoiced account, the dashboard or Billing", async () => {
     where.pathname = "/c/acme/leads";
-    const { calls, unmount } = await renderClientPage(strip, { "/v1/billing/wallet": prepaidWallet() });
+    const { calls, unmount } = await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/billing/wallet": prepaidWallet() });
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/billing/wallet")).toBe(true));
     expect(screen.queryByRole("status")).toBeNull();
     unmount();
 
     const invoiced = await renderClientPage(strip, {
+      "/v1/me": OWNER_ME,
       "/v1/billing/wallet": prepaidWallet({ prepaid: false, is_low: true, outbound_stopped: true }),
     });
     await waitFor(() => expect(invoiced.calls.length).toBeGreaterThan(0));
@@ -65,6 +77,7 @@ describe("the phone credit strip", () => {
     for (const pathname of ["/c/acme", "/c/acme/billing"]) {
       where.pathname = pathname;
       const page = await renderClientPage(strip, {
+        "/v1/me": OWNER_ME,
         "/v1/billing/wallet": prepaidWallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
       });
       await waitFor(() => expect(page.calls.length).toBeGreaterThan(0));

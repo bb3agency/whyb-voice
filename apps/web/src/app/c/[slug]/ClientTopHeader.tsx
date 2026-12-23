@@ -40,6 +40,7 @@ import { clientPageTitle } from "@/lib/clientPageTitle";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
 import { useLook } from "@/lib/look";
 
+import { useOnlyOwnerAddsCredit } from "./addCredit";
 import { consoleHref } from "./ClientAnnouncements";
 import { ClientFind } from "./ClientFind";
 import { HelpMenu } from "./HelpMenu";
@@ -243,6 +244,7 @@ export function CreditStrip({ slug }: { slug: string }) {
   const pathname = usePathname();
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
+  const askOwner = useOnlyOwnerAddsCredit(session);
   if (pathname === `/c/${slug}` || pathname === `/c/${slug}/billing`) return null;
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
@@ -252,16 +254,22 @@ export function CreditStrip({ slug }: { slug: string }) {
   return (
     <div
       role="status"
-      className={`${SITE_STRIP} sm:hidden`}
+      // One line beside a taller button stands level with it; two lines start at the top.
+      className={`${SITE_STRIP} sm:hidden ${askOwner ? "" : "items-center!"}`}
     >
-      <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[stopped ? "stop" : "warn"]}`} />
-      <span className="min-w-0 flex-1 font-semibold">{stopped ? HOME.creditStopped : HOME.creditLow}</span>
-      <Link
-        href={href(`/c/${slug}/billing?tab=credits`)}
-        className={`${stopped ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} shrink-0`}
-      >
-        {HOME.creditAction}
-      </Link>
+      <span aria-hidden className={`${askOwner ? "mt-1.5" : ""} h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[stopped ? "stop" : "warn"]}`} />
+      <span className="min-w-0 flex-1 font-semibold">
+        {stopped ? HOME.creditStopped : HOME.creditLow}
+        {askOwner ? <span className="block font-normal text-ink-muted">{HOME.creditOwner}</span> : null}
+      </span>
+      {askOwner ? null : (
+        <Link
+          href={href(`/c/${slug}/billing?tab=credits`)}
+          className={`${stopped ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} shrink-0`}
+        >
+          {HOME.creditAction}
+        </Link>
+      )}
     </div>
   );
 }
@@ -281,6 +289,7 @@ function CreditChip({ slug }: { slug: string }) {
   // Not on a phone: `CreditStrip` under the bar (on the dashboard, "Next steps") says it there with
   // the same button.
   const look = useLook() !== undefined;
+  const askOwner = useOnlyOwnerAddsCredit(session);
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
@@ -305,12 +314,13 @@ function CreditChip({ slug }: { slug: string }) {
   return (
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
-      aria-label={`${text}. Add credit`}
+      aria-label={`${text}. ${askOwner ? HOME.creditOwner : HOME.creditAction}`}
+      title={askOwner ? HOME.creditOwner : undefined}
       className={`${BAR_STATUS} max-sm:hidden text-ink`}
     >
       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
       <ShortWhenTight titled={!look} words={text} short={short} />
-      <span className="text-brand-strong">Add credit</span>
+      {askOwner ? null : <span className="text-brand-strong">{HOME.creditAction}</span>}
     </Link>
   );
 }

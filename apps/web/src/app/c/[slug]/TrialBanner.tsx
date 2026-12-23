@@ -20,7 +20,8 @@ import {
   type WalletTrial,
 } from "@/lib/api/wallet";
 
-import { TRIAL } from "./_ui/copy";
+import { useOnlyOwnerAddsCredit } from "./addCredit";
+import { HOME, TRIAL } from "./_ui/copy";
 
 /**
  * The free trial in the shell: a chip in the top bar while it runs (D-536, D-697), and a
@@ -116,6 +117,7 @@ export function TrialBanner() {
   const wallet = useWallet(session);
   return (
     <TrialStrip
+      askOwner={useOnlyOwnerAddsCredit(session)}
       wallet={wallet.data}
       slug={session.orgSlug}
       creditsHref={href(`/c/${session.orgSlug}/billing?tab=credits`)}
@@ -128,8 +130,11 @@ export function TrialStrip({
   wallet,
   slug,
   creditsHref,
+  askOwner = false,
   now,
 }: {
+  /** This person cannot add credit: they are told who can. */
+  askOwner?: boolean;
   wallet: Wallet | undefined;
   slug: string;
   creditsHref: string;
@@ -157,9 +162,17 @@ export function TrialStrip({
   return (
     <AnnouncementBar
       tone="warn"
-      title={urgencyHeadline(urgency)}
-      detail={tail}
-      action={asksForCredit ? { href: creditsHref, label: "Add credit" } : undefined}
+      title={
+        asksForCredit && askOwner ? (
+          <>
+            {urgencyHeadline(urgency)} <span className="font-normal">{HOME.creditOwner}</span>
+          </>
+        ) : (
+          urgencyHeadline(urgency)
+        )
+      }
+      detail={asksForCredit && askOwner ? undefined : tail}
+      action={asksForCredit && !askOwner ? { href: creditsHref, label: HOME.creditAction } : undefined}
       dismissLabel="Close until tomorrow"
       onDismiss={() => {
         writeClosed(key);
@@ -182,6 +195,7 @@ export function TrialChip({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
   const view = trialView(wallet.data);
+  const askOwner = useOnlyOwnerAddsCredit(session);
   const [open, setOpen] = useState(false);
   // Today's test calls live on the trial panel read; asked only once somebody looks.
   const panel = useTrialPanel(session, open && view?.kind === "running" && view.testCallsOnly);
@@ -189,6 +203,7 @@ export function TrialChip({ slug }: { slug: string }) {
   return (
     <TrialChipView
       view={view}
+      askOwner={askOwner}
       creditsHref={href(`/c/${slug}/billing?tab=credits`)}
       open={open}
       onOpenChange={setOpen}
@@ -227,8 +242,11 @@ export function TrialChipView({
   open,
   onOpenChange,
   callsToday,
+  askOwner = false,
   now,
 }: {
+  /** This person cannot add credit: they are told who can. */
+  askOwner?: boolean;
   view: TrialView;
   creditsHref: string;
   open?: boolean;
@@ -241,10 +259,10 @@ export function TrialChipView({
   // not a panel to open first.
   if (view.kind === "ended") {
     return (
-      <Link href={creditsHref} aria-label="Free trial ended. Add credit" className={`${BAR_STATUS} text-ink`}>
+      <Link href={creditsHref} aria-label={`Free trial ended. ${askOwner ? HOME.creditOwner : HOME.creditAction}`} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} text-ink`}>
         <TrialMeter left={0} className="h-4 w-4" />
         <span>Trial ended</span>
-        <span className="hidden text-brand-strong sm:inline">Add credit</span>
+        {askOwner ? null : <span className="hidden text-brand-strong sm:inline">{HOME.creditAction}</span>}
       </Link>
     );
   }
@@ -311,7 +329,8 @@ export function TrialChipView({
             ? "Free until then. Your credit isn't used."
             : "Add credit to open your number, incoming calls, campaigns and verification."}
         </p>
-        {asksForCredit && (
+        {asksForCredit && askOwner ? <p className="text-ink-muted">{HOME.creditOwner}</p> : null}
+        {asksForCredit && !askOwner && (
           <Link href={creditsHref} className={`${PRIMARY_BUTTON} w-full justify-center`}>
             Add credit
           </Link>
