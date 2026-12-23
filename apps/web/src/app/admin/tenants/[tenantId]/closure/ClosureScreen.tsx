@@ -136,8 +136,9 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
       </Panel>
     );
   // §52: "Not closed" printed over a 503, next to a Close button, is how an account gets
-  // closed twice — or how an operator concludes a closure they filed never took.
-  if (closure.error)
+  // closed twice — or how an operator concludes a closure they filed never took. A re-read that
+  // failed over an answer we have keeps the page, and the reason being typed on it.
+  if (closure.error && !closure.data)
     return (
       <Panel>
         <ProblemNotice what="The closing record did not load." error={closure.error} onRetry={() => closure.refetch()} />
@@ -162,6 +163,11 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
 
   return (
     <PageStack>
+      {closure.error ? (
+        <Panel>
+          <ProblemNotice what="The closing record did not refresh." error={closure.error} onRetry={() => closure.refetch()} />
+        </Panel>
+      ) : null}
       <PageTop
         status={<ClosureStatus record={record} />}
         summary={

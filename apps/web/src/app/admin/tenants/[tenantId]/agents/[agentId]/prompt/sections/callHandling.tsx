@@ -72,7 +72,7 @@ export function CallHandlingPanel({
         <Skeleton rows={2} />
       </Panel>
     );
-  if (state.error || !state.data) {
+  if (!state.data) {
     return (
       <Panel>
         <ProblemNotice

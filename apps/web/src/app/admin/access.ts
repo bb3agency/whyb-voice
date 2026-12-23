@@ -62,7 +62,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession } from "@/lib/api/admin";
-import { apiRequest } from "@/lib/api/client";
+import { ApiProblem, apiRequest } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 /** The admin realm's identity document — `MeOut` minus everything tenant-shaped. */
@@ -117,7 +117,10 @@ export function adminAccess(
   permission: string,
   action: string,
 ): AdminAccess {
-  if (me.error) {
+  // With an answer on hand, a re-read that got none changes nothing: a dropped connection would
+  // shut every control of the console, half-filled forms with it, until a reload. A refusal does.
+  const shut = me.error instanceof ApiProblem && (me.error.status === 401 || me.error.status === 403);
+  if (me.error && (!me.data || shut)) {
     // A permanently dead control with no explanation is the worst of both worlds: say we
     // could not find out, rather than implying a refusal nobody made.
     return {

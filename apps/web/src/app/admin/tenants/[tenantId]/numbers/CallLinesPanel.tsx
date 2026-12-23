@@ -67,7 +67,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
   return (
     <div id={FOCUS} ref={anchor} className="scroll-mt-24">
       <Section panel headingLevel={3} title="Calls at once">
-        {state.error ? (
+        {state.error && !data ? (
           <ProblemNotice what="Calls at once did not load." error={state.error} onRetry={() => void state.refetch()} />
         ) : state.isLoading || !data ? (
           <Skeleton rows={1} />

@@ -57,7 +57,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
   const setCapability = useAdminSetCapability(tenantId);
   const capabilityFeedback = useActionFeedback(setCapability, { errorDisplay: "inline" });
 
-  if (copy.isError)
+  if (copy.isError && !copy.data)
     return (
       <Section panel headingLevel={3} title="Business examples">
         <ProblemNotice what="The business examples did not load." error={copy.error} onRetry={() => void copy.refetch()} />

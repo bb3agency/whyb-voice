@@ -122,7 +122,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
               <RestrictionNote reason={kbWrite.reason} />
             </div>
           )}
-          {queue.error ? (
+          {queue.error && !queue.data ? (
             /* Never an empty queue on a failed read: "nothing is waiting" is a claim about
                this client's work, and an expired token is not evidence for it. */
             <ProblemNotice what="The knowledge queue did not load." error={queue.error} onRetry={() => queue.refetch()} />

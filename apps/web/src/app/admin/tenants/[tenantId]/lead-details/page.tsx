@@ -60,7 +60,7 @@ export default function TenantLeadDetailsPage({
   const nameCore = useAdminNameCoreDetails(tenantId);
   useActionFeedback(nameCore, { errorDisplay: "inline" });
   // Inline: `LeadDetailsView` draws each write's refusal beside its own button.
-  useActionFeedback(draft, { errorDisplay: "inline" });
+  useActionFeedback(draft, { errorDisplay: "inline-only" });
   const replaceFeedback = useActionFeedback(replace, { errorDisplay: "inline" });
   const jobs = fields.data?.jobs;
   // The type's own example rows: an operator has no client copy to read.
@@ -136,7 +136,7 @@ export default function TenantLeadDetailsPage({
         <Panel>
           <Skeleton rows={8} label="Loading the lead details" />
         </Panel>
-      ) : fields.isError ? (
+      ) : !fields.data ? (
         <Panel>
           <ProblemNotice what="The lead details did not load." error={fields.error} onRetry={() => void fields.refetch()} />
         </Panel>

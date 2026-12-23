@@ -16,6 +16,7 @@ import {
   formatINRExact,
   formatISTDate,
 } from "@/components/ui";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { useAdminAccess } from "@/app/admin/access";
@@ -50,7 +51,7 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
     >
       {fee.isLoading ? (
         <Skeleton rows={3} />
-      ) : fee.error || !fee.data ? (
+      ) : !fee.data ? (
         <ProblemNotice what="The platform fee did not load." error={fee.error ?? new Error("No answer came back.")} onRetry={() => void fee.refetch()} />
       ) : (
         <FeeDetail tenantId={tenantId} fee={fee.data} />
@@ -132,7 +133,7 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
   const [reason, setReason] = useState("");
   const [asking, setAsking] = useState(false);
   const tooShort = reason.trim().length < 3;
-  useUnsavedGuard(reason.trim() !== "" && !waiver.isSuccess);
+  useUnsavedGuard(reason.trim() !== "");
 
   if (fee.waiver) {
     return (
@@ -188,7 +189,10 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
           maxLength={280}
           value={reason}
           disabled={!write.allowed}
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => {
+            setReason(event.target.value);
+            resetIfSettled(waiver);
+          }}
           className={FIELD}
         />
       </div>
@@ -218,7 +222,7 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
   });
   const write = useAdminAccess("admin:tenants", "record a platform fee payment");
   const [reference, setReference] = useState("");
-  useUnsavedGuard(reference.trim() !== "" && !record.isSuccess);
+  useUnsavedGuard(reference.trim() !== "");
   const copy = feeStatusCopy(charge.status);
   const open = isOwed(charge);
   const inputId = `fee-ref-${charge.id}`;
@@ -266,7 +270,10 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
               value={reference}
               disabled={!write.allowed}
               maxLength={120}
-              onChange={(event) => setReference(event.target.value)}
+              onChange={(event) => {
+                setReference(event.target.value);
+                resetIfSettled(record);
+              }}
               className={FIELD}
             />
           </div>

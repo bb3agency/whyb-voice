@@ -106,7 +106,7 @@ export function VoiceTuningPanel({
   const save = useSetVoiceTuning(tenantId, agentId, voiceId);
   const preview = useVoiceTuningPreview(tenantId, agentId);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline" });
+  const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline-only" });
   const [draft, setDraft] = useState<Draft | null>(null);
   useUnsavedGuard(!!draft && !!held.data && JSON.stringify(draft) !== JSON.stringify(draftOf(held.data)));
   const [saved, setSaved] = useState(false);
@@ -138,7 +138,7 @@ export function VoiceTuningPanel({
         <Skeleton rows={2} />
       </Panel>
     );
-  if (held.error || !held.data) {
+  if (!held.data) {
     return (
       <Panel>
         <ProblemNotice

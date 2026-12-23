@@ -144,7 +144,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
         }
       >
-      {held.error ? (
+      {held.error && !held.data ? (
         <Panel>
           <ProblemNotice what="The numbers did not load." error={held.error} onRetry={() => held.refetch()} />
         </Panel>

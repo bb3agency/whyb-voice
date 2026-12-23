@@ -38,7 +38,7 @@ function standing(state: RegulatedCaller): string {
  */
 export function RegulatedCallerPanel({ tenantId, access }: { tenantId: string; access: AdminAccess }) {
   const state = useRegulatedCaller(tenantId);
-  if (state.error)
+  if (state.error && !state.data)
     return (
       <Panel>
         <ProblemNotice what="The licence check did not load." error={state.error} onRetry={() => void state.refetch()} />

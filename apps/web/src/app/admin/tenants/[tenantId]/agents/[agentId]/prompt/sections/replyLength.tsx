@@ -35,7 +35,7 @@ export function ReplyLengthRow({
   useUnsavedGuard(editing && draft !== (held.data?.max_reply_tokens ?? null));
 
   if (held.isLoading) return <Skeleton rows={1} />;
-  if (held.error || !held.data) {
+  if (!held.data) {
     return (
       <ProblemNotice
         what="The reply length did not load."

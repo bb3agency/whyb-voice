@@ -62,7 +62,7 @@ export function TurnDetectionRow({
   useRowChange(editor, changed);
 
   if (state.isLoading) return <Skeleton rows={1} />;
-  if (state.error || !state.data) {
+  if (!state.data) {
     return (
       <ProblemNotice
         what="This setting did not load."

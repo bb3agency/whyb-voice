@@ -316,7 +316,7 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
         <Skeleton rows={4} />
       </Panel>
     );
-  if (layers.error || !layers.data) {
+  if (!layers.data) {
     return (
       <Panel>
         <ProblemNotice

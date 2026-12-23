@@ -192,7 +192,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
           <div>
             <Skeleton rows={3} />
           </div>
-        ) : members.error || !members.data ? (
+        ) : !members.data ? (
           /* A read that FAILED must never render as "nobody has access" — an operator who
              believed that would hand out a new owner invitation to an account that already
              has one, or conclude the client is locked out when they are not. */
@@ -237,7 +237,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
           <div>
             <Skeleton rows={2} />
           </div>
-        ) : invitations.error || !invitations.data ? (
+        ) : !invitations.data ? (
           /* §52: "no invitation is outstanding" must never be said about a read that
              failed — an operator who believes it issues a second link to an address that
              already holds one. */

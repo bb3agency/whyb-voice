@@ -133,7 +133,8 @@ export default function TenantProfilePage({
     );
   // §52: a form pre-filled from a read that failed is a form that saves a guess over a
   // real value. A refusal, never a blank field that looks like an empty one.
-  if (profile.error)
+  // A re-read that failed over an answer we have keeps the form and what is typed in it.
+  if (profile.error && !profile.data)
     return (
       <Panel>
         <ProblemNotice what="The business details did not load." error={profile.error} onRetry={() => profile.refetch()} />
@@ -149,6 +150,11 @@ export default function TenantProfilePage({
   return (
     <PageStack>
       <PageTop summary="The client's own record." />
+      {profile.error ? (
+        <Panel>
+          <ProblemNotice what="The business details did not refresh." error={profile.error} onRetry={() => profile.refetch()} />
+        </Panel>
+      ) : null}
 
       <PageColumns side={<BusinessProfileSummary tenantId={tenantId} slug={profile.data.slug} />}>
       <EditForm
@@ -300,6 +306,8 @@ function EditForm({
                 disabled={!write.allowed}
                 onChange={(event) => {
                   setEmail(event.target.value);
+                  // The phrase was typed for the address that stood here then.
+                  setTyped("");
                   resetIfSettled(edit);
                 }}
                 className={`${FIELD_INLINE} w-full sm:w-72`}

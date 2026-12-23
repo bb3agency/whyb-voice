@@ -56,16 +56,18 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
   // notice; those screens keep the markup they had, so the frame is only drawn under it.
   const framed = (node: ReactNode) => (look ? <Panel>{node}</Panel> : node);
 
-  if (tenantQuery.error) {
+  // A re-read that failed over a client already on screen keeps the page: swapping it for "did not
+  // load" would take whatever form is half filled in. A client that is gone is said either way.
+  const gone = tenantQuery.error instanceof ApiProblem && tenantQuery.error.status === 404;
+  if (tenantQuery.error && (gone || !tenant)) {
     if (isErasedClosureRead(tenantQuery.error, tenantId, pathname)) {
       return <ErasedClientShell tenantId={tenantId}>{children}</ErasedClientShell>;
     }
-    const missing = tenantQuery.error instanceof ApiProblem && tenantQuery.error.status === 404;
     return (
       <div className={look ? "space-y-5" : "space-y-8 pb-12"}>
         <h1 className={look ? "text-heading text-ink" : "text-title text-ink"}>Client not available</h1>
         {/* The other pages of a client that is there can be tried; those of one that is not cannot. */}
-        {!missing && <TenantSectionNav tenantId={tenantId} />}
+        {!gone && <TenantSectionNav tenantId={tenantId} />}
         {framed(
           <div className="space-y-4">
             <ProblemNotice what="This client did not load." error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />
@@ -92,6 +94,9 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
       }
     >
       <TenantHeader tenant={tenant} />
+      {tenantQuery.error ? (
+        <ProblemNotice what="This client did not refresh." error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />
+      ) : null}
       <div className="space-y-5">
         <TenantSectionNav tenantId={tenantId} />
         <div className="min-w-0">

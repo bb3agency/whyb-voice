@@ -21,6 +21,7 @@ import {
   type TmLinkStatus,
 } from "@/lib/api/admin";
 import { Term } from "@/lib/glossary";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 const PE_STATUSES: { value: PeStatus; label: string }[] = [
@@ -69,6 +70,11 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
   const [entityName, setEntityName] = useState("");
   const [registeredAt, setRegisteredAt] = useState("");
   useUnsavedGuard(`${status}${tmLink}${peId.trim()}${entityName.trim()}${registeredAt}` !== "" && !record.isSuccess);
+  // What was recorded, and any refusal, are about the form as it was sent.
+  const changed = (edit: () => void) => {
+    edit();
+    resetIfSettled(record);
+  };
 
   return (
     <Section
@@ -111,7 +117,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
               id="dlt-pe-status"
               value={status}
               disabled={!write.allowed}
-              onChange={(e) => setStatus(e.target.value as PeStatus)}
+              onChange={(e) => changed(() => setStatus(e.target.value as PeStatus))}
               className={FIELD}
             >
               <option value="" disabled>
@@ -132,7 +138,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
               id="dlt-tm-link"
               value={tmLink}
               disabled={!write.allowed}
-              onChange={(e) => setTmLink(e.target.value as TmLinkStatus)}
+              onChange={(e) => changed(() => setTmLink(e.target.value as TmLinkStatus))}
               className={FIELD}
             >
               <option value="" disabled>
@@ -153,7 +159,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
               id="dlt-pe-id"
               value={peId}
               disabled={!write.allowed}
-              onChange={(e) => setPeId(e.target.value)}
+              onChange={(e) => changed(() => setPeId(e.target.value))}
               className={`${FIELD} font-mono`}
             />
           </div>
@@ -165,7 +171,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
               id="dlt-entity-name"
               value={entityName}
               disabled={!write.allowed}
-              onChange={(e) => setEntityName(e.target.value)}
+              onChange={(e) => changed(() => setEntityName(e.target.value))}
               className={FIELD}
             />
           </div>
@@ -177,7 +183,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
             max={todayIST()}
             clearable
             disabled={!write.allowed}
-            onChange={(day) => setRegisteredAt(day ?? "")}
+            onChange={(day) => changed(() => setRegisteredAt(day ?? ""))}
           />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
