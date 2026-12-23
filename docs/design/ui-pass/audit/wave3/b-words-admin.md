@@ -63,7 +63,7 @@ grey for well / look / broken / over, "Halt" and "Resume", the bar that says out
 | 11 | C | Spend, the two (i) | Read out as "About About the cost currency" | T/spend/SpendScreen.tsx | 84a0a7ec9 |
 | 12 | C | Invite the owner, an unused invite | The role as a code word, "owner" | T/OwnerInvitePanel.tsx | 84a0a7ec9 |
 | 13 | C | A status, source, kind or hold this build has no words for (9 places) | Printed as code (`in_progress`), against `lib/plainWords.ts` | T/HoldsBanner.tsx, A/call-complaints/, A/ops/reply-times/ and others | 84a0a7ec9, 263c80c2a |
-| 14 | C | Call quality checks | "Inbound" for a call the client's overview calls "Incoming" | A/qa-sampling/queueWords.ts | with this list |
+| 14 | C | Call quality checks | "Inbound" for a call the client's overview calls "Incoming" | A/qa-sampling/queueWords.ts | 8ab34e050 |
 | 15 | C | Every other row of the table in 1 | | | 84a0a7ec9, 263c80c2a, 225cbcae2, 9bbb7c2c7 |
 
 ## 3. Left, and why
