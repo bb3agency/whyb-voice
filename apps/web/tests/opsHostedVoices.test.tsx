@@ -694,7 +694,7 @@ describe("adding voices", () => {
     expect(within(drawer).queryByRole("list", { name: "Found voice" })).toBeNull();
 
     fireEvent.change(field, { target: { value: "a0e99841-not-listed" } });
-    const missing = within(drawer).getByText(/isn.t in the last list we read/);
+    const missing = within(drawer).getByText(/is not in the last list we read/);
     expect(missing.textContent).toMatch(/Refresh the voices, then look again/);
   });
 });

@@ -3184,7 +3184,7 @@ describe("the key-management panel", () => {
     expect(
       screen.queryByRole("button", { name: /Re-lock every key/ }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: /Install/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save / })).toBeNull();
     // NOT AN INVENTORY. The fixture holds a Cartesia key and a missing Sarvam one; a
     // withheld panel that leaked either — the name, the last four, or a count — would be
     // the oracle the permission exists to withhold.

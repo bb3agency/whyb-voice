@@ -978,7 +978,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Raghava Organics");
-    expect(tileValue(container, "Trial cost we cover")).toBe("₹13.80");
+    expect(tileValue(container, "Trial calls we cover")).toBe("₹13.80");
     expect(container.textContent).not.toContain("Losing money");
     const row = container.querySelector("tbody tr") as HTMLElement;
     expect(within(row).getByText("Free trial")).toBeTruthy();

@@ -154,7 +154,7 @@ describe("the section menu", () => {
     expect(nav.querySelector('[aria-current="page"]')).toBeNull();
   });
 
-  it("carries a deeper route up to its item, and the merged invitations route to People", () => {
+  it("carries a deeper route up to its item, and the merged invitations route to Team", () => {
     expect(currentTenantSection(TENANT, `${BASE}/agents/a1/prompt`)?.label).toBe("Agents");
     expect(currentTenantSection(TENANT, `${BASE}/invitations`)?.label).toBe("Team");
     expect(currentTenantSection(TENANT, BASE)?.label).toBe("Overview");

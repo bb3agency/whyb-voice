@@ -79,7 +79,7 @@ async function halt(): Promise<void> {
   const opener = await screen.findByRole<HTMLButtonElement>("button", { name: HALT });
   await waitFor(() => expect(opener.disabled).toBe(false));
   fireEvent.click(opener);
-  fireEvent.change(screen.getByRole("textbox", { name: /Reason/ }), { target: { value: "Too many complaints" } });
+  fireEvent.change(screen.getByRole("textbox", { name: /^Why/ }), { target: { value: "Too many complaints" } });
   fireEvent.change(screen.getByRole("textbox", { name: /Type HALT/ }), { target: { value: "HALT" } });
 }
 
@@ -137,7 +137,7 @@ describe("the big red switch", () => {
     expect(screen.queryByRole("button", { name: HALT })).toBeNull();
     up = true;
     fireEvent.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
-    expect(await screen.findByRole("textbox", { name: /Reason/ })).toHaveProperty("value", "Too many complaints");
+    expect(await screen.findByRole("textbox", { name: /^Why/ })).toHaveProperty("value", "Too many complaints");
   });
 
   it("stays on the page when another panel meets a state this build does not know", async () => {

@@ -1,6 +1,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { useClientRealm } from "@/lib/api/session";
+import { lookup } from "@/lib/lookup";
 
 /**
  * THE WAY BACK FROM A PAGE OPENED FOR ANOTHER.
@@ -39,10 +40,11 @@ const READERS = ["billing", "verify-business", "agreements", "phone-number"];
 
 function placeOf(from: string | null): Place | undefined {
   if (from === null) return undefined;
-  if (Object.hasOwn(PLACES, from)) return PLACES[from];
+  const place = lookup(PLACES, from);
+  if (place) return place;
   const [, kind = "", id = ""] = RECORD.exec(from) ?? [];
-  if (!Object.hasOwn(RECORDS, kind)) return undefined;
-  return { ...RECORDS[kind], path: RECORDS[kind].path(id) };
+  const record = lookup(RECORDS, kind);
+  return record && { ...record, path: record.path(id) };
 }
 
 /** What a page calls itself in `?from=`, or null for a page that nobody needs leading back to. */

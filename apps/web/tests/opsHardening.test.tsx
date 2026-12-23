@@ -1558,7 +1558,7 @@ describe("installing a credential", () => {
     expect(screen.getByText("3 (3 kept)")).toBeTruthy();
     // The form went with the save, so focus goes back to the button that opened it.
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rotate Cartesia API Key" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Replace Cartesia API Key" })),
     );
   });
 

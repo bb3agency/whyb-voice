@@ -212,12 +212,12 @@ describe("the spend-cap panel when the cap state cannot be read", () => {
     });
 
     await screen.findByText("We could not read this client's spending limits.");
-    expect(container.textContent).toContain("The cap state could not be read");
+    expect(container.textContent).toContain("Whether it is reached is not known");
     // Neither verdict, because we have neither.
     expect(
       screen.queryByText(/Outgoing calls are stopped: spending limit/),
     ).toBeNull();
-    expect(screen.queryByText(/Not capped/)).toBeNull();
+    expect(screen.queryByText(/Not reached/)).toBeNull();
     // And nothing to press over a flag nobody read.
     expect(
       screen.queryByRole("button", {
@@ -280,7 +280,7 @@ describe("the spend-cap recompute", () => {
     expect(container.textContent).toContain(
       "so raise the limit first",
     );
-    expect(container.textContent).toContain("never affects incoming calls");
+    expect(container.textContent).toContain("Incoming calls are never affected");
   });
 
   it("sends the confirmation bound to THIS tenant, not to the verb", async () => {
@@ -342,7 +342,7 @@ describe("the spend-cap recompute", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Result");
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-    expect(await screen.findByRole("button", { name: /Recompute this client/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Check this client/ })).toBeTruthy();
   });
 
   it("does not report a release when the recompute FAILED", async () => {
@@ -378,9 +378,9 @@ describe("which flag the panel believes", () => {
       [CAPS_PATH]: caps({ capped: false }),
     });
 
-    await screen.findByText("Not capped");
+    await screen.findByText("Not reached");
     expect(container.textContent).toContain(
-      "The client directory says capped",
+      "The client list says reached",
     );
     expect(container.textContent).toContain("closed month");
   });

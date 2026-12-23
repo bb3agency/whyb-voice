@@ -169,7 +169,7 @@ describe("the leads table comes back as it was left", () => {
     expect(lensOf(searches(back.calls)[0]).offset).toBe(200);
   });
 
-  it("does not keep what was typed in the search box", async () => {
+  it("finds the search again after Back, without writing it to the browser's storage", async () => {
     const first = await renderClientPage(<LeadsPage />, leadRoutes());
     fireEvent.change(await screen.findByLabelText("Search leads"), { target: { value: "98480" } });
     await waitFor(() => expect(lensOf(searches(first.calls).at(-1)!).search).toBe("98480"));
@@ -178,6 +178,7 @@ describe("the leads table comes back as it was left", () => {
 
     const back = await renderClientPage(<LeadsPage />, leadRoutes());
     await screen.findByText("Person 1");
-    expect(searches(back.calls).some((c) => lensOf(c).search !== undefined)).toBe(false);
+    expect(await screen.findByLabelText("Search leads")).toHaveProperty("value", "98480");
+    expect(searches(back.calls).every((c) => lensOf(c).search === "98480")).toBe(true);
   });
 });
