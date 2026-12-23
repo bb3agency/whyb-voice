@@ -359,6 +359,7 @@ function verdict(price: ModelPrice): Verdict {
   const missing: string[] = [];
   if (!price.credential_installed) missing.push("a vendor key");
   if (!priceKnown(price)) missing.push("a price");
+  if (missing.length === 0) return { label: "Not offered yet", tone: "warn" };
   return { label: `Needs ${missing.join(" and ")}`, tone: "warn" };
 }
 

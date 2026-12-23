@@ -235,7 +235,7 @@ export function ScheduleWindowDrawer({
             onChange={setStartsAt}
             hint={`Clients are emailed ${leadHours} ${leadHours === 1 ? "hour" : "hours"} ahead. Closer than that, they get less notice.`}
           />
-          <p className="-mt-2 text-meta text-ink-muted touch:-mb-3 touch:-mt-4">
+          <p className="-mt-2 text-meta text-ink-muted touch:mb-0 touch:-mt-4">
             <Link
               href={configHref("notifications", { setting: "maintenance_notice_lead_hours" })}
               className={TEXT_ACTION}
