@@ -4,6 +4,19 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { BlankValues } from "@/lib/noticeDraft/blanks";
 
+/** The words this browser holds, or null. Unreadable storage is the same as empty storage. */
+function readStored(storageKey: string): BlankValues | null {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /**
  * What the owner has typed into the draft's blanks, kept in THIS BROWSER only.
  *
@@ -22,20 +35,8 @@ export function useBlankValues(orgSlug: string, persist: boolean) {
   // Read after mount, not during render: the server render has no storage, and reading
   // it in the initialiser would hydrate a different tree from the one the server sent.
   useEffect(() => {
-    if (!persist) return;
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      const parsed: unknown = stored ? JSON.parse(stored) : null;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        const clean: BlankValues = {};
-        for (const [key, value] of Object.entries(parsed)) {
-          if (typeof value === "string") clean[key] = value;
-        }
-        setValues(clean);
-      }
-    } catch {
-      // Unreadable storage is the same as empty storage.
-    }
+    const stored = persist ? readStored(storageKey) : null;
+    if (stored) setValues(stored);
   }, [storageKey, persist]);
 
   const write = useCallback(
@@ -57,12 +58,13 @@ export function useBlankValues(orgSlug: string, persist: boolean) {
   const set = useCallback(
     (key: string, value: string) => {
       setValues((current) => {
-        const next = { ...current, [key]: value };
+        // What another tab filled in since is kept, not written over with this tab's older copy.
+        const next = { ...current, ...(persist ? readStored(storageKey) : null), [key]: value };
         write(next);
         return next;
       });
     },
-    [write],
+    [write, storageKey, persist],
   );
 
   const clear = useCallback(() => {
