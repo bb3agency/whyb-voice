@@ -70,11 +70,8 @@ function preloadPanel(): void {
  * ## Position, and the one collision it accepts
  *
  * Bottom-right, the conventional corner, on the `z-header` layer: above the page, under a drawer, whose footer buttons sit in
- * the same corner. The toast lane
- * (`components/arc/toast.tsx`, `z-toast`) shares the corner and sits above it:
- * a toast is short-lived and says its text on the left, so it may cover the launcher's
- * corner for a few seconds. Moving the launcher left would put it over the sidebar's
- * account block above `lg`.
+ * the same corner. Moving the launcher left would put it over the sidebar's account block above
+ * `lg`.
  *
  * ## Realm
  *
@@ -170,12 +167,12 @@ export function CopilotDock({
    * aborts the request, the server then stops the run, and a long task closed to get on with
    * the page came back as a question with its answer cut off. Kept until the screen changes
    * (above) or until it is closed again with nothing arriving; reopening shows the answer
-   * and anything it filled, still undoable.
+   * and anything it filled, still undoable. The same for files chosen and not sent yet.
    */
   const [kept, setKept] = useState(false);
-  const answering = useRef(false);
-  const onAskingChange = useCallback((asking: boolean) => {
-    answering.current = asking;
+  const holding = useRef(false);
+  const onHoldingChange = useCallback((holds: boolean) => {
+    holding.current = holds;
   }, []);
 
   // WHERE THE CONVERSATION IS PART OF THE PAGE (Pip's own page, and the first-agent screen while
@@ -217,13 +214,13 @@ export function CopilotDock({
    *  focus return comes to exist on one of them and not the other. */
   const closePanel = useCallback(() => {
     shouldRestoreFocus.current = true;
-    setKept(answering.current);
+    setKept(holding.current);
     setIsOpen(false);
   }, []);
 
   /** Close, and leave the keyboard where it has gone. */
   const giveWay = useCallback(() => {
-    setKept(answering.current);
+    setKept(holding.current);
     setIsOpen(false);
   }, []);
 
@@ -285,7 +282,7 @@ export function CopilotDock({
         onClick={() => {
           shouldRestoreFocus.current = isOpen;
           opener.current = null;
-          if (isOpen) setKept(answering.current);
+          if (isOpen) setKept(holding.current);
           setIsOpen((open) => !open);
         }}
         // THE CLIENT'S LAUNCHER IS A QUIET HEADER BUTTON (REDESIGN-2): bordered, ink,
@@ -365,7 +362,7 @@ export function CopilotDock({
                   hidden={!isOpen}
                   onTabOut={focusOpener}
                   onCovering={giveWay}
-                  onAskingChange={onAskingChange}
+                  onHoldingChange={onHoldingChange}
                 />
               ))}
           </AnimatePresence>,

@@ -71,7 +71,7 @@ export function JobCard({
       {current?.result != null && (status === "done" || status === "failed") && (
         <p className="whitespace-pre-wrap text-meta text-ink">{current.result}</p>
       )}
-      {read.isError && <ProblemNotice error={read.error} />}
+      {read.isError && <ProblemNotice what="This task did not refresh." error={read.error} onRetry={() => void read.refetch()} />}
       {cancel.error != null && <ProblemNotice error={cancel.error} />}
       {(running || waiting) && (
         <div className="flex flex-wrap gap-2">

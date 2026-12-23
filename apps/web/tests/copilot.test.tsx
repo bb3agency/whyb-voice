@@ -1936,10 +1936,9 @@ describe("following a streaming answer", () => {
     const { held } = renderHeld();
     const scroller = await screen.findByTestId("copilot-transcript");
     measure(scroller);
+    await ask("summarise this screen");
     // 1000 - 200 - 300 = 500px from the bottom: they have deliberately scrolled up.
     scrollTo(scroller, 200);
-
-    await ask("summarise this screen");
     for (const delta of ["A long ", "answer that ", "keeps arriving."]) {
       await act(async () => {
         held.push(`event: text\ndata: ${JSON.stringify({ delta })}\n\n`);
@@ -1951,13 +1950,22 @@ describe("following a streaming answer", () => {
     held.release();
   });
 
-  it("resumes following once they scroll back to the bottom", async () => {
+  it("shows a person their own question, wherever they had scrolled to before asking it", async () => {
     const { held } = renderHeld();
     const scroller = await screen.findByTestId("copilot-transcript");
     measure(scroller);
     scrollTo(scroller, 200);
-
     await ask("summarise this screen");
+    expect(scroller.scrollTop).toBe(1000);
+    held.release();
+  });
+
+  it("resumes following once they scroll back to the bottom", async () => {
+    const { held } = renderHeld();
+    const scroller = await screen.findByTestId("copilot-transcript");
+    measure(scroller);
+    await ask("summarise this screen");
+    scrollTo(scroller, 200);
     await act(async () => {
       held.push('event: text\ndata: {"delta":"First part. "}\n\n');
     });

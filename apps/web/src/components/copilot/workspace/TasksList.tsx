@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/console/emptyState";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, type NoticeTone } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
-import { useCancelJob, useCopilotJobs, type CopilotJobOut } from "@/lib/copilot/workspace";
+import { useCancelJob, useCopilotApprovals, useCopilotJobs, type CopilotJobOut } from "@/lib/copilot/workspace";
 
 import {
   isActive,
@@ -51,7 +51,7 @@ export function TasksList({
   // read says so rather than reading as "no plans".
   const planList = plans.data?.plans ?? [];
   const planSection = plans.isError && plans.data === undefined ? (
-    <ProblemNotice error={plans.error} onRetry={() => void plans.refetch()} />
+    <ProblemNotice what="Your plans did not load." error={plans.error} onRetry={() => void plans.refetch()} />
   ) : planList.length > 0 ? (
       <section aria-label="Plans">
         <h3 className="mb-2 text-body font-semibold text-ink">Plans</h3>
@@ -65,7 +65,7 @@ export function TasksList({
   // A failed RE-read (the list polls every few seconds while a task runs) keeps the list it
   // already had, with the refusal above it; only a first read that failed has nothing to show.
   const refusal =
-    jobs.error != null ? <ProblemNotice error={jobs.error} onRetry={() => void jobs.refetch()} /> : null;
+    jobs.error != null ? <ProblemNotice what={jobs.data ? "Your tasks did not refresh." : "Your tasks did not load."} error={jobs.error} onRetry={() => void jobs.refetch()} /> : null;
   if (jobs.data === undefined) return refusal ?? <Skeleton rows={3} label="Loading tasks…" />;
   if (jobs.data.jobs.length === 0) {
     return (
@@ -148,7 +148,12 @@ function TaskRow({
   const cancelFeedback = useActionFeedback(cancel, { errorDisplay: "inline" });
   const status = lookup(STATUS, job.status) ?? STATUS.done;
   const running = job.status === "queued" || job.status === "running";
-  const waiting = job.progress.some((entry) => entry.kind === "approval");
+  // Once the change has been decided there is nothing left to open; until the approvals are read,
+  // the task's own record of reaching one stands.
+  const approvals = useCopilotApprovals(session);
+  const waiting = approvals.data
+    ? approvals.data.actions.some((action) => action.job_id === job.id)
+    : job.progress.some((entry) => entry.kind === "approval");
   return (
     <li className="space-y-3 py-3.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">

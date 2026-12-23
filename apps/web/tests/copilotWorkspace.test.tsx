@@ -112,6 +112,31 @@ describe("the side panel", () => {
   });
 });
 
+describe("a question half written", () => {
+  it("is still in the box when the panel is opened again, and an emptied box stays empty", async () => {
+    await renderClientPage(<ClientCopilotDock />, {
+      "/v1/copilot/conversation?limit=50": { turns: [], has_more: false },
+    });
+    const launcher = screen.getByRole("button", { name: "Ask Pip" });
+    fireEvent.click(launcher);
+    const box = () => within(screen.getByRole("dialog")).getByRole("textbox") as HTMLTextAreaElement;
+    await screen.findByRole("dialog");
+    fireEvent.change(box(), { target: { value: "How do I change the greeting" } });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(launcher);
+    await screen.findByRole("dialog");
+    expect(box().value).toBe("How do I change the greeting");
+    fireEvent.change(box(), { target: { value: "" } });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(launcher);
+    await screen.findByRole("dialog");
+    expect(box().value).toBe("");
+  });
+});
+
 describe("a control under the side panel", () => {
   const rect = (left: number, right: number) => () =>
     ({ left, right, width: right - left, top: 0, bottom: 40, height: 40, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;

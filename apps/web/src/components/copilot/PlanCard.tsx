@@ -114,7 +114,7 @@ export function PlanCard({
   if (plan.error != null && data === undefined) {
     return (
       <div className={`border-l-2 ${NOTICE_BAR.neutral} py-1 pl-3`}>
-        <ProblemNotice error={plan.error} onRetry={() => void plan.refetch()} />
+        <ProblemNotice what="This plan did not load." error={plan.error} onRetry={() => void plan.refetch()} />
       </div>
     );
   }
@@ -426,7 +426,7 @@ function TargetList({ session, plan }: { session: Session; plan: CopilotPlanOut 
       {open && (
         <div id={listId} className="mt-1.5">
           {page.error != null && (
-            <ProblemNotice error={page.error} onRetry={() => void page.refetch()} />
+            <ProblemNotice what="The people in this plan did not load." error={page.error} onRetry={() => void page.refetch()} />
           )}
           {page.data === undefined && page.error == null && (
             <Skeleton rows={3} label="Loading the list…" />

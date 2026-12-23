@@ -65,7 +65,7 @@ export function ActivityLog({ session, realm }: { session: Session; realm: Realm
   const enter = useEnterClass(activity.data ? rows.map((row) => row.id) : null);
 
   if (activity.error != null && activity.data === undefined) {
-    return <ProblemNotice error={activity.error} onRetry={() => void activity.refetch()} />;
+    return <ProblemNotice what={`${ASSISTANT_NAME}'s activity did not load.`} error={activity.error} onRetry={() => void activity.refetch()} />;
   }
   if (activity.data === undefined) return <Skeleton rows={5} label="Loading the activity log…" />;
   if (rows.length === 0) {
@@ -114,7 +114,7 @@ export function ActivityLog({ session, realm }: { session: Session; realm: Realm
           </ul>
         </div>
       </div>
-      {olderError != null && <ProblemNotice error={olderError} onRetry={() => void loadOlder()} />}
+      {olderError != null && <ProblemNotice what="The older entries did not load." error={olderError} onRetry={() => void loadOlder()} />}
       {hasMore && (
         <button
           type="button"

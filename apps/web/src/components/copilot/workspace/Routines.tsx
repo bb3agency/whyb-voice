@@ -101,7 +101,7 @@ export function Routines({ session }: { session: Session }) {
       </div>
 
       {routines.error != null && (
-        <ProblemNotice error={routines.error} onRetry={() => void routines.refetch()} />
+        <ProblemNotice what={routines.data ? "Your routines did not refresh." : "Your routines did not load."} error={routines.error} onRetry={() => void routines.refetch()} />
       )}
       {routines.data === undefined && routines.error == null && (
         <Skeleton rows={3} label="Loading routines…" />
@@ -433,7 +433,7 @@ const RUN_WORDS: Record<string, string> = {
 function RunHistory({ session, routineId }: { session: Session; routineId: string }) {
   const runs = useRoutineRuns(session, routineId);
   if (runs.error != null) {
-    return <ProblemNotice error={runs.error} onRetry={() => void runs.refetch()} />;
+    return <ProblemNotice what="The history did not load." error={runs.error} onRetry={() => void runs.refetch()} />;
   }
   if (runs.data === undefined) return <Skeleton rows={4} label="Loading history…" />;
   if (runs.data.runs.length === 0) {

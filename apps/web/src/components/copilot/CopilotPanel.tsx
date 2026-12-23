@@ -23,6 +23,7 @@ import { EMPTY_PANEL_QUESTION, suggestedQuestions } from "@/lib/copilot/suggesti
 import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { capabilitiesOf } from "@/lib/businessCapabilities";
 import { pipLocked } from "@/lib/copilot/conversation";
+import { pageMemory } from "@/lib/pageMemory";
 import {
   MAX_QUESTION_CHARS,
   QUESTION_COUNT_FROM,
@@ -112,7 +113,7 @@ export function CopilotPanel({
   hidden = false,
   onTabOut,
   onCovering,
-  onAskingChange,
+  onHoldingChange,
 }: {
   /**
    * CLOSED BUT STILL ANSWERING: the dock keeps the panel mounted and out of sight when it is
@@ -124,8 +125,8 @@ export function CopilotPanel({
   onTabOut?: () => void;
   /** The keyboard reached a control the panel lies over. */
   onCovering?: () => void;
-  /** Told whenever a question starts or stops being answered, so the dock knows to keep it. */
-  onAskingChange?: (asking: boolean) => void;
+  /** Told whether closing would lose something: an answer on its way, or files not sent yet. */
+  onHoldingChange?: (holding: boolean) => void;
   /** The empty panel's first line, when the screen knows better than its route where the
    *  person is (D-854: a first agent half built says what is next, not where to start). */
   intro?: string;
@@ -168,7 +169,15 @@ export function CopilotPanel({
   labelledBy: string;
 }) {
   const inPage = placement === "page";
-  const [question, setQuestion] = useState("");
+  // WHAT IS TYPED OUTLIVES THE PANEL: Escape pressed in the page closes it, and so does moving to
+  // another screen, and a half-written question went with it. Only the person's own words are kept,
+  // not a request a button put in the box, which belongs to the screen it was pressed on.
+  const draftKey = `pip-draft:${realm}:${session.orgSlug}`;
+  const [question, setQuestion] = useState(() => pageMemory.getItem(draftKey) ?? "");
+  const typed = (words: string) => {
+    setQuestion(words);
+    pageMemory.setItem(draftKey, words);
+  };
   // Whether the wallet dialog is on screen. Separate from `atCeiling`: meeting the
   // ceiling is a fact about the month, opening the dialog is a decision to spend.
   const [buying, setBuying] = useState(false);
@@ -193,12 +202,15 @@ export function CopilotPanel({
   // and clears a ceiling notice exactly as typing and pressing Ask does.
   const askWith = (words: string) => {
     setConfirmAtCeiling(false);
+    // The person's own question is shown to them, wherever they had scrolled to.
+    stick.current = true;
+    setUnseen(0);
     conversation.ask(words, tray.take());
   };
   const send = () => {
     if (!canAsk || conversation.asking) return;
     askWith(question);
-    setQuestion("");
+    typed("");
   };
   const panel = useRef<HTMLDivElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
@@ -229,7 +241,8 @@ export function CopilotPanel({
   // only fires for keys pressed inside its own tree. Same reason `useFocusTrap` puts its
   // listener there; this file cannot borrow the hook itself (see the header).
   const asking = conversation.asking;
-  useEffect(() => onAskingChange?.(asking), [asking, onAskingChange]);
+  const holding = asking || tray.items.length > 0;
+  useEffect(() => onHoldingChange?.(holding), [holding, onHoldingChange]);
 
   useEffect(() => {
     if (onClose === undefined || hidden) return undefined;
@@ -954,7 +967,7 @@ export function CopilotPanel({
         {wantsQuota && (
           <div className="space-y-2">
             {quota.error != null && (
-              <ProblemNotice error={quota.error} onRetry={() => void quota.refetch()} />
+              <ProblemNotice what="How much AI help is left did not load." error={quota.error} onRetry={() => void quota.refetch()} />
             )}
             {quota.error == null && quota.data === undefined && <Skeleton rows={2} />}
             {quota.data !== undefined && (
@@ -1060,7 +1073,7 @@ export function CopilotPanel({
           id={inputId}
           rows={2}
           value={question}
-          onChange={(event) => setQuestion(event.target.value)}
+          onChange={(event) => typed(event.target.value)}
           onKeyDown={(event) => {
             // Enter sends, Shift+Enter is a newline — the convention every chat surface
             // uses, and the reason the control is a textarea rather than an input.

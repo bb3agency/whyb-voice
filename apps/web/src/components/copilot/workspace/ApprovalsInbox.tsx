@@ -38,7 +38,7 @@ export function ApprovalsInbox({ session }: { session: Session }) {
   for (const one of decided) items.splice(Math.min(one.at, items.length), 0, one);
 
   if (approvals.error != null && approvals.data === undefined) {
-    return <ProblemNotice error={approvals.error} onRetry={() => void approvals.refetch()} />;
+    return <ProblemNotice what="What waits for you did not load." error={approvals.error} onRetry={() => void approvals.refetch()} />;
   }
   if (approvals.data === undefined) return <Skeleton rows={3} label="Loading approvals…" />;
   if (items.length === 0) {
@@ -171,7 +171,7 @@ function ApprovalRow({
       {open && plan === null && (
         <div id={detailsId} className="space-y-3 pb-4">
           {preview.error != null && (
-            <ProblemNotice error={preview.error} onRetry={() => void preview.refetch()} />
+            <ProblemNotice what="We could not check what this would change." error={preview.error} onRetry={() => void preview.refetch()} />
           )}
           {preview.data === undefined && preview.error == null && (
             <Skeleton rows={3} label="Checking what this would change…" />
