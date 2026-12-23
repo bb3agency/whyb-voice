@@ -543,7 +543,7 @@ The loop measures the caller's sound where the carrier's stream comes in (`carri
   is inside them, as it is for the caller: `asked_ms` (the model), `heard_ms` (the final words),
   `decided_ms` (the turn), `first_token_ms`, `first_sentence_ms` (to the voice), `first_audio_ms`
   (any sound) and `answer_audio_ms` (the answer's). They are on the call's page, on Voice response
-  time and in Reply speed by language; the healer reads the slow replies and the long silences made
+  time and in Reply speed; the healer reads the slow replies and the long silences made
   of them (`apps/api/engine/pipecat.py`, `report_quality` and `report_timeline`).
 - `spoken_characters` is every character sent to a voice, the spaces between sentences, fillers and
   words nobody heard included, because that is what is billed. `heard_seconds` is the audio sent to

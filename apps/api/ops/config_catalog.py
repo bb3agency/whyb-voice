@@ -1681,7 +1681,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "quality",
         "Public reply speed page",
         "On: a public page shows the platform's reply speed. Off: no public page does.",
-        details="The admin Reply speed by language screen shows the figures either way.",
+        details="The admin Reply speed screen shows the figures either way.",
     ),
     "hot_facts_enabled": _m(
         "voice-engine",

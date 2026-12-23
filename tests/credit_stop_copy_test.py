@@ -269,7 +269,7 @@ WEB_CREDIT_REGIONS: tuple[tuple[str, str, str | None], ...] = (
         (rel, "", None)
         for rel in CREDITS_SCREEN_FILES
     ),
-    ("apps/web/src/app/pricing/page.tsx", "Prepaid credit", "Two ceilings"),
+    ("apps/web/src/app/pricing/page.tsx", "Prepaid credit", "Two limits"),
 )
 
 
@@ -336,8 +336,8 @@ WEB_CREDIT_BOTH_HALVES: tuple[tuple[str, str, str, str], ...] = (
     ),
     (
         f"{CREDITS_DIR}/WalletSummary.tsx",
-        "TOO MUCH was credited",
-        "TOO LITTLE was credited",
+        "Too much was credited",
+        "Too little was credited",
         "the \u201cif a credit was wrong\u201d card",
     ),
 )

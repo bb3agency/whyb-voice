@@ -132,7 +132,7 @@ export const SPLIT_STEPS: readonly {
 ];
 
 /**
- * A wait a caller felt, in seconds with one decimal ("1.3 s"), as on Reply speed by language. The
+ * A wait a caller felt, in seconds with one decimal ("1.3 s"), as on Reply speed. The
  * steps inside a wait are shorter than a tenth of a second and stay in `formatMs`.
  */
 export function formatWait(ms: number | null | undefined): string {
