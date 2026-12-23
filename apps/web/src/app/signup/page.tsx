@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check } from "lucide-react";
 
 import { Providers } from "@/app/providers";
@@ -139,15 +139,33 @@ export default function SignupPage() {
   );
 }
 
+/**
+ * A tab that already held a session is somebody naming their business, not a stranger. Read after
+ * the first paint, which has to match the server's.
+ */
+function useHadSession(): boolean {
+  const [had, setHad] = useState(false);
+  useLayoutEffect(() => setHad(hadSession(clientAuthn.realm)), []);
+  return had;
+}
+
+/** The sign-in page's column: going from "Get started" to "Sign in" and back, the card stays as it is. */
+function OneField({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-92">{children}</div>;
+}
+
 /** Open or closed, as the server says right now; a skeleton until it has said. */
 function SignupGate() {
   const options = useSignInOptions();
-  if (options.isPending)
-    return (
+  const had = useHadSession();
+  if (options.isPending) {
+    const wait = (
       <AuthCard>
         <Skeleton rows={4} label="Loading…" />
       </AuthCard>
     );
+    return had ? wait : <OneField>{wait}</OneField>;
+  }
   // A failed read is not a "closed" answer: telling a visitor signup is shut because the
   // API blinked turns them away from a door that is open.
   if (options.data === undefined) {
@@ -169,10 +187,7 @@ function SignupGate() {
  */
 function SignupOrAccount() {
   const { status, session, retry } = useClientSession();
-  // A tab that already held a session is somebody naming their business, not a stranger: they wait
-  // on that form's shape. Read after the first paint, which has to match the server's.
-  const [had, setHad] = useState(false);
-  useLayoutEffect(() => setHad(hadSession(clientAuthn.realm)), []);
+  const had = useHadSession();
   // Their account was made on this page a moment ago, and the new session is being read.
   const [made, setMade] = useState<"no" | "asked" | "reading">("no");
   useEffect(() => {
@@ -196,7 +211,7 @@ function SignupOrAccount() {
     );
   }
   return (
-    <>
+    <OneField>
       <AuthCard>
         <CreateAccountForm
           onCreated={() => {
@@ -206,7 +221,7 @@ function SignupOrAccount() {
         />
       </AuthCard>
       <SignInInstead />
-    </>
+    </OneField>
   );
 }
 
