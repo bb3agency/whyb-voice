@@ -46,7 +46,7 @@ import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { StatusPill } from "@/components/console/statusPill";
 
-import { ReadFailure, Refused } from "../ReadFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { useClientRows } from "../useClientNames";
 
 /**

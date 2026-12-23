@@ -23,7 +23,7 @@ import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useMaynaHearing, type MaynaHearing } from "@/lib/api/opsHostedVoices";
 import { lookup } from "@/lib/lookup";
 
-import { ReadFailure } from "../../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 const TITLE = "Mayna hearing";

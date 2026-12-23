@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ReadFailure } from "@/app/admin/ops/ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { ApiProblem } from "@/lib/api/client";
 
 function failure(status: number, detail: string) {

@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { useStudioVoices, type StudioVoices } from "@/lib/api/opsHostedVoices";
 
-import { ReadFailure } from "../../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 
 // Each step lands on the panel or key it names (`configHref`).
 const KEYS_HREF = configHref("credentials", { credential: "cartesia_api_key" });

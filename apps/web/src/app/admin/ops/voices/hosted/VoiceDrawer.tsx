@@ -57,7 +57,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
-import { ReadFailure } from "../../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { archiveBlocked, switchBlocked, tierText, usedBy } from "./HostedVoiceList";
 import { accentOf, genderOf } from "./voiceFilters";
 

@@ -1,9 +1,10 @@
 "use client";
 
 import { adminAccess, identityAnswerPending, useAdminMe } from "@/app/admin/access";
+import { Refused } from "@/components/admin/readFailure";
 import { PageStack, Panel } from "@/components/console/panel";
 import { PageTop } from "@/components/console/pageTop";
-import { RestrictionNote, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -73,7 +74,7 @@ export default function OperatorsPage() {
     return (
       <PageStack rows>
         <Panel>
-          <RestrictionNote reason={ONLY_SUPER_ADMINS} />
+          <Refused reason={ONLY_SUPER_ADMINS} />
         </Panel>
       </PageStack>
     );

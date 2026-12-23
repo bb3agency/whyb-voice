@@ -39,7 +39,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { API_BASE } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 
-import { ReadFailure, Refused } from "../ReadFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 
 /** A webhook silence longer than this, with clients connected, is worth a look. */
 const QUIET_HOURS = 24;

@@ -23,6 +23,7 @@ import {
   RestrictionNote,
   Skeleton,
 } from "@/components/ui";
+import { Refused } from "@/components/admin/readFailure";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { useAdminAccess } from "@/app/admin/access";
 import { useCreateTenant, type CreateOrgIn } from "@/lib/api/admin";
@@ -128,7 +129,15 @@ export function NewClientScreen() {
   );
 
   // Boxes that look open to fill, under a line saying this account may not, are only in the way.
-  if (write.refused) return <RestrictionNote reason={write.reason} />;
+  if (write.refused) {
+    return (
+      <PageStack>
+        <Panel>
+          <Refused reason={write.reason} />
+        </Panel>
+      </PageStack>
+    );
+  }
 
   // Ends the form, so the button that sends the invitation stands under who it goes to.
   const ownerPanel = (

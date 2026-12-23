@@ -22,7 +22,7 @@ import {
 } from "@/components/ui";
 import { useAddHostedVoice, useHostedVoices, type HostedVoice } from "@/lib/api/opsHostedVoices";
 
-import { ReadFailure } from "../../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { PAGE_SIZE, PlayCell, TierChips, tierText } from "./HostedVoiceList";
 import { NO_FILTERS, accentOf, applyFilters, choices, findByVoiceId, metaLine, type VoiceFilters } from "./voiceFilters";
 

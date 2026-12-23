@@ -28,7 +28,7 @@ import {
 } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
-import { ReadFailure, Refused } from "../ReadFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { Checks, Results } from "./Results";
 import { Problems } from "./Problems";
 import { StatusDialog } from "./StatusNotice";

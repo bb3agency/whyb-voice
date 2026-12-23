@@ -11,7 +11,7 @@ import { Why } from "@/components/why";
 import { HEALER_LIST_LIMIT, type HealerCheck, type HealerResult, type HealerResults } from "@/lib/api/opsHealer";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { ActionLink } from "./actionLink";
 
 const RESULT_PILL: Record<HealerResult["kind"], { text: string; tone: NoticeTone }> = {

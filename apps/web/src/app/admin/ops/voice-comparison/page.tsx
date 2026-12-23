@@ -8,7 +8,7 @@ import {
   useAdminAccess,
   useAdminMe,
 } from "@/app/admin/access";
-import { Refused } from "@/app/admin/ops/ReadFailure";
+import { Refused } from "@/components/admin/readFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useComparisonRounds, useComparisonSetup } from "@/lib/api/opsVoiceComparison";

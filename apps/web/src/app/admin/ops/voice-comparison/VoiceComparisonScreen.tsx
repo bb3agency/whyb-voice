@@ -54,7 +54,7 @@ import {
 } from "@/lib/api/opsVoiceComparison";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 
 const PROVIDER_NAME: Record<string, string> = {
   cartesia: "Cartesia",

@@ -8,13 +8,14 @@ import { useEffect, useRef, useState } from "react";
 import { useAdminAccess } from "@/app/admin/access";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
+import { Refused } from "@/components/admin/readFailure";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { Section, TEXT_DANGER_LOOK } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -98,7 +99,15 @@ export function PaymentsScreen() {
   // The refusal and the counts are both printed under the section.
   const reconcileFeedback = useActionFeedback(reconcile, { errorDisplay: "inline" });
 
-  if (access.refused) return <RestrictionNote reason={access.reason} />;
+  if (access.refused) {
+    return (
+      <PageStack>
+        <Panel>
+          <Refused reason={access.reason} />
+        </Panel>
+      </PageStack>
+    );
+  }
 
   const setUpDone =
     status.data !== undefined &&

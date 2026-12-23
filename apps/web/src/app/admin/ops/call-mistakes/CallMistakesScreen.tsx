@@ -42,7 +42,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
-import { ReadFailure, Refused } from "../ReadFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 
 import { AgentCell } from "./AgentCell";
 import { REACHING, boardSummary, factLine, workLine } from "./boardWords";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Refused } from "@/app/admin/ops/ReadFailure";
+import { Refused } from "@/components/admin/readFailure";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListPlus } from "lucide-react";

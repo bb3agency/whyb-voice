@@ -19,7 +19,7 @@ import {
 } from "@/lib/api/callMistakes";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 
 import { AgentCell } from "./AgentCell";
 import { RuleBox } from "./Fact";

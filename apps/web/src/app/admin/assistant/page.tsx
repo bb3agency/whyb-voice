@@ -9,9 +9,10 @@ import {
   focusMain,
   type Destination,
 } from "@/components/copilot/workspace/AssistantWorkspace";
-import { RestrictionNote } from "@/components/ui";
 import { adminSession } from "@/lib/api/admin";
 import { resolveAdminDestination } from "@/components/admin/adminCopilotDock";
+import { Refused } from "@/components/admin/readFailure";
+import { PageStack, Panel } from "@/components/console/panel";
 
 import { useAdminAccess } from "../access";
 
@@ -29,6 +30,14 @@ export default function AdminAssistantPage() {
     },
     [router],
   );
-  if (access.refused) return <RestrictionNote reason={access.reason} />;
+  if (access.refused) {
+    return (
+      <PageStack>
+        <Panel>
+          <Refused reason={access.reason} />
+        </Panel>
+      </PageStack>
+    );
+  }
   return <AdminAssistantWorkspace session={session} onNavigate={onNavigate} />;
 }

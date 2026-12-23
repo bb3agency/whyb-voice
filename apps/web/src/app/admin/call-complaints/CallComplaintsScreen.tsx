@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { StatusPill } from "@/components/admin/kit";
+import { Refused } from "@/components/admin/readFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
@@ -17,7 +18,6 @@ import {
   MonoValue,
   type NoticeTone,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
@@ -99,7 +99,7 @@ export function CallComplaintsScreen() {
     return (
       <PageStack>
         <Panel>
-          <RestrictionNote reason={access.reason} />
+          <Refused reason={access.reason} />
         </Panel>
       </PageStack>
     );

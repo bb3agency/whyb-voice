@@ -5,7 +5,7 @@ import { etagOf } from "@/app/admin/ops/config/configField";
 import { Skeleton } from "@/components/ui";
 import { useOpsConfig, type ConfigValue } from "@/lib/api/opsConfig";
 
-import { ReadFailure } from "../../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 
 /** Longer than a saved setting takes to reach every process. */
 export const SETTLES_IN_MS = 20_000;

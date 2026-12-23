@@ -8,7 +8,7 @@ import { NoticeBox } from "@/components/ui";
 import { useHostedVoices, type HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
-import { ReadFailure, Refused } from "../ReadFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { HostedVoicesScreen } from "./hosted/HostedVoicesScreen";
 
 type Fact = { key: string; label: string; value: string };

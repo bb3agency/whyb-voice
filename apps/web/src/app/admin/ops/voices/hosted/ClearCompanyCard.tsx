@@ -23,7 +23,7 @@ import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useClearCompany, type ClearCompany, type ClearCompanyKey } from "@/lib/api/opsHostedVoices";
 import { lookup } from "@/lib/lookup";
 
-import { ReadFailure } from "../../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 // Each step lands on the panel, key or setting it names (`configHref`).

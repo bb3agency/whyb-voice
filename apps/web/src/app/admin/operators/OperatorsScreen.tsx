@@ -7,9 +7,10 @@ import { UserPlus } from "lucide-react";
 import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
+import { Refused } from "@/components/admin/readFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import {
   ADMIN_ROLES,
   ROLE_COPY,
@@ -102,7 +103,7 @@ export function OperatorsScreen({
     return (
       <PageStack rows>
         <Panel>
-          <RestrictionNote reason={forbiddenReason(list.error) ?? ONLY_SUPER_ADMINS} />
+          <Refused reason={forbiddenReason(list.error) ?? ONLY_SUPER_ADMINS} />
         </Panel>
       </PageStack>
     );

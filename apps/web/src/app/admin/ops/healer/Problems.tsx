@@ -33,7 +33,7 @@ import { openAssistant } from "@/lib/copilot/launcher";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
-import { ReadFailure } from "../ReadFailure";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { ActionLink } from "./actionLink";
 import { StatusNotice } from "./StatusNotice";
 

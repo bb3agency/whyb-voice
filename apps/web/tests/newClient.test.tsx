@@ -172,7 +172,9 @@ describe("creating the account", () => {
       [ADMIN_ME]: { ...OPERATOR, permissions: ["org:read"] },
       [UNFINISHED]: [],
     });
-    expect(await screen.findByText(/add a client/)).toBeTruthy();
+    // A notice in the page's panel, not the grey line that goes over controls still drawn.
+    const said = await screen.findByText(/add a client/);
+    expect(said.closest("[data-notice]")?.hasAttribute("data-restriction")).toBe(false);
     expect(screen.queryByRole("button", { name: "Create and invite" })).toBeNull();
     expect(screen.queryByLabelText("Business name")).toBeNull();
   });
