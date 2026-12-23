@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useDiscardTeaching, useHearVoiceNote, useTeaching } from "@/lib/api/teach";
-import type { Session } from "@/lib/api/client";
+import { ApiProblem, type Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 
 const FAILURE: Record<string, string> = {
@@ -22,7 +22,7 @@ export interface VoiceWords {
   listening: boolean;
   /** Why the last recording gave no words, in a sentence; null when it did. */
   failure: string | null;
-  /** A request that failed outright (upload refused, discard refused). */
+  /** The recording was not sent. */
   error: Error | null;
 }
 
@@ -34,16 +34,26 @@ export interface VoiceWords {
 export function useVoiceWords(session: Session, onWords: (words: string) => void): VoiceWords {
   const hear = useHearVoiceNote(session);
   const discard = useDiscardTeaching(session);
-  // Both refusals are drawn by the caller under its box.
+  // Drawn by the caller under its box.
   useActionFeedback(hear, { errorDisplay: "inline" });
-  useActionFeedback(discard, { errorDisplay: "inline" });
+  // Tidying up after the words are in the box: said to nobody, because "we did not get that
+  // recording" would stand under the words of it.
+  useActionFeedback(discard, { errorDisplay: "inline-only" });
   const [heardId, setHeardId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const heard = useTeaching(session, heardId);
 
   const note = heard.data;
   const discardNote = discard.mutate;
+  // Refused, the recording is not looked at again: without this the box stayed locked on
+  // "Listening…" for good.
+  const unread = heard.error instanceof ApiProblem && !heard.error.retryable;
   useEffect(() => {
+    if (heardId !== null && unread) {
+      setFailure("unread");
+      setHeardId(null);
+      return;
+    }
     if (!note || note.id !== heardId) return;
     if (note.status === "heard") {
       onWords(note.words ?? "");
@@ -53,7 +63,7 @@ export function useVoiceWords(session: Session, onWords: (words: string) => void
       setFailure(note.error_code ?? "voice_unreadable");
       setHeardId(null);
     }
-  }, [note, heardId, discardNote, onWords]);
+  }, [note, heardId, unread, discardNote, onWords]);
 
   return {
     record: (blob) => {
@@ -67,6 +77,6 @@ export function useVoiceWords(session: Session, onWords: (words: string) => void
       failure === null
         ? null
         : (lookup(FAILURE, failure) ?? "We could not hear that recording. Type it instead."),
-    error: (hear.error as Error | null) ?? (discard.error as Error | null) ?? null,
+    error: hear.error,
   };
 }

@@ -137,7 +137,8 @@ describe("the teach box", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("puts the words heard in a voice note in the box to check, and sorts nothing", async () => {
+  /** A microphone that records one word, and an upload answered with a voice note being read. */
+  function recordOneNote(): string[] {
     class SpeakingRecorder {
       static isTypeSupported = () => true;
       mimeType = "audio/webm";
@@ -191,6 +192,11 @@ describe("the teach box", () => {
       configurable: true,
       value: { query: vi.fn(async () => ({ state: "granted" })) },
     });
+    return uploaded;
+  }
+
+  it("puts the words heard in a voice note in the box to check, and sorts nothing", async () => {
+    const uploaded = recordOneNote();
     try {
       const heard = teaching({ status: "heard", input_kind: "voice", words: "Chilli 120", items: [] });
       const { calls } = await renderKnowledge({
@@ -210,6 +216,26 @@ describe("the teach box", () => {
       await waitFor(() => expect(calls.some((c) => c.path === "/v1/kb/teach/teach-1/discard")).toBe(true));
       expect(calls.some((c) => c.path.endsWith("/save"))).toBe(false);
       expect(uploaded.some((url) => url.endsWith("/v1/kb/teach/upload"))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("gives the box back when the recording can no longer be read", async () => {
+    recordOneNote();
+    try {
+      await renderKnowledge({
+        "/v1/kb/teach/teach-1": problem(404),
+      });
+      await chooseSomethingElse();
+      await act(async () => {
+        fireEvent.click(await screen.findByRole("button", { name: "Say it" }));
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Stop/ }));
+      });
+      expect(await screen.findByText("We could not hear that recording. Type it instead.")).toBeTruthy();
+      expect((screen.getByLabelText("What should your agents know?") as HTMLTextAreaElement).disabled).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
