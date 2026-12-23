@@ -117,7 +117,7 @@ describe("the invite link", () => {
     fireEvent.click(screen.getByRole("button", { name: /Send invite/ }));
 
     // The confirmation appears…
-    await screen.findByText(/Invitation sent to/);
+    await screen.findByText("Invite sent to priya@clinic.example");
     // …and no element renders a link or a token. Asserting the absence of the testid AND
     // of the token substring, because a screen that stopped using the testid while still
     // interpolating the secret somewhere would pass a check for either one alone.

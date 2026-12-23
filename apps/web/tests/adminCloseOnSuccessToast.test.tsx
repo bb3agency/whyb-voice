@@ -104,8 +104,8 @@ describe("an admin dialog that closes on success still says it worked", () => {
       [`PUT ${PRICING}`]: PRICING_DETAIL,
     });
     await screen.findByText("1 list needs your words");
-    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "all" } });
-    fireEvent.click(screen.getByRole("button", { name: "Edit: topic pricing" }));
+    fireEvent.click(screen.getByRole("radio", { name: /^All/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Topic pricing" }));
     fireEvent.change(screen.getByLabelText(/^Words/), { target: { value: "price\ncost" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByLabelText(/^Words/)).toBeNull());

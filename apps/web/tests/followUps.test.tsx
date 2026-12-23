@@ -763,7 +763,7 @@ describe("starting a Follow-up for picked leads", () => {
           ) : null}
           <StartFollowUp
             session={{ orgSlug: "acme" }}
-            startable={startableByHand(STARTABLE as unknown as FollowUpListOut)}
+            startable={startableByHand(STARTABLE)}
             selection={selection}
             lens={{ status: "hot" }}
             filteredTotal={filteredTotal}
@@ -799,7 +799,7 @@ describe("starting a Follow-up for picked leads", () => {
   });
 
   it("offers nothing when no Follow-up that is on is started by hand", () => {
-    expect(startableByHand(LIST as unknown as FollowUpListOut)).toEqual([]);
+    expect(startableByHand(LIST)).toEqual([]);
     expect(startableByHand(undefined)).toEqual([]);
   });
 

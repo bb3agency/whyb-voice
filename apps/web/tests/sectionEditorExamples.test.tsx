@@ -82,7 +82,7 @@ describe("a business with its own wording", () => {
   it("reads its own labels and examples", () => {
     expect(show("services", FARM_APP)).toEqual(["Crop records plan", "First month free"]);
     expect(screen.getAllByLabelText("Plan").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Add plan" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a plan" })).toBeTruthy();
     expect(show("booking", FARM_APP)).toEqual(["Sign up with a mobile number."]);
     const booking = stepsFor(FARM_APP).find((step) => step.id === "booking");
     expect(booking?.title).toBe("How do farmers sign up?");

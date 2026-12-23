@@ -53,7 +53,7 @@ describe("verifying an address by emailed code", () => {
       await vi.advanceTimersByTimeAsync(OTP_RESEND_COOLDOWN_MS + 1_000);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send another code" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {

@@ -138,7 +138,7 @@ describe("the monthly platform fee panel", () => {
     const waived = fee({
       exemption: "waiver",
       outbound_paused: false,
-      waiver: { reason: "lighthouse client", waived_at: "2026-10-01T00:00:00Z" } as AdminPlatformFee["waiver"],
+      waiver: { reason: "lighthouse client", waived_at: "2026-10-01T00:00:00Z", waived_by: null },
     });
     const { calls } = await render({ [FEE_PATH]: waived, [`DELETE ${FEE_PATH}/waiver`]: fee() });
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw the waiver" }));

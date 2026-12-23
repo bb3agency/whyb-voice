@@ -29,11 +29,21 @@ describe("the shared save bar and confirm dialog after a refusal", () => {
     const bar = render(<SaveBar label="Save changes" status="error" error={error} onCancel={() => undefined} />);
     expect(offers("Save changes")).toBe(retryable);
     bar.unmount();
-    render(
-      <ConfirmDialog title="Sure?" confirmLabel="Do it" pendingLabel="Doing…" status="error" error={error} onCancel={() => undefined} onConfirm={() => undefined}>
+    // The refusal arrives while the dialog is open: one there from the start answers an earlier press.
+    const dialog = (failed: boolean) => (
+      <ConfirmDialog
+        title="Sure?"
+        confirmLabel="Do it"
+        pendingLabel="Doing…"
+        status={failed ? "error" : "idle"}
+        error={failed ? error : null}
+        onCancel={() => undefined}
+        onConfirm={() => undefined}
+      >
         It happens.
-      </ConfirmDialog>,
+      </ConfirmDialog>
     );
+    render(dialog(false)).rerender(dialog(true));
     expect(offers("Do it")).toBe(retryable);
   });
 });

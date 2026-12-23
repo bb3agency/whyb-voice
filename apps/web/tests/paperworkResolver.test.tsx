@@ -547,7 +547,7 @@ describe("Make a call", () => {
     fireEvent.change(screen.getByLabelText("Why are you calling?"), { target: { value: "Confirm the visit" } });
     fireEvent.click(screen.getByRole("button", { name: "Call now" }));
     await acceptInDialog("Accept the agreements first", [/I accept/]);
-    await screen.findByRole("region", { name: "This call" });
+    await screen.findByRole("region", { name: "Calling +91 98765 43210" });
     const sent = posts(page.calls, "/v1/one-calls").map((c) => JSON.parse(c.body ?? "{}"));
     expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual(sent[0]);

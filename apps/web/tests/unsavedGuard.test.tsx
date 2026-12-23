@@ -154,7 +154,7 @@ describe("an editor that has been touched", () => {
         contacts: [{ id: "c1", label: "Ravi", phone_e164: "+919000000001", note: null }],
       },
     });
-    await screen.findByPlaceholderText("Ask for the manager first");
+    fireEvent.click(await screen.findByRole("button", { name: "Add a note about Ravi" }));
 
     // Nothing typed yet: the same screen must not ask.
     expect(unloadWasBlocked()).toBe(false);

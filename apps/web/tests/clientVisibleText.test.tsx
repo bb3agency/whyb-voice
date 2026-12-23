@@ -74,7 +74,18 @@ describe("a server key as words", () => {
   });
 
   it("shows the same words in the leads table as on the person's page, sorted by the day itself", () => {
-    const lead = { data: { visit: "site_visit", plan: { day: "4 Dec" }, on: "2026-12-19" } } as unknown as Lead;
+    const lead: Lead = {
+      id: "0192f0aa-6666-7000-8000-0000000000f1",
+      phone_e164: "+919876543210",
+      status: "new",
+      status_set_by: "system",
+      source: "inbound_call",
+      data: { visit: "site_visit", plan: { day: "4 Dec" }, on: "2026-12-19" },
+      call_count: 1,
+      is_repeat_caller: false,
+      created_at: "2026-12-10T06:00:00Z",
+      updated_at: "2026-12-10T06:00:00Z",
+    };
     expect(cellValue(lead, { key: "visit", type: "enum" })).toBe("Site visit");
     expect(cellValue(lead, { key: "plan", type: "text" })).toBe("Day: 4 Dec");
     expect(cellValue(lead, { key: "absent", type: "text" })).toBe("—");
