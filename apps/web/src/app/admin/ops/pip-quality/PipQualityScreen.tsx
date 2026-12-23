@@ -488,13 +488,17 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           {formatCount(report.min_votes)} votes, or {formatShare(report.action_failure_low_share)} of actions failing
           over {formatCount(report.min_attempts)}.
         </p>
-        <DataTable
-          rows={report.by_area}
-          columns={AREA_COLUMNS}
-          getRowId={(row) => row.area}
-          label="Pip's scores by area"
-          className="-mb-2"
-        />
+        {report.by_area.length === 0 ? (
+          <EmptyState align="start" message="No area had an answer in this window" />
+        ) : (
+          <DataTable
+            rows={report.by_area}
+            columns={AREA_COLUMNS}
+            getRowId={(row) => row.area}
+            label="Pip's scores by area"
+            className="-mb-2"
+          />
+        )}
       </Section>
 
       <div className="flex min-w-0 flex-col gap-3 empty:hidden">

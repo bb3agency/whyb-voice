@@ -253,7 +253,7 @@ export function DncScreen() {
         summaryPending={entries.isLoading && "12 numbers are never called for any client."}
         summary={
           <>
-            {rows ? (
+            {rows && rows.length > 0 ? (
               <>
                 {truncated ? "At least " : null}
                 <b>{formatCount(truncated ? DNC_LIST_LIMIT : rows.length)}</b>{" "}

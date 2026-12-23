@@ -181,72 +181,77 @@ export function HowAgentsSpeakScreen() {
           </Panel>
 
           <div className="flex min-w-0 flex-col gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                <label className="block w-full sm:w-72" htmlFor="speak-language">
-                  <span className={FIELD_LABEL}>Show the words in</span>
-                  <select
-                    id="speak-language"
-                    value={language ?? ""}
-                    onChange={(e) => setPicked(e.target.value)}
-                    aria-describedby={waits ? "speak-language-waits" : undefined}
-                    className={FIELD}
-                  >
-                    {inUse.map((row) => (
-                      <option key={row.language} value={row.language}>
-                        {row.name}
-                      </option>
-                    ))}
-                    {later.length > 0 ? (
-                      <optgroup label="Clients cannot choose yet">
-                        {later.map((row) => (
+            {/* With no language there is nothing to choose, and no words to list. */}
+            {language !== null ? (
+              <>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                    <label className="block w-full sm:w-72" htmlFor="speak-language">
+                      <span className={FIELD_LABEL}>Show the words in</span>
+                      <select
+                        id="speak-language"
+                        value={language}
+                        onChange={(e) => setPicked(e.target.value)}
+                        aria-describedby={waits ? "speak-language-waits" : undefined}
+                        className={FIELD}
+                      >
+                        {inUse.map((row) => (
                           <option key={row.language} value={row.language}>
                             {row.name}
                           </option>
                         ))}
-                      </optgroup>
+                        {later.length > 0 ? (
+                          <optgroup label="Clients cannot choose yet">
+                            {later.map((row) => (
+                              <option key={row.language} value={row.language}>
+                                {row.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : null}
+                      </select>
+                    </label>
+                    {view.data && !view.data.in_use && view.data.review_left > 0 ? (
+                      <Link href={reviewHref(view.data.language)} className={SECONDARY_BUTTON}>
+                        Review {view.data.name}
+                      </Link>
                     ) : null}
-                  </select>
-                </label>
-                {view.data && !view.data.in_use && view.data.review_left > 0 ? (
-                  <Link href={reviewHref(view.data.language)} className={SECONDARY_BUTTON}>
-                    Review {view.data.name}
-                  </Link>
-                ) : null}
-              </div>
-              {waits ? (
-                <p id="speak-language-waits" className={FIELD_HINT}>
-                  Clients cannot choose {view.data?.name ?? "it"} yet.
-                </p>
-              ) : null}
-            </div>
-            <FoldPanel
-              id="words"
-              title="Words agents use"
-              hint="The everyday word for a formal one."
-              aside={unchecked(["swap"])}
-              defaultOpen={false}
-            >
-              {entries(["swap"])}
-            </FoldPanel>
-            <FoldPanel
-              id="lines"
-              title="Lines callers hear"
-              hint="The same sentence on every call."
-              aside={unwritten ? `${unwritten} ${unwritten === 1 ? "needs" : "need"} your words` : null}
-              defaultOpen={false}
-            >
-              {language ? <LinesSection key={language} language={language} enabled /> : null}
-            </FoldPanel>
-            <FoldPanel
-              id="sound"
-              title="How it sounds"
-              hint="Openings, short words, numbers and sample calls."
-              aside={unchecked(SOUND_KINDS)}
-              defaultOpen={false}
-            >
-              {entries(SOUND_KINDS)}
-            </FoldPanel>
+                  </div>
+                  {waits ? (
+                    <p id="speak-language-waits" className={FIELD_HINT}>
+                      Clients cannot choose {view.data?.name ?? "it"} yet.
+                    </p>
+                  ) : null}
+                </div>
+                <FoldPanel
+                  id="words"
+                  title="Words agents use"
+                  hint="The everyday word for a formal one."
+                  aside={unchecked(["swap"])}
+                  defaultOpen={false}
+                >
+                  {entries(["swap"])}
+                </FoldPanel>
+                <FoldPanel
+                  id="lines"
+                  title="Lines callers hear"
+                  hint="The same sentence on every call."
+                  aside={unwritten ? `${unwritten} ${unwritten === 1 ? "needs" : "need"} your words` : null}
+                  defaultOpen={false}
+                >
+                  <LinesSection key={language} language={language} enabled />
+                </FoldPanel>
+                <FoldPanel
+                  id="sound"
+                  title="How it sounds"
+                  hint="Openings, short words, numbers and sample calls."
+                  aside={unchecked(SOUND_KINDS)}
+                  defaultOpen={false}
+                >
+                  {entries(SOUND_KINDS)}
+                </FoldPanel>
+              </>
+            ) : null}
             <FoldPanel
               id="listening"
               title="Advanced: what the system listens for"
