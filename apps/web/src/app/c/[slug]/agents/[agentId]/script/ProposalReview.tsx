@@ -404,7 +404,7 @@ export function ProposalReview({
       )}
       {/* The one primary action stays in reach however long the list is. The offsets cancel the
           shell's bottom padding, as `SaveBar`'s do, so no row shows under the bar. */}
-      <div className="sticky -bottom-4 z-sticky -mx-1 space-y-2 border-t border-line bg-surface px-1 py-3 lg:-bottom-8">
+      <div className="sticky -bottom-4 z-sticky -mx-1 -mb-2 space-y-2 border-t border-line bg-surface px-1 py-3 lg:-bottom-8">
         {refusal}
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton

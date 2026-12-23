@@ -127,8 +127,9 @@ function RecordOpening({
             <span aria-hidden className={`inline-block h-6 w-48 ${BAR}`} />
           </>
         }
-        {...(list === "agents" ? AGENT_ROOM : undefined)}
+        {...(list === "agents" ? AGENT_ROOM : list === "inbound" ? { summaryPending: true } : undefined)}
       />
+      {list === "agents" ? <TabBars /> : list === "inbound" ? <FoldBars /> : null}
       <Opening label={opening} shape={shape} />
     </>
   );
@@ -143,6 +144,29 @@ const AGENT_ROOM: Pick<PageTopProps, "mark" | "summaryPending" | "actions"> = {
   summaryPending: true,
   actions: <span aria-hidden className={`block h-9 w-full touch:h-11 sm:w-48 ${BAR}`} />,
 };
+
+/** An agent's tabs, so its panels do not drop by that row when the agent arrives. */
+function TabBars() {
+  if (useLook() === undefined) return null;
+  return (
+    <div aria-hidden className="mb-5 flex h-11 items-center gap-6 touch:h-12 overflow-hidden border-b border-line">
+      {["w-24", "w-28", "w-16", "w-24", "w-12", "w-16"].map((width, at) => (
+        <span key={at} className={`h-4 shrink-0 ${width} ${BAR}`} />
+      ))}
+    </div>
+  );
+}
+
+/** "Collapse all" and "Expand all", over a line's folds. */
+function FoldBars() {
+  if (useLook() === undefined) return null;
+  return (
+    <div aria-hidden className="mb-3 mt-2 flex h-[31px] justify-end gap-2 touch:h-11">
+      <span className={`w-24 ${BAR}`} />
+      <span className={`w-24 ${BAR}`} />
+    </div>
+  );
+}
 
 function Opening({ label, shape }: { label: string; shape: Shape }) {
   // Campaign screens keep the look they had, and the shape that goes with it.
