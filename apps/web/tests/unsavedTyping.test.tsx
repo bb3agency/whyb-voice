@@ -71,13 +71,15 @@ describe("a drawer nobody told about its form", () => {
 describe("a link pressed over unsaved typing", () => {
   beforeEach(() => push.mockClear());
 
+  // Plain links: the guard listens to the press itself, whatever drew the link.
+  const LEADS = "/c/sri/leads";
   function Page({ dirty }: { dirty: boolean }) {
     useUnsavedGuard(dirty);
     return (
       <>
         <LeaveGuard />
-        <a href="/c/sri/leads">Leads</a>
-        <a href="/c/sri/leads" target="_blank" rel="noreferrer">New tab</a>
+        <a href={LEADS}>Leads</a>
+        <a href={LEADS} target="_blank" rel="noreferrer">New tab</a>
         <a href="#here">Here</a>
       </>
     );
