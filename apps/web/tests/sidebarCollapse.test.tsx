@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { useRef, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -154,6 +154,8 @@ async function renderClientShell(): Promise<HTMLElement> {
     );
     container = render(ui).container;
   });
+  // The account link says who is signed in once that is read; a name taken before then changes by itself.
+  await waitFor(() => expect(sidebarLinkNames(container).some((name) => name.includes("Owner"))).toBe(true));
   return container;
 }
 
