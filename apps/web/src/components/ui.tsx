@@ -13,7 +13,7 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { stageLabel } from "@/lib/goalStage";
@@ -1112,6 +1112,7 @@ export function ProblemNotice({
   /** Field names whose message the screen draws beside its control, so it is not said twice. */
   shownAtField?: readonly string[];
 }) {
+  const whatId = useId();
   const readAgain = useReadAgain(error);
   const onRetry = retryOfTheScreen ?? readAgain;
   // "Nothing was switched" is not ours to say of a write whose answer was lost: the notice's own
@@ -1166,7 +1167,7 @@ export function ProblemNotice({
       : null;
   return (
     <div role="alert" data-notice="stop" className={clsx(NOTICE_BASE, NOTICE_BAR.stop)}>
-      {what && <p className="break-words font-semibold text-ink">{what}</p>}
+      {what && <p id={whatId} className="break-words font-semibold text-ink">{what}</p>}
       {note && <p className="break-words text-ink-muted">{note}</p>}
       {headline && !(what && SAYS_ONLY_THAT_IT_FAILED.test(headline)) && (
         <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>
@@ -1204,7 +1205,7 @@ export function ProblemNotice({
         // The finger's room under the last line is the notice's own foot, not more of it.
         <div className={clsx("mt-1 flex flex-wrap items-center gap-x-4 gap-y-1", canRetry && "touch:-mb-3")}>
           {canRetry && (
-            <button type="button" onClick={onRetry} className={TEXT_ACTION}>
+            <button type="button" onClick={onRetry} aria-describedby={what ? whatId : undefined} className={TEXT_ACTION}>
               Try again
             </button>
           )}

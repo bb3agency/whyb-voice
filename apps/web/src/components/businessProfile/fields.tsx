@@ -152,7 +152,7 @@ export function RowList<T>({
       {rows.length > 0 && (
         <div ref={list} className="divide-y divide-line">
           {rows.map((row, index) => (
-            <div key={index} className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:gap-2">
+            <div key={index} role="group" aria-label={`${noun} ${index + 1}`} className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0 sm:flex-row sm:gap-2">
               <div className={`grid min-w-0 flex-1 grid-cols-1 gap-3 ${grid}`}>
                 {children(row, index, (change) =>
                   onChange(rows.map((current, i) => (i === index ? { ...current, ...change } : current))),

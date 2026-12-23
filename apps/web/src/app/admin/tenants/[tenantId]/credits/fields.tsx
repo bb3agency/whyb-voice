@@ -57,7 +57,7 @@ export function Field({
       <span id={`${id}-hint`} className={FIELD_HINT}>
         {hint}
         {hint && why ? " " : null}
-        {why ? <Why inline>{why}</Why> : null}
+        {why ? <Why inline about={label}>{why}</Why> : null}
       </span>
       {error && (
         <span

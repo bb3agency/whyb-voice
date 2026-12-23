@@ -104,7 +104,7 @@ export function HoursEditor({
                 {DAY_LABELS[row.day]}
                 {!answered && <span className="whitespace-nowrap text-meta font-normal text-ink-faint">Not set</span>}
               </p>
-              <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label="Opens" labelClassName="sr-only">
+              <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label={`${DAY_LABELS[row.day]}, opens`} labelClassName="sr-only">
                 {(props) => (
                   <input
                     {...props}
@@ -117,7 +117,7 @@ export function HoursEditor({
                   />
                 )}
               </Field>
-              <Field id={profileFieldId(`business_hours.${row.day}.closes`)} label="Closes" labelClassName="sr-only">
+              <Field id={profileFieldId(`business_hours.${row.day}.closes`)} label={`${DAY_LABELS[row.day]}, closes`} labelClassName="sr-only">
                 {(props) => (
                   <input
                     {...props}
@@ -138,7 +138,9 @@ export function HoursEditor({
                   disabled={disabled}
                   onChange={(e) => setDay(row.day, { closed: e.target.checked })}
                 />
-                Closed
+                <span>
+                  Closed<span className="sr-only"> on {DAY_LABELS[row.day]}</span>
+                </span>
               </label>
               {problem ? (
                 <div className="col-span-full sm:col-start-2">

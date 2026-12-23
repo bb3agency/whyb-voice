@@ -140,7 +140,7 @@ export function CorrectionCard() {
           <span className="font-semibold text-ink">Too much was credited.</span> Press Fix or adjust, then{" "}
           <span className="font-semibold">Correct a wrong entry</span>. The balance may go below zero: outgoing calls stop and their agents stop answering incoming ones until you add credit
           back.{" "}
-          <Why inline>
+          <Why inline about="Too much was credited">
             It cancels at most what that entry put in, sets the direction itself, and clicking twice
             corrects once.
           </Why>
@@ -155,7 +155,7 @@ export function CorrectionCard() {
         <li>
           <span className="font-semibold text-ink">The same payment credited twice.</span> Ask
           engineering to run the reconciliation tool for this client.{" "}
-          <Why inline>
+          <Why inline about="The same payment credited twice">
             It finds the duplicate by the exact rows involved, checks before it changes anything, and
             deletes nothing.
           </Why>

@@ -118,7 +118,7 @@ export function TestLeadDrawer({
                     aria-label={step.ok ? "Passed" : "Failed"}
                     className={step.ok ? "mt-0.5 shrink-0 text-brand-strong" : "mt-0.5 shrink-0 text-danger"}
                   >
-                    {step.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                    {step.ok ? <CheckCircle2 aria-hidden className="h-4 w-4" /> : <XCircle aria-hidden className="h-4 w-4" />}
                   </span>
                   <div className="text-body">
                     <p className="text-ink">{step.detail}</p>

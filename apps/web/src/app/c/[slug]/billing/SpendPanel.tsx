@@ -163,10 +163,10 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
                   <caption className="sr-only">Charge by agent</caption>
                   <thead className={CARD.head}>
                     <tr className={CARD.headRow}>
-                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
-                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
-                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
-                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
                     </tr>
                   </thead>
                   <tbody className={`divide-y divide-line ${CARD.body}`}>
@@ -202,11 +202,11 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
                   <caption className="sr-only">Your costliest calls</caption>
                   <thead className={CARD.head}>
                     <tr className={CARD.headRow}>
-                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
-                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
-                      <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>
-                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
-                      <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
                     </tr>
                   </thead>
                   <tbody className={`divide-y divide-line ${CARD.body}`}>
