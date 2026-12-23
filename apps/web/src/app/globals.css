@@ -1832,3 +1832,14 @@ html:has([data-marketing-root]) body {
     --vf-at: 25% 50%;
   }
 }
+
+/*
+ * With the browser's own colours forced on (Windows contrast themes) every background is taken
+ * away. A chart's key and a switch say what they say with nothing else, so they keep theirs.
+ */
+@media (forced-colors: active) {
+  [data-legend],
+  [data-switch] {
+    forced-color-adjust: none;
+  }
+}
