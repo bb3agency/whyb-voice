@@ -424,7 +424,7 @@ rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArr
 - `ActionRows` > `ActionRow`: `lead?`, `title`, `status?`, `detail?`, `when?`, `action?`, `to?`, `wide?`, `wordy?`. A list of things to do or to open.
 - `SettingRows` > `SettingRow`: `label`, `icon?`, `hint?`, `info?`, `value?`, `control?`, `action?`, `htmlFor?`. One setting, its value, and Change.
 - `SettingsLayout`: `label`, `sections`, `renderSection`, `menu?: "column" | "row" | "tabs"`, `header?`. A page of settings with its own menu; the chosen part is in the address.
-- `Tabs` (`interior/tabs`): `items`, `value`, `onValueChange`, `renderPanel`, `keepMounted?`, `variant?` (`pills` is the campaign page's).
+- `Tabs` (`interior/tabs`): `items`, `value`, `onValueChange`, `renderPanel`, `keepMounted?`, `variant?` (`pills` is the campaign page's). It asks before it takes away a panel whose form holds unsaved words (`useUnsavedGuard`); for a tab changed from outside it, `useDraftHold` (`components/draftHold.tsx`) asks the same.
 - `SaveBar` (`label`, `status`, `error`, `onCancel`, `note?`, `waitingFor?`) is the bar of a changed form; `SavedTick at={time}` says "Saved" where the button that saved has gone.
 - `StepFlow` (`label`, `steps`, `review`, `submitLabel`, `pendingLabel?`, `onSubmit`, `status`, `error`, `onCancel?`, `counted?`) is a short create flow, one question at a time.
 - `Chooser` > `ChooserItem` (`title`, `description`, `icon?`, `note?`, `disabled?`, `action?`, `onSelect`) is a list to pick one thing to make.
