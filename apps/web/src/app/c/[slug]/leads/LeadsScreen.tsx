@@ -65,7 +65,7 @@ import { LeadsFooter } from "./LeadsFooter";
 import { ExportLeads, LeadsToolbar } from "./LeadsToolbar";
 import { MoreFilters, capturedFieldsOf } from "./MoreFilters";
 import { STATUSES } from "./StatusSelect";
-import { narrowedBeyondStatus } from "./leadFilters";
+import { anyFilterInForce, narrowedBeyondStatus } from "./leadFilters";
 import { LEADS_AS_LIST, PAGE_SIZE, exportRefusal, scopeLabel } from "./leadsTable";
 import { useLeadRowKit } from "./useLeadRowKit";
 import { useLeadsCopilotSurface } from "./leadsCopilotSurface";
@@ -136,7 +136,27 @@ export function LeadsScreen() {
     status: params.get("status") || undefined,
     memoryKey: `${session.orgSlug}:leads`,
   });
-  const { lens } = f;
+  // Table first on every render the server makes; the remembered view arrives after mount,
+  // so the first paint never disagrees with the server's HTML.
+  const [view, setView] = useState<LeadsView>("table");
+  // A link to one stage, or to tick people for a Follow-up, is about the table: the desk shows every
+  // stage and has nothing to tick.
+  const [forTable] = useState(() => params.has(START_FOLLOW_UP_PARAM) || Boolean(params.get("status")));
+  useEffect(() => {
+    if (!forTable) setView(readView(session.orgSlug));
+  }, [forTable, session.orgSlug]);
+  const [deskStage, setDeskStage] = useState<LeadStatus>("new");
+  /** The rows on screen. On the desk the stages are the columns, so the table's stage narrows
+      nothing there: neither the count, nor the export. */
+  const lens = view === "desk" ? { ...f.lens, status: undefined } : f.lens;
+  const filtered = anyFilterInForce(lens);
+  const chooseView = (next: LeadsView) => {
+    // A phone's desk is one stage at a time, so it opens on the stage being read.
+    const stage = STATUSES.find((each) => each === f.status);
+    if (next === "desk" && stage) setDeskStage(stage);
+    setView(next);
+    keepView(session.orgSlug, next);
+  };
 
   const leads = useLeadsUnderLens(session, lens, { limit: PAGE_SIZE, offset: f.offset || undefined });
   const facets = useLeadFacets(session, lens);
@@ -174,7 +194,7 @@ export function LeadsScreen() {
   useEffect(() => {
     setSelection(EMPTY_SELECTION);
     setBulkResult(null);
-  }, [f.currentLens]);
+  }, [f.currentLens, view]);
   // These answers outlive the selection, which is cleared once its people are handled.
   const [added, setAdded] = useState<AddedToCampaign | null>(null);
   const [started, setStarted] = useState<StartedFollowUp | null>(null);
@@ -246,8 +266,12 @@ export function LeadsScreen() {
   });
 
   useLeadsCopilotSurface({
-    status: f.status,
-    setStatus: f.setStatus,
+    status: lens.status,
+    setStatus: (next) => {
+      // Asked for one stage: the desk has no such view of itself.
+      if (next !== undefined) setView("table");
+      f.setStatus(next);
+    },
     search: f.search,
     leads,
     items,
@@ -276,7 +300,7 @@ export function LeadsScreen() {
     followUp,
     selection,
     setSelection,
-    filtered: f.filtered,
+    filtered,
     askTerm: f.askTerm,
     onClearFilters: f.clearFilters,
     stageCount,
@@ -316,18 +340,9 @@ export function LeadsScreen() {
   const filtersOpen = filtersChosen ?? (!phone && moreInUse > 0);
   const panelId = useId();
 
-  // Table first on every render the server makes; the remembered view arrives after mount,
-  // so the first paint never disagrees with the server's HTML.
-  const [view, setView] = useState<LeadsView>("table");
-  useEffect(() => setView(readView(session.orgSlug)), [session.orgSlug]);
-  const chooseView = (next: LeadsView) => {
-    setView(next);
-    keepView(session.orgSlug, next);
-  };
   /** The server said this account has nobody yet, filters or not: there is nothing to narrow. */
-  const nobodyYet = leads.data?.total === 0 && !f.filtered && !f.askTerm;
+  const nobodyYet = leads.data?.total === 0 && !filtered && !f.askTerm;
   const desk = view === "desk" && !nobodyYet;
-  const [deskStage, setDeskStage] = useState<LeadStatus>("new");
   const needLabel = leads.data?.available_columns.find((column) => column.key === needKey)?.label ?? null;
 
   const interested = stageCount("interested") ?? 0;
@@ -384,7 +399,7 @@ export function LeadsScreen() {
               <b className="tabular-nums">{formatCount(leads.data.total)}</b>{" "}
               {scopeLabel(lens, leads.data.total, stageLabel)}.
               {/* What each stage holds, said only over a list no stage narrows. */}
-              {!f.status && interested + reached > 0 ? (
+              {!lens.status && interested + reached > 0 ? (
                 <>
                   {" "}
                   {[
@@ -581,7 +596,7 @@ export function LeadsScreen() {
           </>
         )}
 
-        {!picking && followUpId && !started ? (
+        {!picking && followUpId && !started && !desk ? (
           <NoticeBox tone="neutral" role="status">
             {startingName ? `Tick the people for “${startingName}”.` : "Tick the people to start the Follow-up for."}
           </NoticeBox>
@@ -726,11 +741,12 @@ export function LeadsScreen() {
         )}
       </Panel>
 
-      {/* On the canvas, not in the panel: each stage is a column of its own. */}
-      {desk ? (
+      {/* On the canvas, not in the panel: each stage is a column of its own. None while the leads
+          themselves did not load: the notice above says it once, not once a stage. */}
+      {desk && !(leads.error && !leads.data) ? (
         <LeadDesk
           session={session}
-          lens={{ ...lens, status: undefined, columns: undefined }}
+          lens={{ ...lens, columns: undefined }}
           rows={rows}
           readOnly={readOnly}
           readOnlyReason={mayEditLead.reason}

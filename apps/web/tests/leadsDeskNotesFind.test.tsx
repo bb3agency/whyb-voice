@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ClientFind } from "@/app/c/[slug]/ClientFind";
 import LeadDetailPage from "@/app/c/[slug]/leads/[leadId]/page";
@@ -83,6 +83,9 @@ function leadsRoutes() {
 }
 
 describe("the desk", () => {
+  // The browser remembers the view last chosen.
+  beforeEach(() => window.localStorage.removeItem("whyb:leads-view:acme"));
+
   it("reads each stage, shows the card's want, and moves a card through the table's own write", async () => {
     const { calls } = await renderClientPage(<LeadsPage />, leadsRoutes());
     fireEvent.click(await screen.findByRole("radio", { name: "Desk" }));
@@ -101,6 +104,23 @@ describe("the desk", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === "/v1/leads/lead-a")).toBe(true));
     const patch = calls.find((c) => c.method === "PATCH")!;
     expect(JSON.parse(patch.body ?? "{}")).toEqual({ status: "contacted" });
+  });
+
+  it("counts and exports every stage it shows, whatever stage the table was on", async () => {
+    await renderClientPage(<LeadsPage />, leadsRoutes());
+    fireEvent.click(await screen.findByRole("radio", { name: /^Contacted/ }));
+    await waitFor(() => expect(document.body.textContent).toContain("people at Contacted"));
+    fireEvent.click(screen.getByRole("radio", { name: "Desk" }));
+    await screen.findByRole("region", { name: /by stage/ });
+    await waitFor(() => expect(document.body.textContent).not.toContain("people at Contacted"));
+  });
+
+  it("opens the table for somebody sent to tick people, though the desk was last used", async () => {
+    window.localStorage.setItem("whyb:leads-view:acme", "desk");
+    window.history.replaceState(null, "", "?follow_up=fu-1");
+    await renderClientPage(<LeadsPage />, { ...leadsRoutes(), "/v1/follow-ups": { items: [] } });
+    expect(await screen.findByRole("checkbox", { name: "Select Ramesh Kumar" })).toBeTruthy();
+    expect(screen.getByText(/^Tick the people/)).toBeTruthy();
   });
 });
 
@@ -233,7 +253,7 @@ describe("Find", () => {
     expect(calls.every((c) => !c.url.includes("7345"))).toBe(true);
   });
 
-  it("starts on the first row shown, which on a phone is Pip's", async () => {
+  it("draws Pip's row first on a phone, and still opens the person on Enter", async () => {
     const real = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       matches: query.includes("max-width: 639.98px"),
@@ -254,9 +274,11 @@ describe("Find", () => {
         target: { value: "7345" },
       });
       await screen.findByText("శ్రీనివాస్");
-      const [first] = screen.getAllByRole("option");
+      const [first, second] = screen.getAllByRole("option");
       expect(first.textContent).toBe("Ask Pip: 7345");
-      expect(first.getAttribute("aria-selected")).toBe("true");
+      expect(first.getAttribute("aria-selected")).toBe("false");
+      expect(second.textContent).toContain("శ్రీనివాస్");
+      expect(second.getAttribute("aria-selected")).toBe("true");
     } finally {
       window.matchMedia = real;
     }

@@ -117,7 +117,7 @@ function DeskColumn({
       className={`flex min-w-0 flex-col rounded-card border p-2 ${over ? "border-action bg-ink/[0.06]" : "border-transparent bg-ink/[0.035]"}`}
     >
       <header className="flex items-center justify-between gap-2 px-1 pb-2 pt-1">
-        <h3 id={headingId} className="min-w-0">
+        <h3 id={headingId} className="flex min-w-0">
           <ResultChip family={family} mark={mark} className={`whitespace-normal! ${family === "other" && !mark ? "bg-surface!" : ""}`}>
             {stageLabel(stage)}
           </ResultChip>
@@ -126,7 +126,7 @@ function DeskColumn({
       </header>
       <div className="min-h-24 flex-1 space-y-2">
         {column.error ? (
-          <ProblemNotice error={column.error} onRetry={() => void column.refetch()} />
+          <ProblemNotice what="This stage did not load." error={column.error} onRetry={() => void column.refetch()} />
         ) : !answer ? (
           <Skeleton rows={2} label={`Loading ${stageLabel(stage)}`} />
         ) : answer.items.length === 0 ? (
