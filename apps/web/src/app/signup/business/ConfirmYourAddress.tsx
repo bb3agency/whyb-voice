@@ -1,8 +1,8 @@
 "use client";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { AuthCard, AuthHeading } from "@/components/authPage";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
+import { SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 
 import { StillRefused } from "../SignupClosed";
@@ -24,8 +24,8 @@ export function ConfirmYourAddress({
   onConfirmed: () => void;
 }) {
   return (
-    <AuthCard>
-      <AuthHeading
+    <SetupPanel>
+      <SetupHeading
         arrived
         title="Confirm your email address first"
         lead="Then we set up your business. Your answers are kept."
@@ -42,6 +42,6 @@ export function ConfirmYourAddress({
         </ActionButton>
         <StillRefused shown={stillRefused && !sending}>Not confirmed yet.</StillRefused>
       </div>
-    </AuthCard>
+    </SetupPanel>
   );
 }

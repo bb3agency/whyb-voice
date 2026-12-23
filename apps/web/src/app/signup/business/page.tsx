@@ -6,9 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Providers } from "@/app/providers";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { AuthCard, AuthFoot, AuthHeading } from "@/components/authPage";
 import { AUTH_BUTTON } from "@/components/authn/fields";
-import { BusinessFormWait, SetupFrame } from "@/components/authn/setupFrame";
+import {
+  BusinessFormWait,
+  SetupFoot,
+  SetupFrame,
+  SetupHeading,
+  SetupPanel,
+} from "@/components/authn/setupFrame";
 import { withPartnerCode } from "@/lib/api/partners";
 import { CLIENT_CONSOLE_PATH, CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { ClientSessionProvider, useClientSession } from "@/lib/authn/clientSession";
@@ -56,12 +61,12 @@ function SignedInOnly() {
   if (session !== null) return <SignedInSetup who={session.subject_id} />;
   if (status === "unreachable") {
     return (
-      <AuthCard>
-        <AuthHeading title="We could not check if you are still signed in" lead="Check your connection." />
+      <SetupPanel>
+        <SetupHeading title="We could not check if you are still signed in" lead="Check your connection." />
         <ActionButton className={AUTH_BUTTON} onClick={retry}>
           Try again
         </ActionButton>
-      </AuthCard>
+      </SetupPanel>
     );
   }
   return <BusinessFormWait />;
@@ -105,9 +110,9 @@ function NotThisLogin() {
   });
   const feedback = useActionFeedback(signOut, { errorDisplay: "inline" });
   return (
-    <AuthFoot>
+    <SetupFoot>
       Joining a colleague? Open the link in their email.
-      <span className="flex flex-wrap items-center justify-center gap-x-1.5">
+      <span className="flex flex-wrap items-center gap-x-1.5">
         Signed in with the wrong email?
         <ActionButton
           variant="text"
@@ -123,6 +128,6 @@ function NotThisLogin() {
           {NOT_SIGNED_OUT.title}. {NOT_SIGNED_OUT.detail}
         </span>
       ) : null}
-    </AuthFoot>
+    </SetupFoot>
   );
 }
