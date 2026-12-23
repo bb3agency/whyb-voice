@@ -123,7 +123,7 @@ function Facts({ service: s, mayWrite }: { service: ServiceBalance; mayWrite: bo
     s.warning !== null && s.warning.acknowledged_at === null && (s.state === "out" || s.state === "very_low");
   return (
     <div className="space-y-4">
-      <dl className="-my-2 divide-y divide-line">
+      <dl className="-mt-2 divide-y divide-line">
         <Row label="State">
           <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
             <BalanceChip service={s} />

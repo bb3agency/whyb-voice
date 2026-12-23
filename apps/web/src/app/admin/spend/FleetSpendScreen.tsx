@@ -432,7 +432,7 @@ function ClientTable({ data }: { data: FleetSpend }) {
       title="Each client's month"
       action={
         <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEvery((was) => !was)}>
-          {every ? "Fewer columns" : "Every column"}
+          {every ? "Show fewer" : "Every column"}
         </button>
       }
     >
