@@ -342,6 +342,33 @@ describe("the needs-attention queue", () => {
     expect(marks.map((call) => JSON.parse(call.body ?? "{}"))).toEqual([{ through: "2026-08-13T05:00:00Z" }]);
   });
 
+  it("asks once when the mark is refused, not again and again while the page is open", async () => {
+    const item = {
+      id: "attention:lead_blocked:a",
+      source: "attention",
+      kind: "lead_blocked",
+      tone: "warning",
+      title: "Item a",
+      detail: null,
+      href: "/leads",
+      link_label: null,
+      occurred_at: "2026-08-13T05:00:00Z",
+      unread: true,
+    };
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/me": { ...ME, permissions: [...ME.permissions, "leads:write"] },
+        [NOTIFICATIONS_PATH]: { items: [item], unread: 1, attention_total: 1, seen_through: null },
+        "POST /v1/notifications/seen": problem(500, { title: "No" }),
+      }),
+    );
+    const marks = () => calls.filter((call) => call.method === "POST" && call.path === "/v1/notifications/seen").length;
+    await waitFor(() => expect(marks()).toBe(1));
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect(marks()).toBe(1);
+  });
+
   it("marks nothing when every problem has been seen", async () => {
     const { calls } = await renderClientPage(page, routes());
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -16,6 +16,7 @@ import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { BELL_ROWS, unseenAttention, useMarkNotificationsSeen, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
+import { useKeptState } from "@/lib/keptState";
 import { lookup } from "@/lib/lookup";
 
 import { useAttentionCopilot } from "./copilot";
@@ -42,7 +43,8 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   const queue = useAttention(session);
   const stageLabel = useStageLabel();
   const me = useMe(session);
-  const [chosen, setFilter] = useState<string>(ALL);
+  // Found again after a row was opened and handled.
+  const [chosen, setFilter] = useKeptState<string>(`attention:${session.orgSlug}`, ALL);
 
   /**
    * `GET /v1/attention` requires `leads:read` — staff work this queue, so it is
@@ -82,8 +84,13 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // A failed mark is not worth a toast on a page the owner opened to read: the badge simply
   // stays, as it does when the bell's own mark fails.
   const { run: mark } = useActionFeedback(markSeen, { errorDisplay: "inline" });
+  // Asked once for each newest item: a refused mark puts the items back as unseen, which without this
+  // would send the same mark again at once, and go on for as long as the page is open.
+  const askedFor = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (newestUnseen && mayMark) mark(newestUnseen);
+    if (!newestUnseen || !mayMark || askedFor.current === newestUnseen) return;
+    askedFor.current = newestUnseen;
+    mark(newestUnseen);
   }, [newestUnseen, mayMark, mark]);
 
   // The credit page shows anyone else only that spending is the owner's to see, so their row says
