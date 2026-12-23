@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest, apiUpload, type Session } from "./client";
+import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 import { noteStillInScripts, type Removed } from "./stillInScripts";
@@ -190,9 +191,9 @@ export function useRemoveFact(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiRequest<Removed>(session, `/v1/kb/facts/${id}`, { method: "DELETE" }),
+      goneIsDone(apiRequest<Removed>(session, `/v1/kb/facts/${id}`, { method: "DELETE" })),
     onSuccess: (done, id) => {
-      noteStillInScripts(client, session.orgSlug, id, done.still_in_scripts);
+      noteStillInScripts(client, session.orgSlug, id, done?.still_in_scripts ?? []);
       afterFactChange(client, session.orgSlug);
     },
   });
@@ -219,9 +220,11 @@ export function useDeleteTestCase(session: Session, agentId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (caseId: string) =>
-      apiRequest<void>(session, `/v1/agents/${agentId}/test-cases/${caseId}`, {
-        method: "DELETE",
-      }),
+      goneIsDone(
+        apiRequest<void>(session, `/v1/agents/${agentId}/test-cases/${caseId}`, {
+          method: "DELETE",
+        }),
+      ),
     onSuccess: () => void client.invalidateQueries({ queryKey: casesKey(session.orgSlug, agentId) }),
   });
 }

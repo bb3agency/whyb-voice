@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { apiRequest, apiUpload, type Session, type UploadProgress } from "./client";
 import { queryKeys } from "./hooks";
+import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 import { clearStillInScripts, noteStillInScripts, type Removed } from "./stillInScripts";
@@ -268,9 +269,9 @@ export function useDeleteUpload(session: Session, { wasInUse }: { wasInUse: bool
   const client = useQueryClient();
   return useMutation({
     mutationFn: (uploadId: string) =>
-      apiRequest<Removed>(session, `/v1/kb/uploads/${uploadId}`, { method: "DELETE" }),
+      goneIsDone(apiRequest<Removed>(session, `/v1/kb/uploads/${uploadId}`, { method: "DELETE" })),
     onSuccess: (done, uploadId) => {
-      if (wasInUse) noteStillInScripts(client, session.orgSlug, uploadId, done.still_in_scripts);
+      if (wasInUse) noteStillInScripts(client, session.orgSlug, uploadId, done?.still_in_scripts ?? []);
       invalidateKnowledge(client, session);
     },
   });

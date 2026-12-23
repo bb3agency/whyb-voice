@@ -114,6 +114,15 @@ describe("words typed on What your agents know", () => {
     expect(screen.getByDisplayValue("Never promise a time.")).toBeTruthy();
   });
 
+  it("removes a fact that another tab has removed already, without calling it a failure", async () => {
+    await knowledge({ "DELETE /v1/kb/facts/f1": problem(404) });
+    const row = (await screen.findByText("Parking is free.")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: /^More actions for/ }));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" })));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("cannot be added to while the save that will close the form is on its way", async () => {
     await knowledge({ "PATCH /v1/kb/facts/f1": stillLoading() });
     await edit("Parking is free.");
