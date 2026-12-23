@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 
 import { TooltipProvider } from "@/components/arc/tooltip";
 import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
-import { queryRetryDelay, shouldRetryQuery } from "@/lib/api/queryRetry";
+import { askAgainOnMount, queryRetryDelay, shouldRetryQuery } from "@/lib/api/queryRetry";
 import { liveStaleTime } from "@/lib/live/liveStatus";
 
 /**
@@ -25,6 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
           staleTime: liveStaleTime,
           retry: shouldRetryQuery,
           retryDelay: queryRetryDelay,
+          retryOnMount: askAgainOnMount,
         },
         mutations: {
           // Never auto-retry a mutation: the expensive ones place phone calls, and

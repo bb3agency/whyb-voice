@@ -42,6 +42,18 @@ export function queryRetryDelay(failureCount: number, error: unknown): number {
   return Math.min(1000 * 2 ** failureCount, 30_000);
 }
 
+/** How long a failed read stands before a newly drawn part of the page may send it again. */
+export const FAILED_READ_STANDS_MS = 5_000;
+
+/**
+ * `retryOnMount` for every read. A page that shows its skeleton while a read is out (`isLoading`) and
+ * then draws parts that use the same read would otherwise go round without end when it fails: the parts
+ * send it again, which is loading again, which takes them away. A page opened later still asks.
+ */
+export function askAgainOnMount(query: { state: { errorUpdatedAt: number } }): boolean {
+  return Date.now() - query.state.errorUpdatedAt > FAILED_READ_STANDS_MS;
+}
+
 /**
  * Whether a query's last read was refused for a reason no repeat can fix: a 403, a 404, a
  * 422, any problem the server marked not retryable.
