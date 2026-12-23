@@ -206,7 +206,8 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
           type="button"
           onClick={() => onOpen(voice.voice_id)}
           aria-describedby={metaId}
-          className="max-w-full rounded-sm text-left text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          // A finger's 44px lies over the lines around the name instead of pushing them away.
+          className="relative max-w-full rounded-sm text-left text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-2.5 touch:after:content-['']"
         >
           {voice.label}
           {/* The arrow lies in room held by the name's last word, as `InfoTip afterWords` does. */}

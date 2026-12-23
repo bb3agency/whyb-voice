@@ -808,6 +808,24 @@ describe("one voice's detail", () => {
 });
 
 describe("the tags clients filter by (D-1053)", () => {
+  it("asks before a chosen tone is thrown away, and still asks for a typed name beside it", async () => {
+    renderAdminPage(<VoicesPage />, routes());
+    const drawer = await openVoice("Meera");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Change its tone and gender" }));
+    // Open and unchanged: nothing to ask about.
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "Warm" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    expect(await within(drawer).findByText(/^Close without saving\?/)).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Keep editing" }));
+    // Taken back, there is nothing left to lose.
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "Warm" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Change" }));
+    const name = within(drawer).getByLabelText("Name clients see");
+    fireEvent.change(name, { target: { value: "Mira" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    expect(await within(drawer).findByText(/^Close without saving\?/)).toBeTruthy();
+  });
+
   it("tags a voice's tone and gender with one PATCH, tones in the server's order", async () => {
     const { calls } = renderAdminPage(
       <VoicesPage />,

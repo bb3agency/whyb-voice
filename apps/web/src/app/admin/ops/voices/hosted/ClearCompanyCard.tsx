@@ -254,18 +254,17 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
 
   const data = asked.data;
   const steps = companySteps(company, data);
-  const next = steps.find((step) => !step.done);
   const items: ChecklistItem[] = steps.map((step) => ({
     id: step.id,
     label: step.label,
     state: step.done ? "done" : "todo",
     detail: step.done ? undefined : step.detail,
     action: step.done ? undefined : step.go === null ? (
-      <button type="button" className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION} onClick={onAdd}>
+      <button type="button" className={SECONDARY_BUTTON_SM} onClick={onAdd}>
         Add voices
       </button>
     ) : (
-      <Link href={step.go.href} className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION}>
+      <Link href={step.go.href} className={SECONDARY_BUTTON_SM}>
         {step.go.label}
       </Link>
     ),

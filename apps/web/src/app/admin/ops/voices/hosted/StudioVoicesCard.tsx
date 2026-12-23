@@ -7,7 +7,7 @@ import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section } from "@/components/console/section";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import {
   SECONDARY_BUTTON_SM,
@@ -95,7 +95,6 @@ export function StudioVoicesCard({ onRefresh, refreshing }: { onRefresh: () => v
 
   const data = studio.data;
   const steps = studioSteps(data);
-  const next = steps.find((step) => !step.done);
   const items: ChecklistItem[] = steps.map((step) => ({
     id: step.id,
     label: step.label,
@@ -112,7 +111,7 @@ export function StudioVoicesCard({ onRefresh, refreshing }: { onRefresh: () => v
         Refresh the voices
       </ActionButton>
     ) : (
-      <Link href={step.go.href} className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION}>
+      <Link href={step.go.href} className={SECONDARY_BUTTON_SM}>
         {step.go.label}
       </Link>
     ),

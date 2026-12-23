@@ -154,14 +154,13 @@ export function MaynaHearingCard() {
   const testing = data.test_accounts;
   const inUse = data.enabled || testing.length > 0;
   const steps = maynaSteps(data);
-  const next = steps.find((step) => !step.done);
   const items: ChecklistItem[] = steps.map((step) => ({
     id: step.id,
     label: step.label,
     state: step.done ? "done" : "todo",
     detail: step.done ? undefined : step.detail,
     action: step.done ? undefined : (
-      <Link href={step.go.href} className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION}>
+      <Link href={step.go.href} className={SECONDARY_BUTTON_SM}>
         {step.go.label}
       </Link>
     ),
@@ -213,7 +212,8 @@ export function MaynaHearingCard() {
         </ul>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      {/* A closed button says why under itself: beside it, the reason read as the next button's. */}
+      <div className={`flex gap-2 ${data.enabled || (data.ready && (data.can_test || inUse)) ? "flex-wrap" : "flex-col items-start"}`}>
         {data.enabled ? null : (
           <>
             <ActionButton

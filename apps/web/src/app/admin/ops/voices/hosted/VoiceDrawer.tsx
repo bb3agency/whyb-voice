@@ -53,6 +53,7 @@ import {
 import { OPS_PREVIEW_PATH } from "@/lib/api/voicePreview";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
@@ -344,6 +345,7 @@ function NameSection({ voice }: { voice: HostedVoice }) {
     arrive();
   }, [saveFeedback.status, arrive]);
   const [draft, setDraft] = useState(voice.display_label ?? "");
+  useUnsavedGuard(editing && draft.trim() !== (voice.display_label ?? ""));
   const fieldId = useId();
 
   return (
@@ -397,13 +399,13 @@ function NameSection({ voice }: { voice: HostedVoice }) {
             {voice.person_clone && " A cloned voice needs its own name, never the speaker's."}
           </p>
           {save.error != null && <ProblemNotice error={save.error} what="The name was not saved" />}
-          <div className="flex gap-2">
-            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
-              Save name
-            </ActionButton>
+          <div className="flex justify-end gap-2">
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(false)}>
               Cancel
             </button>
+            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
+              Save name
+            </ActionButton>
           </div>
         </form>
       )}
@@ -441,6 +443,10 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
   }, [saveFeedback.status, arrive]);
   const [tones, setTones] = useState<VoiceTone[]>(voice.tones);
   const [gender, setGender] = useState<VoiceGenderTag | "">(voice.gender_tag ?? "");
+  // Boxes and buttons, which the drawer does not watch as it watches typing.
+  useUnsavedGuard(
+    editing && (tones.join() !== voice.tones.join() || gender !== (voice.gender_tag ?? "")),
+  );
   const listed = voice.gender ? sentenceCase(voice.gender) : null;
   const shown = genderOf(voice);
   const toneWords = voice.tones.length
@@ -531,13 +537,13 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
             </p>
           </div>
           {save.error != null && <ProblemNotice error={save.error} what="The tags were not saved" />}
-          <div className="flex gap-2">
-            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
-              Save tags
-            </ActionButton>
+          <div className="flex justify-end gap-2">
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(false)}>
               Cancel
             </button>
+            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
+              Save tags
+            </ActionButton>
           </div>
         </form>
       )}
@@ -787,6 +793,9 @@ function ConsentForm({
   const [consentedOn, setConsentedOn] = useState(today);
   const [statement, setStatement] = useState(DEFAULT_STATEMENT);
   const [document, setDocument] = useState<File | null>(null);
+  useUnsavedGuard(
+    speaker.trim() !== "" || statement !== DEFAULT_STATEMENT || consentedOn !== today || document !== null,
+  );
   const complete = speaker.trim() !== "" && statement.trim() !== "" && consentedOn !== "" && consentedOn <= today;
 
   return (
