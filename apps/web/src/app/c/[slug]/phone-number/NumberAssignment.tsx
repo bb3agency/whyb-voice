@@ -76,7 +76,7 @@ export function NumberAssignment({
   if (line !== null) {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="text-body text-ink-muted">
+        <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">
           {line.name ? `Answers with your Inbound line “${line.name}”.` : "Answers with one of your Inbound lines."}
         </p>
         <Link href={href(`/c/${session.orgSlug}/inbound/${line.id}`)} className={SECONDARY_BUTTON_SM}>

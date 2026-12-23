@@ -13,6 +13,7 @@ import { DLT_NOT_RECORDED, KYC_NOT_STARTED } from "./fixtures/sharedReads";
 import {
   CALLING_NUMBERS_NOT_APPLICABLE,
   CALLING_NUMBERS_PATH,
+  noReply,
   problem,
   renderClientPage,
   type ApiCall,
@@ -371,6 +372,50 @@ describe("buying a number", () => {
       .map((call) => call.headers["X-Confirm-Action"]);
     expect(confirms).toHaveLength(2);
     for (const confirm of confirms) expect(confirm).toMatch(/^buy_number:[a-z0-9-]+$/);
+  });
+
+  it("finishes a purchase whose answer was lost, also after closing it and choosing another agent", async () => {
+    let attempt = 0;
+    const { calls } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        [`POST ${OWN_NUMBERS_PATHS.purchase}`]: () => {
+          attempt += 1;
+          return attempt < 3
+            ? noReply()
+            : {
+                number_id: NUMBER_ID,
+                e164: "+918012345671",
+                inr_per_month: "499.00",
+                attachment: "unchanged",
+                replayed: true,
+                first_period: "replayed",
+              };
+        },
+      }),
+    );
+    await search();
+    const buy = async () => {
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: /Buy this number|Try again/ }));
+      return dialog;
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
+    const dialog = await buy();
+    await within(dialog).findByText(/could not confirm/i);
+    fireEvent.change(within(dialog).getByLabelText(/^Agent \(optional\)/), { target: { value: "agent-1" } });
+    await buy();
+    await waitFor(() => expect(attempt).toBe(2));
+    await waitFor(() =>
+      expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await enabledButton("Buy +91 80123 45671"));
+    await buy();
+    expect(await screen.findByText("Your earlier try already bought this number.")).toBeTruthy();
+    const keys = bodies(calls, OWN_NUMBERS_PATHS.purchase).map((body) => body.request_key);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
   });
 
   it("mints a fresh key for a fresh press of Buy", async () => {

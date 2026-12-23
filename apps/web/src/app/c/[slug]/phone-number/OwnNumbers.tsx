@@ -21,7 +21,7 @@ import { Section } from "@/components/console/section";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import {
   FIELD,
@@ -87,6 +87,16 @@ const REFUSALS: Record<string, string> = {
   a2p_declaration_numbers_changed: "Your calling numbers changed. Reload. Nothing charged.",
   a2p_declaration_version_stale: "The statement changed. Reload. Nothing charged.",
 };
+
+/** The server said no, so nothing was bought. A lost answer, or its own "not confirmed", is not that. */
+function clearlyRefused(error: unknown): boolean {
+  return (
+    error instanceof ApiProblem &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    codeOf(error) !== "engine_number_purchase_unconfirmed"
+  );
+}
 
 /** A refusal in plain words where we know the code, and the server's own sentence where not. */
 export function OwnNumberProblem({ error }: { error: unknown }) {
@@ -399,9 +409,10 @@ function BuyOwnNumber({
 
   const [chosen, setChosen] = useState<OwnAvailableNumber | null>(null);
   const [agentId, setAgentId] = useState(NO_AGENT);
-  // ONE key per press of Buy, held across that purchase's retries. Changing what is being
-  // bought (the agent) is a different request and gets a fresh key.
-  const [requestKey, setRequestKey] = useState("");
+  // ONE key per number, held until the server gives a clear answer: a purchase whose answer was
+  // lost is finished by the next press, also after the dialog was closed or the agent changed. A
+  // fresh key there would be told the number is taken and nothing was charged, of a number bought.
+  const requestKeys = useRef(new Map<string, string>());
   const [bought, setBought] = useState<PurchasedOwnNumber | null>(null);
   // A number bought to take calls is answered by a line (D-997); one bought only to call out is not.
   const [boughtTakesCalls, setBoughtTakesCalls] = useState(false);
@@ -416,13 +427,20 @@ function BuyOwnNumber({
     return () => window.cancelAnimationFrame(frame);
   }, [bought]);
 
+  // Two presses in one go would show the second's answer, "already bought", over the first's price.
+  const onePress = useOnePress();
+  const keyFor = (number: string): string => {
+    const key = requestKeys.current.get(number) ?? newRequestKey();
+    requestKeys.current.set(number, key);
+    return key;
+  };
+
   const creditsHref = href(`/c/${session.orgSlug}/billing?tab=credits`);
 
   function open(offer: OwnAvailableNumber) {
     purchase.reset();
     setDeclaring(null);
     setAgentId(NO_AGENT);
-    setRequestKey(newRequestKey());
     setChosen(offer);
   }
 
@@ -583,25 +601,31 @@ function BuyOwnNumber({
           error={null}
           onCancel={() => setChosen(null)}
           onConfirm={() =>
-            purchase.mutate(
-              {
-                number: chosen.number,
-                agent_id: agentId === NO_AGENT ? null : agentId,
-                direction,
-                request_key: requestKey,
-                // The price this dialog showed: a rate changed since is refused, not charged.
-                inr_per_month: chosen.inr_per_month,
-                ...(declaring !== null ? { calling_numbers: declaring } : {}),
-              },
-              {
-                onSuccess: (result) => {
-                  setBought(result);
-                  setBoughtTakesCalls(direction !== "outbound");
-                  setBoughtDeclaring(declaring !== null);
-                  setChosen(null);
-                  onBought();
+            onePress((release) =>
+              purchase.mutate(
+                {
+                  number: chosen.number,
+                  agent_id: agentId === NO_AGENT ? null : agentId,
+                  direction,
+                  request_key: keyFor(chosen.number),
+                  // The price this dialog showed: a rate changed since is refused, not charged.
+                  inr_per_month: chosen.inr_per_month,
+                  ...(declaring !== null ? { calling_numbers: declaring } : {}),
                 },
-              },
+                {
+                  onError: (error) => {
+                    if (clearlyRefused(error)) requestKeys.current.delete(chosen.number);
+                  },
+                  onSuccess: (result) => {
+                    setBought(result);
+                    setBoughtTakesCalls(direction !== "outbound");
+                    setBoughtDeclaring(declaring !== null);
+                    setChosen(null);
+                    onBought();
+                  },
+                  onSettled: release,
+                },
+              ),
             )
           }
         >
@@ -614,10 +638,8 @@ function BuyOwnNumber({
             <select
               className={FIELD}
               value={agentId}
-              onChange={(event) => {
-                setAgentId(event.target.value);
-                setRequestKey(newRequestKey());
-              }}
+              disabled={purchase.isPending}
+              onChange={(event) => setAgentId(event.target.value)}
             >
               <option value={NO_AGENT}>No agent yet, I will choose later</option>
               {agents.data
@@ -636,7 +658,7 @@ function BuyOwnNumber({
                 : `Calls to it reach ${chosenAgent.name}.`}
             </p>
           )}
-          <PurchaseCallingNumberTick e164={chosen.e164} value={declaring} onChange={setDeclaring} />
+          <PurchaseCallingNumberTick e164={chosen.e164} value={declaring} disabled={purchase.isPending} onChange={setDeclaring} />
           <OwnNumberProblem error={purchase.error} />
           {codeOf(purchase.error) === "number_insufficient_credit" && (
             <Link href={creditsHref} className={SECONDARY_BUTTON_SM}>
@@ -719,8 +741,8 @@ export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: s
   // The row goes with the number, so the outcome is said in a toast.
   const releaseFeedback = useActionFeedback(release, {
     errorDisplay: "inline",
-    successToast: (out) =>
-      out.released ? `${formatPhone(e164)} is given up. Its monthly charge has stopped.` : null,
+    // Also when it already was (`released: false`): the answer to an earlier press was lost.
+    successToast: `${formatPhone(e164)} is given up. Its monthly charge has stopped.`,
   });
   const write = useWriteAccess(session, "org:manage", "give a phone number up");
   const [confirming, setConfirming] = useState(false);

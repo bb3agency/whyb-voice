@@ -31,13 +31,16 @@ export function AddCallLine({ session }: { session: Session }) {
   const upTo = data.self_serve_up_to;
   const price = data.extra_line_inr_per_month;
   const canAdd = data.call_lines < upTo;
+  // The answer to the press was lost and the line was added all the same: asking for one more now
+  // would add a second.
+  const added = add.error != null && add.variables !== undefined && add.variables <= data.call_lines;
   const queued = add.data?.outcome === "queued" ? add.data.reason : null;
   return (
     <div className="space-y-2 py-3">
       {canAdd ? (
         <ActionButton
           variant="secondary-sm"
-          status={feedback.status}
+          status={added ? "idle" : feedback.status}
           pendingLabel="Adding"
           successLabel={add.data?.outcome === "queued" ? "Sent" : "Added"}
           disabled={!write.allowed || queued !== null}
@@ -53,7 +56,13 @@ export function AddCallLine({ session }: { session: Session }) {
           {queued}
         </p>
       )}
-      {add.error != null && <ProblemNotice error={add.error} />}
+      {added ? (
+        <p role="status" className="text-meta text-ink">
+          {`Added. You now have ${callsAtOnce(data.call_lines)}.`}
+        </p>
+      ) : (
+        add.error != null && <ProblemNotice error={add.error} />
+      )}
       <p className="text-meta text-ink-muted">
         {`More than ${upTo} at once: `}
         {price ? `${formatINRExact(price)} a month for each extra line. Our team sets it up.` : "price not available yet."}

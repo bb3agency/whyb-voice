@@ -70,10 +70,13 @@ function Statement({
 export function PurchaseCallingNumberTick({
   e164,
   value,
+  disabled = false,
   onChange,
 }: {
   e164: string;
   value: CallingNumbersAtPurchase | null;
+  /** While the purchase that carries it is on its way. */
+  disabled?: boolean;
   onChange: (next: CallingNumbersAtPurchase | null) => void;
 }) {
   const { session } = useClientRealm();
@@ -89,7 +92,7 @@ export function PurchaseCallingNumberTick({
         data={data}
         numbers={numbers}
         checked={value !== null}
-        disabled={false}
+        disabled={disabled}
         onChange={(on) =>
           onChange(
             on
