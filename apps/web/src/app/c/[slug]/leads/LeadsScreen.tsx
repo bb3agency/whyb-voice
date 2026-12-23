@@ -426,7 +426,7 @@ export function LeadsScreen() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={leads.isLoading}
+        summaryPending={leads.isLoading && "120 people. 12 at Interested, 8 at Ready to book."}
         // No count until there IS one: "0 leads" while loading is a statement about the
         // business, and the wrong one.
         summary={

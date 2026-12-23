@@ -144,7 +144,7 @@ export default function ClientHealthPage() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={board.isLoading}
+        summaryPending={board.isLoading && "3 accounts need attention. Worked out 12 Dec, 11:30 am."}
         summary={
           board.isLoading ? undefined : (
           <>

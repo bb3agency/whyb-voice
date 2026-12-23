@@ -95,7 +95,7 @@ export function HoldsScreen() {
       {/* The count an operator carries away, "how many, and is anything rotting", derived from
           the rows rather than read off the first one, so it holds if the order ever changes. */}
       <PageTop
-        summaryPending={queue.isLoading}
+        summaryPending={queue.isLoading && "3 accounts waiting. Longest wait: 13 days. These clients cannot call out until we act."}
         status={
           answered && breaching.length > 0 ? (
             <StatusPill tone="stop">{breaching.length} waiting over a week</StatusPill>

@@ -647,7 +647,7 @@ export function CallsScreen({ slug }: { slug: string }) {
   return (
     <PageStack>
       <PageTop
-        summaryPending={calls.isLoading}
+        summaryPending={calls.isLoading && "50+ calls. 4 need you, 3 to call back. Swipe a call for more."}
         // The denominator, only once the query has answered. With more pages behind it the loaded
         // length is a statement about our query, not their business, so it is not called a total.
         summary={
