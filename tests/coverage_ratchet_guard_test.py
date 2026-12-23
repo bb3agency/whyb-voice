@@ -60,6 +60,7 @@ import inspect
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -317,12 +318,16 @@ class TestAreasAreReal:
         offenders = ratchet.dead_patterns((mutated,))
         assert offenders == [f"area 'tenancy-session': pattern {gone!r} matches no file"]
 
-    def test_catches_a_new_ledger_module_nobody_guarded(self) -> None:
+    def test_catches_a_new_ledger_module_nobody_guarded(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Simulating the growth this design is judged on: somebody adds a module that
         declares an append-only table, in a package no area names.
 
-        The mutation is the REAL tree (a new package, removed again in `finally`) rather
-        than a fixture, because a fixture would prove only that the fixture parses.
+        The mutation is a copy of the REAL tree with a new package in it rather than a
+        fixture, because a fixture would prove only that the fixture parses. A copy, because
+        the shards of a sharded run share one tree: a file that comes and goes in it fails
+        whichever test is reading every module at that moment.
         `_ledger_model_files()` reads the LIVE `APPEND_ONLY_TABLES` from
         `apps/api/db/registry.py`, so a new ledger surface enrols itself the day it
         lands — which is the whole answer to "how does the area list stay honest".
@@ -330,24 +335,40 @@ class TestAreasAreReal:
         from apps.api.db.registry import APPEND_ONLY_TABLES
 
         ledger = next(iter(APPEND_ONLY_TABLES))
-        package = REPO_ROOT / "apps" / "api" / "_ratchet_probe"
-        probe = package / "models.py"
-        assert not package.exists(), "the probe package must not collide with real code"
+        for top in ("apps", "packages"):
+            shutil.copytree(
+                REPO_ROOT / top,
+                tmp_path / top,
+                ignore=lambda folder, names: [
+                    name
+                    for name in names
+                    if name in {"node_modules", ".next", "__pycache__", ".venv"}
+                    or (not name.endswith(".py") and Path(folder, name).is_file())
+                ],
+            )
+        defined_in = ratchet._defining_file
+        monkeypatch.setattr(ratchet, "REPO_ROOT", tmp_path)
+        # Resolved by import, so it answers with the running tree's path.
+        monkeypatch.setattr(
+            ratchet,
+            "_defining_file",
+            lambda target: tmp_path / defined_in(target).relative_to(REPO_ROOT),
+        )
+        before = ratchet.unguarded_surfaces()
+        assert before == [], "the copy must read as the tree does before the probe lands"
+
+        package = tmp_path / "apps" / "api" / "_ratchet_probe"
         package.mkdir()
-        try:
-            probe.write_text(
-                "class Probe:\n"
-                f'    __tablename__ = "{ledger}"\n'
-                "    # a second writer of an append-only ledger, in an unguarded package\n",
-                encoding="utf-8",
-            )
-            offenders = ratchet.unguarded_surfaces()
-            assert any(
-                "apps/api/_ratchet_probe/models.py" in o and "append-only" in o for o in offenders
-            )
-        finally:
-            probe.unlink(missing_ok=True)
-            package.rmdir()
+        (package / "models.py").write_text(
+            "class Probe:\n"
+            f'    __tablename__ = "{ledger}"\n'
+            "    # a second writer of an append-only ledger, in an unguarded package\n",
+            encoding="utf-8",
+        )
+        offenders = ratchet.unguarded_surfaces()
+        assert any(
+            "apps/api/_ratchet_probe/models.py" in o and "append-only" in o for o in offenders
+        )
 
 
 # ============================================================================

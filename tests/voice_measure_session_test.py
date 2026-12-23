@@ -152,7 +152,7 @@ async def test_a_body_with_a_field_it_does_not_know_is_still_answered(
 
 
 def _row(voice_id: str) -> Any:
-    return SimpleNamespace(voice_id=voice_id, gender="female")
+    return SimpleNamespace(voice_id=voice_id, gender="female", gender_tag=None)
 
 
 @pytest.fixture

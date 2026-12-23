@@ -228,12 +228,11 @@ export function TypeToIt({ agent, talk }: { agent: Agent; talk: TypedTalk }) {
                   ? "It answers with the script callers hear now."
                   : "It answers with your saved script."}
           </p>
-          {turns.length > 0 ? (
+          {/* Not while a reply is on its way: it would land in the cleared chat, under the old session. */}
+          {turns.length > 0 && !talk.pending ? (
             <button
               type="button"
               className={TEXT_ACTION}
-              // The reply still on its way would land in the cleared chat, under the old session.
-              disabled={talk.pending}
               onClick={() => {
                 talk.startOver();
                 input.current?.focus();
