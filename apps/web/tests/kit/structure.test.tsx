@@ -187,6 +187,16 @@ describe("NotificationCenter", () => {
     expect(screen.getByRole("button", { name: "Bell" }).textContent).toBe("");
   });
 
+  it("offers the retry its bell promises over a list that did not refresh, and keeps the list", async () => {
+    const onRetry = vi.fn();
+    render(<NotificationCenter heading="H" label="Bell: open to try again" state="ready" partial items={items} onRetry={onRetry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Bell: open to try again" }));
+    const panel = await screen.findByRole("dialog", { name: "H" });
+    expect(panel.textContent).toContain("Credit is running low");
+    fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it("says a failed read in words, marks the bell, and offers a retry", async () => {
     const onRetry = vi.fn();
     render(<NotificationCenter heading="H" label="Bell: we couldn't check" state="error" items={[]} onRetry={onRetry} />);

@@ -119,7 +119,10 @@ export function CommandPalette({
   }, [items, groups, query, phone, firstOnPhone]);
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
 
-  const activeId = flat.some((item) => item.id === pinned) ? pinned : (flat[0]?.id ?? null);
+  // Enter opens the best match. A group that stands above the others on a phone only because of the
+  // keyboard is not the best match for that: typing a name and pressing Enter would ask it instead.
+  const best = flat.find((item) => item.group !== firstOnPhone) ?? flat[0];
+  const activeId = flat.some((item) => item.id === pinned) ? pinned : (best?.id ?? null);
   const activeIndex = flat.findIndex((item) => item.id === activeId);
   const optionId = (id: string) => `${uid}-opt-${id}`;
 
@@ -247,7 +250,7 @@ export function CommandPalette({
                       {item.label}
                     </span>
                     {item.hint && (
-                      <span className="max-w-[45%] shrink-0 truncate text-right text-meta text-ink-muted">
+                      <span className="max-w-[45%] shrink-0 truncate text-right max-sm:whitespace-normal text-meta text-ink-muted">
                         {item.hint}
                       </span>
                     )}

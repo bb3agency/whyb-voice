@@ -154,8 +154,10 @@ export function NotificationCenter({
           </PopoverClose>
         </div>
 
-        {state === "error" ? (
-          <div className="space-y-2 px-3 py-3">
+        {/* With a list that did not refresh it stands over the list: the bell's own words say to open
+            it to try again. */}
+        {state === "error" || partial ? (
+          <div className={clsx("space-y-2 px-3 py-3", state !== "error" && "border-b border-line")}>
             <p className="text-body text-ink">{errorText}</p>
             {onRetry ? (
               <button
@@ -168,7 +170,8 @@ export function NotificationCenter({
               </button>
             ) : null}
           </div>
-        ) : state === "loading" ? (
+        ) : null}
+        {state === "error" ? null : state === "loading" ? (
           <p className="px-3 py-3 text-body text-ink-muted">{loadingText}</p>
         ) : items.length === 0 ? (
           <p className="px-3 py-4 text-body text-ink-muted">{emptyText}</p>
