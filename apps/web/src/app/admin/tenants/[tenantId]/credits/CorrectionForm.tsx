@@ -19,6 +19,7 @@ import {
   correctableEntries,
   creditReasonLabel,
   sameRupees,
+  toTwoDecimals,
   takesCreditAway,
   type AdjustmentResult,
   type Credits,
@@ -31,6 +32,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
 import { LotReceipt, lotIds } from "./lots";
+import { LandedReceipt, moneyInDoubt } from "./Landed";
 
 /**
  * TAKE A WRONG ENTRY BACK — by APPENDING a compensating `adjustment`, never by editing.
@@ -112,6 +114,28 @@ export function CorrectionForm({
       <WriteReceipt againLabel="Correct another entry" onAgain={() => correct.reset()} onClose={onClose}>
         <CorrectionOutcome result={correct.data} clientName={clientName} />
       </WriteReceipt>
+    );
+  }
+
+  // The opposite entry names the entry and the amount, so finding it says the lost answer was a yes.
+  const sent = correct.variables;
+  const landed =
+    sent &&
+    moneyInDoubt(correct.error) &&
+    wallet.entries.some((row) => row.ref === `adjust:${sent.entry.id}:${toTwoDecimals(sent.amountInr)}`);
+  if (sent && landed) {
+    return (
+      <LandedReceipt
+        title={`Corrected: ${formatINRExact(sent.amountInr)} ${takesCreditAway(sent.entry) ? "taken back" : "credited back"}`}
+        againLabel="Correct another entry"
+        onAgain={() => {
+          correct.reset();
+          setDraft(NO_CORRECTION);
+        }}
+        onClose={onClose}
+      >
+        The wallet now holds {formatINRExact(wallet.balance_inr)}.
+      </LandedReceipt>
     );
   }
 

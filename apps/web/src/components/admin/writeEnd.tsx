@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useRef, type ReactNode } from "react";
 
+import { useHoldDrawer } from "@/components/console/drawer";
 import { CopyButton } from "@/components/interior/copy-button";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -25,6 +26,13 @@ export function FormEnd({
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  // While its button works, a drawer round the form stays open: closed, the receipt has nowhere to
+  // stand, and a form opened anew would send the same money again.
+  useHoldDrawer(
+    Children.toArray(children).some(
+      (child) => isValidElement<{ type?: string; status?: string }>(child) && child.props.type === "submit" && child.props.status === "pending",
+    ),
+  );
   useEffect(() => {
     if (error != null) box.current?.scrollIntoView?.({ block: "nearest" });
   }, [error]);

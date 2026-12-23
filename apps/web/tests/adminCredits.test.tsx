@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
@@ -27,7 +28,7 @@ import { trialPath } from "@/lib/api/trials";
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
-import { problem, type Routes } from "./harness";
+import { noReply, problem, type Routes } from "./harness";
 
 /**
  * Credits — the screen that replaced a hand-assembled curl on the money-in path.
@@ -1053,7 +1054,7 @@ describe("restating an under-recorded payment", () => {
     });
     expect(restateButton().disabled).toBe(true);
     expect(
-      screen.getByText(/Enter the TOTAL the bank moved, not the difference/),
+      screen.getByText(/Enter the total the bank moved, not the difference/),
     ).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Total the bank moved"), {
@@ -1400,5 +1401,64 @@ describe("what the balance is made of", () => {
     expect(document.body.textContent).toContain(
       "repays that before it opens a new lot",
     );
+  });
+});
+
+/** The window was left and is looked at again, so every read on it is asked again. */
+async function comeBack() {
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((done) => setTimeout(done, 20));
+  });
+}
+
+afterEach(() => focusManager.setFocused(undefined));
+
+describe("a wallet write whose answer was lost", () => {
+  it.each([
+    [
+      "a payment",
+      CREDITS_PATH,
+      () => fillTopUp("UTR-900042", "2500.10"),
+      () => screen.getByRole("button", { name: /^Credit / }),
+      credits({ entries: [entry({ id: "e9", ref: "UTR-900042", delta_inr: "2500.10" }), entry()] }),
+      "Recorded: ₹2,500.10 credited",
+    ],
+    [
+      "a correction",
+      ADJUST_PATH,
+      () => fillCorrection(ENTRY, "2500"),
+      correctButton,
+      credits({
+        balance_inr: "0.00",
+        entries: [
+          entry({ id: "e9", reason: "adjustment", ref: `adjust:${ENTRY}:2500.00`, delta_inr: "-2500.00", reversible_inr: "0.00" }),
+          entry({ reversible_inr: "0.00" }),
+        ],
+      }),
+      "Corrected: ₹2,500.00 taken back",
+    ],
+    [
+      "a restatement",
+      RESTATE_PATH,
+      () => fillRestatement(REF, "50000"),
+      restateButton,
+      credits({ balance_inr: "50000.00", payments: [payment({ credited_inr: "50000.00", entries: 2 })] }),
+      `${REF} now credits ₹50,000.00`,
+    ],
+  ])("closes %s only once the ledger shows it", async (_what, path, fill, button, after, said) => {
+    let now = credits();
+    const { calls } = await render({ [CREDITS_READ]: () => now, [`POST ${path}`]: noReply() });
+    await fill();
+    await waitFor(() => expect(button().matches(":disabled")).toBe(false));
+    fireEvent.click(button());
+    await screen.findByRole("alert");
+    await comeBack();
+    expect(screen.queryByText(said)).toBeNull();
+    now = after;
+    await comeBack();
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 });

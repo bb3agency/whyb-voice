@@ -9,7 +9,7 @@ import { RupeeInput } from "@/components/admin/rupeeInput";
 import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { confirmationMatches } from "@/components/typedConfirmation";
-import { FIELD, NoticeBox, RestrictionNote, formatINRExact } from "@/components/ui";
+import { FIELD, NoticeBox, RestrictionNote, formatINRExact, formatIST } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
   comparePrices,
@@ -22,6 +22,7 @@ import {
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { Field, describedBy } from "./fields";
+import { moneyInDoubt } from "./Landed";
 
 /** What is wrong with one typed price, or null. An empty box is unfinished, not wrong. */
 function priceProblem(typed: string, voice: VoicePrice): string | null {
@@ -53,15 +54,19 @@ export function SetPriceForm({
   const save = useSetClientPrice(tenantId);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const write = useAdminAccess("admin:tenants", "set this client's price");
-  // Pre-filled with what they pay now, so lowering one voice never means retyping the other.
-  const [typed, setTyped] = useState<Record<string, string>>(() =>
-    Object.fromEntries(price.voices.map((v) => [v.voice, priceTyped(v.pays_inr_per_min.replace(/00$/, "")) ?? ""])),
+  // Filled with what they pay now, so lowering one voice never means retyping the other. Only what
+  // was typed is kept: a box nobody touched follows a price a colleague sets meanwhile, or saving
+  // this form would quietly put the old one back.
+  const [own, setTyped] = useState<Record<string, string>>({});
+  const typed: Record<string, string> = Object.fromEntries(
+    price.voices.map((v) => [v.voice, own[v.voice] ?? priceTyped(v.pays_inr_per_min.replace(/00$/, "")) ?? ""]),
   );
   const [reason, setReason] = useState("");
   const [held, setHeld] = useState(false);
   const [belowCost, setBelowCost] = useState(false);
   const [confirm, setConfirm] = useState("");
-  useUnsavedGuard(!save.data && `${reason}${confirm}`.trim() !== "");
+  const untouched = Object.keys(own).length === 0;
+  useUnsavedGuard(!save.data && (`${reason}${confirm}`.trim() !== "" || held || !untouched));
 
   const problems = price.voices.map((voice) => priceProblem(typed[voice.voice] ?? "", voice));
   const clear = priceTyped(typed.clear ?? "");
@@ -80,20 +85,30 @@ export function SetPriceForm({
   const mismatch = confirm.trim() !== "" && !confirmed;
   const ready = write.allowed && whole && !inverted && !nothing && (!losing || belowCost) && said && confirmed;
 
-  if (save.data) {
-    const [c, s] = save.data.voices;
+  // The price on file is the one that was sent, so its lost answer was a yes.
+  const landed =
+    save.variables !== undefined &&
+    moneyInDoubt(save.error) &&
+    price.special &&
+    price.history[0]?.reason === save.variables.reason &&
+    comparePrices(price.history[0]?.clear_inr_per_min ?? "0", save.variables.clear) === 0 &&
+    comparePrices(price.history[0]?.studio_inr_per_min ?? "0", save.variables.studio) === 0;
+  const done = save.data ?? (landed ? price : null);
+  if (done) {
+    const since = done.history[0]?.set_at;
     return (
       <WriteReceipt onClose={onClose}>
         <NoticeBox
           tone="ok"
-          title={`${clientName} now pays ${c.label} ${formatINRExact(c.pays_inr_per_min)} and ${s.label} ${formatINRExact(s.pays_inr_per_min)} a minute`}
+          title={`${clientName} now pays ${done.voices.map((v) => `${v.label} ${formatINRExact(v.pays_inr_per_min)}`).join(" and ")} a minute`}
         >
           <p className="mt-1">
+            {since ? `From ${formatIST(since, { year: true })}, on` : "On"} all credit they buy or are given.{" "}
             {heldInr === null
-              ? "Their next purchase is priced at this."
+              ? null
               : held
-                ? `The ${formatINRExact(heldInr)} they hold is at this price too.`
-                : "The credit they hold keeps its own price and is used first."}
+                ? `The ${formatINRExact(heldInr)} they hold costs no more than this either.`
+                : `The ${formatINRExact(heldInr)} they hold keeps its own price and is used first.`}
           </p>
         </NoticeBox>
       </WriteReceipt>
@@ -205,24 +220,28 @@ export function SetPriceForm({
           waitingFor={
             !write.allowed
               ? null
-              : !whole
-                ? "Type both prices."
-                : inverted
-                  ? "Studio cannot cost less than Clear."
-                  : nothing
-                    ? same("standard_inr_per_min")
-                      ? "These are the standard prices."
-                      : "They already pay this."
-                    : losing && !belowCost
-                      ? "Confirm that you mean to sell below cost."
-                      : !said
-                        ? "Say why."
-                        : !confirmed
-                          ? "Type the client's name to confirm."
-                          : null
+              : problems.some((problem) => problem !== null)
+                ? "Put the price right first."
+                : !whole
+                  ? "Type both prices."
+                  : inverted
+                    ? "Studio cannot cost less than Clear."
+                    : nothing
+                      ? untouched
+                        ? "Type the new price."
+                        : same("standard_inr_per_min")
+                          ? "These are the standard prices."
+                          : "They already pay this."
+                      : losing && !belowCost
+                        ? "Confirm that you mean to sell below cost."
+                        : !said
+                          ? "Say why."
+                          : !confirmed
+                            ? "Type the client's name to confirm."
+                            : null
           }
         >
-          {whole ? `Set Clear ${formatINRExact(clear)} and Studio ${formatINRExact(studio)}` : "Set the price"}
+          {whole && !(nothing && untouched) ? `Set Clear ${formatINRExact(clear)} and Studio ${formatINRExact(studio)}` : "Set the price"}
         </ActionButton>
         <RestrictionNote reason={write.reason} />
       </FormEnd>
@@ -248,11 +267,18 @@ export function EndPriceForm({
   useUnsavedGuard(!end.data && reason.trim() !== "");
   const said = reason.trim().length >= 3;
 
-  if (end.data) {
+  const landed = moneyInDoubt(end.error) && !price.special;
+  const done = end.data ?? (landed ? price : null);
+  if (done) {
+    const since = done.history[0]?.set_at;
     return (
       <WriteReceipt onClose={onClose}>
         <NoticeBox tone="ok" title={`${clientName} is back on the standard price`}>
-          <p className="mt-1">Credit they already bought keeps the price it has.</p>
+          <p className="mt-1">
+            {since ? `From ${formatIST(since, { year: true })}, new` : "New"} credit costs{" "}
+            {done.voices.map((v) => `${v.label} ${formatINRExact(v.pays_inr_per_min)}`).join(" and ")} a minute. Credit they
+            already bought keeps the price it has.
+          </p>
         </NoticeBox>
       </WriteReceipt>
     );

@@ -34,6 +34,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
+import { LandedReceipt, moneyInDoubt } from "./Landed";
 
 /**
  * GOODWILL CREDIT — the fourth write on this wallet, and the only one with no payment
@@ -123,6 +124,27 @@ export function GrantPanel({
       <WriteReceipt againLabel="Give more credit" onAgain={() => grant.reset()} onClose={onClose}>
         <Granted result={grant.data} clientName={clientName} />
       </WriteReceipt>
+    );
+  }
+
+  // The gift is on the ledger under this form's own reference, so its lost answer was a yes.
+  const landed = moneyInDoubt(grant.error) ? wallet.entries.find((entry) => entry.ref === `grant:${grantRef}`) : undefined;
+  if (landed) {
+    return (
+      <LandedReceipt
+        title={`${formatINRExact(landed.delta_inr)} given to ${clientName}`}
+        againLabel="Give more credit"
+        onAgain={() => {
+          grant.reset();
+          setAmountInr("");
+          setReason("");
+          setConfirm("");
+          setGrantRef(mintGrantRef());
+        }}
+        onClose={onClose}
+      >
+        Balance is now {formatINRExact(wallet.balance_inr)}.
+      </LandedReceipt>
     );
   }
 

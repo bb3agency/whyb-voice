@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
@@ -17,7 +18,7 @@ import { trialPath, type TrialStatus } from "@/lib/api/trials";
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
-import type { Routes } from "./harness";
+import { noReply, type Routes } from "./harness";
 
 /**
  * Making a client account paid with no payment behind it (D-890).
@@ -245,5 +246,31 @@ describe("ending a trial as converted", () => {
     expect(option.disabled).toBe(true);
     const stopped = screen.getByRole("option", { name: /We ended it/ }) as HTMLOptionElement;
     expect(stopped.disabled).toBe(false);
+  });
+});
+
+/** The window was left and is looked at again, so every read on it is asked again. */
+async function comeBack() {
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((done) => setTimeout(done, 20));
+  });
+}
+
+afterEach(() => focusManager.setFocused(undefined));
+
+describe("making an account paid when the answer was lost", () => {
+  it("shows it was done once the account reads as paid", async () => {
+    let now = status();
+    const { calls } = await render({ [PAID]: () => now, [`POST ${PAID}`]: noReply() });
+    await openForm();
+    await waitFor(() => expect(submit().disabled).toBe(false));
+    fireEvent.click(submit());
+    await screen.findByRole("alert");
+    now = made().status;
+    await comeBack();
+    expect(await screen.findByText("Sri Traders is now a paid account")).toBeTruthy();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 });

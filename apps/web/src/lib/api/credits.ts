@@ -541,7 +541,7 @@ export function topupRestatementConfirmation(paymentRef: string, correctedAmount
 export function restatementAmountProblem(raw: string): string | null {
   switch (rupeeFault(raw)) {
     case "missing":
-      return "Enter the TOTAL the bank moved, exactly as the statement shows it.";
+      return "Enter the total the bank moved, exactly as the statement shows it.";
     case "shape":
       return `${DIGITS_ONLY} The total the bank moved — not the difference.`;
     case "zero":

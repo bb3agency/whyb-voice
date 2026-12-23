@@ -1,14 +1,15 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import { PricePanel } from "@/app/admin/tenants/[tenantId]/credits/PricePanel";
-import { clientPricePath, comparePrices, priceTyped } from "@/lib/api/clientPrice";
+import { clientPricePath, comparePrices, priceTyped, type ClientPrice } from "@/lib/api/clientPrice";
 
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute } from "./adminRoute";
 import { SPECIAL_PRICE, STANDARD_PRICE } from "./fixtures/clientPrice";
-import { problem, type Routes } from "./harness";
+import { noReply, problem, type Routes } from "./harness";
 
 const TENANT = "0192f0aa-5555-7000-8000-0000000000a1";
 const PATH = clientPricePath(TENANT);
@@ -34,6 +35,17 @@ function finish() {
   type(/^Why$/, "first client");
   type(/Type the client's name to confirm/, NAME);
 }
+
+/** The window was left and is looked at again, so every read on it is asked again. */
+async function comeBack() {
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((done) => setTimeout(done, 20));
+  });
+}
+
+afterEach(() => focusManager.setFocused(undefined));
 
 describe("a client's price per minute", () => {
   it("says the standard price while no other is agreed", async () => {
@@ -75,7 +87,12 @@ describe("a client's price per minute", () => {
     expect(
       await screen.findByText("Sri Clinic now pays Clear ₹4.25 and Studio ₹5.90 a minute"),
     ).toBeTruthy();
-    expect(screen.getByText("The ₹2,500.00 they hold is at this price too.")).toBeTruthy();
+    // Which client, which price, from when, and what happens to the credit they hold.
+    expect(
+      screen.getByText(
+        "From 23 Dec 2026, 11:00 am, on all credit they buy or are given. The ₹2,500.00 they hold costs no more than this either.",
+      ),
+    ).toBeTruthy();
   });
 
   it.each([
@@ -86,6 +103,9 @@ describe("a client's price per minute", () => {
   ])("holds the button and says why for Clear %s and Studio %s", async (clear, studio, said) => {
     await show();
     const dialog = await openForm();
+    expect(within(dialog).getByText("Type the new price.")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Set the price" })).toBeTruthy();
+    type(/^Clear, a minute/, "4.00");
     type(/^Clear, a minute/, clear);
     type(/^Studio, a minute/, studio);
     finish();
@@ -140,6 +160,78 @@ describe("a client's price per minute", () => {
     expect(await screen.findByText("Sri Clinic is back on the standard price")).toBeTruthy();
     const write = calls.find((call) => call.method === "POST")!;
     expect(write.headers["X-Confirm-Action"]).toBe(`end_client_price:${TENANT}`);
+  });
+
+  it("lists a price among the earlier ones only once it is over", async () => {
+    const first = await show({ [PATH]: SPECIAL_PRICE });
+    await screen.findByText("Special");
+    expect(screen.queryByText("Earlier prices")).toBeNull();
+    first.unmount();
+    const older = { ...SPECIAL_PRICE.history[0], clear_inr_per_min: "4.4000", reason: "the first offer" };
+    const { container } = await show({ [PATH]: { ...SPECIAL_PRICE, history: [SPECIAL_PRICE.history[0], older] } });
+    fireEvent.click(await screen.findByText("Earlier prices"));
+    expect(container.textContent).toContain("the first offer");
+    expect(container.textContent!.split("first client")).toHaveLength(2);
+  });
+
+  it("says how much of what they hold was bought at a higher price", async () => {
+    await show({ [PATH]: { ...SPECIAL_PRICE, held_above_price_inr: "1200.00" } });
+    expect(await screen.findByText(/^₹1,200.00 they hold was bought at a higher price/)).toBeTruthy();
+  });
+
+  it("says a typed price is wrong, not missing", async () => {
+    await show();
+    await openForm();
+    type(/^Clear, a minute/, "4.60");
+    finish();
+    expect(screen.getByText("Put the price right first.")).toBeTruthy();
+    expect(screen.queryByText("Type both prices.")).toBeNull();
+  });
+
+  it("follows a colleague's new price in a box nobody touched", async () => {
+    let now: ClientPrice = SPECIAL_PRICE;
+    await show({ [PATH]: () => now });
+    await openForm("Change the price");
+    type(/^Clear, a minute/, "4.10");
+    now = {
+      ...SPECIAL_PRICE,
+      voices: [SPECIAL_PRICE.voices[0], { ...SPECIAL_PRICE.voices[1], special_inr_per_min: "5.5000", pays_inr_per_min: "5.5000" }],
+    };
+    await comeBack();
+    expect(box(/^Studio, a minute/).value).toBe("5.50");
+    expect(box(/^Clear, a minute/).value).toBe("4.10");
+  });
+
+  it("shows the receipt when the answer was lost and the price on file is the one sent", async () => {
+    let now: ClientPrice = STANDARD_PRICE;
+    const { calls } = await show({
+      [PATH]: () => now,
+      [`POST ${PATH}`]: () => {
+        now = SPECIAL_PRICE;
+        return noReply();
+      },
+    });
+    await openForm();
+    type(/^Clear, a minute/, "4.25");
+    type(/^Studio, a minute/, "5.90");
+    finish();
+    fireEvent.click(screen.getByRole("button", { name: "Set Clear ₹4.25 and Studio ₹5.90" }));
+    await screen.findByRole("alert");
+    await comeBack();
+    expect(await screen.findByText("Sri Clinic now pays Clear ₹4.25 and Studio ₹5.90 a minute")).toBeTruthy();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  });
+
+  it("keeps the form when the answer was lost and the price on file is another", async () => {
+    await show({ [`POST ${PATH}`]: noReply() });
+    const dialog = await openForm();
+    type(/^Clear, a minute/, "4.25");
+    finish();
+    fireEvent.click(screen.getByRole("button", { name: /^Set Clear/ }));
+    await within(dialog).findByRole("alert");
+    await comeBack();
+    expect(screen.queryByText(/now pays/)).toBeNull();
+    expect(box(/^Clear, a minute/).value).toBe("4.25");
   });
 
   it("offers no price to an invoiced account, and none to an operator who may not set it", async () => {

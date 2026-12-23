@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsMutating } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -272,17 +273,21 @@ function ledgerState(
 /** The way back to the list of fixes, asking first when this one already holds typed words. */
 function BackToChoices({ onBack }: { onBack: () => void }) {
   const [asking, setAsking] = useState(false);
+  // A refund or a gift on its way answers to its own form: left now, the receipt is lost, and the
+  // same gift given again from a new form is a second one.
+  const sending = useIsMutating() > 0;
   return (
     <div className="mb-3">
       <button
         type="button"
         className={TEXT_ACTION}
+        disabled={sending}
         onClick={() => (hasOpenDrafts() ? setAsking(true) : onBack())}
       >
         <ChevronLeft aria-hidden className="h-4 w-4" />
         All fixes
       </button>
-      {asking && <LeaveDraftDialog onStay={() => setAsking(false)} onLeave={onBack} />}
+      {asking && !sending && <LeaveDraftDialog onStay={() => setAsking(false)} onLeave={onBack} />}
     </div>
   );
 }

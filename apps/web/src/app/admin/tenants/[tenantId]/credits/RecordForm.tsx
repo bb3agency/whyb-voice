@@ -18,6 +18,7 @@ import {
   referenceCaution,
   referenceProblem,
   rupeeProblem,
+  sameRupees,
   type Credits,
   type TopUpResult,
   type useRecordTopUp,
@@ -31,6 +32,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
 import { LotReceipt, lotIds } from "./lots";
+import { LandedReceipt, moneyInDoubt } from "./Landed";
 
 /**
  * RECORD A PAYMENT — money that has already arrived by bank transfer, read off a statement.
@@ -184,6 +186,33 @@ export function RecordForm({
       <WriteReceipt againLabel="Record another payment" onAgain={() => save.reset()} onClose={onClose}>
         <Outcome result={save.data} />
       </WriteReceipt>
+    );
+  }
+
+  // The payment is on the ledger under its own reference, so its lost answer was a yes.
+  const sent = save.variables;
+  const landed =
+    sent && moneyInDoubt(save.error)
+      ? wallet.entries.find(
+          (entry) =>
+            entry.reason === "topup" &&
+            entry.ref === normalizeReference(sent.paymentRef) &&
+            sameRupees(entry.delta_inr, sent.amountInr),
+        )
+      : undefined;
+  if (landed) {
+    return (
+      <LandedReceipt
+        title={`Recorded: ${formatINRExact(landed.delta_inr)} credited`}
+        againLabel="Record another payment"
+        onAgain={() => {
+          save.reset();
+          setDraft(EMPTY);
+        }}
+        onClose={onClose}
+      >
+        Against {landed.ref}. The wallet now holds {formatINRExact(wallet.balance_inr)}.
+      </LandedReceipt>
     );
   }
 

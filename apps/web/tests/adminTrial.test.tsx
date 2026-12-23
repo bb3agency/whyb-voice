@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
@@ -17,7 +18,7 @@ import {
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
-import { problem, type Routes } from "./harness";
+import { noReply, problem, type Routes } from "./harness";
 
 /**
  * Trial periods, from the console — the control that did not exist (D-577).
@@ -359,5 +360,45 @@ describe("the trial control on the credits screen", () => {
     expect(document.body.textContent).toContain(
       "Sri Traders has never been given a trial",
     );
+  });
+});
+
+/** The window was left and is looked at again, so every read on it is asked again. */
+async function comeBack() {
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((done) => setTimeout(done, 20));
+  });
+}
+
+afterEach(() => focusManager.setFocused(undefined));
+
+describe("a trial whose answer was lost", () => {
+  it("closes the form once the trial read again is the new one", async () => {
+    let now: TrialStatus | null = null;
+    await render({ [TRIAL_PATH]: () => now, [`POST ${TRIAL_PATH}`]: noReply() });
+    await fillTrial("14");
+    await waitFor(() => expect(startButton().disabled).toBe(false));
+    fireEvent.click(startButton());
+    await screen.findByRole("alert");
+    await comeBack();
+    expect(screen.getByLabelText("Days on us")).toBeTruthy();
+    now = trial();
+    await comeBack();
+    await waitFor(() => expect(screen.queryByLabelText("Days on us")).toBeNull());
+  });
+
+  it("closes the end form once the trial has ended", async () => {
+    let now = trial();
+    await render({ [TRIAL_PATH]: () => now, [`POST ${TRIAL_PATH}/end`]: noReply() });
+    fireEvent.click(await screen.findByRole("button", { name: "End trial" }));
+    fireEvent.change(await screen.findByLabelText("How it ended"), { target: { value: "stopped" } });
+    fireEvent.change(screen.getByLabelText("Why this trial is ending (required)"), { target: { value: "given by mistake" } });
+    fireEvent.submit(screen.getByLabelText("How it ended").closest("form")!);
+    await screen.findByRole("alert");
+    now = trial({ active: false, status: "stopped", ended_at: "2026-09-10T05:30:00Z" });
+    await comeBack();
+    await waitFor(() => expect(screen.queryByLabelText("How it ended")).toBeNull());
   });
 });

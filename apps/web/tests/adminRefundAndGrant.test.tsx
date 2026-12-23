@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
@@ -23,7 +24,7 @@ import { trialPath } from "@/lib/api/trials";
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
-import { problem, type Routes } from "./harness";
+import { noReply, problem, stillLoading, type Routes } from "./harness";
 
 /**
  * THE TWO WRITES ON THIS WALLET THAT HAD NO CALLER — money back out, and money given away.
@@ -639,5 +640,94 @@ describe("the two new panels' accessibility", () => {
       screen.getByRole("dialog"),
       "admin/tenants/[tenantId]/credits (grant open)",
     );
+  });
+});
+
+/** The window was left and is looked at again, so every read on it is asked again. */
+async function comeBack() {
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((done) => setTimeout(done, 20));
+  });
+}
+
+afterEach(() => focusManager.setFocused(undefined));
+
+describe("money whose answer was lost", () => {
+  const spent = (over: Partial<LedgerEntry>): LedgerEntry => ({
+    ...entry(),
+    id: "0192f0aa-5555-7000-8000-0000000000fa",
+    occurred_at: "2026-09-13T05:30:00Z",
+    reversible_inr: "0.00",
+    ...over,
+  });
+
+  it("closes a gift the ledger shows, so it cannot be given twice", async () => {
+    let now = credits();
+    const { calls } = await render({
+      [CREDITS_READ]: () => now,
+      [`POST ${GRANT_PATH}`]: (call: { body: string | null }) => {
+        const { grant_ref } = JSON.parse(call.body ?? "{}") as { grant_ref: string };
+        const given = spent({ reason: "grant", ref: `grant:${grant_ref}`, delta_inr: "5000.00" });
+        now = credits({ balance_inr: "7500.00", entries: [given, entry()] });
+        return noReply();
+      },
+    });
+    await fillGrant();
+    fireEvent.click(button(GRANT_SUBMIT));
+    await screen.findByRole("alert");
+    await comeBack();
+    expect(await screen.findByText("₹5,000.00 given to Sri Traders")).toBeTruthy();
+    expect(screen.queryByRole("button", GRANT_SUBMIT)).toBeNull();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  });
+
+  it("closes a refund once its own line is on the ledger", async () => {
+    let now = credits();
+    await render({
+      [CREDITS_READ]: () => now,
+      [`POST ${REFUND_PATH}`]: () => {
+        const back = spent({ reason: "refund", ref: "rfnd_1", delta_inr: "-1000.00" });
+        now = credits({ balance_inr: "1500.00", entries: [back, entry()], payments: [payment({ refundable_inr: "1500.00" })] });
+        return noReply();
+      },
+    });
+    await fillRefund({ amount: "1000" });
+    fireEvent.click(button(REFUND_SUBMIT));
+    await screen.findByRole("alert");
+    await comeBack();
+    expect(await screen.findByText("₹1,000.00 refunded to Sri Traders")).toBeTruthy();
+    expect(screen.queryByRole("button", REFUND_SUBMIT)).toBeNull();
+  });
+
+  it("never calls a refund done because the client's calls used some of the credit", async () => {
+    let now = credits();
+    const { calls } = await render({
+      [CREDITS_READ]: () => now,
+      [`POST ${REFUND_PATH}`]: () => {
+        const call = spent({ reason: "usage", ref: null, delta_inr: "-1000.00" });
+        now = credits({ balance_inr: "1500.00", entries: [call, entry()], payments: [payment({ refundable_inr: "1500.00" })] });
+        return noReply();
+      },
+    });
+    await fillRefund({ amount: "1000" });
+    fireEvent.click(button(REFUND_SUBMIT));
+    await screen.findByRole("alert");
+    await comeBack();
+    expect(calls.filter((call) => call.path === CREDITS_READ).length).toBeGreaterThan(1);
+    expect(screen.queryByText(/refunded to Sri Traders/)).toBeNull();
+    expect(screen.getByRole("button", REFUND_SUBMIT)).toBeTruthy();
+  });
+
+  it("cannot be walked away from while the money is on its way", async () => {
+    await render({ [`POST ${GRANT_PATH}`]: stillLoading() });
+    await fillGrant();
+    const back = () => screen.getByRole("button", { name: "All fixes" }) as HTMLButtonElement;
+    expect(back().disabled).toBe(false);
+    fireEvent.click(button(GRANT_SUBMIT));
+    await waitFor(() => expect(back().disabled).toBe(true));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.getByLabelText("How much to give")).toBeTruthy();
   });
 });

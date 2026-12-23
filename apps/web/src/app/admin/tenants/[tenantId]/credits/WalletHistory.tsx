@@ -224,7 +224,7 @@ function LedgerView({
         label="Credit ledger, newest first"
       />
       <p className="pt-2 text-meta text-ink-muted">
-        The newest {LEDGER_LIMIT}. Entries cannot be edited or removed. An older payment may not be listed.{" "}
+        The newest {LEDGER_LIMIT}. An older payment may not be listed.{" "}
         <InfoTip label="a missing reference">
           The server checks a repeated reference against the whole ledger, not only what is shown here.
         </InfoTip>

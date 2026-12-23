@@ -14,7 +14,7 @@ import { RupeeInput } from "@/components/admin/rupeeInput";
 import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
 import { CopyButton } from "@/components/interior/copy-button";
 import { useAdminAccess } from "@/app/admin/access";
-import type { Credits, Payment } from "@/lib/api/credits";
+import { sameRupees, type Credits, type Payment } from "@/lib/api/credits";
 import {
   bonusClawedBack,
   refundBlockReason,
@@ -29,6 +29,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
+import { LandedReceipt, moneyInDoubt } from "./Landed";
 
 /**
  * REFUNDS — the one control on this screen where money leaves the building.
@@ -99,6 +100,7 @@ export function RefundPanel({
   const [amountInr, setAmountInr] = useState("");
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [linesWhenSent, setLinesWhenSent] = useState<ReadonlySet<string>>(new Set());
 
   useUnsavedGuard(`${amountInr}${reason}${confirm}`.trim() !== "");
 
@@ -126,6 +128,39 @@ export function RefundPanel({
           taken back with a correction.
         </p>
       </div>
+    );
+  }
+
+  // Only a refund line that was not on the ledger when this was sent proves it. Less left to refund
+  // does not: the client's own calls lower that figure too, and so does a refund the provider never
+  // answered for. Until the line is there a second press is the same refund to the server.
+  const sent = refund.variables;
+  const returned = sent && (sent.amountInr.trim() || sent.payment.credited_inr);
+  const landed =
+    returned !== undefined && moneyInDoubt(refund.error)
+      ? wallet.entries.find(
+          (row) =>
+            row.reason === "refund" &&
+            !linesWhenSent.has(row.id) &&
+            sameRupees(row.delta_inr.replace(/^-/, ""), returned),
+        )
+      : undefined;
+  if (sent && returned && landed) {
+    return (
+      <LandedReceipt
+        title={`${formatINRExact(returned)} refunded to ${clientName}`}
+        againLabel="Refund another payment"
+        onAgain={() => {
+          refund.reset();
+          setPaymentRef("");
+          setAmountInr("");
+          setReason("");
+          setConfirm("");
+        }}
+        onClose={onClose}
+      >
+        Balance is now {formatINRExact(wallet.balance_inr)}. Do not issue it again.
+      </LandedReceipt>
     );
   }
 
@@ -165,6 +200,7 @@ export function RefundPanel({
         onSubmit={(event) => {
           event.preventDefault();
           if (!ready || draft === null) return;
+          setLinesWhenSent(new Set(wallet.entries.map((row) => row.id)));
           refund.mutate(draft, {
             onSuccess: () => {
               // The receipt takes the form's place, so nothing is left to press again: the

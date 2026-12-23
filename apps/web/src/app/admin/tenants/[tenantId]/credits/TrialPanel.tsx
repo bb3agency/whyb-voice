@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
@@ -19,6 +19,8 @@ import {
 import { Drawer } from "@/components/console/drawer";
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useLanded } from "@/app/admin/useLanded";
+import { useToast } from "@/components/arc/toast";
 import { adminSession } from "@/lib/api/admin";
 import {
   trialStatusLabel,
@@ -76,8 +78,22 @@ export function TrialPanel({
   const setMode = (next: "start" | "end" | null) => {
     resetIfSettled(start);
     resetIfSettled(end);
+    startedWhenOpened.current = trial.data?.started_at ?? null;
     setShown(next);
   };
+
+  // A start or an end whose answer was lost: the trial read since says it was done.
+  const { toast } = useToast();
+  const startedWhenOpened = useRef<string | null>(null);
+  const now = trial.data ?? null;
+  useLanded(start.error, mode === "start" && now?.active === true && now.started_at !== startedWhenOpened.current, () => {
+    toast({ kind: "success", title: `${clientName} is on a trial until ${now ? formatIST(now.ends_at, { year: true }) : ""}` });
+    setMode(null);
+  });
+  useLanded(end.error, mode === "end" && now !== null && !now.active, () => {
+    toast({ kind: "success", title: `${clientName}'s trial has ended` });
+    setMode(null);
+  });
 
   if (trial.isLoading) {
     return (

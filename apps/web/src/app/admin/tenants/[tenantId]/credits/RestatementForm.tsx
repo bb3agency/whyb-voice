@@ -28,6 +28,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
 import { LotRestatementReceipt, lotIds } from "./lots";
+import { LandedReceipt, moneyInDoubt } from "./Landed";
 
 /**
  * PUT RIGHT A PAYMENT RECORDED FOR LESS THAN THE BANK MOVED (D-89).
@@ -102,6 +103,24 @@ export function RestatementForm({
       <WriteReceipt againLabel="Restate another payment" onAgain={() => restate.reset()} onClose={onClose}>
         <RestatementOutcome result={restate.data} clientName={clientName} />
       </WriteReceipt>
+    );
+  }
+
+  const sent = restate.variables;
+  const since = sent && wallet.payments.find((row) => row.payment_ref === sent.payment.payment_ref);
+  if (sent && since && moneyInDoubt(restate.error) && sameRupees(since.credited_inr, sent.correctedAmountInr)) {
+    return (
+      <LandedReceipt
+        title={`${since.payment_ref} now credits ${formatINRExact(since.credited_inr)}`}
+        againLabel="Restate another payment"
+        onAgain={() => {
+          restate.reset();
+          setDraft(NO_RESTATEMENT);
+        }}
+        onClose={onClose}
+      >
+        The wallet now holds {formatINRExact(wallet.balance_inr)}.
+      </LandedReceipt>
     );
   }
 
@@ -277,7 +296,7 @@ export function RestatementForm({
                 : !payment
                   ? "Pick the under-recorded payment first."
                   : !totalReady
-                    ? "Enter the TOTAL the bank moved, not the difference."
+                    ? "Enter the total the bank moved, not the difference."
                     : !confirmed
                       ? "Type the total again to confirm."
                       : !reasonReady

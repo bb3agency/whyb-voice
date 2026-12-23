@@ -36,6 +36,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
+import { LandedReceipt, moneyInDoubt } from "./Landed";
 
 /** How the account became paid, in the operator's words. Keyed by `first_paid_via`. */
 const PAID_VIA: Record<string, string> = {
@@ -132,7 +133,13 @@ export function PaidStatusPanel({
         description={clientName}
         width="lg"
       >
-        <MakePaidForm tenantId={tenantId} clientName={clientName} trial={state.trial} onClose={() => setOpen(false)} />
+        <MakePaidForm
+          tenantId={tenantId}
+          clientName={clientName}
+          trial={state.trial}
+          paid={state.paid}
+          onClose={() => setOpen(false)}
+        />
       </Drawer>
     </Section>
   );
@@ -142,11 +149,14 @@ function MakePaidForm({
   tenantId,
   clientName,
   trial,
+  paid,
   onClose,
 }: {
   tenantId: string;
   clientName: string;
   trial: PaidStatus["trial"];
+  /** Paid by now, whoever did it. */
+  paid: boolean;
   onClose: () => void;
 }) {
   const make = useMakePaid(adminSession(), tenantId);
@@ -177,6 +187,14 @@ function MakePaidForm({
       <WriteReceipt onClose={onClose}>
         <MadePaid result={make.data} clientName={clientName} />
       </WriteReceipt>
+    );
+  }
+
+  if (paid && moneyInDoubt(make.error)) {
+    return (
+      <LandedReceipt title={`${clientName} is now a paid account`} onClose={onClose}>
+        {make.variables?.grant ? "Look for the credit in Wallet history before giving it again." : null}
+      </LandedReceipt>
     );
   }
 

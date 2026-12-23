@@ -13,6 +13,7 @@ import {
   Skeleton,
   formatINRExact,
   formatIST,
+  hasNonZeroDigit,
 } from "@/components/ui";
 import { Why } from "@/components/why";
 import { useClientPrice, type ClientPrice } from "@/lib/api/clientPrice";
@@ -81,6 +82,12 @@ export function PricePanel({
         </p>
       )}
 
+      {state.special && hasNonZeroDigit(state.held_above_price_inr) && (
+        <p className="mt-3 text-body text-ink-muted">
+          {formatINRExact(state.held_above_price_inr)} they hold was bought at a higher price. It keeps it, and is used first.
+        </p>
+      )}
+
       {state.not_available ? (
         <p className="mt-3 text-body text-ink-muted">{state.not_available}</p>
       ) : write.reason ? (
@@ -100,7 +107,8 @@ export function PricePanel({
         </div>
       )}
 
-      {state.history.length > (set ? 1 : 0) && <PriceHistory history={state.history} />}
+      {/* The price in force is said above, so it is not among the earlier ones. */}
+      {state.history.length > (set ? 1 : 0) && <PriceHistory history={set ? state.history.slice(1) : state.history} />}
 
       <Drawer
         open={open !== null}

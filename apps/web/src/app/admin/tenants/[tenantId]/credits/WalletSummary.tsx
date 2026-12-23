@@ -127,8 +127,8 @@ export function LedgerUnreadable() {
 
 /**
  * WHICH remedy, for which mistake — named where an operator looks for it, which is after
- * the mistake. On every branch (it depends on no read), word for word, with the rule itself on the
- * closed panel and the three cases behind it: the
+ * the mistake. On every branch (it depends on no read), word for word, with the three cases behind
+ * the closed panel; the rule itself is said once, under the page's title: the
  * instinct on finding a wrong credit is to look for an edit or a delete, there is none
  * (`scripts/check_ledger_immutability.py`), and it carries the guarded credit-stop
  * sentence. The duplicate case belongs to the reconciliation script, because a duplicate is
@@ -136,11 +136,8 @@ export function LedgerUnreadable() {
  */
 export function CorrectionCard() {
   return (
-    <FoldedPanel title="If a credit was wrong" subtitle="Never edit or delete. Add one opposite entry.">
-      <p className="text-body text-ink-muted">
-        Entries cannot be edited or deleted. The wrong one stays as the record.
-      </p>
-      <ul className="mt-3 max-w-[80ch] space-y-3 text-body text-ink-muted">
+    <FoldedPanel title="If a credit was wrong" subtitle="What to do for each mistake.">
+      <ul className="max-w-[80ch] space-y-3 text-body text-ink-muted">
         <li>
           <span className="font-semibold text-ink">Too much was credited.</span> Press Fix or adjust, then{" "}
           <span className="font-semibold">Correct a wrong entry</span>. The balance may go below zero: outgoing calls stop and their agents stop answering incoming ones until you add credit
