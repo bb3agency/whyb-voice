@@ -86,7 +86,7 @@ import { asText } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 import { describeViewDays, endsToday, fromViewDays, toViewDays } from "@/lib/viewDays";
 
-import { CallAgain } from "./CallAgain";
+import { CallAgain, type CallAgainScope } from "./CallAgain";
 import { RetentionLine } from "./RetentionLine";
 import { callColumns, liveOf } from "./callColumns";
 import { CallsPhoneList } from "./CallsPhoneList";
@@ -575,6 +575,22 @@ export function CallsScreen({ slug }: { slug: string }) {
     ...(status ? [{ id: "status", label: `Only ${wordsFor(STATUS_WORDS, status)} calls`, onRemove: () => setStatus(undefined) }] : []),
   ];
 
+  /* Offered only where the list IS the unanswered: with another way of ending, or another status, chosen
+     as well, the list is shorter than the people it would ring. */
+  const showsMissed =
+    outcome === "missed" ? status === undefined || status === "missed" : outcome === undefined && status === "missed";
+  const againScope: CallAgainScope = {
+    direction,
+    fromDay: dates?.start,
+    toDay: dates?.end,
+    testCalls,
+    agentId,
+    campaignId,
+    inboundLineId,
+    followUp: followUpFilter,
+    callbackOpen,
+  };
+
   /** What the controls above the table already show is not said again in a chip under them. */
   const shownByControl = new Set(["outcome", "dates", "direction", "follow-up", "callback", "tests"]);
   const chips = phone ? active : active.filter((one) => !shownByControl.has(one.id));
@@ -684,13 +700,13 @@ export function CallsScreen({ slug }: { slug: string }) {
       />
       {/* Retrying the unanswered: offered on the views that show them, the Missed filter (D-893 L1)
           and the dashboard's "missed calls" link, which is the same calls by their status. */}
-      {(outcome === "missed" || status === "missed") && dispatch.allowed && (calls.data ? rows.length > 0 : !calls.error) ? (
+      {showsMissed && dispatch.allowed && (calls.data ? rows.length > 0 : !calls.error) ? (
         // A plan waiting for an answer brings a frame of its own.
         <Panel className="has-[[data-pip=decide]]:border-0 has-[[data-pip=decide]]:p-0">
           <CallAgain
             session={session}
             dialers={dialers}
-            scope={{ direction, fromDay: dates?.start, toDay: dates?.end, testCalls, agentId, campaignId, inboundLineId, followUp: followUpFilter, callbackOpen }}
+            scope={againScope}
           />
         </Panel>
       ) : null}

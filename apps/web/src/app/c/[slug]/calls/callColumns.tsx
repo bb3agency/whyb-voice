@@ -309,10 +309,10 @@ export function callColumns({
     header: "Agent",
     hideBelow: "xl", card: "none",
     cell: (call) =>
-      // One line with the mark, the whole name on hover: a long name wrapped to three lines and
-      // made every row as tall.
+      // Two lines at most beside the mark, the whole name on hover: a long one made every row as
+      // tall as itself.
       call.agent_name ? (
-        <span title={call.agent_name} className="block min-w-22 max-w-40">
+        <span title={call.agent_name} className="block min-w-22 max-w-40 [&>span>span:last-child]:line-clamp-2">
           <AgentName id={call.agent_id} name={call.agent_name} />
         </span>
       ) : (

@@ -177,16 +177,17 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /** Who a call-back is for, in one line: their name, or the number when no name is known. */
-const whoFor = (row: ScheduledCallback) => row.name ?? formatPhone(row.phone_e164);
+const whoFor = (row: ScheduledCallback) => row.name?.trim() || formatPhone(row.phone_e164);
 
 /** The person, name first and number under it, as Leads and Call logs show them. */
 function Person({ row }: { row: ScheduledCallback }) {
+  const named = Boolean(row.name?.trim());
   const number = (
-    <MonoValue className={`whitespace-nowrap tabular-nums ${row.name ? "text-meta text-ink-muted" : "text-ink"}`}>
+    <MonoValue className={`whitespace-nowrap tabular-nums ${named ? "text-meta text-ink-muted" : "text-ink"}`}>
       {formatPhone(row.phone_e164)}
     </MonoValue>
   );
-  if (!row.name) return number;
+  if (!named) return number;
   return (
     <>
       <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{row.name}</span>
@@ -306,7 +307,11 @@ export function CallbacksScreen() {
   const phone = useMediaQuery("(max-width: 639px)");
   const agentOf = (row: ScheduledCallback) => {
     const agent = agents?.find((each) => each.id === row.agent_id);
-    return agent ? <AgentName id={agent.id} name={agent.name} className="sm:min-w-24" /> : null;
+    return agent ? (
+      <span title={agent.name}>
+        <AgentName id={agent.id} name={agent.name} className="sm:min-w-24 [&>span:last-child]:line-clamp-2" />
+      </span>
+    ) : null;
   };
 
   /** Rung by hand: one still waiting, or one that never got through. The rest were called, called off

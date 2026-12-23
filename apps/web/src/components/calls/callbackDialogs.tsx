@@ -78,6 +78,7 @@ export function MoveCallbackDialog({
 }) {
   const when = useCallbackWhen(from);
   const submit = () => {
+    if (status === "pending") return;
     const at = when.check();
     if (at) onMove(at);
   };

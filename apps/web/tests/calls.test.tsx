@@ -662,6 +662,24 @@ describe("calling the unanswered again from one campaign's calls", () => {
     expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
   });
 
+  it("is not offered when the list is narrowed to fewer than the unanswered", async () => {
+    window.history.replaceState(null, "", "/?status=busy");
+    await renderClientPage(page, {
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch"] },
+      "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
+      "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
+      "/v1/calls?status=busy&limit=100": [call()],
+      "/v1/calls?status=busy&outcome=missed&limit=100": [call({ outcome_tag: "missed" })],
+    });
+    try {
+      fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
+      expect(await screen.findByRole("button", { name: /Remove the filter: Only busy/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("plans over that campaign's people, not every unanswered person on the account", async () => {
     window.history.replaceState(null, "", "/?campaign_id=cmp-1");
     const { calls } = await renderClientPage(page, {

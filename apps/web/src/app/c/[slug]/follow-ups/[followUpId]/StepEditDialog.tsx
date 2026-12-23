@@ -71,7 +71,7 @@ export function StepEditDialog({
 
   const save = () => {
     setTried(true);
-    if (invalid || missing) return;
+    if (pending || invalid || missing) return;
     if (value) onSave(value);
     else onClose();
   };
@@ -80,7 +80,10 @@ export function StepEditDialog({
     <ModalDialog
       title={TITLES[mode]}
       description={<span className="block font-semibold text-ink">{step.summary}</span>}
-      onClose={onClose}
+      // As `ConfirmDialog`: closing while it saves would hide what came of it.
+      onClose={() => {
+        if (!pending) onClose();
+      }}
       actions={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={pending}>

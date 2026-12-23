@@ -13,7 +13,6 @@ import {
   NoticeBox,
   ProblemNotice,
   type NoticeTone,
-  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   formatIST,
 } from "@/components/ui";
@@ -121,7 +120,7 @@ export function LeadCallPermission({
   const write = useWriteAccess(session, "leads:dispatch", "record that someone agreed to calls");
   const [open, setOpen] = useState(false);
 
-  if (held.error)
+  if (held.error && !held.data)
     return (
       <Panel>
         <ProblemNotice
@@ -197,6 +196,7 @@ function RecordDialog({
   const way = ways.find((each) => each.source === source) ?? ways[0];
   const spoken = way.source === "inbound_call_verbal";
 
+  const busy = feedback.status === "pending";
   const submit = () =>
     record.mutate(
       {
@@ -213,12 +213,15 @@ function RecordDialog({
     <ModalDialog
       title="They agreed to calls"
       description={<p>What they said, and where. Keep it as your proof.</p>}
-      onClose={onClose}
+      // As `ConfirmDialog`: closed while it is sent, nobody would learn whether it is on record.
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       actions={
         <>
-          <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
-          </button>
+          </ActionButton>
           <ActionButton type="submit" form="call-permission" status={feedback.status} successLabel="Saved">
             Save
           </ActionButton>

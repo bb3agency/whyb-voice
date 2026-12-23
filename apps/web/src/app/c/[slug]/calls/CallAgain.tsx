@@ -71,10 +71,21 @@ export function CallAgain({
   dialers: Dialer[] | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const [planId, setPlanId] = useState<string | null>(null);
+  const [planned, setPlanned] = useState<{ id: string; scope: string } | null>(null);
+  const now = JSON.stringify(scope);
 
-  if (planId) {
-    return <PlanCard session={session} planId={planId} onDismiss={() => setPlanId(null)} />;
+  if (planned) {
+    return (
+      <>
+        {planned.scope !== now ? (
+          // The list has been narrowed another way since: its people are not the plan's.
+          <p role="status" className="mb-2 text-meta text-ink-muted">
+            This plan is for the filters you had before, not for the calls below.
+          </p>
+        ) : null}
+        <PlanCard session={session} planId={planned.id} onDismiss={() => setPlanned(null)} />
+      </>
+    );
   }
   return (
     <>
@@ -98,7 +109,7 @@ export function CallAgain({
           onClose={() => setOpen(false)}
           onPlanned={(id) => {
             setOpen(false);
-            setPlanId(id);
+            setPlanned({ id, scope: now });
           }}
         />
       ) : null}
@@ -130,9 +141,10 @@ function CallAgainDialog({
   const [consent, setConsent] = useState("");
   const [tried, setTried] = useState(false);
 
+  const busy = feedback.status === "pending";
   const submit = () => {
     setTried(true);
-    if (!consent || !kind) return;
+    if (busy || !consent || !kind) return;
     propose.mutate(
       {
         tool: "calls_place_bulk",
@@ -163,11 +175,14 @@ function CallAgainDialog({
     <ModalDialog
       title="Call again"
       description="Next you see who, and the cost. Nothing runs until you approve."
-      onClose={onClose}
+      // Closed while it is made, the plan would wait in Approvals with nobody told.
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       actions={
         <>
           {/* Held while Show me the plan works; that button carries the spinner. */}
-          <ActionButton variant="secondary" onClick={onClose} disabled={feedback.status === "pending"}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </ActionButton>
           <ActionButton status={feedback.status} pendingLabel="Preparing…" successLabel="Ready" onClick={submit}>

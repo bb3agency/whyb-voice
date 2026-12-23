@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /** One router for the file, so a test can see where a Call button sends the person. */
@@ -14,7 +14,7 @@ import { ToastProvider } from "@/components/arc/toast";
 import { callbackSlots, defaultCallbackSlot } from "@/components/calls/followUpActions";
 import type { CallSummary, Me } from "@/lib/api/client";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * The follow-up actions (D-869) on the call log: the ⋯ menu a mouse uses carries the same
@@ -207,10 +207,35 @@ describe("the actions that reach a person", () => {
     fireEvent.change(within(dialog).getByLabelText("Slot"), { target: { value: "Tue 10am" } });
     // The message reads as it will arrive, not with its blanks.
     expect(dialog.textContent).toContain("Hello Ramesh, your slot is Tue 10am.");
+    // The refused press lets go of the button a turn later; nobody fills two boxes sooner.
+    await act(async () => {
+      await new Promise((turn) => setTimeout(turn));
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/leads/lead-a/whatsapp")).toBe(true));
     const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/leads/lead-a/whatsapp");
     expect(JSON.parse(sent?.body ?? "{}")).toMatchObject({ template_id: "t1", values: ["Ramesh", "Tue 10am"] });
     expect(sent?.headers["Idempotency-Key"] ?? sent?.headers["idempotency-key"]).toBeTruthy();
+  });
+
+  it("stays open while the message is on its way, so its answer has somewhere to be said", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/leads/lead-a/whatsapp": {
+          available: true,
+          reason: null,
+          rule: null,
+          templates: [{ id: "t1", name: "Follow-up", language: "en", category: "UTILITY", body: "Hello.", variables: [] }],
+        },
+        "POST /v1/leads/lead-a/whatsapp": stillLoading(),
+      }),
+    );
+    await openMenuItem(/WhatsApp/);
+    const dialog = await screen.findByRole("dialog", { name: "Send WhatsApp" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Send" }));
+    await waitFor(() => expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Send WhatsApp" })).toBeTruthy();
   });
 });

@@ -759,7 +759,10 @@ function WhatsAppDialog({
           Approved messages only, from your WhatsApp number.
         </>
       }
-      onClose={onClose}
+      // As `ConfirmDialog`: closed while it sends, nobody would learn whether the message went.
+      onClose={() => {
+        if (status !== "pending") onClose();
+      }}
       actions={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={status === "pending"}>

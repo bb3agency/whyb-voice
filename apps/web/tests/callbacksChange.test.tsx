@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { ToastProvider } from "@/components/arc/toast";
@@ -187,12 +188,16 @@ const DIALER: Dialer = { id: "0192f0aa-2222-7000-8000-000000000009", name: "Foll
 
 function Again({ dialers }: { dialers: Dialer[] | undefined }) {
   const { session } = useClientRealm();
+  const [toDay, setToDay] = useState("2026-10-26");
   return (
-    <CallAgain
-      session={session}
-      dialers={dialers}
-      scope={{ direction: "outbound", fromDay: "2026-10-20", toDay: "2026-10-26", testCalls: false }}
-    />
+    <>
+      <button onClick={() => setToDay("2026-10-27")}>Another day</button>
+      <CallAgain
+        session={session}
+        dialers={dialers}
+        scope={{ direction: "outbound", fromDay: "2026-10-20", toDay, testCalls: false }}
+      />
+    </>
   );
 }
 
@@ -235,6 +240,11 @@ describe("calling the unanswered again", () => {
       },
     });
     expect(calls.some((c) => c.path.endsWith("/approve"))).toBe(false);
+
+    // The list under it is narrowed another way: the plan still means the people of before, and says so.
+    expect(screen.queryByText(/not for the calls below/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Another day" }));
+    expect(screen.getByText(/not for the calls below/)).toBeTruthy();
   });
 
   it("says plainly when no agent can place calls", async () => {
