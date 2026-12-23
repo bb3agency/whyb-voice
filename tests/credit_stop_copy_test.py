@@ -416,7 +416,7 @@ UNCHANGED_CONDITIONS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "apps/web/src/app/admin/tenants/[tenantId]/lifecycle/page.tsx",
-        "Incoming calls still answered",
+        "Incoming calls are still answered",
         "a suspended account",
     ),
     (
@@ -424,14 +424,14 @@ UNCHANGED_CONDITIONS: tuple[tuple[str, str, str], ...] = (
         # split by subject (D-661). Same sentence, rendered on the page by `CurrentWindow`
         # whenever a window is active, one file down.
         "apps/web/src/app/admin/ops/maintenance/windowState.tsx",
-        "Inbound calls are still answered",
+        "Incoming calls are still answered",
         "a platform maintenance window",
     ),
     (
         # The panel moved out of the route module when /admin/ops was split by subject
         # (UX-DOCTRINE §6). Same sentence, same switch, one file down.
         "apps/web/src/app/admin/ops/OutboundHaltPanel.tsx",
-        "Inbound calls are unaffected",
+        "Incoming calls are still answered",
         "the big red switch",
     ),
 )
