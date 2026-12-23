@@ -128,8 +128,10 @@ no-op, so a screen in a unit test does not crash.
 - `toast({ id?, kind, title, description?, code?, action?, duration? })`, `kind` one of
   `success`, `info`, `warning`, `error`, `loading`. Reusing an `id` replaces the toast in
   place (a `loading` toast becomes its result).
-- From `sm` bottom right, newest nearest the edge; bottom left while a drawer is open or while a menu or bubble stands in that
-  corner, and left of Pip's side panel. On a phone full width just under the console's bar, or under an open drawer's head.
+- From `sm` in the middle of the page's own foot, not of the window with its menu (founder, 23 Dec 2026), newest nearest the edge. It
+  stands over a save bar or the bar of chosen rows, in the middle of what a drawer or Pip's side panel leaves of the page, and at an edge
+  while a menu, a bubble or a dialog holds the middle (`arc/toast-place.ts`). A bar stuck to the foot needs `z-sticky` to be seen.
+  On a phone full width just under the console's bar, or under an open drawer's head.
 - Successes and notes leave after 5 s; errors and `loading` stay until replaced or closed.
   Hover, focus or a hidden tab pauses the countdown. Swipe sideways or press Escape on a
   toast to dismiss it.

@@ -160,7 +160,7 @@ export function FeedbackSection() {
         <KitDemo label="useAsyncAction · not a mutation">
           <CopyDemo />
         </KitDemo>
-        <KitDemo label="Toast stack" wide note="Bottom-right on a desktop, top on a phone. Errors stay until closed; the rest leave after five seconds. Hover or focus pauses them; swipe or Escape dismisses.">
+        <KitDemo label="Toast stack" wide note="Bottom middle of the page on a desktop, top on a phone. Errors stay until closed; the rest leave after five seconds. Hover or focus pauses them; swipe or Escape dismisses.">
           <ToastDemos />
         </KitDemo>
       </KitGrid>

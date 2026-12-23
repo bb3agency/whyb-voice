@@ -12,8 +12,9 @@
  * hidden, and swipe to dismiss. Arc's tucked-card fan, rolling text and blur crossfades are
  * not carried over: they decorate rather than explain state.
  *
- * Where it sits (founder, 24 Oct 2026): bottom-right on a desktop, top of the screen on a
- * phone, where a bottom stack would cover the thumb's actions and the bottom sheet.
+ * Where it sits: the bottom middle of the page's content on a computer (founder, 23 Dec 2026;
+ * `toast-place.ts`), top of the screen on a phone, where a bottom stack would cover the thumb's
+ * actions and the bottom sheet.
  *
  * What a toast is NOT for, so the stack stays quiet:
  * - a success the button already shows (the kit's `ActionButton` turns into a tick);
@@ -42,8 +43,10 @@ import { CircleCheck, CircleX, Info, LoaderCircle, TriangleAlert, X } from "luci
 import clsx from "clsx";
 
 import { sameSentence } from "@/components/ui";
+import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 
 import { MOTION } from "./motion";
+import { readToastScene, toastPlace } from "./toast-place";
 
 export type ToastKind = "success" | "info" | "warning" | "error" | "loading";
 
@@ -288,36 +291,41 @@ function ToastViewport({
     };
   }, [newestId]);
 
-  // A menu or a bubble open in that corner is what the person is using, so the stack stands at the
-  // left until it closes. Asked of the corner itself and not of where the stack is now, or it would
-  // go back and forth.
+  // On a computer the place is worked out from what is on the page (`toastPlace`), and again
+  // whenever something opens, closes, scrolls or changes size while a toast is up.
   const up = newestId !== undefined;
-  const [aside, setAside] = useState(false);
-  useEffect(() => {
-    if (!up || typeof MutationObserver === "undefined") {
-      setAside(false);
-      return undefined;
-    }
-    const look = () =>
-      requestAnimationFrame(() => {
-        const stack = region.current?.getBoundingClientRect();
-        if (!stack) return;
-        const top = window.innerHeight - stack.height - 24;
-        const left = window.innerWidth - stack.width - 24;
-        setAside(
-          Array.from(document.querySelectorAll('[role="menu"], [data-radix-popper-content-wrapper] > [role="dialog"]')).some(
-            (panel) => {
-              const at = panel.getBoundingClientRect();
-              return at.bottom > top && at.right > left;
-            },
-          ),
-        );
-      });
-    look();
-    const watch = new MutationObserver(look);
-    watch.observe(document.body, { childList: true });
-    return () => watch.disconnect();
-  }, [up]);
+  useLayoutEffect(() => {
+    const stack = region.current;
+    if (!up || !stack) return undefined;
+    let frame = 0;
+    const place = () => {
+      const { left, foot, width } = toastPlace(readToastScene(stack.offsetHeight));
+      stack.style.setProperty("--toast-left", `${left}px`);
+      stack.style.setProperty("--toast-foot", `${foot}px`);
+      stack.style.setProperty("--toast-width", `${width}px`);
+    };
+    const soon = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    const opened = typeof MutationObserver === "undefined" ? null : new MutationObserver(soon);
+    opened?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(soon);
+    sizes?.observe(stack);
+    const main = document.getElementById(MAIN_CONTENT_ID);
+    if (main) sizes?.observe(main);
+    window.addEventListener("resize", soon);
+    // A bar at the foot lets go of it at the page's end.
+    document.addEventListener("scroll", soon, { capture: true, passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      opened?.disconnect();
+      sizes?.disconnect();
+      window.removeEventListener("resize", soon);
+      document.removeEventListener("scroll", soon, { capture: true });
+    };
+  }, [up, mounted]);
 
   // Two live regions, filled with the newest toast's words: errors interrupt (assertive),
   // everything else waits its turn (polite). The cards themselves are not live regions,
@@ -332,7 +340,6 @@ function ToastViewport({
     <section
       ref={region}
       aria-label={label}
-      data-aside={aside || undefined}
       onPointerOver={() => setHovered(true)}
       onPointerOut={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(false);
@@ -342,10 +349,9 @@ function ToastViewport({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
       // Phones: a full-width strip just under the console's bar, newest on top. From `sm`: the
-      // bottom-right corner, newest nearest the edge. `pointer-events-none` lets clicks fall
-      // through the gaps; each card takes its own pointer events back. An open drawer has its actions
-      // in that corner and Pip its ask box, so beside those the stack stands clear of them.
-      className="pointer-events-none fixed inset-x-3 top-[calc(var(--bar-end,env(safe-area-inset-top,0px))+0.75rem)] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse sm:in-[:root:has([data-drawer])]:right-auto! sm:in-[:root:has([data-drawer])]:left-4 sm:data-aside:right-auto! sm:data-aside:left-4 lg:in-[:root:has([data-copilot-side])]:right-[27rem]"
+      // middle of the page's foot, newest nearest the edge (`toastPlace`). `pointer-events-none` lets
+      // clicks fall through the gaps; each card takes its own pointer events back.
+      className="pointer-events-none fixed inset-x-3 top-[calc(var(--bar-end,env(safe-area-inset-top,0px))+0.75rem)] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:left-(--toast-left,calc(50%-11.25rem)) sm:bottom-[calc(var(--toast-foot,1rem)+env(safe-area-inset-bottom,0px))] sm:w-(--toast-width,22.5rem) sm:flex-col-reverse"
     >
       <span role="status" aria-live="polite" className="sr-only">
         {polite}
