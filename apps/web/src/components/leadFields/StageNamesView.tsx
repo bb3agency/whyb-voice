@@ -18,6 +18,7 @@ import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FilterChip, ProblemNotice, SECONDARY_BUTTON, StageDot } from "@/components/ui";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import type { LeadStages, StageKey, StageSuggestions } from "@/lib/api/leadStages";
 
 /** `crm.lead_definition.STAGE_LABEL_MAX_CHARS`. */
@@ -47,6 +48,7 @@ export function StageNamesView({
   const [names, setNames] = useState<Record<string, string> | null>(null);
   const saving = useActionFeedback(save, { errorDisplay: "inline", successToast: "Names saved" });
   const editing = names !== null;
+  useUnsavedGuard(editing && data.stages.some((s) => (names?.[s.key] ?? "").trim() !== (s.named ? s.label : "")));
   const offered = Object.fromEntries((suggestions.data?.suggestions ?? []).map((s) => [s.key, s.names]));
   const start = () => {
     save.reset();

@@ -62,6 +62,7 @@ import type {
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { InOrder, PageColumns } from "@/components/console/panel";
 import { lookup } from "@/lib/lookup";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { Why } from "@/components/why";
 
 import { ApplyToJobs, JobStatusPill, appliedSentence, useJobPicks } from "./ApplyToJobs";
@@ -202,7 +203,7 @@ export function LeadDetailsView({
 }
 
 /** What the screen is for, in one line: at the page's top, or over the view. */
-export const LEAD_DETAILS_LINE = "Every call becomes a lead. These are its columns.";
+export const LEAD_DETAILS_LINE = "What agents write down on each call.";
 
 /** `CoreLabelsIn.labels`' limit (`lead_fields.CORE_LABEL_MAX_CHARS`). */
 const CORE_LABEL_MAX = 40;
@@ -223,6 +224,7 @@ function CoreFields({
   const [names, setNames] = useState<Record<string, string> | null>(null);
   const renaming = useActionFeedback(rename, { errorDisplay: "inline", successToast: "Names saved" });
   const editing = names !== null;
+  useUnsavedGuard(editing && fields.some((f) => (names?.[f.key] ?? "").trim() !== f.label));
   const start = () => {
     rename.reset();
     setNames(Object.fromEntries(fields.map((f) => [f.key, f.label])));
