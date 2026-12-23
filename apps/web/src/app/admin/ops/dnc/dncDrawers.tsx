@@ -87,6 +87,8 @@ export function SuppressForm({
   if (mutation.data) {
     return (
       <WriteReceipt
+        // The receipt takes focus, so its name is what a screen reader says: the three figures.
+        label={`${formatCount(mutation.data.added)} suppressed, ${formatCount(mutation.data.already_suppressed)} already suppressed, ${formatCount(mutation.data.malformed)} not a usable number`}
         againLabel="Suppress more numbers"
         onAgain={() => {
           mutation.reset();

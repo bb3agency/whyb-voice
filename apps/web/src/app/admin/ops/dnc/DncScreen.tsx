@@ -1,8 +1,7 @@
 "use client";
 
-import { SavedNote } from "@/components/admin/kit";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ListPlus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -16,6 +15,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
+import { useToast } from "@/components/arc/toast";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
   PRIMARY_BUTTON,
@@ -23,6 +23,7 @@ import {
   RestrictionNote,
   Skeleton,
   formatCount,
+  formatCountOf,
   formatIST,
   formatPhone,
 } from "@/components/ui";
@@ -33,13 +34,25 @@ import {
   useReleaseGlobally,
   useSuppressGlobally,
   type GlobalDncEntry,
+  type GlobalDncFound,
 } from "@/lib/api/opsDnc";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { noFill } from "@/lib/copilot/types";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
+import { useNextRow } from "../useNextRow";
 import { ReleaseConfirm, SuppressForm } from "./dncDrawers";
+
+/** How long the typing rests before a whole number is asked of the server. */
+const SETTLE_MS = 400;
+
+/** Whether the text is one whole Indian number: ten digits, 0 and ten, or +91 and ten. */
+function isWholeNumber(text: string): boolean {
+  const digits = text.replace(/\D/g, "");
+  if (text.trim().startsWith("+")) return digits.length === 12;
+  return digits.length === 10 || (digits.length === 11 && digits.startsWith("0")) || (digits.length === 12 && digits.startsWith("91"));
+}
 
 /**
  * The platform-wide do-not-call list: `dnc_list.scope='global'` rows (D-107), an absolute
@@ -67,10 +80,17 @@ export function DncScreen() {
   const entries = useGlobalDncList();
   const suppress = useSuppressGlobally();
   const release = useReleaseGlobally();
-  // Inline: both drawers print the refusal over their buttons, and both successes are said on
-  // screen (the counts, the released note).
+  const { toast } = useToast();
+  // The number a release drawer was opened for: its row is gone by the time the toast is made.
+  const releasing = useRef("");
+  // Inline: both drawers print the refusal over their buttons. A suppression answers in the
+  // drawer, with its counts; closing that says them once more on the page.
   const suppressFeedback = useActionFeedback(suppress, { errorDisplay: "inline" });
-  const releaseFeedback = useActionFeedback(release, { errorDisplay: "inline" });
+  const releaseFeedback = useActionFeedback(release, {
+    errorDisplay: "inline",
+    successToast: () => `Released ${releasing.current}`,
+    successDescription: "Every client may dial it again from the next call round.",
+  });
   /*
    * `ops:manage` (superadmin only), asked of `GET /v1/admin/me` so the controls disable
    * themselves with the reason. Gated on the permission alone, not on the list read:
@@ -81,10 +101,10 @@ export function DncScreen() {
   const [adding, setAdding] = useState(false);
   const [typed, setTyped] = useState(false);
   const [releasingId, setReleasingId] = useState<string | null>(null);
-  // The last release, acknowledged on the page: its row has left the list.
-  const [released, setReleased] = useState<string | null>(null);
-  // The row and its menu, which had focus, leave with a release.
-  const note = useArrivalFocus<HTMLDivElement>();
+  // The released row, until the list has been read again without it.
+  const [leavingId, setLeavingId] = useState<string | null>(null);
+  // A number released from the search's own answer leaves no row behind, only the search.
+  const search = useArrivalFocus<HTMLInputElement>();
   const [query, setQuery] = useState("");
   // Past the list's ceiling a miss in the filter below is no answer, so the server is asked.
   const lookup = useFindGlobally();
@@ -94,6 +114,8 @@ export function DncScreen() {
     setQuery(next);
     lookup.reset();
   };
+  // The button that asked leaves with the answer.
+  const answer = useArrivalFocus<HTMLDivElement>();
 
   // `entries.data`, never `?? []`: "the server said none" and "the server did not answer"
   // are opposite facts about our compliance posture.
@@ -105,8 +127,20 @@ export function DncScreen() {
     () => (rows && digits ? rows.filter((entry) => entry.phone_e164.replace(/\D/g, "").includes(digits)) : rows),
     [rows, digits],
   );
+  const next = useNextRow((shown ?? []).map(entryId), leavingId, () => setLeavingId(null));
+  const missed = shown !== undefined && shown.length === 0 && digits !== "";
+  const whole = isWholeNumber(query);
+  // Past the ceiling a whole number is asked of the server by itself: the miss above is no answer.
+  const ask = lookup.mutate;
+  const asking = truncated && missed && whole && lookup.isIdle;
+  useEffect(() => {
+    if (!asking) return undefined;
+    const timer = window.setTimeout(() => ask(query), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [asking, ask, query]);
   // A number the server found past the list's ceiling is released the same way as a listed one.
   const found = lookup.data?.entry ?? undefined;
+  const said = searchAnswer(truncated, asking || lookup.isPending, lookup.data);
   const releasingEntry =
     rows?.find((entry) => entry.id === releasingId) ?? (found?.id === releasingId ? found : undefined);
 
@@ -169,17 +203,33 @@ export function DncScreen() {
     resetIfSettled(suppress);
     setAdding(true);
   };
-  const openRelease = (id: string) => {
+  const closeAdding = () => {
+    setAdding(false);
+    const sent = suppress.data;
+    if (!sent) return;
+    toast({
+      id: "dnc-suppressed",
+      kind: sent.added > 0 ? "success" : "info",
+      title:
+        sent.added > 0
+          ? `${formatCountOf(sent.added, "number")} suppressed for every client`
+          : "No new number was suppressed",
+      description:
+        [
+          sent.already_suppressed > 0 ? `${formatCount(sent.already_suppressed)} already on the list` : null,
+          sent.malformed > 0 ? `${formatCount(sent.malformed)} not usable` : null,
+        ]
+          .filter(Boolean)
+          .join(", ") || undefined,
+    });
+  };
+  const openRelease = (entry: GlobalDncEntry) => {
     // The mutation is shared by every row; a refusal for one number must not greet the next.
     resetIfSettled(release);
-    setReleasingId(id);
+    releasing.current = formatPhone(entry.phone_e164);
+    setReleasingId(entry.id);
   };
-  const columns = useMemo(
-    () => buildColumns(write.allowed, openRelease),
-    // `openRelease` only closes over stable setters and the mutation's `reset`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [write.allowed],
-  );
+  const columns = buildColumns(write.allowed, openRelease, next.control);
 
   return (
     <PageStack>
@@ -234,11 +284,6 @@ export function DncScreen() {
           ) : undefined
         }
       >
-        {released && (
-          <div ref={note.ref} tabIndex={-1} className="mb-3 outline-none">
-            <SavedNote>Released {released}. Every client may dial it again from the next call round.</SavedNote>
-          </div>
-        )}
         {entries.error != null && (
           // An operator who cannot see the list is the one most likely to assume it is empty.
           <ProblemNotice
@@ -252,15 +297,18 @@ export function DncScreen() {
         {entries.isLoading ? (
           <Skeleton rows={5} label="Loading the platform-wide list" />
         ) : !rows || !shown ? null : rows.length === 0 ? (
-          <EmptyState
-            align="start"
-            message="No number is suppressed platform-wide."
-            hint="Clients' own do-not-call lists are separate and are not shown here."
-          />
+          <div ref={next.empty} tabIndex={-1} className="outline-none">
+            <EmptyState
+              align="start"
+              message="No number is suppressed platform-wide."
+              hint="Clients' own do-not-call lists are separate and are not shown here."
+            />
+          </div>
         ) : (
           <>
             <div className="pb-3">
               <SearchField
+                ref={search.ref}
                 label="Find a number"
                 hideLabel
                 inputMode="tel"
@@ -273,15 +321,21 @@ export function DncScreen() {
             </div>
             {lookup.error ? (
               <div className="pb-3">
-                <ProblemNotice error={lookup.error} what="The whole list could not be searched" />
+                <ProblemNotice
+                  error={lookup.error}
+                  what="The whole list could not be searched"
+                  onRetry={() => lookup.mutate(query)}
+                />
               </div>
             ) : null}
             {shown.length === 0 ? (
-              found ? (
-                <>
-                  <p className="pb-2 text-body text-ink-muted">
-                    Suppressed for every client since {formatIST(found.added_at, { year: true })}.
-                  </p>
+              <div className="space-y-3">
+                {/* Present from the first miss, so the answer that replaces its words is read out. */}
+                <div ref={answer.ref} role="status" tabIndex={-1} className="outline-none">
+                  <p className="text-body font-semibold text-ink">{said.message}</p>
+                  {said.hint ? <p className="mt-1 text-meta text-ink-muted">{said.hint}</p> : null}
+                </div>
+                {found ? (
                   <DataTable
                     rows={[found]}
                     columns={columns}
@@ -289,39 +343,31 @@ export function DncScreen() {
                     label="The number found"
                     className="-mb-2"
                   />
-                </>
-              ) : (
-                // At the endpoint's ceiling the search ran over the newest entries only, so a miss
-                // is not evidence the number is unsuppressed.
-                <Missed
-                  onClear={() => changeQuery("")}
-                  message={
-                    truncated
-                      ? `Not among the ${formatCount(DNC_LIST_LIMIT)} most recently added.`
-                      : "No suppressed number matches that."
-                  }
-                  hint={
-                    !truncated
-                      ? undefined
-                      : lookup.data === undefined
-                        ? "Older suppressions are not searched here, so this does not mean the number may be called."
-                        : lookup.data.valid
-                          ? "Not on the platform-wide list."
-                          : "That does not read as a phone number."
-                  }
-                >
-                  {truncated && lookup.data === undefined ? (
-                    <ActionButton
-                      variant="secondary"
-                      status={lookupFeedback.status}
-                      pendingLabel="Searching…"
-                      onClick={() => lookupFeedback.run(query)}
+                ) : (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {truncated && !whole && digits.length >= 10 && lookup.data === undefined ? (
+                      <ActionButton
+                        variant="secondary"
+                        status={lookupFeedback.status}
+                        pendingLabel="Searching…"
+                        onClick={() => lookup.mutate(query, { onSuccess: answer.arrive })}
+                      >
+                        Search every suppression
+                      </ActionButton>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={TEXT_ACTION}
+                      onClick={() => {
+                        changeQuery("");
+                        search.arrive();
+                      }}
                     >
-                      Search every suppression
-                    </ActionButton>
-                  ) : null}
-                </Missed>
-              )
+                      Clear search
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               <DataTable
                 rows={shown}
@@ -338,7 +384,7 @@ export function DncScreen() {
 
       <Drawer
         open={adding}
-        onClose={() => setAdding(false)}
+        onClose={closeAdding}
         dirty={typed}
         title="Suppress numbers for every client"
         width="lg"
@@ -348,7 +394,7 @@ export function DncScreen() {
           mutation={suppress}
           status={suppressFeedback.status}
           onDirty={setTyped}
-          onClose={() => setAdding(false)}
+          onClose={closeAdding}
         />
       </Drawer>
 
@@ -365,11 +411,14 @@ export function DncScreen() {
             status={releaseFeedback.status}
             onCancel={() => setReleasingId(null)}
             onReleased={() => {
-              setReleased(formatPhone(releasingEntry.phone_e164));
               setReleasingId(null);
-              // The found number is off the list now.
-              if (found?.id === releasingEntry.id) changeQuery("");
-              note.arrive();
+              if (found?.id === releasingEntry.id) {
+                // The found number is off the list now.
+                changeQuery("");
+                search.arrive();
+              } else {
+                setLeavingId(releasingEntry.id);
+              }
             }}
           />
         )}
@@ -378,32 +427,28 @@ export function DncScreen() {
   );
 }
 
-/** A search that found nothing here: what that means, the wider search, and the way back. */
-function Missed({
-  message,
-  hint,
-  onClear,
-  children,
-}: {
-  message: string;
-  hint?: string;
-  onClear: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="space-y-3">
-      <div>
-        <p className="text-body text-ink">{message}</p>
-        {hint ? <p className="mt-1 text-meta text-ink-muted">{hint}</p> : null}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {children}
-        <button type="button" className={TEXT_ACTION} onClick={onClear}>
-          Clear search
-        </button>
-      </div>
-    </div>
-  );
+/**
+ * What a search that matches no listed row says. At the endpoint's ceiling the list holds the
+ * newest entries only, so until the server has answered, a miss is not evidence that the number
+ * may be called.
+ */
+function searchAnswer(
+  truncated: boolean,
+  waiting: boolean,
+  data: GlobalDncFound | undefined,
+): { message: string; hint?: string } {
+  if (!truncated) return { message: "No suppressed number matches that." };
+  if (data?.entry) return { message: `Suppressed for every client since ${formatIST(data.entry.added_at, { year: true })}` };
+  if (data)
+    return data.valid
+      ? { message: "Not on the platform-wide list.", hint: "A client's own do-not-call list may still hold it." }
+      : { message: "That does not read as a phone number.", hint: "Type ten digits, or the full +91 form." };
+  return {
+    message: `Not among the ${formatCount(DNC_LIST_LIMIT)} most recently added.`,
+    hint: waiting
+      ? "Searching the older ones…"
+      : "This does not mean the number may be called. Type the whole number to search the older ones too.",
+  };
 }
 
 function entryId(entry: GlobalDncEntry): string {
@@ -423,14 +468,16 @@ function sourceLabel(entry: GlobalDncEntry): string {
  */
 function buildColumns(
   mayRelease: boolean,
-  onRelease: (id: string) => void,
+  onRelease: (entry: GlobalDncEntry) => void,
+  /** Where focus goes when the row before this one was released. */
+  arrival: (id: string) => ((element: HTMLElement | null) => void) | undefined,
 ): DataColumn<GlobalDncEntry>[] {
   const columns: DataColumn<GlobalDncEntry>[] = [
     {
       id: "number",
       header: "Number",
       cell: (entry) => (
-        <div className="min-w-0">
+        <div ref={arrival(entry.id)} tabIndex={-1} className="min-w-0 outline-none">
           <span className="inline-flex items-center gap-1.5">
             <MonoValue className="whitespace-nowrap tabular-nums text-ink">
               {formatPhone(entry.phone_e164)}
@@ -479,7 +526,7 @@ function buildColumns(
       cell: (entry) => (
         <RowMenu
           label={formatPhone(entry.phone_e164)}
-          items={[{ id: "release", label: "Release…", tone: "danger", onSelect: () => onRelease(entry.id) }]}
+          items={[{ id: "release", label: "Release…", tone: "danger", onSelect: () => onRelease(entry) }]}
         />
       ),
     },

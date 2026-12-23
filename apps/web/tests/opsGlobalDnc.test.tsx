@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
+import { ToastProvider } from "@/components/arc/toast";
 import GlobalDncPage from "@/app/admin/ops/dnc/page";
 import {
   OPS_DNC_GLOBAL_FIND_PATH,
@@ -236,6 +237,12 @@ describe("the platform-wide do-not-call list", () => {
     expect(document.body.textContent).toContain(
       "Totals, not which number went where",
     );
+    // The receipt takes the focus, and its name is the three figures.
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("aria-label")).toBe(
+        "2 suppressed, 1 already suppressed, 0 not a usable number",
+      ),
+    );
     // The counts take the form's place, with a way on and a way out.
     expect(screen.queryByPlaceholderText(/9876543210/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Suppress more numbers" }));
@@ -243,6 +250,47 @@ describe("the platform-wide do-not-call list", () => {
     // The number typed in is gone from the form, and none came back from the server to
     // render — `GlobalSuppressOut` is three integers.
     expect(document.body.textContent).not.toContain(SUBMITTED_NUMBER);
+  });
+
+  it("says on the page what was suppressed once the drawer is closed", async () => {
+    renderAdminPage(
+      <ToastProvider>
+        <GlobalDncPage />
+      </ToastProvider>,
+      routes({ [`POST ${OPS_DNC_GLOBAL_PATH}`]: { added: 2, already_suppressed: 1, malformed: 0 } }),
+    );
+    const button = await openSuppress();
+    fireEvent.change(screen.getByPlaceholderText(/9876543210/), { target: { value: "9876543210" } });
+    fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), { target: { value: "registrar instruction" } });
+    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), { target: { value: "SUPPRESS" } });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+    await screen.findByText("Already suppressed");
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    expect(await screen.findByText("2 numbers suppressed for every client")).toBeTruthy();
+    expect(screen.getByText("1 already on the list")).toBeTruthy();
+  });
+
+  it("says a release once, in a note that leaves, and goes on from the next row", async () => {
+    const second = entry({ id: "0192f0aa-7777-7000-8000-000000000002", phone_e164: "+919812347788" });
+    let listed = [entry(), second];
+    renderAdminPage(
+      <ToastProvider>
+        <GlobalDncPage />
+      </ToastProvider>,
+      routes({
+        [LIST_PATH]: () => listed,
+        [`DELETE ${OPS_DNC_GLOBAL_PATH}/${entry().id}`]: () => {
+          listed = [second];
+          return null;
+        },
+      }),
+    );
+    await openRelease("+91 98765 43210");
+    fireEvent.change(screen.getByLabelText(/Type RELEASE to confirm/), { target: { value: "RELEASE" } });
+    fireEvent.click(screen.getByRole("button", { name: /Release \+91 98765/ }));
+    expect(await screen.findByText("Released +91 98765 43210")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("+91 98123 47788"));
   });
 
   it("says once that the listed numbers are never dialled", async () => {
@@ -423,7 +471,13 @@ describe("the platform-wide do-not-call list", () => {
         phone_e164: `+9198000${String(index).padStart(5, "0")}`,
       }),
     );
-    const { container } = renderAdminPage(<GlobalDncPage />, routes({ [LIST_PATH]: full }));
+    const { container } = renderAdminPage(
+      <GlobalDncPage />,
+      routes({
+        [LIST_PATH]: full,
+        [`POST ${OPS_DNC_GLOBAL_FIND_PATH}`]: problem(503, { title: "Service unavailable" }),
+      }),
+    );
 
     fireEvent.change(await screen.findByRole("searchbox", { name: "Find a number" }), {
       target: { value: "9812349999" },
@@ -432,11 +486,27 @@ describe("the platform-wide do-not-call list", () => {
     await waitFor(() => {
       expect(container.textContent).toContain("Not among the 500 most recently added.");
     });
-    expect(container.textContent).toContain("this does not mean the number may be called");
+    // The server could not be asked, so the miss is not an answer.
+    expect(await screen.findByText("The whole list could not be searched")).toBeTruthy();
+    expect(container.textContent).toContain("This does not mean the number may be called");
     expect(container.textContent).not.toContain("No suppressed number matches that.");
   });
 
-  it("asks the server past the clamp, with the number in a POST body", async () => {
+  it("asks nothing of the server until a whole number is typed", async () => {
+    const full = Array.from({ length: 500 }, (_, index) =>
+      entry({
+        id: `0192f0aa-7777-7000-8000-${String(index).padStart(12, "0")}`,
+        phone_e164: `+9198000${String(index).padStart(5, "0")}`,
+      }),
+    );
+    const { container, calls } = renderAdminPage(<GlobalDncPage />, routes({ [LIST_PATH]: full }));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Find a number" }), { target: { value: "98123499" } });
+    await waitFor(() => expect(container.textContent).toContain("Type the whole number"));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(calls.some((call) => call.path === OPS_DNC_GLOBAL_FIND_PATH)).toBe(false);
+  });
+
+  it("asks the server past the clamp by itself, with the number in a POST body", async () => {
     const full = Array.from({ length: 500 }, (_, index) =>
       entry({
         id: `0192f0aa-7777-7000-8000-${String(index).padStart(12, "0")}`,
@@ -457,8 +527,10 @@ describe("the platform-wide do-not-call list", () => {
     const search = await screen.findByRole("searchbox", { name: "Find a number" });
 
     fireEvent.change(search, { target: { value: "9812349999" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Search every suppression" }));
     await waitFor(() => expect(container.textContent).toContain("Suppressed for every client since"));
+    // The answer replaces the miss, in a line that is read out.
+    expect(screen.getAllByRole("status").some((line) => /^Suppressed for every client since/.test(line.textContent ?? ""))).toBe(true);
+    expect(container.textContent).not.toContain("Not among the 500");
     const asked = calls.filter((call) => call.path === OPS_DNC_GLOBAL_FIND_PATH);
     expect(asked).toHaveLength(1);
     expect(asked[0]?.method).toBe("POST");
@@ -472,7 +544,6 @@ describe("the platform-wide do-not-call list", () => {
     found = false;
     fireEvent.change(search, { target: { value: "9812340000" } });
     await waitFor(() => expect(container.textContent).not.toContain("Suppressed for every client since"));
-    fireEvent.click(await screen.findByRole("button", { name: "Search every suppression" }));
     await waitFor(() => expect(container.textContent).toContain("Not on the platform-wide list."));
   });
 
