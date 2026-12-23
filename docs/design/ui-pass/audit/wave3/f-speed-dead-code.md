@@ -10,9 +10,9 @@ Put together from the commits: the fixer was stopped before writing its own list
 | 4 | The dashboard sent its late reads one after the other, Pip's notes pushed it down, and a write nobody pressed read the whole page again | b647ec5d1 |
 | 5 | Things that arrived late pushed the page: bookings on Make a call, keys, a lead's permission, the credit left in the menu, the operator's balances | cad78a8a6 |
 | 6 | A notice that never answers kept Alerts and Lead sources away for as long as it hung | f5de0ed68: a few seconds |
-| 7 | Typing over a long list: Leads drew its table for every letter (93 ms with 100 rows), Do not call its 500 rows | 0b07de1a4 |
-| 8 | On a phone Call logs, Leads, Improve, Client health, Held accounts and Spend dropped a line when their sentence arrived | 663d309c3 |
-| 9 | Code only its own tests used, and the drawer's `formId`, passed by nine drawers and read by nothing | 06d8f3531 |
-| 10 | The sentence on top of the dashboard and of Leads said one stage name and then another | de571d26c |
+| 7 | Typing over a long list: Leads drew its table for every letter (93 ms with 100 rows), Do not call its 500 rows | 29935512e |
+| 8 | On a phone Call logs, Leads, Improve, Client health, Held accounts and Spend dropped a line when their sentence arrived | 9d0d66704 |
+| 9 | Code only its own tests used, and the drawer's `formId`, passed by nine drawers and read by nothing | 9129af737 |
+| 10 | The sentence on top of the dashboard and of Leads said one stage name and then another | a708f5281 |
 
 Not done: a comparison of script size per route with the version before.

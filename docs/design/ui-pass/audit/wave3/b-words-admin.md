@@ -57,14 +57,14 @@ grey for well / look / broken / over, "Halt" and "Resume", the bar that says out
 | 5 | B | Operations | One figure, two names on one page: "26 drifted" and "26 running something else" | A/ops/OpsStatusStrip.tsx, EngineDriftPanel.tsx | 84a0a7ec9 |
 | 6 | B | Halt, Slowdown, Do-not-call, Maintenance, Identity | "Outbound" and "Inbound calls are unaffected" beside "Outgoing calls are stopped. Incoming calls are still answered" | 12 files | 84a0a7ec9. The button is "Halt all outgoing calls", in Find too, where it was "Stop all outbound calls" |
 | 7 | B | Credits | The figure the header calls balance was "On the wallet now", and the same receipt was said two ways | T/credits/ | 84a0a7ec9 |
-| 8 | B | Credits, history | "Compensating adjustment", "ledger", "That is what keeps the reference usable as the thing reconciliation keys on" | T/credits/WalletHistory.tsx, GrantPanel.tsx, lib/api/credits.ts | 263c80c2a |
-| 9 | B | Team of a client | "Re-sending cuts a fresh link and kills the previous one in the same movement" | T/members/PeopleScreen.tsx | 263c80c2a |
+| 8 | B | Credits, history | "Compensating adjustment", "ledger", "That is what keeps the reference usable as the thing reconciliation keys on" | T/credits/WalletHistory.tsx, GrantPanel.tsx, lib/api/credits.ts | 9de4d0695 |
+| 9 | B | Team of a client | "Re-sending cuts a fresh link and kills the previous one in the same movement" | T/members/PeopleScreen.tsx | 9de4d0695 |
 | 10 | B | Vendor credentials | "Install", "Rotate" and "Stored" where every page that sends you there says "Save a key" | A/ops/SecretsPanel.tsx | 84a0a7ec9 |
 | 11 | C | Spend, the two (i) | Read out as "About About the cost currency" | T/spend/SpendScreen.tsx | 84a0a7ec9 |
 | 12 | C | Invite the owner, an unused invite | The role as a code word, "owner" | T/OwnerInvitePanel.tsx | 84a0a7ec9 |
-| 13 | C | A status, source, kind or hold this build has no words for (9 places) | Printed as code (`in_progress`), against `lib/plainWords.ts` | T/HoldsBanner.tsx, A/call-complaints/, A/ops/reply-times/ and others | 84a0a7ec9, 263c80c2a |
-| 14 | C | Call quality checks | "Inbound" for a call the client's overview calls "Incoming" | A/qa-sampling/queueWords.ts | 8ab34e050 |
-| 15 | C | Every other row of the table in 1 | | | 84a0a7ec9, 263c80c2a, 225cbcae2, 9bbb7c2c7 |
+| 13 | C | A status, source, kind or hold this build has no words for (9 places) | Printed as code (`in_progress`), against `lib/plainWords.ts` | T/HoldsBanner.tsx, A/call-complaints/, A/ops/reply-times/ and others | 84a0a7ec9, 9de4d0695 |
+| 14 | C | Call quality checks | "Inbound" for a call the client's overview calls "Incoming" | A/qa-sampling/queueWords.ts | cb73c50f2 |
+| 15 | C | Every other row of the table in 1 | | | 84a0a7ec9, 9de4d0695, 2d44316eb, 9bbb7c2c7 |
 
 ## 3. Left, and why
 
