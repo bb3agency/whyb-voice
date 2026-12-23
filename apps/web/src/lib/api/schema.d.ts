@@ -3084,6 +3084,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tenants/{tenant_id}/client-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this client pays for a minute, beside the standard price */
+        get: operations["read_client_price_v1_admin_tenants__tenant_id__client_price_get"];
+        put?: never;
+        /**
+         * Give this client a special price per minute (step-up confirmed, audited)
+         * @description Every rupee of credit the client buys or is given from now on is priced at these two figures, however it arrives. Prices are exact decimal strings, at or below the standard price. With `include_held_credit`, credit they already hold is lowered to them too. A price under our estimated cost needs `accept_below_cost`. Requires `X-Confirm-Action: set_client_price:<tenant_id>:<clear>:<studio>`.
+         */
+        post: operations["set_client_price_v1_admin_tenants__tenant_id__client_price_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/client-price/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put this client back on the standard price (step-up confirmed, audited)
+         * @description New credit is priced at the standard price again. Credit already bought keeps the price it has. Requires `X-Confirm-Action: end_client_price:<tenant_id>`.
+         */
+        post: operations["end_client_price_v1_admin_tenants__tenant_id__client_price_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tenants/{tenant_id}/closure": {
         parameters: {
             query?: never;
@@ -3136,26 +3177,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/tenants/{tenant_id}/credit-lots/{lot_id}/override": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Re-price ONE lot at another pack's rates (close and replace)
-         * @description Sell credit a client ALREADY HOLDS at another pack's per-minute rates — the promotion nobody applied at the till, the deal negotiated after the money landed. It is NOT an edit: a lot's terms are frozen for the life of its credit (`credit_lots_terms_frozen`), so the original lot is CLOSED at its own rates and a replacement opens carrying the same credit at the new ones, inheriting the original's place in the spend queue. No money moves in either direction; the ledger records a zero-delta `adjustment` marker so the new lot has an entry to name. Requires `X-Confirm-Action: override_lot_rates:<lot_id>`. Re-posting the same lot and pack returns the existing result and re-prices nothing. To price credit as it ARRIVES, use `rates_of_pack_id` on the top-up instead.
-         */
-        post: operations["reprice_credit_lot_v1_admin_tenants__tenant_id__credit_lots__lot_id__override_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/tenants/{tenant_id}/credits": {
         parameters: {
             query?: never;
@@ -3168,9 +3189,7 @@ export interface paths {
         put?: never;
         /**
          * Record a client payment onto the wallet — idempotent by the payment reference
-         * @description Posting the same payment reference again returns the existing entry and credits nothing. The same reference with a DIFFERENT amount is a conflict, not a second payment.
-         *
-         *     Send `rates_of_pack_id` (with `override_reason`) to open this purchase's credit at ANOTHER pack's per-minute rates — the founding-client promotion and any negotiated deal. It requires `X-Confirm-Action: override_lot_rates:<pack_id>`, records which pack's terms were borrowed on the lot itself, and is audited under its own action. Rates are frozen when the credit is booked, so this is the only moment they can be set; re-posting the same reference cannot change them.
+         * @description Posting the same payment reference again returns the existing entry and credits nothing. The same reference with a DIFFERENT amount is a conflict, not a second payment. The credit is priced at the client's own price when one is set, and at the standard price otherwise.
          */
         post: operations["record_topup_v1_admin_tenants__tenant_id__credits_post"];
         delete?: never;
@@ -25428,6 +25447,19 @@ export interface components {
              */
             state: "none" | "scheduled" | "draining" | "active";
         };
+        /** ClientPriceOut */
+        ClientPriceOut: {
+            /** Held Above Price Inr */
+            held_above_price_inr: string;
+            /** History */
+            history: components["schemas"]["PriceChangeOut"][];
+            /** Not Available */
+            not_available: string | null;
+            /** Special */
+            special: boolean;
+            /** Voices */
+            voices: components["schemas"]["VoicePriceOut"][];
+        };
         /** ClientReplyTimes */
         ClientReplyTimes: {
             /** Answer Slow Ms */
@@ -27972,8 +28004,6 @@ export interface components {
             lots: components["schemas"]["CreditLotOut"][];
             /** Low Balance Threshold Inr */
             low_balance_threshold_inr: string;
-            /** Override Packs */
-            override_packs: components["schemas"]["OverridePackOut"][];
             /** Paid Inr */
             paid_inr: string;
             /** Payments */
@@ -29123,6 +29153,11 @@ export interface components {
         EnableIn: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** EndClientPriceIn */
+        EndClientPriceIn: {
+            /** Reason */
+            reason: string;
         };
         /** EndStep */
         EndStep: {
@@ -35472,55 +35507,6 @@ export interface components {
             stand_in_ready: boolean;
         };
         /**
-         * LotRepriceIn
-         * @description Sell credit a client ALREADY HOLDS at another pack's rates (plan §0 Q6).
-         *
-         *     **IT IS NOT `TopUpIn.rates_of_pack_id`, AND THE TWO ARE NOT ONE CAPABILITY.** That
-         *     field prices credit AS IT ARRIVES: an operator recording a bank transfer says "open
-         *     this at the ₹25,000 pack's rates", and the decision is made once, at the instant the
-         *     money is booked — which is also the only instant it CAN be made there, because a lot's
-         *     rates are frozen the moment it exists. This one CORRECTS a decision already made, on
-         *     credit the client is holding: the promotion nobody applied at the till, the rate
-         *     negotiated after the transfer landed, the founding-client deal agreed in week three.
-         *     Two acts, two audiences, two audit actions, two step-up strings; neither is reachable
-         *     from the other's surface and collapsing them would mean either re-opening a settled
-         *     purchase or refusing to honour a promise already made.
-         */
-        LotRepriceIn: {
-            /** Pack Id */
-            pack_id: string;
-            /** Reason */
-            reason: string;
-        };
-        /**
-         * LotRepriceOut
-         * @description What a re-price did. TWO lots, because it is a close-and-replace and not an edit.
-         */
-        LotRepriceOut: {
-            /**
-             * Closed Lot Id
-             * Format: uuid
-             */
-            closed_lot_id: string;
-            /** Credits Inr */
-            credits_inr: string;
-            /**
-             * Entry Id
-             * Format: uuid
-             */
-            entry_id: string;
-            lot: components["schemas"]["CreditLotOut"];
-            /** Recorded */
-            recorded: boolean;
-            /** Ref */
-            ref: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-        };
-        /**
          * LowBalanceAlertIn
          * @description `null` returns to WHYB Voice's line; `"0"` switches the low warning off. Money is a
          *     decimal string, never a JSON float (hard rule 7).
@@ -37273,24 +37259,6 @@ export interface components {
             /** Why */
             why: ("credit" | "key_refused" | "date_passed" | "figure") | null;
         };
-        /**
-         * OverridePackOut
-         * @description One pack an operator may sell a purchase at the rates of (Q6).
-         *
-         *     Published by the wallet read rather than kept in the console, for the reason every
-         *     other list here is: a pack ladder spelled twice is a ladder that drifts, and the rates
-         *     shown beside each option have to be the ones the write will actually freeze.
-         */
-        OverridePackOut: {
-            /** Amount Inr */
-            amount_inr: string;
-            /** Clear Inr Per Min */
-            clear_inr_per_min: string;
-            /** Pack Id */
-            pack_id: string;
-            /** Studio Inr Per Min */
-            studio_inr_per_min: string;
-        };
         /** OverviewIn */
         OverviewIn: {
             /** Overview */
@@ -38555,6 +38523,22 @@ export interface components {
             language?: string | null;
             /** Text */
             text: string;
+        };
+        /** PriceChangeOut */
+        PriceChangeOut: {
+            /** Clear Inr Per Min */
+            clear_inr_per_min: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Set At
+             * Format: date-time
+             */
+            set_at: string;
+            /** Set By Name */
+            set_by_name: string | null;
+            /** Studio Inr Per Min */
+            studio_inr_per_min: string | null;
         };
         /**
          * ProblemBody
@@ -42986,6 +42970,22 @@ export interface components {
             /** Max Call Duration S */
             max_call_duration_s?: number | null;
         };
+        /** SetClientPriceIn */
+        SetClientPriceIn: {
+            /**
+             * Accept Below Cost
+             * @default false
+             */
+            accept_below_cost: boolean;
+            /** Clear Inr Per Min */
+            clear_inr_per_min: number | string;
+            /** Include Held Credit */
+            include_held_credit: boolean;
+            /** Reason */
+            reason: string;
+            /** Studio Inr Per Min */
+            studio_inr_per_min: number | string;
+        };
         /** SetDisplayLabelIn */
         SetDisplayLabelIn: {
             /** Display Label */
@@ -46784,12 +46784,8 @@ export interface components {
             amount_inr: number | string;
             /** Note */
             note?: string | null;
-            /** Override Reason */
-            override_reason?: string | null;
             /** Payment Ref */
             payment_ref: string;
-            /** Rates Of Pack Id */
-            rates_of_pack_id?: string | null;
         };
         /** TopUpIntentIn */
         TopUpIntentIn: {
@@ -48492,6 +48488,24 @@ export interface components {
             items: components["schemas"]["VoiceNoteOut"][];
             /** Limit */
             limit: number;
+        };
+        /** VoicePriceOut */
+        VoicePriceOut: {
+            /** Cost Inr Per Min */
+            cost_inr_per_min: string;
+            /** Label */
+            label: string;
+            /** Pays Inr Per Min */
+            pays_inr_per_min: string;
+            /** Special Inr Per Min */
+            special_inr_per_min: string | null;
+            /** Standard Inr Per Min */
+            standard_inr_per_min: string;
+            /**
+             * Voice
+             * @enum {string}
+             */
+            voice: "clear" | "studio";
         };
         /**
          * VoiceServerOut
@@ -55741,6 +55755,111 @@ export interface operations {
             };
         };
     };
+    read_client_price_v1_admin_tenants__tenant_id__client_price_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPriceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_client_price_v1_admin_tenants__tenant_id__client_price_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetClientPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPriceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    end_client_price_v1_admin_tenants__tenant_id__client_price_end_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndClientPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientPriceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_closure_v1_admin_tenants__tenant_id__closure_get: {
         parameters: {
             query?: never;
@@ -55895,44 +56014,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordTermsOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    reprice_credit_lot_v1_admin_tenants__tenant_id__credit_lots__lot_id__override_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path: {
-                tenant_id: string;
-                lot_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LotRepriceIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LotRepriceOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

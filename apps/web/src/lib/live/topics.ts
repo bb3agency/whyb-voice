@@ -263,6 +263,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "callback-check",
     "admin/campaign-check",
     "admin/credits",
+    "admin/client-price",
     "admin/invoice",
     "admin/margin",
     "admin/spend",

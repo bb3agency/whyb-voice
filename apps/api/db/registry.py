@@ -225,6 +225,8 @@ TENANT_TABLES = [
     # hangs off — and NOT in APPEND_ONLY_TABLES: a debit decrements `credits_remaining`,
     # which is the one thing this table exists to let a wallet do.
     "credit_lots",
+    # D-1183: one client's own price per minute (migration c2f7a91d4e63). Append-only.
+    "client_prices",
     # One-time charges (the onboarding setup fee, migration c7e1a4b90d63). Tenant money:
     # what this client was billed once, read by the invoice.
     "one_time_charges",
@@ -1481,6 +1483,8 @@ APPEND_ONLY_TABLES = [
     # between a cancelled card and every reader resolving it. An UPDATE or DELETE here
     # un-withdraws a price change nobody approved, retroactively and silently.
     "platform_list_rate_cancellations",
+    # One client's own price (D-1183): an edited row would re-price a month already paid for.
+    "client_prices",
     "legal_acceptances",
     # The no-cold-calls pledge (D-692): who accepted which version, when, over which text.
     # A consent record for `legal_acceptances`' reason — an edited acceptance proves nothing.

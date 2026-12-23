@@ -121,6 +121,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # money
     "credit_ledger": "wallet",
     "credit_lots": "wallet",
+    "client_prices": "wallet",
     "usage_events": "wallet",
     "topup_attempts": "wallet",
     "auto_recharge_charges": "wallet",

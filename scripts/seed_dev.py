@@ -530,7 +530,7 @@ async def _open_seed_lot(session: AsyncSession, *, tenant_id: UUID, entry_id: UU
         tenant_id=tenant_id,
         credits_inr=SEED_OPENING_CREDIT_INR,
         balance_after=SEED_OPENING_CREDIT_INR,
-        rates=(await rate_card_at(session, at=datetime.now(UTC))).list_rates(),
+        rates=(await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))).list_rates(),
         source="grant",
         pack_id=None,
         ledger_entry_id=entry_id,

@@ -1266,7 +1266,9 @@ async def credit_captured_payment(
         tenant_id=payment.tenant_id,
         credits_inr=payment.amount_inr,
         balance_after=balance.amount_inr,
-        rates=(await rate_card_at(session, at=datetime.now(UTC))).for_purchase(
+        rates=(
+            await rate_card_at(session, tenant_id=payment.tenant_id, at=datetime.now(UTC))
+        ).for_purchase(
             pack_id=None if pack is None else pack.pack_id, amount_inr=payment.amount_inr
         ),
         source="topup",
@@ -1393,7 +1395,9 @@ async def _grant_pack_bonus(
         tenant_id=payment.tenant_id,
         credits_inr=bonus_inr,
         balance_after=balance.amount_inr,
-        rates=(await rate_card_at(session, at=datetime.now(UTC))).list_rates(),
+        rates=(
+            await rate_card_at(session, tenant_id=payment.tenant_id, at=datetime.now(UTC))
+        ).list_rates(),
         source="bonus_legacy",
         pack_id=pack.pack_id,
         ledger_entry_id=written_bonus.entry_id,

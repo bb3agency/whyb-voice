@@ -20,14 +20,12 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
 
 import pytest
 from apps.api.agents import voice_offer
 from apps.api.billing import rates
 from apps.api.billing.credit_routes import (
     credit_adjustment_confirmation,
-    lot_rate_override_confirmation,
     topup_restatement_confirmation,
 )
 from apps.api.billing.credit_routes import router as credit_router
@@ -307,7 +305,7 @@ async def test_the_rate_card_publishes_the_servers_own_margin_and_both_floors() 
 # --- 4 + 5 + 6: the lots on the admin wallet ---------------------------------------
 
 
-async def test_the_admin_wallet_read_carries_the_lot_queue_and_the_override_packs() -> None:
+async def test_the_admin_wallet_read_carries_the_lot_queue() -> None:
     """Shape 4. Oldest first — the order calls are actually charged in, which is the whole
     reason to show them."""
     token, tenant_id = await _make_admin(), await _tenant()
@@ -337,13 +335,6 @@ async def test_the_admin_wallet_read_carries_the_lot_queue_and_the_override_pack
         # and never the vendor's name on a client's screen.
         assert lot["clear_label"] == rates.voice_tier_label("clear")
         assert lot["studio_label"] == rates.voice_tier_label("studio")
-
-    packs = body["override_packs"]
-    assert packs, "the console renders no catalogue of its own"
-    for pack in packs:
-        assert isinstance(pack["pack_id"], str) and pack["pack_id"]
-        for field in ("amount_inr", "clear_inr_per_min", "studio_inr_per_min"):
-            assert _is_money(pack[field])
 
 
 async def test_every_credit_write_names_the_lot_it_touched() -> None:
@@ -519,106 +510,50 @@ async def test_a_wallet_entry_carries_the_lot_split_that_paid_for_it() -> None:
     assert all(isinstance(row["lots"], list) for row in body["entries"])
 
 
-# --- the top-up rate override (Q6, the half that is expressible today) -------------
+# --- a payment that does not clear the debt -----------------------------------------
 
 
-async def test_a_topup_sold_at_another_packs_rates_records_which_pack_and_why() -> None:
-    """Seam 5. `override_of_pack_id` had a column, a function argument and no writer.
+async def test_a_part_payment_against_arrears_is_recorded_rather_than_refused() -> None:
+    """MONEY THAT ARRIVED CAN ALWAYS BE RECORDED, even when it does not clear the debt.
 
-    A lot's rates are frozen at creation (`credit_lots_terms_frozen`), so "sell it cheaper"
-    is only expressible at the instant the credit is booked — which is why the override is
-    a field on the purchase and not an edit afterwards.
+    `record_entry` refuses an entry that leaves the balance below zero, and it did so
+    REGARDLESS OF THE DELTA'S SIGN — so recording a part payment against an overdrawn
+    wallet raised `insufficient_credits`, telling an operator the client was short of
+    credit as the reason they could not record the client PAYING. A positive delta cannot
+    make a balance worse, so the guard protected nothing on this path; it belongs to the
+    debit path, where it is the whole point.
+
+    The wallet stays negative afterwards and that is correct: a part payment is a part
+    payment. What must not happen is the payment being lost.
     """
     token, tenant_id = await _make_admin(), await _tenant()
-    async with _client() as http:
-        packs = (
-            await http.get(f"/v1/admin/tenants/{tenant_id}/credits", headers=_headers(token))
-        ).json()["override_packs"]
-        cheapest = min(packs, key=lambda pack: Decimal(pack["clear_inr_per_min"]))
-
-        written = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credits",
-            headers=_headers(token, lot_rate_override_confirmation(cheapest["pack_id"])),
-            json={
-                "amount_inr": "5000.00",
-                "payment_ref": "UTR-PROMO-1",
-                "rates_of_pack_id": cheapest["pack_id"],
-                "override_reason": "founding-client promotion, first pack at the top rung",
-            },
+    async with tenant_session(tenant_id) as session:
+        await record_usage_from_lots(
+            session,
+            tenant_id=tenant_id,
+            ref="call:arrears-1",
+            demand=CallDemand(
+                minutes=Decimal("100"),
+                voice_tier="clear",
+                fallback_rates=LotRates(Decimal("5.00"), Decimal("8.00")),
+            ),
+            allow_negative=True,
         )
-    assert written.status_code == 200, written.text
-    lot = written.json()["lot"]
-    assert lot["source"] == "override"
-    assert lot["override_of_pack_id"] == cheapest["pack_id"]
-    # THE PACK'S OWN RATES, not the free-amount rule's — ₹5,000 would otherwise have been
-    # sold at the ₹5,000 rung.
-    assert Decimal(lot["clear_inr_per_min"]) == Decimal(cheapest["clear_inr_per_min"])
-    assert Decimal(lot["studio_inr_per_min"]) == Decimal(cheapest["studio_inr_per_min"])
-    # `pack_id` stays NULL: the client did not BUY that pack, and stamping it there would
-    # report a purchase that never happened.
-    assert lot["pack_id"] is None
 
-    # ITS OWN AUDIT ACTION, so "show me every below-card sale" is one query rather than a
-    # scan of every top-up looking for a key. `write_audit` keeps the summary in the log
-    # stream and not in a column (`compliance/audit.py`), so the durable record of WHICH
-    # pack and WHY is the ledger row's own `meta` and the lot's `override_of_pack_id` —
-    # both asserted below — and the row here is what carries the CHOOSER.
-    async with untenanted_session() as session:
-        audited = (
-            await session.execute(
-                text(
-                    "SELECT actor_id, object_type FROM audit_log "
-                    "WHERE action = 'credit.topup_rate_override' ORDER BY at DESC LIMIT 1"
-                )
-            )
-        ).first()
-    # `credit_ledger` is FORCE-RLS'd: an untenanted session sees zero rows by design, so
-    # the ledger read is inside the tenant's own session (hard rule 1).
-    async with tenant_session(tenant_id) as scoped:
-        meta: dict[str, Any] = (
-            await scoped.execute(
-                text("SELECT meta FROM credit_ledger WHERE ref = :r"), {"r": "UTR-PROMO-1"}
-            )
-        ).scalar_one()
-    assert audited is not None, "a below-card sale is its own auditable action"
-    assert audited[0] is not None, "the CHOOSER is the audit row's own actor"
-    assert audited[1] == "credit_ledger"
-    assert meta["rates_of_pack_id"] == cheapest["pack_id"]
-    assert meta["override_reason"].startswith("founding-client")
-
-
-async def test_an_override_needs_the_step_up_and_a_stated_reason() -> None:
-    """A departure from the published card with no confirmation and no ground is the row an
-    auditor stops on."""
-    token, tenant_id = await _make_admin(), await _tenant()
-    body = {
-        "amount_inr": "5000.00",
-        "payment_ref": "UTR-PROMO-2",
-        "rates_of_pack_id": "scale",
-        "override_reason": "negotiated",
-    }
     async with _client() as http:
-        bare = await http.post(
+        response = await http.post(
             f"/v1/admin/tenants/{tenant_id}/credits",
+            json={"amount_inr": "100.00", "payment_ref": "neft-part-1"},
             headers={**_headers(token), "X-Confirm-Action": f"record_payment:{tenant_id}"},
-            json=body,
         )
-        unexplained = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credits",
-            headers=_headers(token, lot_rate_override_confirmation("scale")),
-            json={k: v for k, v in body.items() if k != "override_reason"},
-        )
-        unknown = await http.post(
-            f"/v1/admin/tenants/{tenant_id}/credits",
-            headers=_headers(token, lot_rate_override_confirmation("no-such-pack")),
-            json={**body, "rates_of_pack_id": "no-such-pack"},
-        )
-    assert bare.status_code == 403, bare.text
-    assert unexplained.status_code == 422, unexplained.text
-    # THE IMPOSSIBLE VALUE FIRST, THE STEP-UP SECOND: an operator who named a pack that
-    # does not exist is told that, not that their header is wrong.
-    assert unknown.status_code == 404, unknown.text
-    assert unknown.json()["type"].endswith("unknown_credit_pack")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["recorded"] is True
+    # Still owing 400: the debt shrank by exactly what was paid, and nothing was invented.
+    assert Decimal(body["balance_inr"]) == Decimal("-400.00")
+    # No lot: every rupee went to the arrears, so there is no remainder to open one with.
+    assert body["lot"] is None
 
 
 # --- 8: the speaking rate, priced per vendor --------------------------------------

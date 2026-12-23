@@ -8,8 +8,7 @@ export type Act =
   | { kind: "correct"; entryId?: string }
   | { kind: "restate"; paymentRef?: string }
   | { kind: "refund"; paymentRef?: string }
-  | { kind: "grant" }
-  | { kind: "reprice"; lotId?: string };
+  | { kind: "grant" };
 
 /** The drawer title for each act — the same words the old panels carried as headings. */
 export const ACT_TITLE: Record<Act["kind"], string> = {
@@ -19,5 +18,4 @@ export const ACT_TITLE: Record<Act["kind"], string> = {
   restate: "A payment was for more than we recorded",
   refund: "Refund a payment",
   grant: "Give this client credit",
-  reprice: "Sell a lot at another pack's rates",
 };

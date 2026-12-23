@@ -95,6 +95,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   licence, and its calls open (D-1181).
 - **One price for every pack.** A minute costs the same whatever amount is bought. In Operations a
   price change is one Clear price and one Studio price, and the server refuses anything else (D-1182).
+- **A special price for one client.** On a client's Credits page an operator can type their own Clear
+  and Studio price. Everything they buy from then on uses it, and it can never be above the standard
+  price (D-1183).
 
 ## 0.12.0 — 11-Dec-2026
 

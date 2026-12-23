@@ -1373,6 +1373,12 @@ credit_ledger(id, tenant_id, delta NUMERIC,
 --   not by deleting money rows. Consequence for developers: a database carrying that
 --   residue cannot reach head — `runbooks/stale-dev-database.md`, and do not stamp past
 --   it.
+client_prices(id, tenant_id, clear_inr_per_min NUMERIC(12,4)?, studio_inr_per_min NUMERIC(12,4)?,
+  reason, set_by -> admin_users, set_at)
+--   One client's own price per minute (D-1183, migration c2f7a91d4e63). APPEND-ONLY, tenant RLS.
+--   The latest row at an instant is in force; both prices NULL is the return to the standard price.
+--   Read only through `billing/client_price`, which caps the standard card at it.
+
 credit_lots(id, tenant_id, source ENUM-as-CHECK[topup,grant,bonus_legacy,migration,override],
   pack_id NULL, override_of_pack_id NULL,
   credits_total NUMERIC(12,4), credits_remaining NUMERIC(12,4),

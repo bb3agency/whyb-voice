@@ -72,6 +72,9 @@ from tests.conftest import purge_platform_list_rates
 PATH = "/v1/ops/rate-card"
 CANCEL_PATH = f"{PATH}/cancellations"
 
+#: A buyer with no price of their own, so the standard card is what these tests read.
+NO_CLIENT = UUID(int=0)
+
 
 @pytest.fixture(autouse=True)
 async def _isolated_history() -> AsyncIterator[None]:
@@ -207,8 +210,8 @@ async def test_a_future_card_changes_nothing_until_its_date() -> None:
     starter = min(PACK_CATALOGUE, key=lambda pack: pack.amount_inr)
 
     async with untenanted_session() as session:
-        today = await rate_card_at(session, at=datetime.now(UTC))
-        on_the_day = await rate_card_at(session, at=at)
+        today = await rate_card_at(session, tenant_id=NO_CLIENT, at=datetime.now(UTC))
+        on_the_day = await rate_card_at(session, tenant_id=NO_CLIENT, at=at)
     # Today: exactly what the platform sold this morning.
     assert today.of_pack(starter).clear_inr_per_min == starter.clear_inr_per_min
     assert today.of_pack(starter).studio_inr_per_min == starter.studio_inr_per_min
@@ -226,7 +229,9 @@ async def test_a_purchase_made_today_freezes_todays_rates_even_with_a_card_pendi
     assert (await _post(at, _rise())).status_code == 201
     biggest = max(PACK_CATALOGUE, key=lambda pack: pack.amount_inr)
     async with untenanted_session() as session:
-        frozen = (await rate_card_at(session, at=datetime.now(UTC))).for_amount(biggest.amount_inr)
+        frozen = (
+            await rate_card_at(session, tenant_id=NO_CLIENT, at=datetime.now(UTC))
+        ).for_amount(biggest.amount_inr)
     assert frozen.clear_inr_per_min == biggest.clear_inr_per_min
     assert frozen.studio_inr_per_min == biggest.studio_inr_per_min
 
@@ -481,7 +486,7 @@ async def test_withdrawing_a_scheduled_card_stops_it_pricing_anything_ever() -> 
 
     starter = min(PACK_CATALOGUE, key=lambda pack: pack.amount_inr)
     async with untenanted_session() as session:
-        after = await rate_card_at(session, at=stamped + timedelta(days=365))
+        after = await rate_card_at(session, tenant_id=NO_CLIENT, at=stamped + timedelta(days=365))
         still_pending = await pending_cards(session, at=datetime.now(UTC))
     assert after.of_pack(starter).clear_inr_per_min == starter.clear_inr_per_min
     assert still_pending == ()

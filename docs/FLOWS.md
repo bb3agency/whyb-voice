@@ -826,8 +826,13 @@ single source; BRD §6.1 carries the decision and the cost behind it.
 | `max` | ₹50,000 | 4.50 | 6.00 |
 
 A **free amount** (any top-up ≥ `MIN_TOPUP_INR`), an operator grant, trial credit and any legacy
-bonus row take the same two prices. An operator override can still give one client's credit
-prices of its own.
+bonus row take the same two prices.
+
+**One client's own price (D-1183).** An operator can type a lower Clear and Studio price for one
+client on admin Credits (`/v1/admin/tenants/{id}/client-price`). `service.rate_card_at` answers
+it for everything that client buys or is given, for their estimates and their own price list, and
+they pay the lower of it and the standard price on each voice. Credit they already hold keeps its
+price unless the operator includes it, which can only lower it.
 
 ### Buying
 

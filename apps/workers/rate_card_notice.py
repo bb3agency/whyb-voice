@@ -50,7 +50,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -60,10 +60,10 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
 
+from apps.api.billing.client_price import client_price_at
 from apps.api.billing.display import display_inr
-from apps.api.billing.list_rates import card_at
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
-from apps.api.billing.service import plan_tier_of
+from apps.api.billing.service import plan_tier_of, rate_card_at
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
@@ -247,11 +247,15 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
             # The tenant went away between the fan-out and this send. Nothing to do and
             # nothing wrong: an erasure does exactly this.
             return "tenant_missing"
-        # THE CARD BEING ANNOUNCED, resolved at its OWN instant — not the one in force now,
-        # and not the twelve rows the console posted. `card_at` applies carry-forward and
-        # the per-cell catalogue fallback, so what the client is quoted is what a purchase
-        # made that morning will actually freeze onto its lot.
-        cells = await card_at(session, at=effective_from)
+        # The card being announced, at its own instant and at this client's own price where they
+        # have one (D-1183): what a purchase made that morning will freeze.
+        cells = (await rate_card_at(session, tenant_id=tenant_id, at=effective_from)).cells
+        if await client_price_at(session, tenant_id=tenant_id, at=effective_from) is not None:
+            before = await rate_card_at(
+                session, tenant_id=tenant_id, at=effective_from - timedelta(microseconds=1)
+            )
+            if before.cells == cells:
+                return "price_unchanged"
     billing_email, slug, business = row
     if not billing_email:
         # NOT a retry: the row will be just as empty in five minutes, and burning the ladder

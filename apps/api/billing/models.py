@@ -924,6 +924,33 @@ class CreditLot(PKMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime | None] = mapped_column()
 
 
+class ClientPrice(PKMixin, Base):
+    """One client's own price per minute, as an operator set it (D-1183, migration
+    `c2f7a91d4e63`). Append-only: the latest row at an instant is in force, and a row with no
+    prices is the return to the standard price. Read only through `billing/client_price`."""
+
+    __tablename__ = "client_prices"
+    __table_args__ = (
+        CheckConstraint(
+            "(clear_inr_per_min IS NULL) = (studio_inr_per_min IS NULL)", name="both_or_neither"
+        ),
+        CheckConstraint("clear_inr_per_min > 0", name="clear_positive"),
+        CheckConstraint("studio_inr_per_min >= clear_inr_per_min", name="studio_not_below"),
+        CheckConstraint("btrim(reason) <> ''", name="reason_present"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    clear_inr_per_min: Mapped[Decimal | None] = mapped_column(MONEY)
+    studio_inr_per_min: Mapped[Decimal | None] = mapped_column(MONEY)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    set_by: Mapped[UUID] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="RESTRICT"), nullable=False
+    )
+    set_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
 class PlatformAiSpend(Base):
     """WHAT THE DASHBOARD-AI KEY HAS COST **US** THIS MONTH, across every tenant.
 

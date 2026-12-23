@@ -133,6 +133,7 @@ export function RefundPanel({
   const blocked = draft ? refundBlockReason(draft) : null;
   const confirmWord = payment ? refundConfirmationWord(payment) : "";
   const confirmed = payment !== null && confirm.trim() === confirmWord;
+  const mismatch = payment !== null && confirm.trim() !== "" && !confirmed;
   const ready =
     write.allowed && draft !== null && blocked === null && confirmed;
   // The figure on the button is one the server would accept: what was typed, or the whole
@@ -261,7 +262,7 @@ export function RefundPanel({
               ? `Type ${confirmWord}. Money leaves at once, for good.`
               : undefined
           }
-          error={null}
+          error={mismatch ? "These do not match." : null}
         >
           <input
             id="refund-confirm"
@@ -272,7 +273,8 @@ export function RefundPanel({
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            aria-describedby={describedBy("refund-confirm", false)}
+            aria-describedby={describedBy("refund-confirm", mismatch)}
+            aria-invalid={mismatch}
             className={FIELD}
           />
         </Field>
@@ -324,7 +326,7 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
               : // A STATED ABSENCE, never ₹0.00: the route returns a balance only when
                 // the ledger entry was written in this request, and "we did not derive
                 // it" is a different fact from "the wallet is empty".
-                " See the history below for the balance."}
+                " Their credit history shows the new balance."}
             {bonusBack !== null &&
               ` ${formatINRExact(bonusBack)} of the pack's bonus was taken back too.`}{" "}
             Their bank shows it within about {result.processing_days} days. Do not issue it

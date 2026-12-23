@@ -5838,7 +5838,9 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # write that `self_serve_rate_at` reads, since `list_rates.record_card` writes the
         # legacy key and the whole card at one instant with the starter pack's Clear rate
         # in both. So the dated-ness D-492 bought is kept and the second voice acquires it.
-        fallback_rates = (await rate_card_at(session, at=priced_at)).list_rates()
+        fallback_rates = (
+            await rate_card_at(session, tenant_id=tenant_id, at=priced_at)
+        ).list_rates()
         # THE PLAN ROW IS READ ONCE HERE and used for both halves below, rather than
         # re-read under the lock: a second reading could land on a different row if an
         # operator changed the plan between the two statements — the wallet debit and the

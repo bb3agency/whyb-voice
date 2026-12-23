@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing import lots
 from apps.api.billing.ai_quota import OVERAGE_META_KIND
+from apps.api.billing.client_price import client_price_at
 from apps.api.billing.payment_routes import rate_card_out
 from apps.api.billing.plans import ist_month_window
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
@@ -137,7 +138,8 @@ def recommend(
 async def voice_tiers(session: Session, principal: BillingReader) -> VoiceTierComparisonOut:
     assert principal.tenant_id is not None
     tenant_id = principal.tenant_id
-    card = await rate_card_out(session)
+    own = await client_price_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
+    card = await rate_card_out(session, own=own)
     yours = {
         r.voice_tier: r.inr_per_min
         for r in await lots.voice_tier_rates(session, tenant_id=tenant_id)

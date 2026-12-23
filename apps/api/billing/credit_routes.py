@@ -220,13 +220,12 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
 from apps.api.billing.comp_notices import owe_comp_notices
-from apps.api.billing.credit_packs import PACK_CATALOGUE, CreditPack, pack_by_id
 from apps.api.billing.first_payment import on_payment_credited
 from apps.api.billing.lots import split_meta
 from apps.api.billing.payments import refundable_of_payment
@@ -248,7 +247,6 @@ from apps.api.billing.service import (
     get_balance,
     grant_ref,
     lock_tenant_credits,
-    lot_reprice_ref,
     low_balance_line,
     purchase_lot_of_entry,
     rate_card_at,
@@ -258,7 +256,6 @@ from apps.api.billing.service import (
     recorded_payments,
     refuse_json_float,
     remove_credit_from_lots,
-    reprice_lot,
     restatement_ref,
     reversed_amounts,
     to_paise,
@@ -277,15 +274,6 @@ from apps.api.db.session import tenant_session
 log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/credits", tags=["admin"])
-
-#: THE LOT ITSELF, addressed by id — a second router because the object is different.
-#:
-#: Everything on `router` above is a write to the WALLET: an amount arrives, or is taken
-#: back, and a lot is a consequence of it. The re-price below acts on ONE LOT that already
-#: exists and moves no money at all, so `/credits/...` would name the wrong noun and the
-#: path would have to carry the lot id in a query string to get at it. It is the path the
-#: console already posts to (`apps/web/src/lib/api/creditLots.ts::lotOverridePath`).
-lots_router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/credit-lots", tags=["admin"])
 
 # Annotated dependencies rather than `Depends()` in a default: this file is not
 # `routes.py`, so it is not covered by the B008 per-file ignore (same reason
@@ -331,50 +319,6 @@ class TopUpIn(MoneyIn):
     # idempotency key, which is why it is required and never generated for the caller.
     payment_ref: str = Field(min_length=3, max_length=120)
     note: str | None = Field(default=None, max_length=500)
-    #: **SELL THIS PURCHASE'S CREDIT AT ANOTHER PACK'S RATES (D-547 Q6).** Absent for every
-    #: ordinary payment, and absent is the default because a departure from the card must be
-    #: an act somebody performed, never a shape a body can fall into.
-    #:
-    #: WHY IT IS APPLIED HERE AND NOT AFTERWARDS. A lot's two rates are FROZEN at creation —
-    #: `credit_lots_terms_frozen` refuses any UPDATE that touches them, which is invariant 3
-    #: and the promise the whole store exists to keep — so "sell it cheaper" is only
-    #: expressible at the instant the credit is booked. There is no route that could edit it
-    #: later, and there must not be one.
-    #:
-    #: It names a pack whose RATES are borrowed; the lot records that borrowing
-    #: (`override_of_pack_id`) so a reader a year later can see the promise was deliberate
-    #: and whose terms it copied. The founding-client promotion is the case this was built
-    #: for ("the first pack of any size at the ₹25,000 pack's rates"), and any negotiated
-    #: deal takes the same path.
-    rates_of_pack_id: str | None = Field(default=None, max_length=64)
-    #: WHY these rates, in the operator's own words. REQUIRED when `rates_of_pack_id` is
-    #: set and refused otherwise — a departure from the published card with no stated ground
-    #: is the row an auditor stops on, and an ordinary top-up has `note` for its remarks.
-    override_reason: str | None = Field(default=None, min_length=3, max_length=500)
-
-    @field_validator("override_reason")
-    @classmethod
-    def _reason_not_only_whitespace(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        trimmed = value.strip()
-        if len(trimmed) < 3:
-            raise ValueError("say why this purchase is being sold at another pack's rates")
-        return trimmed
-
-    @model_validator(mode="after")
-    def _override_is_all_or_nothing(self) -> TopUpIn:
-        """The pack and the reason travel together, in both directions.
-
-        A pack with no reason is an unexplained departure from the card; a reason with no
-        pack is an operator who believes they applied one and did not — the second is the
-        worse failure, because nothing on the resulting lot would ever say so.
-        """
-        if self.rates_of_pack_id is not None and self.override_reason is None:
-            raise ValueError("override_reason is required when rates_of_pack_id is set")
-        if self.rates_of_pack_id is None and self.override_reason is not None:
-            raise ValueError("override_reason means nothing without rates_of_pack_id")
-        return self
 
     @field_validator("payment_ref")
     @classmethod
@@ -577,9 +521,8 @@ class CreditLotOut(Strict):
     source: str
     #: The pack whose rates this lot carries, when a pack decided them.
     pack_id: str | None
-    #: Set when an operator sold this lot at ANOTHER pack's rates (Q6, audited). It is the
-    #: field that answers "why is this client's minute cheaper than the card" from the row
-    #: itself rather than from an audit search.
+    #: Set on credit sold at ANOTHER pack's rates, before every pack had one price (D-1182).
+    #: Nothing writes it now; a client's own price is `client_prices` (D-1183).
     override_of_pack_id: str | None
     credits_total: Decimal
     credits_remaining: Decimal
@@ -598,77 +541,6 @@ class CreditLotOut(Strict):
     #: When the credit left on this lot lapses (D-840), or `null` for a lot with no term: a
     #: grant, an override at agreed rates, or a purchase from before expiry was switched on.
     expires_at: datetime | None = None
-
-
-class OverridePackOut(Strict):
-    """One pack an operator may sell a purchase at the rates of (Q6).
-
-    Published by the wallet read rather than kept in the console, for the reason every
-    other list here is: a pack ladder spelled twice is a ladder that drifts, and the rates
-    shown beside each option have to be the ones the write will actually freeze.
-    """
-
-    pack_id: str
-    amount_inr: Decimal
-    clear_inr_per_min: Decimal
-    studio_inr_per_min: Decimal
-
-
-class LotRepriceIn(Strict):
-    """Sell credit a client ALREADY HOLDS at another pack's rates (plan §0 Q6).
-
-    **IT IS NOT `TopUpIn.rates_of_pack_id`, AND THE TWO ARE NOT ONE CAPABILITY.** That
-    field prices credit AS IT ARRIVES: an operator recording a bank transfer says "open
-    this at the ₹25,000 pack's rates", and the decision is made once, at the instant the
-    money is booked — which is also the only instant it CAN be made there, because a lot's
-    rates are frozen the moment it exists. This one CORRECTS a decision already made, on
-    credit the client is holding: the promotion nobody applied at the till, the rate
-    negotiated after the transfer landed, the founding-client deal agreed in week three.
-    Two acts, two audiences, two audit actions, two step-up strings; neither is reachable
-    from the other's surface and collapsing them would mean either re-opening a settled
-    purchase or refusing to honour a promise already made.
-    """
-
-    #: WHOSE RATES. The choices are `CreditsOut.override_packs`, published by the wallet
-    #: read, so the console never keeps a pack ladder of its own.
-    pack_id: str = Field(min_length=1, max_length=64)
-    #: The operator's own words, required for `AdjustmentIn.reason`'s reason and more so
-    #: here: a below-card rate that appears on a client's lot with no explanation is
-    #: exactly the row a later margin review stops on. It reaches the marker entry's
-    #: `meta` and the audit row verbatim.
-    reason: str = Field(min_length=3, max_length=500)
-
-    @field_validator("reason")
-    @classmethod
-    def _not_only_whitespace(cls, value: str) -> str:
-        trimmed = value.strip()
-        if len(trimmed) < 3:
-            raise ValueError("say why this credit is being re-priced")
-        return trimmed
-
-
-class LotRepriceOut(Strict):
-    """What a re-price did. TWO lots, because it is a close-and-replace and not an edit."""
-
-    tenant_id: UUID
-    #: The lot that was CLOSED, at its own original terms. It stays on the table for ever
-    #: as the truthful record of what was sold; `credit_lots_terms_frozen` is what makes
-    #: that a fact rather than an intention.
-    closed_lot_id: UUID
-    #: THE LOT NOW CARRYING THE CREDIT, at the chosen pack's rates. It inherits the closed
-    #: lot's `opened_at`, so the client's spend order does not move — read back from the
-    #: row rather than assembled here, for `_read_lot`'s reason.
-    lot: CreditLotOut
-    #: The ZERO-DELTA marker entry the replacement names, and its ledger reference. No
-    #: money moved in either direction; the row exists because `credit_lots.ledger_entry_id`
-    #: is NOT NULL and a lot must name an entry.
-    entry_id: UUID
-    ref: str
-    #: What moved across — the closed lot's remaining credit.
-    credits_inr: Decimal
-    #: False = this exact re-price was already on the ledger and nothing happened. 200
-    #: either way, for the reason `TopUpOut.recorded` gives.
-    recorded: bool
 
 
 class RestatementIn(Strict):
@@ -813,9 +685,6 @@ class CreditsOut(Strict):
     #: list mixing the two would truncate the live queue at the page size. Bounded by the
     #: same `limit` as the entries.
     lots: list[CreditLotOut]
-    #: The packs a purchase may be sold at the rates of (Q6) — the choices, with the rates
-    #: each one would freeze, so the console renders no catalogue of its own.
-    override_packs: list[OverridePackOut]
     #: The bank transfers behind the `topup` entries on this page, one line each,
     #: newest first. A restated payment occupies two rows in `entries` and exactly one
     #: line here — which is the whole point, and the only thing that lets a console
@@ -889,41 +758,6 @@ def record_payment_confirmation(tenant_id: UUID) -> str:
     return f"record_payment:{tenant_id}"
 
 
-def lot_rate_override_confirmation(pack_id: str) -> str:
-    """The step-up string for selling a purchase at ANOTHER pack's rates (Q6).
-
-    A named function with a test pinning the literal, like every other confirmation here.
-    Bound to the PACK whose rates are borrowed rather than to the tenant or the amount,
-    because the pack is the whole content of the decision: a header captured while opening
-    a lot at the ₹25,000 pack's rates must not be replayable to open one at the ₹50,000
-    pack's, which is a cheaper minute again and for ever (the rates never change after the
-    lot exists).
-
-    It is deliberately NOT bound to the payment reference: an operator who mistypes the UTR
-    and re-submits has changed nothing about the decision they confirmed, and forcing a
-    second confirmation for a corrected typo trains people to click through them.
-    """
-    return f"override_lot_rates:{pack_id}"
-
-
-def lot_reprice_confirmation(lot_id: UUID) -> str:
-    """The step-up string for re-pricing credit a client ALREADY HOLDS (Q6).
-
-    Bound to the LOT, which is the whole content of this decision: a header captured while
-    looking at a ₹2,000 lot must not be replayable against the ₹50,000 one beside it, and
-    the pack is chosen on the same screen and re-keyed with it.
-
-    **IT SHARES A PREFIX WITH `lot_rate_override_confirmation` AND CANNOT COLLIDE WITH IT.**
-    That one is bound to a PACK id (`starter`, `pro`) and gates the purchase-time override
-    on the top-up route; this one is bound to a lot's UUID. No pack id is a UUID and no lot
-    id is a pack name, so the two namespaces are disjoint by the shape of their values —
-    and the prefix is shared deliberately, because an operator reading a rejected header in
-    a console log is looking at the same class of act either way. `tests/` pins both
-    literals, as it does for every confirmation here.
-    """
-    return f"override_lot_rates:{lot_id}"
-
-
 def credit_grant_confirmation(amount_inr: Decimal) -> str:
     """The step-up string for CREATING CREDIT OUT OF NOTHING.
 
@@ -981,33 +815,6 @@ def topup_restatement_confirmation(payment_ref: str, corrected_amount_inr: Decim
     disagreed with the key would refuse exactly the requests the key would deduplicate.
     """
     return f"restate_topup:{payment_ref}:{to_paise(corrected_amount_inr)}"
-
-
-def _override_pack(payload: TopUpIn) -> CreditPack | None:
-    """The pack whose rates this top-up borrows, or `None` for an ordinary payment.
-
-    Refuses an id this build does not offer, with the sentence rather than a `None` that
-    would silently fall back to the free-amount rule and open the lot at the card price —
-    a promise made to a client and quietly not kept, which is the failure this whole route
-    is guarding against. `pack_by_id` is total by design (a historical id read back off a
-    ledger row must resolve to "unknown" rather than raise), so the refusal is made HERE,
-    where the id is an operator's live input rather than a stored fact.
-    """
-    if payload.rates_of_pack_id is None:
-        return None
-    pack = pack_by_id(payload.rates_of_pack_id)
-    if pack is None:
-        raise ProblemError(
-            kind="not_found",
-            code="unknown_credit_pack",
-            title="No such credit pack",
-            detail=f"{payload.rates_of_pack_id!r} is not a pack on the current rate card.",
-            remediation=(
-                "Rates can only be borrowed from a pack the card offers today. The pack "
-                "list is at /v1/billing/topups/packs; send its `pack_id` exactly."
-            ),
-        )
-    return pack
 
 
 #: The lot columns this console renders, in one place so the by-id read and the queue read
@@ -1113,50 +920,6 @@ async def _open_lots(session: AsyncSession, *, tenant_id: UUID, limit: int) -> l
     return [_lot_out(row) for row in rows]
 
 
-async def _refuse_conflicting_override(
-    session: AsyncSession, *, entry_id: UUID, override: CreditPack | None, payment_ref: str
-) -> None:
-    """Refuse a replay that asks for terms the existing lot does not carry.
-
-    Only asked when the caller SENT an override: an ordinary re-post of a payment recorded
-    at the card is the replay this route has always answered 200 to, and making it read the
-    lot would put a query on the common path to serve the rare one.
-
-    Read straight from `credit_lots` rather than through a service reader, for the reason
-    the neighbouring reads here are raw SQL: `lot_of_entry` answers "which lot did this row
-    open, and how big was it" and this needs a different column. RLS scopes it — the policy
-    is `tenant_id = current_setting('app.tenant_id')::uuid` for every verb — so a lot of
-    another tenant is not visible to ask about, exactly as `lots._SELECT_ONE_OPEN_LOT`
-    argues.
-    """
-    if override is None:
-        return
-    row = (
-        await session.execute(
-            text("SELECT override_of_pack_id FROM credit_lots WHERE ledger_entry_id = :eid"),
-            {"eid": entry_id},
-        )
-    ).first()
-    carried = None if row is None else row[0]
-    if carried == override.pack_id:
-        return
-    raise ProblemError.conflict(
-        "topup_override_conflict",
-        (
-            f"That payment reference is already on this wallet, and the credit it opened "
-            f"is priced at {carried or 'the standard card'} rates, not at "
-            f"{override.pack_id!r}."
-        ),
-        remediation=(
-            "A lot's rates are frozen when it opens, so they cannot be changed afterwards "
-            "— that freeze is what makes the price a client was sold at durable. If this "
-            "client was promised the cheaper rates, record the correction as a fresh "
-            f"payment reference (never an annotation of {payment_ref!r}), or grant credit "
-            "and say so in the reason."
-        ),
-    )
-
-
 @router.post(
     "",
     response_model=TopUpOut,
@@ -1165,13 +928,8 @@ async def _refuse_conflicting_override(
     description=(
         "Posting the same payment reference again returns the existing entry and "
         "credits nothing. The same reference with a DIFFERENT amount is a conflict, "
-        "not a second payment.\n\n"
-        "Send `rates_of_pack_id` (with `override_reason`) to open this purchase's credit "
-        "at ANOTHER pack's per-minute rates — the founding-client promotion and any "
-        "negotiated deal. It requires `X-Confirm-Action: override_lot_rates:<pack_id>`, "
-        "records which pack's terms were borrowed on the lot itself, and is audited under "
-        "its own action. Rates are frozen when the credit is booked, so this is the only "
-        "moment they can be set; re-posting the same reference cannot change them."
+        "not a second payment. The credit is priced at the client's own price when one is "
+        "set, and at the standard price otherwise."
     ),
 )
 async def record_topup(
@@ -1182,7 +940,7 @@ async def record_topup(
     # Resolved BEFORE this handler body runs, so the session read cannot happen inside an
     # open transaction — `core/stepup.py` on `max_overflow=0`. Every recording takes it
     # since D-731: a payment recorded here is credit a client can spend, so a console left
-    # open must not be enough to mint it. A rate override takes its own, stricter string.
+    # open must not be enough to mint it.
     step_up: StepUpGate,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> TopUpOut:
@@ -1207,15 +965,7 @@ async def record_topup(
             ),
         )
 
-    # THE IMPOSSIBLE VALUES FIRST, THE STEP-UP SECOND — `grant_credits`' order and its
-    # reason: an operator who named a pack that does not exist should be told that, not
-    # told their confirmation header is wrong, which sends them to fix the header and
-    # re-submit the same bad id.
-    override = _override_pack(payload)
-    if override is not None:
-        step_up.require(x_confirm_action, lot_rate_override_confirmation(override.pack_id))
-    else:
-        step_up.require(x_confirm_action, record_payment_confirmation(tenant_id))
+    step_up.require(x_confirm_action, record_payment_confirmation(tenant_id))
 
     ref = payload.payment_ref
     async with tenant_session(tenant_id) as scoped:
@@ -1269,15 +1019,6 @@ async def record_topup(
                         )
                     ),
                 )
-            # A REPLAY MAY NOT CHANGE THE TERMS. The lot this reference opened has its
-            # rates frozen (invariant 3), so re-posting the same payment with a different
-            # `rates_of_pack_id` cannot do what it asks — and returning 200 would tell an
-            # operator that a promise they just made to a client is on the wallet when it
-            # is not. Refused with the pack the lot actually carries, which is the fact
-            # they need in order to decide what to do next.
-            await _refuse_conflicting_override(
-                scoped, entry_id=existing.entry_id, override=override, payment_ref=ref
-            )
             balance = await get_balance(scoped, tenant_id=tenant_id)
             log.info(
                 "credit_topup_replay",
@@ -1301,18 +1042,12 @@ async def record_topup(
                 recorded=False,
             )
 
-        card = await rate_card_at(scoped, at=datetime.now(UTC))
+        card = await rate_card_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))
         meta: dict[str, Any] = {"source": "admin_manual"}
         if principal.user_id:
             meta["recorded_by"] = str(principal.user_id)
         if payload.note:
             meta["note"] = payload.note
-        if override is not None:
-            # ON THE LEDGER ROW TOO, not only on the lot and the audit log. This is the row
-            # a support conversation starts from, and "these credits were sold at the pro
-            # pack's rates because <reason>" belongs beside the money it explains.
-            meta["rates_of_pack_id"] = override.pack_id
-            meta["override_reason"] = payload.override_reason
         balance = await record_entry(
             scoped,
             tenant_id=tenant_id,
@@ -1330,13 +1065,7 @@ async def record_topup(
         # is the same answer the self-serve flow gives for the same rupees, which is the
         # property that matters: how the money arrived must not change what it buys.
         #
-        # UNLESS AN OPERATOR SAID OTHERWISE (Q6). Then the lot takes the named pack's rates,
-        # its `source` is `override` rather than `topup`, and `override_of_pack_id` records
-        # WHICH pack's terms were borrowed — on the row, for ever, because "why is this
-        # client's minute cheaper than the card" must be answerable from the lot itself and
-        # not only from an audit search. `pack_id` stays NULL either way: the client did not
-        # buy the pack whose rates they are getting, and stamping it there would report a
-        # purchase that never happened.
+        # `pack_id` stays NULL: the client bought no pack.
         credited = await apply_credit_to_lots(
             scoped,
             tenant_id=tenant_id,
@@ -1347,11 +1076,10 @@ async def record_topup(
             # this read existed nothing consulted it, so "raise prices later by recording a
             # new card" was a promise the lot openers could not keep. `at=now` because this
             # money is arriving now.
-            rates=(card.for_amount(amount) if override is None else card.of_pack(override)),
-            source="topup" if override is None else "override",
+            rates=card.for_amount(amount),
+            source="topup",
             pack_id=None,
             ledger_entry_id=written.entry_id,
-            override_of_pack_id=None if override is None else override.pack_id,
         )
 
         # Same transaction as the insert: money never moves without its audit row.
@@ -1364,24 +1092,9 @@ async def record_topup(
             "lot_id": str(credited.lot_id) if credited.lot_id is not None else None,
             "repaid_overdraft_inr": str(credited.repaid_overdraft_inr),
         }
-        if override is not None:
-            # WHICH PACK'S RATES, WHAT THEY ARE, AND WHY — the three facts a review of a
-            # below-card sale asks for. WHO chose them is the audit row's own `actor`,
-            # which is why it is not repeated here. The two rates are written out rather
-            # than left to be looked up from today's card: the card moves, this lot does
-            # not, and an audit entry that has to be re-joined to a catalogue to be read
-            # is one nobody reads.
-            summary["rates_of_pack_id"] = override.pack_id
-            summary["override_reason"] = payload.override_reason
-            summary["clear_inr_per_min"] = str(override.clear_inr_per_min)
-            summary["studio_inr_per_min"] = str(override.studio_inr_per_min)
         await write_audit(
             scoped,
-            # ITS OWN ACTION NAME when the card was departed from, so the question "show
-            # me every below-card sale" is one query rather than a scan of every top-up
-            # looking for a key. `credit.grant` is separated from `credit.topup` for the
-            # same reason and by the same rule: a different ACT, not a different field.
-            action="credit.topup" if override is None else "credit.topup_rate_override",
+            action="credit.topup",
             actor=principal,
             tenant_id=tenant_id,
             object_type="credit_ledger",
@@ -1617,7 +1330,9 @@ async def record_adjustment(
                 tenant_id=tenant_id,
                 credits_inr=delta,
                 balance_after=balance.amount_inr,
-                rates=(await rate_card_at(scoped, at=datetime.now(UTC))).list_rates(),
+                rates=(
+                    await rate_card_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))
+                ).list_rates(),
                 source="grant",
                 pack_id=None,
                 ledger_entry_id=written.entry_id,
@@ -1677,140 +1392,6 @@ async def record_adjustment(
         stops_dialling=stops_dialling,
         lot=credited_lot,
         lot_shortfall_inr=overdraft,
-    )
-
-
-@lots_router.post(
-    "/{lot_id}/override",
-    response_model=LotRepriceOut,
-    openapi_extra=permission_meta("admin:tenants"),
-    summary="Re-price ONE lot at another pack's rates (close and replace)",
-    description=(
-        "Sell credit a client ALREADY HOLDS at another pack's per-minute rates — the "
-        "promotion nobody applied at the till, the deal negotiated after the money "
-        "landed. It is NOT an edit: a lot's terms are frozen for the life of its credit "
-        "(`credit_lots_terms_frozen`), so the original lot is CLOSED at its own rates and "
-        "a replacement opens carrying the same credit at the new ones, inheriting the "
-        "original's place in the spend queue. No money moves in either direction; the "
-        "ledger records a zero-delta `adjustment` marker so the new lot has an entry to "
-        "name. Requires `X-Confirm-Action: override_lot_rates:<lot_id>`. Re-posting the "
-        "same lot and pack returns the existing result and re-prices nothing. To price "
-        "credit as it ARRIVES, use `rates_of_pack_id` on the top-up instead."
-    ),
-)
-async def reprice_credit_lot(
-    tenant_id: UUID,
-    lot_id: UUID,
-    payload: LotRepriceIn,
-    request: Request,
-    principal: CreditsWrite,
-    # Resolved BEFORE the handler body, for `record_topup`'s reason. UNCONDITIONAL here,
-    # unlike there: every call to this route departs from the card, which is the act the
-    # step-up exists for. There is no ordinary path to keep out of its way.
-    step_up: StepUpGate,
-    x_confirm_action: Annotated[str | None, Header()] = None,
-) -> LotRepriceOut:
-    # THE IMPOSSIBLE VALUE FIRST, THE STEP-UP SECOND — `record_topup`'s order and its
-    # reason: an operator who named a pack that does not exist should be told that rather
-    # than told their header is wrong.
-    pack = pack_by_id(payload.pack_id)
-    if pack is None:
-        raise ProblemError.business_rule(
-            "unknown_credit_pack",
-            f"There is no credit pack called {payload.pack_id!r}.",
-            remediation=(
-                "Choose one of the packs published on the wallet read "
-                f"(/v1/admin/tenants/{tenant_id}/credits)."
-            ),
-        )
-    step_up.require(x_confirm_action, lot_reprice_confirmation(lot_id))
-
-    async with tenant_session(tenant_id) as scoped:
-        await _assert_tenant_exists(scoped, tenant_id)
-        repriced = await reprice_lot(
-            scoped,
-            tenant_id=tenant_id,
-            lot_id=lot_id,
-            pack=pack,
-            reason=payload.reason,
-            operator_id=principal.user_id,
-        )
-        ref = lot_reprice_ref(lot_id=lot_id, pack_id=pack.pack_id)
-        if repriced is None:
-            # A REPLAY. The marker is on the ledger, so the replacement it named is the
-            # answer — found through the marker rather than remembered, which is what makes
-            # a double-clicked Save return the same two lot ids as the first click.
-            marker = await _find_entry_by_ref(
-                scoped, tenant_id=tenant_id, reason="adjustment", ref=ref
-            )
-            assert marker is not None, "reprice_lot returned None because it found this row"
-            replayed = await _lot_of_entry(scoped, entry_id=marker.entry_id)
-            assert replayed is not None, "the marker's whole purpose is to name a lot"
-            log.info(
-                "credit_lot_reprice_replay",
-                extra={"tenant_id": str(tenant_id), "lot_id": str(lot_id)},
-            )
-            return LotRepriceOut(
-                tenant_id=tenant_id,
-                closed_lot_id=lot_id,
-                lot=replayed,
-                entry_id=marker.entry_id,
-                ref=ref,
-                credits_inr=_paise(replayed.credits_total),
-                recorded=False,
-            )
-
-        # Same transaction as the write: a term of a client's contract never moves
-        # without its audit row. Its OWN action name, for `credit.topup_rate_override`'s
-        # reason — "show me every below-card sale" must be one query, and this is a
-        # different act from that one on a different object.
-        await write_audit(
-            scoped,
-            action="credit.lot_rate_override",
-            actor=principal,
-            tenant_id=tenant_id,
-            object_type="credit_lots",
-            object_id=str(lot_id),
-            ip=client_request_ip(request),
-            summary={
-                "replacement_lot_id": str(repriced.replacement_lot_id),
-                "entry_id": str(repriced.ledger_entry_id),
-                "credits_inr": str(_paise(repriced.credits_inr)),
-                "rates_of_pack_id": pack.pack_id,
-                # BOTH pairs, written out rather than left to be looked up from today's
-                # card: the card moves, this decision does not, and an audit entry that has
-                # to be re-joined to a catalogue to be read is one nobody reads.
-                "previous_clear_inr_per_min": str(repriced.previous_rates.clear_inr_per_min),
-                "previous_studio_inr_per_min": str(repriced.previous_rates.studio_inr_per_min),
-                "clear_inr_per_min": str(repriced.rates.clear_inr_per_min),
-                "studio_inr_per_min": str(repriced.rates.studio_inr_per_min),
-                # The operator's own words — the field a later review of a below-card rate
-                # is actually looking for.
-                "reason": payload.reason,
-            },
-        )
-        # Read back from the row for `_read_lot`'s reason: what the console must show is
-        # what the LOT says, not what this request asked for.
-        replacement = await _read_lot(scoped, lot_id=repriced.replacement_lot_id)
-        assert replacement is not None, "the replacement was opened in this transaction"
-
-    log.info(
-        "credit_lot_repriced",
-        extra={
-            "tenant_id": str(tenant_id),
-            "lot_id": str(lot_id),
-            "replacement_lot_id": str(repriced.replacement_lot_id),
-            "pack_id": pack.pack_id,
-        },
-    )
-    return LotRepriceOut(
-        tenant_id=tenant_id,
-        closed_lot_id=repriced.closed_lot_id,
-        lot=replacement,
-        entry_id=repriced.ledger_entry_id,
-        ref=ref,
-        credits_inr=_paise(repriced.credits_inr),
-        recorded=True,
     )
 
 
@@ -1990,7 +1571,9 @@ async def record_restatement(
             tenant_id=tenant_id,
             credits_inr=added,
             balance_after=balance.amount_inr,
-            rates=(await rate_card_at(scoped, at=datetime.now(UTC))).for_amount(corrected),
+            rates=(
+                await rate_card_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))
+            ).for_amount(corrected),
             source="topup",
             pack_id=None,
             ledger_entry_id=written.entry_id,
@@ -2223,7 +1806,7 @@ async def record_grant(
         tenant_id=tenant_id,
         credits_inr=amount,
         balance_after=balance.amount_inr,
-        rates=(await rate_card_at(scoped, at=datetime.now(UTC))).list_rates(),
+        rates=(await rate_card_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))).list_rates(),
         source="grant",
         pack_id=None,
         ledger_entry_id=written.entry_id,
@@ -2358,17 +1941,6 @@ async def read_credits(
         paid_inr=_paise(totals.paid_inr),
         granted_inr=_paise(totals.granted_inr),
         lots=open_lots,
-        # STRAIGHT OFF THE CARD, in card order — the same tuple `RateCard.of_pack` reads
-        # when the write freezes them, so what an operator is shown is what the write does.
-        override_packs=[
-            OverridePackOut(
-                pack_id=pack.pack_id,
-                amount_inr=pack.amount_inr,
-                clear_inr_per_min=pack.clear_inr_per_min,
-                studio_inr_per_min=pack.studio_inr_per_min,
-            )
-            for pack in PACK_CATALOGUE
-        ],
         entries=[
             LedgerEntryOut(
                 id=UUID(str(row[0])),

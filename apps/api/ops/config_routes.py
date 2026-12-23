@@ -52,7 +52,7 @@ import calendar
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Annotated, Any, Final
 from uuid import UUID
 
@@ -83,6 +83,7 @@ from apps.api.billing.list_rates import (
     card_is_scheduled,
     card_list_rate,
     card_with_rates,
+    exact_rate,
     notice_refusal,
     pending_cards,
     record_card,
@@ -1982,24 +1983,8 @@ class RateCardIn(BaseModel):
 
     @field_validator("clear_inr_per_min", "studio_inr_per_min", mode="before")
     @classmethod
-    def _exact_decimal_string(cls, value: object) -> Decimal:
-        if not isinstance(value, str):
-            raise ValueError(
-                'a rate is sent as an exact decimal string ("4.85"), never as a JSON '
-                "number — a JSON number is a binary float and cannot hold a rupee amount"
-            )
-        try:
-            amount = Decimal(value)
-        except InvalidOperation:
-            raise ValueError(f"{value!r} is not a decimal amount") from None
-        if not amount.is_finite() or amount <= 0:
-            raise ValueError("a per-minute rate is a positive amount")
-        if amount != amount.quantize(MONEY_Q, rounding=ROUNDING):
-            raise ValueError(
-                f"a rate is stored to {MONEY_Q} and {value!r} is finer than that; the "
-                "database would round it silently, so it is refused here instead"
-            )
-        return amount
+    def _exact(cls, value: object) -> Decimal:
+        return exact_rate(value)
 
     @field_validator("effective_from")
     @classmethod

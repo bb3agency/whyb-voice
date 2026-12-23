@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
+import { clientPricePath } from "@/lib/api/clientPrice";
 import type { TenantSummary } from "@/lib/api/admin";
 import { LEDGER_LIMIT, creditsPath, type Credits } from "@/lib/api/credits";
 import { paidPath } from "@/lib/api/paidStatus";
@@ -15,6 +16,7 @@ import {
 
 import { expectNoA11yViolations } from "./a11y";
 import { renderAdminRoute, routeParams } from "./adminRoute";
+import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { problem, type Routes } from "./harness";
 
 /**
@@ -85,7 +87,6 @@ function credits(): Credits {
     entries: [],
     payments: [],
     lots: [],
-    override_packs: [],
   };
 }
 
@@ -137,6 +138,7 @@ function render(routes: Partial<Routes> = {}) {
     {
       [TENANT_PATH]: tenant(),
       [ADMIN_ME_PATH]: ME,
+      [clientPricePath(TENANT)]: STANDARD_PRICE,
       [CREDITS_READ]: credits(),
       [TRIAL_PATH]: null,
       [paidPath(TENANT)]: {

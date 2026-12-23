@@ -358,8 +358,9 @@ async def test_a_topup_wholly_absorbed_by_an_overdraft_opens_no_lot_at_all() -> 
 
 
 async def _card() -> billing.RateCard:
-    async with tenant_session(await make_tenant()) as session:
-        return await rate_card_at(session, at=datetime.now(UTC))
+    tenant_id = await make_tenant()
+    async with tenant_session(tenant_id) as session:
+        return await rate_card_at(session, tenant_id=tenant_id, at=datetime.now(UTC))
 
 
 async def test_a_free_amount_takes_the_largest_pack_it_could_have_bought() -> None:
