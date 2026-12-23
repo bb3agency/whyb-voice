@@ -28,6 +28,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { FROM_GO_LIVE } from "@/lib/useBackToGoLive";
 
 import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
+import { lookup } from "@/lib/lookup";
 import { lineState } from "../inbound/lineStatus";
 import { GuideTop, StepRail, StepScreen } from "../agents/first/shell";
 import { PutLineLive } from "../inbound/PutLineLive";
@@ -42,7 +43,8 @@ type Stage = GoLiveStepId;
 
 /** Where a guide that is not finished picks up: the server's first step not done. */
 export function stageOf(current: GoLiveStep): Stage {
-  return current === "done" ? "switch_on" : current;
+  // "done", or a step this page was built before: the last one, whose own reads say what is left.
+  return GO_LIVE_STEPS.find((step) => step.id === current)?.id ?? "switch_on";
 }
 
 /**
@@ -87,7 +89,8 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   const to = (path: string) => href(`/c/${slug}${path}`);
 
   let body: React.ReactNode;
-  if (guide.isError) body = <Panel><ProblemNotice what="Your steps did not load." error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
+  // A later read that fails must not take the step away.
+  if (guide.isError && !guide.data) body = <Panel><ProblemNotice what="Your steps did not load." error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
   else if (guide.data === undefined || stage === null || write.unknown) body = <Panel><Skeleton rows={5} label="Checking where you are…" /></Panel>;
   else if (!write.allowed) body = <Panel><RestrictionNote reason={write.reason} /></Panel>;
   else {
@@ -125,9 +128,12 @@ export function GoLiveGuide({ slug }: { slug: string }) {
       />
       <PageStack>
         <ProblemNotice error={dismiss.error} />
+        {guide.isError && guide.data ? (
+          <ProblemNotice what="Your steps did not refresh." error={guide.error} onRetry={() => void guide.refetch()} />
+        ) : null}
         {/* The rail is drawn only once the page knows where the owner is, and for someone who can
             take the steps: a failed read or a colleague gets the one notice alone. */}
-        {stage === null || !write.allowed || guide.isError ? (
+        {stage === null || !write.allowed || !guide.data ? (
           <section className="min-w-0" aria-label="This step">
             {body}
           </section>
@@ -222,16 +228,18 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
   // whatever else is left. While we check, the owner's own turn is the agreements, then the pledge.
   const next: "business" | "agreements" | "pledge" | null =
     !kycDone && !inReview ? "business" : !agreementsDone ? "agreements" : inReview && guide.pledge !== "done" ? "pledge" : null;
+  // A state this page was built before leads to the page that knows it.
+  const check = lookup(VERIFY_COPY, guide.verify) ?? VERIFY_COPY.todo;
   const copy: StepCopy = done
     ? VERIFY_COPY.done
     : kycDone
       ? { title: GO_LIVE.agreementsTitle, hint: GO_LIVE.agreementsHint }
       : inReview && next !== null
         ? { ...VERIFY_COPY.in_review, hint: next === "pledge" ? GO_LIVE.meanwhilePledge : GO_LIVE.meanwhileAgreements }
-        : VERIFY_COPY[guide.verify];
+        : check;
   // Each opens a page that leads back here.
   const doors = {
-    business: { href: to(`/verify-business?${FROM_GO_LIVE}`), label: VERIFY_COPY[guide.verify].action ?? GO_LIVE.seeSent },
+    business: { href: to(`/verify-business?${FROM_GO_LIVE}`), label: check.action ?? GO_LIVE.seeSent },
     agreements: { href: to(`/agreements?${FROM_GO_LIVE}`), label: VERIFY_ITEMS.agreements.action },
     pledge: { href: to(`/verify-business?${FROM_GO_LIVE}#step-pledge`), label: VERIFY_ITEMS.pledge.action },
   };
@@ -397,7 +405,7 @@ function NumberStep({
   onNext: () => void;
 }) {
   const router = useRouter();
-  const copy = NUMBER_COPY[guide.number];
+  const copy = lookup(NUMBER_COPY, guide.number) ?? NUMBER_COPY.ask;
   const done = guide.number === "done";
   const locked = guide.number === "locked";
   return (

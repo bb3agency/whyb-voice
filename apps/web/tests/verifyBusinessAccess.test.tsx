@@ -178,6 +178,31 @@ describe("sending the details and the certificate", () => {
   });
 });
 
+describe("words that changed while the page was open", () => {
+  it("reads the pledge again and asks for the tick again", async () => {
+    let text = PLEDGE.pledge_text;
+    await renderClientPage(
+      <VerifyBusinessPage />,
+      routes(OWNER, KYC_NOT_STARTED, {
+        [PLEDGE_PATH]: () => ({ ...PLEDGE, pledge_text: text }),
+        [`POST ${PLEDGE_PATH}`]: () => {
+          text = "The new pledge.";
+          return problem(422, {
+            type: "https://whybvoice.com/problems/outbound_pledge_version_stale",
+            title: "The pledge has changed since this page was opened.",
+          });
+        },
+      }),
+    );
+    const tick = (await screen.findByRole("checkbox", { name: /I have read the pledge/ })) as HTMLInputElement;
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole("button", { name: "Accept the pledge" }));
+    expect(await screen.findByText("The new pledge.")).toBeTruthy();
+    expect(screen.getByText("The pledge changed")).toBeTruthy();
+    expect(tick.checked).toBe(false);
+  });
+});
+
 describe("on a free trial", () => {
   it("shuts the verification forms the server refuses, and leaves the pledge open", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

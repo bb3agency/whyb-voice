@@ -179,7 +179,7 @@ function Recording({
   const { session } = useClientRealm();
   const recording = useRecordingLink(session, callId);
   // The card shows its own pending face and the refusal under its button.
-  useActionFeedback(recording, { errorDisplay: "inline" });
+  useActionFeedback(recording, { errorDisplay: "inline-only" });
   const player = useRef<CallAudioPlayerHandle>(null);
   return (
     <RecordingCard
@@ -392,7 +392,7 @@ function GoLiveCard({
 }) {
   const { session, href } = useClientRealm();
   const guide = useGoLive(session);
-  const steps = goLiveSteps(guide.isError ? undefined : guide.data);
+  const steps = goLiveSteps(guide.data);
   const step = steps.find((entry) => entry.state !== "done" && entry.state !== "waiting") ?? null;
   const needsCredit = guide.data?.number === "add_credit" || (guide.data !== undefined && !guide.data.owed_at);
   const credit = step?.id === "number" && needsCredit;

@@ -17,6 +17,7 @@ import {
   Skeleton,
   formatPhone,
 } from "@/components/ui";
+import { isAcceptanceStale } from "@/lib/api/agreements";
 import {
   shortDay,
   useCallingNumbers,
@@ -71,7 +72,8 @@ export function CallingNumbers({
         <Skeleton rows={3} />
       </Panel>
     );
-  if (declaration.error || !declaration.data) {
+  // A later read that fails keeps the form, and with it what was ticked.
+  if (!declaration.data) {
     return (
       <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
         <Panel>
@@ -250,6 +252,8 @@ function DeclarationForm({
       : candidates,
   );
   const [confirmed, setConfirmed] = useState(false);
+  const { refetch } = useCallingNumbers(session);
+  const changed = isAcceptanceStale(declare.error);
   const numbersId = useId();
 
   // While the form is open it is the innermost surface, so it carries the page's facts.
@@ -320,13 +324,19 @@ function DeclarationForm({
         />
         <span className="max-w-prose">{data.attestation_text}</span>
       </label>
-      <ProblemNotice error={declare.error} />
+      {changed ? (
+        <NoticeBox tone="stop" title="The statement changed">
+          <p role="alert">Read it and tick again.</p>
+        </NoticeBox>
+      ) : (
+        <ProblemNotice error={declare.error} />
+      )}
       <div className="space-y-2">
         {/* What it waits for stands under the row, as in the steps beside it. */}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-3 sm:[&>p]:order-last sm:[&>p]:basis-full">
         <ActionButton
           variant={leads ? "primary" : "secondary"}
-          status={feedback.status}
+          status={changed ? "idle" : feedback.status}
           disabled={!access.allowed}
           waitingFor={
             !access.allowed
@@ -348,6 +358,12 @@ function DeclarationForm({
                 onSuccess: () => {
                   onConfirmed();
                   onClose?.();
+                },
+                onError: (error) => {
+                  if (!isAcceptanceStale(error)) return;
+                  // The tick was for the old words.
+                  setConfirmed(false);
+                  void refetch();
                 },
               },
             )

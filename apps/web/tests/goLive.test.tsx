@@ -165,6 +165,25 @@ describe("the guide", () => {
     await waitFor(() => expect(nav.pushed).toContain(to));
   });
 
+  it("keeps the step, and says so, when a later read of it fails", async () => {
+    let answer: unknown = guide({ current: "verify", verify: "in_review" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await renderClientPage(page, routes({ "/v1/go-live": () => answer }), "acme", client);
+    await screen.findByRole("heading", { name: "We're checking your details" });
+    answer = problem(503, { title: "Down", detail: "Try again." });
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(await screen.findByText("Your steps did not refresh.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "We're checking your details" })).toBeTruthy();
+  });
+
+  it("still draws for a state it was built before", async () => {
+    const odd = { ...guide(), current: "new_step", verify: "new_state", number: "new_state" };
+    await renderClientPage(page, routes({ "/v1/go-live": odd }));
+    expect(await screen.findByRole("heading", { name: "Put it live" })).toBeTruthy();
+  });
+
   it("moves on by itself when the check it waits on is done, as it says it will", async () => {
     let current = guide({ current: "verify", verify: "in_review" });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

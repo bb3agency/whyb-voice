@@ -119,9 +119,12 @@ export function CallNoticesScreen() {
       >
         <Section panel title="Said at the start of a call">
           {notices.error ? (
-            <ProblemNotice error={notices.error} what="Your call notices did not load." onRetry={() => void notices.refetch()} />
-          ) : !notices.data ? (
-            <Skeleton rows={2} label="Checking your call notices" />
+            <div className="mb-3 last:mb-0">
+              <ProblemNotice error={notices.error} what="Your call notices did not load." onRetry={() => void notices.refetch()} />
+            </div>
+          ) : null}
+          {!notices.data ? (
+            notices.error ? null : <Skeleton rows={2} label="Checking your call notices" />
           ) : (
             <>
               {/* Above the switches, so two "off" positions are never read as "it may pass

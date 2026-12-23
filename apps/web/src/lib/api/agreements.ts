@@ -40,6 +40,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { creditPacksKey } from "./billing";
 import { ApiProblem, apiRequest, type Session } from "./client";
+import { goLiveKey } from "./goLive";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -108,6 +109,8 @@ export function useAcceptAgreement(session: Session) {
     onSuccess: (next) => {
       client.setQueryData(agreementsKey(session.orgSlug), next);
       void client.invalidateQueries({ queryKey: agreementsKey(session.orgSlug) });
+      // The go-live guide ticks its Agreements row from its own read, and leads here and back.
+      void client.invalidateQueries({ queryKey: goLiveKey(session.orgSlug) });
       // Accepting the Terms is what makes credit bought from now on lapse (D-900), and the
       // pack card states that term; it is otherwise cached for the session.
       void client.invalidateQueries({ queryKey: creditPacksKey(session.orgSlug) });

@@ -69,7 +69,7 @@ export default function AgreementsPage() {
   // reader they are the same sentence and it is not "you are ready". `isLoading` is false
   // while a query is pending but not FETCHING (an offline browser parks at
   // `fetchStatus: "paused"`), which is how a client on a train gets a blank page.
-  if (readiness.error || !readiness.data) {
+  if (!readiness.data) {
     return (
       <Panel>
         <ProblemNotice
@@ -81,5 +81,15 @@ export default function AgreementsPage() {
     );
   }
 
-  return <Readiness readiness={readiness.data} />;
+  // A later read that fails keeps the page, and with it a tick already given.
+  return (
+    <>
+      {readiness.error ? (
+        <Panel>
+          <ProblemNotice what="Your agreements did not refresh." error={readiness.error} onRetry={() => void readiness.refetch()} />
+        </Panel>
+      ) : null}
+      <Readiness readiness={readiness.data} />
+    </>
+  );
 }

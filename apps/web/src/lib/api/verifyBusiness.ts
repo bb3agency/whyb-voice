@@ -101,6 +101,8 @@ type Client = ReturnType<typeof useQueryClient>;
 function invalidateOutboundGates(client: Client, session: Session): void {
   void client.invalidateQueries({ queryKey: agreementsKey(session.orgSlug) });
   void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug] });
+  // The go-live guide has a row for the check and one for the pledge, and leads here and back.
+  void client.invalidateQueries({ queryKey: goLiveKey(session.orgSlug) });
 }
 
 function invalidate(client: Client, session: Session): void {
@@ -110,10 +112,8 @@ function invalidate(client: Client, session: Session): void {
   void client.invalidateQueries({ queryKey: ownNumberKeys.status(session.orgSlug) });
   // The new number's own step waits on the same checks and takes a further certificate.
   void client.invalidateQueries({ queryKey: newNumberKey(session.orgSlug) });
-  // The go-live guide's "verify your business" step and the readiness checklist read the
-  // same record; neither is on the live stream (`live/topics.STATIC_FAMILIES`) and the
-  // guide only polls once a check is already in review.
-  void client.invalidateQueries({ queryKey: goLiveKey(session.orgSlug) });
+  // The readiness checklist reads the same record, and is not on the live stream
+  // (`live/topics.STATIC_FAMILIES`).
   void client.invalidateQueries({ queryKey: readinessKeys.all(session.orgSlug) });
 }
 

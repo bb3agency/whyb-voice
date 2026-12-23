@@ -26,6 +26,7 @@ import {
 } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { ENTITY_TYPES, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
+import { isAcceptanceStale } from "@/lib/api/agreements";
 import { shortDay } from "@/lib/api/autodialerNotice";
 import { ApiProblem, type Session, type UploadProgress } from "@/lib/api/client";
 import { ViewerBlockedError } from "@/lib/api/protectedFile";
@@ -44,6 +45,7 @@ import {
   rememberPendingRun,
   useAcceptPledge,
   useCompleteDigiLocker,
+  useOutboundPledge,
   useSaveBusinessDetails,
   useStartDigiLocker,
   useSubmitForReview,
@@ -459,6 +461,8 @@ function DetailsForm({
         );
       }}
     >
+      {/* A saved form gives way to the saved details, so nothing typed after the press may be lost with it. */}
+      <fieldset disabled={save.isPending} className="space-y-4">
       <div data-field="name">
         <label className="block">
           <span className={FIELD_LABEL}>Legal name, as on the certificate</span>
@@ -539,6 +543,7 @@ function DetailsForm({
         </label>
         {said("owner")}
       </div>
+      </fieldset>
       <div className="space-y-3">
         <ProblemNotice error={save.error} />
         <ActionButton
@@ -851,7 +856,9 @@ function ManualPath({
         waitingFor={
           !access.write.allowed
             ? null
-            : !owner
+            : upload.isPending
+              ? "Wait for the file to be sent."
+              : !owner
               ? "Add the PAN card file first."
               : !number
                 ? "Enter the PAN."
@@ -974,6 +981,8 @@ function PledgeBody({
 }) {
   const arrive = useContext(StepArrival);
   const accept = useAcceptPledge(session);
+  const { refetch } = useOutboundPledge(session);
+  const changed = isAcceptanceStale(accept.error);
   const acceptFeedback = useActionFeedback(accept, { errorDisplay: "inline" });
   const [read, setRead] = useState(false);
   const acceptedOn = pledge.accepted_at ? shortDay(istDateStamp(new Date(pledge.accepted_at))) : null;
@@ -1004,14 +1013,30 @@ function PledgeBody({
             />
             I have read the pledge and the disclosure, and accept them on behalf of the business.
           </label>
-          <ProblemNotice error={accept.error} />
+          {changed ? (
+            <NoticeBox tone="stop" title="The pledge changed">
+              <p role="alert">Read it and tick again.</p>
+            </NoticeBox>
+          ) : (
+            <ProblemNotice error={accept.error} />
+          )}
           <WithReason>
           <ActionButton
             variant={fill}
-            status={acceptFeedback.status}
+            status={changed ? "idle" : acceptFeedback.status}
             disabled={!access.allowed}
             waitingFor={access.allowed && !read ? "Tick the box above first." : null}
-            onClick={() => accept.mutate(pledge, { onSuccess: arrive })}
+            onClick={() =>
+              accept.mutate(pledge, {
+                onSuccess: arrive,
+                onError: (error) => {
+                  if (!isAcceptanceStale(error)) return;
+                  // The tick was for the old words.
+                  setRead(false);
+                  void refetch();
+                },
+              })
+            }
             className={PHONE_WIDE}
             pendingLabel="Accepting…"
             successLabel="Accepted"
@@ -1029,7 +1054,7 @@ function PledgeBody({
 export function DigiLockerReturn({ session }: { session: Session }) {
   const complete = useCompleteDigiLocker(session);
   // Every outcome, a refusal included, renders as this component's own notice.
-  const completeFeedback = useActionFeedback(complete, { errorDisplay: "inline" });
+  const completeFeedback = useActionFeedback(complete, { errorDisplay: "inline-only" });
   const asked = useRef(false);
   const [ref, setRef] = useState<string | null>(null);
   // The ask made on arrival and the one made by "Check again" are one save: only a press is
