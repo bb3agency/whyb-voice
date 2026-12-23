@@ -11,7 +11,7 @@ import { RowMenu } from "@/components/arc/menu";
 import { useToast } from "@/components/arc/toast";
 import { CopyButton } from "@/components/interior/copy-button";
 import { NoticeDocument, printableClone } from "@/components/noticeDocument";
-import { PRIMARY_BUTTON, ProblemNotice, Skeleton, NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
+import { PRIMARY_BUTTON_SM, ProblemNotice, Skeleton, NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
 import { useCallerNotice, type CallerNotice } from "@/lib/api/callerNotice";
 import { useMe } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
@@ -171,7 +171,7 @@ function Draft({ notice }: { notice: CallerNotice }) {
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <CopyButton value={filled} label={COPY.copy} variant="text" />
-                <ActionButton variant="secondary" status={download.status} successLabel={COPY.downloaded} onClick={() => download.run()}>
+                <ActionButton variant="secondary-sm" status={download.status} successLabel={COPY.downloaded} onClick={() => download.run()}>
                   {COPY.download}
                 </ActionButton>
                 <RowMenu
@@ -180,8 +180,8 @@ function Draft({ notice }: { notice: CallerNotice }) {
                     { id: "md", label: COPY.downloadMd, onSelect: () => downloadText(filled, "privacy-notice-draft.md", "text/markdown") },
                   ]}
                 />
-                <button type="button" onClick={print} className={PRIMARY_BUTTON}>
-                  <Printer className="h-4 w-4" aria-hidden />
+                <button type="button" onClick={print} className={PRIMARY_BUTTON_SM}>
+                  <Printer className="h-3.5 w-3.5" aria-hidden />
                   {COPY.print}
                 </button>
               </div>

@@ -1089,13 +1089,13 @@
 /* The same for a row of tabs or pills: the content thins out towards the side that has more. */
 @utility scroll-fade-x {
   /* What is brought into view stops short of the thinned edge. */
-  scroll-padding-inline: 2.5rem;
+  scroll-padding-inline: 1.5rem;
 
   @supports (animation-timeline: scroll(self inline)) {
     mask-image: linear-gradient(
       to right,
       rgb(0 0 0 / calc(1 - var(--edge-start))),
-      #000 2.5rem calc(100% - 2.5rem),
+      #000 1.5rem calc(100% - 1.5rem),
       rgb(0 0 0 / calc(1 - var(--edge-end)))
     );
     animation: edge-start 1ms linear both, edge-end 1ms linear both;

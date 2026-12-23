@@ -120,10 +120,11 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
         <Marker state={item.state} />
       </span>
       {/* The text and the action WRAP rather than share a line at any cost: the text asks
-          for at least 10rem, and when that and the action do not both fit, the action
-          drops under the text instead of squeezing it to a word per line. */}
+          for at least 10rem (7rem beside a plain text action, so a phone keeps the two on
+          one line), and when that and the action do not both fit, the action drops under the
+          text instead of squeezing it to a word per line. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <div className="min-w-0 grow basis-40">
+        <div className={`min-w-0 grow ${next ? "basis-40" : "basis-28"}`}>
           {next && nextLabel ? (
             <p className="text-meta font-semibold text-brand-strong">{nextLabel}</p>
           ) : null}

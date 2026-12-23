@@ -306,8 +306,9 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   );
 }
 
-/** The room left before the first word shown, which the row's edge shade falls on. */
-const EDGE = 12;
+/** The room left before the first word shown and after the open one, which the row's faded edges
+    (`scroll-fade-x`) fall on. */
+const EDGE = 24;
 
 /**
  * Brings a link into view in the row that scrolls it, with the row starting on a whole word.
@@ -321,7 +322,8 @@ function scrollRowTo(link: HTMLAnchorElement | null) {
   list.style.paddingRight = "";
   if (row.scrollWidth <= row.clientWidth) return;
   const origin = row.getBoundingClientRect().left - row.scrollLeft;
-  const needed = link.getBoundingClientRect().right - origin - row.clientWidth;
+  const more = link.closest("li")?.nextElementSibling ? EDGE : 0;
+  const needed = link.getBoundingClientRect().right + more - origin - row.clientWidth;
   const starts = [...list.querySelectorAll("a")].map(
     (each) => each.getBoundingClientRect().left - origin + parseFloat(getComputedStyle(each).paddingLeft) - EDGE,
   );

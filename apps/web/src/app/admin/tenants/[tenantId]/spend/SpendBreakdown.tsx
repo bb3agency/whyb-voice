@@ -137,7 +137,7 @@ function AgentsTable({ rows }: { rows: AgentSpend[] }) {
         <span className="block text-right">
           <MarginCell value={agent.paid_margin_inr} />
           {!isZeroMoney(agent.trial_cost_inr) && (
-            <span className="block text-meta text-ink-muted sm:whitespace-nowrap">
+            <span className="block text-meta text-ink-muted">
               {" "}
               <span className={num}>{formatINRExact(agent.trial_cost_inr)}</span> trial covered
             </span>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
 
 import { adminAccess, useAdminMe } from "@/app/admin/access";
 import { ADMIN_NAV as NAV, type NavItem } from "@/app/admin/adminNav";
@@ -574,9 +574,11 @@ function TenantCrumb({ tenantId }: { tenantId: string }) {
     <nav aria-label="Breadcrumb" className={`flex min-w-0 items-center gap-1.5 ${size}`}>
       <Link
         href="/admin"
-        className="shrink-0 rounded-sm text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 touch:inline-flex touch:items-center"
+        className="shrink-0 rounded-sm text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 touch:inline-flex touch:items-center max-[22rem]:touch:min-w-9 max-[22rem]:touch:justify-center"
       >
-        Clients
+        {/* The narrowest phones have no room for the word beside the bell and Pip. */}
+        <ChevronLeft aria-hidden className="hidden h-5 w-5 max-[22rem]:block" />
+        <span className="max-[22rem]:sr-only">Clients</span>
       </Link>
       {tenant.data && (
         <>
