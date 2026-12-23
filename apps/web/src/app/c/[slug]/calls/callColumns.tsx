@@ -260,8 +260,8 @@ export function callColumns({
               {line.text}
             </p>
           ) : null}
-          {/* The number, the way, the agent and the line, until each has room of its own: always
-              the same two lines, so every row is as tall as the next. */}
+          {/* The number, the way, the agent and the line, until each has room of its own. A line or
+              campaign whose name does not fit beside the agent goes under them rather than being cut. */}
           <p className={`mt-1 whitespace-nowrap text-meta xl:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
             {named && call.caller_e164 ? (
               <>
@@ -270,7 +270,7 @@ export function callColumns({
             ) : null}
             {wayWord(call)}
           </p>
-          <p className="mt-0.5 flex min-w-0 items-center gap-x-2 text-meta text-ink-muted xl:hidden">
+          <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-muted xl:hidden">
             {call.agent_name ? (
               <span title={call.agent_name} className="max-w-[55%] shrink-0 truncate">
                 <AgentName id={call.agent_id} name={call.agent_name} />
