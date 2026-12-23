@@ -84,7 +84,7 @@ export interface HoldRule {
 export const HOLD_RULES: Record<string, HoldRule> = {
   kyc_missing: {
     label: "Identity not filed",
-    blocks: "All outbound calling, on any tier. Their own operator asks for the same documents.",
+    blocks: "All outgoing calls, on any plan. Their own phone company asks for the same documents.",
     remedy: "Chase the business's registration details, then record the verification.",
     screen: (tenantId) => `/admin/tenants/${tenantId}/kyc`,
     cta: "Check identity",
@@ -96,7 +96,7 @@ export const HOLD_RULES: Record<string, HoldRule> = {
   },
   kyc_not_verified: {
     label: "Identity not verified",
-    blocks: "All outbound calling, on any tier. Their own operator asks for the same documents.",
+    blocks: "All outgoing calls, on any plan. Their own phone company asks for the same documents.",
     remedy: "Something is on file and is not cleared. Check it and record the outcome.",
     screen: (tenantId) => `/admin/tenants/${tenantId}/kyc`,
     cta: "Check identity",
@@ -108,7 +108,7 @@ export const HOLD_RULES: Record<string, HoldRule> = {
   },
   kyc_digilocker_required: {
     label: "DigiLocker check required",
-    blocks: "Outbound calling. Answering inbound calls is unaffected.",
+    blocks: "Outgoing calls. Incoming calls are still answered.",
     remedy: "We asked for a DigiLocker check. The owner completes it on Verify your business.",
     screen: (tenantId) => `/admin/tenants/${tenantId}/kyc`,
     cta: "Check identity",

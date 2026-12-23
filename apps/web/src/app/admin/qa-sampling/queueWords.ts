@@ -18,9 +18,9 @@ export function calls(count: number): string {
   return formatCountOf(count, "call");
 }
 
-/** "Inbound" / "Outbound", for a row's direction. */
+/** "Incoming" / "Outgoing", for a row's direction, as Call logs says it. */
 export function directionLabel(direction: string): string {
-  return direction.charAt(0).toUpperCase() + direction.slice(1);
+  return direction === "outbound" ? "Outgoing" : "Incoming";
 }
 
 /** The review screen's address, carrying the queue's filters so its back link and its

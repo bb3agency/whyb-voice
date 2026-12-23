@@ -5,7 +5,6 @@ import { formatINRExact, formatIST } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { RestatementResult } from "@/lib/api/credits";
 import type { CreditLot } from "@/lib/api/creditLots";
-import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
 
 /**

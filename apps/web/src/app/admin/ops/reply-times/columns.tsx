@@ -26,7 +26,6 @@ import {
   type TurnSplit,
 } from "@/lib/api/replyTimes";
 import { viewAsHref } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
 
 /**
