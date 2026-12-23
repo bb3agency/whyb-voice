@@ -55,7 +55,9 @@ function whileOpening(next: Stage): (current: Stage) => Stage {
 export function useTopUpPayment(session: Session) {
   const intent = useTopUpIntent(session);
   const confirm = useConfirmTopUp(session);
-  const { mutate: windowClosed } = useTopUpWindowClosed(session);
+  const windowClosed = useTopUpWindowClosed(session);
+  // Sent by the page and not by a press: nobody waits for it, so its failure is told to nobody.
+  useActionFeedback(windowClosed, { errorDisplay: "inline-only" });
   /** The order the window last reported paid: it closes after that too, and that is no dismissal. */
   const paidOrder = useRef<string | null>(null);
   // The panel itself says what a payment came to.
@@ -101,7 +103,7 @@ export function useTopUpPayment(session: Session) {
       },
       onDismissed: () => {
         setStage(whileOpen({ at: "idle" }));
-        if (paidOrder.current !== order.provider_order_id) windowClosed(order.receipt);
+        if (paidOrder.current !== order.provider_order_id) windowClosed.mutate(order.receipt);
       },
       onFailed: () => setStage(whileOpen({ at: "failed" })),
     })
