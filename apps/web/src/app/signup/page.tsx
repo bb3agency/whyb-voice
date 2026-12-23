@@ -614,14 +614,18 @@ function SignupForm({
           }
         />
         <div className="space-y-2">
-          <h2 className="text-heading text-ink">What happens next</h2>
-          {/* The server's list, not ours: a second copy of these rules in the frontend
-              would be a second copy to keep in step. */}
-          <ol className="list-decimal space-y-2 pl-5 text-body text-ink-muted">
-            {created.next_steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
+          {created.next_steps.length > 0 ? (
+            <>
+              <h2 className="text-heading text-ink">What happens next</h2>
+              {/* The server's list, not ours: a second copy of these rules in the frontend
+                  would be a second copy to keep in step. */}
+              <ol className="list-decimal space-y-2 pl-5 text-body text-ink-muted">
+                {created.next_steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </>
+          ) : null}
           <p className="text-meta text-ink-muted">Nothing is charged during your free trial.</p>
         </div>
         <Link href={`/c/${created.slug}/agents/first`} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
