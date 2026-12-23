@@ -207,6 +207,41 @@ describe("Ops > Voice comparison", () => {
     expect(screen.getByRole("button", { name: "Pair 1, rated" })).toBeTruthy();
   });
 
+  it("opens the round its address names, and leads back to all of them", async () => {
+    window.history.replaceState(null, "", `?round=${ROUND_ID}`);
+    renderAdminPage(<VoiceComparisonPage />, routes());
+    expect(await screen.findByRole("region", { name: "Pair 1 of 1" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "All rounds" }).getAttribute("href")).toBe("/admin/ops/voice-comparison");
+  });
+
+  it("keeps the scores of a pair while another one is looked at", async () => {
+    const [first] = COMPARISON_ROUND.trials;
+    const trials = [1, 2].map((position) => ({ ...first!, id: `0192f0aa-0000-7000-8000-00000000c00${position}`, position }));
+    renderAdminPage(<VoiceComparisonPage />, routes({ [roundPath(ROUND_ID)]: { ...COMPARISON_ROUND, pairs: 2, trials } }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    const score = (pair: HTMLElement) =>
+      within(within(pair).getByRole("group", { name: "Voice A: how natural?" })).getByLabelText("4") as HTMLInputElement;
+    fireEvent.click(score(await screen.findByRole("region", { name: "Pair 1 of 2" })));
+    fireEvent.click(screen.getByRole("button", { name: "Pair 2" }));
+    expect(score(await screen.findByRole("region", { name: "Pair 2 of 2" })).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Pair 1" }));
+    expect(score(await screen.findByRole("region", { name: "Pair 1 of 2" })).checked).toBe(true);
+  });
+
+  it("keeps the name and the voices chosen when the language changes", async () => {
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [`${COMPARISON_SENTENCES_PATH}?language=hi-IN`]: { ...COMPARISON_SENTENCES, sentences: ["Second language line."] } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New round" }));
+    fireEvent.click(await screen.findByLabelText(/Priya Studio/));
+    fireEvent.change(screen.getByLabelText("Name (optional)"), { target: { value: "Which one" } });
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "hi-IN" } });
+    expect(await screen.findByDisplayValue("Second language line.")).toBeTruthy();
+    expect((screen.getByLabelText(/Priya Studio/) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByDisplayValue("Which one")).toBeTruthy();
+  });
+
   it("names no voice and no provider on a pair before the round is finished", async () => {
     renderAdminPage(<VoiceComparisonPage />, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));

@@ -53,7 +53,9 @@ import {
   type ComparisonTrial,
 } from "@/lib/api/opsVoiceComparison";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { ReadFailure } from "@/components/admin/readFailure";
 
 const PROVIDER_NAME: Record<string, string> = {
@@ -251,6 +253,8 @@ function NewRoundCard({
   // they are the generated union's, named from the one table.
   const [language, setLanguage] = useState<string>(AGENT_LANGUAGES[0] ?? "te-IN");
   const defaults = useComparisonSentences(enabled, language);
+  // Held here: the form leaves the screen while another language's sentences load.
+  const [draft, setDraft] = useState<RoundDraft>(NEW_ROUND);
 
   return (
     <Section
@@ -287,8 +291,8 @@ function NewRoundCard({
         <Skeleton rows={4} label="Loading the voices" />
       ) : (
         <NewRoundForm
-          // A new language fills the sentence box afresh with its own default lines.
-          key={language}
+          draft={draft}
+          onDraft={(patch) => setDraft((held) => ({ ...held, ...patch }))}
           language={language}
           voices={voices.data}
           defaultSentences={defaults.data.sentences}
@@ -300,13 +304,28 @@ function NewRoundCard({
   );
 }
 
+interface RoundDraft {
+  title: string;
+  cartesia: string[];
+  sarvam: string[];
+  gnani: string[];
+  /** The sentence box of each language whose own lines were changed. */
+  sentences: Record<string, string>;
+}
+
+const NEW_ROUND: RoundDraft = { title: "", cartesia: [], sarvam: [], gnani: [], sentences: {} };
+
 function NewRoundForm({
+  draft,
+  onDraft,
   language,
   voices,
   defaultSentences,
   onStarted,
   onCancel,
 }: {
+  draft: RoundDraft;
+  onDraft: (patch: Partial<RoundDraft>) => void;
   language: string;
   voices: ComparisonVoices;
   defaultSentences: string[];
@@ -315,12 +334,11 @@ function NewRoundForm({
 }) {
   const start = useStartRound();
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
-  const [title, setTitle] = useState("");
-  const [cartesia, setCartesia] = useState<string[]>([]);
-  const [sarvam, setSarvam] = useState<string[]>([]);
-  const [gnani, setGnani] = useState<string[]>([]);
-  // The default sentences fill the box once; after that it is the listener's.
-  const [sentences, setSentences] = useState(() => defaultSentences.join("\n"));
+  const { title, cartesia, sarvam, gnani } = draft;
+  const sentences = draft.sentences[language] ?? defaultSentences.join("\n");
+  const [leaving, setLeaving] = useState(false);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(NEW_ROUND);
+  useUnsavedGuard(dirty && !start.isSuccess);
 
   const lines = sentenceLines(sentences);
   const pairs = pairCount([cartesia.length, sarvam.length, gnani.length], lines.length);
@@ -364,7 +382,7 @@ function NewRoundForm({
               className={FIELD}
               value={title}
               maxLength={80}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => onDraft({ title: event.target.value })}
             />
           </label>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -372,19 +390,19 @@ function NewRoundForm({
               legend="Cartesia voices"
               voices={voices.cartesia}
               picked={cartesia}
-              onChange={setCartesia}
+              onChange={(next) => onDraft({ cartesia: next })}
             />
             <VoicePicks
               legend="Sarvam voices"
               voices={voices.sarvam}
               picked={sarvam}
-              onChange={setSarvam}
+              onChange={(next) => onDraft({ sarvam: next })}
             />
             <VoicePicks
               legend="Gnani voices"
               voices={voices.gnani}
               picked={gnani}
-              onChange={setGnani}
+              onChange={(next) => onDraft({ gnani: next })}
             />
           </div>
           <label className="block">
@@ -396,7 +414,7 @@ function NewRoundForm({
             <textarea
               className={`${FIELD} min-h-48 resize-y`}
               value={sentences}
-              onChange={(event) => setSentences(event.target.value)}
+              onChange={(event) => onDraft({ sentences: { ...draft.sentences, [language]: event.target.value } })}
             />
           </label>
           <div>
@@ -409,10 +427,11 @@ function NewRoundForm({
                 {reason ? <p id={reasonId}>{reason}</p> : null}
               </div>
               {onCancel && (
-                <button type="button" className={SECONDARY_BUTTON} onClick={onCancel}>
+                <button type="button" className={SECONDARY_BUTTON} onClick={() => (dirty ? setLeaving(true) : onCancel())}>
                   Cancel
                 </button>
               )}
+              {leaving && onCancel ? <LeaveDraftDialog onStay={() => setLeaving(false)} onLeave={onCancel} /> : null}
               <ActionButton
                 type="submit"
                 status={startFeedback.status}
@@ -597,6 +616,12 @@ function ScoreChoice({
   );
 }
 
+interface PairScores {
+  a: number | null;
+  b: number | null;
+  preference: "a" | "b" | "none" | null;
+}
+
 function PairCard({
   roundId,
   language,
@@ -604,6 +629,8 @@ function PairCard({
   total,
   last,
   takesFocus,
+  scores: { a, b, preference },
+  onScore,
   onSave,
   onSaved,
 }: {
@@ -616,6 +643,8 @@ function PairCard({
   last: boolean;
   /** This pair took the place of one just saved, and the button that was pressed went with it. */
   takesFocus: boolean;
+  scores: PairScores;
+  onScore: (patch: Partial<PairScores>) => void;
   /** Before the save is sent. */
   onSave: () => void;
   onSaved: () => void;
@@ -627,11 +656,6 @@ function PairCard({
   }, []);
   const rate = useRateTrial(roundId);
   const rateFeedback = useActionFeedback(rate, { errorDisplay: "inline" });
-  const [a, setA] = useState<number | null>(trial.rating_a);
-  const [b, setB] = useState<number | null>(trial.rating_b);
-  const [preference, setPreference] = useState<"a" | "b" | "none" | null>(
-    trial.preference,
-  );
   const complete = a !== null && b !== null && preference !== null;
 
   return (
@@ -653,7 +677,7 @@ function PairCard({
             name={`a-${trial.id}`}
             legend="Voice A: how natural?"
             value={a}
-            onChange={setA}
+            onChange={(score) => onScore({ a: score })}
           />
         </div>
         <div className="space-y-2">
@@ -662,7 +686,7 @@ function PairCard({
             name={`b-${trial.id}`}
             legend="Voice B: how natural?"
             value={b}
-            onChange={setB}
+            onChange={(score) => onScore({ b: score })}
           />
         </div>
       </div>
@@ -670,7 +694,7 @@ function PairCard({
         inline
         label="Which would you rather a caller heard?"
         value={preference}
-        onChange={(value) => setPreference(value as "a" | "b" | "none")}
+        onChange={(value) => onScore({ preference: value as PairScores["preference"] })}
         options={[
           { value: "a", label: "Voice A" },
           { value: "b", label: "Voice B" },
@@ -731,6 +755,11 @@ function RoundPanel({ roundId }: { roundId: string }) {
   const [listed, setListed] = useState(false);
   const pairsId = useId();
   const data = round.data;
+  // Kept for the whole round, so a look at another pair does not lose the scores of this one.
+  const [unsaved, setUnsaved] = useState<Record<string, PairScores>>({});
+  useUnsavedGuard(Object.keys(unsaved).length > 0);
+  const scoresOf = (trial: ComparisonTrial): PairScores =>
+    unsaved[trial.id] ?? { a: trial.rating_a, b: trial.rating_b, preference: trial.preference };
 
   // Open on the first pair not yet rated.
   const firstOpen = useMemo(
@@ -794,7 +823,14 @@ function RoundPanel({ roundId }: { roundId: string }) {
               // Until one is chosen the pair is the first not rated, which this save changes as the
               // round is read again: held here, the card is still there to hand on to the next.
               onSave={() => setIndex(at)}
-              onSaved={next}
+              scores={scoresOf(current)}
+              onScore={(patch) =>
+                setUnsaved((held) => ({ ...held, [current.id]: { ...scoresOf(current), ...held[current.id], ...patch } }))
+              }
+              onSaved={() => {
+                setUnsaved((held) => Object.fromEntries(Object.entries(held).filter(([id]) => id !== current.id)));
+                next();
+              }}
             />
           )}
           <div>

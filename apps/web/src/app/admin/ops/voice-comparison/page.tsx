@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 
 import {
   identityAnswerPending,
@@ -12,10 +13,12 @@ import { Refused } from "@/components/admin/readFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useComparisonRounds, useComparisonSetup } from "@/lib/api/opsVoiceComparison";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
+import { PRIMARY_BUTTON, formatCountOf } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
 import { VoiceComparisonScreen } from "./VoiceComparisonScreen";
+
+const ROUTE = "/admin/ops/voice-comparison";
 
 /**
  * The blind voice comparison (D-946): Cartesia and Sarvam voices on the same Telugu lines,
@@ -31,7 +34,7 @@ export default function VoiceComparisonPage() {
   const ready = !identityLoading && !access.refused;
 
   useCopilotSurface({
-    route: "/admin/ops/voice-comparison",
+    route: ROUTE,
     title: "Voice comparison",
     realm: "admin",
     fields: [],
@@ -53,7 +56,11 @@ export default function VoiceComparisonPage() {
   const rounds = roundsRead.data?.rounds;
   const finished = rounds?.filter((round) => round.finished_at).length ?? 0;
 
-  const [roundId, setRoundId] = useState<string | null>(null);
+  // The open round is in the address, so a reload keeps it and the browser's Back returns to the list.
+  const router = useRouter();
+  const asked = useSearchParams().get("round");
+  const [roundId, setRoundId] = useState(asked);
+  useEffect(() => setRoundId(asked), [asked]);
   const [adding, setAdding] = useState(false);
   // With no round to go on with, the form is the page.
   const starting = adding || rounds?.length === 0;
@@ -61,13 +68,9 @@ export default function VoiceComparisonPage() {
   return (
     <PageStack>
       <PageTop
+        back={roundId !== null ? { href: ROUTE, label: "All rounds" } : undefined}
         actions={
-          roundId !== null ? (
-            <button type="button" className={SECONDARY_BUTTON} onClick={() => setRoundId(null)}>
-              <ArrowLeft aria-hidden className="h-4 w-4" />
-              Back to rounds
-            </button>
-          ) : rounds && !starting ? (
+          roundId === null && rounds && !starting ? (
             <button type="button" className={PRIMARY_BUTTON} onClick={() => setAdding(true)}>
               <Plus aria-hidden className="h-4 w-4" />
               New round
@@ -103,6 +106,7 @@ export default function VoiceComparisonPage() {
           onOpen={(id) => {
             setAdding(false);
             setRoundId(id);
+            router.push(`${ROUTE}?round=${encodeURIComponent(id)}`, { scroll: false });
           }}
           starting={starting}
           onCancel={adding && rounds && rounds.length > 0 ? () => setAdding(false) : undefined}
