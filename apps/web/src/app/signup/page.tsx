@@ -18,6 +18,7 @@ import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/aut
 import { AuthShowcase } from "@/components/authn/authShowcase";
 import { CreateAccountForm } from "@/components/authn/createAccountForm";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
+import { EmailLink } from "@/components/emailLink";
 import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { useSignInOptions } from "@/components/authn/googleSignIn";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -232,9 +233,7 @@ function SignupClosed({
         {!deferred && SIGNUP_CONTACT_EMAIL && (
           <p className="text-body text-ink-muted">
             Write to{" "}
-            <a className={`${INLINE_LINK} [overflow-wrap:anywhere]`} href={`mailto:${SIGNUP_CONTACT_EMAIL}`}>
-              {SIGNUP_CONTACT_EMAIL}
-            </a>
+            <EmailLink address={SIGNUP_CONTACT_EMAIL} className={`${INLINE_LINK} [overflow-wrap:anywhere]`} />
             , or reply to whoever showed you the demo.
           </p>
         )}

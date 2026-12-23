@@ -29,6 +29,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { BrandLockup } from "@/components/brand";
+import { EmailLink } from "@/components/emailLink";
 import { LookMarker } from "@/components/lookMarker";
 import { SkipLink } from "@/components/ui";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
@@ -276,12 +277,10 @@ export function MarketingFooter() {
               AI phone agents for Indian businesses.
             </p>
             {SIGNUP_CONTACT_EMAIL ? (
-              <a
-                href={`mailto:${SIGNUP_CONTACT_EMAIL}`}
+              <EmailLink
+                address={SIGNUP_CONTACT_EMAIL}
                 className="mt-1 inline-block rounded-sm py-1 text-sm break-words text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
-              >
-                {SIGNUP_CONTACT_EMAIL}
-              </a>
+              />
             ) : null}
           </div>
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[360px]:grid-cols-2 md:grid-cols-4">
