@@ -8,24 +8,22 @@ Nothing here was changed. An answer can be one word.
 3. The cookie page needs no change: the console remembers its last notice, the height of its lists and the swipe hint only while the page is open
    (`lib/pageMemory.ts`), and stores nothing new in the browser.
 
-## Wording that is yours
-4. Terms: "larger packs carry bonus credit" (`lib/legal/terms.ts`). Every pack has one price now.
-5. Licence panel, admin KYC: "Licensed. Calls out only from a 1600 number", though we have none to give (proposed: "Licensed. Outgoing calls blocked"), and "Not a finance
-   business" when nobody has checked (proposed: "Not checked. Nothing says it is a finance business").
-6. The consent tick on the existing-number test: "test the forward" or "call forwarding"?
-7. The Hindi example call on /industries says the demo class is booked; another page says agents do not book demo classes. "Noted" instead?
-8. The search descriptions of /legal and /legal/terms are 169 and 161 letters long. Shorten?
+## Answered later on 23 Dec
+Rows of `audit/TRACKER.md` in brackets.
+- Campaigns: a darker gold for the "Integrations" title (09-15) and a darker step badge (02-33): yes. The brown menu badge and the rest of the campaign look: later, by the founder.
+- Messages on a computer go to the bottom middle (33-60): yes. The band of symbols on the Go live card goes (04-31).
+- One Settings page (13-3): no. "Recompute the cap" loses its typed word (15-102). The consent tick says "call forwarding" (10-157). The Hindi demo line says "noted" (22-16).
+- Pip's panel over the page (01-5) and the small print on Verify your business (04-100): fine as they are. The brands' logos (11-77) and "Copy recording again" (17-81): fine.
+- To be fixed: call-backs show the person's name (07-25), Undo for "Not something we answer" (32-47), the Airtel sentence after real research (10-138), the padding of the Leads table (39-12), and the names
+  "Leads & hours" and "AI help" after an analysis, not a guess (08-106, 13-39).
+- The operator's special price form (15-62, 15-63, 15-65, 15-117, 36-13) is no longer to be left alone: no machine ids in the rows, no hints to places that moved, a short note, a finished confirm box,
+  and a success message that names the purchase and the price. The session on `feat/client-special-price` builds them.
+- Terms 6.1 ("larger packs carry bonus credit") is corrected on `fix/terms-one-price`, approved by the founder.
 
-## Look
-9. Campaigns keep their look, so these two stand: a darker gold for the "Integrations" title (hard to read now), and a slightly darker badge on the campaign steps.
-10. Messages on a computer: bottom right (your choice of 24 Oct) covers the last row's buttons. Bottom middle?
-11. The band of drawn symbols on the Go live card: keep?
-12. One Settings page for clients to start from? It needs the server's list of screens too.
-13. "Recompute the cap" asks for a typed word though it only checks again. Drop the word?
+## Still open
+- Licence panel, admin KYC: "Licensed. Calls out only from a 1600 number", though we have none to give (proposed: "Licensed. Outgoing calls blocked"), and "Not a finance business" when nobody has
+  checked (proposed: "Not checked. Nothing says it is a finance business").
+- The search descriptions of /legal and /legal/terms are 169 and 161 letters long. Shorten?
 
-## Needs the server
-- A call-back carries no name. "Not something we answer" has no undo. The special price for one client can only choose among the packs' prices, which are all the same now.
-  One sentence about forwarding codes (`apps/api/forwarding/codes.py`). The menu names "AI help" and "Leads & hours". Who checked a licence.
-
-## Please check
-- Checked on 23 Dec: the live price list says credit lasts 12 months, as the refund policy does.
+## Checked
+- The live price list says credit lasts 12 months, as the refund policy does.
