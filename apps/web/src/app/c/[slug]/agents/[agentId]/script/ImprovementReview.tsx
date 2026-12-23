@@ -258,7 +258,7 @@ function FactRow({
       <div className="flex items-start gap-3">
         <input
           type="checkbox"
-          className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--brand-strong)] touch:h-5 touch:w-5"
+          className="mt-[3px] cursor-pointer touch:-mt-px"
           aria-labelledby={`${id}-label`}
           checked={keep}
           onChange={(e) => onChange({ keep: e.target.checked })}

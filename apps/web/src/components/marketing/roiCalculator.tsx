@@ -78,7 +78,6 @@ import { Bot, ChevronDown, Filter, Handshake, TrendingDown, UserRound } from "lu
 
 import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { SliderTrack } from "@/components/arc/slider";
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { formatINRExact } from "@/lib/numberDisplay";
 import {
   headlineVoice,
@@ -670,7 +669,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 type="checkbox"
                 checked={leadOpen}
                 onChange={(e) => setLeadOpen(e.target.checked)}
-                className={`mt-1 touch:mt-0.5 ${TICK_BOX} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong`}
+                className="mt-1 touch:mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
               />
               Also weigh the value of the leads at stake (optional)
             </label>

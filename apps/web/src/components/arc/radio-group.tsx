@@ -92,7 +92,7 @@ export function RadioGroup({
                 aria-describedby={optionHint}
                 onChange={() => onChange(option.value)}
                 className={clsx(
-                  "h-4 w-4 shrink-0 accent-(--brand-strong) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
                   option.hint && "mt-0.5 touch:mt-0",
                 )}
               />

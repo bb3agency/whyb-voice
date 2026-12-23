@@ -159,7 +159,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
         type="checkbox"
         checked={rolling}
         onChange={(e) => setMoving(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-(--brand-strong)"
+        className="mt-0.5"
       />
       <span>
         Keep the dates moving <span className="text-ink-muted">({rollingNote})</span>

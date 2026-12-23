@@ -45,11 +45,11 @@ function LiveMutation() {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3 text-meta text-ink-muted">
         <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} className="h-4 w-4 accent-(--brand)" />
+          <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} />
           Fail the next save
         </label>
         <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={inline} onChange={(e) => setInline(e.target.checked)} className="h-4 w-4 accent-(--brand)" />
+          <input type="checkbox" checked={inline} onChange={(e) => setInline(e.target.checked)} />
           Show the failure inline
         </label>
       </div>

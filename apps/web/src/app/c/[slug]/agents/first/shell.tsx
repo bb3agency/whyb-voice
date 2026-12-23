@@ -3,7 +3,6 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
@@ -406,7 +405,7 @@ export function TickRow({
           name={name}
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
-          className={`${TICK_BOX} mt-0.5`}
+          className="mt-0.5"
         />
         <span className="min-w-0">
           <span className="block text-body text-ink">{label}</span>

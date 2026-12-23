@@ -6,7 +6,6 @@ import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { useState } from "react";
 
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import {
   FIELD,
@@ -255,7 +254,7 @@ function ReviewCard({
             <label className="flex items-start gap-2 text-body text-ink">
               <input
                 type="checkbox"
-                className={`${TICK_BOX} mt-1`}
+                className="mt-1"
                 checked={panChecked}
                 disabled={!access.allowed}
                 onChange={(event) => setPanChecked(event.target.checked)}

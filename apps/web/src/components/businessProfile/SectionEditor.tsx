@@ -19,7 +19,7 @@ import {
 } from "@/lib/api/businessProfile";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
 
-import { Field, LineField, PhoneField, RowList, TICK_BOX } from "./fields";
+import { Field, LineField, PhoneField, RowList } from "./fields";
 import { HoursEditor, hoursProblems } from "./HoursEditor";
 
 /**
@@ -256,7 +256,6 @@ export function SectionEditor({
                 <input
                   id={profileFieldId(`languages.${option.value}`)}
                   type="checkbox"
-                  className={TICK_BOX}
                   checked={checked}
                   disabled={disabled}
                   onChange={(e) =>

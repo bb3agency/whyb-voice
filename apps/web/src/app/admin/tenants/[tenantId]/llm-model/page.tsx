@@ -401,7 +401,7 @@ function priceChangeSentence(from: string | undefined, to: string | undefined): 
 }
 
 /** Our green, on the row's first line, and large enough for a finger. */
-const RADIO = "mt-0.5 h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
+const RADIO = "mt-0.5";
 
 /** The inherit row's description, referenced by `aria-describedby`. */
 const INHERIT_DETAIL_ID = "llm-option-inherit-detail";

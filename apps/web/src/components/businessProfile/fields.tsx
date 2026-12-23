@@ -7,9 +7,6 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, formatPhone } from "@/components/ui";
 
-/** The profile's tick box: the brand's green at 16px, rather than the browser's own. */
-export const TICK_BOX = "h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
-
 /**
  * One labelled control with its hint and its error WIRED to it (`aria-describedby`,
  * `aria-invalid`), so a screen reader announces the refusal while tabbing rather than

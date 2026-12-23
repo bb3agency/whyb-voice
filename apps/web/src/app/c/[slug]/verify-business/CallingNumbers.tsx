@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -291,7 +290,6 @@ function DeclarationForm({
           <label key={number} className="flex items-center gap-3 text-body text-ink touch:min-h-11">
             <input
               type="checkbox"
-              className={TICK_BOX}
               checked={ticked.includes(number)}
               disabled={!access.allowed}
               onChange={(event) => toggle(number, event.target.checked)}
@@ -310,7 +308,7 @@ function DeclarationForm({
       <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
         <input
           type="checkbox"
-          className={`${TICK_BOX} mt-0.5`}
+          className="mt-0.5"
           checked={confirmed}
           disabled={!access.allowed}
           onChange={(event) => setConfirmed(event.target.checked)}

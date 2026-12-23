@@ -98,7 +98,7 @@ export interface ScopeOffer<I> {
 }
 
 const SCOPE_RADIO =
-  "mt-0.5 h-4 w-4 shrink-0 border-line accent-brand-strong touch:h-5 touch:w-5";
+  "mt-0.5";
 
 /** Whom this change is for. Two visible choices with what each does underneath, rather than
  * a second button beside Save: which agents change is the decision, not a shortcut. */

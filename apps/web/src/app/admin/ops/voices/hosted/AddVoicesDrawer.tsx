@@ -249,7 +249,6 @@ function CandidateRow({ voice, checked, onToggle }: { voice: HostedVoice; checke
       <input
         id={id}
         type="checkbox"
-        className="h-4 w-4 shrink-0 accent-brand touch:h-5 touch:w-5"
         checked={checked}
         onChange={onToggle}
       />

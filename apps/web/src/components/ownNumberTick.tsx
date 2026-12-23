@@ -71,7 +71,7 @@ export function OwnNumberTick({ mine, onChange }: { mine: boolean; onChange: (on
         required
         checked={mine}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-brand-strong touch:h-5 touch:w-5"
+        className="mt-0.5"
       />
       <span>
         <span className="block">{OWN_NUMBER_LABEL}</span>

@@ -803,7 +803,6 @@ export function CallsScreen({ slug }: { slug: string }) {
                   type="checkbox"
                   checked={testCalls}
                   onChange={(e) => setTestCalls(e.target.checked)}
-                  className="h-4 w-4 accent-brand-strong"
                 />
                 Include test calls
               </label>

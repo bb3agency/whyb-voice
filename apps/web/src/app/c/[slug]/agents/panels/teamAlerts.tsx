@@ -116,7 +116,7 @@ export function Tick({
       <label className="flex items-start gap-3 py-1.5 text-body text-ink touch:min-h-11 touch:py-3">
         <input
           type="checkbox"
-          className="mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-brand-strong touch:-mt-0.5 touch:h-6 touch:w-6"
+          className="mt-0.5 touch:-mt-0.5"
           disabled={disabled}
           checked={checked}
           aria-describedby={hint ? hintId : undefined}

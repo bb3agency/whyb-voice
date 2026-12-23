@@ -67,7 +67,7 @@ const SCORES = [1, 2, 3, 4, 5] as const;
 
 /** The console's own green box: a browser's default one is small and blue. */
 const TICK =
-  "mt-0.5 h-4 w-4 shrink-0 accent-(--brand-strong) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-mt-0.5";
+  "mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-mt-0.5";
 
 export function VoiceComparisonScreen({
   enabled,

@@ -498,7 +498,6 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
                 <label key={tone.value} className="inline-flex items-center gap-2 text-body text-ink touch:min-h-11">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-brand-strong"
                     checked={tones.includes(tone.value)}
                     onChange={(event) =>
                       setTones((current) =>

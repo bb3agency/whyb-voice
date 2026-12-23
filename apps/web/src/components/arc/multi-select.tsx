@@ -131,7 +131,6 @@ export function MultiSelect({
                   >
                     <input
                       type="checkbox"
-                      className="h-4 w-4 shrink-0 accent-(--brand-strong)"
                       checked={chosen.has(option.value)}
                       disabled={option.disabled}
                       onChange={(event) => toggle(option, event.target.checked)}

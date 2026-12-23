@@ -504,7 +504,7 @@ function DraftReview({
                 {owner && (
                   <input
                     type="checkbox"
-                    className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand-strong)]"
+                    className="mt-1"
                     checked={on}
                     disabled={!canWrite || busy}
                     onChange={(e) =>

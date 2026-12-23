@@ -11,7 +11,7 @@ export const AGREEMENTS_TICK = "agreements";
 export const PLEDGE_TICK = "pledge";
 
 const TICK_CLASS =
-  "mt-0.5 h-4 w-4 shrink-0 rounded-sm accent-brand-strong aria-invalid:outline-2 aria-invalid:-outline-offset-1 aria-invalid:outline-danger touch:h-5 touch:w-5";
+  "mt-0.5 aria-invalid:outline-2 aria-invalid:-outline-offset-1 aria-invalid:outline-danger";
 const LINK_CLASS =
   "inline-flex min-h-8 items-center gap-1 text-meta font-emphasis text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:text-brand-bright";
 

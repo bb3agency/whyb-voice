@@ -350,7 +350,6 @@ export function PaymentsScreen() {
           <label className="mt-3 flex min-h-8 w-fit items-center gap-2 text-meta text-ink-muted touch:min-h-11">
             <input
               type="checkbox"
-              className="h-5 w-5 shrink-0 accent-brand-strong"
               checked={showClosed}
               onChange={(e) => setShowClosed(e.target.checked)}
             />

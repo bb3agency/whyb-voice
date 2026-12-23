@@ -487,7 +487,7 @@ function Row({
       <input
         id={`${id}-keep`}
         type="checkbox"
-        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--brand-strong)]"
+        className="mt-0.5 cursor-pointer"
         checked={kept}
         disabled={gone}
         onChange={(e) => onKeep(e.target.checked)}

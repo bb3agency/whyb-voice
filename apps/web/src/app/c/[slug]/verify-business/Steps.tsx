@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, Clock3 } from "lucide-react";
 
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { Section } from "@/components/console/section";
@@ -980,7 +979,7 @@ function PledgeBody({
           <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
             <input
               type="checkbox"
-              className={`${TICK_BOX} mt-0.5`}
+              className="mt-0.5"
               checked={read}
               disabled={!access.allowed}
               onChange={(event) => setRead(event.target.checked)}

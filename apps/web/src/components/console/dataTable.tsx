@@ -343,7 +343,7 @@ export type DataTableProps<T> = {
 };
 
 const CHECKBOX =
-  "h-4 w-4 cursor-pointer rounded-[4px] border-line accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-5 touch:w-5";
+  "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
 const SORTED: Record<SortKind, Record<SortDirection, string>> = {
   text: { asc: "A to Z", desc: "Z to A" },
@@ -520,6 +520,21 @@ export function DataTable<T>({
 
   const pinned = columns.some((column) => column.pin);
   const frame = useRef<HTMLDivElement>(null);
+  const inPanel = useInPanel();
+
+  // The ticks are one stop for Tab, moved with the arrows. The stop follows the row that has the
+  // focus, so Shift+Tab from a row's first control reaches its own tick.
+  const [tickRow, setTickRow] = useState<string | null>(null);
+  const tickIds = selection ? ordered.filter((row) => !canSelect || canSelect(row)).map(getRowId) : [];
+  const tickStop = tickRow !== null && tickIds.includes(tickRow) ? tickRow : tickIds[0];
+  const moveTick = (event: KeyboardEvent<HTMLInputElement>, id: string) => {
+    const at = tickIds.indexOf(id);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tickIds.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const ticks = tableRef.current?.querySelectorAll<HTMLInputElement>("tbody [data-tick]");
+    ticks?.[Math.min(Math.max(to, 0), tickIds.length - 1)]?.focus();
+  };
   useEffect(() => {
     const element = frame.current;
     const scroller = tableRef.current?.parentElement;
@@ -528,6 +543,13 @@ export function DataTable<T>({
       element.toggleAttribute("data-past-start", scroller.scrollLeft > 1);
       element.toggleAttribute("data-more-end", scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1);
     };
+    // What Tab brings into view stops clear of the pinned cells, not under them.
+    const cells = [...(tableRef.current?.querySelectorAll<HTMLElement>("thead th") ?? [])].filter(
+      (cell) => getComputedStyle(cell).position === "sticky",
+    );
+    const room = (side: "left" | "right") =>
+      cells.filter((cell) => getComputedStyle(cell)[side] !== "auto").reduce((sum, cell) => sum + cell.offsetWidth, 0);
+    scroller.style.scrollPaddingInline = `${room("left")}px ${room("right")}px`;
     mark();
     scroller.addEventListener("scroll", mark, { passive: true });
     window.addEventListener("resize", mark);
@@ -541,6 +563,8 @@ export function DataTable<T>({
   const sortable = columns.some((column) => column.sort);
 
   return (
+    <>
+    {inPanel ? null : <SkipPart part={frame} name={label} />}
     <div ref={frame} data-slot="table" className={className}>
       <div ref={top} aria-hidden className="h-0" />
       {phone && rows.length > 1 && (sortable || selection) ? (
@@ -572,7 +596,7 @@ export function DataTable<T>({
           escape its clipping and widen the page. */}
       <ScrollRegion
         label={label}
-        className={`scroll-shadow-x relative ${cap !== null ? "overflow-y-auto overscroll-contain" : ""}`}
+        className={`scroll-shadow-x relative ${chosenHere > 0 ? "[&_:is(a,button,input,select)]:scroll-mb-20" : ""} ${cap !== null ? "overflow-y-auto overscroll-contain" : ""}`}
         style={cap !== null ? { maxHeight: cap } : undefined}
       >
         <table ref={tableRef} className={`w-full border-collapse text-left text-sm ${CARD_TABLE} ${pinnedTicks ? TICKS : ""}`}>
@@ -648,6 +672,7 @@ export function DataTable<T>({
                   key={id}
                   variants={ROW_EXIT}
                   exit="leave"
+                  onFocus={selection ? () => setTickRow(id) : undefined}
                   className={`relative transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.04] group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
                     arriving ? "live-arrive" : ""
                   } ${selection?.selected.has(id) ? "bg-brand-soft/60" : ""} ${rowClassName?.(row) ?? ""}`}
@@ -660,6 +685,9 @@ export function DataTable<T>({
                       <label className="inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11 touch:justify-center">
                         <input
                           type="checkbox"
+                          data-tick
+                          tabIndex={id === tickStop ? 0 : -1}
+                          onKeyDown={(event) => moveTick(event, id)}
                           aria-label={selection.rowLabel(row)}
                           checked={selection.selected.has(id)}
                           onChange={() => toggleRow(id)}
@@ -723,5 +751,6 @@ export function DataTable<T>({
         </p>
       )}
     </div>
+    </>
   );
 }

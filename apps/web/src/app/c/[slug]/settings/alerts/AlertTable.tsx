@@ -241,7 +241,6 @@ function Cell({
       <label className="flex cursor-pointer items-center gap-1.5 touch:min-h-11">
         <input
           type="checkbox"
-          className="h-4 w-4 accent-action"
           checked={checked}
           disabled={disabled}
           aria-label={`${rowLabel} by ${channel}`}

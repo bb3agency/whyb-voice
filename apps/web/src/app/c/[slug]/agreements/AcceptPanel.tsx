@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice, RestrictionNote } from "@/components/ui";
 import {
@@ -100,7 +99,7 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
           type="checkbox"
           checked={ticked}
           onChange={(event) => setTicked(event.target.checked)}
-          className={`${TICK_BOX} mt-0.5`}
+          className="mt-0.5"
         />
         <span className="[text-wrap:pretty]">{readiness.acceptance_statement}</span>
       </label>

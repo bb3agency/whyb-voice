@@ -13,7 +13,7 @@ import {
   type Weekday,
 } from "@/lib/api/businessProfile";
 
-import { Field, TICK_BOX } from "./fields";
+import { Field } from "./fields";
 
 /** The two times are headed once above the week. On a phone a day is two lines: its name with
  *  Closed at the end, then the two times. */
@@ -130,7 +130,6 @@ export function HoursEditor({
                 <input
                   id={profileFieldId(`business_hours.${row.day}.closed`)}
                   type="checkbox"
-                  className={TICK_BOX}
                   checked={row.closed}
                   disabled={disabled}
                   onChange={(e) => setDay(row.day, { closed: e.target.checked })}

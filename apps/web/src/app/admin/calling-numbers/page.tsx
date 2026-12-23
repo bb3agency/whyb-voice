@@ -198,7 +198,6 @@ function NumberList({
             <label className={`${row} cursor-pointer`}>
               <input
                 type="checkbox"
-                className="h-5 w-5 shrink-0 accent-brand-strong"
                 checked={tick.ticked.includes(n.number)}
                 disabled={tick.disabled}
                 onChange={(event) => tick.onToggle(n.number, event.target.checked)}

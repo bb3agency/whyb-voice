@@ -103,7 +103,6 @@ export function ColumnChooser({
                 type="checkbox"
                 checked={selected.includes(column.key)}
                 onChange={() => toggle(column.key)}
-                className="size-4 shrink-0 accent-brand-strong"
               />
               <span>{columnName(column)}</span>
             </label>

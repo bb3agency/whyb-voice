@@ -62,7 +62,7 @@ export function LeadsPhoneList({ kit, choosePeople = false }: { kit: LeadRowKit;
                     checked={ticked.has(lead.id)}
                     onChange={() => toggleRow(lead.id)}
                     aria-label={`Select ${target.name}`}
-                    className="mt-0.5 size-4.5 shrink-0 accent-brand-strong"
+                    className="mt-0.5"
                   />
                   <LeadCard lead={lead} name={target.name} captured={captured} />
                 </label>

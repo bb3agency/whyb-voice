@@ -153,7 +153,6 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 
 const CODE_MIX = (["light", "natural", "heavy"] as const).map((value) => ({ value, label: CODE_MIX_WORDS[value] }));
 
-const RADIO = "h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
 
 /** One part of the script (`scriptDiff`'s PARTS), as the builder edits it. */
 export function PartEditor({
@@ -289,7 +288,7 @@ export function PartEditor({
           <div className="flex flex-wrap gap-x-4">
             {(["flexible", "strict"] as const).map((value) => (
               <label key={value} className="flex cursor-pointer items-center gap-2 text-body text-ink touch:min-h-11">
-                <input type="radio" className={RADIO} name={id("adherence")} checked={(script.adherence ?? "flexible") === value}
+                <input type="radio" name={id("adherence")} checked={(script.adherence ?? "flexible") === value}
                   onChange={() => set("adherence", value)} />
                 {value === "strict" ? "Closely" : "Loosely"}
               </label>
@@ -323,7 +322,7 @@ function StyleEditor({
         <div className="mt-1 flex flex-wrap gap-x-4">
           {CODE_MIX.map((option) => (
             <label key={option.value} className="flex cursor-pointer items-center gap-2 text-body text-ink touch:min-h-11">
-              <input type="radio" className={RADIO} name={id("code-mix")} checked={style.code_mix === option.value}
+              <input type="radio" name={id("code-mix")} checked={style.code_mix === option.value}
                 onChange={() => patch({ code_mix: option.value })} />
               {option.label}
             </label>

@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { TICK_BOX } from "@/components/businessProfile/fields";
 import { Section } from "@/components/console/section";
 import { StepFlow } from "@/components/console/stepFlow";
 import { FieldMessage } from "@/components/formValidation";
@@ -283,7 +282,7 @@ export function ExistingNumberGuide({
             <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
               <input
                 type="checkbox"
-                className={`${TICK_BOX} mt-1 touch:mt-0.5`}
+                className="mt-1 touch:mt-0.5"
                 checked={attest}
                 disabled={!allowed}
                 aria-invalid={attestMissing}
