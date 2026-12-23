@@ -49,7 +49,9 @@ export function SetupDone({
         </button>
       ),
   }));
-  const ready = profile.blockers.length === 0;
+  const missing = profile.blockers[0]?.step;
+  const ready = missing === undefined;
+  const first = agents.data?.length === 0;
   return (
     <div className="space-y-5">
       <div>
@@ -70,14 +72,20 @@ export function SetupDone({
       </div>
       <Checklist label="Your answers" items={items} />
       <div className="flex flex-wrap gap-2">
+        {/* What stops calls comes before leaving. */}
+        {ready ? null : (
+          <button type="button" className={PRIMARY_BUTTON} onClick={() => onOpen(missing)}>
+            {SETUP.answerNeeded}
+          </button>
+        )}
         {/* An account with no agent yet goes on to build its first (D-854): the facts just
             answered are what its ready-made script is written from. */}
-        {agents.data?.length === 0 ? (
-          <Link href={href("/agents/first")} className={PRIMARY_BUTTON}>
+        {first ? (
+          <Link href={href("/agents/first")} className={ready ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
             Meet your agent
           </Link>
         ) : null}
-        <Link href={href("")} className={agents.data?.length === 0 ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
+        <Link href={href("")} className={ready && !first ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
           Go to dashboard
         </Link>
         <Link href={href("/settings/business")} className={SECONDARY_BUTTON}>

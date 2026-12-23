@@ -7,6 +7,11 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, formatPhone } from "@/components/ui";
 
+/** After a refused save, to the first box its message stands under. */
+export function toFirstWrong(form: HTMLFormElement | null): void {
+  requestAnimationFrame(() => form?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+}
+
 /**
  * One labelled control with its hint and its error WIRED to it (`aria-describedby`,
  * `aria-invalid`), so a screen reader announces the refusal while tabbing rather than

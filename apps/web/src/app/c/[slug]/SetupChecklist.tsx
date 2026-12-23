@@ -26,7 +26,9 @@ export function SetupChecklist() {
   // profile (e2e audit OB-25 removed the second list that repeated it).
   const blockerSaid = new Map(data.blockers.map((b) => [b.step, b.message]));
   const why = new Map(data.setup.nudges.map((n) => [n.step, n.message]));
-  const items: ChecklistItem[] = STEPS.map((step) => {
+  // What stops calls is the next thing to do, before an answer that only helps.
+  const order = [...STEPS.filter((step) => blocking.has(step.id)), ...STEPS.filter((step) => !blocking.has(step.id))];
+  const items: ChecklistItem[] = order.map((step) => {
     const state = states[step.id];
     return {
       id: step.id,

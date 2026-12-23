@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { toFirstWrong } from "@/components/businessProfile/fields";
 import { Section } from "@/components/console/section";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
@@ -58,6 +59,7 @@ export function ProfileSection({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          const form = event.currentTarget;
           if (!dirty || problem) return;
           // Blank rows are not sent, so they go here too: a refusal names a row by its number.
           onDraft((current) => takeSavedStep(current, pruneDraft(current), step.id));
@@ -66,6 +68,7 @@ export function ProfileSection({
             // from it so the form shows exactly what the agents now say.
             onSuccess: (profile) =>
               onDraft((current) => takeSavedStep(current, draftFromProfile(profile), step.id)),
+            onError: () => toFirstWrong(form),
           });
         }}
         className="space-y-4"

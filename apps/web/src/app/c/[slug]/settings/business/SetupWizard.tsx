@@ -9,6 +9,7 @@ import { PageColumns, Panel } from "@/components/console/panel";
 import { SavedTick } from "@/components/console/savedTick";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
+import { toFirstWrong } from "@/components/businessProfile/fields";
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import {
   ProblemNotice,
@@ -199,6 +200,7 @@ function Wizard({
   // Typing not yet saved on any step: a reload, or the switch to "All answers", would drop it.
   useUnsavedGuard(JSON.stringify(draft) !== JSON.stringify(loaded.draft));
 
+  const form = useRef<HTMLFormElement>(null);
   const saveAndNext = () => {
     if (!step || problem || busy) return;
     if (kept) return go(index + 1);
@@ -212,6 +214,7 @@ function Wizard({
         setDraft((current) => takeSavedStep(current, draftFromProfile(saved), step.id));
         go(index + 1);
       },
+      onError: () => toFirstWrong(form.current),
     });
   };
   const skip = () => {
@@ -290,6 +293,7 @@ function Wizard({
             transition={{ duration: reduced ? 0 : 0.2, ease: EASE }}
           >
             <form
+              ref={form}
               noValidate
               onSubmit={(event) => {
                 event.preventDefault();

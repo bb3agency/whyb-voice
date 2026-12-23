@@ -198,6 +198,7 @@ export const SETUP = {
   readyHint: "Agents now use these answers.",
   almostTitle: "Almost there",
   stillNeeded: "Still needed for calls",
+  answerNeeded: "Answer what is needed",
   existingTitle: "Use your existing number",
   existingHint: "Keep the number callers already know.",
   needNumber: "Get your WHYB Voice number first",

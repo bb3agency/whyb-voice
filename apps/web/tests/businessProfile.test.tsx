@@ -349,6 +349,7 @@ describe("the business profile screen", () => {
     fireEvent.change(names[names.length / 2], { target: { value: "Cleaning" } });
     fireEvent.submit(section());
     await screen.findByText("Use digits only.");
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true"));
     expect(within(section()).getAllByRole("textbox")).toHaveLength(names.length / 2);
     expect((within(section()).getAllByRole("textbox")[0] as HTMLTextAreaElement).value).toBe("Cleaning");
   });
@@ -436,6 +437,27 @@ describe("the setup checklist on Business profile (founder, 22 Oct 2026)", () =>
       "/v1/business-profile": off,
     });
     expect(await screen.findByText("Your setup")).toBeTruthy();
+  });
+});
+
+describe("what stops calls comes first", () => {
+  const blocked = () =>
+    profile({
+      setup: { ...profile().setup, steps: STEPS.map((id) => ({ id, state: "skipped" as const })) },
+      blockers: [{ code: "contact_missing", step: "contacts", message: "Add someone who can take a call." }],
+    });
+
+  it("is the setup list's next step, before an answer that only helps", async () => {
+    const { container } = await renderClientPage(<SetupChecklist />, { "/v1/me": OWNER, "/v1/business-profile": blocked() });
+    await screen.findByText("Add someone who can take a call.");
+    expect(container.querySelector("li")?.textContent).toContain("People who take calls");
+  });
+
+  it("is the filled button at the end of the questions, and opens its step", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps");
+    await renderClientPage(<SetupWizard />, { "/v1/me": OWNER, "/v1/business-profile": blocked(), "/v1/agents": [] });
+    fireEvent.click(await screen.findByRole("button", { name: "Answer what is needed" }));
+    expect(await screen.findByRole("heading", { name: "People who take calls" })).toBeTruthy();
   });
 });
 
