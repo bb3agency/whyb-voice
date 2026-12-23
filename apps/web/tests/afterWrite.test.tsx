@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem, AuthProblem, TimeoutProblem, TransportProblem, apiRequest, type Session } from "@/lib/api/client";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { leavesDoubt, outcomeUnknown } from "@/lib/api/afterWrite";
+import { UNASKED, leavesDoubt, outcomeUnknown } from "@/lib/api/afterWrite";
 
 import { browserOffline } from "./harness";
 
@@ -83,6 +83,20 @@ describe("a write whose answer never came", () => {
     await act(() => new Promise((done) => setTimeout(done, 30)));
     expect(screen.getByText("Status open")).toBeTruthy();
     expect((screen.getByLabelText("Why") as HTMLInputElement).value).toBe("Moved away");
+  });
+
+  it("reads nothing again for a write the page made by itself", async () => {
+    network([async () => json({ status: "open" })], async () => json({ title: "Down", retryable: false }, 500));
+    function Marks() {
+      const seen = useMutation({ meta: UNASKED, mutationFn: () => apiRequest(SESSION, "/v1/seen", { method: "POST" }) });
+      return <button onClick={() => seen.mutate()}>{seen.isError ? "Refused" : "Mark"}</button>;
+    }
+    render(<Providers><Screen /><Marks /></Providers>);
+    await screen.findByText("Status open");
+    fireEvent.click(screen.getByText("Mark"));
+    await screen.findByText("Refused");
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/v1/state"))).toHaveLength(1);
   });
 
   it.each([

@@ -24,12 +24,15 @@ import { useLineIncidents } from "@/lib/api/healer";
 import { useCalls, useDashboard, useMe, useUsage, useWriteAccess } from "@/lib/api/hooks";
 import { useKnowledgeGaps } from "@/lib/api/knowledgeGaps";
 import { useStageLabels } from "@/lib/api/leadStages";
+import { usePins } from "@/lib/api/pins";
+import { useCostPerResult, useDailySummary } from "@/lib/api/proof";
 import { useAccountReadiness } from "@/lib/api/readiness";
 import { useClientRealm } from "@/lib/api/session";
 import { activeTrial, trialEndsAt, useWallet } from "@/lib/api/wallet";
 import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { openAssistant } from "@/lib/copilot/launcher";
 import { resolveDestination } from "@/lib/copilot/navigate";
+import { useCopilotNotes } from "@/lib/copilot/notes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { goalReachedWords } from "@/lib/goalStage";
@@ -147,14 +150,21 @@ export function DashboardScreen({ slug }: { slug: string }) {
    * own query, and each mounts only once the dashboard has answered; left to themselves,
    * their requests would leave a round trip late and each card would push the page down.
    * Calling the same hooks here (same keys, so no second request) starts them in parallel,
-   * and the skeleton below waits for them, so the page arrives in one paint. A failed
+   * and the skeleton below waits for them, so the page arrives in one paint. Pip's notes stand
+   * with them; a view-as session never reads those, so it does not wait for them. A failed
    * notice read does not hold the page, and one still in flight does for a few seconds only
    * (`useHold`): the figures are worth more than a page that does not move.
    */
   const gaps = useKnowledgeGaps(session, { status: "open", limit: 20 });
   const profile = useBusinessProfile(session);
+  const pipNotes = useCopilotNotes(session);
   const notices = [useLineIncidents(session), profile, useForwarding(session), gaps];
-  const holding = useHold(notices.some(unanswered));
+  const holding = useHold(notices.some(unanswered) || (!session.impersonateOrg && unanswered(pipNotes)));
+  // Read by the parts below, and asked for here for the same reason: they stand further down, so
+  // the page does not wait for them.
+  usePins(session, "client");
+  useCostPerResult(session, { enabled: seesSpend });
+  useDailySummary(session, { enabled: setupAccess.allowed });
   const deciding = useHold(me.isLoading || agents.isLoading || (firstRunAsked && firstRun.isLoading));
 
   /*

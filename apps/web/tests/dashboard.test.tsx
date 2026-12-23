@@ -1451,15 +1451,17 @@ describe("the dashboard arrives in one paint", () => {
       "/v1/business-profile",
       "/v1/forwarding",
       "/v1/knowledge-gaps?status=open&limit=20",
+      "/v1/copilot/notes",
+      "/v1/copilot/pins",
     ]) {
       expect(asked.has(path), path).toBe(true);
     }
   });
 
-  it("holds the skeleton until the notices above the figures are known", async () => {
+  it.each(["/v1/business-profile", "/v1/copilot/notes"])("holds the skeleton until the notices above the figures are known: %s", async (path) => {
     const { calls, container } = await renderClientPage(
       page,
-      routes({ "/v1/business-profile": stillLoading() }),
+      routes({ [path]: stillLoading() }),
     );
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/dashboard")).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));

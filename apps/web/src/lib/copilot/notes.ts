@@ -12,6 +12,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { UNASKED } from "@/lib/api/afterWrite";
 import { apiRequest, type Session } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { livePoll } from "@/lib/live/liveStatus";
@@ -45,13 +46,15 @@ export function useNoteActions(session: Session) {
   const post = (path: string) => apiRequest(session, path, { method: "POST" });
 
   const seen = useMutation({
+    meta: UNASKED,
     mutationFn: () => post("/v1/copilot/notes/seen"),
     onMutate: () => {
       client.setQueryData<CopilotNotes>(key, (old) =>
         old ? { notes: old.notes.map((n) => ({ ...n, unread: false })), unread: 0 } : old,
       );
     },
-    onSettled: refresh,
+    // Done, it is what the cache already says.
+    onError: refresh,
   });
   const dismiss = useMutation({
     mutationFn: (id: string) => post(`/v1/copilot/notes/${encodeURIComponent(id)}/dismiss`),
@@ -70,6 +73,7 @@ export function useNoteActions(session: Session) {
     onSettled: refresh,
   });
   const acted = useMutation({
+    meta: UNASKED,
     mutationFn: (id: string) => post(`/v1/copilot/notes/${encodeURIComponent(id)}/acted`),
   });
   return { seen, dismiss, acted };

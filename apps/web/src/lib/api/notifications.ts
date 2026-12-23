@@ -16,6 +16,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
+import { UNASKED } from "./afterWrite";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
@@ -82,6 +83,7 @@ export function useMarkNotificationsSeen(session: Session) {
   const client = useQueryClient();
   const key = notificationKeys.feed(session.orgSlug);
   return useMutation({
+    meta: UNASKED,
     /** `through`: an ISO instant; left out, now. */
     mutationFn: (through?: string) =>
       apiRequest<NotificationsSeen>(session, "/v1/notifications/seen", {
