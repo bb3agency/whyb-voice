@@ -277,6 +277,30 @@ const GO_LIVE_TODO = {
   live_agents: 0,
 };
 
+/** The first test call, as the calls list sends it. */
+const TEST_CALL: CallSummary = {
+  id: "0192f3a4-0000-7000-8000-00000000c001",
+  agent_id: AGENT_ID,
+  campaign: null,
+  inbound_line: null,
+  agent_name: "Anjali",
+  direction: "outbound",
+  status: "completed",
+  caller_e164: null,
+  started_at: "2026-10-23T05:00:00Z",
+  created_at: "2026-10-23T05:00:00Z",
+  duration_s: 72,
+  outcome_tag: null,
+  summary_state: "ready",
+  test_call: true,
+  cut_short: false,
+  sentiment: null,
+  summary: "Suresh wants a 3 BHK in Kondapur.",
+  headline: null,
+  lead_id: null,
+  live_state: null,
+};
+
 describe("the pieces and where an owner resumes", () => {
   it("starts above zero, with only the account done", () => {
     const pieces = piecesOf({ run: run(), agent: null, calls: undefined });
@@ -286,7 +310,7 @@ describe("the pieces and where an owner resumes", () => {
     expect(working.filter((piece) => !piece.done).map((piece) => piece.id)).toEqual(["call"]);
     // Listed as soon as it is dialled; done only once it was talked through.
     const callDone = (status: CallSummary["status"]) =>
-      piecesOf({ run: built(), agent: agent(), calls: [{ status } as CallSummary], work: WORK }).at(-1)?.done;
+      piecesOf({ run: built(), agent: agent(), calls: [{ ...TEST_CALL, status }], work: WORK }).at(-1)?.done;
     expect(callDone("ringing")).toBe(false);
     expect(callDone("no_answer")).toBe(false);
     expect(callDone("completed")).toBe(true);
@@ -1507,24 +1531,9 @@ describe("meet your agent", () => {
   });
 
   it("reads the first call back in one column, with one next step", async () => {
-    const CALL_ID = "0192f3a4-0000-7000-8000-00000000c001";
+    const CALL_ID = TEST_CALL.id;
     const startedAt = new Date(Date.now() - 60_000).toISOString();
-    const summary = {
-      id: CALL_ID,
-      agent_id: AGENT_ID,
-      agent_name: "Anjali",
-      direction: "outbound",
-      status: "completed",
-      caller_e164: null,
-      started_at: startedAt,
-      duration_s: 72,
-      outcome_tag: null,
-      summary_state: "ready",
-      test_call: true,
-      sentiment: null,
-      summary: "Suresh wants a 3 BHK in Kondapur.",
-      lead_id: null,
-    };
+    const summary: CallSummary = { ...TEST_CALL, started_at: startedAt, created_at: startedAt };
     const detail = {
       ...summary,
       caller_id_hidden: false,
