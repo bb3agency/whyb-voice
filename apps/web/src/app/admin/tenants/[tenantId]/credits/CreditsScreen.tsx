@@ -20,7 +20,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
-import { TEXT_ACTION } from "@/components/console/section";
+import { ActionButton } from "@/components/arc/feedback";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
   useCredits,
@@ -278,15 +278,14 @@ function BackToChoices({ onBack }: { onBack: () => void }) {
   const sending = useIsMutating() > 0;
   return (
     <div className="mb-3">
-      <button
-        type="button"
-        className={TEXT_ACTION}
+      <ActionButton
+        variant="text"
         disabled={sending}
         onClick={() => (hasOpenDrafts() ? setAsking(true) : onBack())}
       >
         <ChevronLeft aria-hidden className="h-4 w-4" />
         All fixes
-      </button>
+      </ActionButton>
       {asking && !sending && <LeaveDraftDialog onStay={() => setAsking(false)} onLeave={onBack} />}
     </div>
   );

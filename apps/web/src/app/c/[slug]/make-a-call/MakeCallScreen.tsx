@@ -512,9 +512,9 @@ function Who({
           <p className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</p>
         ) : null}
       </div>
-      <button type="button" onClick={onChange} disabled={busy} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
+      <ActionButton variant="secondary-sm" onClick={onChange} disabled={busy} className="shrink-0">
         Someone else
-      </button>
+      </ActionButton>
     </div>
   );
 }

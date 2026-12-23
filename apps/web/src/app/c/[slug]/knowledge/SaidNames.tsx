@@ -13,8 +13,7 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FoldPanel } from "@/components/console/foldPanel";
-import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, FIELD_LABEL, ProblemNotice, QUIET_ICON_BUTTON, formatCount } from "@/components/ui";
+import { FIELD, FIELD_LABEL, ProblemNotice, formatCount } from "@/components/ui";
 import { useSaveSaidNames, type CompanyTraining, type SaidName } from "@/lib/api/companyTraining";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -27,6 +26,11 @@ const filled = (row: SaidName) => row.word.trim() !== "" && row.say_as.trim() !=
 const empty = (row: SaidName) => row.word.trim() === "" && row.say_as.trim() === "";
 
 const nameKey = (row: SaidName) => row.word.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+
+/** `QUIET_ICON_BUTTON`'s look over `ActionButton variant="text"`, whose own size and brand colours
+ * this has to beat, hence `!`. */
+const QUIET_BIN =
+  "mx-0! size-8 shrink-0 p-0! [&:not(:disabled)]:text-ink-muted! [&:not(:disabled)]:hover:bg-ink/[0.05]! [&:not(:disabled)]:hover:text-ink! touch:size-11";
 
 /** What is wrong with each row, by its place; nothing for one that can be saved. */
 export function nameProblems(rows: readonly SaidName[]): (string | undefined)[] {
@@ -148,16 +152,16 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
                       onChange={(e) => edit(at, { say_as: e.target.value })}
                     />
                   </label>
-                  <button
-                  type="button"
-                  className={`${QUIET_ICON_BUTTON} touch:mb-0 mb-1 max-sm:col-start-2 max-sm:row-start-1`}
-                  disabled={!canWrite || save.isPending}
-                  title={refusal}
-                  aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
-                  onClick={() => setDraft(rows.filter((_, i) => i !== at))}
+                  <ActionButton
+                    variant="text"
+                    className={`${QUIET_BIN} mb-1 max-sm:col-start-2 max-sm:row-start-1 touch:mb-0`}
+                    disabled={!canWrite || save.isPending}
+                    title={refusal}
+                    aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
+                    onClick={() => setDraft(rows.filter((_, i) => i !== at))}
                   >
-                  <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                  </button>
+                    <Trash2 aria-hidden className="h-3.5 w-3.5" />
+                  </ActionButton>
                 </div>
                 {problem ? (
                   <p id={field("err")} role="alert" className="mt-1 text-meta text-danger">
@@ -169,16 +173,16 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
           })}
         </ul>
         {rows.length < data.said_names_max ? (
-          <button
-            type="button"
-            className={`${TEXT_ACTION} inline-flex items-center gap-1 ${rows.length > 0 ? "mt-3" : ""}`}
+          <ActionButton
+            variant="text"
+            className={rows.length > 0 ? "mt-3" : undefined}
             disabled={!canWrite || save.isPending}
             title={refusal}
             onClick={() => setDraft([...rows, { word: "", say_as: "" }])}
           >
             <Plus aria-hidden className="h-3.5 w-3.5" />
             Add a name
-          </button>
+          </ActionButton>
         ) : null}
         {save.error != null ? (
           <div className="mt-3">

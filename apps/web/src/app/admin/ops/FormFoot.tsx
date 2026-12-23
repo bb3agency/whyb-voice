@@ -2,9 +2,8 @@
 
 import { Children, isValidElement, useEffect, useRef, type ReactNode } from "react";
 
-import type { FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { useHoldDrawer, useInDrawer } from "@/components/console/drawer";
-import { SECONDARY_BUTTON } from "@/components/ui";
 
 /**
  * The foot of every form in the operator console: Cancel, then the main button last, at the
@@ -66,9 +65,9 @@ export function FormFoot({
       <div className="flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-auto">
         {note ? <div className="min-w-0 flex-1 text-meta text-ink-muted max-sm:basis-full">{note}</div> : null}
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={sending} className={SECONDARY_BUTTON}>
+          <ActionButton variant="secondary" onClick={onCancel} disabled={sending}>
             {cancelLabel}
-          </button>
+          </ActionButton>
         )}
         {children}
       </div>

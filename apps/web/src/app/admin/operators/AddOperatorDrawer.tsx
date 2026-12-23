@@ -13,7 +13,6 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  SECONDARY_BUTTON,
 } from "@/components/ui";
 import {
   ADMIN_ROLES,
@@ -85,9 +84,9 @@ export function AddOperatorDrawer({
               <WriteFailure error={add.error} actionLabel="Add" />
             </div>
           )}
-          <button type="button" className={SECONDARY_BUTTON} disabled={add.isPending} onClick={() => (dirty ? setLeaving(true) : onClose())}>
+          <ActionButton variant="secondary" disabled={add.isPending} onClick={() => (dirty ? setLeaving(true) : onClose())}>
             Cancel
-          </button>
+          </ActionButton>
           {/* The line that says what is missing stands at the left, so the buttons keep the edge. */}
           <div className="contents [&>p]:order-first [&>p]:mr-auto max-sm:[&>button]:flex-auto max-sm:[&>p]:basis-full">
             <ActionButton

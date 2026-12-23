@@ -14,7 +14,6 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
@@ -119,9 +118,9 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
               )}
             </div>
           )}
-          <button type="button" className={SECONDARY_BUTTON} disabled={busy} onClick={onClose}>
+          <ActionButton variant="secondary" disabled={busy} onClick={onClose}>
             {outcome && count === 0 ? "Done" : "Cancel"}
-          </button>
+          </ActionButton>
           <ActionButton
             status={batch.status}
             disabled={count === 0 && !busy}

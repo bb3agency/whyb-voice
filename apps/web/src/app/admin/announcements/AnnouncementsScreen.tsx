@@ -287,14 +287,13 @@ export function AnnouncementsScreen() {
             {editing?.mode === "edit" && unchanged ? (
               <span className="text-meta text-ink-muted">Nothing has changed yet.</span>
             ) : null}
-            <button
-              type="button"
-              className={SECONDARY_BUTTON}
+            <ActionButton
+              variant="secondary"
               disabled={saving.status === "pending"}
               onClick={() => (dirty ? setLeaving(true) : close())}
             >
               Cancel
-            </button>
+            </ActionButton>
             <ActionButton
               type="submit"
               form={formId}
