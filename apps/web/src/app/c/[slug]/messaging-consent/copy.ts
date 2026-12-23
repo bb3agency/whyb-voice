@@ -65,6 +65,7 @@ export const CONSENT_COPY = {
   recordYes: "Record their opt-in",
   recordNo: "Record their refusal",
   recorded: "Recorded",
+  notRecorded: "Their answer was not recorded",
   nowStands: "Recorded. This number now:",
 } as const;
 

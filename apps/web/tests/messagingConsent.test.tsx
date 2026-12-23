@@ -5,7 +5,7 @@ import MessagingConsentPage from "@/app/c/[slug]/messaging-consent/page";
 import type { Me } from "@/lib/api/client";
 import type { MessagingConsent } from "@/lib/api/messagingConsent";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * Messaging consent — the screen that decides whether a business may message a person.
@@ -348,6 +348,30 @@ describe("recording an answer", () => {
     expect(screen.queryByText(/An opt-in has to/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Record another" }));
     expect((screen.getByLabelText("Their number") as HTMLInputElement).value).toBe("");
+  });
+
+  it("does not carry one person's no over to the next", async () => {
+    await form(ME, { [RECORD_PATH]: consent({ status: "withdrawn", captured_at: "2026-06-01T10:00:00Z" }) });
+    fireEvent.click(screen.getByRole("radio", { name: /They do not want messages/ }));
+    fireEvent.change(screen.getByLabelText("Their number"), { target: { value: RAW_PHONE } });
+    fireEvent.click(await screen.findByRole("button", { name: /Record their refusal/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record another" }));
+    expect((screen.getByRole("radio", { name: /They agreed to be messaged/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("keeps the number and the answer as they were sent, and the form open, until it is answered", async () => {
+    await form(ME, { [RECORD_PATH]: stillLoading() });
+    fireEvent.click(screen.getByRole("radio", { name: /They do not want messages/ }));
+    const number = screen.getByLabelText("Their number") as HTMLInputElement;
+    fireEvent.change(number, { target: { value: RAW_PHONE } });
+    fireEvent.click(await screen.findByRole("button", { name: /Record their refusal/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Record their refusal/ }).dataset.status).toBe("pending"),
+    );
+    fireEvent.change(number, { target: { value: "9000000042" } });
+    expect(number.value).toBe(RAW_PHONE);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("never obstructs a refusal — no evidence is asked for and none is required", async () => {

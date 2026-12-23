@@ -52,7 +52,7 @@ export interface ConsentForm {
   lookupPhone: string;
   setLookupPhone: (next: string) => void;
   phone: string;
-  setPhone: (next: string) => void;
+  typePhone: (next: string) => void;
   answer: "yes" | "no";
   status: ConsentStatus;
   setStatus: (next: ConsentStatus) => void;
@@ -79,8 +79,13 @@ export interface ConsentForm {
 export function useConsentForm(session: Session): ConsentForm {
   const lookup = useLookupMessagingConsent(session);
   const record = useRecordMessagingConsent(session);
-  const lookupFeedback = useActionFeedback(lookup, { errorDisplay: "inline" });
-  const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
+  const lookupFeedback = useActionFeedback(lookup, { errorDisplay: "inline-only" });
+  const recordFeedback = useActionFeedback(record, {
+    errorTitle: COPY.notRecorded,
+    errorDisplay: "inline",
+  });
+  // What is being saved stays as it was sent: a change now would clear the answer to it.
+  const saving = record.isPending;
 
   const [lookupPhone, setLookupPhone] = useState("");
 
@@ -104,6 +109,7 @@ export function useConsentForm(session: Session): ConsentForm {
     answer === "yes" ? (phone.trim() ? grantBlockReason(source, evidence, callId) : COPY.numberMissing) : null;
 
   const chooseAnswer = (next: "yes" | "no") => {
+    if (saving) return;
     setAnswer(next);
     record.reset();
     // A source that cannot grant must not survive a switch to "yes" — it would leave
@@ -112,10 +118,19 @@ export function useConsentForm(session: Session): ConsentForm {
   };
 
   const chooseSource = (next: ConsentSource) => {
+    if (saving) return;
     setSource(next);
     // Evidence keys belong to the source that asked for them; carrying a transcript
     // span over to a web form would attach a field that evidences nothing.
     setEvidence({});
+    record.reset();
+  };
+
+  const typePhone = (next: string) => {
+    if (saving) return;
+    setPhone(next);
+    // A call belongs to the number it was made with.
+    setCallId("");
     record.reset();
   };
 
@@ -143,9 +158,17 @@ export function useConsentForm(session: Session): ConsentForm {
     );
   };
 
-  const startAgain = (next = "") => {
+  const startAgain = (next?: string) => {
+    if (saving) return;
     record.reset();
-    setPhone(next);
+    setPhone(next ?? "");
+    if (next === undefined) {
+      // Else the last person's no stands one press from being saved for the next one. Not when
+      // the form opens for a number: Pip may have set the answer just before.
+      setAnswer("yes");
+      setStatus("withdrawn");
+      setSource("inbound_call_verbal");
+    }
     // A call and its proof belong to the number they were given with.
     setCallId("");
     setEvidence({});
@@ -160,15 +183,21 @@ export function useConsentForm(session: Session): ConsentForm {
     lookupPhone,
     setLookupPhone,
     phone,
-    setPhone,
+    typePhone,
     answer,
     status,
-    setStatus,
+    setStatus: (next) => {
+      if (!saving) setStatus(next);
+    },
     source,
     callId,
-    setCallId,
+    setCallId: (next) => {
+      if (!saving) setCallId(next);
+    },
     evidence,
-    setEvidence,
+    setEvidence: (next) => {
+      if (!saving) setEvidence(next);
+    },
     spec,
     effectiveStatus,
     sourceOptions,

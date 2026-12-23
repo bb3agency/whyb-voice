@@ -68,12 +68,7 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
             id="consent-phone"
             required
             value={form.phone}
-            onChange={(e) => {
-              form.setPhone(e.target.value);
-              // A call belongs to the number it was made with.
-              form.setCallId("");
-              record.reset();
-            }}
+            onChange={(e) => form.typePhone(e.target.value)}
             minLength={8}
             maxLength={20}
             inputMode="tel"
@@ -162,7 +157,7 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
 
         {/* `form.recordError`, not `record.error`: the module that FIRES the write is the
             one that hands its refusal on (see `consentForm.ts`). */}
-        <FormFoot problem={form.recordError != null && <ProblemNotice error={form.recordError} />}>
+        <FormFoot busy={record.isPending} problem={form.recordError != null && <ProblemNotice error={form.recordError} />}>
           {/* `blocked` holds the button: it is a rule about WHAT may be recorded, said before
               the click rather than as a 422 after it. The length rule is answered at the field. */}
           <ActionButton
