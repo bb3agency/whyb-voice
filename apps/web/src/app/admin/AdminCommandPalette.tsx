@@ -64,7 +64,7 @@ export function AdminCommandPalette() {
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         aria-label="Find a client or page"
-        className="press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 dark:hover:bg-white/5 lg:w-52 lg:justify-start lg:border lg:border-line lg:bg-surface lg:px-2.5"
+        className="press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 dark:hover:bg-white/5 lg:w-52 lg:justify-start lg:px-2.5"
       >
         <Search aria-hidden className="h-4 w-4 shrink-0" />
         <span className="hidden flex-1 text-left text-body lg:inline">Find</span>

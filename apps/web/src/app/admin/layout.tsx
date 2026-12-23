@@ -631,7 +631,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
               type="button"
               onClick={onMenuToggle}
               aria-label="Open navigation"
-              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
+              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
             >
               <Menu className="h-5 w-5" />
             </button>
