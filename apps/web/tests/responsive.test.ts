@@ -597,7 +597,8 @@ describe("the leads on a phone", () => {
   const dataTable = source(join(SRC, "components", "console", "dataTable.tsx"));
 
   it("switches to the swipeable list only below sm", () => {
-    expect(tableSource).toMatch(/const PHONE = "\(max-width: 639px\)"/);
+    // The screen decides the width once, for its list and its table/desk switch.
+    expect(source(join(leads, "LeadsScreen.tsx"))).toMatch(/const PHONE = "\(max-width: 639px\)"/);
     expect(tableSource).toMatch(/<LeadsPhoneList\b/);
     expect(listSource).toMatch(/<SwipeActions\b/);
   });
