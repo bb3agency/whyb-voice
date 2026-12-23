@@ -377,6 +377,8 @@ def test_every_immediate_action_has_an_undo_and_only_reviewed_confirm_ones_do() 
         # D-940: pause and resume put the status back through the screen's own function.
         "follow_up_pause",
         "follow_up_resume",
+        # A dismissed question returns exactly as it stood, found by the dismissal's own instant.
+        "knowledge_question_settle",
     }
     for tool in write_tools.WRITE_TOOLS:
         if tool.tier == "immediate":

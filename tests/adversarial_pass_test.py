@@ -1676,6 +1676,11 @@ _NOT_AN_OBJECT_REFERENCE: dict[str, str] = {
     "POST /v1/teach/questions/{key}/dismiss": (
         "`key` is a topic key, as for /answer; it names no row a neighbour owns."
     ),
+    "POST /v1/teach/questions/{key}/dismiss/undo": (
+        "`key` is a topic key, as for /answer, and the body names an instant, not a row: the "
+        "gaps and the question reopened are the caller's own, under their tenant's RLS, so a "
+        "neighbour's instant reopens nothing (`teach_questions_test`)."
+    ),
     "POST /v1/copilot/runs/{run_id}/stop": (
         "a run id names an answer in flight, not a row; the route answers 202 with the same "
         "body to every caller and stops only a run whose recorded owner is the caller "
