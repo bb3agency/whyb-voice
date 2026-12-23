@@ -18216,6 +18216,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/teach/questions/{key}/dismiss/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a dismissal: the question returns to the list with its calls and count
+         * @description Reopens only what the dismissal made at `dismissed_at` closed. Pressing it twice is one undo. 409 when the question was answered or removed again since.
+         */
+        post: operations["undo_teach_question_dismissal_v1_teach_questions__key__dismiss_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/team-alerts/contacts": {
         parameters: {
             query?: never;
@@ -40422,8 +40442,17 @@ export interface components {
             /** Prompt */
             prompt: string;
         };
+        /** QuestionReopenedOut */
+        QuestionReopenedOut: {
+            /** Gaps Reopened */
+            gaps_reopened: number;
+            /** Key */
+            key: string;
+        };
         /** QuestionSettledOut */
         QuestionSettledOut: {
+            /** Dismissed At */
+            dismissed_at: string | null;
             /** Fact Id */
             fact_id: string | null;
             /** Gaps Closed */
@@ -42439,6 +42468,8 @@ export interface components {
             last_call_id: string | null;
             /** Lead Id */
             lead_id: string | null;
+            /** Name */
+            name: string | null;
             /** Note */
             note: string | null;
             /** Phone E164 */
@@ -47602,6 +47633,14 @@ export interface components {
             suggested_at: string | null;
             /** Suggested Label */
             suggested_label: string | null;
+        };
+        /** UndoDismissIn */
+        UndoDismissIn: {
+            /**
+             * Dismissed At
+             * Format: date-time
+             */
+            dismissed_at: string;
         };
         /** UndoOut */
         UndoOut: {
@@ -83934,6 +83973,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionSettledOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    undo_teach_question_dismissal_v1_teach_questions__key__dismiss_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoDismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionReopenedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
