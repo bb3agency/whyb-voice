@@ -54,7 +54,8 @@ export function CallNoticesScreen() {
   const [lastOn, setLastOn] = useState<DisclosureIn | null>(null);
   const flip = (payload: DisclosureIn, next: boolean) => {
     setLastOn(next ? payload : null);
-    save.mutate(payload);
+    // `run`: a double press is one change, and one row in the record of who changed it.
+    feedback.run(payload);
   };
   const blocked = problemOf<"OpeningIntroducesOnAgent">(save.error, OPENING_INTRODUCES);
   const agentId = typeof blocked?.agent_id === "string" ? blocked.agent_id : "";

@@ -111,10 +111,13 @@ describe("the account's call notices (D-1021)", () => {
     });
 
     await waitFor(() => expect(aiSwitch().disabled).toBe(false));
+    // Pressed twice before the page has drawn the first press: one change.
     await act(async () => {
+      fireEvent.click(aiSwitch());
       fireEvent.click(aiSwitch());
     });
 
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
     const patched = calls.find((call) => call.method === "PATCH");
     expect(patched?.path).toBe("/v1/organization/call-notices");
     expect(JSON.parse(patched?.body ?? "{}")).toEqual({ ai_disclosure_enabled: true });
