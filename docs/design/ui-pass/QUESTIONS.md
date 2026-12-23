@@ -37,4 +37,4 @@ Rows of `audit/TRACKER.md` in brackets.
 | W3-3 | /security draws an audit log; the entries are written, but clients have no screen that shows them | Keep the sentence, take the picture off until there is a screen | 23 Dec: as recommended |
 | W3-4 | Three pages name two things before the first outgoing call; since 17 Nov owners also confirm their calling numbers (`a2p_declaration_enforced_from`, live value not checked) | Name all three | 23 Dec: as recommended |
 | W3-5 | One sentence on where data is processed (home, /security) is hard to follow; legal wording | Rewrite in plain words, the founder reads it before it goes live | 23 Dec: the founder read the new sentence and said yes |
-| W3-6 | A partner's code is lost after a cancelled Google sign-up | Keep it on the server with the sign-up, nothing new in the browser | open |
+| W3-6 | A partner's code is lost after a cancelled Google sign-up | Keep it on the server with the sign-up, nothing new in the browser | settled by D-1184: the cancelled page names the partner's link, and the set-up form has a field for the code |

@@ -8,6 +8,7 @@ For any other session that works on this repository. Written by the cloud sessio
 - Rollback of the last one: run the Deploy workflow with `commit_sha` = `8b0736b2bb94a9abd89a332b2bb39e89a871deca`. No migration came with any of them.
 - Beside the web app these releases changed small server parts the founder asked for (call-back names, the undo of a dismissed question, the forwarding sentence, page names in messages) and one
   query, `_SERIES_SQL` in `apps/api/billing/history.py`.
+- Since then the other session released `1d511c7c1` (sign-up, business setup and first agent, D-1184 and D-1185) on top of it; this branch holds it.
 - The three audit waves are finished: `audit/wave1`, `audit/wave2`, `audit/wave3`.
 
 ## What was done
@@ -27,17 +28,16 @@ For any other session that works on this repository. Written by the cloud sessio
 4. Guard tests fail on copy over the length limit, strings glued to a rupee sign, wire values read without `lookup()`, raw z-index and more: run `pnpm -C apps/web test`.
 
 ## Who has which files
-- This session has no code work open. Sign-up, business setup and `agents/first` are being redesigned by the other session, at the founder's request (23 Dec): leave those to it.
+- This session has no code work open. Tell the other session before touching sign-up, business setup or `agents/first`.
 
 ## Server work the web app is waiting for
 - `POST /v1/compliance/rights-requests` ignores `Idempotency-Key`. A new campaign draft, a new line and Duplicate have no request key, so a lost answer can make two.
 - `complete_signup` answers `code_expired` or `invalid_code`, which tells a stranger whether an address has an account.
 - A payment window that was closed shows "Still settling" until the server says otherwise. Drift shows counts, not agents. The script's version list carries no words.
-- A partner's code is lost when a Google sign-up is cancelled (`QUESTIONS.md`, W3-6).
 - Old words that come from the server: "ask your WHYB Voice team", "Asked for a call back", "turn it back on", "Offer a call back".
 - The licence panel cannot say who checked: the server sends no name.
 
 ## Tests
-- On `0fd0b5c6f`: web 8,153 of 8,153, release build, browser accessibility 71 of 71. Server coverage ratchet: green on `8b0736b2b`; on `0fd0b5c6f` it was still running at the release, as the
-  founder asked.
+- On `0fd0b5c6f`: web 8,153 of 8,153, release build, browser accessibility 71 of 71. Server coverage ratchet: OK on `0fd0b5c6f`, 25,577
+  tests collected, none failed.
 - `next build` fails on lint errors: run eslint over `src` and `tests` before a round. 58 server tests read the web pages: grep `tests/` and `apps/` for a sentence before you reword it.
