@@ -126,6 +126,39 @@ async def test_an_existing_account_is_mailed_a_way_in_and_no_code(
     assert [m["kind"] for m in again.sent] == ["signup_existing_account"]
 
 
+async def test_a_guess_is_answered_the_same_for_an_address_with_an_account_and_one_without(
+    monkeypatch: pytest.MonkeyPatch, planted: list[str]
+) -> None:
+    """D-1186: a taken address held no code, so its guesses stayed "wrong" after a new address's
+    had turned "expired", and ten minutes' wait told a stranger who has an account."""
+    taken, free = _address("taken"), _address("free")
+    planted.extend([taken, free])
+    first = await _start(monkeypatch, taken)
+    await registration.complete_signup(
+        email=taken, code=first.sent[0]["secret"], password=GOOD_PASSWORD, name=None, ip=None
+    )
+    # Past the resend wait of the code that made the account.
+    later = datetime.now(UTC) + timedelta(minutes=2)
+
+    async def answers(email: str) -> list[str]:
+        await registration.start_signup(email=email, ip="203.0.113.7", now=later)
+        codes = []
+        for after in (timedelta(minutes=1), timedelta(minutes=11)):
+            with pytest.raises(ProblemError) as refused:
+                await registration.complete_signup(
+                    email=email,
+                    code="not-it",
+                    password=GOOD_PASSWORD,
+                    name=None,
+                    ip=None,
+                    now=later + after,
+                )
+            codes.append(refused.value.code)
+        return codes
+
+    assert await answers(taken) == await answers(free) == ["invalid_code", "code_expired"]
+
+
 async def test_a_wrong_code_creates_nothing(
     monkeypatch: pytest.MonkeyPatch, planted: list[str]
 ) -> None:

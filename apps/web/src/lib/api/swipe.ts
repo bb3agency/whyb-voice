@@ -20,7 +20,6 @@
  * A `blocked` status is an answer with `blocked_reason` / `reason` to show, not an error.
  */
 
-import { useRef } from "react";
 import {
   useMutation,
   useQuery,
@@ -30,6 +29,7 @@ import {
 
 import { apiRequest, type Session } from "./client";
 import { refreshCutShort } from "./cutShort";
+import { useHeldKeys } from "./heldKeys";
 import { queryKeys } from "./hooks";
 import { invalidateEditedLead, showEditedLead } from "./leads";
 import type { components } from "./schema";
@@ -53,20 +53,6 @@ export const SWIPE_LEAD_STATUS = {
 export const swipeKeys = {
   whatsapp: (org: string, leadId: string) => ["lead-whatsapp", org, leadId] as const,
 };
-
-function useHeldKeys() {
-  const held = useRef(new Map<string, string>());
-  return {
-    keyFor(attempt: string): string {
-      const key = held.current.get(attempt) ?? crypto.randomUUID();
-      held.current.set(attempt, key);
-      return key;
-    },
-    done(attempt: string) {
-      held.current.delete(attempt);
-    },
-  };
-}
 
 export function useMarkLeadStatus(session: Session) {
   const client = useQueryClient();

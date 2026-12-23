@@ -23,6 +23,7 @@ import { cancelDraftPath, keepLivePath } from "@/lib/scriptDraft/stream";
 
 import { PIP_POLL_MS, type CampaignProposal } from "./campaignWorkspace";
 import { ApiProblem, apiRequest, type Session } from "./client";
+import { useHeldKeys } from "./heldKeys";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
@@ -74,9 +75,16 @@ export type NewLine = { agent_id: string; name?: string; main_task?: string };
 
 export function useCreateInboundLine(session: Session) {
   const client = useQueryClient();
+  const keys = useHeldKeys();
   return useMutation({
-    mutationFn: (line: NewLine) => apiRequest<InboundLine>(session, BASE, { method: "POST", body: line }),
-    onSuccess: (line) => {
+    mutationFn: (line: NewLine) =>
+      apiRequest<InboundLine>(session, BASE, {
+        method: "POST",
+        body: line,
+        idempotencyKey: keys.keyFor(JSON.stringify(line)),
+      }),
+    onSuccess: (line, asked) => {
+      keys.done(JSON.stringify(asked));
       client.setQueryData(inboundLineKeys.one(session.orgSlug, line.id), line);
       void client.invalidateQueries({ queryKey: inboundLineKeys.all(session.orgSlug), exact: true });
     },

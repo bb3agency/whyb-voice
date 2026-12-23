@@ -113,6 +113,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Meet your agent, on one sheet.** Each step shows its question on the left and, on the right, the
   agent's first call filling in with your answers. Voices play from one big button, opening hours are
   a week you tap, and at the end you ask your agent a question and it answers there.
+- **One press makes one thing.** If the connection drops while you create a campaign, copy one, start
+  an inbound line or log a data request, pressing again no longer makes a second (D-1186).
 
 ## 0.12.0 — 11-Dec-2026
 

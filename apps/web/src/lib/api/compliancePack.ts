@@ -13,6 +13,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { useHeldKeys } from "./heldKeys";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
@@ -75,17 +76,21 @@ export function useRightsDesk(
   });
 }
 
-/** Log a request. Not retried: the server writes an audit row per request. */
+/** Log a request. One key per attempt, so a press after a lost answer logs it once. */
 export function useLogRightsRequest(session: Session) {
   const client = useQueryClient();
+  const keys = useHeldKeys();
   return useMutation({
     mutationFn: (body: RightsRequestIn) =>
       apiRequest<RightsRequest>(session, "/v1/compliance/rights-requests", {
         method: "POST",
         body,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: keys.keyFor(JSON.stringify(body)),
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: compliancePackKeys.desk(session.orgSlug) }),
+    onSuccess: (_logged, body) => {
+      keys.done(JSON.stringify(body));
+      void client.invalidateQueries({ queryKey: compliancePackKeys.desk(session.orgSlug) });
+    },
   });
 }
 

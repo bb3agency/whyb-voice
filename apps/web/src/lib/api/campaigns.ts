@@ -20,6 +20,7 @@ import {
 
 import { attentionKey } from "./attention";
 import { apiRequest, type Session } from "./client";
+import { useHeldKeys } from "./heldKeys";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
@@ -134,13 +135,18 @@ export function useCampaignLimits(session: Session): CampaignLimits {
 
 export function useCreateCampaign(session: Session) {
   const client = useQueryClient();
+  const keys = useHeldKeys();
   return useMutation({
     mutationFn: (payload: NewCampaign) =>
       apiRequest<Schemas["CreateCampaignOut"]>(session, "/v1/campaigns", {
         method: "POST",
         body: payload,
+        idempotencyKey: keys.keyFor(JSON.stringify(payload)),
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["campaigns", session.orgSlug] }),
+    onSuccess: (_made, payload) => {
+      keys.done(JSON.stringify(payload));
+      void client.invalidateQueries({ queryKey: ["campaigns", session.orgSlug] });
+    },
   });
 }
 
@@ -701,14 +707,19 @@ export function useArchiveCampaign(session: Session, campaignId: string) {
 
 export function useDuplicateCampaign(session: Session, campaignId: string) {
   const client = useQueryClient();
+  const keys = useHeldKeys();
+  const attemptOf = (body: Schemas["DuplicateCampaignIn"]) => JSON.stringify([campaignId, body]);
   return useMutation({
     mutationFn: (body: Schemas["DuplicateCampaignIn"]) =>
       apiRequest<Schemas["DuplicateCampaignOut"]>(
         session,
         `/v1/campaigns/${campaignId}/duplicate`,
-        { method: "POST", body },
+        { method: "POST", body, idempotencyKey: keys.keyFor(attemptOf(body)) },
       ),
-    onSuccess: () => refreshCampaigns(client, session.orgSlug),
+    onSuccess: (_made, body) => {
+      keys.done(attemptOf(body));
+      return refreshCampaigns(client, session.orgSlug);
+    },
   });
 }
 

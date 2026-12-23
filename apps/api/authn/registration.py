@@ -6,7 +6,8 @@ Two calls, because the account must not exist until the mailbox is proved:
    or not the address already has an account (OWASP's guidance for any form that takes a
    stranger's address): an existing account gets a different email instead — "you already
    have an account, sign in or choose a new password" with a live reset link — so the real
-   owner learns of the attempt and has a way in, and the caller learns nothing.
+   owner learns of the attempt and has a way in, and the caller learns nothing. Both leave a
+   code behind, so step 2 answers a guess the same way for either address (D-1186).
 2. `complete_signup(email, code, password, name)` spends one guess against that code; on
    success it creates the person already verified, sets the password and starts a session.
 
@@ -97,6 +98,15 @@ async def _start_signup(*, email: str, ip: str | None, now: datetime | None) -> 
                 subject_id=subject.subject_id,
                 now=at,
             )
+            # A code nobody is sent, kept as a new address's is: without one, a wrong guess
+            # here was answered "wrong" for ever, while a new address's turned "expired"
+            # after ten minutes, and the difference told a stranger who has an account.
+            if not await otp.resend_wait_s(
+                session, purpose=SIGNUP_PURPOSE, realm=SIGNUP_REALM, subject_id=pending, now=at
+            ):
+                await otp.issue_challenge(
+                    session, purpose=SIGNUP_PURPOSE, realm=SIGNUP_REALM, subject_id=pending, now=at
+                )
             await _enqueue_auth_email(
                 session,
                 kind="signup_existing_account",

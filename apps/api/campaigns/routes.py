@@ -55,6 +55,7 @@ from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import MAX_OFFSET, Instant, Strict
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.session import tenant_session
+from apps.api.reliability.once import make_once
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
 
@@ -1047,43 +1048,58 @@ async def create_campaign(
     not depend on which request carried the answer.
     """
     assert principal.tenant_id is not None
-    campaign_id = await service.create_campaign(
-        session,
-        tenant_id=principal.tenant_id,
-        agent_id=payload.agent_id,
-        name=payload.name,
-        classification=payload.classification,
-        number_id=payload.number_id,
-        dlt_template_id=payload.dlt_template_id,
-        concurrency=service.validated_concurrency(payload.concurrency),
-        calling_hours=payload.calling_hours.model_dump() if payload.calling_hours else None,
-        calling_days=list(payload.calling_days) if payload.calling_days else None,
-        consent_source=payload.consent_provenance.source if payload.consent_provenance else None,
-        consent_collected_at=(
-            payload.consent_provenance.collected_at if payload.consent_provenance else None
-        ),
-        retry_policy=_retry_policy(payload.retry_policy),
-        purpose=payload.purpose,
-        goal=payload.goal,
-    )
-    if payload.main_task and payload.main_task.strip():
-        await campaign_workspace.save_main_task(session, campaign_id, payload.main_task)
-    if payload.consent_provenance is not None:
-        provenance = payload.consent_provenance
-        await write_audit(
+    tenant_id = principal.tenant_id
+
+    async def create() -> CreateCampaignOut:
+        campaign_id = await service.create_campaign(
             session,
-            action="campaign.consent_provenance_declared",
-            actor=principal,
-            tenant_id=principal.tenant_id,
-            object_type="campaign",
-            object_id=str(campaign_id),
-            ip=client_request_ip(request),
-            summary={
-                "source": provenance.source,
-                "collected_at": provenance.collected_at.isoformat(),
-            },
+            tenant_id=tenant_id,
+            agent_id=payload.agent_id,
+            name=payload.name,
+            classification=payload.classification,
+            number_id=payload.number_id,
+            dlt_template_id=payload.dlt_template_id,
+            concurrency=service.validated_concurrency(payload.concurrency),
+            calling_hours=payload.calling_hours.model_dump() if payload.calling_hours else None,
+            calling_days=list(payload.calling_days) if payload.calling_days else None,
+            consent_source=(
+                payload.consent_provenance.source if payload.consent_provenance else None
+            ),
+            consent_collected_at=(
+                payload.consent_provenance.collected_at if payload.consent_provenance else None
+            ),
+            retry_policy=_retry_policy(payload.retry_policy),
+            purpose=payload.purpose,
+            goal=payload.goal,
         )
-    return CreateCampaignOut(id=campaign_id, status="draft")
+        if payload.main_task and payload.main_task.strip():
+            await campaign_workspace.save_main_task(session, campaign_id, payload.main_task)
+        if payload.consent_provenance is not None:
+            provenance = payload.consent_provenance
+            await write_audit(
+                session,
+                action="campaign.consent_provenance_declared",
+                actor=principal,
+                tenant_id=tenant_id,
+                object_type="campaign",
+                object_id=str(campaign_id),
+                ip=client_request_ip(request),
+                summary={
+                    "source": provenance.source,
+                    "collected_at": provenance.collected_at.isoformat(),
+                },
+            )
+        return CreateCampaignOut(id=campaign_id, status="draft")
+
+    return await make_once(
+        session,
+        request=request,
+        principal=principal,
+        route="/v1/campaigns",
+        asked=payload.model_dump(mode="json"),
+        made=CreateCampaignOut,
+        work=create,
+    )
 
 
 @router.post(
@@ -1792,28 +1808,41 @@ async def duplicate(
     principal: Principal = Depends(requires("leads:dispatch")),
 ) -> DuplicateCampaignOut:
     assert principal.tenant_id is not None
-    new_id, added = await controls.duplicate_campaign(
+    tenant_id = principal.tenant_id
+
+    async def copy() -> DuplicateCampaignOut:
+        new_id, added = await controls.duplicate_campaign(
+            session,
+            tenant_id=tenant_id,
+            source_id=campaign_id,
+            name=payload.name,
+            with_unreached=payload.with_unreached,
+        )
+        await write_audit(
+            session,
+            action="campaign.created",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="campaign",
+            object_id=str(new_id),
+            ip=client_request_ip(request),
+            summary={
+                "source_campaign_id": str(campaign_id),
+                "with_unreached": payload.with_unreached,
+                "contacts": added,
+            },
+        )
+        return DuplicateCampaignOut(id=new_id, status="draft", contacts_added=added)
+
+    return await make_once(
         session,
-        tenant_id=principal.tenant_id,
-        source_id=campaign_id,
-        name=payload.name,
-        with_unreached=payload.with_unreached,
+        request=request,
+        principal=principal,
+        route="/v1/campaigns/{campaign_id}/duplicate",
+        asked={"source": str(campaign_id), **payload.model_dump(mode="json")},
+        made=DuplicateCampaignOut,
+        work=copy,
     )
-    await write_audit(
-        session,
-        action="campaign.created",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="campaign",
-        object_id=str(new_id),
-        ip=client_request_ip(request),
-        summary={
-            "source_campaign_id": str(campaign_id),
-            "with_unreached": payload.with_unreached,
-            "contacts": added,
-        },
-    )
-    return DuplicateCampaignOut(id=new_id, status="draft", contacts_added=added)
 
 
 async def _add_leads_as_plan(
