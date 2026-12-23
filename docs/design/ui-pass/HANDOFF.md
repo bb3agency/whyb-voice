@@ -9,7 +9,8 @@ For any other session that works on this repository. Written by the cloud sessio
 - Beside the web app these releases changed small server parts the founder asked for (call-back names, the undo of a dismissed question, the forwarding sentence, page names in messages) and one
   query, `_SERIES_SQL` in `apps/api/billing/history.py`.
 - Since then the other session released `1d511c7c1` (sign-up, business setup and first agent, D-1184 and D-1185) on top of it; this branch holds it.
-- The three audit waves are finished: `audit/wave1`, `audit/wave2`, `audit/wave3`.
+- The three audit waves are finished: `audit/wave1`, `audit/wave2`, `audit/wave3`. Their small leftovers were fixed the same night; what stays has its reason beside it (two looks of the campaign page
+  wait for the founder, rows 21 and 23 of `wave1/e-campaigns-inbound.md`).
 
 ## What was done
 - Every screen was audited at 1440, 1024 and 375: 3,209 faults, 3,170 fixed, 39 settled another way. Each area was then checked by somebody else and corrected again.
@@ -31,11 +32,8 @@ For any other session that works on this repository. Written by the cloud sessio
 - This session has no code work open. Tell the other session before touching sign-up, business setup or `agents/first`.
 
 ## Server work the web app is waiting for
-- `POST /v1/compliance/rights-requests` ignores `Idempotency-Key`. A new campaign draft, a new line and Duplicate have no request key, so a lost answer can make two.
-- `complete_signup` answers `code_expired` or `invalid_code`, which tells a stranger whether an address has an account.
-- A payment window that was closed shows "Still settling" until the server says otherwise. Drift shows counts, not agents. The script's version list carries no words.
-- Old words that come from the server: "ask your WHYB Voice team", "Asked for a call back", "turn it back on", "Offer a call back".
-- The licence panel cannot say who checked: the server sends no name.
+- Nothing. The list of 23 December is done: request keys for new campaigns, lines, copies and rights requests and the sign-up code's answers (D-1186); the closed payment window, the agents that drift, a
+  script version's words, who checked a licence and the old server words (D-1187).
 
 ## Tests
 - On `0fd0b5c6f`: web 8,153 of 8,153, release build, browser accessibility 71 of 71. Server coverage ratchet: OK on `0fd0b5c6f`, 25,577
