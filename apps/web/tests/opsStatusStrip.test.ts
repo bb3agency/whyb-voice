@@ -29,9 +29,9 @@ const DRIFT: EngineDrift = {
 
 describe("the ops status strip", () => {
   it("counts a queue that stopped moving as stuck", () => {
-    expect(stuckFact({ ...QUEUE, stalled_pending: 23844 })).toEqual({ value: "23,844", tone: "warn" });
-    expect(stuckFact({ ...QUEUE, depth: 2, stalled_pending: 3 })).toEqual({ value: "5", tone: "warn" });
-    expect(stuckFact(QUEUE)).toEqual({ value: "0", tone: "ok" });
+    expect(stuckFact({ ...QUEUE, stalled_pending: 23844 })).toEqual({ value: "23,844 not delivered", tone: "warn" });
+    expect(stuckFact({ ...QUEUE, depth: 2, stalled_pending: 3 })).toEqual({ value: "5 not delivered", tone: "warn" });
+    expect(stuckFact(QUEUE)).toEqual({ value: "None", tone: "ok" });
   });
 
   it("does not call a zero from a server that sent no pending count green", () => {
