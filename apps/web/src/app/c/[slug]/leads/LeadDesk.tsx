@@ -210,11 +210,10 @@ function DeskCard({
           </div>
         )}
         {need !== "—" && (
-          <div className="flex min-w-0 gap-1">
-            <dt className="shrink-0 text-ink-faint">{needLabel ?? "Wants"}:</dt>
-            <dd className="min-w-0 truncate text-ink" title={need}>
-              {need}
-            </dd>
+          // One run of words: a long name for the detail, in a box of its own, ran out over the next stage.
+          <div className="line-clamp-2 [overflow-wrap:anywhere]" title={`${needLabel ?? "Wants"}: ${need}`}>
+            <dt className="inline text-ink-faint">{needLabel ?? "Wants"}: </dt>
+            <dd className="inline text-ink">{need}</dd>
           </div>
         )}
         {next && (

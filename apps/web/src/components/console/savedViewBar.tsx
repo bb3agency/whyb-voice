@@ -142,7 +142,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
   // A request that never landed must not render as "you have no saved views" — that is a
   // statement about this person's account made from our own ignorance (BUILD-LOG §52).
   // One quiet line: the list under this bar is a reading of its own, and may well be there.
-  if (error)
+  if (error && !views)
     return (
       <p role="status" className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
         Your saved views did not load.

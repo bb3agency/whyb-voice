@@ -105,7 +105,7 @@ export function LeadTimeline({
         {/* The timeline's own failure, its own retry. It must not be answered by the
             header above it, and it must not be answered by an empty list. */}
         {timeline.error && (
-          <ProblemNotice what="The history did not load." error={timeline.error} onRetry={() => void timeline.refetch()} />
+          <ProblemNotice what={timeline.data ? undefined : "The history did not load."} error={timeline.error} onRetry={() => void timeline.refetch()} />
         )}
 
         {timeline.isLoading ? (

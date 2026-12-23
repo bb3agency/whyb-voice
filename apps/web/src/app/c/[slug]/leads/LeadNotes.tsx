@@ -9,6 +9,7 @@ import type { Session } from "@/lib/api/client";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { NOTE_MAX_CHARS, useAddNote, useEditNote, useRemoveNote, type TimelineNote } from "@/lib/api/leadNotes";
 import { isImeComposing } from "@/lib/imeEnter";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Within this many characters of the limit, the box says how many are left. */
 const NEAR_LIMIT = 200;
@@ -50,6 +51,7 @@ export function NoteComposer({
   const write = useWriteAccess(session, "leads:write", "write a note");
   const trimmed = text.trim();
   const tooLong = text.length > NOTE_MAX_CHARS;
+  useUnsavedGuard(trimmed !== "");
 
   const send = () => {
     if (!trimmed || tooLong || adding.status === "pending" || !write.allowed) return;
@@ -133,6 +135,7 @@ export function NoteBody({
   const remove = useRemoveNote(session);
   const removing = useActionFeedback(remove, { errorTitle: "Could not remove the note" });
   const [draft, setDraft] = useState<string | null>(null);
+  useUnsavedGuard(draft !== null && draft !== note.body);
   const [confirming, setConfirming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const id = useId();

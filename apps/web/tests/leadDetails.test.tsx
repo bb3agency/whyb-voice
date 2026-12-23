@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -474,6 +475,41 @@ describe("how calls end (D-836)", () => {
       },
       { timeout: 4000 },
     );
+  });
+
+  it("says saved once the list read again holds what was typed, when the save's answer was lost", async () => {
+    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const stored = {
+      ...owned,
+      digest: "o2",
+      outcomes: [...owned.outcomes, { key: "asked_price", label: "Asked price only", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" as const }],
+    };
+    let saves = 0;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    await renderClientPage(
+      <LeadDetailsScreen />,
+      {
+        "/v1/me": OWNER,
+        "/v1/lead-fields": leadFields(),
+        "/v1/call-outcomes": () => callOutcomes({ agents: [saves > 0 ? stored : owned] }),
+        "PUT /v1/agents/a1/call-outcomes": () => {
+          saves += 1;
+          return problem(502, { title: "Bad gateway", detail: "No answer.", kind: "unavailable" });
+        },
+      },
+      "acme",
+      client,
+    );
+    await screen.findByRole("heading", { name: "How calls end" });
+    fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
+    fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name" }).at(-1) as HTMLInputElement, { target: { value: "Asked price only" } });
+    expect(await screen.findByText("Not saved. Change it to try again.", {}, { timeout: 4000 })).toBeTruthy();
+    // What the app does after a write nobody answered for: the screen's reads are asked again.
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(await screen.findByText(/Changes save on their own/)).toBeTruthy();
+    expect(saves).toBe(1);
   });
 
   it("stops at a list somebody else changed, then saves what was typed onto the latest", async () => {

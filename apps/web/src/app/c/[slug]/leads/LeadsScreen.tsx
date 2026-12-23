@@ -734,6 +734,7 @@ export function LeadsScreen() {
                 {
                   onSuccess: (result) => {
                     setBulkResult(result);
+                    setUnticked(0);
                     // The selection is spent, and leaving it ticked invites a second run. Only
                     // the ones that failed stay ticked, to be opened or tried again.
                     const failed = new Set((result.failures ?? []).map((failure) => failure.lead_id));
@@ -756,6 +757,7 @@ export function LeadsScreen() {
                 addReason={mayDispatch.reason}
                 onAdded={(next) => {
                   setAdded(next);
+                  setUnticked(0);
                   setSelection(EMPTY_SELECTION);
                 }}
               />
@@ -775,6 +777,7 @@ export function LeadsScreen() {
                   startReason={mayDispatch.reason}
                   onStarted={(next) => {
                     setStarted(next);
+                    setUnticked(0);
                     setSelection(EMPTY_SELECTION);
                   }}
                 />

@@ -294,7 +294,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             // with the same chip, options and mutation as the table.
             // One width at every moment of a save (the words', and the tick that only a won lead's
             // chip has), so no part of it moves to another line and the page with it.
-            <div className={`flex flex-wrap items-center gap-2 max-sm:min-w-[80vw] ${stageResult(stage).mark === "done" ? "" : "sm:pr-4.5"}`}>
+            <div className={`flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 max-sm:min-w-[80vw] ${stageResult(stage).mark === "done" ? "" : "sm:pr-4.5"}`}>
               <StageChipSelect
                 value={stage}
                 labels={stageLabels}

@@ -185,6 +185,11 @@ export function aroundUnnamed(
   return next;
 }
 
+/** What the rows say, whatever keys they carry: a new outcome has none until it is stored. */
+function sameWords(rows: readonly OutcomeRow[]): string {
+  return JSON.stringify(toWire(rows).map((row) => ({ ...row, key: null })));
+}
+
 /** Why the list cannot be saved yet, said about the list; null when it can. */
 export function outcomesProblem(rows: readonly OutcomeRow[], max: number): string | null {
   if (rows.length > max) return `An agent can have at most ${max} outcomes.`;
@@ -331,7 +336,17 @@ function OutcomesEditor({
   // `base`: after a save `base` is ahead of a list that could not be read again.
   const seen = useRef(agent.digest);
   useEffect(() => {
-    if (isPending || dirty || agent.digest === seen.current) return;
+    if (isPending || agent.digest === seen.current) return;
+    if (dirty) {
+      // The save whose answer was lost had been done: the list read again since is what was typed.
+      if (wire !== refused || sameWords(toRows(agent)) !== sameWords(finished)) return;
+      seen.current = agent.digest;
+      setBase(agent);
+      setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(agent), saved, wire)));
+      setRefused(null);
+      reset();
+      return;
+    }
     seen.current = agent.digest;
     if (agent.digest === base.digest) return;
     setBase(agent);
@@ -341,7 +356,9 @@ function OutcomesEditor({
       setConflict(false);
       reset();
     }
-  }, [agent, base, conflict, dirty, isPending, reset, saved]);
+    // `finished` is `wire` before it was written out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent, base, conflict, dirty, isPending, refused, reset, saved, wire]);
   const parseOutcomes = (body: string): CallOutcomeIn[] => JSON.parse(body);
   const send = (body: string) => {
     mutate(

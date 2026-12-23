@@ -110,11 +110,16 @@ export function HeldLeads({
       }
     >
       <div className="space-y-3">
+        {held.error ? (
+          <ProblemNotice
+            what={held.data ? undefined : "The leads waiting for you did not load."}
+            error={held.error}
+            onRetry={() => void held.refetch()}
+          />
+        ) : null}
         {held.isLoading ? (
           <Skeleton rows={2} />
-        ) : held.error ? (
-          <ProblemNotice what="The leads waiting for you did not load." error={held.error} onRetry={() => void held.refetch()} />
-        ) : answered.rows.length === 0 ? (
+        ) : held.error && !held.data ? null : answered.rows.length === 0 ? (
           <p className="text-body text-ink-muted">No leads waiting.</p>
         ) : (
           <ActionRows>
