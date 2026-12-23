@@ -113,7 +113,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
 
   if (step === "email") {
     return (
-      <form className="flex flex-col gap-5" onSubmit={onEmail} noValidate>
+      <form method="post" className="flex flex-col gap-5" onSubmit={onEmail} noValidate>
         <AuthHeading
           title="Create your WHYB Voice account"
           lead="Your free trial starts once you add your business."
@@ -148,7 +148,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={onFinish} noValidate>
+    <form method="post" className="flex flex-col gap-5" onSubmit={onFinish} noValidate>
       {/* The address typed on the previous step, so a phone's password manager saves the
           new password against it rather than against no username (Chromium, "Create
           amazing password forms": a hidden autocomplete="username" field). */}

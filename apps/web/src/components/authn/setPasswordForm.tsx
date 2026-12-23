@@ -231,6 +231,7 @@ export function SetPasswordForm<T>({
       <div className={`flex flex-col gap-5 ${ready ? "" : "invisible"}`}>
         <AuthHeading title={title} />
         <form
+          method="post"
           className="flex flex-col gap-4"
           noValidate
           onSubmit={valid.onSubmit(() => {

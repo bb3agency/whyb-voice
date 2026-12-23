@@ -126,6 +126,7 @@ export function EmailVerificationPanel({
 
   return (
     <form
+      method="post"
       className="space-y-3"
       noValidate
       onSubmit={(event) => {

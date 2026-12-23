@@ -89,6 +89,7 @@ export function ResetRequestForm({ authn, title }: { authn: RealmAuthn; title: s
     <>
       <AuthHeading title={title} />
       <form
+        method="post"
         className="flex flex-col gap-4"
         noValidate
         onSubmit={valid.onSubmit(() => {

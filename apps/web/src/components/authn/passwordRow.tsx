@@ -155,6 +155,7 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
 
       {open && (
         <form
+          method="post"
           aria-label="Change your password"
           className="flex max-w-sm flex-col gap-4 pb-5"
           noValidate

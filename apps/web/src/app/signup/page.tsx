@@ -580,6 +580,7 @@ function SignupForm() {
     <AuthCard>
       <AuthHeading title={BUSINESS_TITLE} lead={BUSINESS_LEAD} />
         <form
+          method="post"
           className="flex flex-col gap-5"
           noValidate
           onSubmit={valid.onSubmit(() => {

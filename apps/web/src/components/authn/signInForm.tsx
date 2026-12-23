@@ -243,7 +243,7 @@ export function SignInForm({
 
   if (step === "code") {
     return (
-      <form className="flex flex-col gap-5" onSubmit={onCode} noValidate>
+      <form method="post" className="flex flex-col gap-5" onSubmit={onCode} noValidate>
         {/* The address is NOT printed back, so a shoulder-surfed screenshot of this step
             does not pair an address with the fact that it signs in here. */}
         <AuthHeading title="Check your email" lead="We emailed a six-digit code. Valid for 10 minutes." />
@@ -278,7 +278,9 @@ export function SignInForm({
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={onCredentials} noValidate>
+    // `post`, because the browser submits this form itself when Enter comes before the page's
+    // script: a GET would put the password in the address, the history and every log on the way.
+    <form method="post" className="flex flex-col gap-5" onSubmit={onCredentials} noValidate>
       {heading}
       {alternatives}
       <AuthField
