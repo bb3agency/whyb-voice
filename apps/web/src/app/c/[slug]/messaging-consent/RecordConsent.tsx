@@ -49,7 +49,7 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
         <p className="mb-2 text-body font-semibold text-ink">{COPY.nowStands}</p>
         <Verdict state={record.data} />
         <FormFoot>
-          <button type="button" onClick={form.startAgain} className={SECONDARY_BUTTON}>
+          <button type="button" onClick={() => form.startAgain()} className={SECONDARY_BUTTON}>
             {COPY.recordAnother}
           </button>
         </FormFoot>
