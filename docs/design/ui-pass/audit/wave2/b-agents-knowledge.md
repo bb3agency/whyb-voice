@@ -43,7 +43,8 @@
 | 37 | C | /knowledge with 300 facts (the most it holds), the agents list with 200 | Each letter in Search waits for the whole list to be drawn again (4.8 s and 3.7 s here, on a machine busy with other work) | s/knowledge/WhatItKnows.tsx, s/agents/Roster.tsx | fixed 4049cfce9: the box shows the letter at once, the list follows |
 | 38 | C | Windows contrast colours (forced colours) | Every tab has the line of the open one, and the chosen way to teach looks like the other four | c/interior/tabs.tsx, c/console/settingsLayout.tsx, s/knowledge/AddArea.tsx | fixed 4049cfce9; the switches, which could not be told on from off, are f-integrations-billing's |
 
-Tried, and nothing wrong: every list, tab and form with nothing, one, 12,34,567 and thousands, nulls in every field that may be null, words the page does not know, Telugu names and long Telugu sentences, a 61-letter word, 320, 375, 768,
-1366x650, 1920 and 200% zoom; each read of each page failing alone; 27 writes pressed twice at once or with Enter held (one request each; three switches send the same value twice, which changes nothing); a refusal of each kind
-(401, 403, 422, 429) on six forms, all of which keep the words;
-back, forward and reload in the tabs; stale and wrong addresses; a test call pressed twice or repeated after a lost answer (one key for one call).
+Tried besides, and what was wrong is in the rows above: every page of the area with 0, 12,34,567, long Latin and Telugu names, a 61-letter word, empty values in the fields that may be empty and words the page
+does not know (nothing crashed); 320, 375, 768, 1366x650, 1920, 200% zoom and 200% text; each read of each page failing alone; 26 writes pressed twice at once or with Enter held (one request each; three
+switches send the same value twice, which changes nothing); 401, 403 and 422 on four forms (offer, answer, chat, ring my phone: the words stay); back, forward and reload in the tabs; stale and wrong addresses.
+A test call pressed twice, or again after a lost answer, carries one key and is one call.
+Not tried: a real microphone, real files over a slow line, Windows itself, a real iPhone.
