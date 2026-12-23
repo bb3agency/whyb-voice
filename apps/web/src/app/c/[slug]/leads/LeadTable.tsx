@@ -16,7 +16,7 @@ import { goalReachedWords } from "@/lib/goalStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LeadsPhoneList } from "./LeadsPhoneList";
-import { LEADS_AS_LIST, cellClass, cellWidth, columnName, sortFor } from "./leadsTable";
+import { LEADS_AS_LIST, USUAL_COLUMNS, cellClass, cellWidth, columnName, sortFor } from "./leadsTable";
 import type { LeadRowKit } from "./leadRowKit";
 
 
@@ -58,7 +58,7 @@ export function LeadTable({
   const tableColumns = useMemo(() => {
     const out: DataColumn<Lead>[] = [];
     columns.forEach((column, index) => {
-      const width = cellWidth(column);
+      const width = cellWidth(column, columns.length <= USUAL_COLUMNS);
       out.push({
         id: column.key,
         header: columnName(column),

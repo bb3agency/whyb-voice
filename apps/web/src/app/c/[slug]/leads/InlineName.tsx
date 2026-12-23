@@ -161,8 +161,7 @@ export function InlineName({
             // meeting a hundred buttons called "Edit" cannot tell which row it is on.
             aria-label={`Edit the name for the lead on ${lead.phone_e164}`}
             title={editReason ?? "Edit this name"}
-            // Into the cell's own padding, so the name keeps its width.
-            className={`-mr-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
+            className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
               saving ? "cursor-progress" : "hover:text-ink"
             }`}
           >

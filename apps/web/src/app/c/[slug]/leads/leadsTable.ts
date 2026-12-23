@@ -55,6 +55,9 @@ export const LEADS_AS_LIST = "(max-width: 1023px)";
  */
 export const PAGE_SIZE = 100;
 
+/** How many columns stand beside each other on a laptop without a sideways scroll. */
+export const USUAL_COLUMNS = 5;
+
 /**
  * What the header count is a count OF — read off the LENS, so it names every filter that
  * narrowed it.
@@ -132,29 +135,31 @@ export function cellClass(column: LeadColumn): string {
       return "whitespace-nowrap tabular-nums text-ink-muted";
     case "calls":
       return "tabular-nums text-ink-muted";
-    case "created_at":
-    case "updated_at":
-      return "whitespace-nowrap text-ink-muted";
     default:
-      return "text-ink-muted";
+      return `text-ink-muted ${cellWidth(column) ? "" : "whitespace-nowrap"}`;
   }
 }
 
-/** Narrow enough on a laptop that the status and the call button stay in view. */
-const WORDS_WIDTH = "w-30 min-[90rem]:w-36 2xl:w-52";
-
 /**
- * The width of a column that holds words, the same on every row and for every field, so one
- * long answer never makes its column narrow and its row tall. Null for a column whose size is
- * its content's own (a number, a date, a control).
+ * The least and the most a column of words may take. Between the two the browser gives each what
+ * its longest words need: a width of its own on every column cut the last call's sentence on a
+ * laptop while the name beside it had room to spare. Null for a column whose size is its content's
+ * own (a number, a date, a control, a choice of a word or two), which never breaks.
+ *
+ * `usual` is five columns or fewer: from `xl` those fit beside each other, so their least is small.
+ * More of them, or less room, scroll sideways whatever they take, so each takes what reads well.
  */
-export function cellWidth(column: LeadColumn): string | null {
-  if (column.kind !== "fixed") return WORDS_WIDTH;
+export function cellWidth(column: LeadColumn, usual = true): string | null {
+  if (column.kind !== "fixed") {
+    return column.type === "date" || column.type === "number" || column.type === "bool" ? null : "min-w-28 max-w-64";
+  }
   switch (column.key) {
     case "name":
+      return "min-w-36 max-w-56";
     case "next_step":
+      return `min-w-40 max-w-56 ${usual ? "xl:min-w-28" : ""}`;
     case "last_call":
-      return WORDS_WIDTH;
+      return `min-w-60 max-w-120 ${usual ? "xl:min-w-32" : ""}`;
     default:
       return null;
   }

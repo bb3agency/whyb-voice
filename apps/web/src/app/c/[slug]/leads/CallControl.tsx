@@ -14,9 +14,12 @@ import { SECONDARY_BUTTON_SM } from "@/components/ui";
  */
 export function CallControl({ href }: { href: string }) {
   return (
-    <Link href={href} className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
+    <Link href={href} aria-label="Call now" className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
       <PhoneOutgoing aria-hidden className="h-3.5 w-3.5 shrink-0" />
-      Call now
+      {/* One word on a laptop, where the last call's sentence needs the room. */}
+      <span>
+        Call<span className="max-[89.99rem]:hidden"> now</span>
+      </span>
     </Link>
   );
 }

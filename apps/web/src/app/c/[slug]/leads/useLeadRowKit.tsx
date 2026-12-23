@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 
 import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
 import { MonoValue, formatCount, formatIST, formatPhone } from "@/components/ui";
@@ -132,7 +133,7 @@ export function useLeadRowKit({
     const words = headline ?? lastCallWords(lead);
     if (!words) return "—";
     const chip = <LastCallChip lead={lead} />;
-    const said = headline ? <span title={headline} className="line-clamp-2">{headline}</span> : chip;
+    const said = headline ? <span title={headline} className="line-clamp-3 min-[85.375rem]:line-clamp-2">{headline}</span> : chip;
     return (
       <span className="flex flex-col items-start gap-1">
         {headline ? chip : null}
@@ -224,9 +225,14 @@ export function useLeadRowKit({
       case "last_call":
         return lastCallCell(lead);
       case "owner":
-        return ownerCell(
-          lead,
-          `${INLINE_EDIT} hover:border-line`,
+        return (
+          // Its words start where the column's name does, and its arrow is the one every other choice has.
+          <span className="relative -ml-[5px] inline-flex items-center">
+            {ownerCell(lead, `${INLINE_EDIT} ${members.data ? "appearance-none pr-6!" : ""} hover:border-line`)}
+            {members.data ? (
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-1.5 size-3.5 text-ink-muted" />
+            ) : null}
+          </span>
         );
       case "source":
         return sourceLabel(lead.source);

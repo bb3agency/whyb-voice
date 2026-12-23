@@ -326,7 +326,7 @@ export function callColumns({
     cell: (call) => {
       const source = sourceHref ? callSource(call) : null;
       return (
-        <span className="flex min-w-40 max-w-52 flex-col items-start gap-0.5 text-meta text-ink-muted">
+        <span className="flex min-w-32 max-w-52 min-[85.375rem]:min-w-40 flex-col items-start gap-0.5 text-meta text-ink-muted">
           {wayWord(call)}
           {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
         </span>
@@ -336,8 +336,9 @@ export function callColumns({
   const result: DataColumn<CallSummary> = {
     id: "status",
     header: "Outcome",
-    // Room for two ordinary words on one line; a longer outcome of the business's own wraps.
-    className: "min-w-48",
+    // Room for its longest mark on one line; a longer outcome of the business's own wraps. No more:
+    // what it holds over, the caller's sentence beside it is cut for.
+    className: "min-w-44",
     hideBelow: "md", card: "none",
     flash: (call) => {
       const live = liveOf(call);

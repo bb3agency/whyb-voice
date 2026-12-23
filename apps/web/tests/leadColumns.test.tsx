@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import LeadsPage from "@/app/c/[slug]/leads/page";
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
-import { cellWidth } from "@/app/c/[slug]/leads/leadsTable";
+import { cellClass, cellWidth } from "@/app/c/[slug]/leads/leadsTable";
 import type { Agent } from "@/lib/api/agents";
 import type { Me } from "@/lib/api/client";
 import type { Lead, LeadColumn } from "@/lib/api/leads";
@@ -464,12 +464,15 @@ describe("the stage control", () => {
 });
 
 describe("column widths", () => {
-  it("gives every column of words one width, the client's own fields too", () => {
+  it("gives every column of words a least and a most, the client's own fields too, and no other", () => {
     const own: LeadColumn = { key: "farm_size", label: "Farm size", kind: "extraction", type: "text" };
     const fixed = (key: string): LeadColumn => ({ ...own, key, kind: "fixed" });
-    const words = [own, fixed("name"), fixed("next_step"), fixed("last_call")].map((c) => cellWidth(c));
-    expect(words[0]).toBeTruthy();
-    expect(new Set(words).size).toBe(1);
-    expect(cellWidth(fixed("status"))).toBeNull();
+    for (const column of [own, fixed("name"), fixed("next_step"), fixed("last_call")]) {
+      expect(cellWidth(column)).toMatch(/^min-w-\d+ max-w-\d+/);
+    }
+    for (const column of [fixed("status"), fixed("source"), fixed("phone"), { ...own, type: "date" as const }]) {
+      expect(cellWidth(column)).toBeNull();
+      expect(cellClass(column)).toContain("whitespace-nowrap");
+    }
   });
 });
