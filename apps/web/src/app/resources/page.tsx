@@ -139,6 +139,8 @@ const READING: readonly { href: string; title: string; body: string }[] = [
  * the PRODUCT's behaviour and route to the documents rather than paraphrasing a rule.
  */
 interface Entry {
+  /** Its anchor, when that is not made from the term. */
+  readonly id?: string;
   readonly term: string;
   readonly detail: string;
   readonly sample?: ReactNode;
@@ -206,7 +208,9 @@ const glossary = (term: string): readonly Entry[] => [
       "rather than in a paragraph here.",
   },
   {
-    term: "Callback",
+    // The address other pages and bookmarks may hold is the word's older spelling.
+    id: "term-callback",
+    term: "Call-back",
     detail:
       "A time a caller asked to be rung back at, booked by the agent during the call. It " +
       "is dialled at that time. If it cannot be placed it is closed with a reason you can read " +
@@ -307,8 +311,8 @@ const glossary = (term: string): readonly Entry[] => [
 ];
 
 /** A glossary entry's anchor, so the index above the list can jump to it. */
-function termId(term: string): string {
-  return `term-${term
+function termId({ id, term }: Pick<Entry, "id" | "term">): string {
+  return id ?? `term-${term
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")}`;
@@ -384,9 +388,9 @@ export default async function ResourcesPage() {
         >
           <nav aria-label="Glossary terms" className="mt-8">
             <ul className="flex flex-wrap gap-2">
-              {terms.map(({ term }) => (
+              {terms.map(({ id, term }) => (
                 <li key={term}>
-                  <a href={`#${termId(term)}`} className={PILL_LINK}>
+                  <a href={`#${termId({ id, term })}`} className={PILL_LINK}>
                     {term}
                   </a>
                 </li>
@@ -396,10 +400,10 @@ export default async function ResourcesPage() {
           {/* Each `<dt>` is followed directly by its `<dd>`: `marketingPages.test.tsx`
               reads a definition as the dt's next sibling. */}
           <dl className={`${HOME.contentGap} grid gap-x-12 md:grid-cols-2`}>
-            {terms.map(({ term, detail, sample }) => (
+            {terms.map(({ id, term, detail, sample }) => (
               <div
                 key={term}
-                id={termId(term)}
+                id={termId({ id, term })}
                 className="scroll-mt-28 border-t border-line py-6 sm:py-7"
               >
                 <dt className="text-lg font-semibold text-ink sm:text-xl">{term}</dt>

@@ -93,7 +93,7 @@ const CAPABILITIES: readonly {
     title: "Appointments",
     benefit: "Callers leave the call with a time",
     body:
-      "The agent can book a callback during the call, and can put an appointment straight " +
+      "The agent can book a call-back during the call, and can put an appointment straight " +
       "into your calendar once your Google account is connected.",
     figure: <AppointmentsVignette />,
     span: "lg:col-span-2",

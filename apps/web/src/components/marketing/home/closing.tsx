@@ -84,7 +84,7 @@ export function Closing({ devSlug }: { devSlug?: string }) {
           <Reveal as="section" className={`${CARD} sm:p-8`}>
             <h2 className="text-xl font-semibold text-ink sm:text-2xl">Already a client</h2>
             <p className="mt-3 text-base text-pretty text-ink-muted sm:text-lg">
-              Sign in with your email or phone.
+              Sign in with your email.
             </p>
             <Link
               href={CLIENT_SIGN_IN_PATH}

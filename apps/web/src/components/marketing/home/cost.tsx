@@ -129,13 +129,12 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
 
         <Reveal as="section" className={`mt-14 ${HOME.panel} sm:mt-20`}>
           <h3 className="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">
-            Worth a conversation?
+            Does it work for your business?
           </h3>
           <p className={`mt-4 max-w-2xl text-pretty text-ink-muted ${HOME.body}`}>
-            Those figures came out of what you typed, not out of a claim we made. If the
-            shape of it works for your business, the next step is a short conversation — we
-            build the agent with you, and you hear exactly what it will say before it ever
-            picks up.
+            Those figures came out of what you typed, not out of a claim we made. The next
+            step is the agent itself: you tell it about your business, and you hear exactly
+            what it will say before it ever picks up.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <AppHostLink href="/signup" className={CTA_PRIMARY}>
