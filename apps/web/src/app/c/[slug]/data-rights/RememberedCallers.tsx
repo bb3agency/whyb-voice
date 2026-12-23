@@ -66,7 +66,7 @@ export function RememberedCallers({ session }: { session: Session }) {
     >
       {list.isLoading ? (
         <Skeleton rows={3} label="Loading the callers your agents may remember" />
-      ) : list.error || !list.data ? (
+      ) : !list.data ? (
         <ProblemNotice error={list.error ?? new Error("The list did not load.")} what="What your agents remember did not load." onRetry={() => void list.refetch()} />
       ) : list.data.callers.length === 0 ? (
         <p className="text-body text-ink-muted">{list.data.memory_on ? REMEMBER_COPY.empty : REMEMBER_COPY.off}</p>

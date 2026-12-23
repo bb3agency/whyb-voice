@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { FootedDrawer } from "@/components/formFoot";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
-import { PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
 import { useDeletionRequests } from "@/lib/api/dataRights";
 import { useLogRightsRequest, useRightsDesk } from "@/lib/api/compliancePack";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
@@ -20,7 +21,7 @@ import { Register } from "./Register";
 import { RememberedCallers } from "./RememberedCallers";
 import { LogForm, RightsDesk } from "./RightsDesk";
 import { SubjectExport } from "./SubjectExport";
-import { DATA_RIGHTS_COPY as COPY } from "./copy";
+import { DATA_RIGHTS_COPY as COPY, otherNumber } from "./copy";
 import { DESK_COPY } from "./deskCopy";
 
 /**
@@ -38,11 +39,24 @@ export default function DataRightsPage() {
   // `code` when the task answers a logged request: the number itself was never kept.
   const [task, setTask] = useState<{ kind: "export" | "erase"; code?: string } | null>(null);
   const [filed, setFiled] = useState<string | null>(null);
+  // The code of the logged request whose erasure was just filed for another number.
+  const [other, setOther] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);
   // Held here, not in the form: the drawer closes on success and unmounts the form, and
   // "Logged" is said after it has gone.
   const log = useLogRightsRequest(session);
-  useActionFeedback(log, { errorDisplay: "inline", successToast: "Request logged" });
+  useActionFeedback(log, {
+    errorTitle: DESK_COPY.notLogged,
+    errorDisplay: "inline",
+    successToast: DESK_COPY.logged,
+  });
+  const { toast } = useToast();
+  const { reset: forgetLog } = log;
+  const landed = useCallback(() => {
+    setLogging(false);
+    forgetLog();
+    toast({ kind: "success", title: DESK_COPY.logged });
+  }, [forgetLog, toast]);
   const exportAccess = useSubjectExportAccess(session);
   // The same act check the erasure form makes (D-587): `org:manage` alone would arm the
   // button for a view-as operator and let the typed ERASE end in a 403.
@@ -176,12 +190,17 @@ export default function DataRightsPage() {
           />
         </InOrder>
         <InOrder place={3}>
+          {other !== null ? (
+            <NoticeBox tone="warn" title={COPY.otherNumberTitle} className="mb-(--panel-gap)">
+              <p role="alert">{otherNumber(other)}</p>
+            </NoticeBox>
+          ) : null}
           <Register session={session} filed={filed} />
         </InOrder>
       </PageColumns>
 
       <FootedDrawer open={logging} onClose={() => setLogging(false)} title={DESK_COPY.log} width="md">
-        <LogForm log={log} onDone={() => setLogging(false)} />
+        <LogForm log={log} rows={desk.data?.items} onDone={() => setLogging(false)} onLanded={landed} />
       </FootedDrawer>
       <FootedDrawer open={task?.kind === "export"} onClose={() => setTask(null)} title={COPY.exportButton} width="md" dirty={false}>
         <SubjectExport session={session} code={task?.code} />
@@ -197,9 +216,10 @@ export default function DataRightsPage() {
         <Erasure
           session={session}
           code={task?.code}
-          onFiled={(requestId) => {
+          onFiled={(requestId, code) => {
             setFiled(requestId);
             setTask(null);
+            setOther(task?.code !== undefined && !code.startsWith(task.code) ? task.code : null);
           }}
         />
       </FootedDrawer>

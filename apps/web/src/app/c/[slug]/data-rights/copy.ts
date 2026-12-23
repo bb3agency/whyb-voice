@@ -1,6 +1,10 @@
 /** Under a request kept as a code: the number itself must be asked for again. */
 export const heldAsCode = (code: string) => `Enter the number they gave. We keep only its code, ${code}.`;
 
+/** An erasure filed from a logged request, for a number whose code is not that request's. */
+export const otherNumber = (code: string) =>
+  `The erasure is filed, but not for the person behind code ${code}. Their request is still open.`;
+
 /**
  * The words this screen writes itself, one short line each (`tests/simpleCopyLegal.test.ts`).
  *
@@ -51,8 +55,10 @@ export const DATA_RIGHTS_COPY = {
   eraseSubmit: "Erase this person's data",
   filing: "Filing…",
   filed: "Filed",
+  notFiled: "The erasure was not filed",
   filedToast: "Erasure filed",
   filedWhere: "It is under Erasure requests.",
+  otherNumberTitle: "That was a different number",
   alreadyOpen: "Already being erased, so nothing new was filed.",
 
   staffOnly: "Only an account owner can export or erase data.",

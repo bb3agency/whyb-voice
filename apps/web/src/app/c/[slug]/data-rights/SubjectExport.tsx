@@ -45,7 +45,7 @@ import { Field } from "./fields";
 export function SubjectExport({ session, code }: { session: Session; code?: string }) {
   const access = useSubjectExportAccess(session);
   const exportDocument = useSubjectExport(session);
-  const exportFeedback = useActionFeedback(exportDocument, { errorDisplay: "inline" });
+  const exportFeedback = useActionFeedback(exportDocument, { errorDisplay: "inline-only" });
   const save = useAsyncAction(
     () =>
       downloadJson(

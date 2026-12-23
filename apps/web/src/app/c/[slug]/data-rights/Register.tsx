@@ -82,12 +82,16 @@ export function Register({
       {requests.isPending && <Skeleton rows={3} />}
 
       {requests.isError && (
-        <ProblemNotice error={requests.error} what="Your erasure requests did not load." onRetry={() => void requests.refetch()} />
+        <div className="mb-3 last:mb-0">
+          <ProblemNotice error={requests.error} what="Your erasure requests did not load." onRetry={() => void requests.refetch()} />
+        </div>
       )}
 
-      {requests.isSuccess &&
+      {/* A later read that fails keeps the rows and the certificate being read; "none" is said
+          only by a read that came back. */}
+      {requests.data &&
         (requests.data.length === 0 ? (
-          <p className="text-body text-ink-muted">{COPY.registerEmpty}</p>
+          requests.isError ? null : <p className="text-body text-ink-muted">{COPY.registerEmpty}</p>
         ) : (
           <>
             <ul className="divide-y divide-line">
@@ -209,7 +213,7 @@ function RequestPanel({ session, requestId }: { session: Session; requestId: str
 
   if (request.isPending) return <Skeleton rows={2} />;
 
-  if (request.isError) {
+  if (!request.data) {
     return <ProblemNotice error={request.error} onRetry={() => void request.refetch()} />;
   }
 

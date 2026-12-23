@@ -36,8 +36,9 @@ export function Erasure({
   session: Session;
   /** The code of the request this answers; the number behind it was never kept. */
   code?: string;
-  /** Called once a NEW request is filed, with its id; the register shows it from there. */
-  onFiled?: (requestId: string) => void;
+  /** Called once a NEW request is filed, with its id and its number's code; the register
+   *  shows it from there. */
+  onFiled?: (requestId: string, code: string) => void;
 }) {
   // `org:manage` AND the named act, because since D-587 the permission is no longer the
   // whole answer: `org:manage` is writable in a view-as session, and filing an erasure is
@@ -54,6 +55,7 @@ export function Erasure({
   );
   const file = useFileErasure(session);
   const fileFeedback = useActionFeedback(file, {
+    errorTitle: COPY.notFiled,
     errorDisplay: "inline",
     successToast: (result) => (result.already_open ? null : COPY.filedToast),
     successDescription: COPY.filedWhere,
@@ -66,7 +68,7 @@ export function Erasure({
   // permission; a session without it keeps the typed confirmation alone.
   const previewAccess = useSubjectExportAccess(session);
   const preview = useSubjectExport(session);
-  const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline" });
+  const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline-only" });
 
   const [phone, setPhone] = useState("");
   const valid = useFormValidation();
@@ -113,7 +115,7 @@ export function Erasure({
               preview.reset();
               // An erasure that was already running files nothing new; the form stays
               // open to say so rather than closing as if it had.
-              if (!result.already_open) onFiled?.(result.request_id);
+              if (!result.already_open) onFiled?.(result.request_id, result.subject_ref);
             },
           });
         })}
@@ -130,6 +132,8 @@ export function Erasure({
             required
             id="erasure-phone"
             value={phone}
+            // The answer to come is about the number that was sent.
+            readOnly={file.isPending}
             onChange={(e) => {
               setPhone(e.target.value);
               // A count fetched for the previous number, standing beside a changed
@@ -203,7 +207,7 @@ export function Erasure({
           disabled={!access.allowed}
         />
 
-        <FormFoot problem={file.error != null && <ProblemNotice error={file.error} />}>
+        <FormFoot busy={file.isPending} problem={file.error != null && <ProblemNotice error={file.error} />}>
           <ActionButton
             type="submit"
             form="erasure"

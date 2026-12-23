@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
@@ -30,6 +30,7 @@ import {
   type RightsRequestCloseIn,
   type RightsRequestIn,
 } from "@/lib/api/compliancePack";
+import { leavesDoubt } from "@/lib/api/afterWrite";
 import { type Session } from "@/lib/api/client";
 import { useDeletionRequests } from "@/lib/api/dataRights";
 import { Term } from "@/lib/glossary";
@@ -111,7 +112,7 @@ export function RightsDesk({
   const register = useDeletionRequests(session);
   // Until the register is read, no row is said to be waiting: the answer buttons stay, and the
   // server refuses an "erased" answer whose erasure has not finished (`rights_erasure_not_finished`).
-  const erasing = register.isSuccess
+  const erasing = register.data
     ? new Set(register.data.filter((entry) => entry.status === "pending").map((entry) => entry.subject_ref))
     : null;
   const waitsOn = (request: RightsRequest) =>
@@ -132,11 +133,17 @@ export function RightsDesk({
         </>
       }
     >
+      {/* A later read that fails keeps the rows, and the dialog open on one of them. */}
       {desk.error ? (
-        <ProblemNotice error={desk.error} what="Your customers' requests did not load." onRetry={() => void desk.refetch()} />
-      ) : !desk.data ? (
-        <Skeleton rows={3} label={COPY.loading} />
+        <div className="mb-3 last:mb-0">
+          <ProblemNotice error={desk.error} what="Your customers' requests did not load." onRetry={() => void desk.refetch()} />
+        </div>
+      ) : null}
+      {!desk.data ? (
+        desk.error ? null : <Skeleton rows={3} label={COPY.loading} />
       ) : desk.data.items.length === 0 ? (
+        // "None" is said only by a read that came back.
+        desk.error ? null :
         <p className="text-body text-ink-muted">{COPY.empty}</p>
       ) : (
         <ul className="divide-y divide-line">
@@ -207,7 +214,11 @@ function DeskRow({
           </p>
         </div>
         <StatusPill tone={clockTone(request)}>
-          {isOpen ? daysLeftLine(request.days_left ?? 0) : COPY.closed(request.status)}
+          {!isOpen
+            ? COPY.closed(request.status)
+            : request.days_left === null
+              ? COPY.due(formatISTDate(request.due_at) ?? "—")
+              : daysLeftLine(request.days_left)}
         </StatusPill>
       </div>
       {isOpen && erasing && <p className="text-meta text-ink-muted">{COPY.erasing}</p>}
@@ -279,10 +290,16 @@ function DeskRow({
 
 export function LogForm({
   log,
+  rows,
   onDone,
+  onLanded,
 }: {
   log: ReturnType<typeof useLogRightsRequest>;
+  /** The desk as last read; undefined until it has been. */
+  rows: readonly RightsRequest[] | undefined;
   onDone: () => void;
+  /** The reply was lost, and the desk read since holds the request. */
+  onLanded: () => void;
 }) {
   const [kind, setKind] = useState<Kind>("access");
   const [channel, setChannel] = useState<Channel>("phone");
@@ -292,7 +309,20 @@ export function LogForm({
   const valid = useFormValidation();
   const phoneField = valid.field("phone", COPY.phoneMissing, "rights-phone-hint");
 
+  // The server gives a second press a second row, with a 90-day clock of its own. So a request
+  // whose reply was lost is looked for in the desk, which is read again after such a failure.
+  const known = useRef<ReadonlySet<string> | null>(null);
+  const sent = log.variables;
+  const landed =
+    known.current !== null &&
+    leavesDoubt(log.error) &&
+    rows?.some((row) => !known.current?.has(row.id) && row.kind === sent?.kind && row.channel === sent.channel) === true;
+  useEffect(() => {
+    if (landed) onLanded();
+  }, [landed, onLanded]);
+
   const submit = () => {
+    known.current = rows ? new Set(rows.map((row) => row.id)) : null;
     const body: RightsRequestIn = {
       kind,
       channel,
@@ -312,9 +342,10 @@ export function LogForm({
     <form
       id="log-rights-request"
       noValidate
-      className="space-y-4"
       onSubmit={valid.onSubmit(submit)}
     >
+      {/* What is being logged stays as it was sent. */}
+      <fieldset disabled={log.isPending} className="space-y-4">
       <label className="block">
         <span className={FIELD_LABEL}>{COPY.kindField}</span>
         <select className={FIELD} value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
@@ -362,7 +393,8 @@ export function LogForm({
         value={asked || null}
         onChange={(day) => setAsked(day ?? today)}
       />
-      <FormFoot problem={log.error && <ProblemNotice error={log.error} />}>
+      </fieldset>
+      <FormFoot busy={log.isPending} problem={log.error && <ProblemNotice error={log.error} />}>
         <ActionButton
           type="submit"
           form="log-rights-request"

@@ -11,6 +11,7 @@ export const DESK_COPY = {
     `${open} open · ${soon} due soon · ${overdue} overdue`,
   asked: (channel: string, day: string) => `${channel}, ${day}`,
   closed: (status: string) => (status === "refused" ? "Refused" : "Answered"),
+  due: (day: string) => `Due ${day}`,
   code: (ref: string) => `Code ${ref}`,
   codeWhy: "A one-way code of their number. We never list the number.",
   export: "Export their data",
@@ -31,6 +32,8 @@ export const DESK_COPY = {
   closedAs: (answer: string) => `Closed: ${answer.charAt(0).toLowerCase()}${answer.slice(1)}`,
   logSubmit: "Log it",
   logging: "Logging…",
+  logged: "Request logged",
+  notLogged: "The request was not logged",
 } as const;
 
 export function daysLeftLine(days: number): string {

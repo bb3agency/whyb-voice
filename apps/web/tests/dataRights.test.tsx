@@ -1,12 +1,14 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { MutationCache, QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import DataRightsPage from "@/app/c/[slug]/data-rights/page";
+import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
 import type { Me } from "@/lib/api/client";
 import type { DeletionRequest } from "@/lib/api/dataRights";
 
 import { expectNoA11yViolations } from "./a11y";
-import { problem, renderClientPage } from "./harness";
+import { noReply, problem, renderClientPage } from "./harness";
 
 /**
  * DPDP data-principal rights — the screen that finally calls three endpoints which
@@ -416,6 +418,32 @@ describe("data rights — §52: a failed status read is a refusal, never an answ
     expect(screen.queryByText(/what an erasure cannot do/i)).toBeNull();
   });
 
+  it("keeps the rows already read when a later read of them fails", async () => {
+    let up = true;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const failed = problem(503, { title: "Down", detail: "The database was unreachable." });
+    await renderClientPage(
+      <DataRightsPage />,
+      {
+        "/v1/me": OWNER,
+        [LIST_PATH]: () => (up ? [summary()] : failed),
+        [DESK_PATH]: () => (up ? EMPTY_DESK : failed),
+      },
+      "acme",
+      client,
+    );
+    await screen.findByText("Waiting");
+    expect(screen.getByText("No customer has asked about their data yet.")).toBeTruthy();
+    up = false;
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(await screen.findByText("Your erasure requests did not load.")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+    // "None" is a claim, and the read behind it no longer stands.
+    expect(screen.queryByText("No customer has asked about their data yet.")).toBeNull();
+  });
+
   it("says it could not check, rather than refusing, when /v1/me fails", async () => {
     await render(
       { "/v1/me": problem(503, { title: "Identity unavailable" }) },
@@ -566,6 +594,21 @@ describe("data rights: closing a request", () => {
     expect(screen.queryByRole("button", { name: "Close this request" })).toBeNull();
   });
 
+  it("says so when the erasure filed for a request was for another number", async () => {
+    const erasure = { ...REQUEST, kind: "erasure" };
+    await render({
+      [DESK_PATH]: { ...EMPTY_DESK, items: [erasure] },
+      [FILE_PATH]: { ...pendingRequest(), already_open: false },
+      [LIST_PATH]: [summary()],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Erase their data" }));
+    type(/Number to erase permanently/, PHONE);
+    type(/Type ERASE to confirm/, "ERASE");
+    fireEvent.click(screen.getByRole("button", { name: /Erase this person's data/ }));
+    expect(await screen.findByText("That was a different number")).toBeTruthy();
+    expect(screen.getByText(/not for the person behind code abcdef01/)).toBeTruthy();
+  });
+
   it("says the number was never kept when a task is opened from a request", async () => {
     await render({ [DESK_PATH]: { ...EMPTY_DESK, items: [REQUEST] }, [EXPORT_PATH]: EXPORT_DOCUMENT });
     fireEvent.click(await screen.findByRole("button", { name: "Export their data" }));
@@ -574,6 +617,42 @@ describe("data rights: closing a request", () => {
     fireEvent.change(screen.getByLabelText("Their phone number"), { target: { value: "9000000042" } });
     fireEvent.click(screen.getByRole("button", { name: "Build the export" }));
     expect(await screen.findByText("Sent it? Close the request to stop its 90 days.")).toBeTruthy();
+  });
+});
+
+describe("data rights: logging a request", () => {
+  it("counts a request whose reply was lost as logged once the desk shows it", async () => {
+    const row = {
+      id: "r9", kind: "access", channel: "phone", status: "open", received_at: "2026-11-10T04:00:00Z",
+      due_at: "2027-02-08T04:00:00Z", days_left: 90, due_soon: false, overdue: false,
+      subject_ref: "abcdef0123456789", outcome: null, closed_at: null, deletion_request_id: null,
+    };
+    let kept = false;
+    const client: QueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+      mutationCache: new MutationCache({ onError: (error) => void readAgainAfterDoubt(client, error) }),
+    });
+    await renderClientPage(
+      <DataRightsPage />,
+      {
+        "/v1/me": OWNER,
+        [LIST_PATH]: [],
+        [DESK_PATH]: () => ({ ...EMPTY_DESK, items: kept ? [row] : [] }),
+        "POST /v1/compliance/rights-requests": () => {
+          kept = true;
+          return noReply();
+        },
+      },
+      "acme",
+      client,
+    );
+    await screen.findByText("No customer has asked about their data yet.");
+    fireEvent.click(await screen.findByRole("button", { name: "Log a request" }));
+    fireEvent.change(await screen.findByLabelText("Their phone number"), { target: { value: "9000000042" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log it" }));
+    // Left open with "try again", the second press would start a second 90 days.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByText("Code abcdef01")).toBeTruthy();
   });
 });
 
