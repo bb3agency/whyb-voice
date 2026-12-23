@@ -9,7 +9,7 @@ import type { Me } from "@/lib/api/client";
 import type { Lead, LeadList, LeadTimelineEvent } from "@/lib/api/leads";
 import { leadStagesKeys } from "@/lib/api/leadStages";
 
-import { PLATFORM_LEAD_STAGES, lensOf, renderClientPage, type ApiCall } from "./harness";
+import { PLATFORM_LEAD_STAGES, lensOf, renderClientPage, stillLoading, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 
 /**
@@ -251,6 +251,27 @@ describe("Find", () => {
     expect(find.method).toBe("POST");
     expect(JSON.parse(find.body ?? "{}")).toEqual({ q: "7345" });
     expect(calls.every((c) => !c.url.includes("7345"))).toBe(true);
+  });
+
+  it("does not offer the people of the words before while the new words are searched", async () => {
+    await renderClientPage(<ClientFind slug="acme" />, {
+      "/v1/me": ME,
+      "/v1/agents": [],
+      "/v1/campaigns": [],
+      "/v1/inbound-lines": { lines: [] },
+      "POST /v1/find": (call: ApiCall) => (JSON.parse(call.body ?? "{}").q === "7345" ? FOUND : stillLoading()),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find a person, call or screen" }));
+    const box = await screen.findByRole("combobox", { name: "Find a person, call or screen" });
+    fireEvent.change(box, { target: { value: "7345" } });
+    await screen.findByText("శ్రీనివాస్");
+
+    fireEvent.change(box, { target: { value: "8812" } });
+    await waitFor(() => expect(screen.queryByText("శ్రీనివాస్")).toBeNull());
+    await screen.findByText("Searching…");
+    // Nor does Enter fall through to the one row that is there, Pip's.
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("draws Pip's row first on a phone, and still opens the person on Enter", async () => {

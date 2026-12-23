@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
+import { ToastProvider } from "@/components/arc/toast";
 import { Drawer } from "@/components/console/drawer";
 import { Tabs } from "@/components/interior/tabs";
 import { LeaveGuard } from "@/components/leaveGuard";
@@ -168,5 +169,31 @@ describe("a failed read", () => {
   it("does not offer it for a write, or for a refusal that asking again cannot change", () => {
     expect(offered(ourFault(false))).toBe(false);
     expect(offered(ourFault(true, "permission"))).toBe(false);
+  });
+});
+
+describe("a link pressed while the browser is offline", () => {
+  it("stays on the page and says why, instead of the browser's own error screen", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const followed = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    try {
+      render(
+        <ToastProvider>
+          <LeaveGuard />
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/c/acme/leads" onClick={followed}>
+            Leads
+          </a>
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole("link", { name: "Leads" }));
+      expect(followed).not.toHaveBeenCalled();
+      expect(await screen.findByText("That page opens once you are connected.")).toBeTruthy();
+      online.mockReturnValue(true);
+      fireEvent.click(screen.getByRole("link", { name: "Leads" }));
+      expect(followed).toHaveBeenCalledTimes(1);
+    } finally {
+      online.mockRestore();
+    }
   });
 });

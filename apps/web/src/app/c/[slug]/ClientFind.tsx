@@ -4,10 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
+import { useToast } from "@/components/arc/toast";
 import { CommandPalette, type CommandItem } from "@/components/interior/command-palette";
+import { OFFLINE_MOVE } from "@/components/leaveGuard";
 import { formatIST } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useCampaigns } from "@/lib/api/campaigns";
+import { knownOffline } from "@/lib/api/client";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useFind } from "@/lib/api/leadNotes";
 import { useClientRealm } from "@/lib/api/session";
@@ -87,6 +90,7 @@ export function ClientFind({ slug, compact = false }: { slug: string; compact?: 
 function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
   const stageLabel = useStageLabel();
   const router = useRouter();
+  const { toast } = useToast();
   const { session, href } = useClientRealm();
   const nouns = useLeadNouns();
   const [query, setQuery] = useState("");
@@ -106,15 +110,17 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
   const items = useMemo<Destination[]>(() => {
     const out: Destination[] = [];
     // A server match is kept by the local ranker: the term rides along as a keyword, since
-    // "7345" or "srinivas" is not in the label a match is drawn with.
+    // "7345" or "srinivas" is not in the label a match is drawn with. Not while the rows are still
+    // those of the words before: Enter would open somebody the new words do not name.
     const matched = found.data && term ? found.data : null;
+    const keywords = found.isPlaceholderData ? undefined : term;
     for (const person of matched?.people ?? []) {
       out.push({
         id: `person-${person.lead_id}`,
         group: people,
         label: person.name ?? "No name given",
         hint: `ends ${person.phone_last4} · ${stageLabel(person.status)}`,
-        keywords: term,
+        keywords,
         href: `/c/${slug}/leads/${person.lead_id}`,
       });
     }
@@ -127,7 +133,7 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
           hint:
             outcomeWords({ outcome_tag: call.outcome_tag ?? null, business_outcome_label: call.business_outcome_label ?? null }) ??
             (call.direction === "outbound" ? "Outgoing" : "Incoming"),
-          keywords: term,
+          keywords,
           href: `/c/${slug}/calls/${call.call_id}`,
         });
       }
@@ -159,7 +165,7 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
         group: SCREENS,
         label: screen.name,
         hint: screen.group ?? undefined,
-        keywords: term,
+        keywords,
         href: screen.route.replace("{slug}", slug),
       });
     }
@@ -168,12 +174,12 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
       out.push({ id: "ask-pip", group: PIP, label: `Ask ${ASSISTANT_NAME}: ${words}`, keywords: words, ask: words });
     }
     return out;
-  }, [found.data, term, query, agents.data, campaigns.data, lines.data, slug, people, stageLabel]);
+  }, [found.data, found.isPlaceholderData, term, query, agents.data, campaigns.data, lines.data, slug, people, stageLabel]);
 
   const groups = [people, CALLS, AGENTS, CAMPAIGNS, LINES, SCREENS, PIP];
 
   const footer =
-    term && found.error
+    term && (found.error || found.fetchStatus === "paused")
       ? `${people} and calls could not be searched right now. The rest still works.`
       : term && found.isFetching
         ? "Searching…"
@@ -189,6 +195,7 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
       items={items}
       groups={groups}
       firstOnPhone={PIP}
+      searching={query.trim() !== term || (term !== "" && found.isFetching)}
       query={query}
       onQueryChange={setQuery}
       footer={footer}
@@ -197,6 +204,7 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
         const row = item as Destination;
         onClose();
         if (row.ask) openAssistant({ prompt: row.ask });
+        else if (row.href && knownOffline()) toast(OFFLINE_MOVE);
         else if (row.href) router.push(href(row.href));
       }}
     />

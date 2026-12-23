@@ -74,6 +74,8 @@ export type CommandPaletteProps = {
   groups: readonly string[];
   /** A group that stands above the others on a phone, where the end of the list is under the keyboard. */
   firstOnPhone?: string;
+  /** The caller is still looking: Enter does not fall through to `firstOnPhone`, which stands alone until the answer. */
+  searching?: boolean;
   query: string;
   onQueryChange: (next: string) => void;
   onSelect: (item: CommandItem) => void;
@@ -90,6 +92,7 @@ export function CommandPalette({
   items,
   groups,
   firstOnPhone,
+  searching = false,
   query,
   onQueryChange,
   onSelect,
@@ -156,6 +159,7 @@ export function CommandPalette({
     } else if (event.key === "Enter" && !isImeComposing(event)) {
       event.preventDefault();
       const target = flat[activeIndex];
+      if (searching && pinned === null && target?.group === firstOnPhone) return;
       if (target) onSelect(target);
     }
     // Escape is the focus trap's: it closes from anywhere inside the dialog.
