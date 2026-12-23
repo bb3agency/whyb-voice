@@ -4,6 +4,8 @@ import { StatusPill } from "@/components/admin/kit";
 import { InfoTip } from "@/components/console/infoTip";
 import type { NoticeTone } from "@/components/ui";
 import type { MaintenanceWindow } from "@/lib/api/maintenance";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 /** The "Current window" heading both board states share, with how a window works behind ⓘ. */
 export function CurrentWindowHeading({
@@ -57,11 +59,10 @@ export function StatePill({ tone, children }: { tone: StateTone; children: React
   return <StatusPill tone={PILL_TONE[tone]}>{children}</StatusPill>;
 }
 
+type StateCopy = { label: string; tone: StateTone; what: string };
+
 /** Where each state sits in the two-state model, in the operator's words. */
-export const STATE_COPY: Record<
-  MaintenanceWindow["state"],
-  { label: string; tone: StateTone; what: string }
-> = {
+const STATE_COPY: Record<MaintenanceWindow["state"], StateCopy> = {
   scheduled: {
     label: "Scheduled",
     tone: "neutral",
@@ -84,3 +85,14 @@ export const STATE_COPY: Record<
   completed: { label: "Finished", tone: "done", what: "Everything is back." },
   cancelled: { label: "Called off", tone: "quiet", what: "The window never opened." },
 };
+
+/** The API is released apart from this page, so a state may be newer than the table above. */
+export function stateCopy(state: string): StateCopy {
+  return (
+    lookup(STATE_COPY, state) ?? {
+      label: plainWords(state),
+      tone: "neutral",
+      what: "This page does not know this state yet. Reload it to be sure.",
+    }
+  );
+}

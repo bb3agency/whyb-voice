@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useRef, type ReactNode } from "react";
 
 import { FoldPanel } from "@/components/console/foldPanel";
 import { Section } from "@/components/console/section";
@@ -32,7 +32,7 @@ export function ToolFold({
   title: string;
   description?: ReactNode;
   info?: ReactNode;
-  /** `failed` opens the fold: an error is never hidden. */
+  /** A first read that `failed` opens the fold; one that fails later says so on the row's end. */
   read?: "reading" | "read" | "failed";
   /** There is something here for an operator to do. */
   owed?: boolean;
@@ -43,6 +43,10 @@ export function ToolFold({
   children: ReactNode;
 }) {
   const jumps = useContext(OpsJumps);
+  // Once it has been read the fold stays the same one, whatever a later poll answers: a new key
+  // there would empty the form somebody is filling in.
+  const answered = useRef(read);
+  if (answered.current !== "read") answered.current = read;
   if (headingLevel === 3) {
     return (
       <Section title={title} headingLevel={3} description={description} info={info}>
@@ -52,7 +56,7 @@ export function ToolFold({
   }
   return (
     <FoldPanel
-      key={read}
+      key={answered.current}
       id={id}
       title={title}
       hint={description}

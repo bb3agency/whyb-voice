@@ -26,7 +26,7 @@ import {
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { AmendWindowDrawer } from "./windowForms";
-import { CurrentWindowHeading, STATE_COPY, StatePill } from "./windowState";
+import { CurrentWindowHeading, StatePill, stateCopy } from "./windowState";
 
 const ENDING_RESTORES =
   "Ending restores the portals first, then resumes every campaign this window paused and puts " +
@@ -126,7 +126,7 @@ export function CurrentWindow({
   /** The window was called off or ended: this card, with the pressed button, is about to go. */
   onStopped: () => void;
 }) {
-  const copy = STATE_COPY[current.state];
+  const copy = stateCopy(current.state);
   const cancel = useCancelMaintenance();
   const end = useEndMaintenance();
   // The dialog shows a refusal itself; the success leaves the page (the window closes), so

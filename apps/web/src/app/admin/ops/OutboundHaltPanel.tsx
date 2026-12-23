@@ -3,6 +3,7 @@
 import { useState, type Ref } from "react";
 import { PhoneCall, PhoneOff } from "lucide-react";
 
+import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SavedTick } from "@/components/console/savedTick";
@@ -41,33 +42,54 @@ import { useInlineForm } from "./useInlineForm";
  * The heading level is unchanged by the swap: `Card`'s title is an `<h2>` and so is the
  * zone's, under the `<h1>` the admin shell prints (`admin/layout.tsx`).
  */
-export function OutboundHaltPanel({ state, access }: { state: PlatformState; access: OpsAccess }) {
+export function OutboundHaltPanel({
+  state,
+  known,
+  access,
+}: {
+  state: PlatformState;
+  /** False while a later read has failed: `state` is then from before, and is not said. */
+  known: boolean;
+  access: OpsAccess;
+}) {
   const form = useInlineForm();
   const halted = state.outbound_halted;
+  // What was done, from the form that did it: the state above is read again only after the tick shows.
+  const [did, setDid] = useState("Halted");
 
   return (
     <DangerZone title="Outbound calling: every client at once">
       <div className="space-y-4">
-        <NoticeBox
-          tone={halted ? "stop" : "ok"}
-          title={halted ? "Outbound calling is halted for every client" : "Outbound calling is running"}
-        >
-          {halted ? (
-            <>
-              <p>No outbound call is placed for any client. Inbound calls are unaffected.</p>
-              {/* The one question whoever finds the platform halted asks first. */}
-              <p>
-                <span className="font-semibold text-ink">Reason on the record:</span>{" "}
-                {state.halt_reason ?? "none was recorded with this halt."}
-              </p>
-            </>
-          ) : (
-            <p className="mt-1">Campaigns dial normally, each within its own compliance gate.</p>
-          )}
-        </NoticeBox>
+        {known && (
+          <NoticeBox
+            tone={halted ? "stop" : "ok"}
+            title={halted ? "Outbound calling is halted for every client" : "Outbound calling is running"}
+          >
+            {halted ? (
+              <>
+                <p>No outbound call is placed for any client. Inbound calls are unaffected.</p>
+                {/* The one question whoever finds the platform halted asks first. */}
+                <p>
+                  <span className="font-semibold text-ink">Reason on the record:</span>{" "}
+                  {state.halt_reason ?? "none was recorded with this halt."}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1">Campaigns dial normally, each within its own compliance gate.</p>
+            )}
+          </NoticeBox>
+        )}
 
         {form.open ? (
-          <HaltForm halted={halted} form={form.form} onCancel={form.cancel} onSaved={form.saved} />
+          <HaltForm
+            halted={halted}
+            form={form.form}
+            onCancel={form.cancel}
+            onSaved={(resumed) => {
+              setDid(resumed ? "Resumed" : "Halted");
+              form.saved();
+            }}
+          />
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <ActionButton
@@ -80,7 +102,7 @@ export function OutboundHaltPanel({ state, access }: { state: PlatformState; acc
               {halted ? <PhoneCall aria-hidden className="h-4 w-4" /> : <PhoneOff aria-hidden className="h-4 w-4" />}
               {actionOf(halted)}
             </ActionButton>
-            <SavedTick at={form.savedAt} label={halted ? "Halted" : "Resumed"} />
+            <SavedTick at={form.savedAt} label={did} />
           </div>
         )}
         {!access.allowed && <LockedReason reason={access.reason} />}
@@ -102,7 +124,7 @@ function HaltForm({
   halted: boolean;
   form: Ref<HTMLFormElement>;
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (resumed: boolean) => void;
 }) {
   const setState = useSetPlatformState();
   const feedback = useActionFeedback(setState, { errorDisplay: "inline" });
@@ -113,6 +135,7 @@ function HaltForm({
   const valid = useFormValidation();
   useUnsavedGuard(reason.trim() !== "" || confirm !== "");
   const confirmWord = resuming ? "RESUME" : "HALT";
+  useLanded(setState.error, halted !== resuming, () => onSaved(resuming));
   return (
     <form
       ref={form}
@@ -120,7 +143,7 @@ function HaltForm({
       noValidate
       onSubmit={valid.onSubmit(() => {
         if (setState.isPending) return;
-        setState.mutate({ outboundHalted: !resuming, reason: reason.trim() }, { onSuccess: onSaved });
+        setState.mutate({ outboundHalted: !resuming, reason: reason.trim() }, { onSuccess: () => onSaved(resuming) });
       })}
     >
       <Consequence

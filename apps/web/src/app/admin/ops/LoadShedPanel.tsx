@@ -2,6 +2,7 @@
 
 import { useState, type Ref } from "react";
 
+import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SavedTick } from "@/components/console/savedTick";
@@ -100,7 +101,16 @@ const LOAD_SHED_MODES = Object.keys(LOAD_SHED) as LoadShedMode[];
  * The mode the platform is IN is printed from the server's string even when this build
  * has no copy for it — see `LOAD_SHED` on why that fails visible rather than silent.
  */
-export function LoadShedPanel({ state, access }: { state: PlatformState; access: OpsAccess }) {
+export function LoadShedPanel({
+  state,
+  known,
+  access,
+}: {
+  state: PlatformState;
+  /** False while a later read has failed: `state` is then from before, and is not said. */
+  known: boolean;
+  access: OpsAccess;
+}) {
   const form = useInlineForm();
   const current = state.load_shed_mode;
   const note = lookup(LOAD_SHED, current);
@@ -118,17 +128,19 @@ export function LoadShedPanel({ state, access }: { state: PlatformState; access:
       }
     >
       <div className="space-y-4">
-        <NoticeBox tone={current === "normal" ? "ok" : "warn"} title={loadShedModeCopy(current).label}>
-          <p className="mt-1">
-            {note?.now ?? "This console has no description for that mode. Treat it as unknown."}
-          </p>
-          {current !== "normal" && (
+        {known && (
+          <NoticeBox tone={current === "normal" ? "ok" : "warn"} title={loadShedModeCopy(current).label}>
             <p className="mt-1">
-              <span className="font-semibold text-ink">Reason on the record:</span>{" "}
-              {state.load_shed_reason ?? "none was recorded with this change."}
+              {note?.now ?? "This console has no description for that mode. Treat it as unknown."}
             </p>
-          )}
-        </NoticeBox>
+            {current !== "normal" && (
+              <p className="mt-1">
+                <span className="font-semibold text-ink">Reason on the record:</span>{" "}
+                {state.load_shed_reason ?? "none was recorded with this change."}
+              </p>
+            )}
+          </NoticeBox>
+        )}
 
         {form.open ? (
           <SlowdownForm current={current} form={form.form} onCancel={form.cancel} onSaved={form.saved} />
@@ -179,6 +191,7 @@ function SlowdownForm({
   // refuses the empty transition for that exact reason; this is the same objection one
   // step earlier, where the operator can still see it.
   const unchanged = target === from;
+  useLanded(setState.error, current === setState.variables?.loadShedMode, onSaved);
   const valid = useFormValidation();
   useUnsavedGuard(!unchanged || reason.trim() !== "");
   const action = unchanged ? "Switch the mode" : `Switch to ${loadShedModeCopy(target).name}`;

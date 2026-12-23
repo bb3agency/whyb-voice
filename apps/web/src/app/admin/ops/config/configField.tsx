@@ -27,11 +27,10 @@ export function configState(query: {
   if (isForbidden(query.error)) {
     return { status: "forbidden", said: forbiddenReason(query.error) };
   }
-  // Error before data: a failed refetch leaves the previous `data` in place, and a stale
-  // config table rendered as current is the same lie as an invented one.
-  if (query.error) return { status: "unreadable" };
-  if (query.isLoading || !query.data) return { status: "loading" };
-  return { status: "read", config: query.data };
+  // A list once read stays when a later read fails, under a notice that it is from before: a form
+  // may be open in it, and every write is refused if the value has moved (`etagOf`).
+  if (query.data) return { status: "read", config: query.data };
+  return { status: query.error ? "unreadable" : "loading" };
 }
 
 /**

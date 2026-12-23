@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Check, CheckCircle2, RotateCcw } from "lucide-react";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
+import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -119,7 +120,25 @@ export function ConfigForm({
   const changed = reverting || JSON.stringify(next) !== JSON.stringify(field.value);
   useUnsavedGuard((!reverting && draft !== opened) || reason.trim() !== firstReason(field) || confirm !== "");
 
-  const conflicted = (etagOf(field) ?? "") !== basisTag || refused;
+  // Before the value is called somebody else's: it may be this very save, whose answer was lost.
+  const moved = (etagOf(field) ?? "") !== basisTag;
+  const landed = useLanded(
+    save.error ?? revert.error,
+    moved &&
+      (save.error
+        ? save.variables !== undefined && shown(field.value) === shown(save.variables.value)
+        : field.source !== "db"),
+    () =>
+      onWritten({
+        config_version: 0,
+        etag: etagOf(field) ?? "",
+        field,
+        key: field.key,
+        previous: null,
+        recorded: true,
+      }),
+  );
+  const conflicted = !landed && (moved || refused);
   const high = field.control.risk === "high";
   const phrase = confirmPhrase(field, next);
   const confirmed = !high || confirmationMatches(confirm, phrase);
@@ -239,7 +258,7 @@ export function ConfigForm({
         {conflicted ? (
           <ValueMoved
             field={field}
-            known={(etagOf(field) ?? "") !== basisTag}
+            known={moved}
             onTakeTheirs={onDone}
             onKeepMine={keepMine}
           />

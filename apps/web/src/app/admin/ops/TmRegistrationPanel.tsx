@@ -71,6 +71,7 @@ export function TmRegistrationPanel({
 }) {
   const form = useInlineForm();
   const live = registration.is_live;
+  const [recorded, setRecorded] = useState<string>(registration.status);
 
   return (
     // No gate reads it, so it is a record to look up rather than something to watch.
@@ -109,7 +110,10 @@ export function TmRegistrationPanel({
             registration={registration}
             form={form.form}
             onCancel={form.cancel}
-            onSaved={form.saved}
+            onSaved={(status) => {
+              setRecorded(status);
+              form.saved();
+            }}
           />
         ) : (
           <div className="flex flex-wrap items-center gap-3">
@@ -122,7 +126,7 @@ export function TmRegistrationPanel({
             >
               Record a change
             </ActionButton>
-            <SavedTick at={form.savedAt} label={`Recorded as ${tmStatusCopy(registration.status).label}`} />
+            <SavedTick at={form.savedAt} label={`Recorded as ${tmStatusCopy(recorded).label}`} />
           </div>
         )}
         {!access.allowed && <LockedReason reason={access.reason} />}
@@ -140,7 +144,7 @@ function RegistrationForm({
   registration: TmRegistration;
   form: Ref<HTMLFormElement>;
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (status: TmStatus) => void;
 }) {
   const record = useSetTmRegistration();
   const feedback = useActionFeedback(record, { errorDisplay: "inline" });
@@ -185,7 +189,7 @@ function RegistrationForm({
             registered_at: istInputToInstant(registeredAt),
             reason: reason.trim(),
           },
-          { onSuccess: onSaved },
+          { onSuccess: () => onSaved(status) },
         );
       })}
     >

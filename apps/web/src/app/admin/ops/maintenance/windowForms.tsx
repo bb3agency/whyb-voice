@@ -42,6 +42,14 @@ function reasonProblem(reason: string): string | null {
     : null;
 }
 
+/** An emptied box would be sent as 0 minutes. */
+function drainProblem(drain: string): string | null {
+  const minutes = Number(drain);
+  return drain === "" || minutes < DRAIN_MIN || minutes > DRAIN_MAX
+    ? `Wait between ${DRAIN_MIN} and ${DRAIN_MAX} minutes.`
+    : null;
+}
+
 /** What the API refuses too (`apps/api/ops/maintenance.py`): the shortest window, and how far ahead one may be. */
 const SHORTEST_MIN = 5;
 const FURTHEST_DAYS = 90;
@@ -92,13 +100,17 @@ export function AmendWindowDrawer({
     errorDisplay: "inline",
     successToast: "Window changed",
   });
-  const [draft, setDraft] = useState<WindowDraft>(() => draftOf(current));
+  // What moved is measured against the window as this drawer opened. It is read again every few
+  // seconds, and an end somebody else moves meanwhile must not be sent back to where it was.
+  const [opened] = useState(current);
+  const [draft, setDraft] = useState<WindowDraft>(() => draftOf(opened));
   const set = (patch: Partial<WindowDraft>) => setDraft((held) => ({ ...held, ...patch }));
-  const amendment = amendmentOf(current, draft);
+  const amendment = amendmentOf({ ...opened, state: current.state }, draft);
   const dirty = hasChanges(amendment);
   const problem =
     timesProblem(istInputToInstant(draft.startsAt), istInputToInstant(draft.endsAt), amendment.startsAt !== undefined) ??
-    reasonProblem(draft.reason);
+    reasonProblem(draft.reason) ??
+    drainProblem(draft.drain);
   const movable = current.state === "scheduled";
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -208,7 +220,7 @@ export function ScheduleWindowDrawer({
   const [drain, setDrain] = useState(DEFAULT_DRAIN);
   const start = istInputToInstant(startsAt);
   const finish = istInputToInstant(endsAt);
-  const missing = timesProblem(start, finish, true) ?? reasonProblem(reason);
+  const missing = timesProblem(start, finish, true) ?? reasonProblem(reason) ?? drainProblem(drain);
   const dirty = startsAt !== "" || endsAt !== "" || reason !== "" || drain !== DEFAULT_DRAIN;
   useUnsavedGuard(dirty);
   const plan = (event: FormEvent) => {

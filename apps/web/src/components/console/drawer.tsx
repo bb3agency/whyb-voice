@@ -11,6 +11,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -40,10 +41,17 @@ const FOOT =
   "flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] max-sm:[&>:is(a,button)]:flex-auto sm:px-5 sm:pb-3";
 
 const InDrawer = createContext(false);
+const HoldDrawer = createContext<(() => () => void) | null>(null);
 
 /** True inside a `Drawer`, whose title and frame a piece must not draw a second time. */
 export function useInDrawer(): boolean {
   return useContext(InDrawer);
+}
+
+/** `busy` said from inside: a form holds the drawer it stands in open while its save is on the way. */
+export function useHoldDrawer(busy: boolean): void {
+  const hold = useContext(HoldDrawer);
+  useEffect(() => (busy ? hold?.() : undefined), [busy, hold]);
 }
 
 /**
@@ -82,7 +90,9 @@ export function useInDrawer(): boolean {
  *
  * `busy` holds it open, as `ConfirmDialog` is held: ✕, Escape, the scrim and a drag wait for the
  * answer. Pass it where the answer carries something shown once (a key, a signing secret), which
- * a drawer closed a second too soon would lose for good. Its caller greys its own Cancel.
+ * a drawer closed a second too soon would lose for good, and where closing would read as calling
+ * the act off (a number released, an engine switched). A form inside says it with `useHoldDrawer`.
+ * Whoever says it greys its own Cancel.
  */
 export function Drawer({
   open,
@@ -149,7 +159,7 @@ function DrawerPanel({
   closeLabel,
   formId,
   dirty,
-  busy = false,
+  busy: told = false,
 }: {
   onClose: () => void;
   title: string;
@@ -170,6 +180,12 @@ function DrawerPanel({
   const titleId = useId();
   const descriptionId = useId();
   const [asking, setAsking] = useState(false);
+  const [holds, setHolds] = useState(0);
+  const hold = useCallback(() => {
+    setHolds((n) => n + 1);
+    return () => setHolds((n) => n - 1);
+  }, []);
+  const busy = told || holds > 0;
 
   // Drafts reported by `useUnsavedGuard` inside the body. Forwarded to an enclosing
   // registry (a `SettingsLayout` section) too, so a draft in a drawer still stops a
@@ -299,7 +315,9 @@ function DrawerPanel({
           className="relative scroll-pb-24 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [@media(max-height:32rem)]:flex-[1_0_auto] [@media(max-height:32rem)]:overflow-visible sm:px-5"
         >
           <UnsavedRegistry.Provider value={registry}>
-            <InDrawer.Provider value={true}>{children}</InDrawer.Provider>
+            <HoldDrawer.Provider value={hold}>
+              <InDrawer.Provider value={true}>{children}</InDrawer.Provider>
+            </HoldDrawer.Provider>
           </UnsavedRegistry.Provider>
         </div>
         {asking && !busy ? (

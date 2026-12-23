@@ -81,10 +81,21 @@ export function PipecatCloudPanel({
         )
       }
     >
-      {overview.error ? (
-        <ProblemNotice error={overview.error} what="We could not read our call loop on Pipecat Cloud" onRetry={() => void overview.refetch()} />
-      ) : !overview.data ? (
-        <Skeleton rows={3} />
+      {overview.error != null && (
+        <div className={overview.data ? "mb-4" : undefined}>
+          <ProblemNotice
+            error={overview.error}
+            what={
+              overview.data
+                ? "The call loop did not refresh."
+                : "We could not read our call loop on Pipecat Cloud"
+            }
+            onRetry={() => void overview.refetch()}
+          />
+        </div>
+      )}
+      {!overview.data ? (
+        overview.error == null && <Skeleton rows={3} />
       ) : !hostedHere ? (
         <p className="text-body text-ink-muted">
           The call loop runs on our own server. Nothing here asks Pipecat Cloud.
@@ -213,9 +224,18 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
           { value: most, box: mostBox },
         ].find(({ value }) => !/^\d+$/.test(value.trim()));
         const over = !bad && Number(least) > Number(most);
-        setProblem(bad ? "Use whole numbers." : over ? "Kept warm cannot be more than the most at once." : null);
-        if (bad || over) {
-          (bad?.box ?? leastBox).current?.focus();
+        const none = !bad && Number(most) < 1;
+        setProblem(
+          bad
+            ? "Use whole numbers."
+            : none
+              ? "The most at once is 1 or more, or no call could run."
+              : over
+                ? "Kept warm cannot be more than the most at once."
+                : null,
+        );
+        if (bad || none || over) {
+          (bad?.box ?? (none ? mostBox : leastBox)).current?.focus();
           return;
         }
         feedback.run({ min_agents: Number(least), max_agents: Number(most) });

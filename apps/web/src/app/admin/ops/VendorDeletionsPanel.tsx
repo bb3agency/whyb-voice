@@ -72,10 +72,17 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
         </p>
       }
     >
-      {board.error ? (
-        <ProblemNotice error={board.error} what="We could not load the deletions to ask for" onRetry={() => void board.refetch()} />
-      ) : !board.data ? (
-        <Skeleton rows={2} />
+      {board.error != null && (
+        <div className={board.data ? "mb-4" : undefined}>
+          <ProblemNotice
+            error={board.error}
+            what={board.data ? "The deletions did not refresh." : "We could not load the deletions to ask for"}
+            onRetry={() => void board.refetch()}
+          />
+        </div>
+      )}
+      {!board.data ? (
+        board.error == null && <Skeleton rows={2} />
       ) : (
         <div className="space-y-4">
           {waiting.length === 0 ? (

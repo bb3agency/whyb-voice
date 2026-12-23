@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { useLanded } from "@/app/admin/useLanded";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
@@ -61,10 +62,13 @@ function listed(names: readonly string[]): string {
  */
 export function SwitchDrawer({
   engine,
+  selected,
   onClose,
   onSwitched,
 }: {
   engine: SwitchEngine;
+  /** It is the engine in use now, by the last read of the page behind. */
+  selected: boolean;
   onClose: () => void;
   onSwitched?: () => void;
 }) {
@@ -74,6 +78,11 @@ export function SwitchDrawer({
   const [reason, setReason] = useState("");
   const said = reason.trim();
   const name = engineInSentence(engine.label);
+  const done = () => {
+    onSwitched?.();
+    onClose();
+  };
+  useLanded(start.error, selected, done);
   const waiting =
     preview.data === undefined
       ? preview.error !== null
@@ -99,12 +108,7 @@ export function SwitchDrawer({
           if (waiting !== null || start.isPending) return;
           start.mutate(
             { to: engine.engine, reason: said },
-            {
-              onSuccess: () => {
-                onSwitched?.();
-                onClose();
-              },
-            },
+            { onSuccess: done },
           );
         }}
       >

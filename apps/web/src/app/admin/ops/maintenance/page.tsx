@@ -16,7 +16,7 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { CurrentWindow } from "./CurrentWindow";
 import { ScheduleWindowDrawer } from "./windowForms";
 import { WindowHistory } from "./WindowHistory";
-import { CurrentWindowHeading, STATE_COPY } from "./windowState";
+import { CurrentWindowHeading, stateCopy } from "./windowState";
 
 /**
  * Planned maintenance: schedule one window, watch it drain, and end it.
@@ -30,10 +30,11 @@ export default function MaintenancePage() {
   // Planning, calling off and ending a window each put another card in this one's place.
   const heading = useArrivalFocus();
   const loading = !ready || board.isLoading;
-  // A refetch that fails keeps the last `data`; the board is withheld then too, because a
-  // stale "no window" invites a second booking over one the operator cannot see.
-  const read: MaintenanceBoard | undefined =
-    board.error === null && !access.refused ? board.data : undefined;
+  // A refetch that fails keeps the last `data`; the board is out of sight then too, because a
+  // stale "no window" invites a second booking over one the operator cannot see. It is not taken
+  // down: a window may be half planned in its drawer, and the server refuses a second one.
+  const held: MaintenanceBoard | undefined = access.refused ? undefined : board.data;
+  const read = board.error === null ? held : undefined;
 
   return (
     <PageStack>
@@ -41,7 +42,7 @@ export default function MaintenancePage() {
         summaryPending={!access.refused && loading}
         summary={
           read?.current ? (
-            <span className="text-ink">{STATE_COPY[read.current.state].what}</span>
+            <span className="text-ink">{stateCopy(read.current.state).what}</span>
           ) : (
             "Close the client portals for planned work, then open them again."
           )
@@ -67,7 +68,7 @@ export default function MaintenancePage() {
             onRetry={() => void board.refetch()}
           />
         </Panel>
-      ) : read === undefined ? (
+      ) : held === undefined ? (
         // TanStack pauses a query while the browser is offline: no data, no error, not
         // loading. That is no more "no window" than a failure is.
         <Panel>
@@ -75,21 +76,27 @@ export default function MaintenancePage() {
             <p>This is not an empty schedule. Do not book a window until it reads.</p>
           </NoticeBox>
         </Panel>
-      ) : read.current !== null ? (
-        <CurrentWindow
-          window={read.current}
-          leadHours={read.notice_lead_hours}
-          mayAct={access.allowed}
-          headingRef={heading.ref}
-          onStopped={heading.arrive}
-        />
-      ) : (
-        <NoWindow
-          leadHours={read.notice_lead_hours}
-          mayAct={access.allowed}
-          headingRef={heading.ref}
-          onScheduled={heading.arrive}
-        />
+      ) : null}
+
+      {held !== undefined && !loading && (
+        <div hidden={read === undefined} className="min-w-0">
+          {held.current !== null ? (
+            <CurrentWindow
+              window={held.current}
+              leadHours={held.notice_lead_hours}
+              mayAct={access.allowed}
+              headingRef={heading.ref}
+              onStopped={heading.arrive}
+            />
+          ) : (
+            <NoWindow
+              leadHours={held.notice_lead_hours}
+              mayAct={access.allowed}
+              headingRef={heading.ref}
+              onScheduled={heading.arrive}
+            />
+          )}
+        </div>
       )}
 
       {read !== undefined && <WindowHistory history={read.history} />}

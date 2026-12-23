@@ -1134,7 +1134,12 @@ export function useSetPlatformState() {
         },
         "Changing the platform-wide calling state.",
       ),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "platform"] }),
+    // The answer is the row as it stands now: shown at once, so the page never says "running" for
+    // the seconds until it has been read again.
+    onSuccess: (state) => {
+      client.setQueryData(["admin", "platform"], state);
+      void client.invalidateQueries({ queryKey: ["admin", "platform"] });
+    },
   });
 }
 

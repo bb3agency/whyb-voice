@@ -7,6 +7,7 @@ import { CheckCircle2, TriangleAlert } from "lucide-react";
 import type { AdminAccess } from "@/app/admin/access";
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { useLanded } from "@/app/admin/useLanded";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
@@ -111,7 +112,12 @@ export function LoopHome({
         <Hosting hosting={held.hosting} />
       </div>
       {moving && (
-        <MoveDrawer to={moving} onClose={() => setMoving(null)} onMoved={() => setMovedTo(moving)} />
+        <MoveDrawer
+          to={moving}
+          moved={held.runs_on === moving}
+          onClose={() => setMoving(null)}
+          onMoved={() => setMovedTo(moving)}
+        />
       )}
     </div>
   );
@@ -258,10 +264,13 @@ function ServerHealth({ server, limits }: { server: VoiceServer; limits: ServerL
  */
 function MoveDrawer({
   to,
+  moved,
   onClose,
   onMoved,
 }: {
   to: LoopPlace;
+  /** Calls go there by the last read of the page behind. */
+  moved: boolean;
   onClose: () => void;
   onMoved: () => void;
 }) {
@@ -279,6 +288,11 @@ function MoveDrawer({
   const { mutate } = check;
   useEffect(() => mutate(to), [mutate, to]);
   const said = reason.trim();
+  const done = () => {
+    onMoved();
+    onClose();
+  };
+  useLanded(move.error, moved, done);
   const older = check.data?.only_version === true;
   const passed = check.data?.ok === true || older;
   const waiting = check.isPending
@@ -304,12 +318,7 @@ function MoveDrawer({
           if (waiting !== null || move.isPending) return;
           move.mutate(
             { place: to, reason: said, despite_version: older },
-            {
-              onSuccess: () => {
-                onMoved();
-                onClose();
-              },
-            },
+            { onSuccess: done },
           );
         }}
       >

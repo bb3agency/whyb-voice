@@ -40,7 +40,7 @@ export function amendmentOf(
       !movable || draft.startsAt === original.startsAt
         ? undefined
         : (istInputToInstant(draft.startsAt) ?? undefined),
-    reason: draft.reason === current.reason ? undefined : draft.reason,
+    reason: draft.reason.trim() === current.reason.trim() ? undefined : draft.reason.trim(),
     endsAt:
       draft.endsAt === original.endsAt ? undefined : (istInputToInstant(draft.endsAt) ?? undefined),
     maxDrainMinutes:

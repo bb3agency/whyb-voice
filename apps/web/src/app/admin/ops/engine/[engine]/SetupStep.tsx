@@ -24,6 +24,8 @@ import type { EngineName, SwitchCheck } from "@/lib/api/engineSwitch";
 import { formatINR } from "@/lib/numberDisplay";
 import { useOpsConfig, type ConfigField } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 import { STEP_FOLD, STEP_ROWS } from "./rows";
 import { SetupVoices } from "./SetupVoices";
@@ -283,7 +285,7 @@ function CarrierBalance({ engine }: { engine: EngineName }) {
   }
   if (!read.data) return <Skeleton rows={1} label="Reading the balance" />;
   const held = read.data;
-  const pill = BALANCE_PILL[held.standing];
+  const pill = lookup(BALANCE_PILL, held.standing) ?? { tone: "neutral" as const, label: plainWords(held.standing) };
   return (
     <div className="space-y-1.5" role="group" aria-labelledby="carrier-balance">
       <div className="flex flex-wrap items-center gap-2">

@@ -137,7 +137,7 @@ function Setup({
           <>
             {next && (
               <>
-                Next: <b>{next.label}</b>.{" "}
+                Next: <strong>{next.label}</strong>.{" "}
               </>
             )}
             {engine.selected
@@ -218,7 +218,7 @@ function Setup({
       )}
 
       {switching && (
-        <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} onSwitched={arrive} />
+        <SwitchDrawer engine={engine} selected={engine.selected} onClose={() => setSwitching(false)} onSwitched={arrive} />
       )}
     </>
   );

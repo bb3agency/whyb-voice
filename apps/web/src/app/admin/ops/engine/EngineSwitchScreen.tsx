@@ -38,9 +38,10 @@ import { SwitchProgress } from "./SwitchProgress";
  */
 export function EngineSwitchScreen() {
   const query = useEngineSwitch();
-  // A read that fails keeps the last answer; it is withheld, because "ready" from a minute ago
-  // is exactly what nobody should switch on.
-  const state = query.error === null ? query.data : undefined;
+  // A read that fails keeps the last answer. It is put out of sight, because "ready" from a minute
+  // ago is exactly what nobody should switch on, but not taken down: the switch may be open with
+  // its reason typed, and the server checks everything again.
+  const state = query.data;
   return (
     <PageStack>
       <PageTop summary="One engine places and answers every call. Calls in progress finish where they are." />
@@ -54,7 +55,11 @@ export function EngineSwitchScreen() {
           <Skeleton rows={5} label="Loading the engines" />
         </Panel>
       ) : (
-        state !== undefined && <Board state={state} />
+        state !== undefined && (
+          <div hidden={query.error !== null} className="min-w-0">
+            <Board state={state} />
+          </div>
+        )
       )}
     </PageStack>
   );
@@ -120,6 +125,7 @@ function Board({ state }: { state: EngineSwitch }) {
       {choosing && (
         <SwitchDrawer
           engine={choosing}
+          selected={state.selected === choosing.engine}
           onClose={() => setChoosing(null)}
           onSwitched={() => setSwitched(true)}
         />

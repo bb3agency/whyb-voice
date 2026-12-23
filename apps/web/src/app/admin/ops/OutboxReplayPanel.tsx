@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useReplayOutbox, type DeadLetterQueue } from "@/lib/api/admin";
+import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FormFoot } from "./FormFoot";
@@ -276,7 +277,7 @@ export function OutboxReplayPanel({
                     <td className="py-0.5 pr-2">
                       <span className="block text-ink">{entry.label ?? entry.job}</span>
                       {entry.cause && (
-                        <span className="block font-semibold text-warn">{CAUSE_COPY[entry.cause]}</span>
+                        <span className="block font-semibold text-warn">{wordsFor(CAUSE_COPY, entry.cause)}</span>
                       )}
                       {/* Already redacted when it was stored; the payload is never sent. */}
                       {entry.last_error ? (

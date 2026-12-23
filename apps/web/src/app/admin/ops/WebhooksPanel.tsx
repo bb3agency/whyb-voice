@@ -25,6 +25,8 @@ import {
   useVendorWebhooks,
   type VendorWebhook,
 } from "@/lib/api/vendorWebhooks";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { Answer } from "./Answer";
@@ -40,6 +42,9 @@ const STATES: Record<VendorWebhook["state"], { text: string; tone: NoticeTone }>
   refusing: { text: "Refusing reports", tone: "stop" },
   silent: { text: "Gone quiet", tone: "warn" },
 };
+
+/** The API is released apart from this page, so a state may be newer than the table above. */
+const stateOf = (state: string) => lookup(STATES, state) ?? { text: plainWords(state), tone: "neutral" as const };
 
 /**
  * WEBHOOKS. Primary job: *is a vendor still reaching us, and if not, what do I press or paste?*
@@ -71,10 +76,18 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
         )
       }
     >
-      {list.error ? (
-        <ProblemNotice error={list.error} what="We could not load the webhooks" onRetry={() => void list.refetch()} />
-      ) : !list.data ? (
-        <Skeleton rows={4} />
+      {/* A later read that fails leaves the rows: one may be open with a vendor's key typed into it. */}
+      {list.error != null && (
+        <div className={list.data ? "mb-4" : undefined}>
+          <ProblemNotice
+            error={list.error}
+            what={list.data ? "The webhooks did not refresh." : "We could not load the webhooks"}
+            onRetry={() => void list.refetch()}
+          />
+        </div>
+      )}
+      {!list.data ? (
+        list.error == null && <Skeleton rows={4} />
       ) : (
         <ul className="divide-y divide-line" aria-label="Webhooks">
           {rows.map((row) => {
@@ -88,7 +101,7 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
                   </div>
                   {/* On a phone the state and the button share the line under the name, on every row. */}
                   <span className="mr-auto sm:mr-0">
-                    <StatusPill tone={STATES[row.state].tone}>{STATES[row.state].text}</StatusPill>
+                    <StatusPill tone={stateOf(row.state).tone}>{stateOf(row.state).text}</StatusPill>
                   </span>
                   <button
                     type="button"
@@ -222,7 +235,8 @@ function ConnectResend({ again }: { again: boolean }) {
   const [fullAccessKey, setFullAccessKey] = useState("");
   useUnsavedGuard(fullAccessKey !== "");
   const connect = useConnectResend();
-  const feedback = useActionFeedback(connect, { errorDisplay: "inline" });
+  // Never toasted: the toast's retry would hold the vendor key after this form is gone.
+  const feedback = useActionFeedback(connect, { errorDisplay: "inline-only" });
   return (
     <form
       noValidate

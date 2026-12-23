@@ -85,8 +85,8 @@ function ReadableConfigScreen({ mayConfigure, maySecrets }: { mayConfigure: Acce
         query.error ? (
           <ProblemNotice
             error={query.error}
-            what="We could not load the platform configuration"
-            note="The settings in force are unaffected."
+            what={query.data ? "The settings did not refresh." : "We could not load the platform configuration"}
+            note={query.data ? undefined : "The settings in force are unaffected."}
             onRetry={() => query.refetch()}
           />
         ) : null
@@ -172,6 +172,7 @@ function ConfigFrame({
           </InfoTip>
         }
       />
+      {config && problem && <Panel>{problem}</Panel>}
       {config && (
         <Panel className="space-y-3">
           <ConfigSearchBar

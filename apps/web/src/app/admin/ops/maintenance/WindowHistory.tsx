@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/console/emptyState";
 import { formatIST } from "@/components/ui";
 import type { MaintenanceWindow } from "@/lib/api/maintenance";
 
-import { STATE_COPY, StatePill } from "./windowState";
+import { StatePill, stateCopy } from "./windowState";
 
 const COLUMNS: DataColumn<MaintenanceWindow>[] = [
   {
@@ -14,7 +14,7 @@ const COLUMNS: DataColumn<MaintenanceWindow>[] = [
     header: "State",
     cell: (row) => (
       <div className="flex flex-col items-start gap-1">
-        <StatePill tone={STATE_COPY[row.state].tone}>{STATE_COPY[row.state].label}</StatePill>
+        <StatePill tone={stateCopy(row.state).tone}>{stateCopy(row.state).label}</StatePill>
         {row.forced && <span className="text-meta text-ink-muted">Closed at the deadline</span>}
       </div>
     ),

@@ -6,6 +6,7 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { FormFoot } from "@/app/admin/ops/FormFoot";
 import { LockedReason, fxSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { useInlineForm } from "@/app/admin/ops/useInlineForm";
+import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { DatePicker } from "@/components/arc/calendar";
@@ -857,6 +858,23 @@ function RecordCardForm({
   const days = noticeDays(card);
   const recipients = noticeRecipients(card);
   const refusal = cardRefusal(save.error, earliest);
+
+  // The same day a second time is refused as "already scheduled", which sends the operator to
+  // withdraw the very card that went through.
+  const sent = save.variables;
+  useLanded(
+    save.error,
+    sent !== undefined &&
+      pendingCards(card).some(
+        (pending) =>
+          Date.parse(pending.effective_from) === Date.parse(sent.effectiveFrom) &&
+          voicesOf(pending).every(
+            (cell) =>
+              rateDelta(cell.inr_per_min, cell.voice_tier === "studio" ? sent.studio : sent.clear)?.direction === "same",
+          ),
+      ),
+    onRecorded,
+  );
 
   const send = () => {
     if (!ready || save.isPending) return;

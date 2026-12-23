@@ -44,7 +44,7 @@ import { OPS_FX_RATE_PATH, type FxRate } from "@/lib/api/opsFxRate";
 import { NUMBER_PRICING_PATH, type NumberPrice } from "@/lib/api/numberPricing";
 
 import { expectNoA11yViolations } from "./a11y";
-import { expectTextCount, problem, stubApi, type Routes } from "./harness";
+import { expectTextCount, noReply, problem, stubApi, type Routes } from "./harness";
 import { OPS_RATE_CARD } from "./fixtures/opsRateCard";
 
 /** The number-price panel shares the config screen's billing section. */
@@ -519,6 +519,33 @@ describe("two operators, one key", () => {
     expect(writeCount(calls, "PUT")).toBe(1);
     // …and the operator cannot fire a second one by pressing the same button again.
     expect(saveButton().disabled).toBe(true);
+  });
+
+  it("does not call the operator's own save somebody else's when its answer was lost", async () => {
+    let saved = false;
+    const routes = opsRoutes({
+      get [OPS_CONFIG_PATH]() {
+        return configList([
+          saved ? configField({ value: "8.00", source: "db", updated_by: "Sri", note: "raising it", etag: '"11"' }) : configField(),
+        ]);
+      },
+      [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: () => {
+        saved = true;
+        return noReply();
+      },
+    });
+    const { calls, client } = renderOps(routes);
+    await screen.findByText("self_serve_inr_per_min");
+    fireEvent.click(screen.getAllByRole("button", { name: /Change/ })[0]);
+    fillConfigForm({ value: "8.00", reason: "raising the self-serve rate", confirm: "8.00" });
+    fireEvent.click(saveButton());
+    await screen.findByText("We could not confirm that went through.");
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByText(/Someone changed this/)).toBeNull();
+    expect(writeCount(calls, "PUT")).toBe(1);
   });
 
   it("offers two choices and NO retry, each of them a real button", async () => {

@@ -14,6 +14,8 @@ import {
   type SwitchRun,
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
+import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 const STATE: Record<SwitchRun["status"], { label: string; tone: "neutral" | "info" | "warn" | "ok" }> = {
   running: { label: "Moving agents", tone: "info" },
@@ -21,6 +23,9 @@ const STATE: Record<SwitchRun["status"], { label: string; tone: "neutral" | "inf
   done: { label: "Finished", tone: "ok" },
   cancelled: { label: "Called off", tone: "neutral" },
 };
+
+/** The API is released apart from this page, so a status may be newer than the table above. */
+const stateOf = (status: string) => lookup(STATE, status) ?? { label: plainWords(status), tone: "neutral" as const };
 
 /**
  * The switch under way or the last one: how many agents have moved, the ones that could not,
@@ -43,6 +48,10 @@ export function SwitchProgress({
   // No toast and no "Done": the mark beside the title and the button itself both turn over.
   const pauseFeedback = useActionFeedback(pause, { errorDisplay: "inline" });
   const paused = run.status === "paused";
+  // An answer that was lost: the run read again since says it did pause or resume. The button has
+  // turned over by then, so "Try again" on it would undo what was asked for.
+  const asked = pause.variables;
+  const answered = pause.error !== null && asked !== undefined && asked === paused;
   const open = run.status === "running" || run.status === "paused";
   // One called off tries nobody again: the switch that replaced it moves every agent.
   const failures = run.status === "cancelled" ? [] : run.failures;
@@ -60,7 +69,7 @@ export function SwitchProgress({
         {run.status === "done" && failures.length > 0 ? (
           <StatusPill tone="warn">{`${formatCount(failures.length)} not moved`}</StatusPill>
         ) : (
-          <StatusPill tone={STATE[run.status].tone}>{STATE[run.status].label}</StatusPill>
+          <StatusPill tone={stateOf(run.status).tone}>{stateOf(run.status).label}</StatusPill>
         )}
       </div>
 
@@ -85,7 +94,7 @@ export function SwitchProgress({
         {open && (
           <ActionButton
             variant={paused ? "primary" : "secondary"}
-            status={pauseFeedback.status === "success" ? "idle" : pauseFeedback.status}
+            status={pauseFeedback.status === "success" || answered ? "idle" : pauseFeedback.status}
             pendingLabel={paused ? "Resuming…" : "Pausing…"}
             onClick={() => pauseFeedback.run(run.status === "running")}
           >
@@ -106,7 +115,9 @@ export function SwitchProgress({
           </ActionButton>
         )}
       </div>
-      {pause.error !== null && <ProblemNotice error={pause.error} what={paused ? "The switch was not resumed" : "The switch was not paused"} />}
+      {pause.error !== null && !answered && (
+        <ProblemNotice error={pause.error} what={asked ? "The switch was not paused" : "The switch was not resumed"} />
+      )}
 
       {failures.length > 0 && <NotMoved failures={failures} />}
     </section>

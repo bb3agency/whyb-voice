@@ -11,6 +11,7 @@ import { SavedTick } from "@/components/console/savedTick";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 
+import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { TriangleAlert } from "lucide-react";
@@ -440,15 +441,26 @@ function SecretForm({
   const [confirm, setConfirm] = useState("");
   const test = useTestSecret();
   const save = useSetSecret();
-  // Inline, never toasted: a failure toast carries a retry that would hold the plaintext
-  // key in its closure after this form has unmounted.
-  const testFeedback = useActionFeedback(test, { errorDisplay: "inline" });
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
+  // Never toasted, not even once this form is gone: a failure toast carries a retry that would
+  // hold the plaintext key in its closure.
+  const testFeedback = useActionFeedback(test, { errorDisplay: "inline-only" });
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline-only" });
   useUnsavedGuard(value !== "" || reason !== firstReason || confirm !== "");
   // "Make one" leaves the page as it is pressed; the next step, copying it, takes its place.
   useEffect(() => {
     if (made !== null) copyMade.current?.querySelector("button")?.focus();
   }, [made]);
+
+  // The key is shown by its last four characters only, so those and a newer version are the proof.
+  const [openedAt] = useState(secret.version);
+  useLanded(
+    save.error,
+    secret.installed && secret.version > openedAt && secret.last_four === save.variables?.value.slice(-4),
+    () => {
+      setValue("");
+      onStored(secret);
+    },
+  );
 
   const act = secret.installed ? "Rotate" : "Install";
   const word = secret.key.toUpperCase();
@@ -591,7 +603,7 @@ function SecretForm({
         {!ours && (
           <ActionButton
             variant="secondary"
-            disabled={value.length === 0}
+            disabled={value.length === 0 || save.isPending}
             status={answered ? "idle" : testFeedback.status}
             pendingLabel="Testing…"
             successLabel="It works"
