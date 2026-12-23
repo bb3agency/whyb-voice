@@ -94,6 +94,32 @@ describe("Pip writing a campaign's script", () => {
     expect(within(notice).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
+  it("keeps the script open to editing while a failed try stands, and through Dismiss", async () => {
+    const failed = ready({ status: "failed", script: null, reason: "crashed" });
+    const kept = { source_ids: [SOURCE_ID], script: SCRIPT };
+    let dismissed = false;
+    const rendered = await render({
+      [`${base}/workspace`]: () => workspaceFixture({ ...kept, proposal: dismissed ? null : failed }),
+      [`PUT ${base}/script`]: workspaceFixture(kept),
+      [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
+      [`DELETE ${base}/script/proposal/${failed.id}`]: () => {
+        dismissed = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit script" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Its role/ }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Its role" }), { target: { value: "A calm helper." } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByText("Pip stopped before it finished")).toBeNull());
+    // What was being typed is still there, and is saved as an edit, never as the failed draft.
+    expect((screen.getByRole("textbox", { name: "Its role" }) as HTMLTextAreaElement).value).toBe("A calm helper.");
+    fireEvent.click(screen.getByRole("button", { name: "Save Its role" }));
+    await waitFor(() => expect(rendered.calls.some((c) => c.method === "PUT")).toBe(true));
+    const sent = JSON.parse(rendered.calls.find((c) => c.method === "PUT")?.body ?? "{}");
+    expect(sent.proposal_id ?? null).toBeNull();
+  });
+
   it("sends the tone and the note with Generate", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
     fireEvent.change(await screen.findByLabelText("Tone"), { target: { value: "respectful" } });

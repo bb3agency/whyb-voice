@@ -459,10 +459,11 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   };
   // A kept, discarded or stopped draft takes a long view off the page, so the section is brought
   // back into view once the campaign is read again without it.
-  const hadDraft = useRef(proposal != null);
+  // A failed try leaves the script open to editing, so putting its notice away closes nothing.
+  const lastDraft = useRef(proposal?.status);
   useEffect(() => {
-    if (hadDraft.current && !proposal) closeEditor();
-    hadDraft.current = proposal != null;
+    if (lastDraft.current && !proposal && !(lastDraft.current === "failed" && editing)) closeEditor();
+    lastDraft.current = proposal?.status;
   });
 
   // The draft is settled by the save itself, so a save whose put-live is refused does not leave
@@ -472,7 +473,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     setSavedFromFlow(false);
     // A reviewed draft is kept over the script shown beside it, so it sends that one's digest.
     save.mutate(
-      proposal
+      proposal?.status === "ready"
         ? { script: next, editedFrom, proposalId: proposal.id, expectedDigest: space.script_digest }
         : { script: next, editedFrom, expectedDigest: openedDigest },
     );
@@ -523,6 +524,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         </ProposalReview>
       </div>
     ) : null;
+  // A failed try changed nothing, so the script stays, with its buttons, under the notice.
+  const undecided = proposal != null && proposal.status !== "failed";
   const liveDraft =
     proposal != null && (proposal.status === "drafting" || readyReview !== null) && reviewing !== proposal.id;
 
@@ -568,7 +571,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           script={script}
           canWrite={canWrite}
           refusal={refusal}
-          busy={proposal != null && proposal.status !== "failed"}
+          busy={undecided}
         />
       </div>
 
@@ -606,7 +609,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
 
       {proposal && !liveDraft && readyReview}
 
-      {!proposal && editing && (
+      {!undecided && editing && (
         <div className="rounded-card border border-line bg-surface p-4">
           <ScriptPartsEditor
             script={script ?? EMPTY_SCRIPT}
@@ -628,7 +631,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {!proposal && !editing && (
+      {!undecided && !editing && (script || (hasTask && !proposal)) && (
         <div>
           {script ? (
             <>

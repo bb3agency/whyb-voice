@@ -529,10 +529,11 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   };
   // A kept, discarded or stopped draft takes a long view off the page, so the section is brought
   // back into view once the line is read again without it.
-  const hadDraft = useRef(proposal != null);
+  // A failed try leaves the script open to editing, so putting its notice away closes nothing.
+  const lastDraft = useRef(proposal?.status);
   useEffect(() => {
-    if (hadDraft.current && !proposal) closeEditor();
-    hadDraft.current = proposal != null;
+    if (lastDraft.current && !proposal && !(lastDraft.current === "failed" && editing)) closeEditor();
+    lastDraft.current = proposal?.status;
   });
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
   // A reviewed draft is kept over the script shown beside it, so it sends that version. A part
