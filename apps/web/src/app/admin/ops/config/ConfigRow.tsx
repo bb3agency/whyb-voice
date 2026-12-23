@@ -80,29 +80,29 @@ export function ConfigRow({
 
   return (
     // The id is what a `?setting=` deep link scrolls to and outlines (`settingAnchor`).
-    <div id={settingAnchor(field.key)} className="scroll-mt-4 py-3.5 data-[search-hit]:rounded-md">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:gap-x-4">
+    <div id={settingAnchor(field.key)} className="@container scroll-mt-4 py-3.5 data-[search-hit]:rounded-md">
+      {/* Measured on the row, not the window: beside the section menu a wide window leaves a
+          narrow row, and one line there prints the value over the name. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 @lg:grid-cols-[minmax(0,1fr)_fit-content(60%)_auto] @lg:gap-x-4">
         <p
           className={`col-start-1 row-start-1 min-w-0 text-body font-semibold [overflow-wrap:anywhere] ${recessive ? "text-ink-muted" : "text-ink"}`}
         >
-          {field.label}
+          {field.label}{" "}
+          {/* After the name, where it takes no room from the value and its actions. */}
+          <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
         </p>
-        <div className="col-span-full row-start-2 flex min-w-0 items-baseline justify-between gap-x-4 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end">
+        <div className="col-span-full row-start-2 flex min-w-0 items-baseline justify-between gap-x-4 @lg:col-span-1 @lg:col-start-2 @lg:row-start-1 @lg:justify-end">
           <div className="min-w-0">
             {/* The wrapper is a `div`: the text it clamps is one. */}
             <ExpandableText
               lines={3}
               moreLabel="Show all"
-              textClassName={`text-body tabular-nums [overflow-wrap:anywhere] sm:text-right ${notSet || recessive ? "text-ink-muted" : "text-ink"}`}
-              className="sm:text-right"
+              textClassName={`text-body tabular-nums [overflow-wrap:anywhere] @lg:text-right ${notSet || recessive ? "text-ink-muted" : "text-ink"}`}
+              className="@lg:text-right"
             >
               {shown(value)}
             </ExpandableText>
           </div>
-          {/* Beside the value, and with no width or gap once it has faded: nothing under it moves. */}
-          <span className="shrink-0 empty:-ml-4 has-[>:empty]:-ml-4">
-            <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
-          </span>
           <RowAction
             field={field}
             tag={tag}
@@ -126,7 +126,7 @@ export function ConfigRow({
           aria-controls={detailsId}
           aria-label={`Details: ${field.label}`}
           onClick={() => setDetailed((was) => !was)}
-          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start sm:col-start-3 sm:my-0 touch:-my-3 touch:-mr-3.5 sm:touch:-my-1.5`}
+          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start @lg:col-start-3 @lg:my-0 touch:-my-3 touch:-mr-3.5 @lg:touch:-my-1.5`}
         >
           <ChevronDown
             aria-hidden
