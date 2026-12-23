@@ -2,6 +2,8 @@
 
 import { useId } from "react";
 
+import { PLATE } from "@/components/authn/nameplate";
+import { PROMISES, PROMISES_TITLE } from "@/components/authn/setupFrame";
 import { FieldMessage, type FormValidation } from "@/components/formValidation";
 import type { SignupTerms } from "@/lib/api/signup";
 
@@ -9,8 +11,7 @@ import type { SignupTerms } from "@/lib/api/signup";
 export const AGREEMENTS_TICK = "agreements";
 export const PLEDGE_TICK = "pledge";
 
-const TICK_CLASS =
-  "mt-0.5 aria-invalid:outline-2 aria-invalid:-outline-offset-1 aria-invalid:outline-danger";
+const TICK_CLASS = "mt-0.5 aria-invalid:outline-2 aria-invalid:-outline-offset-1 aria-invalid:outline-danger";
 const LINK_CLASS =
   "inline-flex min-h-6 items-center rounded-sm text-meta text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:text-brand-bright";
 
@@ -45,67 +46,73 @@ export function SignupTicks({
 }) {
   const pledgeTitle = useId();
   return (
-    <fieldset className="space-y-5 border-t border-line pt-5">
-      <legend className="sr-only">Before we set it up</legend>
+    <div className={PROMISES}>
+      <fieldset className="space-y-5">
+        <legend className="mb-4 text-heading text-ink">{PROMISES_TITLE}</legend>
 
-      <div className="space-y-1.5">
-        <label className="flex items-start gap-3 text-body text-ink touch:-my-2 touch:py-2.5">
-          <input
-            type="checkbox"
-            required
-            checked={agreed}
-            onChange={(event) => onAgreed(event.target.checked)}
-            className={TICK_CLASS}
-            {...valid.field(AGREEMENTS_TICK, "Tick to accept the agreements.")}
-          />
-          <span>{terms.acceptance_statement}</span>
-        </label>
-        <div className="pl-7 touch:pl-9">
-          {valid.error(AGREEMENTS_TICK) ?? <ServerMessage text={serverMessage(AGREEMENTS_TICK)} />}
+        <div>
+          <label className="flex items-start gap-3 text-body text-ink touch:-my-2 touch:py-2.5">
+            <input
+              type="checkbox"
+              required
+              checked={agreed}
+              onChange={(event) => onAgreed(event.target.checked)}
+              className={TICK_CLASS}
+              {...valid.field(AGREEMENTS_TICK, "Tick to accept the agreements.")}
+            />
+            <span className="text-pretty">{terms.acceptance_statement}</span>
+          </label>
+          <div className="pl-7 touch:pl-9">
+            {valid.error(AGREEMENTS_TICK) ?? <ServerMessage text={serverMessage(AGREEMENTS_TICK)} />}
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-0.5 sm:grid sm:grid-cols-2 touch:mt-1 touch:gap-y-0">
+              {terms.documents.map((doc) => (
+                <li key={doc.slug}>
+                  <a href={doc.href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+                    {doc.title}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <ul className="flex flex-wrap gap-x-4 pl-7 touch:pl-9">
-          {terms.documents.map((doc) => (
-            <li key={doc.slug}>
-              <a href={doc.href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-                {doc.title}
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
 
-      <div className="space-y-3">
-        {/* All of it is here to read, in a box of its own height, so the button under it is not a
-            page away. The server separates the pledge and the disclosure with a blank line (D-762). */}
-        <div
-          role="group"
-          aria-labelledby={pledgeTitle}
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a region that scrolls must take focus, or no key can scroll it (WCAG 2.1.1)
-          tabIndex={0}
-          className="max-h-44 overflow-y-auto overscroll-auto rounded-lg border border-line bg-app px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          <p id={pledgeTitle} className="text-meta font-semibold text-ink">
-            The no-cold-calls pledge
-          </p>
-          <blockquote className="mt-1 whitespace-pre-line text-meta text-ink-muted">{terms.pledge_text}</blockquote>
-        </div>
-        <label className="flex items-start gap-3 text-body text-ink touch:-my-2 touch:py-2.5">
-          <input
-            type="checkbox"
-            required
-            checked={pledged}
-            onChange={(event) => onPledged(event.target.checked)}
-            className={TICK_CLASS}
-            {...valid.field(PLEDGE_TICK, "Tick to take the pledge.")}
-          />
-          <span>I take this pledge for my business.</span>
-        </label>
-        <div className="pl-7 touch:pl-9">
+        {/* One paper: the pledge to read, and its tick on the strip at the foot, where a paper is
+          signed. All of the words are here, in a box of its own height, so the button under it is not
+          a page away. */}
+        <div>
+          <div className={`border-line bg-surface has-[[aria-invalid=true]]:border-danger ${PLATE}`}>
+            <div
+              role="group"
+              aria-labelledby={pledgeTitle}
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a region that scrolls must take focus, or no key can scroll it (WCAG 2.1.1)
+              tabIndex={0}
+              className="max-h-44 overflow-y-auto overscroll-auto px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5"
+            >
+              <p id={pledgeTitle} className="text-body font-semibold text-ink">
+                The no-cold-calls pledge
+              </p>
+              {/* The server separates the pledge and the disclosure with a blank line (D-762). */}
+              <blockquote className="mt-1 whitespace-pre-line text-pretty text-meta text-ink-muted">
+                {terms.pledge_text}
+              </blockquote>
+            </div>
+            <label className="flex min-h-11 items-start gap-3 border-t border-line px-4 py-3 text-body text-ink sm:px-5">
+              <input
+                type="checkbox"
+                required
+                checked={pledged}
+                onChange={(event) => onPledged(event.target.checked)}
+                className={TICK_CLASS}
+                {...valid.field(PLEDGE_TICK, "Tick to take the pledge.")}
+              />
+              <span>I take this pledge for my business.</span>
+            </label>
+          </div>
           {valid.error(PLEDGE_TICK) ?? <ServerMessage text={serverMessage(PLEDGE_TICK)} />}
         </div>
-      </div>
-    </fieldset>
+      </fieldset>
+    </div>
   );
 }
 

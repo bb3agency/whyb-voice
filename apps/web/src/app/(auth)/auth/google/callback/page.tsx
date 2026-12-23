@@ -17,8 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON, AuthProblemNotice, INLINE_LINK } from "@/components/authn/fields";
-import { Bar } from "@/components/authn/skeletons";
-import { SetupFrame } from "@/components/authn/setupFrame";
+import { SetupFrame, SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
 import { WayIn } from "@/components/authn/wayIn";
 import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
 import { inviteLink } from "@/lib/api/members";
@@ -149,14 +148,16 @@ function StillGround() {
 function Finishing() {
   return (
     <SetupFrame>
-      <AuthCard>
-        <AuthHeading title="Signing you in" />
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Signing you in…</span>
-          <Bar className="h-3.5 w-3/4" />
-          <Bar className="h-3.5 w-1/2" />
-        </div>
-      </AuthCard>
+      <SetupPanel>
+        <SetupHeading
+          title="Signing you in"
+          lead={
+            <span role="status" className="text-shimmer">
+              Opening your account…
+            </span>
+          }
+        />
+      </SetupPanel>
     </SetupFrame>
   );
 }

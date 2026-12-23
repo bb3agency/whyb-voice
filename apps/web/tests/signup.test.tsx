@@ -252,7 +252,7 @@ describe("a refused signup", () => {
       fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
     });
 
-    expect(await screen.findByText("Sri Sai Dental Care is set up")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sri Sai Dental Care is set up" })).toBeTruthy();
     const sent = calls.filter((c) => c.path === SIGNUP).map((c) => c.body);
     expect(sent).toHaveLength(3);
     expect(new Set(sent).size).toBe(1);
@@ -299,7 +299,7 @@ describe("a signup whose answer never arrived", () => {
         accounts: made ? [{ name: "Sri Sai Dental Care", role: "owner", slug: "sri-sai-dental" }] : [],
       }),
     });
-    expect(await screen.findByText("Sri Sai Dental Care is set up")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sri Sai Dental Care is set up" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Meet your agent/ }).getAttribute("href")).toBe(
       "/c/sri-sai-dental/agents/first",
     );
@@ -502,7 +502,7 @@ describe("the success panel", () => {
     await submit({ [SIGNUP]: { ...CREATED, next_steps: [] } });
 
     expect(
-      await screen.findByText("Sri Sai Dental Care is set up"),
+      await screen.findByRole("heading", { name: "Sri Sai Dental Care is set up" }),
     ).toBeTruthy();
     // An empty `next_steps` is the server saying there is nothing outstanding it wants to
     // name here. The screen must not invent the compliance list it happens to know about
@@ -560,6 +560,30 @@ describe("the web address (e2e audit OB-22)", () => {
     fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "★ ★ ★" } });
     expect(screen.getByLabelText("Your web address")).toBeTruthy();
   });
+
+  it("waits for a short name to be finished before asking for one", async () => {
+    stubApi({});
+    await mount();
+    const name = screen.getByLabelText("Business name");
+    fireEvent.change(name, { target: { value: "Sr" } });
+    expect(screen.queryByLabelText("Your web address")).toBeNull();
+    fireEvent.change(name, { target: { value: "Om" } });
+    fireEvent.blur(name);
+    expect(screen.getByLabelText("Your web address")).toBeTruthy();
+  });
+
+  it("asks for one, and sends nothing, when a short name is sent from its own box", async () => {
+    const calls = stubApi({ [SIGNUP]: CREATED });
+    await mount();
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Om" } });
+    fireEvent.change(screen.getByLabelText("Kind of business"), { target: { value: "clinic" } });
+    tickBoth();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+    });
+    expect(document.activeElement).toBe(screen.getByLabelText("Your web address"));
+    expect(calls.some((c) => c.path === SIGNUP)).toBe(false);
+  });
 });
 
 describe("the kind of business", () => {
@@ -574,6 +598,18 @@ describe("the kind of business", () => {
     });
     expect(await screen.findByText("Choose the kind of business you run.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.path.includes("signup"))).toBe(false);
+  });
+});
+
+describe("what a kind of business brings", () => {
+  it("is said under the choice, in the server's words, and is the choice's description", async () => {
+    stubApi({});
+    await mount();
+    const kind = screen.getByLabelText("Kind of business");
+    const said = () => document.getElementById(kind.getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(said()).toBe("Shapes your agent's questions and lead columns.");
+    fireEvent.change(kind, { target: { value: "clinic" } });
+    expect(said()).toMatch(/^Your leads will show: \S/);
   });
 });
 
@@ -670,7 +706,7 @@ describe("the agreements and the pledge (D-855: two ticks, asked once)", () => {
 
   it("carries every document's version, the wording's version and the pledge's, as served", async () => {
     const calls = await submit({ [SIGNUP]: CREATED });
-    await screen.findByText("Sri Sai Dental Care is set up");
+    await screen.findByRole("heading", { name: "Sri Sai Dental Care is set up" });
     const body = JSON.parse(calls.find((c) => c.path === SIGNUP)?.body ?? "{}");
     expect(body.agreements).toEqual({
       documents: SIGNUP_TERMS_FIXTURE.documents.map(({ slug, version }) => ({ slug, version })),
@@ -845,7 +881,7 @@ describe("a set-up left half-way", () => {
 
   it("is forgotten once the business is made", async () => {
     await submit({ [SIGNUP]: CREATED });
-    await screen.findByText("Sri Sai Dental Care is set up");
+    await screen.findByRole("heading", { name: "Sri Sai Dental Care is set up" });
     expect(window.localStorage.getItem("whyb.last-place")).toBe('{"place":"dashboard"}');
   });
 });

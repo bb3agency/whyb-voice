@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { AuthCard, AuthFoot, AuthHeading } from "@/components/authPage";
 import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { useSignInOptions } from "@/components/authn/googleSignIn";
+import { SetupFoot, SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
 import { EmailLink } from "@/components/emailLink";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { partnerCodeFromLocation, withPartnerCode } from "@/lib/api/partners";
@@ -22,9 +22,9 @@ import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
 export function SignupGate({
   children,
   waiting = (
-    <AuthCard>
+    <SetupPanel>
       <Skeleton rows={4} label="Loading…" />
-    </AuthCard>
+    </SetupPanel>
   ),
 }: {
   children: ReactNode;
@@ -36,10 +36,10 @@ export function SignupGate({
   // API blinked turns them away from a door that is open.
   if (options.data === undefined) {
     return (
-      <AuthCard>
-        <AuthHeading title="We could not open signup" />
+      <SetupPanel>
+        <SetupHeading title="We could not open signup" />
         <ProblemNotice error={options.error} onRetry={() => void options.refetch()} />
-      </AuthCard>
+      </SetupPanel>
     );
   }
   if (!options.data.self_serve_signup) return <SignupClosed deferred={false} />;
@@ -55,12 +55,12 @@ export function SignInInstead() {
     }
   }, []);
   return (
-    <AuthFoot>
+    <SetupFoot>
       Already have an account?{" "}
       <Link href={href} className={INLINE_LINK}>
         Sign in
       </Link>
-    </AuthFoot>
+    </SetupFoot>
   );
 }
 
@@ -100,8 +100,8 @@ export function SignupClosed({
 }) {
   return (
     <>
-      <AuthCard>
-        <AuthHeading
+      <SetupPanel>
+        <SetupHeading
           arrived={arrived}
           title={deferred ? "Not right now" : "Signing up online is closed"}
           lead={deferred ? "New accounts are paused. Nothing you entered was wrong." : undefined}
@@ -135,15 +135,15 @@ export function SignupClosed({
             <StillRefused shown={stillRefused && !retrying}>Still paused.</StillRefused>
           </div>
         )}
-      </AuthCard>
+      </SetupPanel>
       {deferred ? (
         // Not "Sign in": only a signed-in person gets this far, and signing in would bring
         // them straight back here.
-        <AuthFoot>
+        <SetupFoot>
           <Link href="/" className={INLINE_LINK}>
             Go to the homepage
           </Link>
-        </AuthFoot>
+        </SetupFoot>
       ) : (
         <SignInInstead />
       )}

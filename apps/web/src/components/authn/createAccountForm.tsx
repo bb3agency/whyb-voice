@@ -183,10 +183,10 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
           </>
         }
       />
-      <p className="-mt-3 text-body text-ink-muted">
+      <p className="-mt-3 text-meta text-ink-muted">
         Already have an account? We emailed a sign-in link instead.
       </p>
-      <div className="space-y-3">
+      <div className="-mb-2 space-y-2">
         <CodeField entry={entry} checking={finish.isPending} />
         {aboutCode && <AuthProblemNotice error={refusal} says={CODE_REFUSED} />}
         {aboutCode && unanswered && (
@@ -197,54 +197,53 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
             </Link>
           </p>
         )}
+        {/* With the boxes it is about, not under the button at the other end of the form. */}
+        <ResendCode cooldown={cooldown} status={resendFeedback.status} onSend={() => resendFeedback.run()} />
+        <CodeResent resent={resent && entry.code === "" && !finish.isPending} />
       </div>
-      <AuthField
-        label="Your name (optional)"
-        name="name"
-        autoComplete="name"
-        autoCapitalize="words"
-        enterKeyHint="next"
-        maxLength={120}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <AuthField
-        label="Choose a password"
-        type="password"
-        name="new-password"
-        autoComplete="new-password"
-        reveals="password"
-        enterKeyHint="go"
-        minLength={MIN_PASSWORD_CHARS_BY_REALM.client}
-        maxLength={MAX_PASSWORD_CHARS}
-        valid={valid}
-        ask="Choose a password."
-        inputRef={passwordField}
-        hint={<NewPasswordHint password={password} realm="client" />}
-        error={passwordRefusal}
-        value={password}
-        onChange={(event) => {
-          setPassword(event.target.value);
-          // The refusal was about the password that was sent, not the one being typed now.
-          if (passwordRefusal !== null) finish.reset();
-        }}
-      />
-      {!aboutCode && <AuthProblemNotice error={refusal} />}
-      <CodeResent resent={resent && entry.code === "" && !finish.isPending} />
-      <ActionButton
-        type="submit"
-        className={AUTH_BUTTON}
-        status={finishFeedback.status}
-        pendingLabel="Creating your account…"
-      >
-        Create my account
-      </ActionButton>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <ResendCode
-          cooldown={cooldown}
-          status={resendFeedback.status}
-          onSend={() => resendFeedback.run()}
+      <div className="flex flex-col gap-5 border-t border-line pt-5">
+        <AuthField
+          label="Your name (optional)"
+          name="name"
+          autoComplete="name"
+          autoCapitalize="words"
+          enterKeyHint="next"
+          maxLength={120}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
         />
+        <AuthField
+          label="Choose a password"
+          type="password"
+          name="new-password"
+          autoComplete="new-password"
+          reveals="password"
+          enterKeyHint="go"
+          minLength={MIN_PASSWORD_CHARS_BY_REALM.client}
+          maxLength={MAX_PASSWORD_CHARS}
+          valid={valid}
+          ask="Choose a password."
+          inputRef={passwordField}
+          hint={<NewPasswordHint password={password} realm="client" />}
+          error={passwordRefusal}
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            // The refusal was about the password that was sent, not the one being typed now.
+            if (passwordRefusal !== null) finish.reset();
+          }}
+        />
+        {!aboutCode && <AuthProblemNotice error={refusal} />}
+        <ActionButton
+          type="submit"
+          className={AUTH_BUTTON}
+          status={finishFeedback.status}
+          pendingLabel="Creating your account…"
+        >
+          Create my account
+        </ActionButton>
+      </div>
+      <div className="-my-1">
         <button
           type="button"
           className={TEXT_ACTION}
