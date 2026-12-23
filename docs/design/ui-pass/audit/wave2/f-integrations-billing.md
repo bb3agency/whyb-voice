@@ -1,7 +1,8 @@
 # Wave 2 ("Break it"), key f: integrations, lead sources, WhatsApp, billing, team, alerts, AI model, account
 
-`c/` is `apps/web/src/app/c/[slug]/`. Every read of these pages was refused, cut off and slowed one at a time, every button that sends was pressed twice, left and answered late or not at all, and the
-pages were fed 200-letter names, 60-letter words, Telugu and Hindi, crores, one paisa, minus amounts and words the app does not know.
+`c/` is `apps/web/src/app/c/[slug]/`. Every read of these pages was refused one at a time (cut off too on billing and alerts), and the pages were fed 200-letter names, 60-letter words, Telugu
+and Hindi, crores, four paise, minus amounts, nulls and words the app does not know. In the browser the order, the API key, the invite, the removal of a person, the limit and the lead source were pressed twice, left,
+or answered late or never; the platform fee, auto top-up and signing secrets were attacked in tests; the other buttons were read in the code.
 
 | # | | place, width, state | what was wrong, with numbers | cause | fixed in |
 |---|---|---|---|---|---|
@@ -41,7 +42,7 @@ pages were fed 200-letter names, 60-letter words, Telugu and Hindi, crores, one 
 | 34 | B | Windows contrast themes, every page | A switch could not be seen, on or off; a chart's key had lost its colours | backgrounds are taken away there | b56c9bdce (`app/globals.css`) |
 
 ## Held under attack (nothing to do)
-- Pressed twice, every button: one request each (order, fee, key, invite, limit, removal). A wave 1 fix that was tried again: rows 1 to 14 of `wave1/f-integrations-billing.md` hold.
+- Pressed twice: one request each (order, key, invite, limit, removal). Wave 1's A rows were read again in the code and hold.
 - Every read of billing, integrations, lead sources, team, alerts and AI model failing alone: the rest of the page stands and a retry is offered. A reply cut off half way was still being asked for again after 25 s; what it ends in was not seen.
 - Names of 200 letters, words of 60, Telugu, Hindi and emoji, crores, minus and zero, every nullable field null, words the app does not know; 320, 768, 1920, 1366x650, 200% zoom: nothing cut, nothing sideways, no page error.
 
