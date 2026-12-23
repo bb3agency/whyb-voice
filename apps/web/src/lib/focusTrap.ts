@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 
+import { chainOf, nearestStanding, rest } from "@/lib/mainFocus";
+
 /**
  * The WAI-ARIA APG modal-dialog focus contract, in one hook, for every modal in the app.
  *
@@ -146,18 +148,24 @@ export function useFocusTrap(
 ): void {
   const escape = useRef(onEscape);
   escape.current = onEscape;
-  const openedFrom = useRef<HTMLElement | null>(null);
+  const openedFrom = useRef<HTMLElement[]>([]);
 
   useEffect(() => {
     if (!active) return;
-    openedFrom.current = openerOf(document.activeElement);
+    openedFrom.current = chainOf(openerOf(document.activeElement));
     const target =
       initialFocus === "container" ? panel.current : tabbablesWithin(panel.current)[0];
     (target ?? panel.current)?.focus();
     return () => {
-      const trigger = openedFrom.current;
-      openedFrom.current = null;
-      if (trigger && trigger !== document.body && trigger.isConnected) trigger.focus();
+      const [trigger, ...around] = openedFrom.current;
+      openedFrom.current = [];
+      if (!trigger) return;
+      if (trigger.isConnected) trigger.focus();
+      if (document.activeElement === trigger) return;
+      // The confirmed act took its own button away (or greyed it): stay in the panel it stood in,
+      // where the answer is, rather than falling to the top of the page.
+      const next = nearestStanding(around);
+      if (next) rest(next);
     };
   }, [active, panel, initialFocus]);
 

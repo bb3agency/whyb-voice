@@ -143,4 +143,22 @@ describe("useFocusTrap", () => {
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close history" }));
   });
+
+  it("leaves focus in the panel its opener stood in, when the confirmed act took the opener away", () => {
+    function Host({ dialog, opener }: { dialog: boolean; opener: boolean }) {
+      return (
+        <main>
+          <section data-testid="panel">
+            {opener ? <button type="button">Approve</button> : <p>Approved</p>}
+          </section>
+          {dialog ? <Panel label="Approve?">{<button type="button">Yes</button>}</Panel> : null}
+        </main>
+      );
+    }
+    const { rerender } = render(<Host dialog={false} opener />);
+    screen.getByRole("button", { name: "Approve" }).focus();
+    rerender(<Host dialog opener />);
+    rerender(<Host dialog={false} opener={false} />);
+    expect(document.activeElement).toBe(screen.getByTestId("panel"));
+  });
 });

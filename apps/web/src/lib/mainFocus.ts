@@ -7,7 +7,26 @@ import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 
 const nothingHasFocus = () => document.activeElement === null || document.activeElement === document.body;
 
-function rest(on: HTMLElement): void {
+/**
+ * The nearest thing around a control that left which can still take focus: in the page, a menu or
+ * a dialog, and not in a part drawn empty (a hidden element refuses focus without a word).
+ */
+export function nearestStanding(around: HTMLElement[]): HTMLElement | null {
+  const near = around.find(
+    (at) => at.isConnected && at.closest("main,nav,header,[role=dialog]") && at.checkVisibility?.() !== false,
+  );
+  return near ?? document.getElementById(MAIN_CONTENT_ID);
+}
+
+/** An element and everything that holds it, innermost first. */
+export function chainOf(from: Element | null): HTMLElement[] {
+  const chain: HTMLElement[] = [];
+  for (let at = from as HTMLElement | null; at && at !== document.body; at = at.parentElement) chain.push(at);
+  return chain;
+}
+
+/** Puts focus on something that is not a control, so the next Tab goes on from there. */
+export function rest(on: HTMLElement): void {
   if (!on.hasAttribute("tabindex")) on.tabIndex = -1;
   on.setAttribute("data-focus-rest", "");
   on.focus({ preventScroll: true });
@@ -41,8 +60,7 @@ export function MainFocus(): null {
     let frame = 0;
 
     const remember = (event: FocusEvent) => {
-      around = [];
-      for (let at = event.target as HTMLElement | null; at && at !== document.body; at = at.parentElement) around.push(at);
+      around = chainOf(event.target as Element | null);
       if (greyed && event.target !== greyed.restingOn) greyed = null;
     };
     const check = () => {
@@ -56,9 +74,7 @@ export function MainFocus(): null {
       if (!control || !nothingHasFocus()) return;
       const isGreyed = control.isConnected && control.matches(":disabled");
       if (control.isConnected && !isGreyed) return;
-      // Not the shell itself: it holds everything and scrolls nothing.
-      const near = around.slice(1).find((at) => at.isConnected && at.closest("main,nav,header,[role=dialog]"));
-      const next = near ?? document.getElementById(MAIN_CONTENT_ID);
+      const next = nearestStanding(around.slice(1));
       if (!next) return;
       greyed = isGreyed ? { control, restingOn: next } : null;
       rest(next);
