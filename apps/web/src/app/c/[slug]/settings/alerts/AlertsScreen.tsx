@@ -26,6 +26,8 @@ import {
   formatIST,
   formatISTStamp,
 } from "@/components/ui";
+import { useAgents } from "@/lib/api/agents";
+import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { addMobileNumberPath } from "@/lib/authn/mobileNumber";
@@ -72,6 +74,9 @@ export function AlertsScreen() {
   const { session, href } = useClientRealm();
   // "hot leads" only for a business that sells; otherwise its own words (G6).
   const words = leadWords(useAccountCapabilities());
+  // What `words` is made of.
+  const copy = useBusinessCopy(session);
+  const roster = useAgents(session);
   const heading = `Who hears about ${words.hotLeads}`;
   const state = useMyAlertOptIn(session);
   const record = useRecordMyAlertOptIn(session);
@@ -156,11 +161,12 @@ export function AlertsScreen() {
         }
       />
 
-      <RestrictionNote reason={write.reason} />
-
       <EmailBouncing canWrite={write.allowed} reason={write.reason} />
 
-      <AfterNotices ready={answered(health)} label="Loading your alerts">
+      {/* The business's own word for a hot lead is in the heading, the table and the devices, so
+          none of them is drawn with a general one that changes a moment later. */}
+      <AfterNotices ready={answered(health) && answered(copy) && answered(roster)} label="Loading your alerts">
+        <RestrictionNote reason={write.reason} />
         <PageColumns
           mixed
           side={
