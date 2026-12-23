@@ -38,7 +38,7 @@ const ACTIONS = "flex w-full flex-wrap items-center gap-2 sm:w-auto sm:pt-0.5 [&
 const BACK =
   "press inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 /** A line of its own above the title, so the actions stand level with the title and not with it. */
-const BACK_LINE = "-mb-1.5 basis-full empty:hidden touch:-mb-3 touch:-mt-3";
+const BACK_LINE = "-mb-1.5 min-w-0 max-w-full basis-full empty:hidden touch:-mb-3 touch:-mt-3";
 
 /**
  * THE TOP OF A CONVERTED PAGE, drawn by the shell: the one `h1`, with empty places for the
