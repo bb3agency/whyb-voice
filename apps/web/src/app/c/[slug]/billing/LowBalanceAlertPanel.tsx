@@ -7,8 +7,9 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { MoneyInput } from "@/components/arc/money-input";
 import { TEXT_ACTION } from "@/components/console/section";
-import { Disclosure, FIELD_HINT, ProblemNotice, formatINR, hasNonZeroDigit } from "@/components/ui";
+import { Disclosure, FIELD_HINT, ProblemNotice, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
+import { formatPayableINR } from "@/lib/numberDisplay";
 import { rupeeFault, sameRupees } from "@/lib/api/credits";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useSetLowBalanceAlert, type Wallet } from "@/lib/api/wallet";
@@ -43,7 +44,7 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
       icon={<BellRing className="h-4 w-4" />}
       status={
         hasNonZeroDigit(wallet.low_balance_threshold_inr) ? (
-          <StatusPill tone="ok">Below {formatINR(wallet.low_balance_threshold_inr)}</StatusPill>
+          <StatusPill tone="ok">Below {formatPayableINR(wallet.low_balance_threshold_inr)}</StatusPill>
         ) : (
           <StatusPill>Off</StatusPill>
         )
@@ -64,7 +65,7 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
               ? "Only the warning that credit has run out will be sent."
               : wallet.low_balance_alert_chosen
                 ? "Your own choice. Running out is always emailed."
-                : `WHYB Voice's usual line, ${formatINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`
+                : `WHYB Voice's usual line, ${formatPayableINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`
           }
         />
         {write.allowed ? (

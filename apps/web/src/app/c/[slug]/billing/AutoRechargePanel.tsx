@@ -266,7 +266,7 @@ export function AutoRechargePanel({
       }
       subtitle={
         data.enabled
-          ? `Adds ${formatPayableINR(data.amount_inr)} when credit falls below ${formatINR(data.threshold_inr)}`
+          ? `Adds ${formatPayableINR(data.amount_inr)} when credit falls below ${formatPayableINR(data.threshold_inr)}`
           : "Refill credit automatically when it runs low"
       }
       showLabel={confirmed || data.enabled ? "Change" : "Set up"}

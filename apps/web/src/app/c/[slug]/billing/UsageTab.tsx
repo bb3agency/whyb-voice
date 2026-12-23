@@ -32,7 +32,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useUsage, useWriteAccess, type UsagePanel, type WriteAccess } from "@/lib/api/hooks";
 import { currentISTMonth } from "@/lib/api/invoice";
 import { formatBillingMonth } from "@/lib/billingMonth";
-import { formatINRExact } from "@/lib/numberDisplay";
+import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { sameRupees } from "@/lib/api/credits";
 import type { Session } from "@/lib/api/client";
 
@@ -511,7 +511,7 @@ export function SpendLimit({ session }: { session: Session }) {
             used={Number(current.spend_used_inr)}
             limit={Number(current.effective_cap_spend_inr)}
             usedText={formatINR(current.spend_used_inr)}
-            limitText={formatINR(current.effective_cap_spend_inr)}
+            limitText={formatPayableINR(current.effective_cap_spend_inr)}
             overTone="danger"
             stateWords={{ near: "Near your limit", over: "Limit reached" }}
           />
@@ -625,9 +625,8 @@ function overruled(caps: Caps, typed: { capMinutes: number | null; capSpendInr: 
 function describeLimit(minutes: number | null, spend: string | null): string {
   const parts: string[] = [];
   if (minutes !== null) parts.push(`${formatCount(minutes)} minutes`);
-  // The rupee figure never goes through a JS number: `formatINR` groups the digits the
-  // server sent and keeps the paise it sent them with.
-  if (spend !== null) parts.push(formatINR(spend));
+  // To the paisa: a limit is a line somebody set, and the box beside it says the same digits.
+  if (spend !== null) parts.push(formatPayableINR(spend));
   return parts.length > 0 ? parts.join(" or ") : "no limit";
 }
 

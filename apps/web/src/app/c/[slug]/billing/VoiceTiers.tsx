@@ -9,21 +9,13 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
+  formatDecimal,
   formatINR,
   hasNonZeroDigit,
 } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useVoiceTierComparison, type VoiceTierCompare } from "@/lib/api/voiceTiers";
 import { Why } from "@/components/why";
-
-import { formatWhole } from "./lots";
-
-/** "12.5000" → "12.5"; one decimal at most, read rather than parsed. */
-function formatMinutes(value: string): string {
-  const [whole = "0", fraction = ""] = value.split(".");
-  const tenth = fraction.replace(/0+$/, "").slice(0, 1);
-  return `${formatWhole(whole)}${tenth ? `.${tenth}` : ""}`;
-}
 
 /**
  * The rate a card shows. With open credit it is this account's own next-minute rate (the
@@ -62,7 +54,7 @@ export function toTier(tier: VoiceTierCompare, notOfferedNotice: string | null):
           : `Your rate now · about ${formatCount(tier.minutes_left)} min left`
         : "Fixed on credit you buy today",
     summary: used
-      ? `This month: ${formatMinutes(tier.minutes_this_month)} minutes, ${formatINR(tier.charged_this_month_inr)}`
+      ? `This month: ${formatDecimal(tier.minutes_this_month)} min, ${formatINR(tier.charged_this_month_inr)}`
       : "Not used this month",
     includes: tier.includes,
     bestFor: tier.best_for,
