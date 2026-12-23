@@ -47,7 +47,9 @@ function ViewAsStart() {
     setError(null);
     void startViewAs(slug)
       .then((minted) => {
-        window.location.assign(destination(slug, path, minted.grant, minted.expiresAtMs));
+        // Replaced, not added: Back from the client's console came to this page, which opened the
+        // console again.
+        window.location.replace(destination(slug, path, minted.grant, minted.expiresAtMs));
       })
       .catch(setError);
   }, [slug, path]);

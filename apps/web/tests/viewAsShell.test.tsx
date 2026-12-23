@@ -166,6 +166,11 @@ describe("leaving an impersonated console", () => {
     const exit = await screen.findByRole("button", {
       name: /exit and return to the admin console/i,
     });
-    expect(exit).toBeTruthy();
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    exit.click();
+    vi.unstubAllGlobals();
+    // Back to this client, not to the list it would have to be found in again.
+    expect(assign).toHaveBeenCalledWith("/admin/tenants/org_1");
   });
 });
