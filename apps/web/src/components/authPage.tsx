@@ -38,14 +38,14 @@ export function AuthPageFrame({
   realmLabel,
   /** Shown beside the form from `lg` up; omitted, the form is centred on its own. */
   aside,
-  /** `wide` for a form with more than a couple of fields (the workspace setup). */
+  /** `wide` for a form with more than a couple of fields (the workspace setup); `page` for settings rows, whose values stand beside their names. */
   width = "narrow",
   ground = "app",
   children,
 }: {
   realmLabel: string;
   aside?: ReactNode;
-  width?: "narrow" | "wide";
+  width?: "narrow" | "wide" | "page";
   /**
    * `surface` for a signed-in settings page, which reads as part of the console: it stands
    * on the console's own `--page` ground (white in the khata look, the canvas under its white
@@ -90,7 +90,7 @@ export function AuthPageFrame({
           </header>
           <main
             className={`mx-auto flex w-full flex-1 flex-col justify-start px-5 py-8 sm:justify-center sm:py-10 sm:px-8 ${
-              width === "wide" ? "max-w-xl" : "max-w-[27rem]"
+              { narrow: "max-w-[27rem]", wide: "max-w-xl", page: "max-w-2xl" }[width]
             }`}
           >
             {children}

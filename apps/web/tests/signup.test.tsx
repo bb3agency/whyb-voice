@@ -212,6 +212,14 @@ describe("a refused signup", () => {
     expect(document.activeElement).toBe(heading);
     // Not dressed as either of the other two closures, which have different instructions.
     expect(pageText()).not.toContain("Signing up online is closed");
+
+    // Pressed too soon: the same panel stands, so the second refusal has a line of its own.
+    expect(pageText()).not.toContain("Not confirmed yet.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "I have confirmed it already" }));
+    });
+    expect((await screen.findByText("Not confirmed yet.")).getAttribute("role")).toBe("status");
+
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     });
@@ -221,8 +229,8 @@ describe("a refused signup", () => {
 
     expect(await screen.findByText("Sri Sai Dental Care is set up")).toBeTruthy();
     const sent = calls.filter((c) => c.path === SIGNUP).map((c) => c.body);
-    expect(sent).toHaveLength(2);
-    expect(sent[1]).toBe(sent[0]);
+    expect(sent).toHaveLength(3);
+    expect(new Set(sent).size).toBe(1);
   });
 
   it("offers a retry for load-shedding, because that closure clears by itself", async () => {
@@ -240,9 +248,11 @@ describe("a refused signup", () => {
     expect(pageText()).not.toContain("Signing up online is closed");
     // "Try again" tries: the same answers go, without the form in between.
     const before = calls.filter((c) => c.path === SIGNUP).length;
+    expect(pageText()).not.toContain("Still paused.");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     });
+    expect(await screen.findByText("Still paused.")).toBeTruthy();
     await vi.waitFor(() =>
       expect(calls.filter((c) => c.path === SIGNUP).length).toBe(before + 1),
     );
@@ -286,6 +296,12 @@ describe("what the form could not load", () => {
     fireEvent.change(await screen.findByLabelText("Business name"), { target: { value: "Sri Sai" } });
     expect(await screen.findByText("The list did not load.", {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Not loaded" })).toBeTruthy();
+    // Sending it asks for no choice from a list that is not there.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+    });
+    expect(screen.getByText("The list did not load.")).toBeTruthy();
+    expect(pageText()).not.toContain("Choose the kind of business you run.");
     down = false;
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -538,7 +554,10 @@ describe("a web address someone else holds (W1.8)", () => {
     });
     expect(calls.some((c) => c.path === SIGNUP)).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Use sri-sai-dental-2" }));
-    expect((screen.getByLabelText("Your web address") as HTMLInputElement).value).toBe("sri-sai-dental-2");
+    const address = screen.getByLabelText("Your web address") as HTMLInputElement;
+    expect(address.value).toBe("sri-sai-dental-2");
+    // The pressed button is gone with the refusal.
+    expect(document.activeElement).toBe(address);
     expect(await screen.findByText("Free", {}, { timeout: 3000 })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));

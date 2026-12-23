@@ -169,7 +169,7 @@ function ChooseAccount() {
       <div className="space-y-3">
         <h1 className="text-title text-ink">Choose an account</h1>
         <p className="text-body text-ink-muted">Your login opens more than one.</p>
-        <ul className="divide-y divide-line">
+        <ul className={`divide-y divide-line ${accounts.data.more ? "" : "-mb-3"}`}>
           {accounts.data.accounts.map((account) => (
             <li key={account.slug}>
               <a

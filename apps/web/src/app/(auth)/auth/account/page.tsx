@@ -41,7 +41,7 @@ export default function ClientAccountPage() {
   return (
     <Providers>
       <ClientSessionProvider>
-        <AuthPageFrame realmLabel="Client console" width="wide" ground="surface">
+        <AuthPageFrame realmLabel="Client console" width="page" ground="surface">
           <div>
             <header className="space-y-3">
               <BackToConsole />
@@ -139,7 +139,6 @@ function ClientAccountBody() {
           <EmailRow
             authn={clientAuthn}
             email={me.data?.email}
-            unread={me.error != null && !noBusiness}
             verified={session?.email_verified ?? false}
             onVerified={retry}
           />

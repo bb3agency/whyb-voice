@@ -13,7 +13,7 @@
  * code's expiry, so the ten minutes is stated as prose rather than counted down (D-174).
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
@@ -30,14 +30,21 @@ import { useCountdown } from "@/lib/authn/useCountdown";
 
 export function EmailVerificationPanel({
   authn,
+  arrived = false,
   onVerified,
 }: {
   authn: RealmAuthn;
+  /** Opened by a button that is gone now, so focus goes to the first thing to press. */
+  arrived?: boolean;
   /** Re-read the session, so the page reflects the server's answer and not this one. */
   onVerified: () => void;
 }) {
   const entry = useCodeEntry();
   const inFlight = useRef(false);
+  const firstButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (arrived) firstButton.current?.focus();
+  }, [arrived]);
   const [resendReadyAt, setResendReadyAt] = useState<number | null>(null);
   /** State, not `requestCode.isSuccess`: a resend in flight must not fold the code field away. */
   const [sent, setSent] = useState(false);
@@ -105,6 +112,7 @@ export function EmailVerificationPanel({
         </p>
         <AuthProblemNotice error={requestCode.error} />
         <ActionButton
+          ref={firstButton}
           variant="secondary"
           status={requestFeedback.status}
           pendingLabel="Sending…"

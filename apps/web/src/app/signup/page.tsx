@@ -199,6 +199,7 @@ function SignupClosed({
   arrived = false,
   remediation,
   retrying = false,
+  stillRefused = false,
   onRetry,
 }: {
   deferred: boolean;
@@ -206,6 +207,8 @@ function SignupClosed({
   arrived?: boolean;
   remediation?: string;
   retrying?: boolean;
+  /** Sent again, and refused again. */
+  stillRefused?: boolean;
   /** Sends the same answers again. Only where waiting can clear the refusal. */
   onRetry?: () => void;
 }) {
@@ -236,14 +239,17 @@ function SignupClosed({
           </p>
         )}
         {onRetry && (
-          <ActionButton
-            className={AUTH_BUTTON}
-            status={retrying ? "pending" : "idle"}
-            pendingLabel="Trying again…"
-            onClick={onRetry}
-          >
-            Try again
-          </ActionButton>
+          <div>
+            <ActionButton
+              className={AUTH_BUTTON}
+              status={retrying ? "pending" : "idle"}
+              pendingLabel="Trying again…"
+              onClick={onRetry}
+            >
+              Try again
+            </ActionButton>
+            <StillRefused shown={stillRefused && !retrying}>Still paused.</StillRefused>
+          </div>
         )}
       </AuthCard>
       {deferred ? (
@@ -262,12 +268,34 @@ function SignupClosed({
 }
 
 /**
+ * What the same answers met when they were sent again and refused again: the panel does not
+ * change, so without this line the press seems to have done nothing. Taken away while they are
+ * sent, so each refusal is read out.
+ */
+function StillRefused({ shown, children }: { shown: boolean; children: string }) {
+  return (
+    <p role="status" className={shown ? "mt-2 text-body text-ink" : "sr-only"}>
+      {shown ? children : null}
+    </p>
+  );
+}
+
+/**
  * "Confirm your email address first" — a step, done here and not on another page: the answers
  * already typed are held by `SignupForm`, which renders this, and they are sent again as soon
  * as the address is confirmed. The second button is for a person who confirmed it in another
  * tab.
  */
-function ConfirmYourAddress({ sending, onConfirmed }: { sending: boolean; onConfirmed: () => void }) {
+function ConfirmYourAddress({
+  sending,
+  stillRefused,
+  onConfirmed,
+}: {
+  sending: boolean;
+  /** Sent again, and the address is still not confirmed. */
+  stillRefused: boolean;
+  onConfirmed: () => void;
+}) {
   return (
     <AuthCard>
       <AuthHeading
@@ -279,12 +307,15 @@ function ConfirmYourAddress({ sending, onConfirmed }: { sending: boolean; onConf
       <div className="border-t border-line pt-3">
         <ActionButton
           variant="text"
+          // Its words start where the lines above do, however wide the button has become.
+          className="[&>span>*]:justify-start"
           status={sending ? "pending" : "idle"}
           pendingLabel="Setting up your business…"
           onClick={onConfirmed}
         >
           I have confirmed it already
         </ActionButton>
+        <StillRefused shown={stillRefused && !sending}>Not confirmed yet.</StillRefused>
       </div>
     </AuthCard>
   );
@@ -325,10 +356,16 @@ function SignupForm() {
   // The refusal a panel below stands for, kept while the same answers are sent again: without
   // it the form would flash back in the panel's place until the next answer.
   const [held, setHeld] = useState<ApiProblem | null>(null);
+  // The refusal that came twice, by its code: the second one is said in the panel.
+  const [again, setAgain] = useState<string | null>(null);
   const sendAgain = () => {
     if (signup.isPending || signup.variables === undefined) return;
-    setHeld(signup.error instanceof ApiProblem ? signup.error : null);
-    signup.mutate(signup.variables, { onSettled: () => setHeld(null) });
+    const before = signup.error instanceof ApiProblem ? signup.error : null;
+    setHeld(before);
+    signup.mutate(signup.variables, {
+      onError: (now) => setAgain(now instanceof ApiProblem && now.code === before?.code ? now.code : null),
+      onSettled: () => setHeld(null),
+    });
   };
   const stopped = held ?? signup.error;
   const [businessName, setBusinessName] = useState("");
@@ -416,7 +453,7 @@ function SignupForm() {
               You are its {created.role}. Your web address is{" "}
               {/* A slug runs to 40 monospace characters, wider than a 360px card; without a
                   break point it pushes the page sideways. */}
-              <code className="inline-block max-w-full font-mono text-ink [overflow-wrap:anywhere]">/c/{created.slug}</code>.
+              <code className="inline-block max-w-full font-mono text-ink [overflow-wrap:anywhere]">/c/{created.slug}</code>
             </>
           }
         />
@@ -445,7 +482,13 @@ function SignupForm() {
   // the ordinary path for a brand-new account, not an edge case. It replaces the form
   // for the same reason the two below do: nothing they type here can clear it.
   if (isSignupUnverified(stopped)) {
-    return <ConfirmYourAddress sending={signup.isPending} onConfirmed={sendAgain} />;
+    return (
+      <ConfirmYourAddress
+        sending={signup.isPending}
+        stillRefused={again === stopped.code}
+        onConfirmed={sendAgain}
+      />
+    );
   }
 
   // The kill switch and the load-shed refusal are not errors the caller can fix by
@@ -460,6 +503,7 @@ function SignupForm() {
         // request and we do not.
         remediation={stopped.remediation}
         retrying={signup.isPending}
+        stillRefused={again === stopped.code}
         onRetry={deferred ? sendAgain : undefined}
       />
     );
@@ -631,7 +675,11 @@ function SignupForm() {
               <button
                 type="button"
                 className={TEXT_ACTION}
-                onClick={() => setSlug(refused.suggestion ?? "")}
+                onClick={() => {
+                  setSlug(refused.suggestion ?? "");
+                  // This button goes with the refusal.
+                  document.getElementById(FIELD_IDS.slug)?.focus();
+                }}
               >
                 Use {refused.suggestion}
               </button>
@@ -647,9 +695,10 @@ function SignupForm() {
             label="Kind of business"
             hint="Shapes your agent's questions and lead columns."
             error={
+              // First: with no list there is nothing to choose, so asking for a choice is no help.
+              (businessTypes.isError ? "The list did not load." : undefined) ??
               valid.message("vertical_template") ??
-              fieldMessage(fields, "vertical_template") ??
-              (businessTypes.isError ? "The list did not load." : undefined)
+              fieldMessage(fields, "vertical_template")
             }
           >
             {(props) => (

@@ -32,7 +32,6 @@ import { AuthField, AuthProblemNotice, NewPasswordHint } from "@/components/auth
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow } from "@/components/console/settingRow";
 import { useFormValidation } from "@/components/formValidation";
-import { FIELD_HINT } from "@/components/ui";
 import {
   MAX_PASSWORD_CHARS,
   MIN_PASSWORD_CHARS_BY_REALM,
@@ -168,7 +167,8 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
             feedback.run();
           })}
         >
-          <div>
+          {/* The room of one refusal, kept under the box, so a wrong password moves nothing below. */}
+          <div className={currentProblem || valid.message("Current password") ? undefined : "pb-6"}>
             <AuthField
               label="Current password"
               type="password"
@@ -185,10 +185,6 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
               }}
               error={currentProblem}
             />
-            {/* The refusal takes this line's place, so a wrong password moves nothing under the box. */}
-            {currentProblem || valid.message("Current password") ? null : (
-              <span className={FIELD_HINT}>The one you sign in with now.</span>
-            )}
           </div>
 
           <AuthField
@@ -231,7 +227,7 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
 
           <AuthProblemNotice error={noticeError} />
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <ActionButton
               type="submit"
               status={feedback.status}

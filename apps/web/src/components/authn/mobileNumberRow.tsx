@@ -167,11 +167,11 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
             hint="Ten digits. Add + and the country code if it is not Indian."
             error={fieldError}
           />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <ActionButton type="submit">
               Next
             </ActionButton>
-            <button type="button" className={`${TEXT_ACTION} ms-1`} onClick={close}>
+            <button type="button" className={TEXT_ACTION} onClick={close}>
               Cancel
             </button>
             {phone && (
@@ -200,7 +200,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
             </p>
           </div>
           <AuthProblemNotice error={removing ? null : save.error} />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <ActionButton
               status={removing ? "idle" : feedback.status}
               pendingLabel="Saving…"

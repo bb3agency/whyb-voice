@@ -59,7 +59,7 @@ export default function AdminSessionPage() {
   return (
     <Providers>
       <AdminSessionProvider>
-        <AuthPageFrame realmLabel="Operator console" width="wide" ground="surface">
+        <AuthPageFrame realmLabel="Operator console" width="page" ground="surface">
           <div>
             <header className="space-y-3">
               <Link href={adminConsoleUrl(ADMIN_CONSOLE_PATH)} className={BACK_LINK}>
@@ -116,6 +116,7 @@ function AdminSessionBody() {
             <EmailRow
               authn={adminAuthn}
               email={me.data?.email}
+              reading={me.isLoading}
               verified={session?.email_verified ?? false}
               onVerified={retry}
             />

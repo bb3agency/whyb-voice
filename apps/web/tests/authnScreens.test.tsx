@@ -519,7 +519,7 @@ describe("the reset request tells you nothing either way", () => {
     ).not.toContain("Check your inbox");
   });
 
-  it("lets you try another address, as its own line tells you to", async () => {
+  it("lets you try another address", async () => {
     await renderPage(<ClientForgotPasswordPage />, {
       "POST /v1/auth/client/password/reset/request": {},
     });
@@ -527,7 +527,7 @@ describe("the reset request tells you nothing either way", () => {
       target: { value: "someone@example.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Email me a reset link" }));
-    await screen.findByText(/try another address/);
+    await screen.findByText("No email? Check spam.");
 
     fireEvent.click(screen.getByRole("button", { name: "Try another address" }));
     const field = (await screen.findByLabelText("Email address")) as HTMLInputElement;
@@ -656,6 +656,8 @@ describe("the set-password forms carry the hasher's real bounds", () => {
     // And NOT also as the generic notice: one refusal, one sentence. Two would read as
     // two things having gone wrong.
     expect(view.container.textContent).not.toContain("too easy to guess");
+    // In the red box, not in the one under it, where the last thing was typed.
+    expect(document.activeElement).toBe(screen.getByLabelText("New password"));
   });
 
   it("clears the server's refusal as soon as the password is edited", async () => {

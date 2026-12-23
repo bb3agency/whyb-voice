@@ -157,6 +157,7 @@ export function SetPasswordForm<T>({
       setConfirmation("");
     },
     onError: (error) => {
+      if (passwordFieldMessage(error) !== null) passwordField.current?.focus();
       if (!existing || codeOf(error) !== AUTHN_CODES.invitationExistingAccountPassword) return;
       setMoved(!known);
       setKnown(true);

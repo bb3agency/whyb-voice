@@ -55,6 +55,7 @@ function OwnAccount() {
               <EmailRow
                 authn={clientAuthn}
                 email={me.data?.email}
+                reading={me.isPending}
                 verified={login?.email_verified ?? false}
                 onVerified={retry}
               />

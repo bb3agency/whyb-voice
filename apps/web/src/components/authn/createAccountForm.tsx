@@ -108,6 +108,8 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
     entry.isWhole(entry.code);
   };
   const passwordRefusal = passwordFieldMessage(finish.error);
+  const refusal = passwordRefusal === null && !entry.short ? latestFailure(finish, resend) : null;
+  const aboutCode = codeWasRefused(refusal);
 
   if (step === "email") {
     return (
@@ -155,7 +157,10 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
       <p className="-mt-3 text-body text-ink-muted">
         Already have an account? We emailed a sign-in link instead.
       </p>
-      <CodeField entry={entry} checking={finish.isPending} />
+      <div className="space-y-3">
+        <CodeField entry={entry} checking={finish.isPending} />
+        {aboutCode && <AuthProblemNotice error={refusal} />}
+      </div>
       <AuthField
         label="Your name (optional)"
         name="name"
@@ -187,7 +192,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
           if (passwordRefusal !== null) finish.reset();
         }}
       />
-      {passwordRefusal === null && <AuthProblemNotice error={entry.short ? null : latestFailure(finish, resend)} />}
+      {!aboutCode && <AuthProblemNotice error={refusal} />}
       <CodeResent resent={resent && entry.code === "" && !finish.isPending} />
       <ActionButton
         type="submit"

@@ -19,6 +19,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { stageLabel } from "@/lib/goalStage";
 import { lookup } from "@/lib/lookup";
 import { InfoTip } from "@/components/console/infoTip";
+import { WithContactLink } from "@/components/contactUs";
 import { NOTICE_DOT, STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { TEXT_ACTION } from "@/components/console/section";
 
@@ -1120,14 +1121,17 @@ export function ProblemNotice({
         <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{title}</p>
       )}
       {remediation && (
-        <p className="break-words text-ink-muted">{remediation}</p>
+        <p className="break-words text-ink-muted">
+          <WithContactLink text={remediation} />
+        </p>
       )}
       {problem === null && (
         /* A plain `Error` thrown by a screen reaches this arm, never a transport failure
            (those arrive as `TransportProblem`). So it names no cause and promises no
            outcome: the screen's own sentence above says what did not happen. */
         <p className="break-words text-ink-muted">
-          {what && canRetry ? null : "Try again in a moment. "}If it keeps happening, contact us.
+          {what && canRetry ? null : "Try again in a moment. "}
+          <WithContactLink text="If it keeps happening, contact us." />
         </p>
       )}
       {listed.length ? (
@@ -1154,7 +1158,7 @@ export function ProblemNotice({
                support asks for. The full id stays in the text (one click selects it) because
                it is what our request log is searched by. */
             <p className="break-words text-meta text-ink-faint">
-              Error code <span className="select-all break-all font-mono">{problem.traceId}</span>
+              Error code <span className="inline-block max-w-full select-all break-all font-mono">{problem.traceId}</span>
             </p>
           )}
         </div>

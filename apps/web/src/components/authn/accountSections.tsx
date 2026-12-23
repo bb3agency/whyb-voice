@@ -9,13 +9,14 @@
  * own sign-in path.
  */
 
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
 import { AuthProblemNotice } from "@/components/authn/fields";
+import { Bar } from "@/components/authn/skeletons";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -45,47 +46,61 @@ function EmailAddress({ address }: { address: string }) {
 export const ROW_BLOCK = "first:*:first:pt-0 last:*:last:pb-0";
 
 /**
- * The address on file: verified, or a way to verify it.
- *
- * `email` is shown when the page knows it (the client realm reads it from `/v1/me`); a row
- * without it still says whether the address is verified, which is what the session knows.
+ * Set once the code was right. Reading the session again takes the account page off the screen,
+ * so the row that comes back is a new one, and this is how it knows to take the focus.
+ */
+let justVerified = false;
+
+/**
+ * The address on file: verified, or a way to verify it. "Verified" is said of an address that
+ * is on the screen, never by itself.
  */
 export function EmailRow({
   authn,
   email,
-  unread = false,
+  reading = false,
   verified,
   onVerified,
 }: {
   authn: RealmAuthn;
   email?: string | null;
-  /** The page shows the address and could not read it. */
-  unread?: boolean;
+  /** The address is on its way; without this a missing one was not read. */
+  reading?: boolean;
   verified: boolean;
   onVerified: () => void;
 }) {
   const [verifying, setVerifying] = useState(false);
+  const verifiedRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!verified || !justVerified) return;
+    justVerified = false;
+    verifiedRow.current?.focus();
+  }, [verified]);
   const value = (
     <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      {email ? <EmailAddress address={email} /> : null}
-      {unread ? (
-        <span className="text-ink-muted">Not loaded</span>
-      ) : verified ? (
-        <StatusPill tone="ok">Verified</StatusPill>
+      {email ? (
+        <>
+          <EmailAddress address={email} />
+          <StatusPill tone={verified ? "ok" : "warn"}>{verified ? "Verified" : "Not verified"}</StatusPill>
+        </>
+      ) : reading ? (
+        <Bar className="my-1.5 h-3.5 w-40" />
       ) : (
-        <StatusPill tone="warn">Not verified</StatusPill>
+        <span className="text-ink-muted">Not loaded</span>
       )}
     </span>
   );
   if (verified) {
     return (
-      <SettingRow
-        label="Email address"
-        // What rests on a verified address, which is why losing the mailbox matters:
-        // `POST /otp/request` and `POST /password/reset/request` mail only this subject.
-        hint="We send codes here."
-        value={value}
-      />
+      <div ref={verifiedRow} tabIndex={-1} className={`outline-none ${ROW_BLOCK}`}>
+        <SettingRow
+          label="Email address"
+          // What rests on a verified address, which is why losing the mailbox matters:
+          // `POST /otp/request` and `POST /password/reset/request` mail only this subject.
+          hint="We send codes here."
+          value={value}
+        />
+      </div>
     );
   }
   return (
@@ -104,7 +119,14 @@ export function EmailRow({
       />
       {verifying && (
         <div className="max-w-sm pb-5">
-          <EmailVerificationPanel authn={authn} onVerified={onVerified} />
+          <EmailVerificationPanel
+            authn={authn}
+            arrived
+            onVerified={() => {
+              justVerified = true;
+              onVerified();
+            }}
+          />
         </div>
       )}
     </div>

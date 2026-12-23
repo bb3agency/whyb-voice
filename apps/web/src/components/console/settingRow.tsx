@@ -69,7 +69,7 @@ export function SettingRow({
               </InfoTip>
             )}
           </div>
-          {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
+          {hint && <p className="mt-0.5 text-pretty text-meta text-ink-muted">{hint}</p>}
         </div>
         {(valued || control || action) && (
           <div
@@ -78,7 +78,7 @@ export function SettingRow({
             }`}
           >
             {valued && (
-              <div className="min-w-0 flex-1 basis-24 text-body text-ink [overflow-wrap:anywhere] @md:flex-initial @md:basis-auto">
+              <div className="min-w-0 flex-1 basis-24 text-body text-ink [overflow-wrap:anywhere]">
                 {value}
               </div>
             )}

@@ -345,10 +345,8 @@ describe("the integration logs when the read did not answer (§52)", () => {
     expect(container.textContent).not.toContain("Nothing sent yet");
     // Both cards say they did not load instead.
     expect(
-      screen.getAllByText(
-        "Try again in a moment. If it keeps happening, contact us.",
-      ).length,
-    ).toBeGreaterThanOrEqual(2);
+      container.textContent?.split("Try again in a moment. If it keeps happening, contact us.").length,
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("refuses the endpoints failure once, in the card, not twice", async () => {

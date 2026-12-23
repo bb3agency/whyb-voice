@@ -127,6 +127,7 @@ describe("ProblemNotice", () => {
       <ProblemNotice what="Your calls did not load." error={general} onRetry={() => undefined} />,
     );
     expect(container.textContent).toBe("Your calls did not load.If it keeps happening, contact us.Try again");
+    expect(screen.getByRole("link", { name: "contact us" }).getAttribute("href")).toMatch(/^mailto:.+@/);
     // A sentence that says more than "it failed" stays.
     const told = new ApiProblem(503, { ...general, title: "Paused", detail: "Calls are being moved.", status: 503 } as never);
     rerender(<ProblemNotice what="Your calls did not load." error={told} onRetry={() => undefined} />);

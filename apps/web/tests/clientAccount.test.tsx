@@ -6,7 +6,7 @@ import AccountPage from "@/app/c/[slug]/account/page";
 import { VIEW_AS_ADMIN, VIEW_AS_PARAM } from "@/lib/api/session";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 
-import { problem, renderClientPage, stubApi, type Routes } from "./harness";
+import { noContent, problem, renderClientPage, stubApi, type Routes } from "./harness";
 
 /**
  * Your account, inside the console (`/c/<slug>/account`), and `/auth/account`, which keeps the
@@ -139,17 +139,21 @@ describe("/auth/account", () => {
   });
 
   it.each([
-    ["an answer without a business", { ...ME, role: null, organization: null }],
+    ["an answer without a business", { ...ME, role: null, organization: null }, true],
     [
       "the refusal a new login gets",
       problem(403, { type: "urn:whyb:auth/forbidden", title: "No", detail: "No account.", kind: "auth" }),
+      false,
     ],
-  ])("offers a login with no business the way to set one up: %s", async (_, answer) => {
+  ])("offers a login with no business the way to set one up: %s", async (_, answer, hasAddress) => {
     const replace = await renderSignInAccount(answer);
 
     expect(await screen.findByText("You have no business here yet")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Set up your business" }).getAttribute("href")).toBe("/signup");
     expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeTruthy();
+    // "Verified" is said only of an address that is on the screen.
+    expect(screen.queryAllByText("Verified")).toHaveLength(hasAddress ? 1 : 0);
+    expect(screen.queryAllByText("Not loaded")).toHaveLength(hasAddress ? 0 : 1);
     // There is no console to go back to.
     expect(screen.queryByRole("link", { name: "Back to your console" })).toBeNull();
     expect(replace).not.toHaveBeenCalled();
@@ -164,6 +168,45 @@ describe("/auth/account", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back to your console" }).getAttribute("href")).toBe("/c");
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("verifying the address", () => {
+  it("keeps the keyboard at the row: into the panel, and back to the row once it is verified", async () => {
+    let verified = false;
+    stubApi({
+      "/v1/me": { ...ME, role: null, organization: null },
+      "GET /v1/auth/client/session": () => ({
+        realm: "client",
+        subject_id: ME.user_id,
+        mfa_complete: false,
+        email_verified: verified,
+        idle_timeout_seconds: 43_200,
+        stay_signed_in: false,
+      }),
+      "POST /v1/auth/client/otp/request": noContent(),
+      "POST /v1/auth/client/otp/verify": () => {
+        verified = true;
+        return noContent();
+      },
+    });
+    await act(async () => {
+      render(<SignInAccountPage />);
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Verify" }));
+    const send = screen.getByRole("button", { name: "Email me a code" });
+    expect(document.activeElement).toBe(send);
+
+    await act(async () => {
+      fireEvent.click(send);
+    });
+    await act(async () => {
+      fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
+    });
+    const pill = await screen.findByText("Verified");
+    await vi.waitFor(() => expect(document.activeElement?.contains(pill)).toBe(true));
+    expect(document.activeElement?.textContent).toContain("lakshmi@example.com");
   });
 });
 

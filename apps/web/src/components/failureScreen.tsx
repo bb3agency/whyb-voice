@@ -46,15 +46,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Link from "next/link";
 
-import { INLINE_LINK } from "@/components/authn/fields";
 import { BrandWordmark } from "@/components/brand";
 import { ActionButton } from "@/components/arc/feedback";
 import { useUnderPageTop } from "@/components/console/pageTop";
+import { WithContactLink } from "@/components/contactUs";
 import { DisconnectedCall } from "@/components/illustration/disconnectedCall";
 import { MonoValue, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { recoverFromMissingChunk } from "@/components/UpdateWatcher";
 import { ApiProblem } from "@/lib/api/client";
-import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
 
 /** One way out of this screen. The first is rendered as the primary action. */
 export interface Exit {
@@ -124,21 +123,6 @@ function Exits({ exits, before }: { exits: Exit[]; before?: ReactNode }) {
         </Link>
       ))}
     </div>
-  );
-}
-
-/** "contact us" in a sentence, as the link to our mailbox. */
-function WithContactLink({ text }: { text: string }) {
-  const [before, after] = text.split("contact us");
-  if (after === undefined) return text;
-  return (
-    <>
-      {before}
-      <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={`${INLINE_LINK} whitespace-nowrap`}>
-        contact us
-      </a>
-      {after}
-    </>
   );
 }
 

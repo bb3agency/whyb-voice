@@ -27,9 +27,7 @@ import { signInMessage } from "@/lib/authn/problems";
 /** The full-width button an auth card ends with, and the Google button above it: one height. */
 export const AUTH_BUTTON = "w-full min-h-11";
 
-/** A link in the middle of a sentence. */
-export const INLINE_LINK =
-  "rounded-sm text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright";
+export { INLINE_LINK } from "@/components/contactUs";
 
 /**
  * The kit's `Field` round a text input or a `PasswordInput`.

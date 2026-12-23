@@ -68,7 +68,7 @@ export function ResetRequestForm({ authn, title }: { authn: RealmAuthn; title: s
         />
         <p className="text-body text-ink-muted">Valid once, for 1 hour. Using it ends every session.</p>
         <div className="space-y-1">
-          <p className="text-meta text-ink-muted">No email? Check spam, then try another address.</p>
+          <p className="text-meta text-ink-muted">No email? Check spam.</p>
           {/* The way back to the field, so another address does not take a reload. */}
           <button
             type="button"
