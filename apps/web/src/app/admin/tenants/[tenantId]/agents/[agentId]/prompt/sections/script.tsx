@@ -13,6 +13,7 @@ import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
+  FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
   Skeleton,
@@ -133,7 +134,19 @@ export function ScriptSection({
               className={`${FIELD} font-mono text-meta leading-relaxed`}
             />
           </label>
-          {valid.error("body")}
+          {valid.error("body") ?? (
+            // The history lists versions without their words, so the way to today's is said here.
+            <p className={FIELD_HINT}>
+              This replaces the whole script. Copy today&apos;s words from{" "}
+              <Link
+                href={`/admin/tenants/${tenantId}/agents/${agentId}/prompt?section=told`}
+                className="font-emphasis text-brand-strong hover:underline"
+              >
+                What it is told
+              </Link>
+              .
+            </p>
+          )}
           <label className="block">
             <span className={FIELD_LABEL}>What changed and why (optional)</span>
             <input
