@@ -95,7 +95,7 @@ describe("calling off a call-back", () => {
 
     expect(await screen.findByText("Waiting")).toBeTruthy();
     expect(
-      await screen.findByText("Only an account owner can move or cancel a call-back."),
+      await screen.findByText("Only an account owner can change these."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);

@@ -202,7 +202,7 @@ export function CallbacksScreen() {
   });
   // The answer comes when the dialog has gone, wherever the person has scrolled to.
   const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: changedWords });
-  const write = useWriteAccess(session, "leads:dispatch", "move or cancel a call-back");
+  const write = useWriteAccess(session, "leads:dispatch", "change these");
   const [stopping, setStopping] = useState<ScheduledCallback | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const [stoppingMany, setStoppingMany] = useState<string[] | null>(null);
@@ -366,6 +366,7 @@ export function CallbacksScreen() {
       id: "agent",
       header: "Agent",
       hideBelow: "xl",
+      card: "block",
       cell: (row) => agentOf(row),
     },
     {
