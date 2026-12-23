@@ -40,7 +40,7 @@ export function PricePanel({
 
   if (price.isLoading) {
     return (
-      <Section panel headingLevel={3} title="Price per minute">
+      <Section panel headingLevel={3} title="Price a minute">
         <Skeleton rows={2} />
       </Section>
     );
@@ -48,7 +48,7 @@ export function PricePanel({
   // While a form is open it stays, with its receipt, whatever a later read says.
   if (!price.data || (price.isError && open === null)) {
     return (
-      <Section panel headingLevel={3} title="Price per minute">
+      <Section panel headingLevel={3} title="Price a minute">
         <ProblemNotice what="This client's price did not load." error={price.error} onRetry={() => price.refetch()} />
       </Section>
     );
@@ -60,7 +60,7 @@ export function PricePanel({
     <Section
       panel
       headingLevel={3}
-      title="Price per minute"
+      title="Price a minute"
       action={<StatusPill tone={state.special ? "ok" : "neutral"}>{state.special ? "Special" : "Standard"}</StatusPill>}
     >
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">

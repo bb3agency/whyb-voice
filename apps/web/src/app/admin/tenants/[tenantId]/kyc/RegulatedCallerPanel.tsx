@@ -25,11 +25,11 @@ function owesACheck(state: RegulatedCaller): boolean {
 }
 
 function standing(state: RegulatedCaller): string {
-  if (state.decision === true) return "Licensed. Calls out only from a 1600 number";
+  if (state.decision === true) return "Licensed. Outgoing calls blocked";
   if (state.decision === false) return "Not licensed. Can call out";
   if (state.by_business_type) return "Not checked. Outgoing calls blocked";
   if (state.talks_about_money) return "Not checked. Callers ask it about money";
-  return "Not a finance business";
+  return "Not checked. Nothing says it is a finance business";
 }
 
 /**

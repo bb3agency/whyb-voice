@@ -99,11 +99,8 @@ export default function LifecyclePage({
       <PageTop
         status={<StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>{tenantStateLabel(tenant.status)}</StatusPill>}
         summary={
-          tenant.status === "churned"
-            ? undefined
-            : tenant.status === "suspended"
-              ? "Outgoing calls are stopped. Incoming calls are still answered."
-              : "Suspending stops outgoing calls. Incoming calls are still answered."
+          // What suspending would do is said above its button; here only what holds now.
+          tenant.status === "suspended" ? "Outgoing calls are stopped. Incoming calls are still answered." : undefined
         }
       />
 

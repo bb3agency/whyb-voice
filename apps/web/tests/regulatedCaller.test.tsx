@@ -142,7 +142,7 @@ describe("the operator's panel", () => {
 
   it("stays folded for every other business", async () => {
     panel({ ...UNCHECKED, covered: false, by_business_type: false, calls_blocked: false, talks_about_money: false });
-    expect(await screen.findByText("Not a finance business")).toBeTruthy();
+    expect(await screen.findByText("Not checked. Nothing says it is a finance business")).toBeTruthy();
     expect(document.querySelector("details")?.open).toBe(false);
   });
 
