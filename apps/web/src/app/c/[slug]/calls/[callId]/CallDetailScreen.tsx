@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Link2 } from "lucide-react";
+import { Link2, Printer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
@@ -519,6 +519,10 @@ export function CallDetailScreen({
         ...(look && !viewing
           ? [{ id: "link", label: SHARE_LABEL, icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
           : []),
+        // The whole page, conversation included: `globals.css` stands it alone on paper.
+        ...(embedded
+          ? []
+          : [{ id: "print", label: "Print", icon: <Printer aria-hidden className="h-4 w-4" />, onSelect: () => window.print() }]),
       ]}
       phoneVisible={1}
       primaryFirst={false}
@@ -553,7 +557,7 @@ export function CallDetailScreen({
           back={back}
           sourceHref={(source) => href(sourcePath(slug, source))}
           actions={
-            <div className="flex flex-col gap-1.5 sm:items-end">
+            <div className="flex flex-col gap-1.5 sm:items-end print:hidden">
               <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-auto">
                 {buttonAbove ? <CallBackButton callHref={callHref} write={write} /> : null}
                 {actions}

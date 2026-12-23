@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 
+import { IstDateTimeField } from "@/components/admin/istDateTimeField";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { JsonViewer } from "@/components/arc/json-viewer";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -82,10 +83,12 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
   const [testPhone, setTestPhone] = useState("");
   const [asking, setAsking] = useState(false);
   const acts = tool.kind !== "caller_lookup" && !READS.includes(String(tool.config.operation));
-  const run = () => testFeedback.run({ toolId: tool.id, values, testPhone: testPhone.trim() || null });
+  // A day whose time was taken out again ("2026-12-23T") is no value yet.
+  const whole = () => Object.fromEntries(Object.entries(values).filter(([, value]) => !/^\d{4}-\d{2}-\d{2}T$/.test(value)));
+  const run = () => testFeedback.run({ toolId: tool.id, values: whole(), testPhone: testPhone.trim() || null });
   const needsPhone = NEEDS_TEST_PHONE.includes(tool.kind);
   // A calendar action's times are read as YYYY-MM-DDTHH:MM (India time), which is exactly
-  // what a datetime-local input produces; a free-text box let "tomorrow 5pm" through.
+  // what `IstDateTimeField` gives; a free-text box let "tomorrow 5pm" through.
   const timeParams =
     tool.kind === "calendar"
       ? [tool.config.start_param, tool.config.end_param].filter((v) => typeof v === "string")
@@ -119,18 +122,14 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
         {aiParams.map((p) => {
           const nm = String(p.name);
           const isTime = timeParams.includes(nm);
-          return (
-            <div key={nm}>
-              <label className="block">
-                <span className={FIELD_LABEL}>{isTime ? `${nm} (India time)` : nm}</span>
-                <input
-                  className={FIELD}
-                  type={isTime ? "datetime-local" : "text"}
-                  value={values[nm] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [nm]: e.target.value }))}
-                />
-              </label>
-            </div>
+          const put = (value: string) => setValues((v) => ({ ...v, [nm]: value }));
+          return isTime ? (
+            <IstDateTimeField key={nm} label={nm} value={values[nm] ?? ""} onChange={put} />
+          ) : (
+            <label key={nm} className="block">
+              <span className={FIELD_LABEL}>{nm}</span>
+              <input className={FIELD} type="text" value={values[nm] ?? ""} onChange={(e) => put(e.target.value)} />
+            </label>
           );
         })}
       </div>
@@ -191,6 +190,8 @@ function CheckATime({ agentId, session, job, check, minutes }: TryProps & { chec
   const testWithheld = useWithheldFromViewAs(session, "actions.test_unapproved", "test an action the owner has not switched on");
   const testBlocked = check.credential_id !== null && !check.enabled ? testWithheld : null;
   const [at, setAt] = useState("");
+  // A day with its time taken out again is `2026-12-23T`: no time yet.
+  const whole = at.includes(":");
   const startParam = typeof check.config.start_param === "string" ? check.config.start_param : "start";
   const endParam = typeof check.config.end_param === "string" ? check.config.end_param : "end";
   const result = test.data;
@@ -209,7 +210,7 @@ function CheckATime({ agentId, session, job, check, minutes }: TryProps & { chec
         className="mt-3 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!at || testBlocked !== null) return;
+          if (!whole || testBlocked !== null) return;
           test.mutate({
             toolId: check.id,
             values: { [startParam]: at, [endParam]: addMinutesLocal(at, minutes * 3) },
@@ -217,21 +218,13 @@ function CheckATime({ agentId, session, job, check, minutes }: TryProps & { chec
           });
         }}
       >
-        <label className="block">
-          <span className={FIELD_LABEL}>Time to check (India time)</span>
-          <input
-            type="datetime-local"
-            className={`${FIELD} w-auto`}
-            value={at}
-            onChange={(e) => setAt(e.target.value)}
-          />
-        </label>
+        <IstDateTimeField label="Time to check" value={at} onChange={setAt} />
         <ActionButton
           type="submit"
           variant="secondary"
           status={testFeedback.status}
           disabled={testBlocked !== null}
-          waitingFor={at ? null : "Pick a time first."}
+          waitingFor={whole ? null : "Pick a time first."}
           pendingLabel="Checking…"
           successLabel="Checked"
         >

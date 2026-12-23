@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FormFoot } from "@/components/formFoot";
+import { DatePicker } from "@/components/arc/calendar";
 import { useFormValidation } from "@/components/formValidation";
 import {
   FIELD,
@@ -290,7 +291,6 @@ export function LogForm({
   const [asked, setAsked] = useState(today);
   const valid = useFormValidation();
   const phoneField = valid.field("phone", COPY.phoneMissing, "rights-phone-hint");
-  const askedField = valid.field("asked", "Choose the day they asked.", "rights-asked-hint");
 
   const submit = () => {
     const body: RightsRequestIn = {
@@ -355,24 +355,13 @@ export function LogForm({
           {COPY.phoneHint}
         </span>
       </div>
-      <div>
-        <label htmlFor={askedField.id} className={FIELD_LABEL}>
-          {COPY.askedField}
-        </label>
-        <input
-          {...askedField}
-          required
-          max={today}
-          className={FIELD}
-          type="date"
-          value={asked}
-          onChange={(event) => setAsked(event.target.value)}
-        />
-        {valid.error("asked")}
-        <span id="rights-asked-hint" className={FIELD_HINT}>
-          {COPY.askedHint}
-        </span>
-      </div>
+      <DatePicker
+        label={COPY.askedField}
+        hint={COPY.askedHint}
+        max={today}
+        value={asked || null}
+        onChange={(day) => setAsked(day ?? today)}
+      />
       <FormFoot problem={log.error && <ProblemNotice error={log.error} />}>
         <ActionButton
           type="submit"
