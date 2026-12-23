@@ -29,6 +29,7 @@ import { AuthHeading } from "@/components/authPage";
 import { AUTH_BUTTON, AuthField, AuthProblemNotice } from "@/components/authn/fields";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
+import { WrapAddress } from "@/components/wrapAddress";
 import type { RealmAuthn } from "@/lib/authn/realm";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { typedAddress } from "@/lib/authn/typedAddress";
@@ -64,9 +65,13 @@ export function ResetRequestForm({ authn, title }: { authn: RealmAuthn; title: s
         <AuthHeading
           arrived
           title="If that address has an account, a link is on its way"
-          lead="We show this for every address. Nothing else changed."
+          lead={
+            <>
+              You typed <WrapAddress>{email.trim()}</WrapAddress>. We show this for every address.
+            </>
+          }
         />
-        <p className="text-body text-ink-muted">Valid once, for 1 hour. Using it ends every session.</p>
+        <p className="text-body text-ink-muted">Works once, for 1 hour. Using it signs you out everywhere.</p>
         <div className="space-y-1">
           <p className="text-meta text-ink-muted">No email? Check spam.</p>
           {/* The way back to the field, so another address does not take a reload. */}

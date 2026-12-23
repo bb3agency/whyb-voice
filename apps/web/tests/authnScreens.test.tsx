@@ -518,6 +518,8 @@ describe("the reset request tells you nothing either way", () => {
       text,
       "'check your inbox' would be a claim that the account exists",
     ).not.toContain("Check your inbox");
+    // What was typed, so a slip in it is seen; the same words for every address.
+    expect(text).toContain("You typed someone@example.com. We show this for every address.");
   });
 
   it("lets you try another address", async () => {
