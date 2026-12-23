@@ -28,4 +28,4 @@ Nothing here was changed. An answer can be one word.
   One sentence about forwarding codes (`apps/api/forwarding/codes.py`). The menu names "AI help" and "Leads & hours". Who checked a licence.
 
 ## Please check
-- The live credit term is 12 months, as the refund policy says: /pricing prints the live setting.
+- Checked on 23 Dec: the live price list says credit lasts 12 months, as the refund policy does.
