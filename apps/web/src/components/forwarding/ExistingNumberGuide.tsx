@@ -292,7 +292,7 @@ export function ExistingNumberGuide({
                   setAttestMissing(false);
                 }}
               />
-              <span>This number belongs to my business. WHYB Voice may ring it to test the forward.</span>
+              <span>This number belongs to my business. WHYB Voice may ring it to test call forwarding.</span>
             </label>
             {attestMissing && (
               <p id="existing-attest-error" role="alert" className={`${FIELD_NOTE} text-danger`}>

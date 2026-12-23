@@ -77,7 +77,7 @@ const HIDDEN: Hidden = {
  * never shortened to fit a guard.
  */
 const KEPT_VERBATIM = new Set([
-  "This number belongs to my business. WHYB Voice may ring it to test the forward.",
+  "This number belongs to my business. WHYB Voice may ring it to test call forwarding.",
   "This number is my own",
 ]);
 
