@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { accountAction, withAccountCode } from "./accountCode";
 import { apiRequest, type Session } from "./client";
+import { goneIsDone } from "./gone";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -146,9 +147,11 @@ export function useDeleteCredential(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (credentialId: string) =>
-      apiRequest<void>(session, `${CREDS_PATH}/${encodeURIComponent(credentialId)}`, {
-        method: "DELETE",
-      }),
+      goneIsDone(
+        apiRequest<void>(session, `${CREDS_PATH}/${encodeURIComponent(credentialId)}`, {
+          method: "DELETE",
+        }),
+      ),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["actions"] }),
   });
 }
@@ -360,7 +363,7 @@ export function useDeleteSetup(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (setupIds: readonly string[]) =>
-      inTurn(setupIds, (id) => apiRequest<void>(session, setupPath(id), { method: "DELETE" })),
+      inTurn(setupIds, (id) => goneIsDone(apiRequest<void>(session, setupPath(id), { method: "DELETE" }))),
     onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }

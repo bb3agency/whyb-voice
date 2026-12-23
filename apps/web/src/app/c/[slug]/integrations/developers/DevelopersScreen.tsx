@@ -35,7 +35,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
-import { CopyRow } from "../../lead-sources/IssuedSecretNotice";
+import { CopyRow, SecretNeverSeen } from "../../lead-sources/IssuedSecretNotice";
 import { OnceDrawer } from "../OnceDrawer";
 import { SEND_RESULTS } from "../anchors";
 import {
@@ -510,7 +510,19 @@ function MakeKeyDrawer({
           />
         </label>
         {/* The key is in the answer and is shown once, so this waits for it. */}
-        <FormFoot busy={create.isPending} problem={create.error && <ProblemNotice error={create.error} />}>
+        <FormFoot
+          busy={create.isPending}
+          problem={
+            create.error && (
+              <>
+                <ProblemNotice error={create.error} />
+                <SecretNeverSeen error={create.error}>
+                  If it is in your list now, revoke it and make another: its key cannot be shown.
+                </SecretNeverSeen>
+              </>
+            )
+          }
+        >
           <ActionButton variant="secondary" onClick={close} disabled={create.isPending}>
             Cancel
           </ActionButton>

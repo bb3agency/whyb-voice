@@ -21,7 +21,7 @@ export function ActionRows({ label, children, className = "" }: { label?: string
 
 const NARROW = {
   row: "flex flex-wrap items-center gap-x-3 gap-y-2",
-  lead: "shrink-0",
+  lead: "max-w-full shrink-0",
   words: "flex-1 basis-24",
   wordy: "flex-1 basis-72",
   when: "shrink-0",
@@ -32,7 +32,7 @@ const NARROW = {
 // to the later one, so a list without chips or times has no hole where they would stand.
 const WIDE = {
   row: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @md:grid @md:grid-cols-[minmax(0,1fr)_auto] @3xl:col-span-full @3xl:grid-cols-subgrid @3xl:gap-x-0",
-  lead: "shrink-0 @3xl:row-start-1 @3xl:pr-5",
+  lead: "max-w-full shrink-0 @3xl:row-start-1 @3xl:pr-5",
   words: "order-1 basis-full @md:order-none @md:row-start-2 @3xl:col-start-2 @3xl:row-start-1",
   when: "shrink-0 @md:col-start-2 @md:row-start-1 @md:justify-self-end @3xl:col-start-3 @3xl:pl-5",
   action:
@@ -112,7 +112,7 @@ export function ActionRow({
         <div className={`whitespace-nowrap text-meta tabular-nums text-ink-muted ${place.when}`}>{when}</div>
       ) : null}
       {action ? (
-        <div className={`flex items-center gap-2 ${place.action}`}>{action}</div>
+        <div className={`flex max-w-full flex-wrap items-center gap-2 ${place.action}`}>{action}</div>
       ) : null}
     </li>
   );

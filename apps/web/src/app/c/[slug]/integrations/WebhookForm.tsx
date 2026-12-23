@@ -9,6 +9,7 @@ import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { useCreateEndpoint, type OutboundEvent } from "@/lib/api/integrations";
 
+import { SecretNeverSeen } from "../lead-sources/IssuedSecretNotice";
 import { EndpointExtras, wireExtras, type ExtrasState } from "./EndpointExtras";
 import { EventChoices, INPUT } from "./EventChoices";
 import { EveryCallChoice } from "./EveryCallChoice";
@@ -99,7 +100,17 @@ export function WebhookForm({
           onChange={setExtras}
           disabled={!write.allowed}
         />
-        <FormFoot busy={create.isPending} problem={create.error && <ProblemNotice error={create.error} />}>
+        <FormFoot busy={create.isPending} problem={
+            create.error && (
+              <>
+                <ProblemNotice error={create.error} />
+                <SecretNeverSeen error={create.error}>
+                  If the address is in your list now, use its menu for a new signing secret. Adding it again makes
+                  a second one.
+                </SecretNeverSeen>
+              </>
+            )
+          }>
           <ActionButton variant="secondary" onClick={onClose} disabled={create.isPending}>
             Cancel
           </ActionButton>

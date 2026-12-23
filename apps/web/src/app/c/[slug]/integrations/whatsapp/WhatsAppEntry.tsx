@@ -56,7 +56,7 @@ export function WhatsAppEntry({
   return (
     <ProviderBox
       {...about}
-      state={<StatusPill tone={state.tone}>{state.text}</StatusPill>}
+      state={<StatusPill wrap tone={state.tone}>{state.text}</StatusPill>}
       action={button("Manage WhatsApp")}
     >
       <AccountLine>

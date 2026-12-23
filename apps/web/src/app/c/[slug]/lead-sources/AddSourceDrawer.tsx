@@ -21,7 +21,7 @@ import { useClientRealm } from "@/lib/api/session";
 import type { useCreateLeadSource } from "@/lib/api/leadSources";
 
 import { ChoiceCards } from "@/components/console/choiceCards";
-import { IssuedSecretNotice, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
+import { IssuedSecretNotice, SecretNeverSeen, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
 import {
   META_SOURCE,
   PUSH_SOURCES,
@@ -160,6 +160,10 @@ export function AddSourceDrawer({
             {create.error != null && (
               <div className="basis-full">
                 <ProblemNotice error={create.error} />
+                <SecretNeverSeen error={create.error}>
+                  If it is in your list now, issue it a new {isPush ? "address" : "secret"} there. Adding it again
+                  makes a second one.
+                </SecretNeverSeen>
               </div>
             )}
             <ActionButton variant="secondary" onClick={close} disabled={create.isPending}>

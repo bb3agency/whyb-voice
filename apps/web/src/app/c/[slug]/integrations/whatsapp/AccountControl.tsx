@@ -318,7 +318,8 @@ function History({
       <ul className="divide-y divide-line">
         {history.data.map((row) => {
           const who = row.name ?? (row.phone_last4 ? `Number ending ${row.phone_last4}` : "Number not kept");
-          const outcome = OUTCOMES[row.outcome];
+          const outcome = lookup(OUTCOMES, row.outcome) ?? OUTCOMES.unconfirmed;
+          const from = lookup(SOURCES, row.source);
           return (
             <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0">
               <div className="min-w-0">
@@ -336,7 +337,7 @@ function History({
                   )}
                 </p>
                 <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                  {messageName(row.what)}. {SOURCES[row.source]}. {formatIST(row.at)}
+                  {messageName(row.what)}. {from ? `${from}. ` : null}{formatIST(row.at)}
                 </p>
                 {row.reason && <p className="text-meta text-ink">{notSentWords(row.reason)}</p>}
               </div>

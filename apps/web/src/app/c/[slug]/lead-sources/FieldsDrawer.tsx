@@ -6,7 +6,7 @@ import { Plus, X } from "lucide-react";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { capturedDetails, useLeadFields, type LeadFields } from "@/lib/api/leadFields";
 import {

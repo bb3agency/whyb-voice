@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/interior/copy-button";
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, formatIST } from "@/components/ui";
-import { API_BASE } from "@/lib/api/client";
+import { leavesDoubt } from "@/lib/api/afterWrite";
+import { API_BASE, ApiProblem } from "@/lib/api/client";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { PushSetup } from "./PushSetup";
@@ -151,6 +152,15 @@ function Issued({ issued }: { issued: IssuedSecret }) {
       )}
     </div>
   );
+}
+
+/**
+ * Under the refusal of a press that makes something with a secret in its answer: when no answer
+ * came, the thing may exist with a secret nobody saw, and pressing again makes a second one.
+ */
+export function SecretNeverSeen({ error, children }: { error: unknown; children: ReactNode }) {
+  const lost = error instanceof ApiProblem && leavesDoubt(error) && (error.status === 0 || error.status >= 500);
+  return lost ? <p className="mt-2 text-meta text-ink-muted">{children}</p> : null;
 }
 
 export function CopyRow({

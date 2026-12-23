@@ -457,7 +457,7 @@ export function ConnectedAccounts({
                       name={s.label}
                       state={
                         s.mine.some(needsReconnect) ? (
-                          <StatusPill tone="warn">Needs reconnecting</StatusPill>
+                          <StatusPill wrap tone="warn">Needs reconnecting</StatusPill>
                         ) : (
                           <StatusPill tone="ok">Connected</StatusPill>
                         )
@@ -491,7 +491,7 @@ export function ConnectedAccounts({
                         key={s.kind}
                         service={s.kind}
                         name={s.label}
-                        state={s.available ? null : <StatusPill>Not available yet</StatusPill>}
+                        state={s.available ? null : <StatusPill wrap>Not available yet</StatusPill>}
                         what={whatWeDo(s)}
                         result={signInResult(s.kind)}
                         // Nothing to press while it cannot be connected: no dead button.
@@ -603,7 +603,8 @@ function ReplaceKey({
         replace.mutate(
           {
             id: saved.id,
-            secret,
+            // A copied key often brings a space with it, which the service would refuse.
+            secret: secret.trim(),
             expected_version: saved.version,
             key_id: paired ? keyId.trim() : null,
           },
@@ -724,7 +725,7 @@ function AddKey({
           {
             kind,
             label,
-            secret,
+            secret: secret.trim(),
             non_secret: kind === "razorpay" ? { key_id: keyId.trim() } : null,
           },
           { onSuccess: (made) => onDone(made.id) },

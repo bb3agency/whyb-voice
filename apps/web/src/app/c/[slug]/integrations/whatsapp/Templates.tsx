@@ -188,7 +188,7 @@ function MessageRow({
             {group.templates.map((t) => templateLanguageLabel(t.language)).join(", ")}
           </p>
         </div>
-        <span className="flex shrink-0 items-center gap-4">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {same ? (
             <StatusPill tone={state.tone}>{state.text}</StatusPill>
           ) : (

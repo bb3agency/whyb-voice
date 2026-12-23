@@ -27,6 +27,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { goneIsDone } from "./gone";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -113,7 +114,7 @@ export function useResendTeamCode(session: Session) {
 
 export function useRemoveTeamContact(session: Session) {
   return useContactMutation(session, async (id: string) => {
-    await apiRequest<void>(session, `${CONTACTS_PATH}/${id}`, { method: "DELETE" });
+    await goneIsDone(apiRequest<void>(session, `${CONTACTS_PATH}/${id}`, { method: "DELETE" }));
     return undefined;
   });
 }

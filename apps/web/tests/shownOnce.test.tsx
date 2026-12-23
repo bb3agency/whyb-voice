@@ -8,7 +8,7 @@ import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
 import { LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
-import { renderClientPage, stillLoading } from "./harness";
+import { noReply, renderClientPage, stillLoading } from "./harness";
 
 /**
  * A key or a signing secret is shown once, in the answer to the press that made it. Closing
@@ -115,5 +115,21 @@ describe("what is shown once is never lost", () => {
     const reload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(reload);
     expect(reload.defaultPrevented).toBe(true);
+  });
+
+  it("says what to do when no answer came, so that nobody makes a second key", async () => {
+    await renderClientPage(<DevelopersPage />, {
+      "/v1/me": OWNER,
+      "/v1/agents": [],
+      "/v1/api-keys": { keys: [], api_versions: [], grantable_scopes: [] },
+      "/v1/api-keys/activity": { requests: [] },
+      "POST /v1/api-keys": noReply(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Make a key" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Website" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the key" }));
+    expect(await screen.findByText(/revoke it and make another/)).toBeTruthy();
+    // Answered, though not with a key: the drawer can be closed again.
+    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
