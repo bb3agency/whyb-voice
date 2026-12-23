@@ -210,7 +210,7 @@ function Control({
         onValueChange={move}
         aria-label={label}
         aria-valuetext={unit ? `${shownNumber(value, step)} ${unit}` : shownNumber(value, step)}
-        className="mt-3 touch:mt-0"
+        className="mt-3 touch:mt-0 print:hidden"
       />
       {/* The touch slider is 44px tall around the same thin line, so the words close up to it. */}
       {hint && <p className="mt-2 text-sm text-ink-muted touch:-mt-1.5">{hint}</p>}
@@ -581,7 +581,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       className="mt-12 grid gap-8 sm:mt-16 lg:grid-cols-[1fr_1.15fr] lg:gap-12 print:block print:space-y-6"
     >
       {/* --- Inputs -------------------------------------------------------------- */}
-      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8 lg:self-start">
+      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-8 lg:self-start print:break-inside-avoid">
         <h3 className="text-xl font-semibold text-ink sm:text-2xl">
           Your numbers
         </h3>

@@ -22,7 +22,7 @@ import { DrawnButton, Panel, Tag, Window } from "@/components/marketing/home/moc
 /** A rupee amount the illustration does not state. Same idea as `MaskedPhone`. */
 export function MaskedAmount({ className = "" }: { className?: string }) {
   return (
-    <span className={`tabular-nums tracking-wider text-ink-faint ${className}`}>₹ ••,•••</span>
+    <span className={`whitespace-nowrap tabular-nums tracking-wider text-ink-faint ${className}`}>₹ ••,•••</span>
   );
 }
 
@@ -90,12 +90,12 @@ export function CreditOverviewMock({ voiceLabel }: { voiceLabel: string | null }
         </span>
         <span className="mt-3 flex items-center gap-3 border-b border-line pb-1.5 text-[12px] font-semibold text-ink-muted">
           <span className="flex-1">Credit left</span>
-          <span className="w-20 shrink-0 text-right">Bought</span>
+          <span className="shrink-0 text-right">Bought</span>
         </span>
         {lots.map((lot) => (
           <span key={lot.bought} className="flex items-center gap-3 border-b border-line/60 py-2.5 text-[12px]">
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="flex items-center gap-2">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <MaskedAmount className="font-emphasis" />
                 {lot.first && <Tag tone="brand">Spent first</Tag>}
               </span>
@@ -103,7 +103,7 @@ export function CreditOverviewMock({ voiceLabel }: { voiceLabel: string | null }
                 <span className={`block h-full rounded-full bg-ink/20 ${lot.spent}`} />
               </span>
             </span>
-            <span className="w-20 shrink-0 text-right text-ink-muted">{lot.bought}</span>
+            <span className="shrink-0 text-right text-ink-muted">{lot.bought}</span>
           </span>
         ))}
       </span>
@@ -118,34 +118,34 @@ export function SpendingLimitMock() {
     { label: "Limit on your plan", value: "5,000 minutes", strong: false },
   ] as const;
   return (
-    <Panel className="mk-rise mk-s2 p-4 sm:p-5">
+    <Panel className="mk-rise mk-s2 p-3 sm:p-5">
       <span className="block text-[13px] font-semibold text-ink">Your spending limit</span>
       <span className="mt-3 flex flex-col gap-2 text-[12px]">
         {rows.map((row) => (
           <span key={row.label} className="flex items-baseline justify-between gap-3">
             <span className="text-ink-muted">{row.label}</span>
-            <span className={`tabular-nums ${row.strong ? "font-semibold text-ink" : "text-ink"}`}>
+            <span className={`shrink-0 tabular-nums ${row.strong ? "font-semibold text-ink" : "text-ink"}`}>
               {row.value}
             </span>
           </span>
         ))}
         <span className="flex items-baseline justify-between gap-3">
           <span className="text-ink-muted">Used so far</span>
-          <span className="flex items-baseline gap-1 tabular-nums text-ink">
+          <span className="flex shrink-0 items-baseline gap-1 tabular-nums text-ink">
             1,284 min · <MaskedAmount />
           </span>
         </span>
       </span>
       <span className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4">
-        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[12px] font-emphasis text-ink-muted">
+        <span className="flex min-w-16 flex-1 flex-col gap-1 whitespace-nowrap text-[12px] font-emphasis text-ink-muted">
           <span>Minutes</span>
-          <span className="rounded-md bg-surface px-2.5 py-1.5 text-[12px] tabular-nums text-ink ring-1 ring-brand/50">
+          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[12px] tabular-nums text-ink ring-1 ring-brand/50">
             3000
           </span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1 text-[12px] font-emphasis text-ink-muted">
+        <span className="flex min-w-16 flex-1 flex-col gap-1 whitespace-nowrap text-[12px] font-emphasis text-ink-muted">
           <span>Spend (₹)</span>
-          <span className="rounded-md bg-surface px-2.5 py-1.5 text-[12px] text-ink-faint ring-1 ring-line">
+          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[12px] text-ink-faint ring-1 ring-line">
             no limit
           </span>
         </span>
@@ -179,12 +179,12 @@ export function CreditHistoryMock() {
     { when: "1 Sep", what: "Calls", sign: "−" },
   ] as const;
   return (
-    <Panel className="mk-rise mk-s2 p-4 sm:p-5">
+    <Panel className="mk-rise mk-s2 p-3 sm:p-5">
       <span className="block text-[13px] font-semibold text-ink">Your credit history</span>
       <span className="mt-3 flex items-center gap-2 sm:gap-3 border-b border-line pb-1.5 text-[12px] font-semibold text-ink-muted">
-        <span className="w-14 shrink-0">When</span>
+        <span className="w-12 shrink-0 whitespace-nowrap sm:w-14">When</span>
         <span className="min-w-0 flex-1">What</span>
-        <span className="w-20 shrink-0 text-right">Amount</span>
+        <span className="shrink-0 text-right sm:w-20">Amount</span>
         <span className="hidden w-20 shrink-0 text-right sm:block">Balance after</span>
         <span className="hidden w-4 shrink-0 sm:block" />
       </span>
@@ -193,9 +193,9 @@ export function CreditHistoryMock() {
           key={`${entry.when}-${i}`}
           className="flex items-center gap-2 border-b border-line/60 py-2.5 text-[12px] last:border-b-0 sm:gap-3"
         >
-          <span className="w-14 shrink-0 text-ink-muted">{entry.when}</span>
-          <span className="min-w-0 flex-1 break-words text-ink">{entry.what}</span>
-          <span className="flex w-20 shrink-0 items-baseline justify-end gap-0.5 text-ink">
+          <span className="w-12 shrink-0 whitespace-nowrap sm:w-14 text-ink-muted">{entry.when}</span>
+          <span className="min-w-0 flex-1 text-ink">{entry.what}</span>
+          <span className="flex shrink-0 items-baseline sm:w-20 justify-end gap-0.5 text-ink">
             {entry.sign}
             <MaskedAmount />
           </span>
