@@ -40,7 +40,7 @@ export function CreditLeft({ credit, compact = false }: { credit: Credit; compac
   const empty = tiers !== null && tiers.every((tier) => tier.minutes <= 0);
   return (
     <span className={compact ? "inline" : "block"}>
-      <span className={`tabular-nums ${empty ? "font-semibold text-warn" : "text-ink"}`}>
+      <span className={`tabular-nums ${compact ? "mr-2" : ""} ${empty ? "font-semibold text-warn" : "text-ink"}`}>
         {tiers
           ? tiers.map((tier, index) => (
               // One quality to a line in the list, where a dot between two was left alone at the
@@ -56,22 +56,26 @@ export function CreditLeft({ credit, compact = false }: { credit: Credit; compac
       </span>
       {rupees && (
         <span
-          className={`tabular-nums ${compact ? "ml-2" : "block"} text-meta ${overdrawn ? "font-semibold text-danger" : "text-ink-muted"}`}
+          // In a header an amount and its words move to the next line together: split, "balance"
+          // stood in front of the amount after it.
+          className={`tabular-nums ${compact ? "mr-2 inline-block whitespace-nowrap" : "block"} text-meta ${overdrawn ? "font-semibold text-danger" : "text-ink-muted"}`}
         >
           {/* Visible, not screen-reader only: red alone is not a state a sighted
               colour-blind operator can read (WCAG 1.4.1). */}
           {overdrawn && "Overdrawn: "}
           {/* The minus never ends one line with its amount on the next: a debt would then read
               as money left. */}
-          <span className="whitespace-nowrap">{rupees}</span>
+          <span className={compact ? undefined : "whitespace-nowrap"}>{rupees}</span>
           {compact && !overdrawn && " balance"}
         </span>
       )}
       {/* Minutes are priced pack by pack, so rupees in no pack show no minutes. Saying so
           keeps "0 min" and a positive balance from reading as a contradiction. */}
       {credit.credit_unpacked_inr && /[1-9]/.test(credit.credit_unpacked_inr) && (
-        <span className={`tabular-nums ${compact ? "ml-2" : "block"} text-meta text-ink-muted`}>
-          {formatINRExact(credit.credit_unpacked_inr)} not in a pack yet
+        <span
+          className={`tabular-nums ${compact ? "inline-block whitespace-nowrap" : "block"} text-meta text-ink-muted`}
+        >
+          <span className={compact ? undefined : "whitespace-nowrap"}>{formatINRExact(credit.credit_unpacked_inr)}</span> not in a pack yet
         </span>
       )}
     </span>

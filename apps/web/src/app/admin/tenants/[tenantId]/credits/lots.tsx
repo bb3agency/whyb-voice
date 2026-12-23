@@ -16,8 +16,17 @@ import { lookup } from "@/lib/lookup";
  * the rate is the RUNG's, never the vendor's. An operator reconciling an invoice reads the
  * vendor on the model-pricing panel.
  */
-export function lotRates(lot: CreditLot): string {
-  return `${lot.clear_label} ${formatRupeeRateExact(lot.clear_inr_per_min)}/min · ${lot.studio_label} ${formatRupeeRateExact(lot.studio_inr_per_min)}/min`;
+export function LotRates({ lot }: { lot: CreditLot }) {
+  return (
+    <>
+      <span className="block whitespace-nowrap">
+        {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min
+      </span>
+      <span className="block whitespace-nowrap">
+        {lot.studio_label} {formatRupeeRateExact(lot.studio_inr_per_min)}/min
+      </span>
+    </>
+  );
 }
 
 /** The lot's id as a line of a receipt's details, or nothing when the write opened none. */

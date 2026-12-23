@@ -216,7 +216,7 @@ export function TermsForm({
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="AI model surcharge (₹ / minute)" id="terms-llm-surcharge" hint="Only on a model the client picked. Empty unless agreed.">
-            <RupeeInput id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} />
+            <RupeeInput commas id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} />
           </Field>
           <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns. On our own call loop, also caps incoming calls answered at once.">
             <input id="terms-concurrency" value={draft.concurrency_ceiling} disabled={!write.allowed} onChange={(event) => set("concurrency_ceiling", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("concurrency_ceiling")} />

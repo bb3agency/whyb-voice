@@ -217,9 +217,7 @@ export function rupeeFault(raw: string): RupeeFault | null {
   return null;
 }
 
-const DIGITS_ONLY =
-  "Digits only, with at most two decimal places — no commas, no ₹ sign, no spaces " +
-  "(so 2500.10, not ₹2,500.10). Up to eight digits before the decimal point.";
+const DIGITS_ONLY = "Digits only, at most two decimals, like 2500.10.";
 
 export function rupeeProblem(raw: string): string | null {
   switch (rupeeFault(raw)) {
@@ -251,7 +249,7 @@ export function adjustmentAmountProblem(raw: string): string | null {
     case "missing":
       return "Enter how much of that entry to take back.";
     case "shape":
-      return `${DIGITS_ONLY} Never a minus sign — the direction comes from the entry.`;
+      return `${DIGITS_ONLY} No minus sign: the direction comes from the entry.`;
     case "zero":
       return "A correction has to move something. Enter the amount that was wrong.";
     default:

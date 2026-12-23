@@ -192,7 +192,7 @@ describe("the agreement history prints both rungs of the price", () => {
   it("prints an em dash for a rung a plan genuinely does not quote", async () => {
     // Unset is not zero, on either rung: "₹0/min" is free minutes and an absent rate is a
     // plan that quotes none. The dash is the only honest rendering of the second.
-    await render(
+    const { container } = await render(
       twoRungPlan({
         overage_rate_second_inr: null,
         overage_rate_value_inr: null,
@@ -202,11 +202,12 @@ describe("the agreement history prints both rungs of the price", () => {
 
     expect(cells).toContain("₹8.0000");
     expect(cells).not.toContain("₹0.0000");
-    // Three dashes now, and the third is the point of the change below: Until, Value /
-    // min, and the model surcharge this fixture also does not quote. Counted rather than
+    // Two dashes: the second overage and the model surcharge this fixture also does not quote. An
+    // agreement with no end says so in words. Counted rather than
     // located by index because the count is what caught the column being added without
     // its em-dash rule.
-    expect(cells.filter((cell) => cell === "—")).toHaveLength(3);
+    expect(cells.filter((cell) => cell === "—")).toHaveLength(2);
+    expect(container.textContent).toContain("no end date");
   });
 
   /**

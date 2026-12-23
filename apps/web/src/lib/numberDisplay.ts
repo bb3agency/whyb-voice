@@ -139,7 +139,7 @@ export function formatPayableINR(value: string | null | undefined): string {
  * "× 20 min = ₹142.50" would make an invoice line fail the check a client performs on it.
  */
 export function formatRupeeRateExact(value: string): string {
-  return `₹${grouped(value)}`;
+  return `₹${groupedDigits(value)}`;
 }
 
 /**
@@ -154,13 +154,13 @@ export function carrierRent(
   rupees?: string | null,
 ): string {
   if (rupees) return formatRupeeRateExact(withoutPadding(rupees));
-  const figure = grouped(withoutPadding(amount));
+  const figure = groupedDigits(withoutPadding(amount));
   if (currency === "INR") return formatRupeeRateExact(figure);
   return currency === "USD" ? `$${figure}` : `${figure} (currency not known)`;
 }
 
 /** The same digits, the whole part grouped the Indian way: "2421.02" is "2,421.02". A text that is not plain digits stays as sent. */
-function grouped(figure: string): string {
+export function groupedDigits(figure: string): string {
   const parts = /^(\d+)(\.\d+)?$/.exec(figure);
   return parts ? `${groupIndian(parts[1] ?? "")}${parts[2] ?? ""}` : figure;
 }

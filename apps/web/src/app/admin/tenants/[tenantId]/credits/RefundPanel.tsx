@@ -232,7 +232,7 @@ export function RefundPanel({
         </Field>
 
         <Field
-          label="Why"
+          label="Why (required)"
           id="refund-reason"
           hint="Your own words, up to 280 characters."
           why="A later review of money leaving reads this."

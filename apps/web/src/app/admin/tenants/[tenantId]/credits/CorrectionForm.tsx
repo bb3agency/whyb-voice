@@ -202,7 +202,7 @@ export function CorrectionForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
-              label="Amount to take back (₹)"
+              label="Amount to take back"
               id="adjust-amount"
               hint="Digits only, like 50000.00."
               why="Never more than what is left of the entry, and no minus sign. It is saved exactly as typed."
@@ -365,7 +365,7 @@ function CorrectionOutcome({
         tone={result.recorded ? "ok" : "neutral"}
         title={
           result.recorded
-            ? `Corrected: ${formatINRExact(result.delta_inr)} ${tookCredit ? "taken back" : "credited back"}`
+            ? `Corrected: ${formatINRExact(result.delta_inr.replace(/^-/, ""))} ${tookCredit ? "taken back" : "credited back"}`
             : "Already corrected. Nothing moved"
         }
       >

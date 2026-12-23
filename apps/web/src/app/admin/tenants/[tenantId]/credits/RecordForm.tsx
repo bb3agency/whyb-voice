@@ -256,7 +256,7 @@ export function RecordForm({
           </Field>
 
           <Field
-            label="Amount received (₹)"
+            label="Amount received"
             id="topup-amount"
             hint="Digits only, like 2500.10."
             why="Never rounded. It is saved exactly as typed."

@@ -249,7 +249,7 @@ async function fillTopUp(reference: string, amount: string) {
   fireEvent.change(screen.getByLabelText("Type the reference again"), {
     target: { value: reference },
   });
-  fireEvent.change(screen.getByLabelText("Amount received (₹)"), {
+  fireEvent.change(screen.getByLabelText("Amount received"), {
     target: { value: amount },
   });
 }
@@ -269,7 +269,7 @@ async function fillCorrection(
     "Entry to correct",
   )) as HTMLSelectElement;
   fireEvent.change(select, { target: { value: entryId } });
-  fireEvent.change(screen.getByLabelText("Amount to take back (₹)"), {
+  fireEvent.change(screen.getByLabelText("Amount to take back"), {
     target: { value: amount },
   });
   fireEvent.change(screen.getByLabelText("Type the amount again"), {
@@ -297,7 +297,7 @@ async function fillRestatement(
     "Payment to restate",
   )) as HTMLSelectElement;
   fireEvent.change(select, { target: { value: paymentRef } });
-  fireEvent.change(screen.getByLabelText("Total the bank moved (₹)"), {
+  fireEvent.change(screen.getByLabelText("Total the bank moved"), {
     target: { value: total },
   });
   fireEvent.change(screen.getByLabelText("Type the total again"), {
@@ -454,7 +454,7 @@ describe("the credits screen", () => {
       "Bank reference (UTR / RRN)",
     )) as HTMLInputElement;
     fireEvent.change(ref, { target: { value: "UTR-900042" } });
-    fireEvent.change(screen.getByLabelText("Amount received (₹)"), {
+    fireEvent.change(screen.getByLabelText("Amount received"), {
       target: { value: "2500.00" },
     });
 
@@ -481,7 +481,7 @@ describe("the credits screen", () => {
 
     await fillTopUp("UTR-900042", "₹2,500.10");
 
-    expect(screen.getByText(/no commas, no ₹ sign/)).toBeDefined();
+    expect(screen.getByText(/Digits only, at most two decimals/)).toBeDefined();
     expect(
       (screen.getByRole("button", { name: /^Credit / }) as HTMLButtonElement)
         .disabled,
@@ -665,7 +665,7 @@ describe("correcting a wrong entry", () => {
     // The admin session with the tenant in the path, never an impersonating one (D-22).
     expect(post?.headers["X-Impersonate-Org"]).toBeUndefined();
 
-    await screen.findByText("Corrected: -₹2,500.00 taken back");
+    await screen.findByText("Corrected: ₹2,500.00 taken back");
     expect(document.body.textContent).toContain(
       "The entry it cancels is still there too",
     );
@@ -773,7 +773,7 @@ describe("correcting a wrong entry", () => {
       screen.getByText(/Enter how much of that entry to take back/),
     ).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText("Amount to take back (₹)"), {
+    fireEvent.change(screen.getByLabelText("Amount to take back"), {
       target: { value: "2500.00" },
     });
     expect(correctButton().disabled).toBe(true);
@@ -806,7 +806,7 @@ describe("correcting a wrong entry", () => {
     await fillCorrection(ENTRY, "-2500.00");
     expect(
       screen.getByText(
-        /Never a minus sign — the direction comes from the entry/,
+        /No minus sign: the direction comes from the entry/,
       ),
     ).toBeDefined();
     expect(correctButton().disabled).toBe(true);
@@ -878,7 +878,7 @@ describe("correcting a wrong entry", () => {
       (screen.getByLabelText("Why (required)") as HTMLInputElement).value,
     ).toBe("wrong client");
     expect(
-      (screen.getByLabelText("Amount to take back (₹)") as HTMLInputElement)
+      (screen.getByLabelText("Amount to take back") as HTMLInputElement)
         .value,
     ).toBe("600.01");
   });
@@ -1013,7 +1013,7 @@ describe("restating an under-recorded payment", () => {
     // literal match would pin the indentation rather than the words.
     const said = document.body.textContent?.replace(/\s+/g, " ") ?? "";
     expect(said).toContain("total the bank moved, not the difference");
-    expect(said).toContain("Total the bank moved (₹)");
+    expect(said).toContain("Total the bank moved");
     expect(said).toContain("The full statement amount");
   });
 
@@ -1054,7 +1054,7 @@ describe("restating an under-recorded payment", () => {
       screen.getByText(/Enter the TOTAL the bank moved, not the difference/),
     ).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText("Total the bank moved (₹)"), {
+    fireEvent.change(screen.getByLabelText("Total the bank moved"), {
       target: { value: "50000.00" },
     });
     expect(restateButton().disabled).toBe(true);
@@ -1116,7 +1116,7 @@ describe("restating an under-recorded payment", () => {
     await screen.findByText(/That reference already credits ₹50000.00/);
     expect(document.body.textContent).toContain("not the difference");
     expect(
-      (screen.getByLabelText("Total the bank moved (₹)") as HTMLInputElement)
+      (screen.getByLabelText("Total the bank moved") as HTMLInputElement)
         .value,
     ).toBe("47500.00");
   });

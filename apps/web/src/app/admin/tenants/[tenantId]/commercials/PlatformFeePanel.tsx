@@ -234,9 +234,10 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
         </StatusPill>
       </div>
       <p className="text-meta text-ink-muted">
+        {`Raised ${formatISTDate(charge.issued_at)}. Grace ends ${formatISTDate(charge.grace_ends_at)}.`}
         {charge.paid_at
-          ? `Raised ${formatISTDate(charge.issued_at)}. Paid ${formatISTDate(charge.paid_at)}${charge.payment_method === "manual" ? " by bank transfer" : " online"}.`
-          : `Raised ${formatISTDate(charge.issued_at)}. Grace ends ${formatISTDate(charge.grace_ends_at)}.`}
+          ? ` Paid ${formatISTDate(charge.paid_at)}${charge.payment_method === "manual" ? " by bank transfer" : " online"}.`
+          : null}
       </p>
       {open && (
         <form

@@ -24,7 +24,7 @@ import type { CreditLot } from "@/lib/api/creditLots";
 
 import { FoldedPanel } from "../FoldedPanel";
 import type { Act } from "./acts";
-import { LotOrigin, lotRates } from "./lots";
+import { LotOrigin, LotRates } from "./lots";
 import { NoPackLadder } from "./OverrideForm";
 
 /**
@@ -68,7 +68,8 @@ export function WalletHistory({
       <Section panel headingLevel={3} title="Wallet history" description="Every entry on this client's wallet, newest first.">
         <SegmentedControl
           label="Filter the history"
-          className="pb-3"
+          // Six short words wrap on a phone: in a row that scrolls, two of them were out of sight.
+          className="pb-3 max-sm:flex-wrap"
           options={FILTERS}
           value={filter}
           onValueChange={(next) => setFilter(next as Filter)}
@@ -90,6 +91,11 @@ export function WalletHistory({
       </FoldedPanel>
     </div>
   );
+}
+
+/** The columns without the row menus, for a person who may not write: an empty one would say nothing. */
+function readable<T>(columns: DataColumn<T>[], mayAct: boolean): DataColumn<T>[] {
+  return mayAct ? columns : columns.filter((column) => column.id !== "menu");
 }
 
 function ViewCaption({ title, children }: { title: string; children?: React.ReactNode }) {
@@ -215,7 +221,7 @@ function LedgerView({
     <>
       <DataTable
         rows={rows}
-        columns={columns}
+        columns={readable(columns, onAct !== null)}
         getRowId={(entry) => entry.id}
         label="Credit ledger, newest first"
       />
@@ -302,7 +308,7 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
       </ViewCaption>
       <DataTable
         rows={wallet.payments}
-        columns={columns}
+        columns={readable(columns, onAct !== null)}
         getRowId={(payment) => payment.payment_ref}
         label="Bank transfers behind the ledger"
       />
@@ -334,7 +340,11 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
     {
       id: "rates",
       header: "Frozen rates",
-      cell: (lot) => <span className="text-meta text-ink-muted">{lotRates(lot)}</span>,
+      cell: (lot) => (
+        <span className="block text-meta text-ink-muted">
+          <LotRates lot={lot} />
+        </span>
+      ),
     },
     {
       id: "origin",
@@ -387,7 +397,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
         <>
           <DataTable
             rows={[...lots]}
-            columns={columns}
+            columns={readable(columns, canReprice && onAct !== null)}
             getRowId={(lot) => lot.lot_id}
             label="Credit lots, oldest spent first"
           />

@@ -228,7 +228,7 @@ function TrialFacts({ state }: { state: TrialStatus }) {
         title={
           state.active
             ? `On us for ${formatCountOf(state.days_remaining ?? 0, "more day", "more days")}, until ${formatIST(state.ends_at, { year: true })}`
-            : `Their trial ended ${state.ended_at ? formatIST(state.ended_at, { year: true }) : ""} (${trialStatusLabel(state.status)})`
+            : `Their trial ended ${state.ended_at ? formatIST(state.ended_at, { year: true }) : ""}${state.status === "ended" ? "" : ` (${trialStatusLabel(state.status)})`}`
         }
       >
         {state.ended_reason ? `“${state.ended_reason}”` : null}

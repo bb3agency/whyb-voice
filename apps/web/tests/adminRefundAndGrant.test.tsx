@@ -213,7 +213,7 @@ async function fillRefund(over: { amount?: string; confirm?: string } = {}) {
   fireEvent.change(screen.getByLabelText(/How much to refund/), {
     target: { value: over.amount ?? "" },
   });
-  fireEvent.change(screen.getByLabelText("Why", { selector: "#refund-reason" }), {
+  fireEvent.change(screen.getByLabelText("Why (required)", { selector: "#refund-reason" }), {
     target: { value: "double charged on the September top-up" },
   });
   fireEvent.change(screen.getByLabelText(/Type the payment reference again/), {
@@ -227,7 +227,7 @@ async function fillGrant(amount = "5000", confirm?: string) {
   fireEvent.change(await screen.findByLabelText("How much to give"), {
     target: { value: amount },
   });
-  fireEvent.change(screen.getByLabelText("Why", { selector: "#grant-reason" }), {
+  fireEvent.change(screen.getByLabelText("Why (required)", { selector: "#grant-reason" }), {
     target: { value: "apology for the outage on 14 Sep" },
   });
   fireEvent.change(screen.getByLabelText(/Type the grant amount again/), {
@@ -405,7 +405,7 @@ describe("refunding a payment", () => {
     fireEvent.change(screen.getByLabelText(/How much to refund/), {
       target: { value: "601" },
     });
-    fireEvent.change(screen.getByLabelText("Why", { selector: "#refund-reason" }), {
+    fireEvent.change(screen.getByLabelText("Why (required)", { selector: "#refund-reason" }), {
       target: { value: "client asked for the rest back" },
     });
     fireEvent.change(screen.getByLabelText(/Type the payment reference again/), {
@@ -429,7 +429,7 @@ describe("refunding a payment", () => {
     fireEvent.change(await screen.findByLabelText("Payment to refund"), {
       target: { value: REF },
     });
-    fireEvent.change(screen.getByLabelText("Why", { selector: "#refund-reason" }), {
+    fireEvent.change(screen.getByLabelText("Why (required)", { selector: "#refund-reason" }), {
       target: { value: "client asked for the rest back" },
     });
     await waitFor(() =>

@@ -183,7 +183,7 @@ export function RestatementForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
-            label="Total the bank moved (₹)"
+            label="Total the bank moved"
             id="restate-total"
             hint="The full statement amount, like 50000.00."
             why="The whole amount on the statement line, not only the part that is missing. Digits only, saved exactly as typed."

@@ -204,7 +204,7 @@ export function GrantPanel({
         </Field>
 
         <Field
-          label="Why"
+          label="Why (required)"
           id="grant-reason"
           hint="Your own words, kept on the entry."
           why="A later review of an unexplained credit reads this."

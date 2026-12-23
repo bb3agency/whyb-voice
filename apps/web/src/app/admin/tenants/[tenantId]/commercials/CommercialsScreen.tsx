@@ -275,16 +275,18 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
   const columns: DataColumn<PlanRow>[] = [
     {
       id: "from",
-      header: "From",
+      header: "From, until",
       cell: (row) => (
-        // Under the date: beside it, this table was cut at the panel's edge at 1440px.
+        // One under the other: with a column each, this table was cut at the panel's edge at 1440px.
         <span className="flex flex-col items-start gap-1 whitespace-nowrap">
           {row.effective_from ? formatIST(row.effective_from, { year: true }) : "always"}
+          <span className="text-meta text-ink-muted">
+            {row.effective_to ? `until ${formatIST(row.effective_to, { year: true })}` : "no end date"}
+          </span>
           {row.id === inEffectId && <StatusPill tone="ok">In effect</StatusPill>}
         </span>
       ),
     },
-    { id: "until", header: "Until", className: "whitespace-nowrap", cell: (row) => (row.effective_to ? formatIST(row.effective_to, { year: true }) : "—") },
     { id: "retainer", className: "whitespace-nowrap", header: "Retainer (retired)", align: "right", cell: (row) => money(row.monthly_fee_inr) ?? "—" },
     {
       id: "included",

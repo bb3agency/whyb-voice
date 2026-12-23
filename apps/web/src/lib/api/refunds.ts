@@ -151,10 +151,7 @@ export function refundBlockReason(draft: RefundDraft): string | null {
   if (typed !== "") {
     switch (rupeeFault(typed)) {
       case "shape":
-        return (
-          "Digits only, with at most two decimal places — no commas, no ₹ sign, no " +
-          "spaces (so 2500.10, not ₹2,500.10). Leave it empty to refund the whole payment."
-        );
+        return "Digits only, at most two decimals, like 2500.10. Leave it empty to refund the whole payment.";
       case "zero":
         return "A refund has to move money. Leave the amount empty to refund the whole payment.";
       default:
