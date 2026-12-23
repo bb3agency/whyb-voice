@@ -78,24 +78,24 @@ Judged from the code, not from a picture: the spreadsheet form (09-58, 09-59; th
 ## Round 2
 | row | fixed in commit | or why not |
 |---|---|---|
-| N28 N29 N30 | c23f794f9 | read from `/v1/me` `needs_1600_number` and the launch check; the server's gate is untouched |
-| 09-5 09-28 09-8 09-87 09-80 09-35 09-62 09-119 09-73 09-36 09-117 | c3efaea77 | |
-| 09-14 09-23 10-60 | bbb4d48f2 | on a phone Connect stays on its own line, 8px under "Changed here": the two and "Use the shared settings" need 330px and have 254 |
-| 10-55 10-100 10-209 39-35 | c3efaea77 | |
-| 10-56 | c3efaea77 426b3908c bbb4d48f2 | |
-| 10-201 N3 | 307472491 (kit) | |
-| N27 | cdba7371b (kit) | seen |
+| N28 N29 N30 | 10c446d50 | read from `/v1/me` `needs_1600_number` and the launch check; the server's gate is untouched |
+| 09-5 09-28 09-8 09-87 09-80 09-35 09-62 09-119 09-73 09-36 09-117 | 379b65a92 | |
+| 09-14 09-23 10-60 | ba8306584 | on a phone Connect stays on its own line, 8px under "Changed here": the two and "Use the shared settings" need 330px and have 254 |
+| 10-55 10-100 10-209 39-35 | 379b65a92 | |
+| 10-56 | 379b65a92 ac741813f ba8306584 | |
+| 10-201 N3 | fccc4ca8b (kit) | |
+| N27 | 971f36adf (kit) | seen |
 | 10-188 | | meant: `ShellNotices` shows two strips in full on a wide screen, each one line, and folds from the third |
 | 10-138 | | the server's wording (apps/api/forwarding/codes.py) |
 | 10-157 | | consent wording: founder |
-| N1 N2 N4 N6 N7 N8 N22 N23 N24 N26 N32 N33 N38 N39 N40 N42 | c3efaea77 | |
-| N5 | c3efaea77 426b3908c | |
-| N20 | 426b3908c 498c08f2a | |
-| N34 | 426b3908c | |
-| N31 N36 | c23f794f9 | |
-| N35 | c23f794f9 426b3908c | |
+| N1 N2 N4 N6 N7 N8 N22 N23 N24 N26 N32 N33 N38 N39 N40 N42 | 379b65a92 | |
+| N5 | 379b65a92 ac741813f | |
+| N20 | ac741813f 096dccc3e | |
+| N34 | ac741813f | |
+| N31 N36 | 10c446d50 | |
+| N35 | 10c446d50 ac741813f | |
 | N21 | | not a fault: one piece (`LineStatusPill`) draws both; the check had taken the script out of the page's answer only, so the page said Draft and the list did not |
-| N37 | addf23417 (kit) | |
-| N25 | cdba7371b (kit), 6bd26e1e0 | |
-| N41 | cdba7371b | seen |
-| 05 N27, on a campaign | 91feb44b9 | |
+| N37 | 85a31af45 (kit) | |
+| N25 | 971f36adf (kit), a6a5fe082 | |
+| N41 | 971f36adf | seen |
+| 05 N27, on a campaign | d11781ce0 | |

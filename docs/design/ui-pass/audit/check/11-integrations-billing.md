@@ -108,78 +108,78 @@ Known and waiting, not counted as faults: 13-3 and 13-39 (founder or server), 13
 
 | row | fixed in commit, or why not |
 |---|---|
-| 11-15 | 176a9ac23, caf22b8b0: row of jumps; done steps and "What WHYB Voice can do" folded; 3 deliveries shown. 1440: 5,485 px (was 5,839), 375: 8,907 (was 10,548), 320: 9,730 (was 11,145) |
-| 11-17 | 176a9ac23 |
-| 39-69 | 176a9ac23 |
-| 11-87 | 176a9ac23 |
-| 11-88 | 176a9ac23 |
-| 11-85 | 176a9ac23 |
-| 11-48 | 176a9ac23 |
-| 11-49 | 176a9ac23 |
-| 11-36 | 176a9ac23 |
-| 11-103 | 176a9ac23 |
-| 35 Integrations 2 | 176a9ac23 |
-| 35 Integrations 19 | 176a9ac23 |
-| 35 Integrations 9 | 176a9ac23 |
-| 35 Integrations 17 | 176a9ac23 |
-| 11-86 | 176a9ac23, caf22b8b0 |
-| 12-66 | 6898443ae |
-| 12-8 | 6898443ae |
-| 35 Billing 8 | 6898443ae |
-| 12-15 | 6898443ae |
-| 12-5 | 6898443ae |
-| 12-44 | 6898443ae |
-| 12-58 | 6898443ae |
-| 35 Billing 19 | 6898443ae |
-| 39-18 | 6898443ae, caf22b8b0: after the first draw only the strip on top still moves the page (.07 / .12) |
-| 39-57 | caf22b8b0: campaign and Improve; only the strip still moves them |
-| 12-77 | caf22b8b0: no box is drawn when there are no days |
-| 13-9 | f2cfb4fe4 |
-| 13-7 | f2cfb4fe4 |
-| 13-28 | f2cfb4fe4 |
-| 13-58 | f2cfb4fe4 |
-| 13-148 | f2cfb4fe4 |
-| 13-151 | f2cfb4fe4 |
-| 13-139 | 3c5cbd31c: lib/clock.ts sets one rule for the app, a set hour is "9pm" and a moment is "11:30 pm". Alerts follow it already; the booking hours of an integration broke it and are now "9am – 6pm". The instruction stored for the agent keeps its form, because it is read back. |
-| N1 | 176a9ac23 |
-| N2 | 176a9ac23 |
-| N3 | 176a9ac23 |
-| N4 | 176a9ac23 |
-| N5 | 176a9ac23 |
-| N6 | 176a9ac23 |
-| N7 | 176a9ac23 |
-| N8 | 176a9ac23 |
-| N11 | 176a9ac23 |
-| N12 | 176a9ac23 |
-| N13 | 176a9ac23 |
-| N23 | 176a9ac23 |
-| N24 | 176a9ac23 |
-| N25 | 176a9ac23 |
-| N29 | 176a9ac23 |
-| N30 | 176a9ac23 |
-| N31 | 176a9ac23 |
-| N32 | 176a9ac23 |
-| N33 | 176a9ac23 |
-| N34 | 176a9ac23 |
-| N35 | 176a9ac23 |
-| N36 | 176a9ac23 |
-| N38 | 176a9ac23 |
-| N9 | 6898443ae |
-| N10 | 6898443ae |
-| N14 | 6898443ae |
-| N15 | 6898443ae |
-| N16 | 6898443ae |
-| N17 | 6898443ae |
-| N18 | 6898443ae |
-| N40 | 6898443ae |
-| N20 | f2cfb4fe4 |
-| N21 | f2cfb4fe4 |
-| N26 | f2cfb4fe4 |
-| N27 | f2cfb4fe4 |
-| N28 | f2cfb4fe4 |
-| N41 | f2cfb4fe4 |
-| N19 | done in the kit by its owner, 1156042d3 |
+| 11-15 | bab1d85aa, 64ae2c535: row of jumps; done steps and "What WHYB Voice can do" folded; 3 deliveries shown. 1440: 5,485 px (was 5,839), 375: 8,907 (was 10,548), 320: 9,730 (was 11,145) |
+| 11-17 | bab1d85aa |
+| 39-69 | bab1d85aa |
+| 11-87 | bab1d85aa |
+| 11-88 | bab1d85aa |
+| 11-85 | bab1d85aa |
+| 11-48 | bab1d85aa |
+| 11-49 | bab1d85aa |
+| 11-36 | bab1d85aa |
+| 11-103 | bab1d85aa |
+| 35 Integrations 2 | bab1d85aa |
+| 35 Integrations 19 | bab1d85aa |
+| 35 Integrations 9 | bab1d85aa |
+| 35 Integrations 17 | bab1d85aa |
+| 11-86 | bab1d85aa, 64ae2c535 |
+| 12-66 | c454077c8 |
+| 12-8 | c454077c8 |
+| 35 Billing 8 | c454077c8 |
+| 12-15 | c454077c8 |
+| 12-5 | c454077c8 |
+| 12-44 | c454077c8 |
+| 12-58 | c454077c8 |
+| 35 Billing 19 | c454077c8 |
+| 39-18 | c454077c8, 64ae2c535: after the first draw only the strip on top still moves the page (.07 / .12) |
+| 39-57 | 64ae2c535: campaign and Improve; only the strip still moves them |
+| 12-77 | 64ae2c535: no box is drawn when there are no days |
+| 13-9 | 67146e73c |
+| 13-7 | 67146e73c |
+| 13-28 | 67146e73c |
+| 13-58 | 67146e73c |
+| 13-148 | 67146e73c |
+| 13-151 | 67146e73c |
+| 13-139 | b29ad3aaa: lib/clock.ts sets one rule for the app, a set hour is "9pm" and a moment is "11:30 pm". Alerts follow it already; the booking hours of an integration broke it and are now "9am – 6pm". The instruction stored for the agent keeps its form, because it is read back. |
+| N1 | bab1d85aa |
+| N2 | bab1d85aa |
+| N3 | bab1d85aa |
+| N4 | bab1d85aa |
+| N5 | bab1d85aa |
+| N6 | bab1d85aa |
+| N7 | bab1d85aa |
+| N8 | bab1d85aa |
+| N11 | bab1d85aa |
+| N12 | bab1d85aa |
+| N13 | bab1d85aa |
+| N23 | bab1d85aa |
+| N24 | bab1d85aa |
+| N25 | bab1d85aa |
+| N29 | bab1d85aa |
+| N30 | bab1d85aa |
+| N31 | bab1d85aa |
+| N32 | bab1d85aa |
+| N33 | bab1d85aa |
+| N34 | bab1d85aa |
+| N35 | bab1d85aa |
+| N36 | bab1d85aa |
+| N38 | bab1d85aa |
+| N9 | c454077c8 |
+| N10 | c454077c8 |
+| N14 | c454077c8 |
+| N15 | c454077c8 |
+| N16 | c454077c8 |
+| N17 | c454077c8 |
+| N18 | c454077c8 |
+| N40 | c454077c8 |
+| N20 | 67146e73c |
+| N21 | 67146e73c |
+| N26 | 67146e73c |
+| N27 | 67146e73c |
+| N28 | 67146e73c |
+| N41 | 67146e73c |
+| N19 | done in the kit by its owner, 7e6b9c225 |
 | N22 | kit (console/pageTop.tsx): line in KIT-REQUESTS |
 | N37 | the client-frame fixer has it |
 | N39 | kit (interior/copy-button.tsx, as 13-43): line in KIT-REQUESTS |
-| 30 New: Team, after a removal | f2cfb4fe4: the answer comes into view with the focus |
+| 30 New: Team, after a removal | 67146e73c: the answer comes into view with the focus |

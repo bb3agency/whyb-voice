@@ -46,24 +46,24 @@ Still by code only: 31-2 ("Opening your console…" was replaced by the console 
 - Account pages, both realms, 1440 and 375: "Sign out" refused says "You may still be signed in" under its own row, focus stays on the button, a second press sends again; also offline (client page). settingRow.tsx on a phone: "Sign out" and "Try again" stay on their row at the right edge now.
 - "Sign out everywhere": the refusal stays in the dialog, focus on the button, "Try again" sends again; Escape closes it and focus goes back, and it is held while the request runs.
 - Stay signed in: "Saving" is announced, a refusal is announced under the row and the switch goes back.
-- "Confirm it is still you" (9eab8a83f): "Signing out…", then "You may still be signed in" and "Try again" in the dialog, which stays, also on Escape and offline. When the session was already over it leaves the page.
-- "Still there?" (9eab8a83f): "Signing you out…" on a cover over the whole window, then "You may still be signed in" with the one button. Escape does not uncover it and Tab reaches nothing else; also offline.
+- "Confirm it is still you" (41d96d6e0): "Signing out…", then "You may still be signed in" and "Try again" in the dialog, which stays, also on Escape and offline. When the session was already over it leaves the page.
+- "Still there?" (41d96d6e0): "Signing you out…" on a cover over the whole window, then "You may still be signed in" with the one button. Escape does not uncover it and Tab reaches nothing else; also offline.
 
 ## Round 2
 | row | fixed in commit, or why not |
 |---|---|
-| 20-22 | e2aa427c2: a pill only beside an address, "Not loaded" without one, grey while it is read; all three account pages |
-| 20-12 | e2aa427c2: "The list did not load." stays after "Set up my business" |
-| 31-3 | e2aa427c2: "Not confirmed yet." and "Still paused.", read out each time |
-| 31-1, N20-1 | e2aa427c2: Verify puts the focus on "Email me a code"; after the code it is on the email row |
-| 01-81 | e2aa427c2: 12px in both forms |
-| N20-2, N20-3, N20-4, N20-7, N20-9, N20-10, N20-13 | e2aa427c2 |
+| 20-22 | 7c8afe44d: a pill only beside an address, "Not loaded" without one, grey while it is read; all three account pages |
+| 20-12 | 7c8afe44d: "The list did not load." stays after "Set up my business" |
+| 31-3 | 7c8afe44d: "Not confirmed yet." and "Still paused.", read out each time |
+| 31-1, N20-1 | 7c8afe44d: Verify puts the focus on "Email me a code"; after the code it is on the email row |
+| 01-81 | 7c8afe44d: 12px in both forms |
+| N20-2, N20-3, N20-4, N20-7, N20-9, N20-10, N20-13 | 7c8afe44d |
 | N20-5 | not a fault: the words came from the test answer ("already_owner"). The server has no such refusal (no match in apps/api or packages) |
-| N20-6 | e2aa427c2: in the shared notice, so on every screen; the code is kept whole |
-| N20-8, N20-12 | e2aa427c2: the account pages are 96px wider, the action stays at the right edge (settingRow.tsx), hints leave no word alone |
-| N20-11 | e2aa427c2: hint dropped, its room kept under the box so 30-55 (no jump) stays fixed |
-| N20-14, N20-15, N20-16, N20-18 | 76143421d |
-| N20-17 | 76143421d, and 7670f16c7 (no break inside "six-digit") |
-| 39-60 | 7670f16c7: a grey card until the link has been read |
-| 39-61 | 7670f16c7: no frame of its own before the console's; the logo only after 0.8 s |
-| found while looking | 3675cbd13: a refused sign-out on the account page always starts with "You may still be signed in" |
+| N20-6 | 7c8afe44d: in the shared notice, so on every screen; the code is kept whole |
+| N20-8, N20-12 | 7c8afe44d: the account pages are 96px wider, the action stays at the right edge (settingRow.tsx), hints leave no word alone |
+| N20-11 | 7c8afe44d: hint dropped, its room kept under the box so 30-55 (no jump) stays fixed |
+| N20-14, N20-15, N20-16, N20-18 | 0c691e3c5 |
+| N20-17 | 0c691e3c5, and 29b697286 (no break inside "six-digit") |
+| 39-60 | 29b697286: a grey card until the link has been read |
+| 39-61 | 29b697286: no frame of its own before the console's; the logo only after 0.8 s |
+| found while looking | b9a214205: a refused sign-out on the account page always starts with "You may still be signed in" |

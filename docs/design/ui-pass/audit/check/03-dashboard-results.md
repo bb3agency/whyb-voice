@@ -51,25 +51,25 @@ Of these, judged from the code and not seen on screen: 03-51 (an answer in the a
 
 | row | fixed in commit, or why not |
 |---|---|
-| 03-3 | ed06f06db |
-| 03-23 | 164c79eba (completed now takes the first chart green) |
-| 03-37 | 164c79eba |
-| 03-48 | 164c79eba (both cards 421 to 658.6, both table heads at 476) |
-| 39-75, dashboard part | 164c79eba. "Details" underlines while the row is under the mouse; a notice in a panel has no ground to turn grey |
-| N1 | ed06f06db, with a test. 6 requests for the wording over the page's whole life instead of 19 in 6 s |
-| N2 | ed06f06db, with tests. Tests only: the sample never fails a draft |
-| N3 | ed06f06db |
-| N4 | 164c79eba. At every width, also 1440: tick, then button with its reason beside it, as the other two forms |
-| N5, N6, N7 | 164c79eba |
-| N8 | ed06f06db |
-| N9 | ed06f06db. Up to four agents, the rows stand taller, so the drawing ends about where the busy-hours grid does |
-| N10 | ed06f06db, c7cf1e5f2 |
-| N11 | 164c79eba |
-| N12 | ed06f06db |
-| N13, N14, N15 | ed06f06db |
-| N16 | ed06f06db (last hour), 164c79eba (quality) |
-| N17, N18 | 164c79eba |
-| N19, N20 | 164c79eba, seen on a campaign; the inbound line draws the same component |
-| N21 | 164c79eba |
-| N22 | ed06f06db |
-| seen on the way | c7cf1e5f2: on a phone, what follows a table in a panel had lost its 12px |
+| 03-3 | d9780dd9d |
+| 03-23 | 732dbb27a (completed now takes the first chart green) |
+| 03-37 | 732dbb27a |
+| 03-48 | 732dbb27a (both cards 421 to 658.6, both table heads at 476) |
+| 39-75, dashboard part | 732dbb27a. "Details" underlines while the row is under the mouse; a notice in a panel has no ground to turn grey |
+| N1 | d9780dd9d, with a test. 6 requests for the wording over the page's whole life instead of 19 in 6 s |
+| N2 | d9780dd9d, with tests. Tests only: the sample never fails a draft |
+| N3 | d9780dd9d |
+| N4 | 732dbb27a. At every width, also 1440: tick, then button with its reason beside it, as the other two forms |
+| N5, N6, N7 | 732dbb27a |
+| N8 | d9780dd9d |
+| N9 | d9780dd9d. Up to four agents, the rows stand taller, so the drawing ends about where the busy-hours grid does |
+| N10 | d9780dd9d, aa5d12dd5 |
+| N11 | 732dbb27a |
+| N12 | d9780dd9d |
+| N13, N14, N15 | d9780dd9d |
+| N16 | d9780dd9d (last hour), 732dbb27a (quality) |
+| N17, N18 | 732dbb27a |
+| N19, N20 | 732dbb27a, seen on a campaign; the inbound line draws the same component |
+| N21 | 732dbb27a |
+| N22 | d9780dd9d |
+| seen on the way | aa5d12dd5: on a phone, what follows a table in a panel had lost its 12px |

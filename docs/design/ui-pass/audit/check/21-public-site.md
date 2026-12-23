@@ -58,22 +58,22 @@ Printed (A4): home, ROI, pricing, security, solutions, Privacy, clinics, price g
 ## Round 2
 | row | fixed in commit | or why not |
 |---|---|---|
-| 21-41 | 277cd2ad1 | "What it does not do" folds on a phone, except in Follow-up: that list holds the 9am-9pm and do-not-call rules, which UX-DOCTRINE section 3 keeps in view. One drawing per part. At 375: /solutions 11,626px, /industries 12,993px, home 23,877px |
-| 21-73 | 277cd2ad1 | |
-| 22-10 | 277cd2ad1 | |
-| 22-34 | 277cd2ad1 | the JSON sample on /developers keeps its straight marks: it is code |
-| 22-50 | 277cd2ad1 | |
-| 22-56 | 277cd2ad1 | |
-| 39-63 | 277cd2ad1 | class only, no word changed |
+| 21-41 | b260a9f7d | "What it does not do" folds on a phone, except in Follow-up: that list holds the 9am-9pm and do-not-call rules, which UX-DOCTRINE section 3 keeps in view. One drawing per part. At 375: /solutions 11,626px, /industries 12,993px, home 23,877px |
+| 21-73 | b260a9f7d | |
+| 22-10 | b260a9f7d | |
+| 22-34 | b260a9f7d | the JSON sample on /developers keeps its straight marks: it is code |
+| 22-50 | b260a9f7d | |
+| 22-56 | b260a9f7d | |
+| 39-63 | b260a9f7d | class only, no word changed |
 | 07-65 | | left on the coordinator's word: a console row |
 | 22-16 | | waits for the founder |
-| N1, N2 | 277cd2ad1 | /industries had a sixth one ("We set the questions up with you"): main's own sentence is back |
-| N3 | 277cd2ad1 | /pricing: headline and voice choice only. The price guide: once in the text and once in its sum. Other pages: once in the text, and in the month's sum |
-| N4 | 277cd2ad1 | |
-| N5 | 277cd2ad1 | not on purpose: see the report |
-| N6 | 277cd2ad1 | |
-| N7 | 277cd2ad1 | one sentence for every integration page |
-| N8, N9, N10 | 277cd2ad1 | |
-| N11, N12, N13, N14, N15 | 277cd2ad1 | |
-| N16 | 277cd2ad1 | /legal and /legal/terms left: legal wording, ask first |
-| N17 | 277cd2ad1 | |
+| N1, N2 | b260a9f7d | /industries had a sixth one ("We set the questions up with you"): main's own sentence is back |
+| N3 | b260a9f7d | /pricing: headline and voice choice only. The price guide: once in the text and once in its sum. Other pages: once in the text, and in the month's sum |
+| N4 | b260a9f7d | |
+| N5 | b260a9f7d | not on purpose: see the report |
+| N6 | b260a9f7d | |
+| N7 | b260a9f7d | one sentence for every integration page |
+| N8, N9, N10 | b260a9f7d | |
+| N11, N12, N13, N14, N15 | b260a9f7d | |
+| N16 | b260a9f7d | /legal and /legal/terms left: legal wording, ask first |
+| N17 | b260a9f7d | |

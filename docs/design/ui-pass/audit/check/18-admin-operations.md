@@ -95,35 +95,35 @@ O/RateCardPanel.tsx, looked at as it is now (config, Billing and pricing, 1440, 
 
 | row | fixed in commit | or why not |
 |---|---|---|
-| N1, 19-89 | afce2eb8b |
-| 18-24 | c13ddea5e | the name and the consent form report their edits too, else the guard would have switched their question off |
-| 38-44 | 0cc74b3b7 |
-| 19-31, N2 (lists), N3 | b0e95dc31 |
-| 19-1, N2 (voice response time), N6, N7, N29 | f67a55a24 | 19-1: the head is "Turns", the note says they are timed |
-| N27 | 6908a4de6 |
-| 17-91, N8 | 3d131f03d |
-| N14, N15 | c13ddea5e |
-| N16 | c13ddea5e, 521146347 |
-| N4 | 9845c9e2a (landed with the other fixer's commit), 521146347 |
-| N5, N26, N28 (the pages) | 9845c9e2a (landed with the other fixer's commit) |
-| N28 (the lists and folds) | b0e95dc31, 3d131f03d |
-| N9 | 9845c9e2a | |
-| 18-33 | 9845c9e2a | |
-| 18-79 | 9845c9e2a (value to description: one gap on every row, 1440 and 375) | |
-| 18-131 | 9845c9e2a | |
-| 18-134 | 37f53cda2, d7494e9e1 (feet of 20 to 25px, 1440 and 375) | |
-| 18-184 | 9845c9e2a, d7494e9e1 (one notice, `Refused` in ops/ReadFailure.tsx; the healer page in its own commit after) | |
-| 38-81 | 9845c9e2a ("Queued" shows in the button) | |
-| N10 | 9845c9e2a | |
-| N11 | 9845c9e2a | |
-| N12 | 9845c9e2a ("Reset" alone in a narrow row) | |
-| N13 | 9845c9e2a | |
-| N17 | 9845c9e2a | |
-| N18 | 9845c9e2a | |
-| N19 | 9845c9e2a | |
-| N20 | 9845c9e2a | |
-| N21 | 9845c9e2a | |
-| N22 | 9845c9e2a | |
-| N23 | 9845c9e2a | |
-| N24 | 9845c9e2a | |
-| N25 | 37f53cda2 (the two switches side by side, the two read-only panels under them) | |
+| N1, 19-89 | 408c7b25b |
+| 18-24 | aabe63df9 | the name and the consent form report their edits too, else the guard would have switched their question off |
+| 38-44 | a18d9b784 |
+| 19-31, N2 (lists), N3 | cd4b27149 |
+| 19-1, N2 (voice response time), N6, N7, N29 | 69f9a1ce0 | 19-1: the head is "Turns", the note says they are timed |
+| N27 | 894831333 |
+| 17-91, N8 | 4daed0812 |
+| N14, N15 | aabe63df9 |
+| N16 | aabe63df9, 8175409e2 |
+| N4 | b1cd5ec1c (landed with the other fixer's commit), 8175409e2 |
+| N5, N26, N28 (the pages) | b1cd5ec1c (landed with the other fixer's commit) |
+| N28 (the lists and folds) | cd4b27149, 4daed0812 |
+| N9 | b1cd5ec1c | |
+| 18-33 | b1cd5ec1c | |
+| 18-79 | b1cd5ec1c (value to description: one gap on every row, 1440 and 375) | |
+| 18-131 | b1cd5ec1c | |
+| 18-134 | c51eaaaee, 04cd28de0 (feet of 20 to 25px, 1440 and 375) | |
+| 18-184 | b1cd5ec1c, 04cd28de0 (one notice, `Refused` in ops/ReadFailure.tsx; the healer page in its own commit after) | |
+| 38-81 | b1cd5ec1c ("Queued" shows in the button) | |
+| N10 | b1cd5ec1c | |
+| N11 | b1cd5ec1c | |
+| N12 | b1cd5ec1c ("Reset" alone in a narrow row) | |
+| N13 | b1cd5ec1c | |
+| N17 | b1cd5ec1c | |
+| N18 | b1cd5ec1c | |
+| N19 | b1cd5ec1c | |
+| N20 | b1cd5ec1c | |
+| N21 | b1cd5ec1c | |
+| N22 | b1cd5ec1c | |
+| N23 | b1cd5ec1c | |
+| N24 | b1cd5ec1c | |
+| N25 | c51eaaaee (the two switches side by side, the two read-only panels under them) | |

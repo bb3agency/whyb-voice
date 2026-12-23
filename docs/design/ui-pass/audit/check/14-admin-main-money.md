@@ -83,13 +83,13 @@ Judged from the pictures or the after-save records; where neither shows the stat
 
 | row | fixed in commit, or why not |
 |---|---|
-| 14-4 | 846ee94ea: the phone bar names the first service; its link reads "Open" there, or the bar was two lines |
-| 15-127 | 846ee94ea: Contest is filled |
-| 15-137, 15-82, 15-37 | 526b68ce0 |
-| N1, N3, N4, N5, N12, N13, N21, N23, N24 | 526b68ce0 (N12: From and Until in one column) |
-| N2, N7, N9, N10, N26 | 5bc4207dc (N10: margin with its share, calls with their minutes; fits at 1440, still scrolls at 1280 with the client pinned) |
-| N6, N16, N17, N18, N19, N20, N22 | 846ee94ea |
-| N14 | addf23417 (look.css, went in with another fixer's commit) |
-| N15 | 307472491 (another fixer): the address goes on after its @, whole at every width |
-| N25 | 1d4d96c99: under the drawer's head |
+| 14-4 | 0fb78f11d: the phone bar names the first service; its link reads "Open" there, or the bar was two lines |
+| 15-127 | 0fb78f11d: Contest is filled |
+| 15-137, 15-82, 15-37 | a1cf1ffb1 |
+| N1, N3, N4, N5, N12, N13, N21, N23, N24 | a1cf1ffb1 (N12: From and Until in one column) |
+| N2, N7, N9, N10, N26 | d85f4a2de (N10: margin with its share, calls with their minutes; fits at 1440, still scrolls at 1280 with the client pinned) |
+| N6, N16, N17, N18, N19, N20, N22 | 0fb78f11d |
+| N14 | 85a31af45 (look.css, went in with another fixer's commit) |
+| N15 | fccc4ca8b (another fixer): the address goes on after its @, whole at every width |
+| N25 | 4f8f91930: under the drawer's head |
 | R1 to R6 | not ours, file left alone |

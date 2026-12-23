@@ -1,6 +1,6 @@
 # Check: Calls, Leads, Follow-ups, Call-backs, Make a call (07, 08, 33 and 39-8, 39-11, 39-12, 39-67, 06-107, 06-128, 04-38)
 
-Preview copies of 23 Dec, 00:16 to 01:45. 33-15 was looked at again in the copy of 01:43, after commit e4f426e16: focus now rests on the panel that takes the place of the button (bulk stage, add to campaign, delete a view, replace, delete an outcome). Rows marked in the last list were judged from the code, because the sample data cannot reach the state.
+Preview copies of 23 Dec, 00:16 to 01:45. 33-15 was looked at again in the copy of 01:43, after commit 6fda36be3: focus now rests on the panel that takes the place of the button (bulk stage, add to campaign, delete a view, replace, delete an outcome). Rows marked in the last list were judged from the code, because the sample data cannot reach the state.
 
 ## Not right
 
@@ -28,7 +28,7 @@ Preview copies of 23 Dec, 00:16 to 01:45. 33-15 was looked at again in the copy 
 | 8 | C | Staff notes, /calls/<id>, /callbacks, /follow-ups, all widths | "Only an account owner can…" does not start where the text around it starts: 2 px left inside a panel, 1 px right on the page | components/ui.tsx:1181 (`border-l-2 pl-3` cancelled by an outer margin) | Offset by exactly 14 px, or no bar and no padding where the bar is hidden |
 | 9 | C | /callbacks and /leads tables, 1440 and 1024 | Tick boxes stand 3 px higher than the middle of their row, and the one in the heading 3 px above the heading words | components/console/dataTable.tsx (label `inline-flex` on the text's baseline) | `align-middle` on the label |
 | 10 | C | Lists that did not load, 375 (/calls, /callbacks) | 34 px under "Try again" against 16 above the first words | components/ui.tsx `ProblemNotice` (44 px button in the last line) | Negative foot margin on the button |
-| 11 | - | (taken out: fixed by e4f426e16 while this was being checked) | | | |
+| 11 | - | (taken out: fixed by 6fda36be3 while this was being checked) | | | |
 | 12 | C | /calls, Call again, plan card, 1440 and 375 | A card with an amber border inside a white card: two borders 20 px apart round one thing | C/calls/CallsScreen.tsx (Panel round `CallAgain`), components/copilot/PlanCard.tsx | No panel round the plan card |
 | 13 | C | /lead-sources, Add source refused for good (403), 1440 and 375 | "Only an account owner can do this." stands over a filled green "Add lead source" that can still be pressed and refused again | C/lead-sources/AddSourceDrawer.tsx:150-160 | Grey the button after a final refusal, as the dialogs do |
 | 14 | C | /lead-sources, Meta setup drawer, 1440 and 375 | 44 px over the first line where every other drawer has about 20 | C/lead-sources/MetaSetupDetails.tsx:45 `mt-4` over the first notice | No top margin on the first block |
@@ -70,20 +70,20 @@ Seen again in the preview copies of 23 Dec, 02:12 to 02:51, at 1440, 1024 or 128
 
 | row | fixed in commit, or why not |
 |---|---|
-| 08-14 | 785ee1244: the first person starts at 502 on a phone (554 at the check, 504 before) |
-| 07-38 | b5e115c27 |
-| 07-65 | b5e115c27: one sentence beside the actions; both buttons stay grey, the decided way |
-| 07-73 | ed05eac55 |
-| 07-74 | b5e115c27, ed05eac55: the two staff sentences no longer hold the word |
-| 07-85 | 2d829acd5 |
+| 08-14 | 2ed20ac65: the first person starts at 502 on a phone (554 at the check, 504 before) |
+| 07-38 | a7ccc07c2 |
+| 07-65 | a7ccc07c2: one sentence beside the actions; both buttons stay grey, the decided way |
+| 07-73 | 0478fdacf |
+| 07-74 | a7ccc07c2, 0478fdacf: the two staff sentences no longer hold the word |
+| 07-85 | bf390ed9a |
 | 08-106 | kept: the server's list of screens |
 | 1 | with the kit fixer (the shared button) |
-| 2, 12, 29, 30 (call-back), 31 | 5fb40bd82 |
-| 3, 4, 5, 6 | b5e115c27 |
-| 7, 28 | 2d829acd5 |
-| 8, 9, 10, 15 | in the shared kit, asked for in KIT-REQUESTS and answered there by the kit fixer; 9 and 15 seen right at 03:05; the last 1px of 8 on Call-backs and Follow-ups: 15a29f6b3 |
-| 13, 14, 27, 32 | 712c97412 (13 has a test) |
-| 16, 17, 18, 19, 22, 23 (Detail), 24, 25, 33 | 785ee1244 (17 measured: 943 of 943 at 1280; 33 has a test) |
-| 20, 21 | 785ee1244, 34be8bb41: the top is 125, 175 and 272 high at 1440, 1024 and 375 from the choice to the end of the save |
-| 23, 30 (saved view picker) | cdba7371b (kit fixer): the picker has the whole row, seen right at 03:05 |
-| 26 | 8576e45b1: the line ends on the foot of the screen (900 of 900, 755 of 755) |
+| 2, 12, 29, 30 (call-back), 31 | 2f3727b0f |
+| 3, 4, 5, 6 | a7ccc07c2 |
+| 7, 28 | bf390ed9a |
+| 8, 9, 10, 15 | in the shared kit, asked for in KIT-REQUESTS and answered there by the kit fixer; 9 and 15 seen right at 03:05; the last 1px of 8 on Call-backs and Follow-ups: 49b93015b |
+| 13, 14, 27, 32 | d20a026c2 (13 has a test) |
+| 16, 17, 18, 19, 22, 23 (Detail), 24, 25, 33 | 2ed20ac65 (17 measured: 943 of 943 at 1280; 33 has a test) |
+| 20, 21 | 2ed20ac65, e6bc1cea6: the top is 125, 175 and 272 high at 1440, 1024 and 375 from the choice to the end of the save |
+| 23, 30 (saved view picker) | 971f36adf (kit fixer): the picker has the whole row, seen right at 03:05 |
+| 26 | c1f7d08a2: the line ends on the foot of the screen (900 of 900, 755 of 755) |

@@ -55,12 +55,12 @@ A real call, microphone, DigiLocker visit and voice sample were stood in for.
 ## Round 2
 | row | fixed in commit | or why not |
 |---|---|---|
-| 04-16, 04-81, 04-88, 04-126, 04-128, 31-13 | a3462a69b | |
+| 04-16, 04-81, 04-88, 04-126, 04-128, 31-13 | 2d12b84b5 | |
 | 04-31 | | founder: keep or drop the band of drawn symbols |
-| 04-100 | a3462a69b | founder: wording stays. The Income Tax Department line and the DigiLocker line stand in the open again, in main's words |
-| N1 to N13 | a3462a69b | |
+| 04-100 | 2d12b84b5 | founder: wording stays. The Income Tax Department line and the DigiLocker line stand in the open again, in main's words |
+| N1 to N13 | 2d12b84b5 | |
 | N14 | in app/look.css, by the kit fixer | |
-| N15 | a3462a69b | the message is the card's own last line, at every width |
-| N16, N17 | a3462a69b | not as asked: "Our choice" is gone. The server publishes no agent without a voice (`engine_voice_required`, apps/api/agents/engine_choice.py), so "We picked a voice for you" would be untrue. The list says "No voice yet. Pick one: it needs one before it can take or make calls."; a skipped step has no tick |
-| N18 to N23 | a3462a69b | |
-| "The next call uses this." | a3462a69b | back under the switch that was pressed, on a line kept for it |
+| N15 | 2d12b84b5 | the message is the card's own last line, at every width |
+| N16, N17 | 2d12b84b5 | not as asked: "Our choice" is gone. The server publishes no agent without a voice (`engine_voice_required`, apps/api/agents/engine_choice.py), so "We picked a voice for you" would be untrue. The list says "No voice yet. Pick one: it needs one before it can take or make calls."; a skipped step has no tick |
+| N18 to N23 | 2d12b84b5 | |
+| "The next call uses this." | 2d12b84b5 | back under the switch that was pressed, on a line kept for it |

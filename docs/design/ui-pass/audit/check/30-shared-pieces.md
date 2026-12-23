@@ -130,21 +130,21 @@ New in the working copy and not committed at 01:55: `useKeptAnswer` (lib/lastAns
 
 | row | fixed in commit | note |
 |---|---|---|
-| 30-7, 30-28, 30-51 | 307472491 | the switch moves at the press and goes back on a refusal; the other one is held, not greyed; the word stands beside the label where it fits, else the knob turns and ticks alone and the word is read out. Call notices and Do not call measured at 1440 and 375: no height changes while saving. The four silent switches have a status |
-| 30-35 | 307472491 | Alerts: "Saved" on the bar that was pressed, no toast |
-| 30-37 | f9bb60235 | |
-| 30-43 | f9bb60235 | seen at 375: "Step 8 of 8, Saved" after the answer, gone 3 s later |
-| 39-2 | f9bb60235 | six more addresses answered before a page is drawn |
+| 30-7, 30-28, 30-51 | fccc4ca8b | the switch moves at the press and goes back on a refusal; the other one is held, not greyed; the word stands beside the label where it fits, else the knob turns and ticks alone and the word is read out. Call notices and Do not call measured at 1440 and 375: no height changes while saving. The four silent switches have a status |
+| 30-35 | fccc4ca8b | Alerts: "Saved" on the bar that was pressed, no toast |
+| 30-37 | 1edc02af0 | |
+| 30-43 | 1edc02af0 | seen at 375: "Step 8 of 8, Saved" after the answer, gone 3 s later |
+| 39-2 | 1edc02af0 | six more addresses answered before a page is drawn |
 | 39-15 | not on a first visit | the strip's room is kept from the visit before; a browser that has never been here cannot know there is a strip, so there it still arrives once |
-| 39-20 | 2eb7e0414 | Print in the call's menu |
-| 39-23 | 307472491 | clear of an open menu; a failure leaves 15 s after somebody is there |
-| 39-31 | 307472491 | 40 Tab presses on /leads, 1440x700: every row 57px or more clear of the bar |
-| 39-32 | 307472491 | |
-| 39-39 | f9bb60235 | 0px cut at 320 and 375 on the three pages |
-| 39-42 | 307472491 | an address too long for the line goes on after its @ |
-| 39-56 | f9bb60235 | lists hold the height they had last time; first visit has the shapes only |
-| new 1 | 307472491 | |
+| 39-20 | 3534d0de7 | Print in the call's menu |
+| 39-23 | fccc4ca8b | clear of an open menu; a failure leaves 15 s after somebody is there |
+| 39-31 | fccc4ca8b | 40 Tab presses on /leads, 1440x700: every row 57px or more clear of the bar |
+| 39-32 | fccc4ca8b | |
+| 39-39 | 1edc02af0 | 0px cut at 320 and 375 on the three pages |
+| 39-42 | fccc4ca8b | an address too long for the line goes on after its @ |
+| 39-56 | 1edc02af0 | lists hold the height they had last time; first visit has the shapes only |
+| new 1 | fccc4ca8b | |
 | new 2, 4, 8 | done by others | seen in the code |
-| new 6 | f9bb60235 | |
-| new 7 | 2eb7e0414 | |
-| KIT.md | 2eb5caf11 and after | |
+| new 6 | 1edc02af0 | |
+| new 7 | 3534d0de7 | |
+| KIT.md | f4c816cb6 and after | |

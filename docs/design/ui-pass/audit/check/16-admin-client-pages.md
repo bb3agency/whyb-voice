@@ -75,29 +75,29 @@ Paths: T/ = apps/web/src/app/admin/tenants/[tenantId]/, C/ = apps/web/src/compon
 - 16-28 and 17-81 were passed on before and not judged.
 - 17-63 (empty foot of the scrub form, 35px): not seen again; the code has no empty element under the form any more.
 - By code only, because the sample campaigns no longer include a promotional one and the preview went down at 01:18 with the machine: the DND scrub form and its result (17-10, 17-16, 17-64, 17-65, 17-66, 37-15, 37-54, 37-55, 37-56); what is said after saving a flag (37-52, 37-53), a script (37-19), the longest call (37-78), the reply length (37-77), Give callers time (37-80), ending a script test (37-76), and replacing lead details or answering a suggestion (37-21, 37-86, 37-87). 16-17 was fixed at 00:38 and read in the code only.
-- The code kept changing while this was checked (last commit seen: f66cd78ea, 01:00). Only the New rows on the business type banner, the margin, the number row, readiness and the licence panel were read again in the code at the end; check the others before fixing.
+- The code kept changing while this was checked (last commit seen: e1ec8bef2, 01:00). Only the New rows on the business type banner, the margin, the number row, readiness and the licence panel were read again in the code at the end; check the others before fixing.
 
 ## Round 2
 
 | row | fixed in commit | or why not |
 |---|---|---|
-| 16-20 | d99a5b5ba | |
-| 16-35 | d99a5b5ba, 780c363cd | |
-| 16-72, 37-14 | c24e32299 | |
-| 37-3 | e4f426e16 | the dialogs' focus return itself, so it holds for every confirm dialog |
-| 17-65, 37-56 | f1b4ac76f | 17-63 looked at: 20px foot, not a fault now |
+| 16-20 | 6d2b9af95 | |
+| 16-35 | 6d2b9af95, 6a90110b1 | |
+| 16-72, 37-14 | da83829f5 | |
+| 37-3 | 6fda36be3 | the dialogs' focus return itself, so it holds for every confirm dialog |
+| 17-65, 37-56 | 32dd5a19a | 17-63 looked at: 20px foot, not a fault now |
 | 16-11 | | shared look.css (lead): a line in KIT-REQUESTS, rows in a wrapper still end about 35px |
-| N1, N14, N15, N19, N23, N26, N27, N38, N39, N45 (part) | 9853644bf | N14 in c24e32299 |
-| N42, N45 (rest) | 9853644bf, 780c363cd | |
-| N2, N13, N20, N21 | c24e32299 | |
-| N3, N4, N5, N18, N24, N25 | d99a5b5ba | N4 test in a129ea823 |
-| N16 | 9853644bf (flags), d99a5b5ba (WhatsApp) | |
-| N6, N7, N9, N10, N11, N12 | 6ce1c3d23 | |
-| N43 | 6ce1c3d23, 780c363cd | |
-| N8 | 3ffc35433 (lead) | |
-| N17 | f1b4ac76f | |
-| N22, N28, N29, N31, N32, N33, N34, N37, N41, N44, N46 | 2d81e9e4a | |
-| N35 | 2d81e9e4a | the year is there; the read has no operator's name, so who checked needs the server |
-| N40 | 2d81e9e4a, 780c363cd | |
+| N1, N14, N15, N19, N23, N26, N27, N38, N39, N45 (part) | 71f73a8ef | N14 in da83829f5 |
+| N42, N45 (rest) | 71f73a8ef, 6a90110b1 | |
+| N2, N13, N20, N21 | da83829f5 | |
+| N3, N4, N5, N18, N24, N25 | 6d2b9af95 | N4 test in 79b5fb284 |
+| N16 | 71f73a8ef (flags), 6d2b9af95 (WhatsApp) | |
+| N6, N7, N9, N10, N11, N12 | c1fd4d43b | |
+| N43 | c1fd4d43b, 6a90110b1 | |
+| N8 | 622856d10 (lead) | |
+| N17 | 32dd5a19a | |
+| N22, N28, N29, N31, N32, N33, N34, N37, N41, N44, N46 | e598dd502 | |
+| N35 | e598dd502 | the year is there; the read has no operator's name, so who checked needs the server |
+| N40 | e598dd502, 6a90110b1 | |
 | N30, N36 | | needs the founder: wording about the law (see the report) |
-| 39-30 | 339c24d78 | |
+| 39-30 | fee020853 | |

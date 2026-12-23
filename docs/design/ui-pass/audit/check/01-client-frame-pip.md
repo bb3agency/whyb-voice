@@ -6,7 +6,7 @@ Looked at the preview (3071) on 22 and 23 Dec 2026 at 375x812, 1024 and 1440x900
 
 | row | verdict | what is seen now, width and state | file:line | what is still to do |
 |---|---|---|---|---|
-| 01-5 | not fixed (kept on purpose) | 1440, Pip open: the 416px panel lies over the page from x 1024 and hides "Summarise my calls", "Export CSV", the bell, help, Phone view, and the table's Outcome, Length and When. The commit named in the tracker (72b2e84) only made the panel give way when Tab lands under it. `globals.css` says "over the page at every width (founder, 2 Nov 2026)" | `components/copilot/panelFrame.ts:24`, `app/globals.css:235` | Mark the row "kept: founder, 2 Nov", not "fixed". `data-copilot-side` (`CopilotPanel.tsx:480`) is read by no style: remove it |
+| 01-5 | not fixed (kept on purpose) | 1440, Pip open: the 416px panel lies over the page from x 1024 and hides "Summarise my calls", "Export CSV", the bell, help, Phone view, and the table's Outcome, Length and When. The commit named in the tracker (5cbfbf0) only made the panel give way when Tab lands under it. `globals.css` says "over the page at every width (founder, 2 Nov 2026)" | `components/copilot/panelFrame.ts:24`, `app/globals.css:235` | Mark the row "kept: founder, 2 Nov", not "fixed". `data-copilot-side` (`CopilotPanel.tsx:480`) is read by no style: remove it |
 | 01-17 | half fixed | /assistant 375: the open tab is scrolled into view, but its end stays under the fade at the right edge: "Routines (1)" and "Activity" are grey in their last letters and the line under them. Conversation, Approvals, Tasks and Settings are right | `lib/useOpenInView.ts:22-23` (16px of room; the fade is wider, and nothing moves when the tab ends just inside the edge) | Keep the fade's own width (about 40px) clear on both sides unless the row is at its end |
 | 01-28 | half fixed | Collapsed sidebar, 1440: Phone numbers, Call-backs and Call notices have their own marks. Call logs is still a phone outline, so Inbound, Make a call and Call logs are three phones that differ only in a small arrow or wave | `lib/clientNav.ts` (Call logs: `PhoneCall`) | A list mark for Call logs, as the row asked |
 | 01-39 | half fixed | Error toast, 375: the title is semibold and the code is behind "Details", and the toast is placed under the bar. With an announcement up it still covers the bar: after a refused dismiss it stands at y 68 to 228 over a bar at 61 to 117, bell and Pip included, until closed. The strip had gone while the save was tried, so the bar was 61px higher when it was measured | `components/arc/toast.tsx:266-270` (measured once per toast) | Measure again when the bar moves (a `ResizeObserver` on the strips over it) |
@@ -73,41 +73,41 @@ Also: 01-39 was only seen with an announcement up; 39-14 still moves the page on
 | row | fixed in commit, or why not |
 |---|---|
 | 01-5 | kept: founder, 2 Nov 2026. `data-copilot-side` stays: components/arc/toast.tsx:297 reads it, so a toast stands beside the open panel |
-| 01-17 | eeb673d82 |
-| 01-28 | eeb673d82 (Call logs has a list mark, in the menu and in the phone bar) |
-| 01-39 | eeb673d82 (seen: bar 61 to 117, toast from 129 after a refused dismiss) |
-| 01-62 | eeb673d82 |
-| 02-9 | 5c11dfec3 (one rule in globals.css; the classes are gone everywhere but campaigns) |
-| 02-18 | eeb673d82 |
-| 02-31 | eeb673d82 |
+| 01-17 | a48172d9b |
+| 01-28 | a48172d9b (Call logs has a list mark, in the menu and in the phone bar) |
+| 01-39 | a48172d9b (seen: bar 61 to 117, toast from 129 after a refused dismiss) |
+| 01-62 | a48172d9b |
+| 02-9 | 3c3fea818 (one rule in globals.css; the classes are gone everywhere but campaigns) |
+| 02-18 | a48172d9b |
+| 02-31 | a48172d9b |
 | 02-33 | campaigns keep their look |
-| 39-59 | eeb673d82 |
-| strip pushes the page (B, from 11) | eeb673d82 (measured from the first frame: the bar stands at 39px at 1440 and 61px at 375 and never moves; only a first ever visit, when nothing is known, moves once) |
-| N1 | eeb673d82 |
-| N2 | eeb673d82 |
-| N3 | eeb673d82 (the menu keeps the row on a phone, where the bar has no words) |
-| N4 | eeb673d82 |
-| N5 | eeb673d82 |
-| N6 | eeb673d82 (client; the admin bar is a line in KIT-REQUESTS) |
-| N7 | eeb673d82 |
-| N8 | eeb673d82 |
-| N9 | eeb673d82 |
-| N10 | eeb673d82 |
-| N11 | eeb673d82 |
-| N12 | eeb673d82 |
-| N13 | eeb673d82 |
-| N14 | eeb673d82 (the history has one order now; the inset is the kit fixer's, in the same file) |
-| N15 | eeb673d82 |
-| N16 | eeb673d82 |
-| N17 | eeb673d82 (calls, leads, lines, follow-ups and agents) |
-| N18 | eeb673d82 |
-| N19 | eeb673d82 |
-| N20 | eeb673d82 |
-| N21 | eeb673d82 |
-| N22 | eeb673d82 (a choice, "4 of 12", so a page can still be reached at once; five pages or fewer keep their numbers) |
-| N23 | eeb673d82 |
-| N24 | eeb673d82 |
-| N25 | eeb673d82 (the first sample; the strip sample was right when looked at again: the link now stands under its words) |
-| N26 | eeb673d82 |
+| 39-59 | a48172d9b |
+| strip pushes the page (B, from 11) | a48172d9b (measured from the first frame: the bar stands at 39px at 1440 and 61px at 375 and never moves; only a first ever visit, when nothing is known, moves once) |
+| N1 | a48172d9b |
+| N2 | a48172d9b |
+| N3 | a48172d9b (the menu keeps the row on a phone, where the bar has no words) |
+| N4 | a48172d9b |
+| N5 | a48172d9b |
+| N6 | a48172d9b (client; the admin bar is a line in KIT-REQUESTS) |
+| N7 | a48172d9b |
+| N8 | a48172d9b |
+| N9 | a48172d9b |
+| N10 | a48172d9b |
+| N11 | a48172d9b |
+| N12 | a48172d9b |
+| N13 | a48172d9b |
+| N14 | a48172d9b (the history has one order now; the inset is the kit fixer's, in the same file) |
+| N15 | a48172d9b |
+| N16 | a48172d9b |
+| N17 | a48172d9b (calls, leads, lines, follow-ups and agents) |
+| N18 | a48172d9b |
+| N19 | a48172d9b |
+| N20 | a48172d9b |
+| N21 | a48172d9b |
+| N22 | a48172d9b (a choice, "4 of 12", so a page can still be reached at once; five pages or fewer keep their numbers) |
+| N23 | a48172d9b |
+| N24 | a48172d9b |
+| N25 | a48172d9b (the first sample; the strip sample was right when looked at again: the link now stands under its words) |
+| N26 | a48172d9b |
 
 Pressed in the preview: 02-4 (Escape and the cross both ask "Close without saving?", "Keep editing" keeps the words; 1440 and 375), 39-6 (Escape goes back to "Summarise my calls"; 1440 and 375), 31-19 on /calls (bell, announcements and attention read malformed: menu, title and page stay, the bell says it could not check; 1440 and 375).

@@ -88,15 +88,15 @@
 
 | row | fixed in commit | or why not |
 |---|---|---|
-| 05-34, 05-79, 05-85, 06-54, 06-80, 06-113, 06-116, 11-92, 32-64 | f1af4bf90 | Settings at 375 is 3,300px long (was 5,730); Transfer, What it is and the model are one row each that says how it stands |
-| 05-81 | cdba7371b | measured 19 over and 19 under at 1440, 17 and 17 at 375 |
-| 05-30 | 3c9ecd7fd | panels at y 304 before and after at 1440 |
-| 05-107, 32-19 | 307472491 | kit |
-| 39-57 | 3c9ecd7fd | the line's loading head holds the row over its folds; the late notice strip is the client-frame fixer's |
+| 05-34, 05-79, 05-85, 06-54, 06-80, 06-113, 06-116, 11-92, 32-64 | d2ee6fb5f | Settings at 375 is 3,300px long (was 5,730); Transfer, What it is and the model are one row each that says how it stands |
+| 05-81 | 971f36adf | measured 19 over and 19 under at 1440, 17 and 17 at 375 |
+| 05-30 | e2aca7c2a | panels at y 304 before and after at 1440 |
+| 05-107, 32-19 | fccc4ca8b | kit |
+| 39-57 | e2aca7c2a | the line's loading head holds the row over its folds; the late notice strip is the client-frame fixer's |
 | 32-47 | - | needs a server call |
-| N1 to N9, N13 to N18, N21 to N23, N25 to N29 | f1af4bf90 | N19 and N20 are the kit's. On a campaign N27's fault is a line in KIT-REQUESTS |
-| N10, N11, N12 | cdba7371b | kit; N12 seen on /knowledge and an agent as staff |
-| N19, N20 | 1156042d3 | the kit fixer's; not measured by me |
-| N24 | 3c9ecd7fd | |
+| N1 to N9, N13 to N18, N21 to N23, N25 to N29 | d2ee6fb5f | N19 and N20 are the kit's. On a campaign N27's fault is a line in KIT-REQUESTS |
+| N10, N11, N12 | 971f36adf | kit; N12 seen on /knowledge and an agent as staff |
+| N19, N20 | 7e6b9c225 | the kit fixer's; not measured by me |
+| N24 | e2aca7c2a | |
 
 Seen in code or tests only: N13, N14, N17, N22, N28, 06-54's Replace file, 32-64.
