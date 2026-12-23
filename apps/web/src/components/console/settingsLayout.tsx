@@ -389,7 +389,7 @@ function TabbedSections({
                   className={`-mb-px flex h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-0.5 touch:min-w-11 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand ${
                     selected
                       ? "border-brand-strong font-semibold text-brand-strong"
-                      : "border-transparent text-ink-muted hover:text-ink"
+                      : "border-transparent text-ink-muted forced-colors:border-[color:Canvas] hover:text-ink"
                   }`}
                 >
                   <span className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 ${selected ? "bg-brand-soft" : ""}`}>

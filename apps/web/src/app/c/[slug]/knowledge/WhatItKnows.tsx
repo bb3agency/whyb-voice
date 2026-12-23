@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pin } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -86,8 +86,10 @@ export function WhatItKnows({
   const knows = useKnows(session);
   const uploads = useKbUploads(session);
   const profile = useBusinessProfile(session);
-  const [query, setQuery] = useState("");
-  const clearQuery = () => setQuery("");
+  const [typed, setTyped] = useState("");
+  // The box shows each letter at once; up to 300 facts under it follow when there is time.
+  const query = useDeferredValue(typed);
+  const clearQuery = () => setTyped("");
   // The form to pin a fact, held here: a search that empties the group must not close it.
   const [pinningNew, setPinningNew] = useState(false);
 
@@ -238,8 +240,8 @@ export function WhatItKnows({
         <SearchField
           label="Search what your agents know"
           hideLabel
-          value={query}
-          onValueChange={setQuery}
+          value={typed}
+          onValueChange={setTyped}
           placeholder="Search"
           className="w-full lg:max-w-60"
         />

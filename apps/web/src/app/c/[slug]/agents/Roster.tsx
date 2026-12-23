@@ -17,7 +17,7 @@
 
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { Plus } from "lucide-react";
 
 import {
@@ -114,7 +114,9 @@ export function Roster({
   // Today's line is a third read; until it arrives, or if it fails, a row shows the lifetime
   // line instead, never a "Today: 0" it does not know.
   const today = useAgentsToday(session);
-  const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState("");
+  // The box shows each letter at once; up to 200 rows under it follow when there is time.
+  const query = useDeferredValue(typed);
   const [state, setState] = useState<RosterState | null>(null);
   // Like the figures: a row whose score has not arrived (or failed) shows none, never a 0.
   const readiness = useAccountReadiness(session, ROSTER_LIMIT);
@@ -182,8 +184,8 @@ export function Roster({
             label="Find an agent"
             hideLabel
             placeholder="Find an agent"
-            value={query}
-            onValueChange={setQuery}
+            value={typed}
+            onValueChange={setTyped}
             className="w-full sm:w-64"
           />
           <ChipGroup
@@ -201,7 +203,7 @@ export function Roster({
           variant="filtered"
           message="No agent matches."
           onClear={() => {
-            setQuery("");
+            setTyped("");
             setState(null);
           }}
         />

@@ -32,7 +32,7 @@ const WAITING = "block max-w-full rounded bg-ink/[0.06] motion-safe:animate-puls
 /** One way to add: icon above its label, from the top, so tiles whose labels wrap stay level; the first lies along the top until the card is wide. */
 const WAY_TILE =
   "press relative flex min-h-[4.25rem] min-w-0 cursor-pointer flex-col items-start justify-start gap-1.5 rounded-xl border px-3.5 py-3 text-left text-body font-emphasis leading-snug first:col-span-2 first:min-h-12 first:flex-row first:items-center first:gap-2 @3xl:first:col-span-1 @3xl:first:min-h-[4.25rem] @3xl:first:flex-col @3xl:first:items-start @3xl:first:gap-1.5 transition-colors duration-(--duration-fast) ease-out has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11";
-const WAY_CHOSEN = "border-brand-strong bg-brand-soft text-brand-strong";
+const WAY_CHOSEN = "border-brand-strong bg-brand-soft text-brand-strong forced-colors:border-4";
 const WAY_OTHER = "border-line bg-surface text-ink hover:bg-ink/[0.04]";
 
 /**

@@ -264,10 +264,10 @@ export function Tabs({
                 {...tabProps}
                 className={`-mb-px flex h-10 shrink-0 items-center justify-center border-b-2 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:min-w-11 ${
                   item.disabled
-                    ? "cursor-default border-transparent text-ink-faint"
+                    ? "cursor-default border-transparent text-ink-faint forced-colors:border-[color:Canvas]"
                     : selected
                       ? "border-brand-strong font-emphasis text-ink"
-                      : "border-transparent text-ink-muted hover:text-ink"
+                      : "border-transparent text-ink-muted forced-colors:border-[color:Canvas] hover:text-ink"
                 }`}
               >
                 {item.label}
