@@ -544,7 +544,7 @@ describe("where one agent's model tier came from", () => {
   });
 
   it("says an overridden agent has its own tier, and what it adds to the bill", async () => {
-    const { container } = await renderClientPage(
+    await renderClientPage(
       agentPage,
       agentRoutes({ "/v1/agents/agent-1": agent(OWN_PLUS) }),
     );
@@ -627,7 +627,7 @@ describe("each fact is said once", () => {
 
     const follow = await screen.findByRole("radio", { name: /^WHYB Voice's default/ });
     expect((follow as HTMLInputElement).checked).toBe(true);
-    expect(follow.closest("label")?.textContent).toContain("Standard now");
+    expect(follow.closest("label")?.textContent).toContain("Standard today");
     const standard = radio(/^Standard/);
     expect(standard.checked).toBe(false);
     expect(screen.getAllByRole("radio")).toHaveLength(4);

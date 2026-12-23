@@ -383,7 +383,7 @@ describe("the note after a booking is saved", () => {
         [`PUT ${SETUPS}/s-book`]: { ...held[1], ...saved },
       }) as Routes,
     );
-    const open = async () => fireEvent.click(await screen.findByRole("button", { name: "Change Take bookings" }));
+    const open = async () => fireEvent.click(await screen.findByRole("button", { name: "Open Take bookings" }));
     await open();
     fireEvent.click(await screen.findByRole("button", { name: "Change" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save" }));
