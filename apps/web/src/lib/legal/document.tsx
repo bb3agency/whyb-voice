@@ -231,19 +231,20 @@ function Block({ block }: { block: LegalBlock }) {
             <tbody role="rowgroup" className={reflow.body}>
               {block.rows.map((row) => (
                 <tr key={row.join("|").slice(0, 80)} role="row" className={`border-b border-line align-top print:break-inside-avoid ${reflow.row}`}>
-                  {row.map((cell, index) => (
-                    <td
+                  {row.map((cell, index) => {
+                    const Cell = index === 0 ? "th" : "td";
+                    return (
+                    <Cell
                       key={`${index}-${cell.slice(0, 40)}`}
-                      // The plugin reads `td` as a grid cell, which is interactive; in a
-                      // static table it is not, and `cell` is its role.
-                      // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role
-                      role="cell"
+                      scope={index === 0 ? "row" : undefined}
+                      role={index === 0 ? "rowheader" : "cell"}
                       data-label={block.columns[index]}
-                      className={`leading-6 text-ink-muted first:font-emphasis first:text-ink print:text-black ${reflow.cell}`}
+                      className={`text-left leading-6 font-normal text-ink-muted first:font-emphasis first:text-ink print:text-black ${reflow.cell}`}
                     >
                       <Prose text={cell} />
-                    </td>
-                  ))}
+                    </Cell>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 
@@ -17,6 +17,8 @@ export function nearestStanding(around: HTMLElement[]): HTMLElement | null {
   );
   return near ?? document.getElementById(MAIN_CONTENT_ID);
 }
+
+const BACK_WITHIN_MS = 3000;
 
 /** An element and everything that holds it, innermost first. */
 export function chainOf(from: Element | null): HTMLElement[] {
@@ -41,11 +43,58 @@ export function rest(on: HTMLElement): void {
  * - When what had focus leaves (a row that was removed, a button swapped for its answer) or is
  *   greyed, focus rests on the nearest thing around it that is still there, so the next Tab goes
  *   on from the same place. A control that was only greyed gets focus back when it returns.
+ * - Back from a page opened with the keyboard returns to the link that opened it, not to the top of
+ *   a list of a hundred rows.
  * - A box of several lines reached with Tab is brought into view whole: the browser scrolls only as
  *   far as its caret, so most of the box stayed under the window's edge.
  */
 export function MainFocus(): null {
   const path = usePathname();
+  const opened = useRef(new Map<string, string>());
+  const wentBack = useRef(false);
+
+  useEffect(() => {
+    // A press on a link from the keyboard is a click without a count.
+    const follow = (event: MouseEvent) => {
+      const link = event.detail === 0 && event.target instanceof Element ? event.target.closest("main a[href]") : null;
+      if (link) opened.current.set(window.location.pathname, link.getAttribute("href") ?? "");
+      else opened.current.delete(window.location.pathname);
+    };
+    const back = () => {
+      wentBack.current = true;
+    };
+    document.addEventListener("click", follow, true);
+    window.addEventListener("popstate", back);
+    return () => {
+      document.removeEventListener("click", follow, true);
+      window.removeEventListener("popstate", back);
+    };
+  }, []);
+
+  useEffect(() => {
+    const target = wentBack.current ? opened.current.get(path) : undefined;
+    wentBack.current = false;
+    if (target === undefined) return undefined;
+    // The list may be read again first, so the link is looked for until it is there or somebody moves on.
+    let frame = 0;
+    const until = performance.now() + BACK_WITHIN_MS;
+    const look = () => {
+      const active = document.activeElement;
+      const untouched = nothingHasFocus() || active?.id === MAIN_CONTENT_ID || active?.hasAttribute("data-focus-rest");
+      if (!untouched) return;
+      const link = Array.from(document.querySelectorAll<HTMLElement>("main a[href]")).find(
+        (at) => at.getAttribute("href") === target && at.checkVisibility?.() !== false,
+      );
+      if (link) link.focus();
+      else if (performance.now() < until) frame = requestAnimationFrame(look);
+    };
+    // After the frame that puts the focus on the page itself.
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(look);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [path]);
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
@@ -82,9 +131,13 @@ export function MainFocus(): null {
         if (back.isConnected) back.focus({ preventScroll: true });
         return;
       }
-      if (!control || !nothingHasFocus()) return;
+      // The browser takes the focus from a greyed control only as it next draws, which changes nothing
+      // this watches: greyed counts as lost at once.
+      if (!control || !(nothingHasFocus() || (document.activeElement === control && control.matches(":disabled")))) return;
       const isGreyed = control.isConnected && control.matches(":disabled");
-      if (control.isConnected && !isGreyed) return;
+      // A row hidden while its removal is on the way drops the focus as one taken away does.
+      const isHidden = control.checkVisibility?.() === false;
+      if (control.isConnected && !isGreyed && !isHidden) return;
       const next = nearestStanding(around.slice(1));
       if (!next) return;
       greyed = isGreyed ? { control, restingOn: next } : null;
@@ -97,7 +150,7 @@ export function MainFocus(): null {
     document.addEventListener("focusin", remember);
     document.addEventListener("keydown", pressed, true);
     document.addEventListener("pointerdown", pressed, true);
-    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("focusin", remember);

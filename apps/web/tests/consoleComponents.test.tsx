@@ -217,7 +217,7 @@ describe("DataTable", () => {
       { id: "seconds", header: "Length", cell: (c) => String(c.seconds) },
     ];
     render(<DataTable rows={rows} columns={withBlock} getRowId={(c) => c.id} label="Calls" />);
-    const title = screen.getByText("Asha").closest("td")!;
+    const title = screen.getByRole("rowheader", { name: "Asha" });
     // `max-w-0` truncates inside a table and collapses a block to nothing: the card undoes it.
     expect(title.className).toContain("max-sm:max-w-none");
     const block = screen.getAllByText("in_progress")[0]!.closest("td")!;
@@ -249,7 +249,7 @@ describe("DataTable", () => {
     ];
     render(<DataTable rows={rows} columns={withActions} getRowId={(c) => c.id} label="Team" />);
     const ashaRow = screen.getByText("Asha").closest("tr")!;
-    const [, actions, note] = [...ashaRow.querySelectorAll("td")];
+    const [actions, note] = [...ashaRow.querySelectorAll("td")];
     // An empty cell: `:empty` in CSS. jsdom applies no Tailwind, so the class is the contract.
     expect(actions!.matches(":empty")).toBe(true);
     expect(actions!.className).toContain("max-sm:empty:hidden");

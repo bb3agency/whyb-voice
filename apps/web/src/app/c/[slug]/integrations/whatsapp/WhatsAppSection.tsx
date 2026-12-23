@@ -609,7 +609,7 @@ function Problems({
         {account.removed_in_meta ? (
           "Nothing is sent now. Your number is still yours."
         ) : (
-          <Why inline>
+          <Why inline about="Reconnect WhatsApp">
             Meta can end its link to your number, and it ends if the app is removed in Meta
             Business settings. Reconnecting signs in again. Your templates and actions stay.
           </Why>
@@ -620,7 +620,7 @@ function Problems({
   if (alert) {
     const notice = (
       <NoticeBox key="alert" tone="warn" title={alert} action={manager}>
-        <Why inline>
+        <Why inline about={alert}>
           Meta told us{account.account_alert_at ? ` on ${formatIST(account.account_alert_at)}` : ""}. You fix
           it in WhatsApp Manager, and this updates when Meta does.
         </Why>
@@ -650,7 +650,7 @@ function Problems({
     notices.push(
       <NoticeBox key="failed" tone="warn" title="Last message not delivered">
         {sendErrorWords(account.last_send_error)}{" "}
-        <Why inline>
+        <Why inline about="Last message not delivered">
           Meta reported it{account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The
           caller&rsquo;s lead shows which message it was.
         </Why>

@@ -45,12 +45,15 @@ const COUNT_LINK =
 export function TodayCounts({
   slug,
   lineId,
+  line,
   day,
   today,
   failed = false,
 }: {
   slug: string;
   lineId: string;
+  /** As in `CallBackButton`. */
+  line?: string;
   day: string | undefined;
   today: LineToday | undefined;
   failed?: boolean;
@@ -72,7 +75,7 @@ export function TodayCounts({
       {parts.map((part, i) => (
         <span key={part.key} className="inline-flex items-baseline">
           {part.n > 0 ? (
-            <Link href={href(part.to)} className={`${COUNT_LINK} ${part.ink} tabular-nums`}>
+            <Link href={href(part.to)} aria-label={line ? `${formatCount(part.n)} ${part.words}: ${line}` : undefined} className={`${COUNT_LINK} ${part.ink} tabular-nums`}>
               {formatCount(part.n)} {part.words}
             </Link>
           ) : (
@@ -88,11 +91,11 @@ export function TodayCounts({
 }
 
 /** The one button a line gets when someone is waiting, and nothing when nobody is. */
-export function CallBackButton({ slug, lineId, waiting }: { slug: string; lineId: string; waiting: number }) {
+export function CallBackButton({ slug, lineId, line, waiting }: { slug: string; lineId: string; /** The line, named to a screen reader where a list has one of these on each. */ line?: string; waiting: number }) {
   const { href } = useClientRealm();
   if (waiting === 0) return null;
   return (
-    <Link href={href(callersPath(slug, lineId))} className={`${SECONDARY_BUTTON_SM} relative z-raised`}>
+    <Link href={href(callersPath(slug, lineId))} aria-label={line ? `Call back ${formatCount(waiting)}: ${line}` : undefined} className={`${SECONDARY_BUTTON_SM} relative z-raised`}>
       <PhoneForwarded aria-hidden className="h-3.5 w-3.5 text-warn" />
       Call back <span className="tabular-nums text-warn">{formatCount(waiting)}</span>
     </Link>

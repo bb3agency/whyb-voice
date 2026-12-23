@@ -190,7 +190,7 @@ function JobRow({
         )}
         </div>
       </div>
-      <Link href={href(jobScriptPath(slug, job))} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start max-sm:ml-7`}>
+      <Link href={href(jobScriptPath(slug, job))} aria-label={`Change what it says: ${job.name}`} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start max-sm:ml-7`}>
         Change what it says
         <ChevronRight aria-hidden className="h-3.5 w-3.5" />
       </Link>

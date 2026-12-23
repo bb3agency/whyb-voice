@@ -159,20 +159,21 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
         {/* On a phone each line is a name over "qty × unit" with its amount at the right, so nothing
             has to be scrolled sideways to be checked. */}
         <table className="w-full text-sm max-sm:block sm:min-w-[600px] print:min-w-0">
+          <caption className="sr-only">Charges</caption>
           <thead className="max-sm:sr-only">
             <tr className="bg-neutral-100 text-xs text-neutral-700">
-              <th className="rounded-l-lg px-3 py-2 text-left font-semibold">Description</th>
+              <th scope="col" className="rounded-l-lg px-3 py-2 text-left font-semibold">Description</th>
               {/* Rule 46(g): the SAC of the supply, on the line. */}
-              <th className="px-3 py-2 text-left font-semibold">SAC</th>
-              <th className="px-3 py-2 text-right font-semibold">Qty</th>
-              <th className="px-3 py-2 text-right font-semibold">Unit price</th>
-              <th className="rounded-r-lg px-3 py-2 text-right font-semibold">Amount</th>
+              <th scope="col" className="px-3 py-2 text-left font-semibold">SAC</th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">Qty</th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">Unit price</th>
+              <th scope="col" className="rounded-r-lg px-3 py-2 text-right font-semibold">Amount</th>
             </tr>
           </thead>
           <tbody className="max-sm:block max-sm:border-t max-sm:border-neutral-200">
             {data.line_items.map((item, idx) => (
               <tr key={idx} className="break-inside-avoid border-b border-neutral-100 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-1.5 max-sm:py-2.5 sm:even:bg-neutral-50">
-                <td className="px-3 py-2.5 font-semibold max-sm:w-full max-sm:p-0">{item.description}</td>
+                <th scope="row" className="px-3 py-2.5 text-left font-semibold max-sm:w-full max-sm:p-0">{item.description}</th>
                 <td
                   data-label="SAC"
                   className={`px-3 py-2.5 font-mono text-xs max-sm:w-full max-sm:p-0 max-sm:text-neutral-600 max-sm:before:content-[attr(data-label)_"_"] ${

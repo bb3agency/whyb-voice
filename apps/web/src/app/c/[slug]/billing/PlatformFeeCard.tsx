@@ -274,16 +274,16 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
             <table className="w-full text-left text-body">
               <caption className="sr-only">Platform fees by month</caption>
               <thead>
-                <tr className="text-meta text-ink-muted">
-                  <th scope="col" className="py-1 font-semibold">Month</th>
-                  <th scope="col" className="py-1 pr-3 text-right font-semibold">Amount</th>
-                  <th scope="col" className="py-1 text-right font-semibold">Status</th>
+                <tr className="text-[12px] text-ink-faint">
+                  <th scope="col" className="py-1">Month</th>
+                  <th scope="col" className="py-1 pr-3 text-right">Amount</th>
+                  <th scope="col" className="py-1 text-right">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {fee.charges.map((charge) => (
                   <tr key={charge.id} className="border-t border-line">
-                    <td className="py-2">{feeMonth(charge.period)}</td>
+                    <th scope="row" className="py-2 text-left font-normal">{feeMonth(charge.period)}</th>
                     <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
                       {formatPayableINR(charge.amount_inr)}
                     </td>

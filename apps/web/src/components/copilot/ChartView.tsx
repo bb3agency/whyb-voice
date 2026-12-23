@@ -39,6 +39,7 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
         ) : (
           <ScrollRegion label={spec.title} className="scroll-shadow-x">
             <table className="w-full text-left text-body">
+              <caption className="sr-only">{spec.title}</caption>
               <thead>
                 <tr className="border-b border-line">
                   {spec.columns.map((column) => (
@@ -55,14 +56,18 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
               <tbody>
                 {spec.rows.map((row, r) => (
                   <tr key={r} className="border-b border-line last:border-0">
-                    {row.map((cell, c) => (
-                      <td
-                        key={c}
-                        className={`py-1.5 pr-3 text-ink [overflow-wrap:anywhere] ${spec.columns[c]?.numeric ? "text-right tabular-nums" : ""}`}
-                      >
-                        {cell}
-                      </td>
-                    ))}
+                    {row.map((cell, c) => {
+                      const Cell = c === 0 ? "th" : "td";
+                      return (
+                        <Cell
+                          key={c}
+                          scope={c === 0 ? "row" : undefined}
+                          className={`py-1.5 pr-3 font-normal text-ink [overflow-wrap:anywhere] ${spec.columns[c]?.numeric ? "text-right tabular-nums" : "text-left"}`}
+                        >
+                          {cell}
+                        </Cell>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

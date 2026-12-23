@@ -130,16 +130,16 @@ export function WalletLedgerPanel({
                     <th scope="col" className="py-2 pr-3 font-semibold">
                       When
                     </th>
-                    <th scope="col" className="py-2 pr-3 font-semibold">
+                    <th scope="col" className="py-2 pr-3">
                       What
                     </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                    <th scope="col" className="py-2 pr-3 text-right">
                       Amount
                     </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                    <th scope="col" className="py-2 pr-3 text-right">
                       Balance after
                     </th>
-                    <th scope="col" className="py-2 font-semibold">
+                    <th scope="col" className="py-2">
                       <span className="sr-only">Receipt</span>
                     </th>
                   </tr>
@@ -196,9 +196,9 @@ function LedgerRow({
   return (
     <>
       <tr className={`border-b border-line/60 last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0! max-sm:last:pb-0! max-sm:has-[+[hidden]:last-child]:pb-0! has-[+[hidden]:last-child]:border-b-0`}>
-        <td className={`py-3 pr-3 whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
+        <th scope="row" className={`py-3 pr-3 text-left font-normal whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
           {formatIST(entry.occurred_at, { year: true })}
-        </td>
+        </th>
         <td className={`py-3 pr-3 text-ink ${CARD.title} max-sm:font-normal`}>
           {splits === undefined ? (
             <EntryName entry={entry} />

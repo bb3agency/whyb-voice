@@ -86,7 +86,7 @@ function onText(entry: ActivityEntry) {
           <span className="font-mono" title={entry.object_id}>
             {entry.object_id.length > 8 ? `…${entry.object_id.slice(-6)}` : entry.object_id}
           </span>
-          {entry.object_id.length > 8 && <CopyButton value={entry.object_id} label="Copy the whole id" />}
+          {entry.object_id.length > 8 && <CopyButton value={entry.object_id} label={`Copy the whole id ending ${entry.object_id.slice(-6)}`} />}
         </span>
       )}
     </>

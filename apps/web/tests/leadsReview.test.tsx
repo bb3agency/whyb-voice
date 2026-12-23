@@ -193,7 +193,7 @@ describe("the leads list by width", () => {
     const { container } = await renderClientPage(<LeadsPage />, routes([lead({ name: "Lakshmi" })]));
     const name = await screen.findByRole("link", { name: "Lakshmi" });
     expect(container.querySelector("table")).not.toBeNull();
-    expect(name.closest("td")?.className).toContain("sticky");
+    expect(name.closest("th")?.className).toContain("sticky");
     // The scroller is the table's own named region, not the page.
     expect(name.closest("[role=region]")?.getAttribute("aria-label")).toBe("Leads");
   });

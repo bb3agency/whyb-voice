@@ -67,11 +67,12 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
               {notice.data.disclaimer}
             </p>
             <div className="flex flex-wrap gap-2">
-              <CopyButton value={filled} label={COPY.copy} variant="text" />
+              <CopyButton value={filled} label={COPY.copy} about={COPY.heading} variant="text" />
               <ActionButton
                 variant="secondary-sm"
                 status={download.status}
                 successLabel={COPY.downloaded}
+                aria-label={`${COPY.download}: ${COPY.heading}`}
                 onClick={() => download.run()}
               >
                 {COPY.download}

@@ -156,7 +156,7 @@ export function ProfileCard({
             <a href={managerUrl} target="_blank" rel="noreferrer" className={TEXT_ACTION}>
               Change the name in Meta
             </a>
-            <Why inline>
+            <Why inline about="Change the name in Meta">
               Meta checks every new name before customers see it, so the name is changed in WhatsApp
               Manager. Everything else here you change on this page.
             </Why>

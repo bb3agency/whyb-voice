@@ -440,6 +440,7 @@ function AgentRow({
       {onDelete && (
         <Link
           href={tryIt}
+          aria-label={`Try it: ${agent.name}`}
           // In a narrow list the ⋯ menu holds it, so an agent takes no second row.
           className={`${SECONDARY_BUTTON_SM} ml-3 shrink-0 @max-xl:hidden`}
         >

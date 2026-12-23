@@ -69,7 +69,7 @@ function dismissable(items: TeachQuestion[], undo?: ReturnType<typeof problem>):
 }
 
 async function removeFirst() {
-  fireEvent.click((await screen.findAllByRole("button", { name: "Answer" }))[0]!);
+  fireEvent.click((await screen.findAllByRole("button", { name: /^Answer: / }))[0]!);
   fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
   fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
   return await screen.findByRole("button", { name: "Undo" });
@@ -102,9 +102,9 @@ describe("the questions to answer", () => {
 
   it("puts focus back on Answer when the answer is cancelled (audit W2)", async () => {
     await renderList([question()]);
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Answer" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Answer: / })));
   });
 
   it("offers a draft with the source it came from, and keeps it in one press", async () => {
@@ -118,7 +118,7 @@ describe("the questions to answer", () => {
       ],
       { "POST /v1/teach/questions/delivery/answer": { key: "delivery", fact_id: "f1", gaps_closed: 1 } },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Review answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Review answer: / }));
     const box = screen.getByLabelText("Your answer to: Do you deliver, and where?") as HTMLTextAreaElement;
     expect(box.value).toBe("We deliver across Hyderabad within two days.");
     expect(screen.getByText(/drafted this from Your business profile/)).toBeTruthy();
@@ -132,7 +132,7 @@ describe("the questions to answer", () => {
 
   it("says a draft is being written rather than offering an empty one", async () => {
     await renderList([question({ drafting: true })]);
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     expect(screen.getByText(/is drafting an answer/)).toBeTruthy();
     expect((screen.getByLabelText(/Your answer to/) as HTMLTextAreaElement).value).toBe("");
   });
@@ -141,7 +141,7 @@ describe("the questions to answer", () => {
     const { calls } = await renderList([question()], {
       "POST /v1/teach/questions/delivery/answer": { key: "delivery", fact_id: "f1", gaps_closed: 1 },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     const saveAnswer = () => screen.getByRole("button", { name: "Save answer" }) as HTMLButtonElement;
     expect(saveAnswer().disabled || saveAnswer().getAttribute("aria-disabled") === "true").toBe(true);
     fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "Yes, all of Hyderabad." } });
@@ -157,7 +157,7 @@ describe("the questions to answer", () => {
         detail: "This question was already answered or dismissed.",
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "Yes." } });
     fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
     expect(await screen.findByText(/already answered or dismissed/)).toBeTruthy();
@@ -167,7 +167,7 @@ describe("the questions to answer", () => {
     const { calls } = await renderList([question()], {
       "POST /v1/teach/questions/delivery/dismiss": { key: "delivery", fact_id: null, gaps_closed: 1, dismissed_at: DISMISSED_AT },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
     fireEvent.change(screen.getByLabelText("Why not? (optional)"), { target: { value: "No delivery." } });
     fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
@@ -183,7 +183,7 @@ describe("the questions to answer", () => {
 
   it("leaves a line with an Undo where the removed question stood, focused and read out", async () => {
     const { container } = await renderList([], dismissable([pricing, question(), timings]));
-    fireEvent.click((await screen.findAllByRole("button", { name: "Answer" }))[1]!);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Answer: / }))[1]!);
     fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
     const undo = await screen.findByRole("button", { name: "Undo" });
@@ -206,7 +206,7 @@ describe("the questions to answer", () => {
     const sent = calls.find((c) => c.path.endsWith("/dismiss/undo"));
     expect(JSON.parse(sent!.body!)).toEqual({ dismissed_at: DISMISSED_AT });
     const row = within(screen.getByRole("list", { name: "Questions to answer" })).getAllByRole("listitem")[0]!;
-    await waitFor(() => expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Answer" })));
+    await waitFor(() => expect(document.activeElement).toBe(within(row).getByRole("button", { name: /^Answer: / })));
   });
 
   it("says why when the question can no longer be put back", async () => {
@@ -268,7 +268,7 @@ describe("the questions to answer", () => {
       "/v1/teach/questions": { items: [question()], open_count: 1 },
     });
     await screen.findByText("Do you deliver, and where?");
-    expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Answer: / })).toBeNull();
   });
 });
 
@@ -354,7 +354,7 @@ describe("what callers will ask, before a script is live", () => {
     expect(rows[0]?.textContent).toContain("Caller: “Delivery Kukatpally ki undha?”");
     expect(rows[1]?.textContent).toContain("Does the app cost anything to use?");
     expect(rows[1]?.textContent).toContain("Callers are likely to ask this");
-    expect(within(list).getAllByRole("button", { name: "Answer" })).toHaveLength(3);
+    expect(within(list).getAllByRole("button", { name: /^Answer: / })).toHaveLength(3);
     expect(screen.getByText(/You can start without them/)).toBeTruthy();
     const rest = screen.getByRole("link", { name: "See all 6 questions" });
     expect(rest.getAttribute("href")).toContain("tab=questions");
@@ -376,7 +376,7 @@ describe("what callers will ask, before a script is live", () => {
 
   it("keeps the row and what was typed until the answer is saved", async () => {
     await renderBefore([likely], { "POST /v1/teach/questions/t_app_fee/answer": stillLoading() });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "It is free." } });
     fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
     await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true));
@@ -391,7 +391,7 @@ describe("what callers will ask, before a script is live", () => {
         detail: "This only says your team will explain. Your agents already say that when they do not know.",
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     const box = screen.getByRole("textbox");
     fireEvent.change(box, { target: { value: "Our team will explain." } });
     fireEvent.click(screen.getByRole("button", { name: "Save answer" }));

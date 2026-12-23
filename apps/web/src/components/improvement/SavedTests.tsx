@@ -25,6 +25,7 @@ import {
   type TestCase,
 } from "@/lib/api/teach";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { scriptLang } from "@/lib/languageNames";
 
 /**
  * An agent's saved tests (made from a call with "Make this call a test", or written here).
@@ -247,10 +248,10 @@ function CaseRow({
           </button>
         ) : null}
       </div>
-      <Why label="What the caller says">
+      <Why label="What the caller says" about={testCase.short_title}>
         <ol className="space-y-0.5 text-meta text-ink-muted">
           {testCase.caller_lines.map((line, index) => (
-            <li key={index} className="[overflow-wrap:anywhere]">
+            <li key={index} lang={scriptLang(line)} className="[overflow-wrap:anywhere]">
               Caller: {line}
             </li>
           ))}

@@ -460,7 +460,7 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
 function Preview({ message }: { message: WarningMessage }) {
   if (!message.body) return <>Meta writes the words.</>;
   return (
-    <Why label="See the message">
+    <Why label="See the message" about={lookup(MESSAGE_NAME, message.key) ?? message.key}>
       <div className="mt-2 max-w-prose space-y-2 whitespace-pre-line rounded-md bg-surface-muted p-3 text-ink">
         {message.header ? <p className="font-semibold">{message.header}</p> : null}
         <p>{message.body.replace(/\*/g, "")}</p>

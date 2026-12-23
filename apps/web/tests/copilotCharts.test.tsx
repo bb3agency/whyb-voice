@@ -101,13 +101,13 @@ describe("drawing", () => {
   it("draws a table spec as a real table with its cut said", async () => {
     await renderClientPage(<ChartView spec={HOT} />, {});
     expect(screen.getByRole("columnheader", { name: "Calls" })).toBeTruthy();
-    expect(screen.getByRole("cell", { name: "Sita" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "Sita" })).toBeTruthy();
     expect(screen.getByText(/Top 2 of 14/)).toBeTruthy();
   });
 
   it("says nothing of a cut when every row is shown", async () => {
     await renderClientPage(<ChartView spec={{ ...HOT, shown: 2, of: 2 }} />, {});
-    expect(screen.getByRole("cell", { name: "Sita" })).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "Sita" })).toBeTruthy();
     expect(screen.queryByText(/Top 2/)).toBeNull();
   });
 

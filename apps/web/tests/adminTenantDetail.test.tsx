@@ -346,8 +346,8 @@ describe("the client detail screen", () => {
     // supply a slug (it needs none), so the refusal can now paint a tick BEFORE the lists
     // whose controls it is refusing. Each control is awaited on its own panel's arrival.
     for (const name of [
-      "Approve",
-      "Reject…",
+      /^Approve /,
+      /^Reject .*…$/,
       // The registrar controls moved to Compliance › Campaign setup (D-661) and are
       // gated there; tests/adminCampaignSetup.test.tsx drives them.
     ]) {
@@ -363,7 +363,7 @@ describe("the client detail screen", () => {
     // Reading stays available — briefing the colleague who can decide requires seeing
     // what is queued.
     expect(
-      (screen.getByRole("button", { name: "Preview" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: /^Preview / }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
   });
@@ -376,7 +376,7 @@ describe("the client detail screen", () => {
     });
 
     // Stage one: the quiet trigger opens the confirmation and sends NOTHING.
-    const open = await screen.findByRole("button", { name: "Reject…" });
+    const open = await screen.findByRole("button", { name: /^Reject .*…$/ });
     await vi.waitFor(() =>
       expect((open as HTMLButtonElement).disabled).toBe(false),
     );
@@ -433,7 +433,7 @@ describe("the client detail screen", () => {
 
     // The negative test above is only meaningful if the gate can ever be open — an
     // always-disabled console would pass it and be useless.
-    const approve = await screen.findByRole("button", { name: "Approve" });
+    const approve = await screen.findByRole("button", { name: /^Approve / });
     await vi.waitFor(() =>
       expect((approve as HTMLButtonElement).disabled).toBe(false),
     );

@@ -345,6 +345,7 @@ export function CallbacksScreen() {
               move.reset();
               setMoving({ ids: [row.id], one: row });
             }}
+            aria-label={`Move the call-back to ${whoFor(row)}`}
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <CalendarClock aria-hidden className="h-3.5 w-3.5" />
@@ -355,6 +356,7 @@ export function CallbacksScreen() {
             status={cancel.isPending && cancel.variables === row.id ? "pending" : "idle"}
             pendingLabel="Cancelling…"
             onClick={() => setStopping(row)}
+            aria-label={`Cancel the call-back to ${whoFor(row)}`}
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <PhoneOff aria-hidden className="h-3.5 w-3.5" />

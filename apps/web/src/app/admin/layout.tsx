@@ -303,7 +303,7 @@ function Sidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice admin" subtitle="Operator console" />
 
-      <nav ref={navRef} className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
+      <nav ref={navRef} aria-label="Main menu" className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
         <div>
           {NAV.map((group, index) => {
             const { heading } = group;

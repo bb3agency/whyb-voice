@@ -508,7 +508,7 @@ function Account() {
     );
   }
   return (
-    <div ref={opened} tabIndex={-1} aria-label="The Pipecat Cloud account" className="outline-none">
+    <div ref={opened} tabIndex={-1} role="group" aria-label="The Pipecat Cloud account" className="outline-none">
       {account.error ? (
         <ProblemNotice
           error={account.error}

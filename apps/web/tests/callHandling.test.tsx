@@ -148,7 +148,7 @@ describe("one agent's call handling", () => {
     });
     await screen.findByText("Unhurried (0.7 seconds)");
     expect(screen.getByText("Just this agent")).toBeTruthy();
-    const [pauseChange] = screen.getAllByRole("button", { name: "Change" });
+    const [pauseChange] = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(pauseChange);
     });
@@ -172,7 +172,7 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ turn_silence_ms: null, turn_silence_source: "organization" }),
       [`PATCH ${AGENT_PATH}`]: agent({ turn_silence_ms: 3000, turn_silence_ms_effective: 3000 }),
     });
-    const [pauseChange] = await screen.findAllByRole("button", { name: "Change" });
+    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(pauseChange);
     });
@@ -206,7 +206,7 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ turn_silence_ms: null, turn_silence_source: "organization" }),
       [`PATCH ${AGENT_PATH}`]: stillLoading(),
     });
-    const changes = await screen.findAllByRole("button", { name: "Change" });
+    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
     // A change in the hang-up row, whose answer never comes back, then one in the pause row.
     await act(async () => {
       fireEvent.click(changes[1]!);
@@ -241,7 +241,7 @@ describe("one agent's call handling", () => {
         end_call_on_finish_source: "agent",
       }),
     });
-    const changes = await screen.findAllByRole("button", { name: "Change" });
+    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[1]);
     });
@@ -309,7 +309,7 @@ describe("one agent's call handling", () => {
     expect(row?.textContent).not.toContain("On");
     expect(screen.queryByText(/While it looks something up|asks again/i)).toBeNull();
     // The pause, the hang-up and the quiet caller are what is left to change.
-    expect(screen.getAllByRole("button", { name: "Change" })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Change:/ })).toHaveLength(3);
     expect(screen.getByText(/^Asks once after /)).toBeTruthy();
   });
 
@@ -348,7 +348,7 @@ describe("one agent's call handling", () => {
     });
     await screen.findByText("How long to wait for hello");
     expect(screen.getByText(/after their hello, or after 1.5 seconds\./)).toBeTruthy();
-    const changes = screen.getAllByRole("button", { name: "Change" });
+    const changes = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[2]);
     });
@@ -380,7 +380,7 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent(),
       [`POST ${ALL_PATH}`]: allAgents(organization({ turn_silence_ms: 700, turn_silence_ms_effective: 700 }), 3),
     });
-    const [pauseChange] = await screen.findAllByRole("button", { name: "Change" });
+    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(pauseChange);
     });
@@ -409,7 +409,7 @@ describe("one agent's call handling", () => {
         detail: "Only the account owner can change every agent.",
       }),
     });
-    const changes = await screen.findAllByRole("button", { name: "Change" });
+    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[1]);
     });
@@ -428,7 +428,7 @@ describe("one agent's call handling", () => {
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent(),
     });
-    const [pauseChange, hangUpChange] = await screen.findAllByRole("button", { name: "Change" });
+    const [pauseChange, hangUpChange] = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(pauseChange!);
     });
@@ -437,14 +437,14 @@ describe("one agent's call handling", () => {
     await act(async () => {
       fireEvent.click(hangUpChange!);
     });
-    expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Close:/ })).toHaveLength(1);
     expect(screen.queryByRole("radio", { name: "Quick" })).toBeNull();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
     });
     await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Change" })[0]!);
+      fireEvent.click(screen.getAllByRole("button", { name: /^Change:/ })[0]!);
     });
     expect(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Quick" })).toBeTruthy();
@@ -461,7 +461,7 @@ describe("one agent's call handling", () => {
       }),
       [`POST ${ALL_PATH}`]: allAgents(organization({ turn_silence_ms: 500, turn_silence_ms_effective: 500 }), 0),
     });
-    const [pauseChange] = await screen.findAllByRole("button", { name: "Change" });
+    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(pauseChange!);
     });
@@ -477,7 +477,7 @@ describe("one agent's call handling", () => {
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent(),
     });
-    const changes = await screen.findAllByRole("button", { name: "Change" });
+    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[2]);
     });
@@ -491,7 +491,7 @@ describe("one agent's call handling", () => {
     });
     await screen.findAllByText("Wait for them to say hello");
     expect(screen.getByText(/The agent speaks after their hello/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change:/ })).toBeNull();
   });
 });
 
@@ -512,7 +512,7 @@ describe("the voice settings", () => {
       [`POST ${ALL_PATH}`]: allAgents(organization({ nudge_after_seconds: 0, nudge_after_seconds_effective: 0 }), 1),
     });
     await screen.findByText("hangs up at 20 seconds");
-    const changes = screen.getAllByRole("button", { name: "Change" });
+    const changes = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[2]);
     });
@@ -548,7 +548,7 @@ describe("the voice settings", () => {
       }),
     });
     await screen.findByText("hangs up at 20 seconds");
-    const changes = screen.getAllByRole("button", { name: "Change" });
+    const changes = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[2]);
     });
@@ -607,7 +607,7 @@ describe("the voice settings", () => {
       }),
     });
     await screen.findByText("The standard lines");
-    const changes = screen.getAllByRole("button", { name: "Change" });
+    const changes = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[3]);
     });
@@ -654,7 +654,7 @@ describe("the voice settings", () => {
     });
     await screen.findByText("Background sound");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Change:/ }));
     });
     expect(screen.getByText("This is the WHYB Voice default.")).toBeTruthy();
     await pick("Office");
@@ -697,7 +697,7 @@ describe("a client's call handling defaults, from the operator console", () => {
     );
     await screen.findByText("Relaxed (0.5 seconds)");
     expect(screen.getByText("This client's default")).toBeTruthy();
-    const [pauseChange] = await screen.findAllByRole("button", { name: "Change" });
+    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(pauseChange!);
     });
@@ -732,7 +732,7 @@ describe("a client's call handling defaults, from the operator console", () => {
       routes(["org:read"]),
     );
     await screen.findByText("Relaxed (0.5 seconds)");
-    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change:/ })).toBeNull();
   });
 
   it("renders the server's refusal when the read fails", async () => {
@@ -741,7 +741,7 @@ describe("a client's call handling defaults, from the operator console", () => {
       [ADMIN_PATH]: problem(404, { title: "Not found", detail: "No such client." }),
     });
     await screen.findByText("No such client.");
-    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change:/ })).toBeNull();
   });
 });
 
@@ -761,7 +761,7 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     });
     await screen.findByText("Check after an unanswered question");
     expect(screen.getByText("After 5 seconds")).toBeTruthy();
-    const changes = screen.getAllByRole("button", { name: "Change" });
+    const changes = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[changes.length - 1]);
     });
@@ -854,7 +854,7 @@ describe("the wait before a filler line (D-1064)", () => {
     await screen.findByText("How long it stays quiet while it looks something up");
     expect(screen.getByText("3.5 seconds")).toBeTruthy();
     // The row sits just above "Check after an unanswered question", the last one.
-    const changes = screen.getAllByRole("button", { name: "Change" });
+    const changes = screen.getAllByRole("button", { name: /^Change:/ });
     await act(async () => {
       fireEvent.click(changes[changes.length - 2]);
     });

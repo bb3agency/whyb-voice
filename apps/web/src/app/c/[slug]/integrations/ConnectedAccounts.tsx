@@ -407,7 +407,7 @@ export function ConnectedAccounts({
     <>
       {s.what}{" "}
       {s.why && (s.available || s.mine.length > 0) ? (
-        <Why inline>
+        <Why inline about={s.label}>
           {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
             <span key={line} className="block">
               {line}

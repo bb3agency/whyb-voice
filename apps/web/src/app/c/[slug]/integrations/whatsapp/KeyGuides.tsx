@@ -78,7 +78,7 @@ const ORDER: GuideKind[] = ["aisensy", "interakt", "meta_cloud"];
 
 function MenuPath({ path }: { path: string[] }) {
   return (
-    <span aria-label={`Menu path: ${path.join(", then ")}`} className="mt-1 flex flex-wrap items-center gap-1 text-meta">
+    <span role="img" aria-label={`Menu path: ${path.join(", then ")}`} className="mt-1 flex flex-wrap items-center gap-1 text-meta">
       {path.map((part, i) => (
         <span key={part} className="inline-flex items-center gap-1">
           {i > 0 && <ChevronRight aria-hidden className="h-3 w-3 text-ink-faint" />}

@@ -89,7 +89,7 @@ describe("the invoice sheet", () => {
   it("is an INVOICE carrying the server's GST sentence, never a tax invoice or a bill of supply", () => {
     const { container } = render(<InvoiceDocument data={billOfSupply()} />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("INVOICE");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("INVOICE");
     expect(container.textContent).not.toContain("TAX INVOICE");
     expect(container.textContent).not.toMatch(/bill of supply/i);
     const note = screen.getByRole("note");
@@ -215,7 +215,7 @@ describe("the invoice sheet", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("TAX INVOICE");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("TAX INVOICE");
     expect(screen.queryByRole("note")).toBeNull();
     expect(valueBeside(container, "CGST @ 9%")).toBe("₹913.06");
     expect(valueBeside(container, "SGST @ 9%")).toBe("₹913.05");
@@ -225,7 +225,7 @@ describe("the invoice sheet", () => {
   it("treats an unrecognised document type as NOT a tax invoice", () => {
     render(<InvoiceDocument data={billOfSupply({ document_type: "something_new" })} />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("INVOICE");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("INVOICE");
   });
 
   it("has no accessibility violations", async () => {
@@ -238,7 +238,7 @@ describe("the payment receipt", () => {
   it("calls itself a receipt and prints the server's GST sentence", () => {
     const { container } = render(<ReceiptDocument data={receipt()} />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Receipt");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Receipt");
     expect(container.textContent).toContain(GST_STATUS_SENTENCE);
     expect(container.textContent).not.toMatch(/TAX INVOICE|GSTIN/);
   });

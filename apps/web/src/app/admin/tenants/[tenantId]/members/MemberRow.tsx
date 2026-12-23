@@ -163,6 +163,7 @@ export function MemberRow({
           </select>
           <ActionButton
             variant="secondary"
+            aria-label={`Remove access for ${who}`}
             disabled={busy || !write.allowed}
             onClick={() => {
               setRemoving(true);

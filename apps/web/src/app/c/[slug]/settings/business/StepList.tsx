@@ -53,12 +53,12 @@ export function StepList({
 function StepMark({ state }: { state: StepListItem["state"] }) {
   if (state === "done")
     return (
-      <span aria-label="Done" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-strong text-white">
+      <span role="img" aria-label="Done" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-strong text-white">
         <Check aria-hidden className="h-2.5 w-2.5" strokeWidth={3} />
       </span>
     );
   if (state === "skipped")
-    return <SkipForward aria-label="Skipped" className="h-4 w-4 shrink-0 text-ink-faint" />;
-  if (state === "todo") return <Circle aria-label="To do" className="h-4 w-4 shrink-0 text-ink/25" />;
-  return <CircleDashed aria-label="If you like" className="h-4 w-4 shrink-0 text-ink/25" />;
+    return <SkipForward role="img" aria-label="Skipped" className="h-4 w-4 shrink-0 text-ink-faint" />;
+  if (state === "todo") return <Circle role="img" aria-label="To do" className="h-4 w-4 shrink-0 text-ink/25" />;
+  return <CircleDashed role="img" aria-label="If you like" className="h-4 w-4 shrink-0 text-ink/25" />;
 }

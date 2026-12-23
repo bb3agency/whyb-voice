@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 
 import { InfoTip } from "./infoTip";
 import { Panel } from "./panel";
@@ -17,6 +17,15 @@ const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.b
  */
 const HEAD = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6";
 const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4";
+
+/** The words of a title that also holds a count or a badge, without the count. */
+function wordsIn(title: ReactNode): string {
+  return Children.toArray(title)
+    .map((part) =>
+      typeof part === "string" ? (/\p{L}/u.test(part) ? part : "") : isValidElement<{ children?: ReactNode }>(part) ? wordsIn(part.props.children) : "",
+    )
+    .join(" ");
+}
 
 /**
  * A HEADED BLOCK OF A SCREEN, WITH NO BOX AROUND IT.
@@ -70,7 +79,7 @@ export function Section({
   className?: string;
 }) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
-  const label = typeof title === "string" ? title : "this section";
+  const label = wordsIn(title).trim() || "this section";
   const folded = description && !descriptionOnPhone;
   const body = (
     // Unnamed on purpose, as `Card` is: a named <section> is a region landmark, and a

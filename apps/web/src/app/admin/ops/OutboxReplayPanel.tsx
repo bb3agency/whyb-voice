@@ -264,17 +264,18 @@ export function OutboxReplayPanel({
                 than scrollable — the "Oldest" column was simply unreachable. */}
             <ScrollRegion label="Stuck message types" className="mt-3">
             <table className="w-full text-left text-meta">
-              <thead className="text-ink-muted">
+              <caption className="sr-only">Stuck message types</caption>
+              <thead className="text-[12px] text-ink-faint">
                 <tr>
-                  <th className="pb-1 font-semibold">Type</th>
-                  <th className="pb-1 text-right font-semibold">Stuck</th>
-                  <th className="pb-1 text-right font-semibold">Oldest</th>
+                  <th scope="col" className="pb-1 font-semibold">Type</th>
+                  <th scope="col" className="pb-1 text-right font-semibold">Stuck</th>
+                  <th scope="col" className="pb-1 text-right font-semibold">Oldest</th>
                 </tr>
               </thead>
               <tbody>
                 {sized.by_job.map((entry) => (
                   <tr key={entry.job} className="align-top">
-                    <td className="py-0.5 pr-2">
+                    <th scope="row" className="py-0.5 pr-2 text-left font-normal">
                       <span className="block text-ink">{entry.label ?? entry.job}</span>
                       {entry.cause && (
                         <span className="block font-semibold text-warn">{wordsFor(CAUSE_COPY, entry.cause)}</span>
@@ -285,7 +286,7 @@ export function OutboxReplayPanel({
                           Last error: {entry.last_error}
                         </span>
                       ) : null}
-                    </td>
+                    </th>
                     <td className="py-0.5 text-right tabular-nums">
                       {formatCount(entry.depth)}
                     </td>

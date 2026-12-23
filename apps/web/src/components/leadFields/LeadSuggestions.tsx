@@ -12,7 +12,7 @@
  * server, so while the editor holds unsaved edits Accept waits rather than replace them.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { X } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -86,6 +86,8 @@ export function LeadSuggestions({
   // look "Accept all" is bordered. Campaigns keep the old look, filled.
   const look = useLook();
   const { query, accept, acceptAll, undo, dismiss, check } = api;
+  // A screen of one per campaign and line draws this many times over.
+  const headingId = useId();
   useActionFeedback(undo, { errorTitle: "Could not put it back", successToast: "Put back" });
   const accepting = useActionFeedback(accept, {
     errorDisplay: "inline",
@@ -112,8 +114,8 @@ export function LeadSuggestions({
     // retry; hidden, it took "Check now" and every waiting change with it.
     if (!query.isError) return null;
     return (
-      <section aria-labelledby="lead-suggestions-heading" className={frame}>
-        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
+      <section aria-labelledby={headingId} className={frame}>
+        <h3 id={headingId} className="text-body font-semibold text-ink">
           Suggested changes
         </h3>
         <div className="mt-2">
@@ -128,9 +130,9 @@ export function LeadSuggestions({
   const count = suggestions.length;
 
   return (
-    <section aria-labelledby="lead-suggestions-heading" className={frame}>
+    <section aria-labelledby={headingId} className={frame}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
+        <h3 id={headingId} className="text-body font-semibold text-ink">
           {count ? `Suggested changes (${count})` : "Suggested changes"}
         </h3>
         {canWrite && !reading && (
@@ -261,6 +263,7 @@ function Row({
             type="button"
             className="-mx-1 inline-flex min-h-6 items-center rounded-sm px-1 text-meta text-ink-muted underline decoration-line underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11"
             aria-expanded={why}
+            aria-label={`${why ? "Hide" : "Why?"}: ${rowName(s)}`}
             aria-controls={reasonId}
             onClick={() => setWhy((open) => !open)}
           >
@@ -280,6 +283,7 @@ function Row({
               status={accept?.status ?? "idle"}
               retryable={accept?.retryable}
               pendingLabel="Accepting…"
+              aria-label={`Accept: ${rowName(s)}`}
               disabled={acceptDisabled && accept?.status !== "pending"}
               onClick={onAccept}
             >

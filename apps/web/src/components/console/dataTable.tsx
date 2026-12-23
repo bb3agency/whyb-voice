@@ -700,12 +700,18 @@ export function DataTable<T>({
                       )}
                     </td>
                   ) : null}
-                  {columns.map((column, index) => (
-                    <td
+                  {columns.map((column, index) => {
+                    // The first cell names its row, so a screen reader says whose figure or button the next ones are.
+                    const Cell = index === 0 ? "th" : "td";
+                    return (
+                    <Cell
                       key={column.id}
+                      scope={index === 0 ? "row" : undefined}
                       data-label={column.header}
                       data-hide={column.hideBelow}
-                      className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : ""} ${
+                      className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : index === 0 ? "text-left" : ""} ${
+                        index === 0 && !column.className?.includes("font-") ? "font-normal" : ""
+                      } ${
                         index === 0 && column.card !== "none"
                           ? // Clear of the tick box, which stands in the card's top corner.
                             `${CARD_TITLE} ${selection && cornered ? "max-sm:pr-22" : selection || cornered ? "max-sm:pr-10" : ""}`
@@ -725,8 +731,9 @@ export function DataTable<T>({
                       ) : (
                         together(column.cell(row))
                       )}
-                    </td>
-                  ))}
+                    </Cell>
+                    );
+                  })}
                 </motion.tr>
               );
             })}

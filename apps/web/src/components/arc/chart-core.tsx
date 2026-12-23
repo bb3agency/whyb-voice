@@ -246,6 +246,7 @@ export function ChartFrame({
               <button
                 type="button"
                 data-chart-toggle
+                aria-label={`${tableShown ? hideTableLabel : showTableLabel}: ${title}`}
                 aria-expanded={tableShown}
                 onClick={() => setTableShown((shown) => !shown)}
                 // The negative margins put its words, not its padding, on the chart's edges, and

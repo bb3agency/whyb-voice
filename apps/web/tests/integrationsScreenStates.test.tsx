@@ -65,7 +65,8 @@ describe("the accounts list", () => {
     const questions = rows.map((row) =>
       within(row)
         .queryAllByRole("button")
-        .map((b) => b.textContent?.trim())
+        // After the colon, for a screen reader, is the service it is about.
+        .map((b) => b.textContent?.split(": ")[0]?.trim())
         .filter((t) => t === "Why?" || t === "Why not yet?"),
     );
     // WhatsApp, last, asks none: its button opens its own section.

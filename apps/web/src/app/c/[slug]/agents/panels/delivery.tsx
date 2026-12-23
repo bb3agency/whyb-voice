@@ -163,7 +163,7 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
           </p>
         }
         value={formatCallCap(state.effective_call_cap_s)}
-        action={<RowAction canChange editing={editing} changed={changed} status={saveFeedback.status} onOpen={editor.open} onClose={close} />}
+        action={<RowAction name="Longest one call may run" canChange editing={editing} changed={changed} status={saveFeedback.status} onOpen={editor.open} onClose={close} />}
       />
       {editing && (
         <RowEditor

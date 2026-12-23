@@ -46,7 +46,7 @@ export function DocumentSheet({
 }
 
 /**
- * The document's name and its number. The name is the `<h1>` on its own, with nothing
+ * The document's name and its number. The name is a heading on its own, with nothing
  * else inside it, because the heading text is a legal claim (BILL OF SUPPLY, Receipt) and
  * tests find it by its exact words.
  */
@@ -61,7 +61,7 @@ export function Masthead({
 }) {
   return (
     <header className="border-b border-neutral-200 pb-4">
-      <h1 className="text-body font-bold uppercase tracking-[0.2em]">{title}</h1>
+      <h2 className="text-body font-bold uppercase tracking-[0.2em]">{title}</h2>
       <p className="mt-3 text-meta text-neutral-600">{numberLabel}</p>
       <p className="break-all font-mono text-2xl font-semibold tracking-tight">{number}</p>
     </header>
@@ -86,7 +86,7 @@ export function MetaRows({ rows }: { rows: ReadonlyArray<readonly [string, React
 export function PartyCard({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <section className="rounded-lg bg-neutral-100 p-3 text-body break-inside-avoid">
-      <h2 className="text-meta font-semibold text-neutral-600">{heading}</h2>
+      <h3 className="text-meta font-semibold text-neutral-600">{heading}</h3>
       <div className="mt-1.5 space-y-0.5">{children}</div>
     </section>
   );

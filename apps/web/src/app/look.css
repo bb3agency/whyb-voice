@@ -283,41 +283,41 @@
 :root:has([data-look="whyb"]) [data-slot="table"] :is(thead, tbody) > tr {
   border: 0;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th) {
+:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th) {
   background-image: linear-gradient(var(--line), var(--line));
   background-repeat: no-repeat;
   background-position: left bottom;
   background-size: 100% 1px;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):is(:first-child, :last-child) {
+:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):is(:first-child, :last-child) {
   background-size: calc(100% - var(--cell-x)) 1px;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):first-child:not(:last-child) {
+:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):first-child:not(:last-child) {
   background-position: right bottom;
 }
 /* Where the last columns are hidden (`hideBelow`), the last one in view ends the line. */
 @media (min-width: 40rem) and (max-width: 47.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):nth-last-child(1 of :not([data-hide="md"]):not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
+  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="md"]):not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (min-width: 48rem) and (max-width: 63.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):nth-last-child(1 of :not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
+  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (min-width: 64rem) and (max-width: 79.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):nth-last-child(1 of :not([data-hide="xl"]):not([data-hide="2xl"])) {
+  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="xl"]):not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (min-width: 80rem) and (max-width: 95.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):nth-last-child(1 of :not([data-hide="2xl"])) {
+  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (max-width: 39.9375rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) > td {
+  :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) > :is(td, th) {
     background-image: none;
   }
   :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) {

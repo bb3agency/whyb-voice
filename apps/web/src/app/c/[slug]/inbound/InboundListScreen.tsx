@@ -182,10 +182,10 @@ function LineRow({
                 </Fragment>
               ))}
         </p>
-        <TodayCounts slug={slug} lineId={line.id} day={today?.day} today={counts} failed={todayFailed} />
+        <TodayCounts slug={slug} lineId={line.id} line={line.name} day={today?.day} today={counts} failed={todayFailed} />
       </div>
       <div className="flex flex-wrap items-center gap-3 pl-12 empty:hidden page-lg:max-xl:col-start-2 page-lg:max-xl:row-span-2 page-lg:max-xl:row-start-1 page-lg:flex-nowrap page-lg:justify-end page-lg:pl-0">
-        <CallBackButton slug={slug} lineId={line.id} waiting={counts?.waiting ?? 0} />
+        <CallBackButton slug={slug} lineId={line.id} line={line.name} waiting={counts?.waiting ?? 0} />
         <ChevronRight aria-hidden className="hidden h-5 w-5 shrink-0 text-ink-muted page-lg:block" />
       </div>
     </li>

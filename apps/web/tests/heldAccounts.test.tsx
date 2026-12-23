@@ -72,7 +72,7 @@ describe("the hold queue", () => {
     );
     // No invented remedy: the fallback is the account itself, never a guessed screen.
     expect(
-      screen.getByRole("link", { name: "Open the account" }),
+      screen.getByRole("link", { name: /^Open the account: / }),
     ).toBeDefined();
     expect(container.textContent).not.toContain("Nobody is waiting on us");
   });
@@ -90,7 +90,7 @@ describe("the hold queue", () => {
     expect(container.textContent).toContain("Identity not filed");
     expect(container.textContent).toContain("Identity not verified");
     expect(
-      screen.getAllByRole("link", { name: "Check identity" }),
+      screen.getAllByRole("link", { name: /^Check identity: / }),
     ).toHaveLength(1);
   });
 

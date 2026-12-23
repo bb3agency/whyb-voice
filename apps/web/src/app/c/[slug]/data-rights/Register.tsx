@@ -161,6 +161,7 @@ function RegisterRow({
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
+          aria-label={`${open ? COPY.hide : done ? COPY.showCertificate : COPY.showDetails}: ${formatIST(request.requested_at, { year: true })}`}
           className={SECONDARY_BUTTON_SM}
         >
           {open ? COPY.hide : done ? COPY.showCertificate : COPY.showDetails}

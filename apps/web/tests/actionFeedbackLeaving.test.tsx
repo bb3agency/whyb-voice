@@ -9,15 +9,19 @@ import { useRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ToastProvider } from "@/components/arc/toast";
+import { ToastProvider, useToast } from "@/components/arc/toast";
 import { useFocusTrap } from "@/lib/focusTrap";
 
 const at = vi.hoisted(() => ({ path: "/one" }));
 vi.mock("next/navigation", () => ({ usePathname: () => at.path }));
 
+import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { MainFocus } from "@/lib/mainFocus";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
+});
 
 function Panel({ onClose, answer }: { onClose: () => void; answer: Promise<unknown> }) {
   const send = useMutation({ mutationFn: () => answer });
@@ -215,4 +219,135 @@ it("keeps Tab inside a dialog that ends in round choices", () => {
   act(() => screen.getByRole("radio", { name: "You" }).focus());
   fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
+});
+
+it("rests on the list when the row that held it is hidden while its removal is on the way", async () => {
+  // jsdom draws nothing: here `hidden` is what counts as out of sight, and the page is where focus may rest.
+  HTMLElement.prototype.checkVisibility = function checkVisibility(this: HTMLElement) {
+    return this.closest("[hidden]") === null;
+  };
+  render(
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      <ul>
+        <li data-testid="row">
+          <button type="button">Remove the chart</button>
+        </li>
+        <li>Another chart</li>
+      </ul>
+    </main>,
+  );
+  const remove = screen.getByRole("button", { name: "Remove the chart" });
+  // The page takes the focus as it opens, before anybody presses anything.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  act(() => remove.focus());
+  act(() => {
+    screen.getByTestId("row").hidden = true;
+    // A browser takes focus from what it hides; jsdom does not.
+    remove.blur();
+  });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("list")));
+});
+
+it("says a save once: the message says it, so the button's hidden words stay out of it", async () => {
+  function Save({ toast }: { toast?: string }) {
+    const save = useMutation({ mutationFn: () => Promise.resolve() });
+    const feedback = useActionFeedback(save, { successToast: toast });
+    return (
+      <ActionButton status={feedback.status} successLabel="Saved" onClick={() => save.mutate()}>
+        Save
+      </ActionButton>
+    );
+  }
+  const spoken = () => screen.getAllByRole("status").map((region) => region.textContent).filter(Boolean);
+  const page = (toast?: string) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <Save toast={toast} />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  const { unmount } = render(page("Your hours are saved"));
+  fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+  await waitFor(() => expect(spoken()).toEqual(["Done: Your hours are saved"]));
+  unmount();
+  // With no message there is only the button to say it.
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+  await waitFor(() => expect(spoken()).toEqual(["Saved"]));
+});
+
+it("gives the focus back to where it was when a message is closed with the keyboard", async () => {
+  function Raise() {
+    const toasts = useToast();
+    return (
+      <button type="button" onClick={() => toasts.toast({ kind: "error", title: "Could not send" })}>
+        Send
+      </button>
+    );
+  }
+  render(
+    <ToastProvider>
+      <Raise />
+    </ToastProvider>,
+  );
+  const send = screen.getByRole("button", { name: "Send" });
+  act(() => send.focus());
+  fireEvent.click(send);
+  const close = await screen.findByRole("button", { name: "Dismiss" });
+  act(() => close.focus());
+  fireEvent.click(close);
+  expect(document.activeElement).toBe(send);
+});
+
+it("goes back to the link that was opened with the keyboard, once the list is there again", async () => {
+  const list = (rows: string[]) => (
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      {rows.map((row) => (
+        <a key={row} href={`#${row}`}>
+          {row}
+        </a>
+      ))}
+    </main>
+  );
+  at.path = window.location.pathname;
+  const { rerender } = render(list(["Asha", "Ravi"]));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  const ravi = screen.getByRole("link", { name: "Ravi" });
+  act(() => ravi.focus());
+  // Enter on a link is a click with no count.
+  fireEvent.click(ravi, { detail: 0 });
+  at.path = "/leads/ravi";
+  rerender(list([]));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  fireEvent.popState(window);
+  at.path = window.location.pathname;
+  rerender(list([]));
+  rerender(list(["Asha", "Ravi"]));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Ravi" })));
+  at.path = "/one";
+});
+
+it("rests beside a button greyed under the focus, and is given back when the button returns", async () => {
+  const page = (busy: boolean) => (
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      <ul>
+        <li>
+          <button type="button" disabled={busy}>
+            Not now
+          </button>
+        </li>
+      </ul>
+    </main>
+  );
+  const { rerender } = render(page(false));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  const button = screen.getByRole("button", { name: "Not now" });
+  act(() => button.focus());
+  rerender(page(true));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listitem")));
+  rerender(page(false));
+  await waitFor(() => expect(document.activeElement).toBe(button));
 });

@@ -169,6 +169,7 @@ export function HeldLeads({
                       variant="secondary-sm"
                       status={statusOf(item.id, "release")}
                       successLabel="Booked"
+                      aria-label={`Call now: ${item.lead_name?.trim() || "No name given"}`}
                       disabled={!canWrite || statusOf(item.id, "drop") === "pending"}
                       onClick={() => {
                         answered.press(item, "release");
@@ -181,6 +182,7 @@ export function HeldLeads({
                     <ActionButton
                       variant="secondary-sm"
                       status={statusOf(item.id, "drop")}
+                      aria-label={`Don't call: ${item.lead_name?.trim() || "No name given"}`}
                       disabled={!canWrite || statusOf(item.id, "release") === "pending"}
                       onClick={() => {
                         answered.press(item, "drop");

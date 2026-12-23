@@ -81,17 +81,17 @@ describe("the inbound list", () => {
       "/v1/inbound-lines/today": { day: "2026-11-28", lines: [TODAY] },
     });
     const row = (await screen.findByRole("list", { name: "Your Inbound lines" })).querySelector("li") as HTMLElement;
-    const answered = await within(row).findByRole("link", { name: "14 answered" });
+    const answered = await within(row).findByRole("link", { name: "14 answered: Front desk" });
     expect(answered.getAttribute("href")).toBe(
       `/c/acme/calls?inbound_line_id=${LINE_ID}&day=2026-11-28&status=completed&test_calls=false`,
     );
-    expect(within(row).getByRole("link", { name: "2 missed" }).getAttribute("href")).toBe(
+    expect(within(row).getByRole("link", { name: "2 missed: Front desk" }).getAttribute("href")).toBe(
       `/c/acme/calls?inbound_line_id=${LINE_ID}&day=2026-11-28&status=missed&test_calls=false`,
     );
-    expect(within(row).getByRole("link", { name: "3 want a call-back" }).getAttribute("href")).toBe(
+    expect(within(row).getByRole("link", { name: "3 want a call-back: Front desk" }).getAttribute("href")).toBe(
       `/c/acme/inbound/${LINE_ID}/callers?show=asked`,
     );
-    expect(within(row).getByRole("link", { name: "Call back 4" }).getAttribute("href")).toBe(
+    expect(within(row).getByRole("link", { name: "Call back 4: Front desk" }).getAttribute("href")).toBe(
       `/c/acme/inbound/${LINE_ID}/callers`,
     );
   });

@@ -173,6 +173,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         type="button"
                         className={TEXT_ACTION}
                         aria-expanded={selected === source.id}
+                        aria-label={`${selected === source.id ? "Hide" : "Preview"} ${source.name}`}
                         onClick={() => {
                           setSelected(selected === source.id ? null : source.id);
                           setOpened((current) => new Set(current).add(source.id));
@@ -186,6 +187,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                       <ActionButton
                         variant="secondary-sm"
                         aria-expanded={rejecting === source.id}
+                        aria-label={`Reject ${source.name}…`}
                         title={heldTitle(source.id, "reject")}
                         disabled={decide.isPending || !kbWrite.allowed}
                         onClick={() => {
@@ -199,6 +201,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                         variant="secondary-sm"
                         status={statusFor(source.id, "approve")}
                         successLabel="Approved"
+                        aria-label={`Approve ${source.name}`}
                         title={heldTitle(source.id, "approve")}
                         disabled={!kbWrite.allowed || held(source.id, "approve")}
                         onClick={() => (opened.has(source.id) ? approve(source) : setApproving(source))}

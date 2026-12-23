@@ -64,7 +64,7 @@ describe("moving a call-back", () => {
       [`PATCH /v1/callbacks/${row.id}`]: { ...row, requested_at: "2026-09-30T05:30:00Z" },
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Move the call-back to / }));
     const dialog = await screen.findByRole("dialog", { name: "Move this call-back" });
     expect(within(dialog).getByText(/9am to 9pm/)).toBeTruthy();
     await expectNoA11yViolations(dialog, "Move a call-back");
@@ -102,7 +102,7 @@ describe("cancelling one the server will not cancel", () => {
       }),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cancel the call-back to / }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /^Yes, cancel/ }));
     expect(await within(dialog).findByText(/It is being placed now/)).toBeTruthy();
@@ -271,7 +271,7 @@ describe("a call-back row", () => {
     // The person is what the controls and the dialogs name too.
     expect(screen.getByRole("checkbox", { name: "Select the call-back to Ravi Kumar" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Select the call-back to +91 90000 00002" })).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Cancel the call-back to / })[0]!);
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Ravi Kumar +91 90000 00001");
     await expectNoA11yViolations(container, "Call-backs with a name");

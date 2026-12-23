@@ -103,35 +103,35 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             <caption className="sr-only">Engine agents by configuration check</caption>
             <tbody>
               <tr>
-                <td className="py-0.5 text-ink-muted">Engine agents (lines, campaigns, test copies)</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Engine agents (lines, campaigns, test copies)</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.live_agents)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Running what we published</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Running what we published</th>
                 <td className="py-0.5 text-right tabular-nums">{formatCount(read.in_sync)}</td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Running something else</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Running something else</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.out_of_sync)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Could not be read back</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Could not be read back</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.undetermined)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Not yet checked</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Not yet checked</th>
                 <td className="py-0.5 text-right tabular-nums">
                   {formatCount(read.never_checked)}
                 </td>
               </tr>
               <tr>
-                <td className="py-0.5 text-ink-muted">Oldest check</td>
+                <th scope="row" className="py-0.5 text-left font-normal text-ink-muted">Oldest check</th>
                 <td className="whitespace-nowrap py-0.5 text-right">
                   {swept ? formatIST(read.oldest_checked_at) : "never"}
                 </td>

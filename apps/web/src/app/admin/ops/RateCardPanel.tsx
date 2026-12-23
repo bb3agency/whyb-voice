@@ -504,7 +504,7 @@ function StudioVolume({ volume }: { volume: CartesiaVolume }) {
         <tbody className="divide-y divide-line text-ink">
           {volume.ladder.map((point: CartesiaVolume["ladder"][number]) => (
             <tr key={point.call_minutes}>
-              <td className="py-1 pr-3">{formatWholeCount(point.call_minutes)}</td>
+              <th scope="row" className="py-1 pr-3 text-left font-normal">{formatWholeCount(point.call_minutes)}</th>
               <td className="py-1 pr-3">{named(point.plan_id)}</td>
               <td className="py-1 text-right">{rate(point.cost_inr_per_min)}</td>
             </tr>

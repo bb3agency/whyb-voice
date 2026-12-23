@@ -708,11 +708,11 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     expect(screen.getByText(/^Script/)).toBeTruthy();
     // The reason waits behind "Why?" so the list stays short on a phone.
     expect(screen.queryByText("Three callers asked for a six bedroom flat.")).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Why?" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Why\?: / })[0]);
     expect(screen.getByText("Three callers asked for a six bedroom flat.")).toBeTruthy();
 
     const before = calls.filter((c) => c.path === "/v1/inbound-lines/l1/notes").length;
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     await waitFor(() => expect(screen.queryByText("Add to BHK")).toBeNull());
     expect(calls.some((c) => c.method === "POST" && c.path === `${BASE}/0123456789abcdef/accept`)).toBe(true);
     await waitFor(() => {
@@ -829,7 +829,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       },
     );
     await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     expect(await screen.findByText("Added to BHK")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => {
@@ -884,7 +884,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     const reads = () => calls.filter((c) => c.method === "GET" && c.path === NOTES_PATH).length;
     const before = reads();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     expect(await screen.findByText("The calling platform did not answer.")).toBeTruthy();
     // The editor re-read the list the accept saved, and the message outlived its remount.
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
@@ -921,7 +921,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Add a detail/ }));
     expect(screen.getByText("Save or undo the changes below to accept one.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /^Accept: / }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("says when it is checking, when the allowance stopped it, and checks again on request", async () => {

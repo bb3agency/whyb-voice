@@ -245,7 +245,7 @@ export function ContactResults({
                           />
                         </label>
                       </td>
-                      <td className={CELL}>
+                      <th scope="row" className={`${CELL} text-left font-normal`}>
                         <p
                           className={`text-body font-emphasis [overflow-wrap:anywhere] ${row.included === false ? "text-ink-muted" : "text-ink"}`}
                         >
@@ -257,7 +257,7 @@ export function ContactResults({
                         <div className="mt-1.5 sm:hidden">
                           <PersonOutcome row={row} maxAttempts={maxAttempts} />
                         </div>
-                      </td>
+                      </th>
                       <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>

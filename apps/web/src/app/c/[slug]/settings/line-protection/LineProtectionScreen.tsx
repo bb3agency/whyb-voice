@@ -300,6 +300,7 @@ function Problems({
           className="w-full sm:w-auto"
           // Its dialog shows the wait.
           disabled={!allowed || restore.isPending}
+          aria-label={`Switch line back on: ${item.headline}`}
           onClick={() => setConfirming(item)}
         >
           Switch line back on

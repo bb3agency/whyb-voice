@@ -270,7 +270,7 @@ export function ClientSidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice" subtitle="AI agents" />
 
-      <nav ref={navRef} className={sidebarNavClass}>
+      <nav ref={navRef} aria-label="Main menu" className={sidebarNavClass}>
         <div>
           {trialView ? (
             <TrialNav

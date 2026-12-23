@@ -65,7 +65,7 @@ export function RefundsOnTheWay({ session, held = false }: { session: Session; h
       </ul>
       <div className="mt-2 flex flex-wrap items-center gap-x-6">
       {refunds.data.length > 1 ? (
-        <button type="button" aria-expanded={all} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
+        <button type="button" aria-expanded={all} aria-label={all ? "Show the newest refund only" : `Show all ${refunds.data.length} refunds`} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
           {all ? "Show the newest only" : `Show all ${refunds.data.length}`}
         </button>
       ) : null}

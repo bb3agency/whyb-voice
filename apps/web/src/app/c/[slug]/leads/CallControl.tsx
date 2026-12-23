@@ -12,9 +12,9 @@ import { SECONDARY_BUTTON_SM } from "@/components/ui";
  * every one-off call (founder, 5 Nov 2026), so the refusal, the next allowed time and the
  * live status are said there, once, in the same words for every door.
  */
-export function CallControl({ href }: { href: string }) {
+export function CallControl({ href, name }: { href: string; /** Who it calls, for a screen reader: a list has one of these on every row. */ name?: string }) {
   return (
-    <Link href={href} aria-label="Call now" className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
+    <Link href={href} aria-label={name ? `Call now: ${name}` : "Call now"} className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
       <PhoneOutgoing aria-hidden className="h-3.5 w-3.5 shrink-0" />
       {/* One word on a laptop, where the last call's sentence needs the room. */}
       <span>

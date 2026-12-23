@@ -50,7 +50,7 @@ function Connection({ endpoint }: { endpoint: Endpoint }) {
     <p className="text-meta font-normal text-ink-muted">
       {line}
       {endpoint.kind !== SHEET_KIND && endpoint.kind !== LEADSQUARED_KIND ? (
-        <InfoTip label="the signing secret" afterWords>
+        <InfoTip label={`the signing secret of ${endpoint.url ?? "this destination"}`} afterWords>
           <p>{`Your developer checks it with the signing secret ${endpoint.secret_fingerprint ?? "not known"}.`}</p>
         </InfoTip>
       ) : null}

@@ -96,7 +96,7 @@ function rowText(button: HTMLElement): string {
 }
 
 function changeFor(label: string): HTMLElement {
-  const found = screen.getAllByRole("button", { name: "Change" }).find((b) => rowText(b).includes(label));
+  const found = screen.getAllByRole("button", { name: /^Change:/ }).find((b) => rowText(b).includes(label));
   expect(found, `a Change button in the row "${label}"`).toBeTruthy();
   return found!;
 }

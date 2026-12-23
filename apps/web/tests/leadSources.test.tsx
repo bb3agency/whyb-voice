@@ -116,7 +116,7 @@ function retriesCell(sourceLabelText: string): string {
     .getByText(sourceLabelText)
     .closest("tr");
   expect(row, `no row for ${sourceLabelText}`).not.toBeNull();
-  return row!.querySelectorAll("td")[RETRIES_COLUMN]?.textContent ?? "";
+  return row!.querySelectorAll("th, td")[RETRIES_COLUMN]?.textContent ?? "";
 }
 
 function leadSource(over: Partial<LeadSource> = {}): LeadSource {

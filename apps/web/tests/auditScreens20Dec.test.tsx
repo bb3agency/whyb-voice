@@ -128,7 +128,7 @@ describe("a background read that fails keeps what is being typed", () => {
     const table: Record<string, unknown> = { "/v1/me": OWNER, "/v1/teach/questions": listOf(question("a", 2)) };
     const client = oneClient();
     await renderClientPage(<QuestionsToAnswer />, table as Routes, "acme", client);
-    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Yes, all of Hyderabad." } });
 
     await failLater(client, table, "/v1/teach/questions");
@@ -322,7 +322,7 @@ describe("what callers will ask", () => {
     };
     const client = oneClient();
     await renderClientPage(<AnswersBeforeStart slug="acme" />, table as Routes, "acme", client);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Answer" }))[2]!);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Answer: / }))[2]!);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "It is free." } });
 
     table["/v1/teach/questions"] = listOf(question("new", 9), question("a", 5), question("b", 4), question("c", 3));

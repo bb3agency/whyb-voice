@@ -18,7 +18,7 @@ async function opened(state: object, writes: object = {}) {
     { [PATH]: { ...agentTurnDetection("agent-1"), ...state }, ...writes },
   );
   await act(async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change: How this agent knows the caller has finished" }));
   });
   return page;
 }

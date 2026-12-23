@@ -105,7 +105,7 @@ export function useLeadRowKit({
 
   // Opens Make a call with this lead and the agent chosen under the table.
   const callCell = (lead: Lead) =>
-    canCall ? <CallControl href={followUp.callHref(targetOf(lead))} /> : null;
+    canCall ? <CallControl href={followUp.callHref(targetOf(lead))} name={lead.name ?? formatPhone(lead.phone_e164)} /> : null;
 
   const ownerCell = (lead: Lead, className: string) => (
     <AssigneeSelect

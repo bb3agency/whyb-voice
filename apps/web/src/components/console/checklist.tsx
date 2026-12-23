@@ -321,9 +321,9 @@ export type ChecklistRow = {
 };
 
 /** The text action a checklist row carries: "Open ›". */
-export function RowLink({ href, children }: { href: string; children: ReactNode }) {
+export function RowLink({ href, name, children }: { href: string; /** Said by a screen reader instead of the words. */ name?: string; children: ReactNode }) {
   return (
-    <Link href={href} className={TEXT_ACTION}>
+    <Link href={href} aria-label={name} className={TEXT_ACTION}>
       {children}
       <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
     </Link>
@@ -380,7 +380,13 @@ export function ChecklistRows({
       <ul className="mt-2 divide-y divide-line border-y border-line">
         {rows.map((row) => {
           const status = ROW_STATUS[row.status];
-          const action = row.link ? <RowLink href={row.link.href}>{row.link.label}</RowLink> : row.action;
+          const action = row.link ? (
+            <RowLink href={row.link.href} name={typeof row.label === "string" ? `${row.link.label}: ${row.label}` : undefined}>
+              {row.link.label}
+            </RowLink>
+          ) : (
+            row.action
+          );
           return (
             <li key={row.id} className="flex items-center gap-3 py-2">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">

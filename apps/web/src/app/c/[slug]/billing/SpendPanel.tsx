@@ -160,6 +160,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
             <Section headingLevel={3} title="By agent">
               <ScrollRegion label="Charge by agent">
                 <table className={`w-full text-body sm:min-w-[560px] ${CARD.table}`}>
+                  <caption className="sr-only">Charge by agent</caption>
                   <thead className={CARD.head}>
                     <tr className="border-b border-line text-left text-meta text-ink-muted">
                       <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
@@ -198,6 +199,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
             >
               <ScrollRegion label="Your costliest calls">
                 <table className={`w-full text-body sm:min-w-[640px] ${CARD.table}`}>
+                  <caption className="sr-only">Your costliest calls</caption>
                   <thead className={CARD.head}>
                     <tr className="border-b border-line text-left text-meta text-ink-muted">
                       <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
@@ -267,7 +269,7 @@ function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top:
   const { href } = useClientRealm();
   return (
     <tr className={`relative ${CARD.row} max-sm:px-0!`}>
-      <td className={`px-3 py-3 first:pl-0 last:pr-0 ${CARD.title}`}>
+      <th scope="row" className={`px-3 py-3 text-left font-normal first:pl-0 last:pr-0 ${CARD.title}`}>
         {agent.agent_id ? (
           <span className="inline-flex min-w-0 items-center gap-2">
             <AgentMark id={agent.agent_id} name={agent.agent_name} />
@@ -278,7 +280,7 @@ function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top:
         ) : (
           <span className="text-ink-muted">No agent</span>
         )}
-      </td>
+      </th>
       <td data-label="Calls" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums ${CARD.field}`}>{formatCount(agent.calls)}</td>
       <td data-label="Minutes" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums text-ink-muted ${CARD.field}`}>
         {formatDecimal(agent.minutes)}
@@ -314,14 +316,14 @@ function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
   const { href } = useClientRealm();
   return (
     <tr className={`relative ${CARD.row} max-sm:px-0!`}>
-      <td className={`px-3 py-3 first:pl-0 last:pr-0 whitespace-nowrap ${CARD.title}`}>
+      <th scope="row" className={`px-3 py-3 text-left font-normal first:pl-0 last:pr-0 whitespace-nowrap ${CARD.title}`}>
         <Link
           href={href(`/c/${slug}/calls/${call.call_id}`)}
           className={ROW_LINK}
         >
           {call.started_at ? formatIST(call.started_at) : "Time not known"}
         </Link>
-      </td>
+      </th>
       <td data-label="Agent" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>
         {call.agent_name ? (
           <span className="inline-flex min-w-0">

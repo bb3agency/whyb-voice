@@ -449,9 +449,9 @@ function Results({
       {weeks.map((week) => (
         <Panel key={week.week}>
           <section aria-labelledby={`qa-week-${week.week}`}>
-            <h3 id={`qa-week-${week.week}`} className="text-heading text-ink">
+            <h2 id={`qa-week-${week.week}`} className="text-heading text-ink">
               Week of {weekLabel(week.week)}
-            </h3>
+            </h2>
             {/* Pulled into the panel's foot by the last row's own padding, so the space above and
                 below the list is the same. */}
             <ul className="-mb-3 mt-1 divide-y divide-line">

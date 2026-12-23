@@ -474,7 +474,7 @@ describe("the A/B script test panel", () => {
     const armB = arms.getByText(/^B · v2/).closest("tr");
     expect(armB, "no row for arm B").not.toBeNull();
     expect(
-      within(armB as HTMLElement).getAllByRole("cell")[dialled].textContent,
+      (armB as HTMLElement).querySelectorAll("th, td")[dialled]?.textContent,
     ).toMatch(/^30 outgoing/);
   });
 

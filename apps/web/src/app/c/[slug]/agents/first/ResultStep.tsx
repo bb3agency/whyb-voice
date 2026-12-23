@@ -119,7 +119,7 @@ export function ResultStep({
       }
     >
       {detail.isPending ? (
-        <Skeleton rows={4} label="Reading your call" />
+        <Skeleton rows={4} label="Loading your call" />
       ) : detail.isError ? (
         <ProblemNotice what="Your call did not load." error={detail.error} onRetry={() => void detail.refetch()} />
       ) : (

@@ -206,6 +206,9 @@ export function KnowledgeScreen() {
                   ) : current === TRAINING_TAB ? (
                     <HowTheySpeak />
                   ) : (
+                    <>
+                    {/* The panels below are headed one level down. */}
+                    <h2 className="sr-only">What they know</h2>
                     <WhatItKnows
                       canWrite={write.allowed}
                       notes={notes}
@@ -221,6 +224,7 @@ export function KnowledgeScreen() {
                         setTab("questions");
                       }}
                     />
+                    </>
                   )
                 }
               />

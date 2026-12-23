@@ -1016,7 +1016,7 @@ describe("who owns a lead", () => {
     );
 
     const link = (await screen.findByRole("link", {
-      name: /Ramesh Kumar/,
+      name: /^Ramesh Kumar/,
     })) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe("/c/acme/leads/lead-a");
     // A URL reaches browser history, referrers and access logs — hard rule 6 is stricter

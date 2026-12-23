@@ -69,6 +69,7 @@ export function QualityWeeks() {
           <button
             type="button"
             className={SECONDARY_BUTTON_SM}
+            aria-label={`${QUALITY_COPY.download}: ${QUALITY_COPY.title}`}
             onClick={() => saveCsv(tableCsv(HEADERS, weeks.map(cells)), "call-quality-weeks")}
           >
             <Download aria-hidden className="h-3.5 w-3.5" />

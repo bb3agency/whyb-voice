@@ -289,7 +289,7 @@ function HealthRow({ row }: { row: ClientHealth }) {
       </div>
       <div className="flex flex-wrap gap-2 xl:flex-col">
         {[...remedies(row)].map(([href, cta]) => (
-          <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+          <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             <span className="min-w-0">{cta}</span>
             <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
           </Link>

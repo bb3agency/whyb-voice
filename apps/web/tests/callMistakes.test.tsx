@@ -210,7 +210,7 @@ describe("the Training tab's mistakes on real calls", () => {
     const row = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getByRole("listitem");
     expect(row.textContent).toContain("Found in your script before any call");
     expect(row.textContent).not.toContain("0 calls");
-    expect(within(row).queryByRole("link", { name: "Hear the last one" })).toBeNull();
+    expect(within(row).queryByRole("link", { name: /^Hear the last one/ })).toBeNull();
     expect(within(row).getByRole("button", { name: "Undo our fix: Said the same line again" })).toBeTruthy();
   });
 
@@ -240,7 +240,7 @@ describe("the Training tab's mistakes on real calls", () => {
 
   it("keeps what it should do behind a tap", async () => {
     await renderCard([mistake({ state: "script_fixing" })]);
-    const toggle = await screen.findByRole("button", { name: "What it should do" });
+    const toggle = await screen.findByRole("button", { name: /^What it should do: / });
     const advice = screen.getByText(/ask once in other words/);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(advice.hidden).toBe(true);

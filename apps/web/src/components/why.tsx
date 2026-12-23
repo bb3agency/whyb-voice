@@ -20,20 +20,24 @@ import { ChevronDown } from "lucide-react";
  */
 export function Why({
   label = "Why?",
+  about,
   children,
   className = "",
   inline = false,
 }: {
   label?: string;
+  /** What it is about, said to a screen reader only, where a list has the same `label` on every row. */
+  about?: string;
   children: ReactNode;
   className?: string;
   inline?: boolean;
 }) {
-  if (inline) return <InlineWhy label={label} className={className}>{children}</InlineWhy>;
+  if (inline) return <InlineWhy label={label} about={about} className={className}>{children}</InlineWhy>;
   return (
     <details className={`group/why ${className}`}>
       <summary className={`${TRIGGER} text-meta touch:-my-1.5 [&::-webkit-details-marker]:hidden`}>
         {label}
+        {about ? <span className="sr-only">: {about}</span> : null}
         <ChevronDown
           aria-hidden
           className={`${CHEVRON} [details[open]>summary>&]:rotate-180`}
@@ -46,10 +50,12 @@ export function Why({
 
 function InlineWhy({
   label,
+  about,
   children,
   className,
 }: {
   label: string;
+  about?: string;
   children: ReactNode;
   className: string;
 }) {
@@ -66,6 +72,7 @@ function InlineWhy({
         className={`${TRIGGER} -my-2 [font-size:inherit] touch:-my-3.5`}
       >
         {label}
+        {about ? <span className="sr-only">: {about}</span> : null}
         <ChevronDown aria-hidden className={`${CHEVRON} ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (

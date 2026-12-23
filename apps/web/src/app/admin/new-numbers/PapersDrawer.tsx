@@ -260,14 +260,15 @@ function OwnAccount({
 
 function Value({ label, value, copy = true }: { label: string; value: string | null; copy?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <div className="min-w-0">
-        <dt className="text-meta text-ink-muted">{label}</dt>
-        <dd className="text-body text-ink [overflow-wrap:anywhere]">{value ?? "Not on file"}</dd>
-      </div>
+    // A pair in a `dl` may hold only its `dt` and `dd`s, so the button is a second `dd`.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5">
+      <dt className="text-meta text-ink-muted">{label}</dt>
+      <dd className="col-start-1 text-body text-ink [overflow-wrap:anywhere]">{value ?? "Not on file"}</dd>
       {/* Out by its own padding, so the icon ends where the buttons under it do. */}
       {value && copy && (
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} className="-mr-1.5 touch:-mr-3.5" />
+        <dd className="col-start-2 row-span-2 row-start-1 -mr-1.5 flex touch:-mr-3.5">
+          <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
+        </dd>
       )}
     </div>
   );

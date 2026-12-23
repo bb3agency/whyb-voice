@@ -10,6 +10,7 @@ import { useRehearse } from "@/lib/api/rehearse";
 import type { ScriptHolder } from "@/lib/api/scriptChecks";
 import type { Session } from "@/lib/api/client";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
+import { scriptLang } from "@/lib/languageNames";
 
 import { fixInstruction, STAYED_QUIET, type RehearsalTurn } from "./rehearseModel";
 
@@ -118,7 +119,7 @@ export function RehearsePanel({
               }
             >
               <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
-              <p>{turn.text}</p>
+              <p lang={scriptLang(turn.text)}>{turn.text}</p>
               {turn.from === "agent" && turn.actions.length > 0 && (
                 <ul className="space-y-0.5" aria-label="What it did">
                   {turn.actions.map((action, i) => (
