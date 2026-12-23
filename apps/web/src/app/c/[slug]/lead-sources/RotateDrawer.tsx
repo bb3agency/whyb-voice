@@ -6,7 +6,7 @@ import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
-import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import type { LeadSource, useRotateLeadSourceSecret } from "@/lib/api/leadSources";
 
 import { IssuedSecretNotice, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
@@ -58,6 +58,8 @@ export function RotateDrawer({
       formId={formId}
       open={source !== null}
       onClose={issuedClose.close}
+      // The new secret is in the answer and is shown once, so this waits for it.
+      busy={rotate.isPending}
       title={issued ? `New ${what} issued` : `Issue a new ${what}`}
       description={source ? rowName(source) : undefined}
       footer={
@@ -65,9 +67,9 @@ export function RotateDrawer({
           issuedClose.footer
         ) : (
           <>
-            <button type="button" onClick={close} className={SECONDARY_BUTTON}>
+            <ActionButton variant="secondary" onClick={close} disabled={rotate.isPending}>
               Cancel
-            </button>
+            </ActionButton>
             <ActionButton type="submit" form={formId} status={rotateStatus} successLabel="Issued">
               Issue new {what}
             </ActionButton>

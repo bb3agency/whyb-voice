@@ -143,13 +143,14 @@ export function FieldsDrawer({
     <Drawer
       open
       onClose={onClose}
+      busy={both.status === "pending"}
       title={fixed ? "What these leads are" : "Fields your form sends"}
       description={rowName(source)}
       footer={
         <>
-          <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={both.status === "pending"}>
             Cancel
-          </button>
+          </ActionButton>
           <ActionButton
             type="button"
             status={both.status}

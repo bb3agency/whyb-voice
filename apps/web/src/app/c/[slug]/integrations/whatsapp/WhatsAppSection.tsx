@@ -68,6 +68,7 @@ import {
 } from "@/lib/api/whatsapp";
 import { prepareEmbeddedSignup, runEmbeddedSignup } from "@/lib/facebookSignup";
 import { wordsFor } from "@/lib/plainWords";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { INTEGRATION_KEYS } from "../anchors";
 import { WhatStops } from "../UsedBy";
@@ -109,6 +110,8 @@ export function WhatsAppSection({
   // Asked to move from a provider's key to the business's own number.
   const [moving, setMoving] = useState(false);
   const [pin, setPin] = useState<string | null>(null);
+  // Shown once: a link or a reload asks before it goes.
+  useUnsavedGuard(pin !== null);
   // Typed before Meta's window opens. `ready` says the owner has gone on to the window.
   const [business, setBusiness] = useState<BusinessOnWhatsApp | null>(null);
   const [ready, setReady] = useState(false);

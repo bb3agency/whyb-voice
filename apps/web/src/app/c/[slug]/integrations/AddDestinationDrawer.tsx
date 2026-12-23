@@ -11,7 +11,7 @@ import type { EndpointOptions } from "@/lib/api/integrations";
 
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
-import { FootedDrawer } from "@/components/formFoot";
+import { FootedDrawer, useFormBusy } from "@/components/formFoot";
 import { DestinationAdded, type AddedDestination } from "./DestinationAdded";
 import { LeadSquaredForm } from "./LeadSquaredForm";
 import { OnceDrawer } from "./OnceDrawer";
@@ -35,6 +35,44 @@ const KINDS = [
  * webhook's success step is the one moment its signing secret exists in plaintext.
  */
 export type DestinationKind = (typeof KINDS)[number]["value"];
+
+/** Held while a form is being saved: another kind would take the form away, and with it the
+ *  signing secret in the answer. */
+function KindChoice({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: DestinationKind;
+  onChange: (kind: DestinationKind) => void;
+}) {
+  const busy = useFormBusy();
+  return (
+    <ChoiceCards
+      legend="Send results to"
+      legendClassName="sr-only"
+      name={name}
+      value={value}
+      disabled={busy}
+      options={KINDS.map((option) => ({
+        value: option.value,
+        label: (
+          <span className="flex items-center gap-2">
+            {option.value === "sheet" ? (
+              <ServiceLogo service="google_sheets" className="h-5 w-5" />
+            ) : (
+              <Webhook aria-hidden className="h-5 w-5 text-ink-muted" />
+            )}
+            {option.label}
+          </span>
+        ),
+        hint: option.hint,
+      }))}
+      onChange={onChange}
+    />
+  );
+}
 
 export function AddDestinationDrawer({
   open,
@@ -96,27 +134,7 @@ export function AddDestinationDrawer({
   return (
     <FootedDrawer open={open} onClose={close} title="Add a destination" width="md">
         <div className="space-y-5">
-          <ChoiceCards
-            legend="Send results to"
-            legendClassName="sr-only"
-            name={name}
-            value={kind}
-            options={KINDS.map((option) => ({
-              value: option.value,
-              label: (
-                <span className="flex items-center gap-2">
-                  {option.value === "sheet" ? (
-                    <ServiceLogo service="google_sheets" className="h-5 w-5" />
-                  ) : (
-                    <Webhook aria-hidden className="h-5 w-5 text-ink-muted" />
-                  )}
-                  {option.label}
-                </span>
-              ),
-              hint: option.hint,
-            }))}
-            onChange={setKind}
-          />
+          <KindChoice name={name} value={kind} onChange={setKind} />
           {kind === "leadsquared" ? (
             <LeadSquaredForm session={session} write={write} onAdded={setAdded} onClose={close} />
           ) : kind === "webhook" ? (

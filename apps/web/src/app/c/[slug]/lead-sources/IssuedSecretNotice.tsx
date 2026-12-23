@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/interior/copy-button";
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, formatIST } from "@/components/ui";
 import { API_BASE } from "@/lib/api/client";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { PushSetup } from "./PushSetup";
 import { CODE } from "./styles";
@@ -38,6 +39,8 @@ export function useIssuedClose(
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
   const onlyOnce = issued !== null && Boolean(issued.secret ?? issued.pushPath);
+  // A reload would take the only copy with it, so the browser asks first.
+  useUnsavedGuard(onlyOnce && !copied);
   const finish = () => {
     setCopied(false);
     setAsking(false);

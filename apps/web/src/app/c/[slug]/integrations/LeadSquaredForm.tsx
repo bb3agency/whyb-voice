@@ -11,7 +11,6 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
@@ -248,10 +247,10 @@ export function LeadSquaredForm({
       </div>
       </Disclosure>
       <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
-      <FormFoot problem={create.error && <ProblemNotice error={create.error} />}>
-        <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+      <FormFoot busy={create.isPending} problem={create.error && <ProblemNotice error={create.error} />}>
+        <ActionButton variant="secondary" onClick={onClose} disabled={create.isPending}>
           Cancel
-        </button>
+        </ActionButton>
         <ActionButton
           type="submit"
           form={formId}

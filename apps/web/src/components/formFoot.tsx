@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 
 import { Drawer } from "@/components/console/drawer";
 
-type Foot = { at: HTMLElement | null; join: () => () => void };
+type Foot = { at: HTMLElement | null; join: () => () => void; busy: boolean; hold: () => () => void };
 const FootContext = createContext<Foot | null>(null);
 
 /** The buttons at the right, and the main one's reason for waiting on a line of its own under them. */
@@ -32,22 +32,44 @@ export function FootedDrawer({ children, footer, ...drawer }: ComponentProps<typ
     setForms((n) => n + 1);
     return () => setForms((n) => n - 1);
   }, []);
-  const foot = useMemo(() => ({ at, join }), [at, join]);
+  const [saving, setSaving] = useState(0);
+  const hold = useCallback(() => {
+    setSaving((n) => n + 1);
+    return () => setSaving((n) => n - 1);
+  }, []);
+  const busy = saving > 0;
+  const foot = useMemo(() => ({ at, join, busy, hold }), [at, join, busy, hold]);
   return (
-    <Drawer {...drawer} footer={footer ?? (forms > 0 ? <div ref={setAt} className={ROW} /> : undefined)}>
+    <Drawer {...drawer} busy={drawer.busy || busy} footer={footer ?? (forms > 0 ? <div ref={setAt} className={ROW} /> : undefined)}>
       <FootContext.Provider value={foot}>{children}</FootContext.Provider>
     </Drawer>
   );
+}
+
+/** True while the form in this drawer is being saved: what would swap that form for another waits. */
+export function useFormBusy(): boolean {
+  return useContext(FootContext)?.busy ?? false;
 }
 
 /** A form's buttons: at the foot of a `FootedDrawer`, or in place under the form anywhere else.
  *  The submit names its form (`form={id}`), because at the foot it stands outside it.
  *  `problem` is what the last press came to. It stands over the buttons, where the person who
  *  pressed one is looking: at the end of a long form it is off the screen. */
-export function FormFoot({ problem, children }: { problem?: ReactNode; children: ReactNode }) {
+export function FormFoot({
+  problem,
+  busy = false,
+  children,
+}: {
+  problem?: ReactNode;
+  /** This form's save is being sent: the drawer stays until it is answered (`Drawer`'s `busy`). */
+  busy?: boolean;
+  children: ReactNode;
+}) {
   const foot = useContext(FootContext);
   const join = foot?.join;
   useEffect(() => join?.(), [join]);
+  const hold = foot?.hold;
+  useEffect(() => (busy ? hold?.() : undefined), [busy, hold]);
   const row = (
     <>
       {problem ? <div className="mb-1 max-h-[40dvh] basis-full overflow-y-auto text-left">{problem}</div> : null}

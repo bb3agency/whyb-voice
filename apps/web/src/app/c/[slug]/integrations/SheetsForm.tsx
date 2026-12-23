@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { NoticeBox, ProblemNotice } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
 import { SheetLink, SpreadsheetField, newSheetDraft, sheetReady, useSheetFile, type SheetDraft } from "@/components/spreadsheetField";
 import { ApiProblem, type Session } from "@/lib/api/client";
@@ -192,10 +192,10 @@ export function SheetsForm({
           }
         />
         <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
-        <FormFoot problem={save.error != null && <ProblemNotice error={save.error} />}>
-          <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+        <FormFoot busy={save.status === "pending"} problem={save.error != null && <ProblemNotice error={save.error} />}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={save.status === "pending"}>
             Cancel
-          </button>
+          </ActionButton>
           <ActionButton
             type="submit"
             form={formId}

@@ -77,6 +77,12 @@ export function useInDrawer(): boolean {
  * The drawer notices typing by itself (`useTypedWords`), so a form nobody wired still asks.
  * A caller that knows better says so with `dirty`, or with `useUnsavedGuard` inside the body,
  * and is then believed: pass `dirty={false}` where nothing typed is worth keeping.
+ *
+ * ## While its save is on the way
+ *
+ * `busy` holds it open, as `ConfirmDialog` is held: ✕, Escape, the scrim and a drag wait for the
+ * answer. Pass it where the answer carries something shown once (a key, a signing secret), which
+ * a drawer closed a second too soon would lose for good. Its caller greys its own Cancel.
  */
 export function Drawer({
   open,
@@ -90,6 +96,7 @@ export function Drawer({
   closeLabel = "Close",
   formId,
   dirty,
+  busy,
 }: {
   open: boolean;
   onClose: () => void;
@@ -106,6 +113,8 @@ export function Drawer({
   formId?: string;
   /** Unsaved edits the caller tracks itself; left out, the drawer watches its own fields. */
   dirty?: boolean;
+  /** Its save is being sent: it cannot be closed until the answer is in. */
+  busy?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -121,6 +130,7 @@ export function Drawer({
       closeLabel={closeLabel}
       formId={formId}
       dirty={dirty}
+      busy={busy}
     >
       {children}
     </DrawerPanel>,
@@ -139,6 +149,7 @@ function DrawerPanel({
   closeLabel,
   formId,
   dirty,
+  busy = false,
 }: {
   onClose: () => void;
   title: string;
@@ -150,6 +161,7 @@ function DrawerPanel({
   closeLabel: string;
   formId?: string;
   dirty?: boolean;
+  busy?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -201,6 +213,7 @@ function DrawerPanel({
     if (dirty === false) answered.current();
   }, [dirty]);
   const requestClose = () => {
+    if (busy) return;
     if (asking) keepOpen();
     else if (unsaved()) {
       askedFrom.current = document.activeElement;
@@ -219,7 +232,7 @@ function DrawerPanel({
   // On a phone the sheet drags down to close; with unsaved typing it springs back and asks.
   const drag = useSheetDrag(panel, {
     onDismiss: requestClose,
-    willDismiss: () => !unsaved(),
+    willDismiss: () => !busy && !unsaved(),
   });
 
   useEffect(() => {
@@ -265,9 +278,10 @@ function DrawerPanel({
             type="button"
             onClick={requestClose}
             aria-label={closeLabel}
+            aria-disabled={busy || undefined}
             // As tall as the title's own line whatever its target, so the two stand level and an
             // empty strip is not left under a title; the cross itself ends on the content's edge.
-            className="press -my-1 -mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:-my-2.5 touch:-mr-4 touch:h-11 touch:w-11"
+            className="press -my-1 -mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:-my-2.5 touch:-mr-4 touch:h-11 touch:w-11 aria-disabled:cursor-not-allowed aria-disabled:text-ink-faint"
           >
             <X aria-hidden className="h-4 w-4" />
           </button>
@@ -288,7 +302,7 @@ function DrawerPanel({
             <InDrawer.Provider value={true}>{children}</InDrawer.Provider>
           </UnsavedRegistry.Provider>
         </div>
-        {asking ? (
+        {asking && !busy ? (
           <div
             ref={question}
             role="group"

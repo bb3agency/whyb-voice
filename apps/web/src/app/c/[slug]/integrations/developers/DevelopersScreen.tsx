@@ -20,7 +20,6 @@ import {
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
@@ -510,10 +509,11 @@ function MakeKeyDrawer({
             placeholder="120"
           />
         </label>
-        <FormFoot problem={create.error && <ProblemNotice error={create.error} />}>
-          <button type="button" onClick={close} className={SECONDARY_BUTTON}>
+        {/* The key is in the answer and is shown once, so this waits for it. */}
+        <FormFoot busy={create.isPending} problem={create.error && <ProblemNotice error={create.error} />}>
+          <ActionButton variant="secondary" onClick={close} disabled={create.isPending}>
             Cancel
-          </button>
+          </ActionButton>
           <ActionButton
             type="submit"
             form={formId}

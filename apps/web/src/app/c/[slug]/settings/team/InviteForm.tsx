@@ -77,6 +77,8 @@ export function InviteInline({
               required
               type="email"
               value={email}
+              // The box is emptied when the invite is sent, so nothing is typed into it meanwhile.
+              readOnly={invite.isPending}
               onChange={(e) => {
                 setEmail(e.target.value);
                 setIssued(null);
@@ -96,6 +98,7 @@ export function InviteInline({
             <select
               id="team-invite-role"
               value={role}
+              disabled={invite.isPending}
               onChange={(e) => setRole(e.target.value as MemberRole)}
               className={FIELD}
             >

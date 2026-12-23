@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { Drawer } from "@/components/console/drawer";
 import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * A secret we show once. Escape, the scrim and the cross are one stray press from losing it for
@@ -21,6 +22,8 @@ export function OnceDrawer({
   children: ReactNode;
 }) {
   const [held, setHeld] = useState(false);
+  // A reload would take the only copy with it, so the browser asks first.
+  useUnsavedGuard(open);
   const saved = () => {
     setHeld(false);
     onSaved();

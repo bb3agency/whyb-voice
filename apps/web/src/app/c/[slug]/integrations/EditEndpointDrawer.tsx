@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { SheetLink } from "@/components/spreadsheetField";
-import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { ProblemNotice } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
@@ -106,6 +106,7 @@ export function EditEndpointDrawer({
     <Drawer
       open
       onClose={onClose}
+      busy={save.status === "pending"}
       title="Change what is sent"
       width="md"
       footer={
@@ -115,9 +116,9 @@ export function EditEndpointDrawer({
               <ProblemNotice error={save.error} />
             </div>
           )}
-          <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={save.status === "pending"}>
             Cancel
-          </button>
+          </ActionButton>
           <ActionButton
             type="button"
             status={save.status}

@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
 import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
@@ -99,10 +99,10 @@ export function WebhookForm({
           onChange={setExtras}
           disabled={!write.allowed}
         />
-        <FormFoot problem={create.error && <ProblemNotice error={create.error} />}>
-          <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+        <FormFoot busy={create.isPending} problem={create.error && <ProblemNotice error={create.error} />}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={create.isPending}>
             Cancel
-          </button>
+          </ActionButton>
           <ActionButton
             type="submit"
             form={formId}

@@ -15,7 +15,6 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON,
 } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
@@ -149,6 +148,8 @@ export function AddSourceDrawer({
       formId={formId}
       open={open}
       onClose={issuedClose.close}
+      // The secret is in the answer and is shown once, so this waits for it.
+      busy={create.isPending}
       title={issued ? "Lead source added" : "Add a lead source"}
       footer={
         issued ? (
@@ -161,9 +162,9 @@ export function AddSourceDrawer({
                 <ProblemNotice error={create.error} />
               </div>
             )}
-            <button type="button" onClick={close} className={SECONDARY_BUTTON}>
+            <ActionButton variant="secondary" onClick={close} disabled={create.isPending}>
               Cancel
-            </button>
+            </ActionButton>
             <ActionButton
               type="submit"
               form={formId}
