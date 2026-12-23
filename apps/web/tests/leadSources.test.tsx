@@ -1077,6 +1077,42 @@ describe("provisioning a lead source", () => {
     expect(container.textContent).not.toContain(CREATED.secret);
   });
 
+  it("reads a Meta form by Meta's own field names, and asks for the consent question openly", async () => {
+    // Told to read "phone", a Meta source refuses every lead: Meta sends "phone_number".
+    const { calls } = await renderPage({
+      [SOURCES_PATH]: sourceList(),
+      [CREATE_PATH]: { ...CREATED, id: SOURCE_ID, source: "meta_lead_ads" },
+    });
+    await openAdd();
+    fireEvent.click(screen.getByRole("radio", { name: /Meta Lead Ads/ }));
+    screen.getByText("Without it, leads are saved but never called.");
+    fireEvent.change(screen.getByLabelText(/Consent question/), { target: { value: "may_we_call_you" } });
+    fireEvent.change(screen.getByLabelText("Meta App Secret"), { target: { value: "meta-app-secret-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
+    await screen.findByRole("button", { name: "Finish Meta set-up" });
+    const posted = calls.find((c) => c.path === SOURCES_PATH && c.method === "POST");
+    expect(JSON.parse(posted?.body ?? "{}").mapping).toEqual({
+      phone: "phone_number",
+      name: "full_name",
+      consent_field: "may_we_call_you",
+    });
+  });
+
+  it("says a Meta source with no consent question calls nobody, and opens its fields", async () => {
+    const caller = {
+      agent_id: "a1",
+      agent_name: "Asha",
+      chosen_by: null,
+      called: true,
+      follow_up_id: "f1",
+      follow_up_name: "Call new leads",
+    } as LeadSource["caller"];
+    await renderPage({ [SOURCES_PATH]: sourceList(leadSource({ caller })) });
+    expect(screen.getAllByText("Saved, not called: no consent question").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Name the consent question/ })[0]!);
+    expect(await screen.findByLabelText("Permission to call")).toBeTruthy();
+  });
+
   it("goes on to the Meta steps from the secret, so the source is not left half set up", async () => {
     // The list read again after the create holds the new source.
     await renderPage({
@@ -1118,6 +1154,7 @@ describe("who calls a source's new leads", () => {
     const { container } = await renderPage({
       [SOURCES_PATH]: sourceList(
         leadSource({
+          mapping: { phone: "phone_number", consent_field: "may_we_call_you" },
           caller: {
             agent_id: "a1",
             agent_name: "Riya",

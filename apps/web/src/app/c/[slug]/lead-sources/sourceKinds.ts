@@ -66,6 +66,15 @@ export const sourceLabel = (source: string) => wordsFor(SOURCE_LABELS, source);
 /** The one kind with its own receiver, its own secret and its own setup. */
 export const META_SOURCE = "meta_lead_ads" as const;
 
+/**
+ * A Meta source nobody has told which question asks permission to call. Filling in an ad's form is
+ * not agreeing to a call, so the server saves every lead of it and calls none
+ * (`ingest_lead(require_form_consent=True)`), whatever else is switched on.
+ */
+export function savesWithoutCalling(source: Pick<LeadSource, "source" | "mapping">): boolean {
+  return source.source === META_SOURCE && !source.mapping?.consent_field;
+}
+
 /** Every other header-authenticated kind posts to the shared-secret webhook receiver. */
 export type WebhookKind = Exclude<(typeof CREATABLE_SOURCES)[number], typeof META_SOURCE>;
 export const WEBHOOK_KINDS = CREATABLE_SOURCES.filter((kind): kind is WebhookKind => kind !== META_SOURCE);

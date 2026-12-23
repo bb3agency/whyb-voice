@@ -25,7 +25,7 @@ import { API_BASE } from "@/lib/api/client";
 import type { IngestActivity, LeadSource, useLeadSources } from "@/lib/api/leadSources";
 import { useClientRealm } from "@/lib/api/session";
 
-import { META_SOURCE, addedWords, fieldsMenuLabel, isPushSource, sourceIcon, sourceLabel, sourceLogo } from "./sourceKinds";
+import { META_SOURCE, addedWords, fieldsMenuLabel, isPushSource, savesWithoutCalling, sourceIcon, sourceLabel, sourceLogo } from "./sourceKinds";
 
 /** One row's name, everywhere it is spoken: the kind plus when it was added (IST), which tells two of one kind apart without an id. */
 export function rowName(source: Pick<LeadSource, "source" | "created_at">): string {
@@ -50,12 +50,33 @@ export function RowFold({ title, children }: { title: string; children: ReactNod
  * "Call new leads" Follow-up is the one place that chooses the agent, so the row only says
  * who it is and links there.
  */
-function CalledBy({ source }: { source: LeadSource }) {
+function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source: LeadSource) => void }) {
   const { session, href } = useClientRealm();
   const caller = source.caller;
   const target = caller.follow_up_id
     ? `/c/${session.orgSlug}/follow-ups/${caller.follow_up_id}`
     : `/c/${session.orgSlug}/follow-ups`;
+  if (source.active && caller.called && caller.agent_name && savesWithoutCalling(source)) {
+    return (
+      <div className="min-w-0">
+        <p>
+          <StatusPill tone="warn" wrap>
+            Saved, not called: no consent question
+          </StatusPill>
+        </p>
+        {onFields ? (
+          <button
+            type="button"
+            className={`${TEXT_ACTION_SM} -mx-2`}
+            onClick={() => onFields(source)}
+            aria-label={`Name the consent question: ${rowName(source)}`}
+          >
+            Name the question
+          </button>
+        ) : null}
+      </div>
+    );
+  }
   const line = source.active ? "Leads arrive but nobody calls them" : "Leads turned away";
   const action = !caller.called ? "Turn on calling" : caller.agent_name ? "Change" : "Choose an agent";
   return (
@@ -191,7 +212,7 @@ export function SourcesList({
           )}
           {/* The "Called by" column is hidden on a phone; the same answer sits here. */}
           <div className="mt-1 md:hidden">
-            <CalledBy source={row} />
+            <CalledBy source={row} onFields={canWrite ? onFields : undefined} />
           </div>
         </div>
         </div>
@@ -201,7 +222,7 @@ export function SourcesList({
       id: "agent",
       header: "Called by",
       hideBelow: "md", card: "none",
-      cell: (row) => <CalledBy source={row} />,
+      cell: (row) => <CalledBy source={row} onFields={canWrite ? onFields : undefined} />,
     },
     {
       id: "active",

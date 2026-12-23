@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/leadSources";
 
 import { rowName } from "./SourcesList";
-import { hasFixedFields } from "./sourceKinds";
+import { META_SOURCE, hasFixedFields } from "./sourceKinds";
 
 /**
  * The example for "our name": one of this business's own lead details, so the example is a
@@ -183,7 +183,9 @@ export function FieldsDrawer({
               "Permission to call",
               consent,
               setConsent,
-              "Optional. Leads who don't agree aren't called.",
+              source.source === META_SOURCE
+                ? "Without it, leads are saved but never called."
+                : "Optional. Leads who don't agree aren't called.",
               "consent_to_call",
             )}
           </>

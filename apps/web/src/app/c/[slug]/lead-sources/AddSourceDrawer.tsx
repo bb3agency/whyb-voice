@@ -47,6 +47,11 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]["value"];
 
+const FORM_NAMES = { phone: "phone", name: "name" };
+/** What Meta calls the two in the answers it hands over (`ingest/recorded.py`). A source told to
+ *  read "phone" finds no number in any of them, and every lead is refused. */
+const META_NAMES = { phone: "phone_number", name: "full_name" };
+
 /**
  * ADD A LEAD SOURCE: which kind and (rarely) the form's own field names. Who calls its leads
  * is the "Call new leads" Follow-up's choice, not the source's. The success step is the one
@@ -77,8 +82,9 @@ export function AddSourceDrawer({
   const [kind, setKind] = useState<Kind>("webhook");
   const [webhookKind, setWebhookKind] = useState<WebhookKind>("website_form");
   const [pushKind, setPushKind] = useState<PushSource>("indiamart");
-  const [phoneField, setPhoneField] = useState("phone");
-  const [nameField, setNameField] = useState("name");
+  // Null until typed over: what the form sends is then the kind's own usual names.
+  const [phoneTyped, setPhoneField] = useState<string | null>(null);
+  const [nameTyped, setNameField] = useState<string | null>(null);
   const [consentField, setConsentField] = useState("");
   const [appSecret, setAppSecret] = useState("");
   const [issued, setIssued] = useState<IssuedSecret | null>(null);
@@ -87,9 +93,17 @@ export function AddSourceDrawer({
   const appSecretErrorId = `${useId()}-app-secret-error`;
   const isMeta = kind === "meta";
   const isPush = kind === "push";
+  const usual = isMeta ? META_NAMES : FORM_NAMES;
+  const phoneField = phoneTyped ?? usual.phone;
+  const nameField = nameTyped ?? usual.name;
 
   const close = () => {
     setIssued(null);
+    // The next source is another form, with its own names for its fields.
+    setKind("webhook");
+    setPhoneField(null);
+    setNameField(null);
+    setConsentField("");
     setAppSecret("");
     create.reset();
     onClose();
@@ -251,6 +265,23 @@ export function AddSourceDrawer({
               </div>
             )}
 
+            {isMeta && (
+              /* Not in the fold with the other names: with no such question every lead of the ad is
+                 saved and none is called, and nothing on the way there would have said so. */
+              <label className="block">
+                <span className={FIELD_LABEL}>Consent question&rsquo;s name in your form</span>
+                <input
+                  value={consentField}
+                  onChange={(e) => setConsentField(e.target.value)}
+                  placeholder="consent_to_call"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={`${FIELD} block font-mono`}
+                />
+                <span className={FIELD_HINT}>Without it, leads are saved but never called.</span>
+              </label>
+            )}
+
             {/* Consent is not a formality on this path: a lead that does not affirm it is
                 saved and never dialled (FLOWS §4). The sentence stays visible. */}
             <div className="text-meta text-ink-muted">
@@ -275,7 +306,7 @@ export function AddSourceDrawer({
               variant="inline"
               headingLevel={3}
               title="Your form's field names"
-              subtitle={`Phone: ${phoneField || "as sent"} · Name: ${nameField || "as sent"} · Consent: ${consentField || "none"}`}
+              subtitle={`Phone: ${phoneField || "as sent"} · Name: ${nameField || "as sent"}${isMeta ? "" : ` · Consent: ${consentField || "none"}`}`}
             >
               <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <legend className="sr-only">What your form calls each field (leave blank to send ours)</legend>
@@ -299,16 +330,18 @@ export function AddSourceDrawer({
                     className={`${FIELD} font-mono`}
                   />
                 </label>
-                <label className="block min-w-0">
-                  <span className={FIELD_LABEL}>Consent (optional)</span>
-                  <input
-                    value={consentField}
-                    onChange={(e) => setConsentField(e.target.value)}
-                    aria-label="Your form's consent field name"
-                    placeholder="consent_to_call"
-                    className={`${FIELD} font-mono`}
-                  />
-                </label>
+                {isMeta ? null : (
+                  <label className="block min-w-0">
+                    <span className={FIELD_LABEL}>Consent (optional)</span>
+                    <input
+                      value={consentField}
+                      onChange={(e) => setConsentField(e.target.value)}
+                      aria-label="Your form's consent field name"
+                      placeholder="consent_to_call"
+                      className={`${FIELD} font-mono`}
+                    />
+                  </label>
+                )}
               </fieldset>
             </Disclosure>
             )}
