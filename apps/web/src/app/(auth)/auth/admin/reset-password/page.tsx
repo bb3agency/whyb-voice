@@ -46,7 +46,7 @@ function AdminResetBody() {
       submitLabel="Set my new password"
       intro={
         <p>
-          Valid once, for 1 hour. Ends all operator sessions.
+          Works once, for 1 hour. Ends all operator sessions.
         </p>
       }
       deadLink={{
@@ -54,6 +54,11 @@ function AdminResetBody() {
         href: ADMIN_FORGOT_PATH,
         label: "Ask for a new reset link",
       }}
+      foot={
+        <Link href={ADMIN_SIGN_IN_PATH} className={`inline-flex items-center touch:min-h-11 ${INLINE_LINK}`}>
+          Back to sign-in
+        </Link>
+      }
       onSubmit={({ token: linkToken, password }) =>
         adminAuthn.confirmPasswordReset({ token: linkToken, password }, idempotencyKey)
       }

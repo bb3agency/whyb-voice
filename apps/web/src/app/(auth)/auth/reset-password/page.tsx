@@ -42,7 +42,7 @@ function ClientResetBody() {
       submitLabel="Set my new password"
       intro={
         <p>
-          Valid once, for 1 hour. Signs out your other devices.
+          Works once, for 1 hour. Signs out your other devices.
         </p>
       }
       deadLink={{
@@ -50,6 +50,11 @@ function ClientResetBody() {
         href: CLIENT_FORGOT_PATH,
         label: "Ask for a new reset link",
       }}
+      foot={
+        <Link href={CLIENT_SIGN_IN_PATH} className={`inline-flex items-center touch:min-h-11 ${INLINE_LINK}`}>
+          Back to sign-in
+        </Link>
+      }
       onSubmit={({ token: linkToken, password }) =>
         clientAuthn.confirmPasswordReset({ token: linkToken, password }, idempotencyKey)
       }

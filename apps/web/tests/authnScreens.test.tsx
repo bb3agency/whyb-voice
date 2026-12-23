@@ -573,6 +573,14 @@ describe("the set-password forms carry the hasher's real bounds", () => {
     expect(view.container.textContent).not.toContain("invalid");
   });
 
+  it("lets a person who remembers their password leave for the sign-in page", async () => {
+    window.history.replaceState(null, "", "/auth/reset-password?token=" + "t".repeat(40));
+    await renderPage(<ClientResetPasswordPage />, {});
+    expect((await screen.findByRole("link", { name: "Back to sign-in" })).getAttribute("href")).toBe(
+      "/auth/sign-in",
+    );
+  });
+
   it("states the length rule under the field", async () => {
     window.history.replaceState(
       null,

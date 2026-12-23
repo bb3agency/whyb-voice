@@ -105,6 +105,8 @@ export interface SetPasswordFormProps<T> {
   askForName?: boolean;
   /** The link may be for a person who has an account; see the file docstring. */
   existing?: { submitLabel: string; forgotPath: string };
+  /** The way out for a person who does not need the form after all, under its button. */
+  foot?: ReactNode;
   /** The whole screen once it has worked, its own `AuthHeading arrived` included. */
   renderSuccess: (result: T) => ReactNode;
   /** The whole screen when the link carried no token at all. */
@@ -143,6 +145,7 @@ export function SetPasswordForm<T>({
   intro,
   askForName = false,
   existing,
+  foot,
   renderSuccess,
   renderMissingToken,
   deadLink,
@@ -347,6 +350,7 @@ export function SetPasswordForm<T>({
           >
             {existing && known ? existing.submitLabel : submitLabel}
           </ActionButton>
+          {foot ? <p className="text-center text-body">{foot}</p> : null}
         </form>
       </div>
     </div>
