@@ -27,6 +27,7 @@ import {
   useTenantTemplates,
 } from "@/lib/api/admin";
 import { Term } from "@/lib/glossary";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { DltRegistrationPanel } from "./DltRegistrationPanel";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
@@ -72,6 +73,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
   const [body, setBody] = useState("");
   const templateValid = useFormValidation();
   const [dltRef, setDltRef] = useState("");
+  useUnsavedGuard(`${body}${dltRef}`.trim() !== "");
   const bodyField = templateValid.field("body", "Type the wording registered with the registrar.");
 
   return (

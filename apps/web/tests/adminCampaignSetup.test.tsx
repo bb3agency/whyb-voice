@@ -126,7 +126,16 @@ describe("campaign setup", () => {
     expect(await screen.findByText("Standard")).toBeTruthy();
     expect(await screen.findByText("Promotional", { selector: ":not(option)" })).toBeTruthy();
     const submit = screen.getByRole("button", { name: "Record registration" });
-    await vi.waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    const registrar = screen.getByLabelText("Entity registration status") as HTMLSelectElement;
+    await vi.waitFor(() => expect(registrar.disabled).toBe(false));
+    // Recording replaces what is on file, so nothing is chosen for the operator.
+    expect(registrar.value).toBe("");
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(registrar, { target: { value: "active" } });
+    fireEvent.change(screen.getByLabelText("Telemarketer link status"), { target: { value: "not_linked" } });
+    // The server refuses an active registration without its number.
+    expect(screen.getByText("Active needs the PE id.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("PE id from the registrar"), { target: { value: "1101" } });
     fireEvent.click(submit);
     const recorded = await screen.findByText(/Recorded: entity registration/);
     expect(submit.compareDocumentPosition(recorded) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -150,6 +159,8 @@ describe("campaign setup", () => {
         await vi.waitFor(() => expect(picker.disabled).toBe(false));
         fireEvent.click(picker);
         fireEvent.click(await screen.findByRole("button", { name: new RegExp(formatDateLong(day)) }));
+        fireEvent.change(screen.getByLabelText("Entity registration status"), { target: { value: "submitted" } });
+        fireEvent.change(screen.getByLabelText("Telemarketer link status"), { target: { value: "pending" } });
         const submit = screen.getByRole("button", { name: "Record registration" }) as HTMLButtonElement;
         await vi.waitFor(() => expect(submit.disabled).toBe(false));
         fireEvent.click(submit);

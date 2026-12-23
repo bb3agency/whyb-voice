@@ -21,6 +21,7 @@ import {
   type TmLinkStatus,
 } from "@/lib/api/admin";
 import { Term } from "@/lib/glossary";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 const PE_STATUSES: { value: PeStatus; label: string }[] = [
   { value: "not_started", label: "Not started, nothing filed yet" },
@@ -60,11 +61,14 @@ const TM_LINK_STATUSES: { value: TmLinkStatus; label: string }[] = [
 export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; write: ReturnType<typeof useAdminAccess> }) {
   const record = useRecordDltRegistration(tenantId);
   const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
-  const [status, setStatus] = useState<PeStatus>("not_started");
-  const [tmLink, setTmLink] = useState<TmLinkStatus>("not_linked");
+  // Nothing chosen, and nothing sent until something is: recording replaces what is on file, and
+  // there is no read of it, so a list opening on "Not started" would wipe a live registration.
+  const [status, setStatus] = useState<PeStatus | "">("");
+  const [tmLink, setTmLink] = useState<TmLinkStatus | "">("");
   const [peId, setPeId] = useState("");
   const [entityName, setEntityName] = useState("");
   const [registeredAt, setRegisteredAt] = useState("");
+  useUnsavedGuard(`${status}${tmLink}${peId.trim()}${entityName.trim()}${registeredAt}` !== "" && !record.isSuccess);
 
   return (
     <Section
@@ -84,6 +88,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (status === "" || tmLink === "") return;
           record.mutate({
             status,
             tm_link_status: tmLink,
@@ -109,6 +114,9 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
               onChange={(e) => setStatus(e.target.value as PeStatus)}
               className={FIELD}
             >
+              <option value="" disabled>
+                Choose what the registrar says
+              </option>
               {PE_STATUSES.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -127,6 +135,9 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
               onChange={(e) => setTmLink(e.target.value as TmLinkStatus)}
               className={FIELD}
             >
+              <option value="" disabled>
+                Choose the state of the link
+              </option>
               {TM_LINK_STATUSES.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -136,7 +147,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
           </div>
           <div>
             <label htmlFor="dlt-pe-id" className={FIELD_LABEL}>
-              PE id from the registrar (optional)
+              {status === "active" ? "PE id from the registrar" : "PE id from the registrar (optional)"}
             </label>
             <input
               id="dlt-pe-id"
@@ -170,14 +181,17 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
           />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-          <span className="text-meta text-ink-muted">Re-recording is normal: it updates what is on file.</span>
+          <span className="text-meta text-ink-muted">
+            This replaces what is on file, which cannot be shown here. Fill in all of it.
+          </span>
           <ActionButton
             type="submit"
             variant="secondary"
             status={recordFeedback.status}
             pendingLabel="Recording…"
             successLabel="Recorded"
-            disabled={!write.allowed}
+            disabled={!write.allowed || status === "" || tmLink === "" || (status === "active" && !peId.trim())}
+            waitingFor={write.allowed && status === "active" && !peId.trim() ? "Active needs the PE id." : null}
           >
             Record registration
           </ActionButton>
