@@ -154,12 +154,19 @@ function LedgerView({
         </span>
       ),
     },
-    { id: "what", header: "What", cell: (entry) => creditReasonLabel(entry.reason) },
     {
-      id: "ref",
-      header: "Reference",
-      hideBelow: "md",
-      cell: (entry) => <span className="break-all font-mono text-meta">{entry.ref ?? "—"}</span>,
+      // The reference stands under its reason: with a column of its own the last ones were off
+      // the edge on a tablet.
+      id: "what",
+      header: "What, reference",
+      cell: (entry) => (
+        <span className="block">
+          {creditReasonLabel(entry.reason)}
+          {entry.ref ? (
+            <span className="block break-all font-mono text-meta text-ink-muted">{entry.ref}</span>
+          ) : null}
+        </span>
+      ),
     },
     {
       id: "after",

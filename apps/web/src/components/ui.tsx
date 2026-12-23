@@ -1565,6 +1565,13 @@ export function ScrollRegion({
         className,
       )}
       style={style}
+      // A browser counts a link cut in half by the edge as in view and leaves it there. Only for
+      // the keyboard: a link that moved under a mouse press would lose its click.
+      onFocus={(event) => {
+        if (event.target !== event.currentTarget && event.target.matches(":is(a, button):focus-visible")) {
+          event.target.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+        }
+      }}
       // The one place a non-interactive element must take focus — see above. The lint
       // rule's default allowed-roles list knows only `tabpanel` and predates the WAI
       // guidance for scrollable regions. Waived HERE, once, which is the point of the

@@ -340,7 +340,7 @@
   --font-sans: var(--font-nilo), var(--font-noto-telugu), var(--font-noto-devanagari), ui-sans-serif, system-ui, sans-serif;
   /* JetBrains Mono first (bundled, glyph-disambiguated — see app/layout.tsx), then the
    * platform stack so a key still renders fixed-width if the webfont has not loaded. */
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", var(--font-noto-telugu), var(--font-noto-devanagari), monospace;
 
   /* A name, a chosen option or a text action beside plain text. Nilo has 200, 400 and 600 only,
      so `font-medium` is drawn as plain text; this is the weight that shows (`look.css`). */
@@ -1088,6 +1088,9 @@
 
 /* The same for a row of tabs or pills: the content thins out towards the side that has more. */
 @utility scroll-fade-x {
+  /* What is brought into view stops short of the thinned edge. */
+  scroll-padding-inline: 2.5rem;
+
   @supports (animation-timeline: scroll(self inline)) {
     mask-image: linear-gradient(
       to right,

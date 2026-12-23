@@ -84,12 +84,12 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
     <div
       className={
         look
-          ? "space-y-5 [&_:is([data-tenant-header],[data-slot=page-top])]:[--chip-neutral:var(--line)]"
-          : "space-y-8 pb-12"
+          ? "space-y-3 [&_:is([data-tenant-header],[data-slot=page-top])]:[--chip-neutral:var(--line)]"
+          : "space-y-4 pb-12"
       }
     >
       <TenantHeader tenant={tenant} />
-      <div className="space-y-6">
+      <div className="space-y-5">
         <TenantSectionNav tenantId={tenantId} />
         <div className="min-w-0">
           <PageTopFrame
@@ -244,7 +244,8 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
     <nav aria-label="Client sections" className="space-y-3">
       <ScrollRegion
         label="Client sections"
-        className="border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:scroll-shadow-x"
+        edgeCue="fade"
+        className="border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <ul className={`flex w-max ${look ? "gap-6 sm:gap-4 xl:gap-6" : "gap-6"}`}>
           {TENANT_SECTION_GROUPS.map((group) => {
@@ -277,6 +278,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
         // it starts at the same height whichever group is open.
         <ScrollRegion
           label={`${openGroup.label} pages`}
+          edgeCue="fade"
           className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
         <ul aria-label={openGroup.label} className="flex w-max gap-1">

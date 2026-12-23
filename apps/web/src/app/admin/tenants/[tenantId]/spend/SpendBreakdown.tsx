@@ -110,15 +110,20 @@ function AgentsTable({ rows }: { rows: AgentSpend[] }) {
         </span>
       ),
     },
-    { id: "charged", header: "Charged", align: "right", cell: (agent) => <span className={num}>{formatINRExact(agent.charged_inr)}</span> },
     {
-      id: "cost",
-      header: "Our cost",
+      // What it cost us stands under what was charged: with a column each, the margin was off
+      // the edge where this table shares the page's width.
+      id: "charged",
+      header: "Charged, our cost",
       align: "right",
       cell: (agent) => (
-        <span className={`${num} text-ink-muted`}>
-          {formatINRExact(agent.cost_inr)}
-          <AssumedMark assumed={agent.cost_currency_assumed} />
+        <span className={`block text-right ${num}`}>
+          {formatINRExact(agent.charged_inr)}
+          <span className="block text-meta text-ink-muted">
+            <span className="sr-only">Our cost </span>
+            {formatINRExact(agent.cost_inr)}
+            <AssumedMark assumed={agent.cost_currency_assumed} />
+          </span>
         </span>
       ),
     },
