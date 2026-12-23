@@ -217,13 +217,18 @@ function TabField({
 export function SheetLink({ id, name }: { id: string; name: string }) {
   return (
     <a
-      className={`${TEXT_ACTION_SM} -mx-2 max-w-full align-baseline`}
+      // Words in a line of text and not a button's label: a name wraps as text does, and its sign
+      // follows the last word.
+      className="rounded-sm font-emphasis text-brand-strong outline-none [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright touch:-my-2.5 touch:inline-block touch:py-2.5"
       href={sheetUrl(id)}
       target="_blank"
       rel="noreferrer"
     >
-      <span className="[overflow-wrap:anywhere]">{name || "Google Sheet"}</span>
-      <ExternalLink aria-hidden className="h-3.5 w-3.5 shrink-0" />
+      {name || "Google Sheet"}
+      <span aria-hidden className="whitespace-nowrap">
+        {"\u2060\u00a0"}
+        <ExternalLink className="inline h-3.5 w-3.5 align-[-0.125em]" />
+      </span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );

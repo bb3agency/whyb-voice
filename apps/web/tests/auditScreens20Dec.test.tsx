@@ -397,12 +397,12 @@ describe("the note after a booking is saved", () => {
 });
 
 describe("a row with a Connect button", () => {
-  it("stretches the button and not its hidden status line, which dragged the whole page sideways", async () => {
+  it("never stretches the hidden status line beside its button, which dragged the whole page sideways", async () => {
     const crm: ActionTool = { ...LOOK_UP, kind: "crm", provider: "zoho", name: "save_to_crm", config: { module: "Leads", fields: [] } };
     await renderClientPage(<Panel />, actionRoutes({ [ACTIONS]: settings({ tools: [crm] }) }) as Routes);
     const button = await screen.findByRole("button", { name: /^Connect the account for/ });
     const stretched = button.parentElement!.className.split(" ").filter((c) => c.endsWith(":w-full"));
-    expect(stretched).toEqual(["sm:[&>:is(a,button)]:w-full"]);
+    expect(stretched).toEqual([]);
     expect(button.parentElement!.querySelector(":scope > .sr-only")).toBeTruthy();
   });
 });

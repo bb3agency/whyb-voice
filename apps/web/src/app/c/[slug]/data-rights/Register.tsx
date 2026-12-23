@@ -82,7 +82,7 @@ export function Register({
       {requests.isPending && <Skeleton rows={3} />}
 
       {requests.isError && (
-        <ProblemNotice error={requests.error} what="Your erasure requests" onRetry={() => void requests.refetch()} />
+        <ProblemNotice error={requests.error} what="Your erasure requests did not load." onRetry={() => void requests.refetch()} />
       )}
 
       {requests.isSuccess &&

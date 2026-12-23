@@ -99,9 +99,7 @@ export function WebhookForm({
           onChange={setExtras}
           disabled={!write.allowed}
         />
-        {/* Last, beside the button: the form is taller than the drawer. */}
-        {create.error && <ProblemNotice error={create.error} />}
-        <FormFoot>
+        <FormFoot problem={create.error && <ProblemNotice error={create.error} />}>
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>

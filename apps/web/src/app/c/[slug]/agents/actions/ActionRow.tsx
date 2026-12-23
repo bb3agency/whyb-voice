@@ -33,6 +33,7 @@ export function ActionRow({
   toggle,
   fix = null,
   open,
+  holdOpen = false,
   answer,
 }: {
   title: string;
@@ -49,6 +50,8 @@ export function ActionRow({
   /** The button that mends its account (`AccountFixes`). */
   fix?: ReactNode;
   open?: { label: string; onClick: () => void };
+  /** Keep that place empty although no row of this list opens: a list beside it has one. */
+  holdOpen?: boolean;
   /** What came of the last press on this row: a refusal, or the next thing to do. */
   answer?: ReactNode;
 }) {
@@ -82,7 +85,7 @@ export function ActionRow({
           </div>
         </div>
         {fix ? (
-          <span className="col-start-2 row-start-3 mt-2 justify-self-start sm:mt-0 sm:w-32 sm:shrink-0 sm:[&>:is(a,button)]:w-full">
+          <span className="col-start-2 row-start-3 mt-2 justify-self-start sm:mt-0 sm:shrink-0">
             {fix}
           </span>
         ) : null}
@@ -101,7 +104,12 @@ export function ActionRow({
           <button
             type="button"
             data-open
-            className={`${TEXT_ACTION} row-start-3 max-sm:mt-1 ${OPEN_PLACE} ${fix ? "col-start-3 max-sm:justify-self-end" : "col-start-2 justify-self-start"}`}
+            className={`${TEXT_ACTION} ${OPEN_PLACE} ${
+              // On a phone at the end of the title's line, or under the words where the switch has it.
+              !toggle
+                ? "col-start-3 row-start-1 max-sm:justify-self-end"
+                : `row-start-3 max-sm:mt-1 ${fix ? "col-start-3 max-sm:justify-self-end" : "col-start-2 justify-self-start"}`
+            }`}
             aria-label={`${open.label} ${title}`}
             onClick={open.onClick}
           >
@@ -109,7 +117,7 @@ export function ActionRow({
             <ChevronRight aria-hidden className="-mr-1 h-4 w-4" />
           </button>
         ) : (
-          <span aria-hidden className={`hidden sm:[ul:has([data-open])_&]:block ${OPEN_PLACE}`} />
+          <span aria-hidden className={`hidden ${holdOpen ? "sm:block" : "sm:[ul:has([data-open])_&]:block"} ${OPEN_PLACE}`} />
         )}
       </div>
       {answer ? <div className="mt-3">{answer}</div> : null}

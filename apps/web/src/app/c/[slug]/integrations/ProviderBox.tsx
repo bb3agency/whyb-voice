@@ -61,10 +61,19 @@ export function ProviderBox({
           <div className="text-meta text-ink-muted">{what}</div>
         </div>
       </div>
-      {children ? <ul className="mt-4 divide-y divide-line border-t border-line">{children}</ul> : null}
-      {result ? <div className="mt-3 space-y-3 empty:hidden">{result}</div> : null}
+      {/* The last account's own room under it hangs out, or the box ends in a gap. */}
+      {children ? (
+        <ul className={`mt-4 divide-y divide-line border-t border-line ${action || result ? "" : "-mb-3"}`}>{children}</ul>
+      ) : null}
+      {result ? <div className={`mt-3 space-y-3 empty:hidden ${children && action ? "mb-3" : ""}`}>{result}</div> : null}
       {action ? (
-        <div className={`mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 ${children ? "border-t border-line pt-3" : "pt-4"}`}>
+        <div className={`mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 ${
+            // A text button is taller than its word, and the box gives that room back; one with a
+            // border keeps its own.
+            children
+              ? "-mb-1.5 border-t border-line pt-1.5 has-[>.border]:mb-0 has-[>.border]:pt-3 touch:not-has-[>.border]:-mb-3 touch:not-has-[>.border]:pt-0"
+              : "pt-4"
+          }`}>
           {action}
         </div>
       ) : null}

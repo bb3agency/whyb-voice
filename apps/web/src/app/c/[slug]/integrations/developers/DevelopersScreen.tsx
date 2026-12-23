@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Drawer, DrawerSubmit } from "@/components/console/drawer";
 import { AgentName } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import { FootedDrawer, FormFoot } from "@/components/formFoot";
+import { useFormValidation } from "@/components/formValidation";
 import {
   FIELD,
   FIELD_HINT,
@@ -150,7 +151,12 @@ export function DevelopersScreen() {
       <div className="mt-1 flex items-start gap-1">
         {/* Broken where a shell allows it: a line broken inside a word is copied wrong by eye. */}
         <pre className="min-w-0 flex-1 rounded bg-surface-muted px-2 py-1 font-mono text-meta whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
-          {CHECK_KEY}
+          {CHECK_KEY.split(/(?<=\/)(?!\/)/).map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 ? <wbr /> : null}
+              {part}
+            </Fragment>
+          ))}
         </pre>
         <CopyButton value={CHECK_KEY} label="Copy the command" />
       </div>
@@ -369,7 +375,8 @@ function MakeKeyDrawer({
   const { session } = useClientRealm();
   const agents = useAgents(session);
   const create = useCreateApiKey(session);
-  useActionFeedback(create, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(create, { errorDisplay: "inline" });
+  const valid = useFormValidation();
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<PresetId>("read");
   const [agentIds, setAgentIds] = useState<string[]>([]);
@@ -382,8 +389,7 @@ function MakeKeyDrawer({
     onClose();
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     const perMinute = Number.parseInt(rate, 10);
     const ranges = parseAddresses(addresses);
     create.mutate(
@@ -410,29 +416,19 @@ function MakeKeyDrawer({
     setAgentIds((current) => (current.includes(id) ? current.filter((a) => a !== id) : [...current, id]));
 
   return (
-    <Drawer
+    <FootedDrawer
       open={open}
       onClose={close}
       title="Make an API key"
       description="We will ask for the code we email you."
-      formId={formId}
       dirty={name.length > 0}
-      footer={
-        <>
-          <button type="button" onClick={close} className={SECONDARY_BUTTON}>
-            Cancel
-          </button>
-          <DrawerSubmit className={PRIMARY_BUTTON} disabled={!name.trim() || create.isPending}>
-            {create.isPending ? "Making it…" : "Make the key"}
-          </DrawerSubmit>
-        </>
-      }
     >
-      <form id={formId} onSubmit={submit} noValidate className="space-y-5">
-        {create.error && <ProblemNotice error={create.error} />}
+      <form id={formId} onSubmit={valid.onSubmit(submit)} noValidate className="space-y-5">
+        <div>
         <label className="block">
           <span className={FIELD_LABEL}>Name</span>
           <input
+            {...valid.field("name", "Give the key a name.")}
             className={FIELD}
             value={name}
             maxLength={80}
@@ -440,13 +436,15 @@ function MakeKeyDrawer({
             placeholder="Office CRM"
             required
           />
-          <span className={FIELD_HINT}>So you can tell your keys apart.</span>
         </label>
+        {valid.error("name")}
+        <span className={FIELD_HINT}>So you can tell your keys apart.</span>
+        </div>
 
         <fieldset className="space-y-2">
           <legend className={FIELD_LABEL}>What it may do</legend>
           {PRESETS.map((p) => (
-            <label key={p.id} className="flex items-start gap-2 text-body">
+            <label key={p.id} className="flex items-start gap-2 text-body touch:min-h-11">
               <input
                 type="radio"
                 name="preset"
@@ -473,7 +471,7 @@ function MakeKeyDrawer({
           <fieldset className="space-y-2">
             <legend className={FIELD_LABEL}>Only these agents (optional)</legend>
             {agents.data.map((agent) => (
-              <label key={agent.id} className="flex items-center gap-2 text-body">
+              <label key={agent.id} className="flex items-center gap-2 text-body touch:min-h-11">
                 <input
                   type="checkbox"
                   checked={agentIds.includes(agent.id)}
@@ -508,7 +506,21 @@ function MakeKeyDrawer({
             placeholder="120"
           />
         </label>
+        <FormFoot problem={create.error && <ProblemNotice error={create.error} />}>
+          <button type="button" onClick={close} className={SECONDARY_BUTTON}>
+            Cancel
+          </button>
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={feedback.status}
+            pendingLabel="Making it…"
+            successLabel="Made"
+          >
+            Make the key
+          </ActionButton>
+        </FormFoot>
       </form>
-    </Drawer>
+    </FootedDrawer>
   );
 }

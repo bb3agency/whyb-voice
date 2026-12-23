@@ -194,7 +194,7 @@ describe("during the call", () => {
     // Its own settings go with the press, so it asks first.
     const ask = await screen.findByRole("dialog", { name: "Use the shared settings for Take bookings?" });
     expect(sent(calls)).toEqual([]);
-    fireEvent.click(within(ask).getByRole("button", { name: "Use shared settings" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Use the shared settings" }));
     expect(await screen.findByText("Shared settings")).toBeTruthy();
     expect(sent(calls).map(([, path]) => path)).toEqual([`${JOB}/actions/tool-book/use-shared`]);
   });

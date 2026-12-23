@@ -746,7 +746,11 @@ function ConnectedAccount({
   const allDone = steps.every((step) => step.state === "done");
   const connection = (
     <div className="space-y-4">
-      <Checklist label="Connection" items={stepItems(steps, paymentUrl, templatesId)} />
+      <Checklist
+        label="Connection"
+        foldDone={!allDone}
+        items={stepItems(steps, paymentUrl, templatesId)}
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {!account.setup_error && finishButton("Check now", "Checked")}
         <span className="text-meta text-ink-muted">This updates by itself when Meta tells us.</span>
@@ -861,9 +865,9 @@ function ConnectedAccount({
             {connection}
             {profileCard}
           </div>
-          <Section headingLevel={3} title="What WHYB Voice can do">
+          <Disclosure variant="inline" headingLevel={3} title="What WHYB Voice can do">
             <WhatWeCanDo />
-          </Section>
+          </Disclosure>
         </>
       )}
 

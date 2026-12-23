@@ -7,6 +7,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
 import {
+  Disclosure,
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
@@ -122,9 +123,9 @@ export function LeadSquaredForm({
       <p className={FIELD_HINT}>In LeadSquared: My Profile → Settings → API and Webhooks.</p>
       <div>
         <label className="block">
-          <span className={FIELD_LABEL}>API address (host)</span>
+          <span className={FIELD_LABEL}>Your LeadSquared address</span>
           <input
-            {...valid.field("host", "Paste the host from LeadSquared.")}
+            {...valid.field("host", "Paste the address from LeadSquared.")}
             required
             value={host}
             disabled={!write.allowed}
@@ -135,6 +136,7 @@ export function LeadSquaredForm({
           />
         </label>
         {valid.error("host")}
+        <span className={FIELD_HINT}>LeadSquared calls it the API host.</span>
       </div>
       <div>
         <span className={FIELD_LABEL}>Access key</span>
@@ -167,8 +169,15 @@ export function LeadSquaredForm({
           Checked with LeadSquared, then sealed. Never shown again.
         </span>
       </div>
+      <Disclosure
+        variant="inline"
+        headingLevel={3}
+        title="Send call results too"
+        subtitle={sendsCalls ? "On" : "Off. Only new leads are sent."}
+      >
+      <div className="space-y-3">
       <label className="block">
-        <span className={FIELD_LABEL}>LeadSquared field for call results (optional)</span>
+        <span className={FIELD_LABEL}>The LeadSquared field each result goes in</span>
         <input
           value={outcomeField}
           disabled={!write.allowed}
@@ -178,7 +187,7 @@ export function LeadSquaredForm({
           autoComplete="off"
         />
         <span className={FIELD_HINT}>
-          {field ? "Each call's result is written here." : "Leave empty to send new leads only."}
+          {field ? "Each call's result is written here." : "Its name in LeadSquared. Your developer can make one."}
         </span>
       </label>
       {extras.map((extra, index) => (
@@ -228,10 +237,10 @@ export function LeadSquaredForm({
       >
         Send another detail from each call
       </button>
+      </div>
+      </Disclosure>
       <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
-      {/* Last, beside the button: the form is taller than the drawer. */}
-      {create.error ? <ProblemNotice error={create.error} /> : null}
-      <FormFoot>
+      <FormFoot problem={create.error && <ProblemNotice error={create.error} />}>
         <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
           Cancel
         </button>

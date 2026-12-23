@@ -297,13 +297,7 @@ export function BookingSetup({
           </span>
         </Disclosure>
 
-        {submit.error ? (
-          <div className="mt-4">
-            <ProblemNotice error={submit.error} />
-          </div>
-        ) : null}
-
-        <FormFoot>
+        <FormFoot problem={submit.error ? <ProblemNotice error={submit.error} /> : null}>
           <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
             Cancel
           </button>

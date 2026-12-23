@@ -109,7 +109,7 @@ function DetailsForm({ value, form, onBack, onDone }: Props & { form: WhatsAppPr
           <PictureButton label={picture ? "Change picture" : "Add a picture"} onPicture={setPicture} />
         </div>
       </div>
-      <div className="flex justify-end">
+      <div>
         <ActionButton type="submit">Continue</ActionButton>
       </div>
     </form>

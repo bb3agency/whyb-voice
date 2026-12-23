@@ -64,8 +64,8 @@ export function SubjectExport({ session, code }: { session: Session; code?: stri
   return (
     <div>
       <p className="text-body text-ink-muted">
-        {COPY.exportIntro}{" "}
-        <InfoTip label="the export file">
+        {COPY.exportIntro}
+        <InfoTip label="the export file" afterWords>
           <p>{COPY.exportWhy}</p>
         </InfoTip>
       </p>
@@ -111,7 +111,7 @@ export function SubjectExport({ session, code }: { session: Session; code?: stri
 
         {/* `ready` (eight digits) is not repeated in `disabled`: the field answers it in a
             sentence, and a dead button said nothing. */}
-        <FormFoot>
+        <FormFoot problem={exportDocument.error != null && <ProblemNotice error={exportDocument.error} />}>
           <ActionButton
             type="submit"
             form="subject-export"
@@ -130,12 +130,6 @@ export function SubjectExport({ session, code }: { session: Session; code?: stri
         </FormFoot>
       </form>
 
-      {exportDocument.error != null && (
-        <div className="mt-3">
-          <ProblemNotice error={exportDocument.error} />
-        </div>
-      )}
-
       {/* The document is held here and NOT rendered — see the module note. `data` is the
           narrowed success value, so nothing on this branch is a stand-in for an answer we
           do not have. */}
@@ -143,8 +137,8 @@ export function SubjectExport({ session, code }: { session: Session; code?: stri
         <div className="mt-4">
           <NoticeBox tone="ok" title={COPY.ready}>
             <p>
-              {COPY.readyBody}{" "}
-              <InfoTip label="an empty export">
+              {COPY.readyBody}
+              <InfoTip label="an empty export" afterWords>
                 <p>{COPY.readyWhy}</p>
               </InfoTip>
             </p>

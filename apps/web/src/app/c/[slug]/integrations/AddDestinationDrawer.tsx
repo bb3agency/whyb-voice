@@ -3,8 +3,8 @@
 import { useEffect, useId, useState } from "react";
 import { Webhook } from "lucide-react";
 
-import { IconTile } from "@/components/console/iconTile";
 import { InfoTip } from "@/components/console/infoTip";
+import { ServiceLogo } from "@/components/console/serviceLogo";
 import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import type { EndpointOptions } from "@/lib/api/integrations";
@@ -102,16 +102,20 @@ export function AddDestinationDrawer({
             name={name}
             value={kind}
             options={KINDS.map((option) => ({
-              ...option,
-              // On a phone the tile over each choice pushed the form below the fold.
-              icon: (
-                <span className="max-sm:hidden">
-                  <IconTile service={option.value === "sheet" ? "google_sheets" : null} icon={Webhook} />
+              value: option.value,
+              label: (
+                <span className="flex items-center gap-2">
+                  {option.value === "sheet" ? (
+                    <ServiceLogo service="google_sheets" className="h-5 w-5" />
+                  ) : (
+                    <Webhook aria-hidden className="h-5 w-5 text-ink-muted" />
+                  )}
+                  {option.label}
                 </span>
               ),
+              hint: option.hint,
             }))}
             onChange={setKind}
-            columns="sm:grid-cols-3"
           />
           {kind === "leadsquared" ? (
             <LeadSquaredForm session={session} write={write} onAdded={setAdded} onClose={close} />

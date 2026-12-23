@@ -10,11 +10,9 @@
  */
 
 import { CalendarClock } from "lucide-react";
-import { useState } from "react";
 
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import type { FormValidation } from "@/components/formValidation";
-import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import { SpreadsheetField } from "@/components/spreadsheetField";
 import { Why } from "@/components/why";
@@ -24,6 +22,7 @@ import { PURPOSE_LABELS, templateLanguageLabel, useWhatsApp, useWhatsAppTemplate
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { placesInUse } from "@/lib/whatsappMessage";
 
 import { spreadsheetId, type DraftParam, type Kind, type Provider } from "./params";
 
@@ -257,6 +256,8 @@ export function KindFields({
   onlyWhenChoice?: boolean;
 }) {
   const creds = useCredentials(session);
+  const signedIn =
+    useWhatsApp(session, kind === "payment_link").data?.accounts.some((a) => a.status === "connected") === true;
   // A column this business would keep: its own name for what callers want.
   const sheetColumnExample = useVerticalExamples().extractionLabel;
   const set = (key: string) => (value: string) => onChange({ ...draft, [key]: value });
@@ -290,9 +291,9 @@ export function KindFields({
 
   if (kind === "custom_api" || (kind === "caller_lookup" && provider === "api")) {
     return (
-      <div className={BOXES}>
+      <div className={`grid grid-cols-1 items-start gap-3 ${kind === "custom_api" ? "sm:grid-cols-[6.5rem_minmax(0,1fr)]" : ""}`}>
         {kind === "custom_api" ? (
-          <div className="w-28">
+          <div className="max-sm:w-28">
             <label className="block">
               <span className={FIELD_LABEL}>Method</span>
               <select className={FIELD} value={draft.method} onChange={(e) => set("method")(e.target.value)}>
@@ -302,7 +303,7 @@ export function KindFields({
             </label>
           </div>
         ) : null}
-        <div className="flex-1 sm:min-w-[12rem]">
+        <div className="min-w-0">
           <label className="block">
             <span className={FIELD_LABEL}>Secure address (https)</span>
             <input
@@ -449,7 +450,7 @@ export function KindFields({
             <option value="fixed">Always the same amount</option>
           </select>
           {draft.amount_mode === "asked" ? (
-            <span className={FIELD_HINT}>It fills the value called “amount”, under Advanced.</span>
+            <span className={FIELD_HINT}>Always between the smallest and the largest below.</span>
           ) : null}
         </label>
         <div className={BOXES}>
@@ -484,56 +485,42 @@ export function KindFields({
         />
         <p className="pt-1 text-body font-semibold text-ink">The WhatsApp message that carries the link</p>
         <div className={BOXES}>
-          <div>
-            <label className="block">
-              <span className={FIELD_LABEL}>Sent with</span>
-              {/* The logo sits inside the field, so this box lines up with its neighbours. */}
-              <span className="relative mt-1 block">
-                <ServiceLogo
-                  service={draft.msg_provider}
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-5 w-5 -translate-y-1/2"
-                />
-                <select
-                  className={`${FIELD} mt-0 pl-9`}
-                  value={draft.msg_provider}
-                  onChange={(e) => onChange({ ...draft, msg_provider: e.target.value, msg_credential_id: "" })}
-                >
-                  <option value="aisensy">AiSensy</option>
-                  <option value="meta_cloud">WhatsApp Cloud API</option>
-                  <option value="interakt">Interakt</option>
-                </select>
-              </span>
-            </label>
-          </div>
-          <div>
-            <label className="block">
-              <span className={FIELD_LABEL}>WhatsApp account</span>
+          <label className="block">
+            <span className={FIELD_LABEL}>Sent with</span>
+            {/* The logo sits inside the field, so this box lines up with its neighbours. */}
+            <span className="relative mt-1 block">
+              <ServiceLogo
+                service={signedIn && draft.msg_provider === "meta_cloud" ? "whatsapp" : draft.msg_provider}
+                className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2"
+              />
               <select
-                className={FIELD}
-                value={draft.msg_credential_id}
-                onChange={(e) => set("msg_credential_id")(e.target.value)}
+                className={`${FIELD} mt-0 pl-11`}
+                value={draft.msg_provider}
+                onChange={(e) => onChange({ ...draft, msg_provider: e.target.value, msg_credential_id: "" })}
               >
-                <option value="">Choose an account</option>
-                {whatsappCreds.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label} (····{c.last_four})
-                  </option>
-                ))}
+                <option value="meta_cloud">{signedIn ? "Your own number" : "My own key from Meta"}</option>
+                <option value="aisensy">AiSensy</option>
+                <option value="interakt">Interakt</option>
               </select>
-            </label>
-          </div>
-          {draft.msg_provider === "meta_cloud" ? (
-            <PaymentTemplatePicker session={session} draft={draft} onChange={onChange} />
-          ) : (
-            <Field label="Template" value={draft.msg_template} onChange={set("msg_template")} />
-          )}
+            </span>
+          </label>
+          <label className="block">
+            <span className={FIELD_LABEL}>WhatsApp account</span>
+            <select
+              className={FIELD}
+              value={draft.msg_credential_id}
+              onChange={(e) => set("msg_credential_id")(e.target.value)}
+            >
+              <option value="">Choose an account</option>
+              {whatsappCreds.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label} (····{c.last_four})
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <Field
-          label="What fills the message's blanks, in order"
-          value={draft.msg_body_values}
-          onChange={set("msg_body_values")}
-          hint="Use link, amount or description. For example: amount, link."
-        />
+        <PaymentMessage session={session} draft={draft} onChange={onChange} connected={signedIn} />
         <p className={FIELD_HINT}>
           <span className="block">Paid into your own Razorpay account.</span>
           <span className="block">Not available on a free trial.</span>
@@ -557,10 +544,11 @@ export function KindFields({
         <p className={FIELD_HINT}>
           <span className="block">The caller&rsquo;s number finds their record.</span>
           <span className="block">
-            Each value under Advanced goes into the {provider === "zoho" ? "Zoho" : "HubSpot"} field it is named after,
-            like {provider === "zoho" ? "Last_Name" : "firstname"}.{" "}
+            What else it saves is under Advanced.{" "}
             <Why inline>
-              Found with or without +91 or a 0 in front. A record we find is updated, so no
+              Each value there is named after the {provider === "zoho" ? "Zoho" : "HubSpot"} field it goes in, like{" "}
+              {provider === "zoho" ? "Last_Name" : "firstname"}. The caller is{" "}
+found with or without +91 or a 0 in front. A record we find is updated, so no
               duplicates. After the call, its summary is added as a note. Saved in the
               background, so the call carries on.
             </Why>
@@ -610,84 +598,173 @@ export function KindFields({
   );
 }
 
+/** What can stand in the message, by the server's names (`actions/schema.py`), and the most it takes. */
+const LINK_VALUES = [
+  { value: "link", label: "The payment link" },
+  { value: "amount", label: "The amount" },
+  { value: "description", label: "What the payment is for" },
+] as const;
+const MOST_BLANKS = 3;
+const ORDINAL = ["First", "Second", "Third"] as const;
+
 /**
  * The blanks of WHYB Voice's own payment-link template, in its order (`whatsapp/templates.
- * STANDARD`, purpose `payment_link`: what it is for, the amount, the link), as the action's
- * `body_values` name them.
+ * STANDARD`, purpose `payment_link`: what it is for, the amount, the link).
  */
 const PAYMENT_TEMPLATE_BLANKS = "description, amount, link";
 
+/** What a blank most likely holds, from the name its owner gave it. */
+function guessValue(label: string): string {
+  if (/link|url/i.test(label)) return "link";
+  return /amount|rupee|price|₹/i.test(label) ? "amount" : "description";
+}
+
 /**
- * The payment link's WhatsApp message, picked from the account's APPROVED templates when the
- * WhatsApp is connected through Meta (D-784). Picking WHYB Voice's payment-link template also
- * fills its blanks; the owner's own template keeps the blanks they type. A key pasted from
- * Meta (no connected account) keeps the typed name and phone number id.
+ * The payment link's WhatsApp message and what fills its blanks. A WhatsApp connected through
+ * Meta (D-784) lists its APPROVED messages, whose blanks have names. An account we cannot read (a
+ * pasted key, another company) keeps the typed name, and its blanks are filled in order.
  */
-function PaymentTemplatePicker({
+function PaymentMessage({
   session,
   draft,
   onChange,
+  connected,
 }: {
   session: Session;
   draft: KindDraft;
   onChange: (next: KindDraft) => void;
+  connected: boolean;
 }) {
   const set = (key: string) => (value: string) => onChange({ ...draft, [key]: value });
-  const whatsapp = useWhatsApp(session);
-  const connected = whatsapp.data?.accounts.some((a) => a.status === "connected") === true;
-  const templates = useWhatsAppTemplates(session, connected);
-  const [typing, setTyping] = useState(false);
+  const listed = connected && draft.msg_provider === "meta_cloud";
+  const templates = useWhatsAppTemplates(session, listed);
+  const values = splitList(draft.msg_body_values ?? "");
 
-  if (whatsapp.isPending || (connected && templates.isPending)) return <Skeleton rows={1} />;
-  if (!connected || typing || templates.error || !templates.data) {
+  if (listed && templates.isPending) return <Skeleton rows={2} label="Loading your messages…" />;
+  if (!listed || !templates.data) {
+    const aisensy = draft.msg_provider === "aisensy";
+    const byKey = draft.msg_provider === "meta_cloud" && !connected;
     return (
       <>
-        <Field label="Template" value={draft.msg_template} onChange={set("msg_template")} />
-        <Field label="Template language" value={draft.msg_language} onChange={set("msg_language")} />
-        {!connected ? (
-          <Field label="Phone number ID" value={draft.msg_phone_number_id} onChange={set("msg_phone_number_id")} />
-        ) : (
-          <button type="button" className={TEXT_ACTION} onClick={() => setTyping(false)}>
-            Choose from your approved messages
-          </button>
-        )}
+        <div className={BOXES}>
+          <Field
+            label={aisensy ? "Campaign name" : "Template name"}
+            value={draft.msg_template}
+            onChange={set("msg_template")}
+            hint="Must be an approved template."
+          />
+          {aisensy ? null : (
+            <Field label="Template language" value={draft.msg_language} onChange={set("msg_language")} />
+          )}
+          {byKey ? (
+            <Field
+              label="Phone number ID"
+              value={draft.msg_phone_number_id}
+              onChange={set("msg_phone_number_id")}
+              hint="From WhatsApp Manager → API Setup."
+            />
+          ) : null}
+        </div>
+        <Blanks
+          labels={ORDINAL.slice(0, Math.min(values.length + 1, MOST_BLANKS)).map((nth) => `${nth} blank`)}
+          values={values}
+          onChange={(next) => set("msg_body_values")(next.join(", "))}
+          mayStop
+        />
       </>
     );
   }
   const approved = templates.data.filter((t) => t.status === "approved");
-  // WHYB Voice's payment-link template first: it is the one written for this.
+  // WHYB Voice's payment-link message first: it is the one written for this.
   approved.sort((a, b) => Number(b.purpose === "payment_link") - Number(a.purpose === "payment_link"));
+  const key = (t: { name: string; language: string }) => `${t.name}|${t.language}`;
   const chosen = approved.find((t) => t.name === draft.msg_template && t.language === draft.msg_language);
+  const labels = chosen ? blankLabels(chosen) : [];
   return (
-    <div className="space-y-1">
+    <>
       <label className="block">
-        <span className={FIELD_LABEL}>Message</span>
+        <span className={FIELD_LABEL}>Which message?</span>
         <select
           className={FIELD}
-          value={chosen ? `${chosen.name}|${chosen.language}` : ""}
+          value={chosen ? key(chosen) : ""}
           onChange={(e) => {
-            const picked = approved.find((t) => `${t.name}|${t.language}` === e.target.value);
+            const picked = approved.find((t) => key(t) === e.target.value);
             onChange({
               ...draft,
               msg_template: picked?.name ?? "",
               msg_language: picked?.language ?? "en",
               msg_phone_number_id: "",
               msg_body_values:
-                picked?.purpose === "payment_link" ? PAYMENT_TEMPLATE_BLANKS : draft.msg_body_values,
+                !picked || picked.purpose === "payment_link"
+                  ? PAYMENT_TEMPLATE_BLANKS
+                  : blankLabels(picked).slice(0, MOST_BLANKS).map(guessValue).join(", "),
             });
           }}
         >
-          <option value="">{approved.length ? "Choose an approved message" : "No approved messages yet"}</option>
+          <option value="">{approved.length ? "Choose a message" : "No approved messages yet"}</option>
           {approved.map((t) => (
-            <option key={t.id} value={`${t.name}|${t.language}`}>
+            <option key={t.id} value={key(t)}>
               {lookup(PURPOSE_LABELS, t.purpose) ?? plainWords(t.name)} · {templateLanguageLabel(t.language)}
             </option>
           ))}
         </select>
       </label>
-      <button type="button" className={TEXT_ACTION} onClick={() => setTyping(true)}>
-        Type a template name instead
-      </button>
-    </div>
+      {draft.msg_template && !chosen ? (
+        <p className="text-meta text-warn">The message it used is not approved now. Choose another.</p>
+      ) : null}
+      {labels.length > MOST_BLANKS ? (
+        <p className="text-meta text-warn">It has too many blanks for a payment link. Choose another.</p>
+      ) : chosen ? (
+        <Blanks labels={labels} values={values} onChange={(next) => set("msg_body_values")(next.join(", "))} />
+      ) : null}
+    </>
+  );
+}
+
+function blankLabels(t: { body: string; variables: readonly { label?: string | null }[] }): string[] {
+  return placesInUse(t.body, t.variables.length).map((place, i) => t.variables[place]?.label || `Blank ${i + 1}`);
+}
+
+/** One plain choice for each blank, in the order the message has them. */
+function Blanks({
+  labels,
+  values,
+  onChange,
+  mayStop = false,
+}: {
+  labels: readonly string[];
+  values: readonly string[];
+  onChange: (next: string[]) => void;
+  /** We cannot see how many blanks the message has, so the last ones may be left out. */
+  mayStop?: boolean;
+}) {
+  if (labels.length === 0) return null;
+  const filled = labels.map((_, i) => values[i] ?? "");
+  return (
+    <fieldset className="space-y-2">
+      <legend className={FIELD_LABEL}>What goes in the message</legend>
+      <div className={BOXES}>
+        {labels.map((label, i) => (
+          <label key={`${label}-${i}`} className="block">
+            <span className={FIELD_LABEL}>{label}</span>
+            <select
+              className={FIELD}
+              value={filled[i]}
+              onChange={(e) => onChange(filled.map((v, at) => (at === i ? e.target.value : v)).filter(Boolean))}
+            >
+              {mayStop || !filled[i] ? <option value="">{mayStop ? "No more blanks" : "Choose"}</option> : null}
+              {LINK_VALUES.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      {filled.includes("link") ? null : (
+        <p className="text-meta text-warn">One of them must be the payment link.</p>
+      )}
+    </fieldset>
   );
 }

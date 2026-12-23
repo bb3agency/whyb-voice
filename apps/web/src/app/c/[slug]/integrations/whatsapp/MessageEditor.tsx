@@ -93,6 +93,7 @@ function EditorDrawer({
   error,
   dirty,
   ready,
+  missing = null,
   status,
   onClose,
   onSend,
@@ -103,6 +104,8 @@ function EditorDrawer({
   error: unknown;
   dirty: boolean;
   ready: boolean;
+  /** What is still missing, once it is one plain thing. */
+  missing?: string | null;
   status: FeedbackStatus;
   onClose: () => void;
   onSend: () => void;
@@ -120,6 +123,12 @@ function EditorDrawer({
       dirty={dirty && status !== "pending"}
       footer={
         <>
+          {error != null && (
+            <div className="max-h-[40dvh] basis-full overflow-y-auto">
+              <ProblemNotice error={error} />
+            </div>
+          )}
+          {!ready && missing ? <p className="mr-auto text-meta text-ink-muted max-sm:basis-full">{missing}</p> : null}
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>
@@ -139,8 +148,6 @@ function EditorDrawer({
         }}
       >
         {children}
-        {/* Last, beside the button: the form is taller than the drawer. */}
-        {error != null && <ProblemNotice error={error} />}
       </form>
     </Drawer>
   );
@@ -338,6 +345,7 @@ export function NewMessage({
       error={feedback.error}
       dirty={purpose !== "" || !same(draft, EMPTY)}
       ready={name.length > 0 && sendable(draft, known, [])}
+      missing={name.length === 0 ? "Say what it is for first." : draft.message.trim() ? null : "Write the message first."}
       status={feedback.status}
       onClose={onClose}
       onSend={send}

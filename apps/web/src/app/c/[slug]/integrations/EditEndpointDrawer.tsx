@@ -110,6 +110,11 @@ export function EditEndpointDrawer({
       width="md"
       footer={
         <>
+          {save.error != null && (
+            <div className="max-h-[40dvh] basis-full overflow-y-auto">
+              <ProblemNotice error={save.error} />
+            </div>
+          )}
           <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
             Cancel
           </button>
@@ -135,7 +140,6 @@ export function EditEndpointDrawer({
             <span className="break-all font-mono text-ink">{endpoint.url}</span>
           )}
         </p>
-        {save.error != null && <ProblemNotice error={save.error} />}
         <EventChoices
           catalogue={offered}
           names={!eventsOnly}

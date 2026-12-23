@@ -85,7 +85,7 @@ async function openLeadSquared(): Promise<HTMLElement> {
 }
 
 function fill(dialog: HTMLElement, outcomeField = ""): void {
-  fireEvent.change(within(dialog).getByLabelText("API address (host)"), {
+  fireEvent.change(within(dialog).getByLabelText("Your LeadSquared address"), {
     target: { value: "api-in21.leadsquared.com" },
   });
   fireEvent.change(within(dialog).getByLabelText("LeadSquared access key"), {
@@ -95,7 +95,8 @@ function fill(dialog: HTMLElement, outcomeField = ""): void {
     target: { value: "secret-value" },
   });
   if (outcomeField) {
-    fireEvent.change(within(dialog).getByLabelText(/field for call results/), {
+    fireEvent.click(within(dialog).getByText("Send call results too"));
+    fireEvent.change(within(dialog).getByLabelText(/LeadSquared field each result goes in/), {
       target: { value: outcomeField },
     });
   }
@@ -149,6 +150,7 @@ describe("connecting LeadSquared", () => {
     const { calls } = await render({ [LSQ_PATH]: CREATED });
     const dialog = await openLeadSquared();
     fill(dialog);
+    fireEvent.click(within(dialog).getByText("Send call results too"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Send another detail from each call" }));
     fireEvent.change(within(dialog).getByLabelText("Extra field 1"), {
       target: { value: "mx_Crop" },

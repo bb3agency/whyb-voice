@@ -20,7 +20,7 @@
  * refused by the server with the reason, which renders here as the error.
  */
 
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { KeyRound, Plus } from "lucide-react";
 
@@ -33,6 +33,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
+import { WrapAddress } from "@/components/wrapAddress";
 import {
   FIELD,
   FIELD_HINT,
@@ -60,7 +61,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
-import { INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
+import { CALLER_MESSAGES, INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
 import { AccountLine, ProviderBox, ProviderGrid } from "./ProviderBox";
 import { SectionBoundary } from "./SectionBoundary";
 import { UsedBy, WhatStops } from "./UsedBy";
@@ -150,6 +151,11 @@ export function ConnectedAccounts({
   const [pendingDelete, setPendingDelete] = useState<IntegrationCredential | null>(null);
   const [adding, setAdding] = useState(false);
   const [replacing, setReplacing] = useState<string | null>(null);
+  // The key just replaced: its form is gone, so its row says so and its button takes the focus.
+  const [replaced, setReplaced] = useState<string | null>(null);
+  useEffect(() => {
+    if (replaced) document.getElementById(replaceId(replaced))?.focus();
+  }, [replaced]);
   const [addKind, setAddKind] = useState<KeyKind>("aisensy");
   const keysRef = useRef<HTMLDivElement>(null);
 
@@ -168,8 +174,8 @@ export function ConnectedAccounts({
    * test says it refused us (signing in again renews it in place, so its actions keep
    * working). Disconnect is always beside it.
    */
-  const accountActions = (c: IntegrationCredential) => (
-    <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+  const accountActions = (c: IntegrationCredential, more?: ReactNode) => (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
       {needsReconnect(c) ? (
         <ActionButton
           variant="primary-sm"
@@ -205,6 +211,7 @@ export function ConnectedAccounts({
           Disconnect
         </button>
       ) : null}
+      {more}
     </span>
   );
   // A reconnect that went through answers the test that asked for it.
@@ -309,7 +316,19 @@ export function ConnectedAccounts({
                   <>
                     {checkResult(c)}
                     {replacing === c.id ? (
-                      <ReplaceKey session={session} saved={c} onDone={() => setReplacing(null)} />
+                      <ReplaceKey
+                        session={session}
+                        saved={c}
+                        onDone={(done) => {
+                          setReplacing(null);
+                          if (done) setReplaced(c.id);
+                        }}
+                      />
+                    ) : null}
+                    {replaced === c.id && replacing !== c.id ? (
+                      <p role="status" className="text-meta text-ink-muted">
+                        Replaced. What uses it carries on.
+                      </p>
                     ) : null}
                   </>
                 }
@@ -319,10 +338,14 @@ export function ConnectedAccounts({
                     {canConnect && KEY_KINDS.some((k) => k.kind === c.kind) ? (
                       <button
                         type="button"
+                        id={replaceId(c.id)}
                         className={TEXT_ACTION}
                         aria-expanded={replacing === c.id}
                         aria-label={`Replace ${c.label}`}
-                        onClick={() => setReplacing((open) => (open === c.id ? null : c.id))}
+                        onClick={() => {
+                          setReplaced(null);
+                          setReplacing((open) => (open === c.id ? null : c.id));
+                        }}
                       >
                         Replace
                       </button>
@@ -392,7 +415,17 @@ export function ConnectedAccounts({
             <div className="space-y-5">
               {connected.length > 0 || whatsApp.connected ? (
                 <ProviderGrid roomy>
-                  {connected.map((s) => (
+                  {connected.map((s) => {
+                    // A second account is the rare case: a quiet button, after the accounts' own.
+                    // With one account it stands on that account's line, not on a line of its own.
+                    const another = (
+                      <ActionButton variant="text" {...signInButton(s)}>
+                        <Plus aria-hidden className="h-4 w-4" />
+                        Connect another
+                      </ActionButton>
+                    );
+                    const alone = s.mine.length === 1;
+                    return (
                     <ProviderBox
                       key={s.kind}
                       service={s.kind}
@@ -406,25 +439,19 @@ export function ConnectedAccounts({
                       }
                       what={whatWeDo(s)}
                       result={signInResult(s.kind)}
-                      action={
-                        // A second account is the rare case: a quiet button, so the
-                        // accounts' own buttons come first.
-                        <ActionButton variant="text" {...signInButton(s)}>
-                          <Plus aria-hidden className="h-4 w-4" />
-                          Connect another
-                        </ActionButton>
-                      }
+                      action={alone ? undefined : another}
                     >
                       {s.mine.map((c) => (
-                        <AccountLine key={c.id} actions={accountActions(c)} result={checkResult(c)}>
+                        <AccountLine key={c.id} actions={accountActions(c, alone ? another : undefined)} result={checkResult(c)}>
                           <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
-                            <AccountName name={c.label} />
+                            <WrapAddress>{c.label}</WrapAddress>
                           </p>
                           <UsedBy usage={usage.data} ids={[c.id]} />
                         </AccountLine>
                       ))}
                     </ProviderBox>
-                  ))}
+                    );
+                  })}
                   {whatsApp.connected ? <WhatsAppEntry whatsApp={whatsApp} usage={usage.data} /> : null}
                 </ProviderGrid>
               ) : null}
@@ -487,7 +514,7 @@ export function ConnectedAccounts({
         />
         </SectionBoundary>
       </div>
-      <div id="caller-messages" className="scroll-mt-5">
+      <div id={CALLER_MESSAGES} className="scroll-mt-5">
         <SectionBoundary name="messages to your callers">
           <CallerMessagesPanel session={session} />
         </SectionBoundary>
@@ -521,16 +548,7 @@ export function ConnectedAccounts({
   );
 }
 
-/** An account's name, whose email address breaks before the @ or a dot and never inside a word. */
-function AccountName({ name }: { name: string }) {
-  if (!name.includes("@")) return name;
-  return name.split(/(?=[@.])/).map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 ? <wbr /> : null}
-      {part}
-    </Fragment>
-  ));
-}
+const replaceId = (credentialId: string) => `replace-key-${credentialId}`;
 
 /** A new key in the old one's place, so nothing that uses it has to be set up again. */
 function ReplaceKey({
@@ -540,7 +558,8 @@ function ReplaceKey({
 }: {
   session: Session;
   saved: IntegrationCredential;
-  onDone: () => void;
+  /** True once the new key is in; false on Cancel. */
+  onDone: (done: boolean) => void;
 }) {
   const replace = useReplaceCredential(session);
   const feedback = useActionFeedback(replace, { errorDisplay: "inline" });
@@ -561,7 +580,7 @@ function ReplaceKey({
             expected_version: saved.version,
             key_id: paired ? keyId.trim() : null,
           },
-          { onSuccess: onDone },
+          { onSuccess: () => onDone(true) },
         ),
       )}
     >
@@ -577,7 +596,7 @@ function ReplaceKey({
         <ActionButton type="submit" variant="primary-sm" status={feedback.status} successLabel="Replaced">
           Replace
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onDone(false)}>
           Cancel
         </button>
       </div>

@@ -85,8 +85,8 @@ export function Erasure({
           <li className="font-semibold text-ink">{KEPT.noRestore}</li>
           <li>{KEPT.ownRecord}</li>
           <li>
-            {KEPT.kept}{" "}
-            <InfoTip label="what an erasure keeps">
+            {KEPT.kept}
+            <InfoTip label="what an erasure keeps" afterWords>
               <p>{KEPT.keptList}</p>
             </InfoTip>
           </li>
@@ -203,7 +203,7 @@ export function Erasure({
           disabled={!access.allowed}
         />
 
-        <FormFoot>
+        <FormFoot problem={file.error != null && <ProblemNotice error={file.error} />}>
           <ActionButton
             type="submit"
             form="erasure"
@@ -221,12 +221,6 @@ export function Erasure({
           </ActionButton>
         </FormFoot>
       </form>
-
-      {file.error != null && (
-        <div className="mt-3">
-          <ProblemNotice error={file.error} />
-        </div>
-      )}
 
       {/* `already_open` is on the body precisely so this sentence does not have to be
           inferred from a status line: a second ask for someone already being erased is

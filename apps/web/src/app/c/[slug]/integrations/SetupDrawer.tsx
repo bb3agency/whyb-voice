@@ -248,7 +248,7 @@ function AgentSwitch({
 
   return (
     <li className="space-y-2 py-3">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <ToggleSwitch
           className="min-w-0"
           label={<span className="[overflow-wrap:anywhere]">{agent.name}</span>}

@@ -41,12 +41,20 @@ export function FootedDrawer({ children, footer, ...drawer }: ComponentProps<typ
 }
 
 /** A form's buttons: at the foot of a `FootedDrawer`, or in place under the form anywhere else.
- *  The submit names its form (`form={id}`), because at the foot it stands outside it. */
-export function FormFoot({ children }: { children: ReactNode }) {
+ *  The submit names its form (`form={id}`), because at the foot it stands outside it.
+ *  `problem` is what the last press came to. It stands over the buttons, where the person who
+ *  pressed one is looking: at the end of a long form it is off the screen. */
+export function FormFoot({ problem, children }: { problem?: ReactNode; children: ReactNode }) {
   const foot = useContext(FootContext);
   const join = foot?.join;
   useEffect(() => join?.(), [join]);
-  if (!foot) return <div className={`mt-6 ${ROW}`}>{children}</div>;
+  const row = (
+    <>
+      {problem ? <div className="mb-1 max-h-[40dvh] basis-full overflow-y-auto text-left">{problem}</div> : null}
+      {children}
+    </>
+  );
+  if (!foot) return <div className={`mt-6 ${ROW}`}>{row}</div>;
   // No place yet, or the drawer is asking about unsaved words there.
-  return foot.at ? createPortal(children, foot.at) : null;
+  return foot.at ? createPortal(row, foot.at) : null;
 }

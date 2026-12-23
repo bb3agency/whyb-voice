@@ -192,10 +192,7 @@ export function SheetsForm({
           }
         />
         <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
-        {/* Beside the button: the form is taller than the drawer, so at its top the answer to a
-            press would be out of sight. */}
-        {save.error != null && <ProblemNotice error={save.error} />}
-        <FormFoot>
+        <FormFoot problem={save.error != null && <ProblemNotice error={save.error} />}>
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>

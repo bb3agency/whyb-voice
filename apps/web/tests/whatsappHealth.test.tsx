@@ -199,12 +199,14 @@ describe("a payment link's WhatsApp message", () => {
 
   it("is picked from approved templates, and WHYB Voice's own fills its blanks", async () => {
     await renderClientPage(<Editor />, routes({ "/v1/whatsapp": WHATSAPP_CONNECTED }));
-    const select = await screen.findByRole("combobox", { name: "Message" });
+    const select = await screen.findByRole("combobox", { name: "Which message?" });
     const option = within(select).getByRole("option", { name: /Payment link · Telugu/ });
     fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } });
     expect(latest.msg_template).toBe("whyb_payment_link");
     expect(latest.msg_language).toBe("te");
     expect(latest.msg_body_values).toBe("description, amount, link");
+    // Its blanks have the names their owner gave them, each with one plain choice.
+    expect(screen.getByRole("group", { name: "What goes in the message" })).toBeTruthy();
     // Rejected templates are not offered.
     expect(within(select).queryByRole("option", { name: /Order ready/i })).toBeNull();
     expect(screen.queryByLabelText("Phone number ID")).toBeNull();

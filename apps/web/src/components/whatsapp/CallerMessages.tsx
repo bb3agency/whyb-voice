@@ -320,7 +320,7 @@ function MessageSwitch({
         )}
         {flip.error != null && <ProblemNotice error={flip.error} />}
         {/* Their height under a finger hangs out of the row, so the panel does not end in a gap. */}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 touch:-my-2.5 touch:gap-y-0">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 not-has-[[aria-expanded=true]]:-mb-1 touch:-my-2.5 touch:gap-y-0">
           <button
             type="button"
             className={TEXT_ACTION}
@@ -337,7 +337,7 @@ function MessageSwitch({
             </button>
           )}
         </div>
-        <div id={wordsId} className="space-y-2 pt-1 empty:hidden">
+        <div id={wordsId} hidden={!reading} className="space-y-2 pt-1">
           {reading && message.words.map((w) => <Words key={w.language} language={w.language} text={sample(message, w.body)} />)}
         </div>
       </div>

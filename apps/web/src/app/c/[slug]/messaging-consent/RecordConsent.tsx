@@ -160,7 +160,9 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
           </Field>
         ))}
 
-        <FormFoot>
+        {/* `form.recordError`, not `record.error`: the module that FIRES the write is the
+            one that hands its refusal on (see `consentForm.ts`). */}
+        <FormFoot problem={form.recordError != null && <ProblemNotice error={form.recordError} />}>
           {/* `blocked` holds the button: it is a rule about WHAT may be recorded, said before
               the click rather than as a 422 after it. The length rule is answered at the field. */}
           <ActionButton
@@ -174,14 +176,6 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
           </ActionButton>
         </FormFoot>
       </form>
-
-      {/* `form.recordError`, not `record.error`: the module that FIRES the write is the
-          one that hands its refusal on (see `consentForm.ts`). */}
-      {form.recordError != null && (
-        <div className="mt-3">
-          <ProblemNotice error={form.recordError} />
-        </div>
-      )}
     </div>
   );
 }

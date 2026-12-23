@@ -57,7 +57,7 @@ export function EventChoices({
     (name) => !selected.includes(name) && !WEBHOOK_ONLY_EVENTS.includes(name),
   );
   return (
-    <fieldset className="space-y-1.5">
+    <fieldset className="space-y-1.5 touch:space-y-0">
       <legend className={FIELD_LABEL}>Send when…</legend>
       {/* Ticks every event offered now. A later event is not ticked for you: the
           destination has never seen its shape (D-1049). */}
@@ -72,10 +72,10 @@ export function EventChoices({
         </button>
       )}
       {catalogue.filter((name) => hasKey(EVENT_LABELS, name)).map((name) => (
-        <label key={name} className="flex items-start gap-2 text-body">
+        <label key={name} className="flex items-center gap-2 text-body touch:min-h-11">
           <input
             type="checkbox"
-            className="mt-1 shrink-0"
+            className="shrink-0"
             checked={hasKey(EVENT_LABELS, name) && selected.includes(name)}
             disabled={disabled}
             onChange={(e) => {

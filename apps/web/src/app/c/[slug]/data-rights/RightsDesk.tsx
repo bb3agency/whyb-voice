@@ -132,7 +132,7 @@ export function RightsDesk({
       }
     >
       {desk.error ? (
-        <ProblemNotice error={desk.error} what="Your customers' requests" onRetry={() => void desk.refetch()} />
+        <ProblemNotice error={desk.error} what="Your customers' requests did not load." onRetry={() => void desk.refetch()} />
       ) : !desk.data ? (
         <Skeleton rows={3} label={COPY.loading} />
       ) : desk.data.items.length === 0 ? (
@@ -268,6 +268,7 @@ function DeskRow({
               value={outcome ?? ""}
               onChange={(next) => setOutcome(outcomes.find((value) => value === next) ?? null)}
             />
+            {outcome === null ? <p className="mt-3 text-meta text-ink-muted">Pick how it ended to close it.</p> : null}
           </div>
         </ConfirmDialog>
       ) : null}
@@ -372,13 +373,13 @@ export function LogForm({
           {COPY.askedHint}
         </span>
       </div>
-      {log.error && <ProblemNotice error={log.error} />}
-      <FormFoot>
+      <FormFoot problem={log.error && <ProblemNotice error={log.error} />}>
         <ActionButton
           type="submit"
           form="log-rights-request"
           status={log.isPending ? "pending" : "idle"}
           pendingLabel={COPY.logging}
+          className="max-sm:w-full max-sm:justify-center"
         >
           {COPY.logSubmit}
         </ActionButton>

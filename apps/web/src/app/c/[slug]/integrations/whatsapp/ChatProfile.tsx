@@ -13,6 +13,7 @@ import { Globe, Mail, MapPin } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Avatar } from "@/components/ui";
+import { WrapAddress } from "@/components/wrapAddress";
 
 export type ChatProfileDetails = {
   name: string | null;
@@ -108,10 +109,10 @@ export function ChatProfile({
           {contact && (
             <ul className="space-y-2">
               {address && <Line icon={<MapPin />}>{address}</Line>}
-              {email && <Line icon={<Mail />}>{email}</Line>}
+              {email && <Line icon={<Mail />}><WrapAddress>{email}</WrapAddress></Line>}
               {websites.map((site) => (
                 <Line key={site} icon={<Globe />}>
-                  {site}
+                  <WrapAddress kind="web">{site}</WrapAddress>
                 </Line>
               ))}
             </ul>

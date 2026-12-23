@@ -132,6 +132,9 @@ function routes(over: Record<string, unknown> = {}) {
   };
 }
 
+/** It opens laid out for reading; the record itself is one press away. */
+const showExact = async () => fireEvent.click(await screen.findByRole("radio", { name: "Exactly as sent" }));
+
 describe("the retained delivery body", () => {
   it("is fetched only when the owner asks, and shown byte for byte", async () => {
     const { calls } = await renderClientPage(page, {
@@ -149,6 +152,7 @@ describe("the retained delivery body", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
 
+    await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(1);
   });
@@ -171,6 +175,7 @@ describe("the retained delivery body", () => {
     const payloadPath = "/v1/integrations/deliveries/d1/payload";
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(1);
 
@@ -178,6 +183,7 @@ describe("the retained delivery body", () => {
     await waitFor(() => expect(screen.queryByText(BODY)).toBeNull());
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(2);
   });
@@ -193,6 +199,7 @@ describe("the retained delivery body", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
 

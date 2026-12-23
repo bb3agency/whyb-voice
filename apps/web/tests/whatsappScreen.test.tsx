@@ -72,7 +72,7 @@ describe("an answer without a field this page reads", () => {
     const { messages: _messages, ...older } = ACCOUNT;
     await screenWith({}, { "/v1/whatsapp": { ...WHATSAPP_CONNECTED, accounts: [older] } });
     expect(await screen.findByRole("button", { name: "Add destination" })).toBeTruthy();
-    expect(await screen.findByText("Send results to")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Send results to" })).toBeTruthy();
     quiet.mockRestore();
   });
 });

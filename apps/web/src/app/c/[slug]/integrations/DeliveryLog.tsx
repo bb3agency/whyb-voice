@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
@@ -138,8 +138,11 @@ function useLogControls(canResend: boolean) {
   };
 }
 
-/** Rows shown before "Show all": the log answers "did today's arrive?" without six screens of it. */
-const FIRST = 10;
+/** Rows shown before "Show all": enough to see whether the last ones arrived. */
+const FIRST = 3;
+
+/** How long "Resumed" stays: long enough to read, and gone before it is old news. */
+const RESUMED_MS = 10_000;
 
 export function DeliveryLog({
   deliveries,
@@ -169,6 +172,12 @@ export function DeliveryLog({
   const controls = useLogControls(canResend);
   const shown = controls.filtered ? controls.narrowed : deliveries;
   const [all, setAll] = useState(false);
+  const { reset: forgetResume, submittedAt: resumedAt, isSuccess: resumed } = controls.resume;
+  useEffect(() => {
+    if (!resumed) return undefined;
+    const timer = window.setTimeout(forgetResume, RESUMED_MS);
+    return () => window.clearTimeout(timer);
+  }, [resumed, resumedAt, forgetResume]);
   const endpointById = new Map(controls.all?.map((endpoint) => [endpoint.id, endpoint]));
   const columns: DataColumn<Delivery>[] = [
     {
@@ -317,7 +326,7 @@ export function DeliveryLog({
           {/* The destinations card above refuses a failed read with its retry; here the
               filter only steps aside, so the refusal is said once. */}
           {controls.endpointsRead === "ready" ? (
-            <label className="min-w-40 flex-1">
+            <label className="min-w-40 flex-1 max-sm:basis-full">
               <span className={FIELD_LABEL}>Destination</span>
               <select
                 className={FIELD}
@@ -334,7 +343,7 @@ export function DeliveryLog({
               </select>
             </label>
           ) : controls.endpointsRead === "loading" ? (
-            <div className="min-w-40 flex-1">
+            <div className="min-w-40 flex-1 max-sm:basis-full">
               <Skeleton rows={1} label="Loading your destinations…" />
             </div>
           ) : (

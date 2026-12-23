@@ -25,7 +25,7 @@ import { useState } from "react";
 
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, SECONDARY_BUTTON_SM } from "@/components/ui";
 
 import type { KeyKind } from "../../agents/actions/params";
 
@@ -102,9 +102,24 @@ export function KeyGuides({
         value={kind}
         onValueChange={(next) => setKind(next as GuideKind)}
         options={ORDER.map((k) => ({ value: k, label: GUIDES[k].label }))}
+        className="max-sm:hidden"
       />
+      {/* Three long names do not fit a phone side by side: the last was out of sight. */}
+      <select
+        aria-label="Your WhatsApp provider"
+        className={`${FIELD} sm:hidden`}
+        value={kind}
+        onChange={(e) => setKind(ORDER.find((k) => k === e.target.value) ?? kind)}
+      >
+        {ORDER.map((k) => (
+          <option key={k} value={k}>
+            {GUIDES[k].label}
+          </option>
+        ))}
+      </select>
       <div className="flex items-start gap-3">
-        <ServiceLogo service={kind} className="mt-0.5 h-5 w-5" />
+        {/* AiSensy's mark is drawn wider than its box, so it takes its own room. */}
+        <ServiceLogo service={kind} className={`mt-0.5 h-5 w-5 ${kind === "aisensy" ? "mx-1" : ""}`} />
         <ol className="min-w-0 flex-1 space-y-3">
           {guide.steps.map((step, i) => (
             <li key={step.text} className="flex gap-3">

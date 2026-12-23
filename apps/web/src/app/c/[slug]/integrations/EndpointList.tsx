@@ -9,9 +9,11 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
+import { InfoTip } from "@/components/console/infoTip";
 import { SavedTick } from "@/components/console/savedTick";
 import { TEXT_DANGER_LOOK } from "@/components/console/section";
 import { SheetLink } from "@/components/spreadsheetField";
+import { WrapAddress } from "@/components/wrapAddress";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
@@ -25,6 +27,9 @@ import { StatusPill } from "@/components/console/statusPill";
 
 import { namesOf } from "../agents/actions/sharing";
 
+/** On a phone the rest of a row stands under its name, past the icon. */
+const UNDER_NAME = "max-sm:pl-13!";
+
 const unlinked = (endpoint: Endpoint) =>
   endpoint.active && endpoint.kind === SHEET_KIND && !endpoint.secret_fingerprint;
 
@@ -36,13 +41,18 @@ function Connection({ endpoint }: { endpoint: Endpoint }) {
     endpoint.kind === LEADSQUARED_KIND
       ? "Its keys are saved"
       : endpoint.kind !== SHEET_KIND
-        ? `Signed with secret ${endpoint.secret_fingerprint ?? "not known"}`
+        ? "Signed, so your system knows it is us"
         : endpoint.secret_fingerprint
           ? "Google is connected"
           : "Nothing is sent. Add it again, then stop this one.";
   return (
     <p className="text-meta font-normal text-ink-muted">
       {line}
+      {endpoint.kind !== SHEET_KIND && endpoint.kind !== LEADSQUARED_KIND ? (
+        <InfoTip label="the signing secret" afterWords>
+          <p>{`Your developer checks it with the signing secret ${endpoint.secret_fingerprint ?? "not known"}.`}</p>
+        </InfoTip>
+      ) : null}
       {endpoint.previous_secret_expires_at && (
         <span className="block">The old secret works until {formatIST(endpoint.previous_secret_expires_at)}</span>
       )}
@@ -126,7 +136,9 @@ export function EndpointList({
                 <SheetLink id={endpoint.url} name={endpoint.name ?? "Google Sheet"} />
               </p>
             ) : (
-              <p className="font-mono text-meta text-ink [overflow-wrap:anywhere]">{endpoint.url}</p>
+              <p className="font-mono text-meta text-ink">
+                <WrapAddress kind="web">{endpoint.url ?? ""}</WrapAddress>
+              </p>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-normal empty:hidden">
               {endpoint.kind === SHEET_KIND && <span className="text-meta text-ink-muted">{endpoint.worksheet ? `${endpoint.worksheet} tab` : "Google Sheet"}</span>}
@@ -149,6 +161,7 @@ export function EndpointList({
       header: "Sends",
       hideBelow: "md",
       card: "block",
+      className: UNDER_NAME,
       cell: (endpoint) => (
         <span className="text-meta text-ink-muted">
           {endpoint.events.map((name) => eventLabel(name) ?? name).join(", ")}
@@ -168,12 +181,13 @@ export function EndpointList({
       header: "Action",
       align: "right",
       card: "block",
+      className: UNDER_NAME,
       cell: (endpoint) =>
         endpoint.active ? (
           // These open a dialog; while a stop or a new secret is being sent, the dialog's own
           // button spins and these hold (native `disabled`, the held-secondary case).
           <div
-            className={`flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end ${unlinked(endpoint) ? "" : "lg:flex-nowrap"}`}
+            className={`flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end ${unlinked(endpoint) ? "" : "xl:flex-nowrap"}`}
           >
             {onAddSheet && unlinked(endpoint) && (
               <ActionButton variant="secondary-sm" disabled={busy} onClick={onAddSheet} aria-label={`Add ${endpoint.name ?? "the sheet"} again`}>
@@ -195,7 +209,9 @@ export function EndpointList({
               onClick={() => onStop(endpoint)}
               aria-label={`Stop sending events to ${endpoint.url}`}
             >
-              Stop sending events
+              <span>
+                Stop<span className="max-sm:hidden"> sending events</span>
+              </span>
             </ActionButton>
             {endpoint.kind === "webhook" ? (
               <RowMenu

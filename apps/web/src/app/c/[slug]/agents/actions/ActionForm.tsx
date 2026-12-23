@@ -255,10 +255,10 @@ export function ActionForm({
               <span className="relative mt-1 block">
               <ServiceLogo
                 service={provider}
-                className="pointer-events-none absolute top-1/2 left-2.5 h-5 w-5 -translate-y-1/2"
+                className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2"
               />
               <select
-                className={`${FIELD} mt-0 pl-9`}
+                className={`${FIELD} mt-0 pl-11`}
                 value={provider}
                 onChange={(e) => {
                   const next = e.target.value as Provider;
@@ -383,12 +383,7 @@ export function ActionForm({
           </div>
         </Disclosure>
 
-        {submit.error ? (
-          <div className="mt-4">
-            <ProblemNotice error={submit.error} />
-          </div>
-        ) : null}
-        <FormFoot>
+        <FormFoot problem={submit.error ? <ProblemNotice error={submit.error} /> : null}>
           <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
             Cancel
           </button>

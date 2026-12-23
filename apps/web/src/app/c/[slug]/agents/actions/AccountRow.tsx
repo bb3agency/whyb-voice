@@ -37,6 +37,28 @@ const SERVICE: Partial<Record<CredKind, string>> = {
   hubspot: "HubSpot",
 };
 
+/** "Google · sri@…"; a label that starts with the service's own name says it already. */
+function accountWords(service: string, label: string): string {
+  return label.toLowerCase().startsWith(service.toLowerCase()) ? label : `${service} · ${label}`;
+}
+
+/** The words, with a phone number in them kept on one line: broken, it reads as two. */
+function Unbroken({ text }: { text: string }) {
+  return (
+    <span>
+      {text.split(/(\+\d[\d ]{6,}\d)/).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="whitespace-nowrap">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </span>
+  );
+}
+
 export function AccountRow({
   label,
   kind,
@@ -146,7 +168,7 @@ export function AccountRow({
               {optional ? <option value="">No key</option> : null}
               {mine.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {service} · {c.label}
+                  {accountWords(service, c.label)}
                 </option>
               ))}
             </select>
@@ -163,7 +185,7 @@ export function AccountRow({
           chosen ? (
             <span className="inline-flex items-center gap-2">
               <ServiceLogo service={logo} className="h-5 w-5" />
-              {`${service} · ${chosen.label}`}
+              <Unbroken text={accountWords(service, chosen.label)} />
             </span>
           ) : (
             <span className="text-ink-muted">None</span>

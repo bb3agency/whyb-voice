@@ -13,6 +13,8 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
+  SECONDARY_BUTTON_SM,
+  ScrollRegion,
   formatCount,
   formatCountOf,
   formatIST,
@@ -32,11 +34,18 @@ import {
 } from "@/lib/api/integrations";
 import { useCredentials } from "@/lib/api/actions";
 import { useClientRealm } from "@/lib/api/session";
-import { useWhatsApp } from "@/lib/api/whatsapp";
+import { WHATSAPP_ANCHOR, useWhatsApp } from "@/lib/api/whatsapp";
 
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { AddDestinationDrawer, type DestinationKind } from "./AddDestinationDrawer";
-import { SEND_RESULTS } from "./anchors";
+import {
+  CALLER_MESSAGES,
+  DELIVERIES,
+  INTEGRATIONS_ON_CALLS,
+  INTEGRATION_ACCOUNTS,
+  INTEGRATION_KEYS,
+  SEND_RESULTS,
+} from "./anchors";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DeliveryLog } from "./DeliveryLog";
 import { EditEndpointDrawer } from "./EditEndpointDrawer";
@@ -66,6 +75,16 @@ import { destinationName } from "./destinationName";
  *
  * No `<h1>`: the shell prints "Integrations".
  */
+const PARTS = [
+  { id: INTEGRATION_ACCOUNTS, label: "Accounts" },
+  { id: INTEGRATION_KEYS, label: "Keys" },
+  { id: INTEGRATIONS_ON_CALLS, label: "Used on calls" },
+  { id: SEND_RESULTS, label: "Send results to" },
+  { id: WHATSAPP_ANCHOR, label: "WhatsApp" },
+  { id: CALLER_MESSAGES, label: "Messages to callers" },
+  { id: DELIVERIES, label: "Deliveries" },
+] as const;
+
 export function IntegrationsScreen() {
   const { session, href } = useClientRealm();
   const endpoints = useEndpoints(session);
@@ -178,6 +197,23 @@ export function IntegrationsScreen() {
 
       {/* One note: a reader who may change nothing needs no second one about accounts. */}
       {write.allowed && <RestrictionNote reason={connect.reason} />}
+      <nav aria-label="On this page">
+        <ScrollRegion
+          label="Parts of this page"
+          edgeCue="fade"
+          className="-mx-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="flex w-max gap-2 p-0.5">
+            {PARTS.map((part) => (
+              <li key={part.id}>
+                <a href={`#${part.id}`} className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
+                  {part.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </ScrollRegion>
+      </nav>
       <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed} onBroken={setBroken}>
         <SectionBoundary name="what your agents use on calls">
           <SharedSetups session={session} canWrite={write.allowed} />
@@ -233,6 +269,7 @@ export function IntegrationsScreen() {
         </div>
       </ConnectedAccounts>
 
+      <div id={DELIVERIES} className="scroll-mt-5">
       <SectionBoundary name="your recent deliveries">
       <DeliveryLog
         deliveries={deliveries}
@@ -247,6 +284,7 @@ export function IntegrationsScreen() {
         resendStatus={resendFeedback.status}
       />
       </SectionBoundary>
+      </div>
 
       {rotating && (
         <ConfirmDialog

@@ -227,7 +227,7 @@ function DuringRow({
     successToast: (_page, vars) => `${title} ${vars.enabled ? "on" : "off"} for this ${job.kind === "campaign" ? "campaign" : "line"}`,
   });
   const putBack = useJobActionShared(session, job);
-  const putBackFeedback = useActionFeedback(putBack, { errorDisplay: "inline", successToast: "Back to the shared settings" });
+  const putBackFeedback = useActionFeedback(putBack, { errorDisplay: "inline", successToast: "It uses the shared settings now" });
   const [asking, setAsking] = useState(false);
   const noun = job.kind === "campaign" ? "campaign" : "line";
   const enabled = parts.every((p) => p.enabled);
@@ -258,12 +258,12 @@ function DuringRow({
                 setAsking(true);
               }}
             >
-              Use shared settings
+              Use the shared settings
             </ActionButton>
             {asking ? (
               <ConfirmDialog
                 title={`Use the shared settings for ${title}?`}
-                confirmLabel="Use shared settings"
+                confirmLabel="Use the shared settings"
                 pendingLabel="Putting back…"
                 cancelLabel="Keep its own"
                 status={putBackFeedback.status}
@@ -317,12 +317,15 @@ function AfterRow({
   session,
   noun,
   allowed,
+  holdOpen,
 }: {
   one: ResultDestination;
   job: JobRef;
   session: Session;
   noun: string;
   allowed: boolean;
+  /** The rows for during the call end in "Customise", so these keep its place. */
+  holdOpen: boolean;
 }) {
   const title = destinationTitle(one);
   const choose = useJobResult(session, job);
@@ -356,6 +359,7 @@ function AfterRow({
         disabled: !allowed || choose.isPending,
         onChange: (enabled) => choose.mutate({ endpointId: one.id, enabled }),
       }}
+      holdOpen={holdOpen}
       answer={choose.error ? <ProblemNotice error={choose.error} /> : undefined}
     />
   );
@@ -395,7 +399,7 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
       ) : (
         <ul className="divide-y divide-line border-t border-line">
           {page.results.map((one) => (
-            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} />
+            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} holdOpen={page.actions.some((a) => a.allowed)} />
           ))}
         </ul>
       )}
