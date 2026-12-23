@@ -35,9 +35,6 @@ import { PutLineLive } from "../inbound/PutLineLive";
 import { GO_LIVE } from "../_ui/copy";
 import { Why } from "@/components/why";
 
-/** The route this screen lives on, for links into it. */
-export const GO_LIVE_ROUTE = "/c/{slug}/go-live";
-
 /** The owner's steps. */
 type Stage = GoLiveStepId;
 

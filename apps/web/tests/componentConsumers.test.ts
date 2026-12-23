@@ -27,41 +27,15 @@ import { relPosix, toPosix } from "./repoPaths";
  *   panels import. It was adopted by `OutboundHaltPanel`, the lever it was written for.
  *
  * So the scan is now the whole of `src/components/**`, which is the directory the
- * doctrine calls shared and binding, and the quarantine list below is scoped to the
- * subtree it was written about. A module-level scan is what a cheap guard can prove; the
- * symbol-level orphan above is why it is not the only thing a reviewer looks for.
+ * doctrine calls shared and binding. A module-level scan is what a cheap guard can prove;
+ * the symbol-level orphan above is why it is not the only thing a reviewer looks for.
  *
- * ## Why this is a quarantine list and not a deletion
- *
- * Whether the fifteen in `interior/` are staged for a redesign or are leftovers is a
- * question this suite cannot answer, and deleting 5,000 lines on a guess is the more
- * expensive mistake. So the list states the fact rather than the verdict, and the test
- * makes the answer DELIBERATE in both directions:
- *
- *  - a component nobody imports that is NOT named below fails — so the next unconsumed
- *    component is caught on the day it lands, not in an audit;
- *  - a file NAMED below that has since gained a consumer, or has been deleted, ALSO
- *    fails — so the list cannot rot into an amnesty for the directory.
- *
- * The list may only shrink, by adopting a component (it gets a consumer) or by deleting
- * it. It may not grow without an argument written beside the entry.
+ * There is no list of exceptions: a component written for later is code nobody keeps
+ * right, and git still has it on the day a screen wants it.
  */
 
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPONENTS = join(WEB_ROOT, "src/components");
-
-/**
- * Written, imported by nothing, and awaiting a decision — adopt or delete. Not an
- * amnesty: see the header. Each is a path under `src/components/`, without its extension.
- */
-const AWAITING_A_DECISION = [
-  "interior/collapsible-banner",
-  "interior/dropdown",
-  "interior/floating-label",
-  "interior/sticky-header",
-  "interior/streaming-text",
-  "interior/tree-view",
-];
 
 function filesUnder(dir: string): string[] {
   const found: string[] = [];
@@ -128,19 +102,8 @@ describe("every component in src/components is either used or accounted for", ()
     expect(MODULES).toContain("ui");
   });
 
-  it("has no unconsumed component that nobody has decided about", () => {
+  it("has no component that nothing imports", () => {
     const used = consumed();
-    const orphans = MODULES.filter(
-      (name) => !used.has(name) && !AWAITING_A_DECISION.includes(name),
-    );
-    expect(orphans).toEqual([]);
-  });
-
-  it("keeps the quarantine list honest — nothing on it is used, and nothing on it is gone", () => {
-    const used = consumed();
-    const adopted = AWAITING_A_DECISION.filter((name) => used.has(name));
-    expect(adopted, "these now have consumers — take them off the list").toEqual([]);
-    const missing = AWAITING_A_DECISION.filter((name) => !MODULES.includes(name));
-    expect(missing, "these no longer exist — take them off the list").toEqual([]);
+    expect(MODULES.filter((name) => !used.has(name))).toEqual([]);
   });
 });

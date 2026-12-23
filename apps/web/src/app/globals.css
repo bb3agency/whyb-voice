@@ -494,10 +494,8 @@
 }
 
 /*
- * THE STAMP: an outlined vermilion tag, pressed on at a slight angle the way a rubber
- * stamp lands. Use it for one tag per view ("New", "Trial", "Draft"), never for status
- * (status has its own tones) and never inside a sentence. `stamp-tilt` is separate so a
- * stamp in a tight row can stay level. The 11px label is 5.52:1 on `--surface`, so it
+ * THE STAMP: an outlined vermilion tag. Use it for one tag per view ("New", "Trial", "Draft"), never for status
+ * (status has its own tones) and never inside a sentence. The 11px label is 5.52:1 on `--surface`, so it
  * passes the small-text threshold without the large-text allowance.
  */
 @utility stamp {
@@ -513,10 +511,6 @@
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-@utility stamp-tilt {
-  rotate: -2deg;
-}
-
 /*
  * PRESS FEEDBACK for anything pressable. Opt-in rather than a rule on every `button`,
  * because full-width row buttons and summaries scaling by 3% would read as the layout
@@ -539,30 +533,6 @@
   @media (prefers-reduced-motion: reduce) {
     &:active:not(:disabled):not([aria-disabled="true"]) {
       filter: brightness(0.93);
-    }
-  }
-}
-
-/*
- * ENTRY for modals and their scrims, with `@starting-style` so a conditionally mounted
- * dialog fades and settles in without a mount effect. Modals scale from CENTRE — they are
- * not anchored to a trigger. There is no exit animation: these unmount, and an instant
- * exit is the right asymmetry (slow where the user decides, fast where the system acts).
- * A browser without `@starting-style` simply shows the dialog at rest.
- */
-@utility dialog-enter {
-  transition-property: opacity, transform;
-  transition-duration: var(--duration-base);
-  transition-timing-function: var(--ease-out-strong);
-
-  @starting-style {
-    opacity: 0;
-    transform: scale(0.96) translateY(4px);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    @starting-style {
-      transform: none;
     }
   }
 }
@@ -643,15 +613,6 @@
   to {
     transform: scale(2.2);
     opacity: 0;
-  }
-}
-
-/* The first-agent finale's phone while it rings: one soft ring spreading every 1.6 s,
-   linear because it is constant motion. Reduced motion: the phone is still. */
-@utility ring-pulse {
-  @media (prefers-reduced-motion: no-preference) {
-    background: var(--color-brand);
-    animation: piece-ring 1600ms linear infinite;
   }
 }
 
@@ -966,8 +927,8 @@
 
 /*
  * A SHEET's entry (`components/console/drawer.tsx`): it rises from the bottom edge on a
- * phone and slides in from the right from `sm`, on the drawer curve. Like `dialog-enter`
- * there is no exit — it unmounts. Reduced motion paints it in place.
+ * phone and slides in from the right from `sm`, on the drawer curve. There
+ * is no exit: it unmounts, and closing at once is right where opening may take its time. Reduced motion paints it in place.
  */
 @utility sheet-enter {
   transition-property: transform;
@@ -991,8 +952,8 @@
 
 /*
  * A MODAL's entry (`MODAL_PANEL` in components/ui.tsx): it rises from the bottom edge on a
- * phone, where it is a sheet, and settles in from centre from `sm`, where it is a card —
- * `dialog-enter`'s motion. No exit, as above. Reduced motion keeps the fade only.
+ * phone, where it is a sheet, and settles in from centre from `sm`, where it is a card.
+ * No exit, as above. Reduced motion keeps the fade only.
  */
 @utility modal-enter {
   transition-property: opacity, transform;
@@ -1591,28 +1552,6 @@ html:has([data-marketing-root]) body {
   mask-image: radial-gradient(ellipse at center, transparent 12%, #000 82%);
 }
 
-/* The equaliser bars in the "answering" panel. `currentColor` so the bars take the
-   brand colour of whatever they sit inside. */
-[data-marketing-root] .mk-wave {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 14px;
-}
-[data-marketing-root] .mk-wave i {
-  display: block;
-  width: 2px;
-  height: 100%;
-  border-radius: 2px;
-  background: currentColor;
-  transform-origin: center;
-  animation: mk-bar 1.1s ease-in-out infinite;
-}
-[data-marketing-root] .mk-wave i:nth-child(2) { animation-delay: 0.15s; }
-[data-marketing-root] .mk-wave i:nth-child(3) { animation-delay: 0.3s; }
-[data-marketing-root] .mk-wave i:nth-child(4) { animation-delay: 0.45s; }
-[data-marketing-root] .mk-wave i:nth-child(5) { animation-delay: 0.6s; }
-
 @keyframes mk-bar {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }
@@ -1645,42 +1584,6 @@ html:has([data-marketing-root]) body {
 }
 @keyframes mk-menu-in {
   from { opacity: 0; transform: scale(0.96) translateY(-4px); }
-}
-
-/*
- * Idle loops for the isometric brand illustrations (components/marketing/isometric.tsx).
- *
- * Same contract as every mk-* rule above: scoped to [data-marketing-root] so it cannot
- * reach the app shells, and neutralised for a reduced-motion reader by the reset near the
- * top of this file — so no keyframe re-checks the preference. Each loop's 0%/100% frame IS
- * the figure's clean resting state, so the reset (which lands animations on their end frame)
- * leaves every figure settled and correct; only the ping deliberately rests hidden.
- */
-[data-marketing-root] .mk-iso-float-a { animation: mk-iso-float 6s ease-in-out infinite; }
-[data-marketing-root] .mk-iso-float-b { animation: mk-iso-float 7.6s ease-in-out infinite; }
-[data-marketing-root] .mk-iso-lift { animation: mk-iso-lift 4.6s ease-in-out infinite; }
-[data-marketing-root] .mk-iso-flow { animation: mk-iso-flow 3.6s ease-in-out infinite; }
-[data-marketing-root] .mk-iso-ping {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mk-iso-ping 3s var(--ease-out-strong) infinite;
-}
-
-@keyframes mk-iso-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-@keyframes mk-iso-lift {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-@keyframes mk-iso-flow {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
-}
-@keyframes mk-iso-ping {
-  0% { opacity: 0.45; transform: scale(0.75); }
-  70%, 100% { opacity: 0; transform: scale(1.5); }
 }
 
 /*
@@ -1719,11 +1622,6 @@ html:has([data-marketing-root]) body {
 [data-marketing-root] .mk-d3 { animation-delay: 1.35s; }
 [data-marketing-root] .mk-d4 { animation-delay: 1.95s; }
 [data-marketing-root] .mk-d5 { animation-delay: 2.55s; }
-[data-marketing-root] .mk-d6 { animation-delay: 3s; }
-[data-marketing-root] .mk-d7 { animation-delay: 3.25s; }
-[data-marketing-root] .mk-d8 { animation-delay: 3.5s; }
-[data-marketing-root] .mk-d9 { animation-delay: 3.75s; }
-[data-marketing-root] .mk-d10 { animation-delay: 4s; }
 
 @keyframes mk-sim-step {
   0% { opacity: 0; transform: translateY(8px); }
@@ -1764,8 +1662,6 @@ html:has([data-marketing-root]) body {
 [data-marketing-root] [data-stage="in"] .mk-s2 { animation-delay: 120ms; }
 [data-marketing-root] [data-stage="in"] .mk-s3 { animation-delay: 180ms; }
 [data-marketing-root] [data-stage="in"] .mk-s4 { animation-delay: 240ms; }
-[data-marketing-root] [data-stage="in"] .mk-s5 { animation-delay: 300ms; }
-[data-marketing-root] [data-stage="in"] .mk-s6 { animation-delay: 360ms; }
 
 /*
  * THE HERO ENTRANCE (home/hero.tsx, why/pageHero.tsx): the first viewport's copy rises in

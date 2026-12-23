@@ -28,7 +28,6 @@ export const adminAuthn = createRealmAuthn("admin");
 
 /** Where an operator signs in. Spelled once so no screen invents a second URL. */
 export const ADMIN_SIGN_IN_PATH = "/auth/admin/sign-in";
-export const ADMIN_SESSION_PATH = "/auth/admin";
 /**
  * Where a signed-in operator actually WORKS — the destination of a successful sign-in.
  *

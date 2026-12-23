@@ -65,9 +65,6 @@ export const SECTION_LEDE = "mt-4 max-w-2xl text-lg text-pretty text-ink-muted";
  */
 export const CARD = "rounded-xl border border-line bg-surface p-5 sm:p-6";
 
-/** The grid under a band's heading block. One gap, one top margin, everywhere. */
-export const GRID = "mt-10 grid gap-4 sm:mt-12";
-
 /**
  * ONE DOOR, ONE NAME FOR IT.
  *

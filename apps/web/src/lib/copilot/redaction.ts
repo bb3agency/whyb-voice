@@ -140,9 +140,3 @@ export function redactForWire(fields: CopilotField[], facts: CopilotFact[]): Red
     },
   };
 }
-
-/** A pass that redacts nothing — what a screen with no personal fields gets, and the
- *  identity `restore` a caller can hold before the first question is asked. */
-export function noRedaction(): RedactionPass {
-  return { fields: [], facts: [], restore: <T,>(text: T): T => text };
-}

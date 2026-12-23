@@ -86,11 +86,6 @@ export function outcomeWords(call: OutcomeFields): string | null {
   return call.business_outcome_label?.trim() || outcomeLabel(call.outcome_tag);
 }
 
-/** The agent's own outcome when a fact heads the call, so the owner reads both; else null. */
-export function businessOutcomeAside(call: OutcomeFields): string | null {
-  return outcomeAside(call, outcomeWords(call));
-}
-
 type VerdictFields = OutcomeFields &
   Parameters<typeof outcomeReason>[0] & { goal?: CallDetail["goal"]; cut_short?: boolean };
 

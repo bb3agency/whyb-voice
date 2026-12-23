@@ -14,7 +14,7 @@ import type { ScheduleFormState } from "./campaignForm";
 import { windowWords } from "./callingWindow";
 
 /**
- * The two schedule forms' fields, shared by the create flow (`StartChoice`) and an existing
+ * The two schedule forms' fields, used by the new campaign's settings and an existing
  * draft's "Start later or repeat" card (`ArmingForms`), so a start or a repeat is asked
  * the same way wherever it is set.
  *

@@ -182,5 +182,3 @@ export function AdminGuestOnly({ children }: { children: ReactNode }) {
 export function useAdminSessionRow(): AuthnSession | null {
   return useAdminSession().session;
 }
-
-export const ADMIN_SESSION_LABEL = ADMIN_REALM_LABEL;

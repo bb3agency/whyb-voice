@@ -14,8 +14,6 @@ import type { components } from "./schema";
 
 export type TrialNumber = components["schemas"]["TrialNumberOut"];
 
-export const TRIAL_NUMBER_KEY = "trial_caller_number";
-
 export function useTrialNumber(): UseQueryResult<TrialNumber> {
   return useQuery({
     queryKey: ["ops", "trial-number"],

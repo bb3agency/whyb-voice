@@ -49,16 +49,3 @@ export const MONEY_STRING = /^\d+(\.\d{1,4})?$/;
 export function isMoneyString(value: unknown): value is string {
   return typeof value === "string" && MONEY_STRING.test(value);
 }
-
-/**
- * A LEDGER figure: the same digits, optionally signed, at any scale.
- *
- * Trimmed before matching because these arrive from bodies this app did not build, and a
- * stray space is a formatting artefact rather than a claim about the money.
- */
-const SIGNED_MONEY_STRING = /^-?\d+(\.\d+)?$/;
-
-/** Is this untrusted value a signed ledger figure as this API spells one? */
-export function isSignedMoneyString(value: unknown): value is string {
-  return typeof value === "string" && SIGNED_MONEY_STRING.test(value.trim());
-}

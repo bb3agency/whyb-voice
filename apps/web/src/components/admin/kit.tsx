@@ -18,8 +18,6 @@ export { StatusPill } from "@/components/console/statusPill";
  * `MetricRow` are used by both consoles, so they live there and are re-exported here; the
  * rest are admin-only until the client console needs them.
  *
- * - Page widths: `ADMIN_PAGE` for a settings page (label–value rows, forms), and
- *   `ADMIN_PAGE_WIDE` for a page whose subject is a list. Sections stack `space-y-10`.
  * - Lists: `HAIRLINE_LIST` (a hairline above and below, hairlines between rows). Never a
  *   rounded card around a list.
  * - Column labels over a list: `LIST_HEAD`.
@@ -27,12 +25,6 @@ export { StatusPill } from "@/components/console/statusPill";
  *   console's call and lead badges.
  * - Figures across the top of a page: `MetricRow` around `console/metric` `Metric`s.
  */
-
-/** A page whose subject is settings or one record. */
-export const ADMIN_PAGE = "max-w-3xl space-y-10 pb-12";
-
-/** A page whose subject is a list or a board. */
-export const ADMIN_PAGE_WIDE = "max-w-5xl space-y-10 pb-12";
 
 /** A list between hairlines. Rows inside it pad themselves (`py-3`). */
 export const HAIRLINE_LIST = "divide-y divide-line border-y border-line";

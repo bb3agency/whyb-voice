@@ -36,11 +36,6 @@ export function buildDay(iso: string): string {
   return `${get("day")} ${MONTHS[Number(get("month")) - 1] ?? ""} ${get("year")}`;
 }
 
-/** "v0.2.0 · 1397d2711 · 15 Nov 2026". */
-export function buildLabel(build: BuildInfo = BUILD): string {
-  return [`v${build.version}`, build.commit, buildDay(build.builtAt)].filter(Boolean).join(" · ");
-}
-
 /** True when `server` is a different, known build from the one running here. */
 export function isNewerBuild(server: Partial<BuildInfo> | null | undefined, running: BuildInfo = BUILD): boolean {
   if (!server?.commit || server.commit === "unknown" || running.commit === "unknown") return false;

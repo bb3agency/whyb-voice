@@ -425,16 +425,6 @@ export function useActionLog(
   });
 }
 
-export const ACTION_KIND_LABELS: Record<string, string> = {
-  custom_api: "Your own API",
-  whatsapp: "WhatsApp message",
-  calendar: "Google Calendar",
-  sheets: "Google Sheets",
-  payment_link: "Payment link",
-  crm: "CRM record",
-  caller_lookup: "Know the caller",
-};
-
 export const PROVIDER_LABELS: Record<string, string> = {
   aisensy: "AiSensy",
   meta_cloud: "WhatsApp Cloud API",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
-import { CalendarClock, CalendarDays, Hand, LoaderCircle, ShieldCheck } from "lucide-react";
+import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { NumberField } from "@/components/arc/number-field";
@@ -28,12 +28,8 @@ import { BriefFields } from "./BriefFields";
 import {
   clampConcurrency,
   type CampaignFormState,
-  type ScheduleFormState,
-  type StartMode,
 } from "./campaignForm";
 import { offeredClassifications } from "./choices";
-import { RepeatFields, StartAtFields } from "./ScheduleFields";
-import { describeRepeat } from "./scheduleCopy";
 import { MAIN_TASK_MAX_CHARS, charCount } from "@/lib/textLimits";
 import { clockWords } from "@/lib/clock";
 import { PLATFORM_WINDOW } from "./callingWindow";
@@ -550,74 +546,6 @@ export function BasicsStep({
   );
 }
 
-const ICON = "h-4 w-4 text-brand-strong";
-
-const START_MODES: { value: StartMode; label: string; hint: string; icon: ReactNode }[] = [
-  {
-    value: "review",
-    label: "I'll launch it",
-    hint: "From its checklist, once everything is ready.",
-    icon: <Hand aria-hidden className={ICON} />,
-  },
-  {
-    value: "later",
-    label: "At a set time",
-    hint: "Starts once, at the date and time you pick.",
-    icon: <CalendarClock aria-hidden className={ICON} />,
-  },
-  {
-    value: "weekly",
-    label: "Every week",
-    hint: "Runs on the days and at the time you pick.",
-    icon: <CalendarDays aria-hidden className={ICON} />,
-  },
-];
-
-/** "I'll launch it", "At a set time", "Every week": the start as a person names it. */
-export const START_MODE_LABEL: Record<StartMode, string> = {
-  review: START_MODES[0].label,
-  later: START_MODES[1].label,
-  weekly: START_MODES[2].label,
-};
-
-/**
- * WHEN IT STARTS: launched by hand, once at a set time, or every week — three cards, since
- * each answer changes what the step asks next and deserves its sentence on show.
- *
- * Every option is one the API takes: the start on `POST …/schedule` and the weekly repeat
- * on `POST …/recurrence`, both sent after the draft exists. Neither runs the launch gate
- * when it is armed; the gate runs when the start fires, which is why the hint says so.
- */
-export function StartChoice({ schedule }: { schedule: ScheduleFormState }) {
-  return (
-    <div className="space-y-4">
-      <ChoiceCards
-        legend="How should it start?"
-        legendClassName="sr-only"
-        name="campaign-start-mode"
-        value={schedule.startMode}
-        options={START_MODES}
-        onChange={schedule.setStartMode}
-        columns="sm:grid-cols-3"
-      />
-      {schedule.startMode === "later" && (
-        <div className="settings-enter">
-          <StartAtFields schedule={schedule} />
-        </div>
-      )}
-      {schedule.startMode === "weekly" && (
-        <div className="settings-enter space-y-3">
-          <RepeatFields schedule={schedule} />
-          <p className="text-body text-ink">Runs {describeRepeat({ days: schedule.repeatDays, at: schedule.repeatTime })}.</p>
-        </div>
-      )}
-      {schedule.startMode !== "review" && (
-        <p className={FIELD_HINT}>We check everything again when it starts.</p>
-      )}
-    </div>
-  );
-}
-
 const HOURS = [
   { value: "any", label: "Business hours" },
   { value: "set", label: "Set hours" },
@@ -754,43 +682,5 @@ function DncNote() {
       <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />
       <span>Numbers on your do-not-call list are always skipped.</span>
     </p>
-  );
-}
-
-/** "In your business hours, up to 2 at a time. 3 tries, 30 min then 2 hours apart." */
-export function rulesWords(
-  form: Pick<CampaignFormState, "restrictHours" | "windowStart" | "windowEnd" | "retry">,
-  concurrency: number,
-): string {
-  const hours = form.restrictHours
-    ? `Between ${clockWords(form.windowStart) || "…"} and ${clockWords(form.windowEnd) || "…"} IST`
-    : "In your business hours";
-  return `${hours}, up to ${concurrency} at a time. ${describeRetry(form.retry)}.`;
-}
-
-/**
- * THE CALLING RULES on the create page: already answered (the platform's hours, the
- * account's lines, three tries), so they read as one sentence with Change, and open to the
- * same controls the edit page shows.
- */
-export function CallingRules({
-  form,
-  cap,
-  capUnknown,
-  concurrency,
-}: {
-  form: CampaignFormState;
-  cap: number | undefined;
-  capUnknown: boolean;
-  /** The pace that will be sent, already held to the account's lines. */
-  concurrency: number;
-}) {
-  return (
-    <div className="space-y-3">
-      <SettledSettings title="Calling rules" summary={rulesWords(form, concurrency)}>
-        <PaceFields form={form} cap={cap} capUnknown={capUnknown} showDnc={false} />
-      </SettledSettings>
-      <DncNote />
-    </div>
   );
 }

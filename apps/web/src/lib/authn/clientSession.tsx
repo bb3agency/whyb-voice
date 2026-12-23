@@ -32,7 +32,7 @@ import {
   CLIENT_SIGN_IN_PATH,
   clientAuthn,
 } from "./clientAuthn";
-import { RESTORE_DEADLINE_MS, type AuthnSession } from "./realm";
+import { RESTORE_DEADLINE_MS } from "./realm";
 import { useRealmSession, type RealmSessionState } from "./useRealmSession";
 
 /** After the restore deadline, never before it — see `adminSession.tsx` for the argument. */
@@ -159,9 +159,3 @@ export function ClientGuestOnly({
 
   return <>{alreadyIn ? opening : children}</>;
 }
-
-export function useClientSessionRow(): AuthnSession | null {
-  return useClientSession().session;
-}
-
-export const CLIENT_SESSION_LABEL = CLIENT_REALM_LABEL;
