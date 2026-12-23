@@ -64,12 +64,13 @@ export function InfoTip({
   if (!afterWords) return tip;
   // A line can break before a button whatever character stands there, so the button's own width is
   // held as padding on a word joiner, which cannot leave the word before it. The button lies in it.
+  // Text set so large that a word fills the line leaves no room for that: there the button may go under.
   return (
     <>
-      <span aria-hidden className={`pr-7 touch:pr-12 ${className}`}>
+      <span aria-hidden className={`pr-7 touch:pr-12 max-[18rem]:pr-0! ${className}`}>
         {"\u2060"}
       </span>
-      <span className={`-ml-7 touch:-ml-12 ${className}`}>{tip}</span>
+      <span className={`-ml-7 touch:-ml-12 max-[18rem]:ml-0! ${className}`}>{tip}</span>
     </>
   );
 }

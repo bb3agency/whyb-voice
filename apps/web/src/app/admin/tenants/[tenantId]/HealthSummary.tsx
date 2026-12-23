@@ -349,7 +349,7 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
               // the account works, so it is not on this summary.
               <li
                 key={call.id}
-                className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 @lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_8rem]"
+                className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 max-[18rem]:grid-cols-1 max-[18rem]:*:justify-self-start @lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_8rem]"
               >
                 {/* The whole row opens the call, in the client's own console. */}
                 <a
@@ -359,7 +359,7 @@ export function LastCalls({ tenant }: { tenant: TenantSummary }) {
                 >
                   <AgentName id={call.agent_id} name={call.agent_name ?? "Agent"} className="text-body font-semibold text-ink" />
                 </a>
-                <span className="row-start-2 text-meta tabular-nums text-ink-muted @lg:row-start-auto">
+                <span className="row-start-2 text-meta tabular-nums text-ink-muted max-[18rem]:row-start-auto @lg:row-start-auto">
                   {call.direction === "inbound" ? "Incoming" : "Outgoing"}
                   {!call.duration_s ? null : <> · {formatDuration(call.duration_s)}</>}
                 </span>

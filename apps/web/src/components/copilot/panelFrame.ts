@@ -26,7 +26,7 @@ export function panelFrame(placement: PanelPlacement): string {
       // On a phone the page IS the conversation: edge to edge, no card inside the page. The height
       // is a first guess; `usePageFit` measures what is really left under the page's own top.
       // On a phone it also reaches the bar under it: the page's own foot is taken back.
-      return `${card} h-[calc(100dvh-17rem)] min-h-[24rem] w-full border-t border-line max-sm:-mx-4 max-sm:-mb-4 max-sm:w-[calc(100%+2rem)] sm:rounded-card sm:border`;
+      return `${card} h-[calc(100dvh-17rem)] min-h-[24rem] w-full border-t border-line max-sm:-mx-4 max-sm:-mb-4 max-sm:w-[calc(100%+var(--spacing)*8)] sm:rounded-card sm:border`;
     default:
       return `${card} ${panelPlacement(placement)} w-[min(24rem,calc(100vw-2rem))] rounded-card border border-line shadow-overlay`;
   }

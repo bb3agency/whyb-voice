@@ -243,7 +243,7 @@ function TargetRow({
     <button
       type="button"
       onClick={() => onJump(target.section, target.anchor)}
-      className="-mx-2 flex w-[calc(100%+1rem)] items-start justify-between gap-3 rounded-md px-2 py-3 text-left hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+      className="-mx-2 flex w-[calc(100%+var(--spacing)*4)] items-start justify-between gap-3 rounded-md px-2 py-3 text-left hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
     >
       <span className="min-w-0">
         <span className="block text-body text-ink">

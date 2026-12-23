@@ -113,7 +113,7 @@ function PlanRow({ session, plan }: { session: Session; plan: CopilotPlanOut }) 
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen((value) => !value)}
-        className="press -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-md px-2 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="press -mx-2 flex w-[calc(100%+var(--spacing)*4)] min-w-0 items-center gap-3 rounded-md px-2 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {plan.title}

@@ -129,7 +129,7 @@ export function StageNamesView({
           </div>
         </form>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-8 gap-y-3">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-8 gap-y-3">
           {data.stages.map((stage) => (
             <li key={stage.key} className="flex min-w-0 items-start gap-2">
               <span className="mt-2 flex">

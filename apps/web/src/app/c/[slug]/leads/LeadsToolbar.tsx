@@ -46,7 +46,7 @@ export function ExportLeads({
   note: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex items-center gap-1 max-[18rem]:flex-wrap">
       <ActionButton
         variant="secondary"
         status={status}

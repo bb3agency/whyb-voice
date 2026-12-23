@@ -278,7 +278,7 @@ function Rows({
   return (
     <ul className="space-y-2.5">
       {categories.map((c, i) => (
-        <li key={`${c}-${i}`} className="grid grid-cols-[minmax(0,min(7.5rem,45%))_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+        <li key={`${c}-${i}`} className="grid grid-cols-[minmax(0,min(7.5rem,45%))_minmax(0,1fr)] items-center gap-3 max-[18rem]:grid-cols-1 max-[18rem]:gap-1 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
           <span className="text-meta text-ink [overflow-wrap:anywhere]">{c}</span>
           <span className="flex min-w-0 items-center gap-2">
             <span className={clsx("flex min-w-0 flex-1", stacked ? "gap-0.5" : "flex-col gap-1")}>

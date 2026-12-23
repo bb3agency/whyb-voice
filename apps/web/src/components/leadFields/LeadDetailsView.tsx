@@ -293,7 +293,7 @@ function CoreFields({
           </div>
         </form>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-8 gap-y-3">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-x-8 gap-y-3">
           {fields.map((field) => (
             <li key={field.key} className="flex min-w-0 items-start gap-2">
               <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" />
@@ -775,7 +775,7 @@ function JobRows({
               type="button"
               aria-haspopup="dialog"
               onClick={() => setOpenId(job.id)}
-              className="group -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-md px-2 py-3 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+              className="group -mx-2 flex w-[calc(100%+var(--spacing)*4)] min-w-0 items-center gap-3 rounded-md px-2 py-3 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
             >
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</span>

@@ -412,7 +412,7 @@ const HOME_HREF = "/admin/ops/how-agents-speak";
 
 /** On a phone Keep takes two thirds, so the thumb finds it without looking. */
 const MAIN_ROW = "grid grid-cols-3 gap-2 sm:flex";
-const SIDE_ROW = "flex gap-2 sm:flex-1";
+const SIDE_ROW = "flex gap-2 max-[18rem]:flex-wrap sm:flex-1";
 
 function Key({
   letter,

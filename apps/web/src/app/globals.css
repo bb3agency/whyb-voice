@@ -1261,6 +1261,26 @@ body {
     flex-shrink: 1;
     white-space: normal;
   }
+  /* A row whose words would stand a letter to a line goes on under itself instead: each part keeps
+     its longest word whole, and takes a line of its own where that does not fit beside the rest. */
+  :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *):has(> .min-w-0) {
+    flex-wrap: wrap;
+  }
+  :is(main, [role="dialog"], [role="alertdialog"]) .flex:not(.flex-col, [class*="overflow-x-auto"], [role="img"] *) > .min-w-0:not(select, input, textarea, :has(select, svg[width], table, [class*="overflow-x"])) {
+    min-width: min-content;
+    max-width: 100%;
+  }
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(.break-words, .\[overflow-wrap\:anywhere\]) {
+    overflow-wrap: break-word;
+  }
+  /* A name and its value one under the other, and a button no wider than its row. */
+  :is(main, [role="dialog"], [role="alertdialog"]) dl.grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(main, [role="dialog"], [role="alertdialog"]) .shrink-0:has(> .button-words) {
+    flex-shrink: 1;
+    max-width: 100%;
+  }
 }
 
 /* Every tick box and round choice, so no screen names a colour or a size of its own: left alone the
