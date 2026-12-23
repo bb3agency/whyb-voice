@@ -383,10 +383,10 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
   ),
   "(auth)/auth/layout.tsx": (
     "an async SERVER layout that reads the sign-in options and passes them down in a " +
-    "context provider; it renders no element of its own, so there is no subtree for axe " +
-    "to scan, and an async server component cannot be mounted in jsdom. Every page under " +
+    "context provider; all it draws is one sentence in a `noscript`, which a browser that " +
+    "runs script never shows, so there is no subtree for axe to scan, and an async server component cannot be mounted in jsdom. Every page under " +
     "it IS swept (sign-in, accept-invitation, admin sign-in, reset and forgot password). " +
-    "CLOSED BY: nothing while it renders no markup; the day it does it moves into SCREENS."
+    "CLOSED BY: nothing while it renders no more than that; the day it does it moves into SCREENS."
   ),
   "c/layout.tsx": (
     "a server layout that only names the web app manifest for the client console (D-1054) " +
@@ -399,12 +399,12 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
     "a layout for metadata and the server-read sign-in options: it exists because " +
     "`signup/page.tsx` is a client component and cannot export `metadata`, so `/signup` " +
     "would otherwise inherit the root layout's title and description (see the file's own " +
-    "header). It returns `{children}` inside a context provider and renders no element " +
-    "of its own, so there is no subtree for " +
+    "header). It returns `{children}` inside a context provider, and all it draws is one " +
+    "sentence in a `noscript`, so there is no subtree for " +
     "axe to scan and nothing it could contribute to one. The page it wraps IS swept, " +
     "both here (`signup/page.tsx`) and in a real browser by `tests/browser/gate.ts`. " +
     "CLOSED BY: nothing — this entry is correct for as long as the file renders no " +
-    "markup, and the day it renders any it must move into SCREENS instead."
+    "more than that, and the day it does it must move into SCREENS instead."
   ),
   ...Object.fromEntries(
     [

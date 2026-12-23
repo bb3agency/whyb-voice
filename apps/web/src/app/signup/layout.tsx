@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { LookMarker } from "@/components/lookMarker";
+import { NeedsScript } from "@/components/needsScript";
 import { SignInOptionsFromServer } from "@/components/authn/googleSignIn";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
 import { publicPageMetadata } from "@/lib/seo/metadata";
@@ -39,13 +40,15 @@ export const metadata: Metadata = publicPageMetadata({
 /**
  * Besides the metadata, it hands the page the deployment's sign-in options read on the
  * server, so the signup form (or the "closed" panel) and the Google button are on the first
- * paint rather than behind a skeleton. A context provider, so still nothing visible here.
+ * paint rather than behind a skeleton. A context provider, so nothing visible here but the line
+ * for a browser without JavaScript.
  */
 export default async function SignupLayout({ children }: { children: ReactNode }) {
   const options = await readSignInOptionsOnServer();
   return (
     <SignInOptionsFromServer options={options}>
       <LookMarker />
+      <NeedsScript />
       {children}
     </SignInOptionsFromServer>
   );

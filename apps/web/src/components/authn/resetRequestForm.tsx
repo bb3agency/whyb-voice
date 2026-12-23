@@ -96,6 +96,9 @@ export function ResetRequestForm({ authn, title }: { authn: RealmAuthn; title: s
       <form
         className="flex flex-col gap-4"
         noValidate
+        // Sent before the page's script has loaded, the browser submits it itself: as a GET that
+        // would put the address in the URL, and so in history and in every log on the way.
+        method="post"
         onSubmit={valid.onSubmit(() => {
           // The client half of the idempotency guarantee, and today the working half —
           // `/v1/auth/**` does not yet consume the header (see `transport.ts`). One

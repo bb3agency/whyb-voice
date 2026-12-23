@@ -37,6 +37,7 @@ import { useEffect } from "react";
 
 import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
+import { NeedsScript } from "@/components/needsScript";
 import { Skeleton } from "@/components/ui";
 import { INVITE_TOKEN_PARAM, inviteLink } from "@/lib/api/members";
 
@@ -53,6 +54,7 @@ export default function LegacyInvitePage() {
 
   return (
     <Providers>
+      <NeedsScript />
       <AuthPageFrame realmLabel="Client console">
         <Skeleton rows={3} label="Opening your invitation…" />
       </AuthPageFrame>
