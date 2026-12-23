@@ -410,9 +410,10 @@ function JobPick({
   onPick: (job: FirstWorkJob) => void;
 }) {
   return (
-    <fieldset>
+    // By the step's own width: beside the agent's card it is narrow while the window is not.
+    <fieldset className="@container">
       <legend className="text-body font-semibold text-ink">What it does first</legend>
-      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 gap-2 @lg:grid-cols-2">
         {FIRST_WORKS.map((entry) => {
           const card = jobCard(entry);
           return card ? (

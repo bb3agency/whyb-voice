@@ -71,6 +71,7 @@ export function StepFlow({
   error,
   onCancel,
   cancelLabel = "Cancel",
+  counted = true,
   className = "",
 }: {
   /** What is being created: "New campaign". Names the flow and its progress bar. */
@@ -89,6 +90,8 @@ export function StepFlow({
   error?: ReactNode;
   onCancel?: () => void;
   cancelLabel?: string;
+  /** False where the page counts the steps itself: the bar alone then says how far along this is. */
+  counted?: boolean;
   className?: string;
 }) {
   const all = [...steps, { id: "__review", title: review.title ?? "Check and confirm", content: review.content }];
@@ -161,6 +164,12 @@ export function StepFlow({
   ) : null;
 
   const pct = Math.round(((index + 1) / all.length) * 100);
+  const bar = (
+    <div
+      className="h-full origin-left bg-brand transition-transform duration-(--duration-base) ease-out motion-reduce:transition-none"
+      style={{ transform: `scaleX(${pct / 100})` }}
+    />
+  );
 
   return (
     <div
@@ -170,15 +179,26 @@ export function StepFlow({
           : ""
       } ${inDrawer ? "-mb-4 flex min-h-[calc(100%+1rem)] flex-col" : "sm:rounded-card sm:border sm:border-line sm:bg-surface"} ${className}`}
     >
-      <div className={`flex items-center justify-between gap-3 border-b border-line ${inDrawer ? "pb-2" : `${EDGE} py-3`}`}>
-        <div className="min-w-0">
+      <div
+        className={`flex items-center justify-between gap-3 border-b border-line ${inDrawer ? "pb-2" : `${EDGE} py-3`} ${counted ? "" : "sm:border-b-0 sm:pb-0"}`}
+      >
+        {/* With no words over it, the bar stands beside the cross. */}
+        {counted ? null : (
+          <div aria-hidden className="hidden h-1 flex-1 overflow-hidden rounded-full bg-ink/[0.06] sm:block">
+            {bar}
+          </div>
+        )}
+        <div className={`min-w-0 ${counted ? "" : "sm:hidden"}`}>
           {/* Full screen on a phone it covers the page's title. */}
           {named && !fullScreen ? null : (
             <p className={`break-words text-body font-semibold text-ink ${named ? "sm:hidden" : ""}`}>{label}</p>
           )}
-          <p className="text-meta tabular-nums text-ink-muted">
-            Step {index + 1} of {all.length}
-          </p>
+          {/* Full screen on a phone it covers the page's own count too. */}
+          {counted || fullScreen ? (
+            <p className="text-meta tabular-nums text-ink-muted">
+              Step {index + 1} of {all.length}
+            </p>
+          ) : null}
         </div>
         {onCancel && (
           <button
@@ -197,12 +217,9 @@ export function StepFlow({
         aria-valuemin={1}
         aria-valuemax={all.length}
         aria-valuenow={index + 1}
-        className="h-0.5 bg-ink/[0.06]"
+        className={`h-0.5 bg-ink/[0.06] ${counted ? "" : "sm:sr-only"}`}
       >
-        <div
-          className="h-full origin-left bg-brand transition-transform duration-(--duration-base) ease-out motion-reduce:transition-none"
-          style={{ transform: `scaleX(${pct / 100})` }}
-        />
+        {bar}
       </div>
 
       <form noValidate onSubmit={next} className="flex flex-1 flex-col">

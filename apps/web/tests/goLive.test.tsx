@@ -290,7 +290,11 @@ describe("the guide", () => {
     // The line answers only while its agent is switched on too, so its switch sits here.
     expect(await screen.findByRole("link", { name: "Anjali" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Switch on" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Put it live" }));
+    // One filled button: the line comes first.
+    const put = screen.getByRole("button", { name: "Put it live" });
+    expect(put.className).toContain("bg-action");
+    expect(screen.getByRole("button", { name: "Switch on" }).className).not.toContain("bg-action");
+    fireEvent.click(put);
     await waitFor(() =>
       expect(calls.some((call) => call.method === "POST" && call.path === "/v1/inbound-lines/l1/publish")).toBe(true),
     );

@@ -31,6 +31,7 @@ export function VoicePreviewButton({
   voiceId,
   label,
   compact = false,
+  noteBelow = false,
 }: {
   session: Session;
   path: string;
@@ -39,6 +40,8 @@ export function VoicePreviewButton({
   label: string;
   /** A round icon-only button, for a row in a long list. The name stays in the label. */
   compact?: boolean;
+  /** The row it stands in wraps (`flex-wrap`): what went wrong takes a line of its own under it. */
+  noteBelow?: boolean;
 }) {
   const [requested, setRequested] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -119,7 +122,7 @@ export function VoicePreviewButton({
           : null;
 
   return (
-    <span className="inline-flex flex-col items-start gap-1">
+    <span className={noteBelow ? "contents" : `inline-flex flex-col gap-1 ${compact ? "items-end" : "items-start"}`}>
       <ActionButton
         variant="secondary-sm"
         className={compact ? COMPACT_BUTTON : undefined}
@@ -132,7 +135,10 @@ export function VoicePreviewButton({
         {!compact && <span aria-hidden>{isPlaying ? "Pause" : "Listen"}</span>}
       </ActionButton>
       {failure && (
-        <span role="status" className="text-xs text-warn">
+        <span
+          role="status"
+          className={`text-meta text-warn ${noteBelow ? "basis-full" : compact ? "max-w-48 text-right" : ""}`}
+        >
           {failure}
         </span>
       )}

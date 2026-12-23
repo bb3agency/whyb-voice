@@ -52,6 +52,8 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
   useActionFeedback(restore, { errorDisplay: "inline" });
   const zone = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  // Counts the files the drop box itself turned away, which it says inside its own box.
+  const [turnedAway, setTurnedAway] = useState(0);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [sending, setSending] = useState<File | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
@@ -70,6 +72,12 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
     if (count > shown.current || refusal) list.current?.scrollIntoView?.({ block: "nearest" });
     shown.current = count;
   }, [count, refusal]);
+
+  // Opened, the drop box is under the bar a phone pins over the foot of the step; so is what it says
+  // of a file it refuses.
+  useEffect(() => {
+    if (open) zone.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open, turnedAway]);
 
   const send = (file: File) => {
     if (add.isPending || full) return;
@@ -118,6 +126,11 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
     sending,
     percent,
     refused,
+    check: (file: File) => {
+      const why = sizeProblem(file);
+      if (why !== null) setTurnedAway((count) => count + 1);
+      return why;
+    },
     send,
     // The failed file comes off, and the picker opens in its place.
     tryAnother: (document: FirstRunDocument) =>
@@ -161,13 +174,13 @@ export function AddFileButton({ files }: { files: BriefDocumentsState }) {
 export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
   if (files.full || (!files.open && files.sending === null)) return null;
   return (
-    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="space-y-1">
+    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="scroll-mb-44 space-y-1 lg:scroll-mb-4">
       <FileDrop
         compact
         label="Your file or photo"
         hint={`One at a time, up to ${MAX_UPLOAD_MB} MB.`}
         accept={ACCEPT_ATTRIBUTE}
-        validate={sizeProblem}
+        validate={files.check}
         disabled={files.add.isPending}
         onFiles={([file]) => files.send(file)}
         sending={files.sending ? { file: files.sending, percent: files.percent } : null}

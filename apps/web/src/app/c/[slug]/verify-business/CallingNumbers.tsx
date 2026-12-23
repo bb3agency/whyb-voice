@@ -317,7 +317,8 @@ function DeclarationForm({
       </label>
       <ProblemNotice error={declare.error} />
       <div className="space-y-2">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+        {/* What it waits for stands under the row, as in the steps beside it. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-3 sm:[&>p]:order-last sm:[&>p]:basis-full">
         <ActionButton
           variant={leads ? "primary" : "secondary"}
           status={feedback.status}

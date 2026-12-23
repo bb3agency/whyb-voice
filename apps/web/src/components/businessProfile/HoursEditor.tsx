@@ -92,7 +92,11 @@ export function HoursEditor({
             <li
               key={row.day}
               onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setLeft((days) => new Set(days).add(row.day));
+                // Only on the way to another day: gone to a button, the message would push that
+                // button from under the press. A save marks every day itself.
+                const to = event.relatedTarget;
+                if (event.currentTarget.contains(to) || !list.current?.contains(to)) return;
+                setLeft((days) => new Set(days).add(row.day));
               }}
               className={`grid grid-cols-2 items-start gap-x-2 gap-y-1 py-2.5 sm:gap-y-2 ${WEEK_COLUMNS}`}
             >

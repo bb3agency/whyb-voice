@@ -28,8 +28,16 @@ export const NEW_AGENT_STEPS = [
 ] as const;
 
 /** The rail. Step 1 created the agent, so it is shown done and is never gone back to. */
-export function NewAgentRail({ current }: { current: number }) {
-  return <StepRail steps={NEW_AGENT_STEPS} current={current} onGo={() => undefined} canGo={() => false} />;
+export function NewAgentRail({ current, voiceless = false }: { current: number; voiceless?: boolean }) {
+  return (
+    <StepRail
+      steps={NEW_AGENT_STEPS}
+      current={current}
+      onGo={() => undefined}
+      canGo={() => false}
+      skipped={voiceless ? "voice" : null}
+    />
+  );
 }
 
 export function SetupStep({

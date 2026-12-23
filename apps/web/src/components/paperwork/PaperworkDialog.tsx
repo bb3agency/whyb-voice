@@ -256,6 +256,8 @@ export function PaperworkDialog({
             Not now
           </button>
           {canAccept && !loading && !loadError && (due.length > 0 || (retry && !blockedNumbers)) ? (
+            // What it waits for is a line of its own over the two buttons, not a third thing in their row.
+            <div className="contents sm:[&>p]:order-first sm:[&>p]:basis-full sm:[&>p]:text-right">
             <ActionButton
               status={accept.status}
               retryable={accept.retryable}
@@ -265,6 +267,7 @@ export function PaperworkDialog({
             >
               {due.length === 0 ? "Try again" : retry ? "Accept and try again" : "Accept"}
             </ActionButton>
+            </div>
           ) : null}
         </>
       }

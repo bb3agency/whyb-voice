@@ -39,7 +39,7 @@ export function CallCapField({
   return (
     <Disclosure
       title="Longest one call may run"
-      subtitle={
+      status={
         value.trim() === ""
           ? NEW_AGENT.capSubtitleDefault(formatCallCap(call_cap_default_s))
           : `${value.trim()} minutes`

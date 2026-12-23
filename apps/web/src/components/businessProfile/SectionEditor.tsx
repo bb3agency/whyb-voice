@@ -21,6 +21,7 @@ import { LANGUAGE_NAMES } from "@/lib/languageNames";
 
 import { Field, LineField, PhoneField, RowList } from "./fields";
 import { HoursEditor, hoursProblems } from "./HoursEditor";
+import { ReadAnswers } from "./ReadAnswers";
 
 /**
  * The editor for ONE topic of the business profile. The setup wizard shows one per step
@@ -41,6 +42,7 @@ export function SectionEditor({
   draft,
   onChange,
   disabled,
+  readOnly = false,
   errorAt,
   wording,
   languages,
@@ -49,11 +51,14 @@ export function SectionEditor({
   draft: ProfileDraft;
   onChange: (next: ProfileDraft) => void;
   disabled: boolean;
+  /** The reader is known to be one who cannot change it: the answers as words, not greyed boxes. */
+  readOnly?: boolean;
   errorAt: (path: string) => string | undefined;
   wording: ProfileWording;
   /** The languages the server offers this account (`useAgentLanguageChoices`). */
   languages: readonly LanguageChoice[];
 }) {
+  if (readOnly) return <ReadAnswers step={step} draft={draft} wording={wording} languages={languages} />;
   const eg = wording.examples;
   const example = (value: string | null | undefined) => value ?? undefined;
   const line = (path: string, label: string, value: string, set: (v: string) => void, placeholder?: string) => (

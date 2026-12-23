@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import type { LegalDocumentState } from "@/lib/api/agreements";
@@ -39,32 +39,24 @@ export function AgreementsTick({
   const base = useId();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <li className="py-3">
-      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 py-3">
+      <label className="contents">
         <input
           type="checkbox"
           name="agree"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer sr-only"
+          className="mt-0.5"
         />
-        <span
-          aria-hidden
-          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px] transition-colors duration-(--duration-fast) peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 ${
-            checked ? "border-brand-strong bg-brand-strong text-white" : "border-ink/30 bg-surface"
-          }`}
-        >
-          {checked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
-        </span>
-        <span className="min-w-0 text-body text-ink">
+        <span className="min-w-0 cursor-pointer text-body text-ink">
           I accept {titlesPhrase(docs.map((doc) => doc.title))}
         </span>
       </label>
-      <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-8">
+      <ul className="col-start-2 -mx-2 mt-1 flex flex-wrap">
         {docs.map((doc) => {
           const expanded = open === doc.slug;
           return (
-            <li key={doc.slug}>
+            <li key={doc.slug} className={expanded ? "basis-full" : ""}>
               <button
                 type="button"
                 aria-expanded={expanded}
@@ -78,32 +70,26 @@ export function AgreementsTick({
                   className={`h-3.5 w-3.5 transition-transform duration-(--duration-fast) ${expanded ? "rotate-180" : ""}`}
                 />
               </button>
+              {expanded ? (
+                <div id={`${base}-${doc.slug}`} className="px-2 pb-1">
+                  <p className="text-meta text-ink">{doc.headline}</p>
+                  <a
+                    href={doc.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-flex min-h-8 items-center gap-1 text-meta font-emphasis text-brand-strong underline underline-offset-2 touch:min-h-11"
+                  >
+                    <span>
+                      Read the {doc.title} in full<span className="sr-only"> (opens in a new tab)</span>
+                    </span>
+                    <ExternalLink aria-hidden className="h-3 w-3" />
+                  </a>
+                </div>
+              ) : null}
             </li>
           );
         })}
       </ul>
-      {docs.map((doc) =>
-        open === doc.slug ? (
-          <div
-            key={doc.slug}
-            id={`${base}-${doc.slug}`}
-            className="mt-1 ml-8"
-          >
-            <p className="text-meta text-ink">{doc.headline}</p>
-            <a
-              href={doc.href}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-flex min-h-8 items-center gap-1 text-meta font-emphasis text-brand-strong underline underline-offset-2 touch:min-h-11"
-            >
-              <span>
-                Read the {doc.title} in full<span className="sr-only"> (opens in a new tab)</span>
-              </span>
-              <ExternalLink aria-hidden className="h-3 w-3" />
-            </a>
-          </div>
-        ) : null,
-      )}
     </li>
   );
 }

@@ -119,9 +119,10 @@ describe("the account's call notices (D-1021)", () => {
     expect(patched?.path).toBe("/v1/organization/call-notices");
     expect(JSON.parse(patched?.body ?? "{}")).toEqual({ ai_disclosure_enabled: true });
     // Said beside the switch that was pressed, and only there.
-    const saved = await screen.findByText("Saved");
+    const saved = await screen.findByText("Saved. The next call uses this.");
     expect(saved.getAttribute("role")).toBe("status");
-    expect(saved.closest("label")?.contains(aiSwitch())).toBe(true);
+    const line = document.getElementById(aiSwitch().getAttribute("aria-describedby") ?? "");
+    expect(line?.nextElementSibling).toBe(saved);
   });
 
   it("does not hand staff switches the route refuses", async () => {

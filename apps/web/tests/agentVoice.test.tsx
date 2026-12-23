@@ -268,9 +268,11 @@ describe("the voice panel", () => {
       [`PATCH /v1/agents/${AGENT}`]: agentRow({ id: AGENT, engine_voice_id: "engine:3b7e" }),
     });
 
-    // Nothing saved yet, so "Our choice" is checked and no save is offered.
-    const fallback = await screen.findByRole("radio", { name: /Our choice/ });
-    await waitFor(() => expect((fallback as HTMLInputElement).checked).toBe(true));
+    // Nothing saved yet: that is said, nothing is checked and no save is offered. No option
+    // stands for "none", because the server publishes no agent without a voice.
+    await screen.findByText("No voice yet. Pick one: it needs one before it can take or make calls.");
+    expect(screen.getAllByRole("radio", { name: /Anjali|Priya|Our choice/ }).some((r) => (r as HTMLInputElement).checked)).toBe(false);
+    expect(screen.queryByRole("radio", { name: /Our choice/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Use this voice" })).toBeNull();
     fireEvent.click(radio(/Anjali/));
     fireEvent.click(await screen.findByRole("button", { name: "Use this voice" }));

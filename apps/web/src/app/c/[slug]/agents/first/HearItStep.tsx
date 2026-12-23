@@ -264,6 +264,7 @@ function CallYou({
   const allTicked = own.mine && outstanding.every((key) => ticked.has(key));
   const busy = acceptAgreement.isPending || acceptPledge.isPending || place.isPending;
   const loading = readiness.isPending || pledge.isPending;
+  const voice = href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`);
   const { paused } = useTestCallsPaused(place.error);
   const waitingFor = busy
     ? null
@@ -275,6 +276,15 @@ function CallYou({
         ? viewing
           ? FIRST.viewOnly
           : "Only the account's owner can accept its agreements."
+        : !agent.engine_voice_id
+          ? (
+              <>
+                {agent.name} needs a voice before it can ring you.{" "}
+                <Link href={voice} className="font-emphasis text-brand-strong underline underline-offset-2">
+                  Choose one
+                </Link>
+              </>
+            )
         : number.trim().length < 8
           ? "Enter your mobile number."
           : !allTicked
@@ -351,7 +361,6 @@ function CallYou({
   const trainingHref = href(`/c/${session.orgSlug}/agents/${agent.id}?section=training`);
 
   const credit = href(`/c/${session.orgSlug}/billing?tab=credits`);
-  const voice = href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`);
   const change = href(workHref(session.orgSlug, work));
 
   if (attempt !== null) {
@@ -565,18 +574,6 @@ function CallYou({
           ) : null}
         </fieldset>
       )}
-
-      {!agent.engine_voice_id ? (
-        <p role="status" className="text-meta text-warn">
-          {agent.name} needs a voice before it can ring you.{" "}
-          <Link
-            href={voice}
-            className="font-emphasis underline underline-offset-2"
-          >
-            Choose one
-          </Link>
-        </p>
-      ) : null}
     </StepScreen>
   );
 }

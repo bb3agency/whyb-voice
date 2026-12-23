@@ -23,7 +23,7 @@ import { hasKey, lookup } from "@/lib/lookup";
 import { DIRECTIONS, DirectionPicker } from "../DirectionChoice";
 import { CallCapField, ComplianceFloor, callCapProblem } from "./BuildAgentForm";
 import { LanguageField, NAME_FIELD_ID, NAME_HELP, NameField, nameProblem, type TypedAgent } from "./details";
-import { NameStep, type CreatedAgent } from "./NameStep";
+import { DEFAULT_NAME, NameStep, type CreatedAgent } from "./NameStep";
 import { NewAgentSteps } from "./NewAgentSteps";
 import { NewAgentRail } from "./setupStep";
 import { NEW_AGENT } from "../../_ui/copy";
@@ -42,10 +42,23 @@ export function BuildAgent({ slug }: { slug: string }) {
   const [typed, setTyped] = useState<TypedAgent>({ name: null, language: null });
   const [made, setMade] = useState<CreatedAgent | null>(null);
   const [at, setAt] = useState<"voice" | "job">("voice");
+  const [voice, setVoice] = useState<"done" | "skipped">("skipped");
   const done = made !== null && at === "job";
 
   let step;
-  if (made) step = <NewAgentSteps slug={slug} agent={made} at={at} onStep={setAt} />;
+  if (made)
+    step = (
+      <NewAgentSteps
+        slug={slug}
+        agent={made}
+        at={at}
+        voice={voice}
+        onStep={(to, chosen) => {
+          setVoice(chosen);
+          setAt(to);
+        }}
+      />
+    );
   else if (longer)
     step = (
       <BlankAgentFlow
@@ -79,7 +92,7 @@ export function BuildAgent({ slug }: { slug: string }) {
         side={
           <aside className="min-w-0" aria-label="Your progress">
             <Panel>
-              <NewAgentRail current={made === null ? 0 : at === "voice" ? 1 : 2} />
+              <NewAgentRail current={made === null ? 0 : at === "voice" ? 1 : 2} voiceless={voice === "skipped"} />
             </Panel>
           </aside>
         }
@@ -138,8 +151,8 @@ function BlankAgentFlow({
   const write = useWriteAccess(session, "org:manage", "create an agent");
 
   const [direction, setDirection] = useState<AgentDirection>("inbound");
-  // A ready name for the job until the owner types their own (REDESIGN-2: no blank fields).
-  const name = typed.name ?? DEFAULT_NAME[direction];
+  // The short form's ready name, until the owner types their own (REDESIGN-2: no blank fields).
+  const name = typed.name ?? DEFAULT_NAME;
   const setName = (next: string) => onTyped({ ...typed, name: next });
   // The business's own main language until the owner picks another.
   const startLanguage = useBusinessLanguage();
@@ -248,6 +261,8 @@ function BlankAgentFlow({
       {lanes.error && <ProblemNotice what="The call limits did not load." error={lanes.error} onRetry={() => void lanes.refetch()} />}
       <StepFlow
         label="New agent"
+        // The rail beside it counts the whole of making an agent; a second count disagreed with it.
+        counted={false}
         onCancel={onBack}
         cancelLabel="Back to the short form"
         submitLabel="Build this agent"
@@ -336,13 +351,6 @@ function BlankAgentFlow({
     </div>
   );
 }
-
-/** The name an agent starts with for each job; the owner can change it in the next step. */
-const DEFAULT_NAME: Record<AgentDirection, string> = {
-  inbound: "Reception",
-  outbound: "Outreach",
-  both: "Front desk",
-};
 
 function ReviewRow({ label, children }: { label: string; children: ReactNode }) {
   return (

@@ -311,7 +311,8 @@ export function piecesOf({ run, agent, calls, work = null }: FirstAgentState): P
     { id: "voice", label: "Its voice", done: has && Boolean(agent.engine_voice_id) },
     { id: "work", label: "Its first work", done: work?.ready === true },
     { id: "script", label: "What it says", done: work?.ready === true },
-    { id: "call", label: "Its first call", done: has && (calls?.length ?? 0) > 0 },
+    // Listed as soon as it is dialled, so only one that was talked through is done.
+    { id: "call", label: "Its first call", done: has && (calls ?? []).some((call) => call.status === "completed") },
   ];
 }
 

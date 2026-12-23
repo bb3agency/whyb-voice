@@ -550,6 +550,11 @@ function DetailsForm({
   );
 }
 
+/** A button and, under it, what it still waits for: one gap in every step. */
+function WithReason({ children }: { children: ReactNode }) {
+  return <div className="space-y-2">{children}</div>;
+}
+
 /** A step's one button spans a phone's width, where the thumb reaches it; natural from `sm`. */
 const PHONE_WIDE = "w-full justify-center sm:w-auto";
 
@@ -783,19 +788,20 @@ function ManualPath({
 
   return (
     <div className="space-y-4">
-      {/* What to send stays in view; what it is checked against and how long it is kept is one
-          tap away, right where it is collected. */}
+      {/* What we collect and why stays in view at the point of collection, in short lines;
+          the full wording is one tap away. */}
       <div>
-        <p className="text-body text-ink">A clear photo or scan of the PAN card. No Aadhaar.</p>
+        <div className="space-y-1 text-body text-ink">
+          <p>A clear photo or scan of the PAN card. No Aadhaar.</p>
+          <p>We check it with the Income Tax Department.</p>
+          {record.self_verification_available && <p>For Aadhaar, use DigiLocker instead.</p>}
+        </div>
         <Disclosure variant="inline" headingLevel={4} title="How we use it">
           <p className="pt-2 text-body text-ink-muted">
             We check the PAN, the name and the date of birth with the Income Tax Department. We
             keep only a masked form, like XXXXX1234X. The PAN card file is deleted as soon as our
             review is done, and after 30 days if it is not reviewed.
           </p>
-          {record.self_verification_available && (
-            <p className="pt-2 text-body text-ink-muted">For Aadhaar, use DigiLocker instead.</p>
-          )}
         </Disclosure>
       </div>
       {owner && <FileSummary name={owner.filename} type={owner.content_type} size={owner.size_bytes} />}
@@ -829,6 +835,7 @@ function ManualPath({
         </span>
       </div>
       <ProblemNotice error={submit.error} />
+      <WithReason>
       <ActionButton
         variant={fill}
         status={submitFeedback.status}
@@ -856,6 +863,7 @@ function ManualPath({
       >
         Send for review
       </ActionButton>
+      </WithReason>
     </div>
   );
 }
@@ -913,6 +921,7 @@ function DigiLockerPath({
         onChange={(value) => setDocument(value === "pan" ? "pan" : "aadhaar")}
       />
       <ProblemNotice error={start.error} />
+      <WithReason>
       <ActionButton
         variant={fill}
         // Success hands the page to DigiLocker, so the tick reads as the redirect starting.
@@ -937,6 +946,7 @@ function DigiLockerPath({
       >
         Continue to DigiLocker
       </ActionButton>
+      </WithReason>
     </div>
   );
 }
@@ -987,6 +997,7 @@ function PledgeBody({
             I have read the pledge and the disclosure, and accept them on behalf of the business.
           </label>
           <ProblemNotice error={accept.error} />
+          <WithReason>
           <ActionButton
             variant={fill}
             status={acceptFeedback.status}
@@ -999,6 +1010,7 @@ function PledgeBody({
           >
             Accept the pledge
           </ActionButton>
+          </WithReason>
         </div>
       )}
     </div>

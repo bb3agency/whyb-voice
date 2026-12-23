@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BuildAgent } from "@/app/c/[slug]/agents/new/BuildAgent";
@@ -299,6 +299,13 @@ describe("what the form promises about the agent it is about to build", () => {
     expect(screen.queryByRole("button", { name: /Build this agent/ })).toBeNull();
   });
 
+  it("keeps the name shown on the short form when the longer one is opened", async () => {
+    await renderClientPage(page, routes());
+    const shown = ((await screen.findByLabelText(/^Name/)) as HTMLInputElement).value;
+    await toDetails();
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe(shown);
+  });
+
   it("makes one Inbound line when New Inbound line is pressed twice at once", async () => {
     const { calls } = await renderClientPage(
       page,
@@ -306,6 +313,13 @@ describe("what the form promises about the agent it is about to build", () => {
     );
     await buildNamed("Front desk");
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    // A step gone past with nothing chosen keeps its number, and is not called done.
+    const rail = screen.getByRole("navigation", { name: "Steps" });
+    expect(within(rail).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      expect.stringContaining(", done"),
+      expect.stringContaining(", skipped"),
+      expect.not.stringContaining("done"),
+    ]);
     const make = await screen.findByRole("button", { name: /New Inbound line/ });
     fireEvent.click(make);
     fireEvent.click(make);
@@ -476,6 +490,8 @@ describe("the direction choice", () => {
     const { container } = await renderClientPage(page, routes());
 
     await opened();
+    // One count of the steps: the page's own beside it.
+    expect(screen.getByText("Step 1 of 3", { selector: "p" }).parentElement?.className).toContain("sm:hidden");
     const radios = container.querySelectorAll('input[type="radio"]');
     expect(radios).toHaveLength(3);
     // Keyboard-operable and self-announcing: real radios, not a `<div role="radio">`.
@@ -536,7 +552,7 @@ describe("what the assistant is told about leaving this screen half-filled", () 
   it("SAYS THERE IS, the moment a name is typed", async () => {
     const read = await surfaceOf();
     await next();
-    await fillName("Front desk");
+    await fillName("Asha");
     expect(read()?.unsaved).toBe(true);
   });
 });

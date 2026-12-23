@@ -64,8 +64,9 @@ import { StatusPill } from "@/components/console/statusPill";
  * the first-words render); a Clear voice cannot, because the platform renders no arbitrary
  * text in its own voices, so it plays its stored sample and the shelf says so once.
  *
- * "Our choice" sends `null`, which the server refuses by name once a choice has been
- * published, because the platform keeps the last voice it was given.
+ * An agent with no voice is told to pick one, and no option stands for "none": the server
+ * publishes no agent without a voice (`engine_voice_required`), so there is no choice of ours
+ * to fall back on.
  */
 
 /** The two rungs, in the order a client reads them. Names only, never a vendor (D-679). */
@@ -73,10 +74,6 @@ const RUNGS = [
   { value: "clear", label: "Clear", blurb: "Natural voices for everyday calls." },
   { value: "studio", label: "Studio", blurb: "Our most lifelike voices." },
 ] as const;
-
-/** The value a radio carries for "the platform's own default". Never a catalogue id: the
- *  server bounds ids to non-whitespace, and this has a space. */
-const DEFAULT = "platform default";
 
 /** Said once under the Clear heading where Studio voices can say the opening. */
 export const CLEAR_SAMPLE_NOTE = "A Clear voice plays a short sample, not your own opening.";
@@ -99,7 +96,7 @@ interface SaveControl {
   error: Error | null;
   /** Forgets the last refusal: another voice is picked, or the pick is put back. */
   clear: () => void;
-  onSave: (value: string | null, done: () => void) => void;
+  onSave: (value: string, done: () => void) => void;
 }
 
 /** The first clause of a server reason, for the plain line; the whole sentence goes in an ⓘ. */
@@ -153,7 +150,7 @@ export function EngineVoiceList({
   held?: EngineCatalogueVoice | null;
   /** The agent has a voice that neither the list nor the server names any more. */
   unnamed?: boolean;
-  /** The saved voice, or null for the platform default. */
+  /** The saved voice, or null while none is chosen. */
   voiceId: string | null;
   control?: SaveControl;
   /** The session the preview clips are read through: the reader's own, or view-as. */
@@ -167,9 +164,8 @@ export function EngineVoiceList({
   // Null until the reader moves a filter: the shelf then opens on the agent's language.
   const [filterPick, setFilterPick] = useState<ShelfFilters | null>(null);
   const loaded = loadedState(catalogue, "voices");
-  const saved = voiceId ?? DEFAULT;
-  const selected = picked ?? saved;
-  const changed = selected !== saved;
+  const selected = picked ?? voiceId;
+  const changed = selected !== voiceId;
   useUnsavedGuard(changed);
   // The save bar, and the button that had focus, go once a voice is saved: focus goes to it.
   const form = useRef<HTMLFormElement>(null);
@@ -227,7 +223,7 @@ export function EngineVoiceList({
             : null
         }
         checked={selected === entry.voice_id}
-        current={saved === entry.voice_id}
+        current={voiceId === entry.voice_id}
         disabled={locked || !entry.offerable}
         onChange={pick}
         extra={
@@ -240,6 +236,7 @@ export function EngineVoiceList({
               voiceId={entry.voice_id}
               label={entry.label}
               compact
+              noteBelow
             />
           ) : undefined
         }
@@ -256,7 +253,8 @@ export function EngineVoiceList({
     <div className="space-y-6">
       {/* The count matters only while some cannot be chosen. */}
       {onOffer.some((entry) => !entry.offerable) && <p className="text-meta text-ink-muted">{data.note}</p>}
-      {control && lockReason && <p className="text-meta text-ink-muted">{lockReason}</p>}
+      {/* A client's own page says it once, above the agent's name. */}
+      {staff && lockReason && <p className="text-meta text-ink-muted">{lockReason}</p>}
       {own ? (
         <div role="group" aria-labelledby="engine-voice-own">
           <h3 id="engine-voice-own" className="text-heading text-ink">
@@ -270,20 +268,12 @@ export function EngineVoiceList({
         <p className="text-body text-ink">
           This agent&apos;s voice is no longer on the list. {control && !lockReason ? "Pick one below to change it." : null}
         </p>
+      ) : control && voiceId === null ? (
+        <p className="text-body text-ink">
+          No voice yet. {lockReason ? "It needs" : "Pick one: it needs"} one before it can take or make calls.
+        </p>
       ) : null}
       <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />
-      {control && (
-        <VoiceCard
-          name="engine-voice"
-          value={DEFAULT}
-          label="Our choice"
-          detail={staff ? "We pick the voice." : "We pick a voice for you."}
-          checked={selected === DEFAULT}
-          current={saved === DEFAULT}
-          disabled={locked}
-          onChange={pick}
-        />
-      )}
       {listed.length === 0 ? (
         <p className="text-body text-ink-muted">No voice is offered yet.</p>
       ) : (
@@ -345,11 +335,11 @@ export function EngineVoiceList({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed) 
-          control.onSave(selected === DEFAULT ? null : selected, () => {
-            setPicked(null);
-            setSavedPick(selected);
-          });
+        if (!changed || selected === null) return;
+        control.onSave(selected, () => {
+          setPicked(null);
+          setSavedPick(selected);
+        });
       }}
     >
       {cards}
@@ -444,7 +434,7 @@ function VoiceCard({
   );
   return (
     <div
-      className={`relative flex items-start gap-3 rounded-card border p-3 transition-colors ${
+      className={`relative flex flex-wrap items-start gap-x-3 gap-y-2 rounded-card border p-3 transition-colors ${
         checked ? CHOICE_ON : CHOICE_OFF
       }`}
     >
@@ -521,7 +511,7 @@ const savedWords =
   (catalogue: UseQueryResult<EngineCatalogue>) =>
   (agent: Agent): string => {
     const voice = catalogue.data?.voices.find((entry) => entry.voice_id === agent.engine_voice_id);
-    return voice ? `Voice saved: ${voice.label}` : "Voice saved: our choice";
+    return voice ? `Voice saved: ${voice.label}` : "Voice saved";
   };
 
 /** The voices, through the console's view-as session for one tenant. */
@@ -766,7 +756,8 @@ function VoiceAudition({ control, voice }: { control: AuditionControl; voice: En
   const name = `${voice.label} saying your opening`;
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    // Its note is the card's own last line: beside the name it left a phone no room for the words.
+    <div className="contents">
       <ActionButton
         variant="secondary-sm"
         status={audition.isPending ? "pending" : "idle"}
@@ -784,7 +775,7 @@ function VoiceAudition({ control, voice }: { control: AuditionControl; voice: En
         <span aria-hidden>{playing ? "Pause" : "Your opening"}</span>
       </ActionButton>
       {failure && (
-        <p role="status" className="max-w-48 text-right text-meta text-warn">
+        <p role="status" className="basis-full text-meta text-warn">
           {failure}
         </p>
       )}

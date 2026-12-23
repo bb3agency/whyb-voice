@@ -235,6 +235,9 @@ describe("the setup wizard", () => {
     fireEvent.change(opens, { target: { value: "09:00" } });
     // Half a day is not a mistake while it is being typed; asking to save it is.
     expect(screen.queryByText("Give both times, or tick Closed.")).toBeNull();
+    // Nor on the way to the button: the message would push it from under the press.
+    fireEvent.blur(opens, { relatedTarget: screen.getByRole("button", { name: "Save and continue" }) });
+    expect(screen.queryByText("Give both times, or tick Closed.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
     expect(await screen.findAllByText("Give both times, or tick Closed.")).toHaveLength(1);
     await waitFor(() =>
@@ -336,12 +339,18 @@ describe("the business profile screen", () => {
   });
 
   it("is read-only for staff, with the reason on screen", async () => {
-    await renderClientPage(<BusinessProfileScreen />, {
+    const { container } = await renderClientPage(<BusinessProfileScreen />, {
       "/v1/me": { ...OWNER, role: "staff", permissions: ["org:read", "agents:read"] },
-      "/v1/business-profile": profile(),
+      "/v1/business-profile": profile({ hours: [{ day: "mon", opens: "09:00", closes: "18:00", closed: false }] }),
     });
     await screen.findByText(/Only an account owner can change the business profile/);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    // The answers are words, not a form nobody here can fill in.
+    expect(screen.getByText("9am to 6pm")).toBeTruthy();
+    expect(screen.getByText("12 MG Road, Hyderabad")).toBeTruthy();
+    expect(container.querySelectorAll("form input, form textarea")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /Copy Monday/ })).toBeNull();
+    expect(screen.queryByText("Needed")).toBeNull();
   });
 });
 

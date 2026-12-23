@@ -85,6 +85,27 @@ describe("Rehearse", () => {
     expect(sent).toEqual({ message: "Hello?", session: null });
   });
 
+  it("tells a colleague why they cannot, in place of a box that takes nothing", async () => {
+    function Locked() {
+      const { session } = useClientRealm();
+      return (
+        <RehearseDock
+          session={session}
+          holder={{ kind: "campaign", id: "camp-1" }}
+          script={SCRIPT}
+          canWrite={false}
+          refusal="Only an account owner can change this script."
+        />
+      );
+    }
+    await renderClientPage(<Locked />, { "/v1/me": { ...ME, role: "staff", permissions: ["agents:read"] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Rehearse" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Only an account owner can rehearse a script.")).toBeTruthy();
+    expect(within(dialog).queryByLabelText("What the caller says")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
   it("says that the agent stayed quiet where it would on a call", async () => {
     await renderClientPage(<Dock onFix={vi.fn()} />, {
       "/v1/me": ME,

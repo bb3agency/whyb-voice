@@ -42,7 +42,7 @@ export function SetupDone({
         <button
           type="button"
           onClick={() => onOpen(step.id)}
-          className={TEXT_ACTION_SM}
+          className={`${TEXT_ACTION_SM} -mr-2`}
         >
           {states[step.id] === "skipped" ? "Answer now" : "Open"}
           <ArrowRight aria-hidden className="h-3.5 w-3.5" />

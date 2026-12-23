@@ -138,13 +138,28 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
     };
   }, [options.length]);
 
-  // A choice made elsewhere (a link, Pip) must not sit out of sight.
+  // A choice made elsewhere (a link, Pip) must not sit out of sight. Asked again as the widths
+  // settle (the typeface arrives, a tab opens), until the person moves the strip themselves.
   useEffect(() => {
     const el = strip.current;
     const chosen = buttons.current[index];
-    if (!el || !chosen || el.scrollWidth <= el.clientWidth) return;
-    const start = chosen.offsetLeft - el.offsetLeft;
-    if (start < el.scrollLeft || start + chosen.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = start - 48;
+    if (!el || !chosen) return;
+    const show = () => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const start = chosen.offsetLeft - el.offsetLeft;
+      if (start < el.scrollLeft || start + chosen.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = start - 48;
+    };
+    show();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(show);
+    watch.observe(el);
+    watch.observe(chosen);
+    const stop = () => watch.disconnect();
+    el.addEventListener("pointerdown", stop, { once: true });
+    return () => {
+      stop();
+      el.removeEventListener("pointerdown", stop);
+    };
   }, [index, buttons]);
 
   const fade = `linear-gradient(to right, ${hidden.before ? "transparent, #000 2.5rem" : "#000, #000"}, ${hidden.after ? "#000 calc(100% - 3.5rem), transparent" : "#000"})`;

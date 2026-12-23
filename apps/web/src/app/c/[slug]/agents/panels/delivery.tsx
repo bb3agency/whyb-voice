@@ -110,7 +110,8 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   if (!callsFollow(state.data.bounds, "background_sound")) return null;
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
   return (
-    <div className="space-y-2">
+    // One row alone in its panel: the panel's own padding is its room.
+    <div className="space-y-2 [&_[data-setting-row]]:py-0!">
       <SettingRows>
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}

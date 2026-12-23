@@ -202,6 +202,7 @@ export function StepRail({
   onGo,
   layout = "column",
   canGo = () => true,
+  skipped,
 }: {
   /** Three or four steps: the narrow shape is one column per step. */
   steps: readonly { id: string; label: string }[];
@@ -214,6 +215,8 @@ export function StepRail({
   /** Whether a finished step can be gone back to; a step whose work cannot be redone
    *  (the new-agent flow's first, which created the agent) is shown done, not offered. */
   canGo?: (step: number) => boolean;
+  /** A step gone past with nothing done in it: it keeps its number, not a tick. */
+  skipped?: string | null;
 }) {
   const row = layout === "row";
   const look = row ? ROW : COLUMN;
@@ -221,7 +224,8 @@ export function StepRail({
     <nav aria-label="Steps" className={look.nav}>
       <ol className={steps.length === 3 ? look.list3 : look.list4}>
         {steps.map((entry, index) => {
-          const done = index < current;
+          const passed = index < current && entry.id === skipped;
+          const done = index < current && !passed;
           const here = index === current;
           const tile = (
             <>
@@ -267,7 +271,7 @@ export function StepRail({
               ) : (
                 <span className={`${look.step} gap-2.5 px-1 py-1 touch:min-h-11`}>
                   {tile}
-                  {done ? <span className="sr-only">, done</span> : null}
+                  {done ? <span className="sr-only">, done</span> : passed ? <span className="sr-only">, skipped</span> : null}
                 </span>
               )}
             </li>

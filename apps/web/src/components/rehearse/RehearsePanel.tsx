@@ -4,7 +4,8 @@ import { useId, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
+import { FIELD, NoticeBox, ProblemNotice, RestrictionNote } from "@/components/ui";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useRehearse } from "@/lib/api/rehearse";
 import type { ScriptHolder } from "@/lib/api/scriptChecks";
 import type { Session } from "@/lib/api/client";
@@ -44,6 +45,8 @@ export function RehearsePanel({
   onFix?: (instruction: string) => void;
 }) {
   const send = useRehearse(session, holder);
+  // `refusal` is about changing the script, which is not what this reader came to do.
+  const write = useWriteAccess(session, "org:manage", "rehearse a script");
   // A refused line is said under the conversation, so it is not toasted.
   const sendFeedback = useActionFeedback(send, { errorDisplay: "inline" });
   const [message, setMessage] = useState("");
@@ -90,6 +93,7 @@ export function RehearsePanel({
   return (
     <div className="flex min-h-full flex-col gap-4">
       {/* One line at a time: what to do, then which script is answering. */}
+      {canWrite ? (
       <p className="text-meta text-ink-muted">
         {hasOpenDrafts()
           ? "It answers with your saved script. Save a change first to try it here."
@@ -99,6 +103,9 @@ export function RehearsePanel({
               ? "It answers with the script callers hear now."
               : "It answers with your saved script."}
       </p>
+      ) : (
+        <RestrictionNote reason={write.reason ?? refusal ?? "You cannot try this script."} />
+      )}
       {turns.length ? (
         <ol className="space-y-3" aria-live="polite">
           {turns.map((turn, index) => (
@@ -176,6 +183,7 @@ export function RehearsePanel({
           )}
         </div>
       ) : null}
+      {canWrite ? (
       <form
         // At the drawer's foot, so a new line above does not push it out from under the finger.
         className="sticky -bottom-4 z-sticky -mx-1 mt-auto flex items-center gap-2 bg-surface px-1 py-2"
@@ -194,22 +202,25 @@ export function RehearsePanel({
           value={message}
           maxLength={1000}
           onChange={(event) => setMessage(event.target.value)}
-          disabled={!canWrite}
-          title={refusal}
           placeholder="Hello, who is this?"
           className={`${FIELD} mt-0`}
         />
         <ActionButton
           type="submit"
           variant="secondary"
-          status={sendFeedback.status}
-          pendingLabel="Sending…"
-          successLabel="Sent"
-          disabled={!canWrite || !message.trim()}
+          // Its answer, or its refusal, is said in the conversation. So the button keeps one word and
+          // one width, and the box beside it never moves.
+          status={sendFeedback.status === "pending" ? "pending" : "idle"}
+          pendingLabel=""
+          successLabel="Send"
+          errorLabel="Send"
+          retryable={false}
+          disabled={!message.trim()}
         >
           Send
         </ActionButton>
       </form>
+      ) : null}
     </div>
   );
 }

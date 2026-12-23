@@ -188,6 +188,7 @@ export function FileDrop({
             <li key={`${file.name}-${file.size}-${index}`}>
               <FileSummary
                 file={file}
+                actionBeside
                 action={
                   onRemove && (
                     <button
@@ -222,6 +223,7 @@ export function FileSummary({
   type = file?.type ?? "",
   meta,
   action,
+  actionBeside = false,
   children,
 }: {
   file?: File;
@@ -231,6 +233,8 @@ export function FileSummary({
   meta?: ReactNode;
   /** Trailing controls: Remove, View, Replace. */
   action?: ReactNode;
+  /** An icon alone: it keeps the end of the row on a phone too, where a worded one goes under. */
+  actionBeside?: boolean;
   /** Under the name: a progress bar, a status. */
   children?: ReactNode;
 }) {
@@ -239,15 +243,29 @@ export function FileSummary({
   return (
     <div className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-line bg-surface px-3 py-2.5">
       <Icon aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ink-faint" />
-      {/* The name keeps at least 8rem: a worded button that does not fit beside it goes under. */}
-      <div className="min-w-0 grow shrink-0 basis-[8rem] max-w-[calc(100%-2rem)]">
+      {/* The name has a phone's whole row, and at least 8rem beside a button from `sm`. */}
+      <div
+        className={clsx(
+          "min-w-0 max-w-[calc(100%-2rem)] grow shrink-0",
+          actionBeside ? "basis-[8rem]" : "basis-[calc(100%-2rem)] sm:basis-[8rem]",
+        )}
+      >
         {/* `anywhere`: a scanner's filename is one unbroken 60-character token. */}
         <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{name}</p>
         {facts && <p className="text-xs text-ink-muted">{facts}</p>}
         {meta && <div className="text-xs text-ink-muted">{meta}</div>}
         {children}
       </div>
-      {action && <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">{action}</div>}
+      {action && (
+        <div
+          className={clsx(
+            "flex shrink-0 flex-wrap items-center gap-2",
+            actionBeside ? "ml-auto justify-end" : "max-sm:ml-8 sm:ml-auto sm:justify-end",
+          )}
+        >
+          {action}
+        </div>
+      )}
     </div>
   );
 }

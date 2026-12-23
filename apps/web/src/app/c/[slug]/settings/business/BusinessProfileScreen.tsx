@@ -209,7 +209,8 @@ function Profile({
   const saved = draftFromProfile(profile);
   const languages = useAgentLanguageChoices(useClientRealm().session);
   const states: Partial<Record<SectionId, "done" | "skipped" | "todo">> = stepStates(profile);
-  const blocking = new Set<SectionId>(profile.blockers.map((blocker) => blocker.step));
+  // "Needed" is not asked of somebody who cannot answer.
+  const blocking = new Set<SectionId>(reason === null ? profile.blockers.map((blocker) => blocker.step) : []);
   const sections = [...stepsFor(profile.wording), FACTS_SECTION];
 
   const jumps = (
@@ -303,6 +304,7 @@ function Profile({
                       draft={draft}
                       onChange={setDraft}
                       disabled={!canWrite}
+                      readOnly={reason !== null}
                       errorAt={errorAt}
                       wording={profile.wording}
                       languages={languages}

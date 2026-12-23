@@ -37,6 +37,8 @@ import { answersBody, emptyAnswer } from "@/lib/firstRunQuestions";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
+import type { CallSummary } from "@/lib/api/client";
+
 import { DEFAULT_AGENT_LANGUAGES, NO_BUSINESS_COPY, problem, renderClientPage, type Routes } from "./harness";
 
 /** The brief typed in the 28 Nov trial run (docs/evidence/outpero-vs-calevate-2026-11-28). */
@@ -261,6 +263,20 @@ describe("what the brief's Continue waits for", () => {
   });
 });
 
+/** The go-live guide of an account that has done none of it. */
+const GO_LIVE_TODO = {
+  due: false,
+  owed_at: null,
+  finished_at: null,
+  dismissed_at: null,
+  current: "verify",
+  verify: "todo",
+  number: "locked",
+  numbers: 0,
+  switch_on: "todo",
+  live_agents: 0,
+};
+
 describe("the pieces and where an owner resumes", () => {
   it("starts above zero, with only the account done", () => {
     const pieces = piecesOf({ run: run(), agent: null, calls: undefined });
@@ -268,6 +284,12 @@ describe("the pieces and where an owner resumes", () => {
     expect(pieces).toHaveLength(7);
     const working = piecesOf({ run: built(), agent: agent(), calls: [], work: WORK });
     expect(working.filter((piece) => !piece.done).map((piece) => piece.id)).toEqual(["call"]);
+    // Listed as soon as it is dialled; done only once it was talked through.
+    const callDone = (status: CallSummary["status"]) =>
+      piecesOf({ run: built(), agent: agent(), calls: [{ status } as CallSummary], work: WORK }).at(-1)?.done;
+    expect(callDone("ringing")).toBe(false);
+    expect(callDone("no_answer")).toBe(false);
+    expect(callDone("completed")).toBe(true);
   });
 
   it("resumes on the step the server's rows say", () => {
@@ -955,7 +977,8 @@ describe("meet your agent", () => {
     );
     expect(await screen.findByRole("heading", { name: "Anjali is on your team" })).toBeTruthy();
     const card = await screen.findByRole("region", { name: "Go live" });
-    expect(within(card).getByRole("button", { name: "Verify my business" })).toBeTruthy();
+    // It opens the guide, which has the step's own button.
+    expect(within(card).getByRole("button", { name: "See your steps" })).toBeTruthy();
     // The guide's own three steps, and what the second waits on.
     expect(within(card).getAllByRole("listitem").slice(0, 3).map((row) => row.textContent)).toEqual([
       expect.stringContaining("Verify your business"),
@@ -969,6 +992,22 @@ describe("meet your agent", () => {
     // What its work says first, read only: the words are changed on the work's own page.
     expect(screen.getAllByText(`“${OPENING}”`).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("leaves a guide finished before without asking the server to finish it again", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built({ finished_at: "2026-10-23T05:00:00Z" }),
+        "/v1/agents": [agent()],
+        "/v1/trial": TRIAL,
+        "/v1/go-live": GO_LIVE_TODO,
+      }),
+    );
+    nav.pushed.length = 0;
+    fireEvent.click(await screen.findByRole("button", { name: /Go to my dashboard/ }));
+    await waitFor(() => expect(nav.pushed).toEqual(["/c/acme"]));
+    expect(calls.some((call) => call.path === "/v1/first-run/finish")).toBe(false);
   });
 
   it("a finished run whose agent was deleted offers a new agent or the way back, never a blank step", async () => {
@@ -1521,6 +1560,9 @@ describe("meet your agent", () => {
         "/v1/agents": [agent({ published: true })],
         [`/v1/calls?agent_id=${AGENT_ID}&limit=1`]: [summary],
         [`/v1/calls/${CALL_ID}`]: detail,
+        "/v1/trial": TRIAL,
+        "/v1/go-live": GO_LIVE_TODO,
+        "POST /v1/first-run/finish": problem(503, { title: "The guide could not be closed", detail: "Try again." }),
       }),
     );
     expect(await screen.findByRole("heading", { name: "That was Anjali's first call" })).toBeTruthy();
@@ -1539,6 +1581,13 @@ describe("meet your agent", () => {
     // The conversation is there, folded.
     expect(screen.getByRole("heading", { name: "Read the whole conversation" })).toBeTruthy();
     expect(screen.getByText("Step 3 of 3 ·", { exact: false })).toBeTruthy();
+    // On to the team, whose way out stays and says why when the guide could not be closed.
+    fireEvent.click(screen.getByRole("button", { name: /Next: go live/ }));
+    expect(await screen.findByRole("heading", { name: "Anjali is on your team" })).toBeTruthy();
+    nav.pushed.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: /Go to my dashboard/ }));
+    expect(await screen.findByText("The guide could not be closed")).toBeTruthy();
+    expect(nav.pushed).toEqual([]);
   });
 
   it("refuses a member who may not build agents, in the console's own words", async () => {

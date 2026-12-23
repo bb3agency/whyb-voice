@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { AgentMark } from "@/components/console/agentMark";
 import { Panel } from "@/components/console/panel";
@@ -27,14 +27,16 @@ export function NewAgentSteps({
   slug,
   agent,
   at,
+  voice,
   onStep,
 }: {
   slug: string;
   agent: CreatedAgent;
   at: "voice" | "job";
-  onStep: (step: "voice" | "job") => void;
+  /** Whether a voice was chosen on the way to the finish. */
+  voice: "done" | "skipped";
+  onStep: (step: "voice" | "job", voice: "done" | "skipped") => void;
 }) {
-  const [voice, setVoice] = useState<"done" | "skipped">("skipped");
 
   useCopilotSurface({
     route: `/c/${slug}/agents/new`,
@@ -56,12 +58,9 @@ export function NewAgentSteps({
     unsaved: false,
   });
 
-  if (at === "job") return <Finish slug={slug} agent={agent} voice={voice} onChooseVoice={() => onStep("voice")} />;
+  if (at === "job") return <Finish slug={slug} agent={agent} voice={voice} onChooseVoice={() => onStep("voice", voice)} />;
 
-  const leave = (left: "done" | "skipped") => {
-    setVoice(left);
-    onStep("job");
-  };
+  const leave = (left: "done" | "skipped") => onStep("job", left);
   return (
     <div className="settings-enter">
       <VoiceStep agentId={agent.id} onNext={() => leave("done")} onSkip={() => leave("skipped")} />

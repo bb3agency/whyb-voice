@@ -227,7 +227,10 @@ function BlockerRow({
         </span>
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
       </div>
-      {action && canAct ? <ActionLink action={action} className={`${TEXT_ACTION} -mt-1.5`} /> : null}
+      {action && canAct ? (
+        // In one column the same jump is the page's own button, just above.
+        <ActionLink action={action} className={`${TEXT_ACTION} -mt-1.5 ${action.internal ? "max-lg:hidden" : ""}`} />
+      ) : null}
     </li>
   );
 }

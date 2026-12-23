@@ -305,7 +305,8 @@ function ItemRow({
   action: { href: string; label: string } | null;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+    <li className="py-3.5 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden
@@ -318,7 +319,6 @@ function ItemRow({
           <StatusPill tone={tone} className="mt-1">
             {state}
           </StatusPill>
-          {why ? <p className="mt-0.5 text-meta text-ink-muted">{why}</p> : null}
         </div>
       </div>
       {action ? (
@@ -326,6 +326,9 @@ function ItemRow({
           {action.label}
         </Link>
       ) : null}
+      </div>
+      {/* Under both, so a phone does not break it into a narrow column beside the button. */}
+      {why ? <p className="mt-1 pl-7.5 text-meta text-ink-muted">{why}</p> : null}
     </li>
   );
 }
@@ -465,6 +468,8 @@ function SwitchOnStep({
       ? listed
       : listed.filter((agent) => onNumbers.has(agent.id) && !(agent.status === "live" && onlyWaiting.has(agent.id)));
   const toSwitch = switches.filter((agent) => agent.status !== "live").length;
+  // A line waiting to be put live has the filled button (`WaitingLines`).
+  const lineFirst = answered.some((line) => !line.live && lineState(line) === "not_live");
   return (
     <StepScreen
       title={live ? GO_LIVE.liveTitle : GO_LIVE.switchTitle}
@@ -488,7 +493,7 @@ function SwitchOnStep({
       {switches.length > 0 ? (
         <ul className="divide-y divide-line">
           {switches.map((agent) => (
-            <SwitchRow key={agent.id} agent={agent} agentHref={agentHref(agent.id)} only={toSwitch === 1} />
+            <SwitchRow key={agent.id} agent={agent} agentHref={agentHref(agent.id)} only={toSwitch === 1 && !lineFirst} />
           ))}
         </ul>
       ) : agents.isSuccess && listed.length === 0 ? (

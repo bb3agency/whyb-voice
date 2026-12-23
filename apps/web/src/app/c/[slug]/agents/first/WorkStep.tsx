@@ -83,8 +83,9 @@ export function WorkStep({
       pendingLabel="Starting…"
       onSubmit={work?.ready ? onDone : suggested ? () => pick(suggested) : undefined}
     >
-      <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <fieldset className="@container">
         <legend className="sr-only">Its first work</legend>
+        <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
         {FIRST_WORKS.map((job) => {
           const card = jobCard(job);
           return card ? (
@@ -98,6 +99,7 @@ export function WorkStep({
             />
           ) : null;
         })}
+        </div>
       </fieldset>
       {suggested ? <p className="text-meta text-ink-muted">{FIRST.workSuggested}</p> : null}
 

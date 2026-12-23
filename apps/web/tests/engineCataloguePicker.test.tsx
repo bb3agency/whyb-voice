@@ -209,7 +209,7 @@ describe("the platform voice picker", () => {
     expect(hasOpenDrafts()).toBe(false);
   });
 
-  it("lets a colleague look and not choose, with the reason", async () => {
+  it("lets a colleague look and not choose; the page above says why, once", async () => {
     await renderClientPage(<Picker />, {
       "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["agents:read"] },
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,
@@ -218,7 +218,7 @@ describe("the platform voice picker", () => {
     await waitFor(() =>
       expect((screen.getByRole("radio", { name: /Kiran/ }) as HTMLInputElement).disabled).toBe(true),
     );
-    expect(screen.getByText(/choose this agent's voice/)).toBeTruthy();
+    expect(screen.queryByText(/choose this agent's voice/)).toBeNull();
     expect(screen.queryByRole("button", { name: /saying your opening/ })).toBeNull();
   });
 

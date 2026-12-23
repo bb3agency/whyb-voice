@@ -239,10 +239,10 @@ function NoticeToggle({
       label={label}
       checked={checked}
       disabled={locked}
-      status={status}
+      status={status === "success" ? "idle" : status}
       onChange={onChange}
       describedBy={lineId}
-      className="py-3"
+      className="pb-1.5 pt-3 last:-mb-6.5"
     >
       {/* `pl-12`: the switch (w-9) and its gap (gap-3), so the line sits under the label. */}
       <p
@@ -252,6 +252,10 @@ function NoticeToggle({
       >
         {warn && <TriangleAlert aria-hidden className="mt-[3px] h-3.5 w-3.5 shrink-0 text-warn" />}
         <span>{checked ? onLine : offLine}</span>
+      </p>
+      {/* On a line kept for it (the room under the switch), so saying it moves nothing. */}
+      <p role="status" className="min-h-(--text-meta--line-height) pl-12 text-meta text-ink-muted">
+        {status === "success" ? "Saved. The next call uses this." : ""}
       </p>
       {refusal ? <div className="mt-3 sm:pl-12">{refusal}</div> : null}
     </ToggleSwitch>

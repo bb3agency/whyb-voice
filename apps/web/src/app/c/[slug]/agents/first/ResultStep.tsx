@@ -252,18 +252,21 @@ export function TeamStep({
   const { session, href } = useClientRealm();
   const panel = useTrialPanel(session);
   const finish = useFinishFirstRun(session);
-  // Each button finishes the guide and then leaves for its page whatever the answer, so a
-  // refusal is toasted (the stack outlives the navigation) and the state is on the button
-  // that was pressed.
-  const finishFeedback = useActionFeedback(finish, { errorTitle: "Could not finish the guide" });
+  // Each button finishes the guide and then leaves for its page, with the state on the button that
+  // was pressed. Refused, it stays: the dashboard sends an owner whose guide is still open back here.
+  const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
   const [pressed, setPressed] = useState<string | null>(null);
   const router = useRouter();
   const trial = panel.data;
   const left = trial?.on_trial ? callsLeft(trial.minutes_left, trial.max_call_seconds) : null;
   const agentHref = href(`/c/${session.orgSlug}/agents/${agent.id}`);
   const finishThen = (to: string) => {
+    if (run.finished_at) {
+      router.push(to);
+      return;
+    }
     setPressed(to);
-    finish.mutate(null, { onSettled: () => router.push(to) });
+    finish.mutate(null, { onSuccess: () => router.push(to) });
   };
   const tourHref = `${agentHref}?tour=1`;
   const homeHref = href(`/c/${session.orgSlug}`);
@@ -317,6 +320,7 @@ export function TeamStep({
         </div>
       </div>
 
+      <ProblemNotice error={finish.error} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ActionButton
           variant="secondary"
@@ -370,8 +374,8 @@ const STEP_NOTE: Partial<Record<StepState, string>> = { in_review: "In review", 
 /**
  * THE GO LIVE CARD (D-918): the screen's one primary next step. Its picture is the auth pages'
  * voice field, contained (`VoiceWave contained`), with nothing on it: the steps and the button
- * sit below it on the panel. The steps come from `GET /v1/go-live`; the button does the first
- * one not done, and says so when that needs credit first.
+ * sit below it on the panel. The steps come from `GET /v1/go-live`; the button opens that guide,
+ * or the credit page when the first step not done needs credit.
  */
 function GoLiveCard({
   agentName,
@@ -394,17 +398,8 @@ function GoLiveCard({
   const needsCredit = guide.data?.number === "add_credit" || (guide.data !== undefined && !guide.data.owed_at);
   const credit = step?.id === "number" && needsCredit;
   const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits` : `/c/${session.orgSlug}/go-live`);
-  const label = credit
-    ? "Add credit"
-    : step?.state === "attention"
-      ? "Open my business check"
-      : step?.state === "in_review"
-        ? "See your steps"
-        : step?.id === "verify"
-          ? "Verify my business"
-          : step?.id === "number"
-            ? "Get your number"
-            : "Put it live";
+  // The guide has the step's own button, so this one says only that it leads there.
+  const label = credit ? "Add credit" : "See your steps";
   return (
     <section aria-labelledby="go-live-title">
       <Panel>

@@ -55,7 +55,7 @@ export function JobChoice({
           return (
             <span
               key={link.label}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 text-meta text-ink-muted"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface px-2 text-meta text-ink-muted"
             >
               <LinkIcon className="h-3 w-3 shrink-0 text-brand-strong" />
               {link.label}

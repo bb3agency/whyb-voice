@@ -36,7 +36,7 @@ import { NEW_AGENT } from "../../_ui/copy";
 export type CreatedAgent = { id: string; name: string };
 
 /** The name a new agent starts with until the owner types another. */
-const DEFAULT_NAME = "Front desk";
+export const DEFAULT_NAME = "Front desk";
 
 export function NameStep({
   slug,

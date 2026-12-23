@@ -169,7 +169,8 @@ function Wizard({
   }, [canWrite, profile.setup.started, setup]);
 
   const states = stepStates(profile);
-  const needed = neededSteps(profile);
+  // Not asked of somebody who cannot answer.
+  const needed = reason === null ? neededSteps(profile) : new Set<StepId>();
   const answered = profile.setup.steps.filter((step) => step.state === "done").length;
   const skipped = profile.setup.steps.filter((step) => step.state === "skipped").length;
   const go = (to: number) => {
@@ -308,6 +309,7 @@ function Wizard({
                   draft={draft}
                   onChange={setDraft}
                   disabled={!canWrite}
+                  readOnly={reason !== null}
                   errorAt={(path) => fieldMessage(fields, path)}
                   wording={profile.wording}
                   languages={languages}
