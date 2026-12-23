@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
@@ -77,6 +78,7 @@ export function HeldLeads({
   canWrite,
   statusOf,
   failure,
+  leadHref,
   onRelease,
   onDrop,
 }: {
@@ -87,6 +89,8 @@ export function HeldLeads({
   statusOf: (id: string, action: "release" | "drop") => FeedbackStatus;
   /** The last refused answer, and which lead it was for. */
   failure: { id: string; error: unknown } | null;
+  /** The person's own page. */
+  leadHref: (leadId: string) => string;
   onRelease: (id: string) => void;
   onDrop: (id: string) => void;
 }) {
@@ -118,14 +122,25 @@ export function HeldLeads({
               <ActionRow
                 key={item.id}
                 wordy
-                title={item.lead_name ?? "No name given"}
+                // The person's own page has their number, which is all there is to go by without a name.
+                title={
+                  <Link
+                    href={leadHref(item.lead_id)}
+                    className="rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    {item.lead_name?.trim() || "No name given"}
+                  </Link>
+                }
                 detail={
                   <>
                     {sourceLabel(item.source)} · <span className="text-warn">arrived {formatIST(item.held_at)}</span>
                     {item.agent_name ? (
                       <>
-                        {" · "}
-                        <AgentName id={item.agent_id} name={item.agent_name} /> will call
+                        <span className="max-sm:hidden">{" · "}</span>
+                        <span className="inline-flex max-w-full items-center gap-1 align-bottom max-sm:flex">
+                          <AgentName id={item.agent_id} name={item.agent_name} />
+                          <span className="whitespace-nowrap">will call</span>
+                        </span>
                       </>
                     ) : null}
                     {error != null ? (

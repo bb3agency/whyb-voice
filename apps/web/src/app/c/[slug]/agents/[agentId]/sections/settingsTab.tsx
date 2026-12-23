@@ -31,6 +31,7 @@ import { CopilotSurfaceScope } from "@/lib/copilot/registry";
 
 import { AgentIdentity } from "../../AgentIdentity";
 import { AgentModel } from "../../AgentModel";
+import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/callingHours";
 import { CallerScreen } from "../../panels/callerScreen";
 import { TEAM_ALERTS_ANCHOR, TeamAlertsPanel } from "../../panels/teamAlerts";
 import { WHAT_IT_IS_ANCHOR } from "./agentSections";
@@ -122,7 +123,7 @@ export function SettingsTab({
             foot={
               <div className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
                 <p>Calling hours are set once for your whole business.</p>
-                <Link href={href(`/c/${slug}/lead-sources`)} className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}>
+                <Link href={href(`/c/${slug}/lead-sources#${CALLING_HOURS_ANCHOR}`)} className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}>
                   Open leads and hours
                 </Link>
               </div>

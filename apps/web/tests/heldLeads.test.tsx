@@ -14,6 +14,7 @@ function renderHeld(held: Parameters<typeof HeldLeads>[0]["held"], holding: bool
       canWrite
       statusOf={() => "idle"}
       failure={null}
+      leadHref={(id) => `/c/acme/leads/${id}`}
       onRelease={NOOP}
       onDrop={NOOP}
     />,
@@ -50,10 +51,16 @@ describe("leads held after hours", () => {
       canWrite
       statusOf={() => "idle"}
       failure={failure}
+      leadHref={(id) => `/c/acme/leads/${id}`}
       onRelease={NOOP}
       onDrop={onDrop}
     />
   );
+
+  it("opens each lead's own page, which has the number of one who gave no name", () => {
+    render(list([{ ...LEADS[0], lead_name: "" }]));
+    expect(screen.getByRole("link", { name: "No name given" }).getAttribute("href")).toBe("/c/acme/leads/lead-0");
+  });
 
   it("keeps an answered lead in its place, so the next one does not slide under the pointer", () => {
     const dropped = vi.fn();

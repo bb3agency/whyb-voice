@@ -2,7 +2,7 @@
 
 import { Lock, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
@@ -16,7 +16,6 @@ import {
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
-  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
@@ -25,6 +24,9 @@ import {
 import type { LeadCalling, LeadCallingInput } from "@/lib/api/leadCalling";
 import { useClientRealm } from "@/lib/api/session";
 import { clockRange, clockWords } from "@/lib/clock";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { CALLING_HOURS_ANCHOR, openCallingHours } from "./callingHours";
 
 type Plan = LeadCallingInput;
 type Weekday = NonNullable<Plan["days"]>[number];
@@ -75,6 +77,9 @@ function laterWords(days: number): string {
   return days === 1 ? "The next day" : `${days} days later`;
 }
 
+/** `LeadCallingIn.holidays`' limit. */
+const HOLIDAYS_MAX = 60;
+
 /** `09:00:00` (the API) as `09:00` (the time input), and back. */
 const hhmm = (value: string | undefined) => (value ?? "").slice(0, 5);
 
@@ -101,6 +106,16 @@ function timeChoices(from: string, to: string, saved: string): string[] {
   for (let at = minutes(from); at <= minutes(to); at += 15)
     times.push(`${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`);
   return [...new Set(times)].sort();
+}
+
+/** "9am to 7pm · Mon to Sat": the days only when some are off, or a closed row hides that nobody calls on Sunday. */
+function whenWords(plan: Plan): string {
+  const hours = clockRange(plan.hours_start ?? "", plan.hours_end ?? "");
+  const on = DAYS.filter((day) => (plan.days ?? []).includes(day.key));
+  if (on.length === 0 || on.length === DAYS.length) return hours;
+  const first = DAYS.indexOf(on[0]);
+  const inARow = on.length > 2 && on.every((day, index) => DAYS[first + index] === day);
+  return `${hours} · ${inARow ? `${on[0].short} to ${on[on.length - 1].short}` : on.map((day) => day.short).join(", ")}`;
 }
 
 function problemOf(plan: Plan, windowStart: string, windowEnd: string): string | null {
@@ -158,6 +173,7 @@ function Group({
  */
 export function CallingPlan({
   plan,
+  shown,
   canWrite,
   refusal,
   saveStatus,
@@ -166,6 +182,8 @@ export function CallingPlan({
   onSave,
 }: {
   plan: { data?: LeadCalling; isLoading: boolean; error: unknown; refetch: () => unknown };
+  /** False while the page holds its panels back behind one waiting box. */
+  shown: boolean;
   canWrite: boolean;
   refusal: string | null;
   /** The save's state from the screen's `useActionFeedback`. */
@@ -176,12 +194,20 @@ export function CallingPlan({
 }) {
   const { session, href } = useClientRealm();
   const [draft, setDraft] = useState<Plan | null>(null);
-  const [holiday, setHoliday] = useState<string | null>(null);
-  const hoursBox = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     if (plan.data) setDraft(toInput(plan.data));
   }, [plan.data]);
+
+  const saved = plan.data ? toInput(plan.data) : null;
+  const dirty = draft !== null && saved !== null && JSON.stringify(draft) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
+
+  // Sent here to change the hours (`CALLING_HOURS_ANCHOR`).
+  const drawn = shown && draft !== null;
+  useEffect(() => {
+    if (drawn && window.location.hash === `#${CALLING_HOURS_ANCHOR}`) openCallingHours();
+  }, [drawn]);
 
   if (plan.isLoading || (!draft && !plan.error)) {
     return (
@@ -201,27 +227,11 @@ export function CallingPlan({
   const windowStart = hhmm(plan.data.window_start);
   const windowEnd = hhmm(plan.data.window_end);
   const problem = problemOf(draft, windowStart, windowEnd);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(toInput(plan.data));
   const set = (patch: Partial<Plan>) => setDraft({ ...draft, ...patch });
   const days = draft.days ?? [];
   const holidays = draft.holidays ?? [];
   const afterHoursLabel = AFTER_HOURS.find((o) => o.value === draft.after_hours)?.label ?? "";
   const newLeads = plan.data.new_leads_follow_up;
-
-  /** Opens the folded hours and puts the cursor in them. */
-  const showHours = () => {
-    const box = hoursBox.current;
-    const fold = box?.closest("details");
-    if (fold) fold.open = true;
-    box?.scrollIntoView?.({ block: "center" });
-    box?.focus({ preventScroll: true });
-  };
-
-  const addHoliday = () => {
-    if (!holiday || holidays.includes(holiday) || holidays.length >= 60) return;
-    set({ holidays: [...holidays, holiday].sort() });
-    setHoliday(null);
-  };
 
   return (
     <Section panel title="How new leads are called">
@@ -258,7 +268,7 @@ export function CallingPlan({
         <div className="-mx-(--panel-x,1.25rem) divide-y divide-line border-y border-line">
         <Group
           title="When to call"
-          status={clockRange(draft.hours_start ?? "", draft.hours_end ?? "")}
+          status={whenWords(draft)}
           hint="Campaigns use these too, unless one sets its own."
           open={problem !== null}
         >
@@ -268,7 +278,7 @@ export function CallingPlan({
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-2" aria-labelledby="calling-hours-label">
               <select
-                ref={hoursBox}
+                id={CALLING_HOURS_ANCHOR}
                 aria-label="Start calling at"
                 className={FIELD_INLINE}
                 value={draft.hours_start ?? ""}
@@ -340,24 +350,18 @@ export function CallingPlan({
           </fieldset>
 
           <div>
-            <div className="flex max-w-md flex-wrap items-end gap-2">
-              <DatePicker
-                label="Holidays (no calls)"
-                value={holiday}
-                onChange={setHoliday}
-                min={todayIST()}
-                isDisabled={(day) => holidays.includes(day)}
-                disabled={!canWrite}
-              />
-              <button
-                type="button"
-                className={SECONDARY_BUTTON}
-                disabled={!canWrite || !holiday}
-                onClick={addHoliday}
-              >
-                Add holiday
-              </button>
-            </div>
+            {/* The day pressed is the day added: a second button left a chosen day out of the save. */}
+            <DatePicker
+              label="Holidays (no calls)"
+              placeholder="Add a holiday"
+              value={null}
+              onChange={(day) => {
+                if (day && !holidays.includes(day)) set({ holidays: [...holidays, day].sort() });
+              }}
+              min={todayIST()}
+              isDisabled={(day) => holidays.includes(day)}
+              disabled={!canWrite || holidays.length >= HOLIDAYS_MAX}
+            />
             {holidays.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Holidays">
                 {holidays.map((day) => (
@@ -368,7 +372,7 @@ export function CallingPlan({
                     {holidayLabel(day)}
                     <button
                       type="button"
-                      aria-label={`Remove ${day}`}
+                      aria-label={`Remove ${holidayLabel(day)}`}
                       disabled={!canWrite}
                       className="rounded p-0.5 text-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:hover:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11"
                       onClick={() => set({ holidays: holidays.filter((d) => d !== day) })}
@@ -432,7 +436,7 @@ export function CallingPlan({
                 </option>
               ))}
             </select>
-            <span className={FIELD_HINT}>After that it shows as missed, with the reason.</span>
+            <span className={FIELD_HINT}>After that Call-backs says it ran out of time, and why.</span>
           </label>
         </Group>
 
@@ -478,7 +482,7 @@ export function CallingPlan({
             </button>
           ) : null}
           {problem ? (
-            <button type="button" className={`${TEXT_ACTION} text-danger!`} onClick={showHours}>
+            <button type="button" className={`${TEXT_ACTION} text-danger!`} onClick={openCallingHours}>
               Check the calling hours
             </button>
           ) : null}

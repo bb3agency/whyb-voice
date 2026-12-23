@@ -144,7 +144,7 @@ export function DeliveryLog({
         />
       ) : deliveries.length ? (
         <DataTable
-          label="Ingest activity"
+          label="Every delivery we received"
           rows={deliveryRowKeys(deliveries).map(([item, key]) => ({ item, key }))}
           columns={columns}
           getRowId={(row) => row.key}

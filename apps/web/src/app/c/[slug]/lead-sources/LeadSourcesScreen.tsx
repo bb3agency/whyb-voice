@@ -6,7 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import {
@@ -28,13 +28,14 @@ import {
   useReleaseHeldLead,
   useSaveLeadCalling,
 } from "@/lib/api/leadCalling";
-import { useClientSession } from "@/lib/api/session";
+import { useClientRealm } from "@/lib/api/session";
 
 import { AfterNotices, answered } from "../_ui/afterNotices";
 
 import { AddSourceDrawer } from "./AddSourceDrawer";
 import { FieldsDrawer } from "./FieldsDrawer";
 import { CallingPlan } from "./CallingPlan";
+import { openCallingHours } from "./callingHours";
 import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
@@ -58,7 +59,7 @@ import { sampleText } from "./testSample";
  * No `<h1>`: the shell prints "Leads & hours".
  */
 export function LeadSourcesScreen() {
-  const session = useClientSession();
+  const { session, href } = useClientRealm();
   const sources = useLeadSources(session);
   const activity = useIngestActivity(session);
   const create = useCreateLeadSource(session);
@@ -115,6 +116,8 @@ export function LeadSourcesScreen() {
   });
 
   const heldError = latestFailure(release, drop);
+
+  const panelsShown = answered(held) && answered(plan);
 
   const [adding, setAdding] = useState(false);
   const [rotating, setRotating] = useState<LeadSource | null>(null);
@@ -198,15 +201,23 @@ export function LeadSourcesScreen() {
           </>
         }
         actions={
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            disabled={!write.allowed}
-            title={write.reason ?? undefined}
-            className={PRIMARY_BUTTON}
-          >
-            Add source
-          </button>
+          <>
+            {/* Half of the page's name, folded three panels down. */}
+            {plan.data ? (
+              <button type="button" onClick={openCallingHours} className={SECONDARY_BUTTON}>
+                Calling hours
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              disabled={!write.allowed}
+              title={write.reason ?? undefined}
+              className={PRIMARY_BUTTON}
+            >
+              Add source
+            </button>
+          </>
         }
       />
       {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
@@ -214,7 +225,7 @@ export function LeadSourcesScreen() {
       {/* What needs a decision, then the proof that leads are called at once, then the
           sources, then the settings folded into rows: the five-part plan used to fill a
           phone screen before any source showed. */}
-      <AfterNotices ready={answered(held) && answered(plan)} label="Loading your lead sources">
+      <AfterNotices ready={panelsShown} label="Loading your lead sources">
         <HeldLeads
           held={held}
           holding={plan.data?.after_hours === "hold"}
@@ -228,6 +239,7 @@ export function LeadSourcesScreen() {
               ? null
               : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
           }
+          leadHref={(leadId) => href(`/c/${session.orgSlug}/leads/${leadId}`)}
           onRelease={releaseFeedback.run}
           onDrop={dropFeedback.run}
         />
@@ -251,6 +263,7 @@ export function LeadSourcesScreen() {
 
         <CallingPlan
           plan={plan}
+          shown={panelsShown}
           canWrite={write.allowed}
           refusal={write.reason}
           saveStatus={savePlanFeedback.status}
