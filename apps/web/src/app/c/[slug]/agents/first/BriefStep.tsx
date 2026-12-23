@@ -64,8 +64,9 @@ export const BRIEF_TITLE = "What should your agent do?";
  * the audio is deleted as soon as it is heard. Files (a price list, a menu) are added beside
  * the words or instead of them, by the button or by dropping one on the card.
  *
- * Only the brief is saved on Continue. The job and a changed language are held in the
- * browser (`holdCardPick`) and sent after the agent is made; see `CardPick` for why.
+ * The brief and the job are saved on Continue, so the questions after it fit the job. The job
+ * and a changed language are also held in the browser (`holdCardPick`) until the agent is made;
+ * see `CardPick` for why.
  */
 export function BriefStep({
   run,
@@ -150,7 +151,7 @@ export function BriefStep({
   const submit = () => {
     if (job === null) return;
     holdCardPick(slug, { job });
-    save.mutate({ brief: text.trim() }, { onSuccess: onDone });
+    save.mutate({ brief: text.trim(), job }, { onSuccess: onDone });
   };
 
   return (
@@ -389,7 +390,7 @@ function ExampleList({
                   {example.label}
                   {inBox ? <span className="font-normal text-ink-muted"> · in the box</span> : null}
                 </span>
-                <span className="line-clamp-2 block text-meta text-ink-muted">{example.text}</span>
+                <span className="block text-meta text-ink-muted">{example.text}</span>
               </span>
             </button>
           </li>

@@ -6,10 +6,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Bot,
-  MessageSquare,
   PencilLine,
   PhoneCall,
-  PhoneOff,
   RotateCcw,
   Sprout,
   Target,
@@ -48,6 +46,7 @@ import { lookup } from "@/lib/lookup";
 import { CallStage, limitIcon, type CallPhase } from "./LiveStage";
 import { AGREEMENTS_TICK, AgreementsTick } from "./AgreementsTick";
 import { FirstWordsPlayer } from "./FirstWordsPlayer";
+import { EverythingItSays, TypeToIt } from "./SaysAndTry";
 import { WorkOpening } from "./OpeningLine";
 import { StepScreen, TICK_LIST, TickRow } from "./shell";
 import { FIRST } from "../../_ui/copy";
@@ -80,40 +79,26 @@ export function isLimitRule(rule: string | null | undefined): boolean {
  */
 export const NO_TEST_LINE_RULE = "trial_calling_not_ready";
 
-function NoTestLine({
-  agentId,
-  name,
-  detail,
-  trainingHref,
-  changeHref,
-}: {
-  agentId: string;
-  name: string;
-  detail: string | null | undefined;
-  trainingHref: string;
-  changeHref: string;
-}) {
+/** No test line: what it says, and the agent answering it by typing, on this step. */
+function NoTestLine({ agent, work, detail }: { agent: Agent; work: FirstWork; detail: string | null | undefined }) {
+  const { session } = useClientRealm();
   return (
-    <CallStage
-      phase="limit"
-      agentId={agentId}
-      name={name}
-      title="No test line yet"
-      icon={PhoneOff}
-      detail={detail ?? "Phone test calls are not switched on yet."}
-      actions={
-        <>
-          <Link href={trainingHref} className={PRIMARY_BUTTON}>
-            <MessageSquare aria-hidden className="h-4 w-4" />
-            Type to it instead
-          </Link>
-          <Link href={changeHref} className={SECONDARY_BUTTON}>
-            <PencilLine aria-hidden className="h-4 w-4" />
-            Change what it says
-          </Link>
-        </>
-      }
-    />
+    <>
+      <WorkOpening work={work} lang={agent.language_primary} />
+      <FirstWordsPlayer
+        session={session}
+        agentId={agent.id}
+        work={work.ready ? work : null}
+        lang={agent.language_primary}
+        version={work.opening}
+        boxed={false}
+      />
+      <EverythingItSays work={work} open />
+      <div className="border-t border-line pt-5">
+        <TypeToIt agent={agent} work={work} />
+      </div>
+      <p className="text-meta text-ink-muted">{detail ?? "Phone test calls are not switched on yet."}</p>
+    </>
   );
 }
 
@@ -145,6 +130,7 @@ export function HearItStep({
   readyMade = false,
   onBack,
   onEnded,
+  onSkip,
 }: {
   agent: Agent;
   work: FirstWork;
@@ -154,6 +140,8 @@ export function HearItStep({
   readyMade?: boolean;
   onBack: () => void;
   onEnded: (call: CallSummary) => void;
+  /** On without a call, where none can be placed. */
+  onSkip: () => void;
 }) {
   const { session } = useClientRealm();
   const panel = useTrialPanel(session);
@@ -175,7 +163,7 @@ export function HearItStep({
       </StepScreen>
     );
   return (
-    <CallYou agent={agent} work={work} jobs={jobs} calls={calls} business={business} readyMade={readyMade} onBack={onBack} onEnded={onEnded} />
+    <CallYou agent={agent} work={work} jobs={jobs} calls={calls} business={business} readyMade={readyMade} onBack={onBack} onEnded={onEnded} onSkip={onSkip} />
   );
 }
 
@@ -203,6 +191,7 @@ function CallYou({
   readyMade,
   onBack,
   onEnded,
+  onSkip,
 }: {
   agent: Agent;
   work: FirstWork;
@@ -212,6 +201,7 @@ function CallYou({
   readyMade: boolean;
   onBack: () => void;
   onEnded: (call: CallSummary) => void;
+  onSkip: () => void;
 }) {
   const { session, href } = useClientRealm();
   const panel = useTrialPanel(session);
@@ -358,7 +348,6 @@ function CallYou({
   };
 
   const intro = callIntroFor(jobs, business);
-  const trainingHref = href(`/c/${session.orgSlug}/agents/${agent.id}?section=training`);
 
   const credit = href(`/c/${session.orgSlug}/billing?tab=credits`);
   const change = href(workHref(session.orgSlug, work));
@@ -395,7 +384,7 @@ function CallYou({
           creditHref={credit}
           changeHref={change}
           voiceHref={voice}
-          trainingHref={trainingHref}
+          work={work}
         />
     );
   }
@@ -409,15 +398,24 @@ function CallYou({
   // Nothing to fill in or tick for a call that cannot be made: the reason and its way on, alone.
   if (blocked)
     return (
-      <StepScreen title={`Hear ${agent.name} on your phone`} onBack={onBack}>
+      <StepScreen
+        title={noTestLine ? `Meet ${agent.name}` : `Hear ${agent.name} on your phone`}
+        hint={noTestLine ? "This is what it says. Type to it below." : undefined}
+        onBack={onBack}
+        // Its chat box is a form of its own.
+        asForm={!noTestLine}
+        primary={
+          noTestLine ? (
+            <>
+              Continue
+              <ArrowRight aria-hidden className="h-4 w-4" />
+            </>
+          ) : undefined
+        }
+        onSubmit={noTestLine ? onSkip : undefined}
+      >
         {noTestLine ? (
-          <NoTestLine
-            agentId={agent.id}
-            name={agent.name}
-            detail={blocked}
-            trainingHref={trainingHref}
-            changeHref={change}
-          />
+          <NoTestLine agent={agent} work={work} detail={blocked} />
         ) : (
           <LimitStage
             agent={agent}
@@ -651,7 +649,7 @@ function CallInProgress({
   creditHref,
   changeHref,
   voiceHref,
-  trainingHref,
+  work,
 }: {
   /** The step's own heading, and what the call will be like. */
   title: string;
@@ -680,7 +678,7 @@ function CallInProgress({
   changeHref: string;
   voiceHref: string;
   /** The agent's Training tab, where it can be typed to when there is no test line. */
-  trainingHref: string;
+  work: FirstWork;
 }) {
   const { session } = useClientRealm();
   const queries = useQueryClient();
@@ -762,7 +760,7 @@ function CallInProgress({
   // stopped, so a wrong one can be put right.
   const stopped = phase === "limit" || phase === "missed" || phase === "error";
   const onScreen = (stage: ReactNode, below: ReactNode = null) => (
-    <StepScreen title={title} hint={stopped ? undefined : intro} onBack={stopped ? onStartOver : undefined}>
+    <StepScreen title={title} hint={stopped ? undefined : intro} onBack={stopped ? onStartOver : undefined} asForm={!noTestLine}>
       {stage}
       {below}
     </StepScreen>
@@ -845,13 +843,7 @@ function CallInProgress({
     case "limit":
       return onScreen(
         noTestLine ? (
-          <NoTestLine
-            agentId={agent.id}
-            name={agent.name}
-            detail={refused ?? placed?.blocked_reason}
-            trainingHref={trainingHref}
-            changeHref={changeHref}
-          />
+          <NoTestLine agent={agent} work={work} detail={refused ?? placed?.blocked_reason} />
         ) : (
           <LimitStage
             agent={agent}

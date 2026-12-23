@@ -103,7 +103,7 @@ export function useStartFirstWork(session: Session) {
 }
 
 export function useSaveBrief(session: Session) {
-  return useFirstRunWrite<{ brief: string }>(session, "/brief", "PUT");
+  return useFirstRunWrite<{ brief: string; job?: "answer_calls" | "call_leads" }>(session, "/brief", "PUT");
 }
 
 export function useSaveAnswers(session: Session) {

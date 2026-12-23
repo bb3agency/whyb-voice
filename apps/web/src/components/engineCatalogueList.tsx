@@ -140,6 +140,7 @@ export function EngineVoiceList({
   agentLanguage = null,
   audition,
   staff = false,
+  ownLanguageOnly = false,
 }: {
   catalogue: UseQueryResult<EngineCatalogue>;
   /** Read by our own staff, to whom the client is not "you". */
@@ -148,6 +149,8 @@ export function EngineVoiceList({
   agentLanguage?: string | null;
   /** Present, a Studio card can say this agent's opening. */
   audition?: AuditionControl;
+  /** Only the voices for the agent's language, with no filter bar. */
+  ownLanguageOnly?: boolean;
   /** The agent's own voice when the list does not offer it (`useHeldVoice`), shown selected. */
   held?: EngineCatalogueVoice | null;
   /** The agent has a voice that neither the list nor the server names any more. */
@@ -213,7 +216,7 @@ export function EngineVoiceList({
         name="engine-voice"
         value={control ? entry.voice_id : null}
         label={entry.label}
-        suffix={entry.is_custom ? "made for this platform" : undefined}
+        suffix={staff && entry.is_custom ? "made for this platform" : undefined}
         facts={shelfFacts(entry) || undefined}
         detail={entry.language_note}
         reason={ownOffPicker || entry.offerable ? null : entry.reason}
@@ -277,7 +280,7 @@ export function EngineVoiceList({
           No voice yet. {lockReason ? "It needs" : "Pick one: it needs"} one before it can take or make calls.
         </p>
       ) : null}
-      <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />
+      {ownLanguageOnly ? null : <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />}
       {listed.length === 0 ? (
         <p className="text-body text-ink-muted">No voice is offered yet.</p>
       ) : (
@@ -556,9 +559,12 @@ export function ClientEngineVoices({
   session,
   agentId,
   onSaved,
+  ownLanguageOnly = false,
 }: {
   session: Session;
   agentId: string;
+  /** The first agent: the voices that speak its language, with no filters over a short list. */
+  ownLanguageOnly?: boolean;
   /** Runs after a voice is saved: the new-agent flow moves on to its next step. */
   onSaved?: () => void;
 }) {
@@ -589,6 +595,7 @@ export function ClientEngineVoices({
       agentLanguage={agent.data?.language_primary ?? null}
       // Hearing an opening spends one of the day's samples, which only the owner may do.
       audition={lockReason === null ? { session, agentId } : undefined}
+      ownLanguageOnly={ownLanguageOnly}
       price={price}
       surcharge={surcharge !== null && compareRates(surcharge, "0") === "dearer" ? surcharge : null}
     />
@@ -778,7 +785,7 @@ function VoiceAudition({ control, voice }: { control: AuditionControl; voice: En
         ) : (
           <Play aria-hidden className="h-4 w-4" />
         )}
-        <span aria-hidden>{playing ? "Pause" : "Your opening"}</span>
+        <span aria-hidden>{playing ? "Pause" : "Listen"}</span>
       </ActionButton>
       {failure && (
         <p role="status" className="basis-full text-meta text-warn">

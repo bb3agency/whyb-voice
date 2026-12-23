@@ -12,8 +12,15 @@ THE MODEL'S WORDS NOW REACH THE SCREEN, so `written_questions` is a hard gate ra
 repair: plain English only, no link, no markdown, no emoji, the length caps below, and a kind
 that fits the profile section it names. An item that fails ANY rule is dropped whole, never
 trimmed or reworded, because a repaired sentence is a sentence nobody wrote. With no model,
-or nothing left after the gate, the questions are today's fixed set in the same shape
-(`fallback_questions`): the profile's empty sections, in order.
+or nothing left after the gate, the questions are a fixed set in the same shape
+(`fallback_questions`): what callers of this kind of business ask that nothing answers yet,
+then the profile's empty sections.
+
+WHAT CALLERS ASK COMES FIRST (founder, 24 Dec 2026). Each business type lists the facts its
+callers ring about (`verticals.json` `facts`: a property office's projects, approvals and site
+visits). The run asked general questions and left those for a checklist the owner met only
+afterwards; now both writers are given the ones still open, and an answer is stored as that very
+fact (`Question.slot`), which takes it off the checklist.
 """
 
 from __future__ import annotations
@@ -27,6 +34,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import LivePattern, say
+from whyb_shared.verticals import FactSlot
 
 from apps.api.agents.call_rules import BASED_IN, CALLS_BETWEEN, OPEN, SERVES
 from apps.api.agents.starters import TRADES, vertical_of
@@ -90,6 +98,8 @@ class Question:
     kind: QuestionKind
     options: tuple[str, ...] = ()
     maps_to: ProfileTopic | None = None
+    #: The business type's fact it asks for (`FactSlot.key`), with `maps_to` `facts`.
+    slot: str | None = None
 
     def stored(self) -> dict[str, Any]:
         return {
@@ -99,6 +109,7 @@ class Question:
             "kind": self.kind,
             "options": list(self.options),
             "maps_to": self.maps_to,
+            "slot": self.slot,
         }
 
 
@@ -124,6 +135,8 @@ class QuestionWords:
     quotes_prices: bool | None = None
     #: False only when the business neither takes bookings nor takes orders.
     goes_ahead: bool | None = None
+    #: What callers of this kind of business ask that its profile does not answer yet.
+    open_slots: tuple[FactSlot, ...] = ()
 
     @property
     def keeps_hours(self) -> bool | None:
@@ -137,7 +150,10 @@ class QuestionWords:
 
 
 async def question_words(session: AsyncSession, *, tenant_id: UUID) -> QuestionWords:
+    from apps.api.insights.detection import withheld_topics
+    from apps.api.teach.questions import open_slots
     from apps.api.tenancy.business_copy import capabilities_for
+    from apps.api.tenancy.business_profile import load_profile
     from apps.api.tenancy.profile_wording import stored_wording
 
     caps = await capabilities_for(session, tenant_id)
@@ -152,6 +168,15 @@ async def question_words(session: AsyncSession, *, tenant_id: UUID) -> QuestionW
         has_premises=caps.has_premises.applies,
         quotes_prices=False if no_prices else caps.quotes_prices.applies,
         goes_ahead=False if books is False and orders is False else None,
+        open_slots=tuple(
+            await open_slots(
+                session,
+                tenant_id=tenant_id,
+                answered=await load_profile(session, tenant_id=tenant_id),
+                withheld=withheld_topics(caps),
+                caps=caps,
+            )
+        ),
     )
 
 
@@ -238,6 +263,11 @@ def fixed_question(
     )
 
 
+def slot_question(slot: FactSlot, *, question_id: str) -> Question:
+    """The fixed question for one fact callers of this kind of business ask about."""
+    return Question(question_id, slot.question, slot.hint, "text", maps_to="facts", slot=slot.key)
+
+
 #: The question every owner is asked after the written ones (D-945, founder, 30 Oct 2026): its
 #: answer is the fact an agent that calls leads may say in its value step. A fixed question,
 #: so it is asked whether or not a model wrote the others; it names no profile section, so the
@@ -297,10 +327,22 @@ def fallback_questions(
     limit: int,
     words: QuestionWords | None = None,
 ) -> list[Question]:
-    """The fixed questions for the profile's empty sections, in order, ids `q1`.. ."""
+    """What callers of this kind of business ask that is still open, then the profile's empty
+    sections, in order, ids `q1`.. . One place is kept for a section, so an account whose type
+    lists many facts is still asked for its address or hours."""
     words = words or QuestionWords()
-    out: list[Question] = []
     answered = closed_topics(profile, words)
+    sections = [
+        topic
+        for topic in PROFILE_TOPICS
+        if topic not in answered
+        and fixed_question(topic, vertical_template, question_id="q", words=words) is not None
+    ]
+    kept = limit - (1 if sections else 0)
+    out = [
+        slot_question(slot, question_id=f"q{at}")
+        for at, slot in enumerate(words.open_slots[: max(0, kept)], 1)
+    ]
     for topic in PROFILE_TOPICS:
         if topic in answered or len(out) >= limit:
             continue
@@ -353,7 +395,8 @@ def given_in(description: str) -> Given:
 #: A question about when the agent may call, about what it must never say, and about the
 #: areas a business serves.
 _ASKS_CALLING_HOURS: Final = re.compile(
-    r"\b(?:when|what\s+time|which\s+hours|hours)\b.*\bcall", re.IGNORECASE
+    r"\b(?:when|what\s+times?|which\s+(?:hours|times?)|hours)\b.*\bcall(?:s|ed|ing)?\b",
+    re.IGNORECASE,
 )
 _ASKS_RULES: Final = re.compile(r"\b(?:never|must\s+not|should\s+not|avoid)\b", re.IGNORECASE)
 _ASKS_SERVICE_AREA: Final = LivePattern(
@@ -361,12 +404,19 @@ _ASKS_SERVICE_AREA: Final = LivePattern(
 )
 
 
-def _asks_given(question: Question, given: Given, words: QuestionWords) -> bool:
-    """Whether `question` asks what the description already says, files the areas served as
+def _asks_given(
+    question: Question, given: Given, words: QuestionWords, *, answers_only: bool = False
+) -> bool:
+    """Whether `question` asks what the description already says, asks an agent that only
+    answers calls when it may call, files the areas served as
     the business's address, or asks the areas served of a business nobody comes to and that
     neither books nor takes orders, which has none."""
     prompt = question.prompt
-    if given.calling_hours and _ASKS_CALLING_HOURS.search(prompt):
+    if (
+        (given.calling_hours or answers_only)
+        and question.maps_to != "hours"
+        and _ASKS_CALLING_HOURS.search(prompt)
+    ):
         return True
     if question.maps_to == "location" and _ASKS_SERVICE_AREA.search(prompt):
         # The areas served filed as the business's address (W3.11): the answer would land
@@ -447,7 +497,11 @@ def _plain(value: object, *, limit: int, required: bool) -> str | None:
 
 
 def _written_one(
-    raw: object, *, question_id: str, closed: frozenset[ProfileTopic]
+    raw: object,
+    *,
+    question_id: str,
+    closed: frozenset[ProfileTopic],
+    slots: frozenset[str] = frozenset(),
 ) -> Question | None:
     if not isinstance(raw, dict):
         return None
@@ -477,7 +531,12 @@ def _written_one(
         return None
     else:
         kept = ()
-    return Question(question_id, prompt, hint, kind, options=kept, maps_to=maps_to)
+    slot = raw.get("slot")
+    # A fact named that is not open (answered, asked already, or another trade's) is a question
+    # about something this owner is not asked here.
+    if slot is not None and (slot not in slots or maps_to != "facts"):
+        return None
+    return Question(question_id, prompt, hint, kind, options=kept, maps_to=maps_to, slot=slot)
 
 
 def written_questions(
@@ -485,24 +544,37 @@ def written_questions(
     profile: Profile,
     words: QuestionWords | None = None,
     given: Given | None = None,
+    *,
+    answers_only: bool = False,
 ) -> list[Question]:
     """The model's questions that pass every rule, in its order, at most `MAX_WRITTEN`, each
     profile section asked about once (the open `facts` section excepted), none about a
     section this business does not have and none asking what the description already says
-    (`given`). Ids are ours (`q1`..), never the model's."""
+    (`given`), nor asking an agent that only answers calls when it may call. Ids are ours
+    (`q1`..), never the model's."""
     words = words or QuestionWords()
     closed = set(closed_topics(profile, words))
+    slots = {slot.key for slot in words.open_slots}
     out: list[Question] = []
     for item in raw:
         if len(out) >= MAX_WRITTEN:
             break
-        question = _written_one(item, question_id=f"q{len(out) + 1}", closed=frozenset(closed))
-        if question is None or _asks_given(question, given or Given(), words):
+        question = _written_one(
+            item,
+            question_id=f"q{len(out) + 1}",
+            closed=frozenset(closed),
+            slots=frozenset(slots),
+        )
+        if question is None or _asks_given(
+            question, given or Given(), words, answers_only=answers_only
+        ):
             continue
         if question.prompt.casefold() in {q.prompt.casefold() for q in out}:
             continue
         if question.maps_to is not None and question.maps_to not in REPEATABLE_TOPICS:
             closed.add(question.maps_to)
+        if question.slot is not None:
+            slots.discard(question.slot)
         out.append(question)
     return out
 
@@ -532,6 +604,7 @@ def stored_questions(rows: Sequence[object], vertical_template: str | None) -> l
                 kind=row["kind"],
                 options=tuple(str(o) for o in row.get("options") or ()),
                 maps_to=row.get("maps_to"),
+                slot=row.get("slot"),
             )
         )
     return out

@@ -53,7 +53,6 @@ import { WeekActions, WeekRecap } from "./WeekRecap";
 import { ExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
 import { HOME } from "./_ui/copy";
 import { JobStartersCard } from "./JobStartersCard";
-import { isAnsweringNow } from "@/lib/agentState";
 
 // The trial's test-call panel (its form, meter and call follow-up) is only drawn on a trial,
 // so an account past its trial never downloads it.
@@ -325,18 +324,18 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // While the account is still being set up the steps ARE the page; afterwards they stand beside
   // the figures as "Needs you".
   const settingUp = firstAgent !== null || goLiveOffered(goLive.data);
-  // THE BRIEF CARD (W12.1): the first block while no agent is live, a row under the
-  // results after; only for a role that may create agents.
+  // THE BRIEF CARD (W12.1): the first block while there is no agent, a row under the results
+  // after, so an owner who just gave one its job is not asked for it again (24 Dec 2026); only for a role that may create agents.
   // Null until the roster is read; a failed read shows neither (the roster says why).
-  const anyLive = agents.isSuccess ? agents.data.some(isAnsweringNow) : null;
+  const hasAgent = agents.isSuccess ? agents.data.length > 0 : null;
   const jobs =
     agentAccess.allowed && agents.isSuccess ? (
       <JobStartersCard
         session={session}
         slug={slug}
         href={(path) => href(`/c/${slug}${path}`)}
-        folded={anyLive === true}
-        firstAgent={agents.data.length === 0}
+        folded={hasAgent === true}
+        firstAgent={hasAgent === false}
       />
     ) : null;
   const nextSteps = (
@@ -469,7 +468,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
 
         {/* With no agent live, giving one a job is the page; the steps lead while the account is
             being set up. Each fact on this page is still said once. */}
-        {anyLive === false ? jobs : null}
+        {hasAgent === false ? jobs : null}
         {settingUp ? nextSteps : null}
 
         {/* `place` is the order on a phone, where both columns are one. */}
@@ -560,7 +559,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
             {/* The charts people kept from the assistant (D-934). Nothing until one is pinned. */}
             <PinnedCards session={session} realm="client" canEdit={pinAccess.allowed} />
           </InOrder>
-          <InOrder place={11}>{anyLive === true ? jobs : null}</InOrder>
+          <InOrder place={11}>{hasAgent === true ? jobs : null}</InOrder>
         </PageColumns>
       </PageStack>
     </>

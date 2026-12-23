@@ -112,6 +112,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // Back and on "Talk it through with Pip", and each spoken piece used a recording.
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [given, setGiven] = useState<GivenAnswers | null>(null);
+  const [typedName, setTypedName] = useState<string | null>(null);
 
   const workLoaded = (lineId === null || line.data !== undefined) && (campaignId === null || campaign.data !== undefined);
   const loaded =
@@ -223,6 +224,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
             defaultLanguage={readCardPick(slug).language ?? startLanguage ?? ""}
             onBack={() => setStage("questions")}
             onDone={setStage}
+            onName={setTypedName}
           />
         );
         break;
@@ -255,6 +257,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
                 setLastCall(ended);
                 setStage("result");
               }}
+              onSkip={() => setStage("team")}
             />
           ) : agent && work ? (
             <WritingStep
@@ -296,12 +299,16 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const voiceStep = run.data?.build.steps.find((entry) => entry.step === "voice");
   const voiceNote = voicePickNote(voiceStep?.fallback, voiceStep?.not_female);
   // The job stays in this tab until the agent is made, so the card reads it from there.
-  const picked = readCardPick(slug).job;
+  const held = readCardPick(slug);
+  const picked = held.job;
+  const naming = stage === "agent" && agent === null;
   const card = (compact: boolean) => (
     <AgentTakingShape
       agent={agent}
       jobs={work ? (run.data?.jobs ?? []) : []}
-      language={run.data?.language_primary ?? null}
+      // Before the agent is made the card shows the name and language it is about to get.
+      proposed={naming ? (typedName ?? run.data?.default_agent.name ?? null) : null}
+      language={run.data?.language_primary ?? (naming ? (held.language ?? startLanguage) : null)}
       brief={run.data?.brief ?? null}
       pieces={pieces}
       loaded={stage !== null}

@@ -58,6 +58,7 @@ export function AgentTakingShape({
   picked = null,
   picking = false,
   opening = true,
+  proposed = null,
 }: {
   agent: Agent | null;
   jobs: readonly FirstRunJob[];
@@ -81,9 +82,11 @@ export function AgentTakingShape({
   picking?: boolean;
   /** Whether the card quotes what the work says first; the step may be saying it already. */
   opening?: boolean;
+  /** The name in the box while the agent is being named. */
+  proposed?: string | null;
 }) {
   const fresh = useFreshlyDone(pieces, loaded);
-  const title = agent?.name ?? null;
+  const title = agent?.name ?? (proposed?.trim() || null);
   // The open card lists the jobs in their own row, so its header names only the language;
   // the closed phone line has no rows, so it says the job too, once there is one.
   const subtitle = compact ? jobsTitle(jobs) : null;

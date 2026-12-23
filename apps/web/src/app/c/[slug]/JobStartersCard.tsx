@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * THE BRIEF CARD ON HOME (W12.1, W12.2). While no agent is live it is the dashboard's
+ * THE BRIEF CARD ON HOME (W12.1, W12.2). While there is no agent it is the dashboard's
  * first block: the first card's question ("What should your agent do?", lane 1's
- * `BRIEF_TITLE`) and the jobs this business may give, up to six, to pick from. Once one
- * agent is live it folds to a single "Give an agent a new job" row under the results, with
+ * `BRIEF_TITLE`) and the jobs this business may give, up to six, to pick from. Once there is
+ * one it folds to a single "Give an agent a new job" row under the results, with
  * the jobs behind a tap. Never drawn
  * for a role that cannot create agents (the dashboard decides).
  *
@@ -37,7 +37,7 @@ export function JobStartersCard({
   session: Session;
   slug: string;
   href: (path: string) => string;
-  /** One agent is live: a row under the results rather than the page's first block. */
+  /** There is an agent: a row under the results rather than the page's first block. */
   folded: boolean;
   /** No agent yet: a job starts the first one. */
   firstAgent: boolean;

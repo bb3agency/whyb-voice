@@ -32,6 +32,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.verticals import FactSlot
 
 from apps.api.agents.lifecycle import update_agent
 from apps.api.agents.script_builder import load_agent_script, rewrite_script
@@ -59,11 +60,14 @@ from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.business_profile import (
     DAYS,
     FAQ_ANSWER_MAX,
+    MAX_FACTS,
     MAX_FAQS,
     Branch,
+    BusinessFact,
     DayHours,
     Faq,
     ServiceItem,
+    fact_slots,
     load_profile,
 )
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
@@ -113,13 +117,15 @@ class RunState:
     campaign_id: UUID | None = None
 
 
-def brief_hash(brief: str, document_ids: Sequence[UUID] = ()) -> str:
-    """What the follow-up questions were written from: the brief, and the documents beside
-    it, so adding or removing one asks again. A run with no documents keeps the hash it
-    had before D-918."""
+def brief_hash(brief: str, document_ids: Sequence[UUID] = (), job: str | None = None) -> str:
+    """What the follow-up questions were written from: the brief, the documents beside it and
+    the job picked with it, so changing any of them asks again. A run with neither keeps the
+    hash it had before D-918."""
     words = " ".join(brief.split()).casefold()
     if document_ids:
         words += "\n" + ",".join(str(i) for i in document_ids)
+    if job:
+        words += f"\njob {job}"
     return hashlib.sha256(words.encode()).hexdigest()
 
 
@@ -314,8 +320,14 @@ async def _vertical(session: AsyncSession) -> str | None:
     return None if value is None else str(value)
 
 
-async def save_brief(session: AsyncSession, *, tenant_id: UUID, brief: str) -> RunState:
-    """Keep the brief and find the follow-up questions for it.
+async def save_brief(
+    session: AsyncSession, *, tenant_id: UUID, brief: str, job: str | None = None
+) -> RunState:
+    """Keep the brief and the job picked with it, and find the follow-up questions for them.
+
+    The job is kept here so the questions fit it: an owner whose agent answers calls was asked
+    when it may call people (founder, 24 Dec 2026). Its work is still drafted only once there
+    is an agent (`work.start_work`), and a run whose work exists keeps that work's job.
 
     A brief with something to read is sent to the model to write questions (queued, once per
     distinct brief, at most `MAX_QUESTION_RUNS` times); a short one, or one past that bound,
@@ -324,10 +336,17 @@ async def save_brief(session: AsyncSession, *, tenant_id: UUID, brief: str) -> R
     row = await _ensure(session, tenant_id=tenant_id)
     cleaned = brief.strip()
     documents = [d.upload_id for d in await read_documents(session, list(row.document_ids or []))]
-    digest = brief_hash(cleaned, documents) if cleaned or documents else None
+    if row.line_id is not None or row.campaign_id is not None:
+        job = None
+    asked_for = job or next(iter(row.jobs or []), None)
+    digest = brief_hash(cleaned, documents, asked_for) if cleaned or documents else None
     await session.execute(
-        text("UPDATE first_runs SET brief = :brief, updated_at = now() WHERE id = :id"),
-        {"id": row.id, "brief": cleaned or None},
+        text(
+            "UPDATE first_runs SET brief = :brief, updated_at = now(), "
+            "jobs = CASE WHEN CAST(:job AS text) IS NULL THEN jobs "
+            "ELSE ARRAY[CAST(:job AS text)] END WHERE id = :id"
+        ),
+        {"id": row.id, "brief": cleaned or None, "job": job},
     )
     await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned)
     # The owner's own words describe the business as well as a list of what it sells does:
@@ -578,6 +597,26 @@ class Answers:
     #: The open `facts` answers, each as the FAQ it becomes: the question as asked, the
     #: owner's answer.
     facts: tuple[Faq, ...] = ()
+    #: The business type's facts answered, by slot key.
+    slots: tuple[tuple[str, str], ...] = ()
+
+
+def _merged_facts(
+    existing: list[BusinessFact], slots: Sequence[FactSlot], added: tuple[tuple[str, str], ...]
+) -> list[BusinessFact]:
+    """The profile's facts with the slots answered, each under its type's own label; one on
+    file for the same slot takes the new answer."""
+    labels = {slot.key: slot.label for slot in slots}
+    new = {key: value for key, value in added if key in labels}
+    kept = [fact for fact in existing if fact.slot not in new]
+    room = MAX_FACTS - len(kept)
+    return [
+        *kept,
+        *[
+            BusinessFact(slot=key, label=labels[key], value=value)
+            for key, value in list(new.items())[: max(0, room)]
+        ],
+    ]
 
 
 def _merged_faqs(existing: list[Faq], added: tuple[Faq, ...]) -> list[Faq]:
@@ -661,6 +700,10 @@ async def save_answers(
         patch["booking_rules"] = answers.booking.strip()
     if answers.facts:
         patch["faqs"] = _merged_faqs(profile.faqs, answers.facts)
+    if answers.slots:
+        patch["facts"] = _merged_facts(
+            profile.facts, await fact_slots(session, tenant_id=tenant_id), answers.slots
+        )
     if not patch:
         return set()
     steps, _updated = await save_profile(
@@ -740,7 +783,12 @@ def _profile_part(pairs: Sequence[tuple[GivenAnswer, Question]]) -> Answers:
         facts=tuple(
             Faq(question=question.prompt, answer=answer.text.strip())
             for answer, question in pairs
-            if question.maps_to == "facts" and answer.text
+            if question.maps_to == "facts" and answer.text and question.slot is None
+        ),
+        slots=tuple(
+            (question.slot, answer.text.strip())
+            for answer, question in pairs
+            if question.slot is not None and answer.text
         ),
     )
 
@@ -751,6 +799,7 @@ def _stored(answer: GivenAnswer, question: Question) -> dict[str, Any]:
         "prompt": question.prompt,
         "kind": question.kind,
         "maps_to": question.maps_to,
+        "slot": question.slot,
         "choices": list(answer.choices),
         "text": None if answer.text is None else answer.text.strip(),
         "services": [item.model_dump(mode="json") for item in answer.services],

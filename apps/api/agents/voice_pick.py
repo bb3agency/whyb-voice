@@ -33,7 +33,8 @@ admin renames it, so the voice is chosen among female voices first (the default 
 `gender`, which is the admin's voice's own when one is set): a Studio voice of that gender,
 else a Clear one (`no_female_studio_voice` when Studio could have been used but has no woman's
 voice for the language). Only when none can be chosen on either rung is the best voice kept,
-flagged `not_female` so the card says so. A voice whose provider states no gender is not
+flagged `not_female` so the card says so. The operator's gender tag wins over the provider's
+word, as on the client shelf (`stated_gender`). A voice neither of them gives a gender is not
 counted as either: the name must match what the caller hears. Nor is it flagged when it is
 the one kept: the card's "No woman's voice speaks this language yet" would then be said of a
 voice that may well be a woman's, beside a list naming it as one that speaks the language.
@@ -104,22 +105,31 @@ def gender_of(stated: str | None) -> Gender | None:
     return None
 
 
+def stated_gender(row: HostedVoiceRow) -> Gender | None:
+    """The operator's tag, else the provider's word: an own-key voice has only the tag."""
+    return row.gender_tag or gender_of(row.gender)
+
+
 async def voice_gender(session: AsyncSession, voice_id: str | None) -> Gender | None:
-    """The gender the voice catalogue states for `voice_id`, or None (no voice, a voice the
-    catalogue does not hold, or one whose provider states none). The catalogue has no tenant,
+    """The gender `voice_id` is given in the voice catalogue, the operator's tag first, or None
+    (no voice, one the catalogue does not hold, or one given none). The catalogue has no tenant,
     so any session reads it."""
     if not voice_id:
         return None
     stated = (
         await session.execute(
-            text("SELECT gender FROM platform_voice_catalog WHERE voice_id = :v"), {"v": voice_id}
+            text(
+                "SELECT COALESCE(gender_tag, gender) FROM platform_voice_catalog "
+                "WHERE voice_id = :v"
+            ),
+            {"v": voice_id},
         )
     ).scalar()
     return gender_of(None if stated is None else str(stated))
 
 
 def _of_gender(rows: list[HostedVoiceRow], gender: Gender) -> list[HostedVoiceRow]:
-    return [row for row in rows if gender_of(row.gender) == gender]
+    return [row for row in rows if stated_gender(row) == gender]
 
 
 def _base(tag: str | None) -> str:
@@ -260,9 +270,9 @@ def choose_voice(
 
 
 def _stated(row: HostedVoiceRow) -> bool:
-    """Whether the provider says what gender `row` is (here, kept for want of a woman's, so not
+    """Whether anyone says what gender `row` is (here, kept for want of a woman's, so not
     one): only then may the card say it is not a woman's voice."""
-    return gender_of(row.gender) is not None
+    return stated_gender(row) is not None
 
 
 __all__ = [
@@ -275,6 +285,7 @@ __all__ = [
     "gender_of",
     "pick_voice",
     "rank_voices",
+    "stated_gender",
     "studio_hindrance",
     "voice_gender",
 ]

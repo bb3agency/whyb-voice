@@ -32,13 +32,15 @@ export interface BriefExample {
 
 /** Which generated sentences read as something an owner would write about their business,
  *  in the order offered. Left out: `outbound_purpose` and `agent_role`, which are written as
- *  the agent speaking or being spoken to, and `business_line`, a fragment. */
+ *  the agent speaking or being spoken to, `business_line`, a fragment, and `teach_note`, whose
+ *  rules ("we do not give rates on the phone") the owner never gave: one tap made them facts. */
 const BRIEF_EXAMPLE_KEYS = [
-  ["script_brief", "A brief written for you"],
+  ["script_brief", "A description written for you"],
   ["call_goal", "What a good call does"],
-  ["teach_note", "Something callers ask"],
   ["call_ending", "How a call ends"],
 ] as const;
+/** How many of the questions callers ask make one example. */
+const CALLER_QUESTIONS = 3;
 
 /**
  * The first card's examples: ONLY the account's own AI-written copy (D-827), never the
@@ -47,12 +49,16 @@ const BRIEF_EXAMPLE_KEYS = [
  * would say it on calls. Empty until the copy lands.
  */
 export function useBriefExamples(): readonly BriefExample[] {
-  const placeholders = useBusinessCopy(useClientSession()).data?.placeholders;
+  const copy = useBusinessCopy(useClientSession()).data;
+  const placeholders = copy?.placeholders;
   if (!placeholders) return [];
-  return BRIEF_EXAMPLE_KEYS.flatMap(([key, label]) => {
+  const [first, ...rest] = BRIEF_EXAMPLE_KEYS.flatMap(([key, label]) => {
     const text = placeholders[key]?.trim();
     return text ? [{ id: key, label, text }] : [];
   });
+  const asked = (copy.example_questions ?? []).slice(0, CALLER_QUESTIONS).join(" ");
+  const callers = asked ? [{ id: "callers_ask", label: "What callers ask", text: `Callers often ask: ${asked}` }] : [];
+  return [...(first ? [first] : []), ...callers, ...rest];
 }
 
 /** The account's generated suggestions beyond the placeholders: empty until they land. */
