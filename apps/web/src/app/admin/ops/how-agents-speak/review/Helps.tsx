@@ -103,7 +103,10 @@ export function Offers({
   onPick: (words: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView?.({ block: "nearest" }), [offers]);
+  // In braces: Chrome's scrollIntoView returns a promise, which React would call as a clean-up.
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: "nearest" });
+  }, [offers]);
   return (
     <div ref={box} className="scroll-my-4" role="status">
       <Panel className="space-y-2">

@@ -324,6 +324,31 @@ describe("The language review", () => {
     expect(sent(calls)).toEqual([]);
   });
 
+  it("goes on to the next item after a suggestion, in a browser whose scrolling answers with a promise", async () => {
+    // Chrome returns a promise from scrollIntoView; an effect that hands it on gives React a
+    // clean-up it cannot call, and the whole screen goes with the card.
+    const scrolled = vi.fn(() => Promise.resolve());
+    const before = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrolled });
+    try {
+      renderAdminPage(
+        <ReviewScreen language="te-IN" />,
+        routes({ [`POST ${speakingPath("te-IN")}/suggest`]: { suggestions: ["rate"], cost_inr: "0.04" } }),
+      );
+      await screen.findByText("price", { selector: "p" });
+      fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+      await screen.findByRole("button", { name: "rate" });
+      expect(scrolled).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /^Skip/ }));
+      await waitFor(() => expect(screen.queryByRole("button", { name: "rate" })).toBeNull());
+      expect(screen.queryByText("price", { selector: "p" })).toBeNull();
+      expect(title()).not.toBe("");
+    } finally {
+      if (before) Object.defineProperty(Element.prototype, "scrollIntoView", before);
+      else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("plays a line once fetched, without paying for it again", async () => {
     const play = vi.fn(() => Promise.resolve());
     vi.stubGlobal(
