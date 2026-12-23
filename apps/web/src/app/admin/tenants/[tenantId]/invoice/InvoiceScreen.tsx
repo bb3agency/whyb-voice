@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 
 import { InvoiceDocument } from "@/components/invoiceDocument";
 import { PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
-import { MonthField } from "@/components/monthField";
+import { MonthField, useBillingMonth } from "@/components/monthField";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { currentISTMonth, useInvoice, type AdminInvoice } from "@/lib/api/invoice";
+import { useInvoice, type AdminInvoice } from "@/lib/api/invoice";
 import { useTenant } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -29,8 +29,7 @@ import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
  * and only the visible part of the sheet.
  */
 export function InvoiceScreen({ tenantId }: { tenantId: string }) {
-  // The current IST billing month — the clock the API bills on.
-  const [month, setMonth] = useState(currentISTMonth);
+  const [month, setMonth] = useBillingMonth();
   const invoice = useInvoice(tenantId, month);
   const tenantName = useTenant(tenantId).data?.name;
   const data = invoice.data;

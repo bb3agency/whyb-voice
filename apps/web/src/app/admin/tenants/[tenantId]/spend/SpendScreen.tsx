@@ -1,7 +1,6 @@
 "use client";
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { useState } from "react";
 
 import { sentenceCase } from "@/components/admin/kit";
 import {
@@ -15,11 +14,10 @@ import {
 } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { MonthField } from "@/components/monthField";
+import { MonthField, useBillingMonth } from "@/components/monthField";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { currentISTMonth } from "@/lib/api/invoice";
 import { planLabel, useTenant, viewAsSession } from "@/lib/api/admin";
 import { useCaps } from "@/lib/api/caps";
 import {
@@ -72,7 +70,7 @@ const RESIDUAL_REASON: Record<string, string> = {
  * pages rather than behind a picker on /admin/ops.
  */
 export function SpendScreen({ tenantId }: { tenantId: string }) {
-  const [month, setMonth] = useState(currentISTMonth);
+  const [month, setMonth] = useBillingMonth();
   const spend = useTenantSpend(tenantId, month);
   const tenant = useTenant(tenantId).data;
   const data = spend.data;

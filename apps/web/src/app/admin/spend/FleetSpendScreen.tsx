@@ -23,10 +23,9 @@ import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Why } from "@/components/why";
 import { Metric } from "@/components/console/metric";
-import { MonthField } from "@/components/monthField";
+import { MonthField, useBillingMonth, withMonth } from "@/components/monthField";
 import { PageTop } from "@/components/console/pageTop";
 import { planLabel } from "@/lib/api/admin";
-import { currentISTMonth } from "@/lib/api/invoice";
 import {
   isZeroMoney,
   marginPctLabel,
@@ -54,7 +53,7 @@ import { VoiceCostModel } from "./VoiceCostModel";
  * summed in the browser — the totals are the server's own sums of the rows.
  */
 export function FleetSpendScreen() {
-  const [month, setMonth] = useState(currentISTMonth);
+  const [month, setMonth] = useBillingMonth();
   const board = useFleetSpend(month);
   const data = board.data;
 
@@ -298,7 +297,7 @@ function ClientTable({ data }: { data: FleetSpend }) {
       cell: (tenant) => (
         <div className="min-w-0 sm:min-w-48">
           <Link
-            href={`/admin/tenants/${tenant.tenant_id}/spend`}
+            href={withMonth(`/admin/tenants/${tenant.tenant_id}/spend`, data.month)}
             className="rounded-sm font-semibold text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             {tenant.name}
@@ -484,7 +483,7 @@ function UndecidableCard({ board }: { board: FleetSpend }) {
         {rows.map((row) => (
           <li key={row.tenant_id} className="py-3 first:pt-0 last:pb-0">
             <Link
-              href={`/admin/tenants/${row.tenant_id}/spend`}
+              href={withMonth(`/admin/tenants/${row.tenant_id}/spend`, board.month)}
               // The press area grows on touch without taking height from the words.
               className="relative rounded-sm text-body font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
