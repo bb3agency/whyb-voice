@@ -19,7 +19,7 @@
  *   are 0, not absent.
  */
 
-import { useQuery, keepPreviousData, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -47,9 +47,7 @@ export function usePerformance(
     queryFn: () => apiRequest<Performance>(session, `/v1/performance?${query.toString()}`),
     // Aggregates over closed calls; nothing here moves second-to-second.
     staleTime: 60_000,
-    // Switching 7 → 30 → 90 keeps the previous numbers on screen instead of
-    // flashing a skeleton — the toggle should feel like a re-filter, not a
-    // navigation.
-    placeholderData: keepPreviousData,
+    // No figures of the period before are kept while the new one is read: they would stand
+    // under the new dates.
   });
 }

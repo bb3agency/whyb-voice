@@ -89,6 +89,14 @@ describe("Number health", () => {
     expect(await screen.findByText("1 call last week")).toBeTruthy();
   });
 
+  it("leaves a week with no calls out of the line, which is not a week nobody answered", async () => {
+    const base = FULL_ACCOUNT_IMPROVE.numbers.numbers[0]!;
+    const gap = { ...base, weeks: base.weeks.map((week, at) => (at === 1 ? { ...week, placed: 0, answered: 0 } : at === 3 ? { ...week, placed: 100, answered: 40 } : week)) };
+    await render(<NumberHealthCard slug="acme" />, account({ numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [gap] } }));
+    const line = await screen.findByRole("img", { name: /by week: from 50% to 40%/ });
+    expect(line.querySelector("path")?.getAttribute("d")?.match(/[ML]/g)).toHaveLength(3);
+  });
+
   it("flags the number that dropped and links to the phone numbers", async () => {
     const { container } = await render(<NumberHealthCard slug="acme" />, account({ numbers: FULL_ACCOUNT_IMPROVE.numbers }));
     const rows = within(await screen.findByRole("list", { name: "Your calling numbers" })).getAllByRole("listitem");

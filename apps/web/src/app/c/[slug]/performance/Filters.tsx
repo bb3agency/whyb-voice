@@ -43,6 +43,8 @@ export const FILTER_COPY = {
   direction: "Which way",
   bothWays: "In and out",
   clear: "Clear filters",
+  goneAgent: "The agent you chose",
+  goneSource: "The campaign or line you chose",
   unread: "We could not list your agents, lines and campaigns.",
 } as const;
 
@@ -64,8 +66,15 @@ export function PerformanceFilters({
   const campaigns = useCampaigns(session);
   const lines = useInboundLines(session);
   const unread = agents.isError || campaigns.isError || lines.isError;
-  const campaignChoices = (campaigns.isSuccess ? campaigns.data : []).filter((c) => !c.archived_at || c.id === value.campaignId);
-  const lineChoices = lines.isSuccess ? lines.data : [];
+  const agentChoices = agents.data ? agents.data : [];
+  const campaignChoices = (campaigns.data ? campaigns.data : []).filter((c) => !c.archived_at || c.id === value.campaignId);
+  const lineChoices = lines.data ? lines.data : [];
+  // What is chosen and not on its list (removed since, or the list did not load) is still named: the
+  // field would otherwise read "Every agent" over figures of one.
+  const agentMissing = value.agentId !== undefined && !agentChoices.some((agent) => agent.id === value.agentId);
+  const sourceMissing =
+    (value.campaignId !== undefined && !campaignChoices.some((c) => c.id === value.campaignId)) ||
+    (value.lineId !== undefined && !lineChoices.some((line) => line.id === value.lineId));
 
   return (
     <>
@@ -74,10 +83,11 @@ export function PerformanceFilters({
         <select
           value={value.agentId ?? ""}
           onChange={(e) => onChange({ ...value, agentId: e.target.value || undefined })}
-          className={`${FIELD} mt-0 @5xl:w-auto max-w-full`}
+          className={`${FIELD} mt-0 max-w-full @5xl:w-auto @5xl:max-w-56`}
         >
           <option value="">{FILTER_COPY.anyAgent}</option>
-          {(agents.isSuccess ? agents.data : []).map((agent) => (
+          {agentMissing ? <option value={value.agentId}>{FILTER_COPY.goneAgent}</option> : null}
+          {agentChoices.map((agent) => (
             <option key={agent.id} value={agent.id}>
               {agent.name}
             </option>
@@ -90,9 +100,10 @@ export function PerformanceFilters({
         <select
           value={sourceValue(value)}
           onChange={(e) => onChange({ ...value, ...sourceOf(e.target.value) })}
-          className={`${FIELD} mt-0 @5xl:w-auto max-w-full`}
+          className={`${FIELD} mt-0 max-w-full @5xl:w-auto @5xl:max-w-64`}
         >
           <option value="">{FILTER_COPY.anySource}</option>
+          {sourceMissing ? <option value={sourceValue(value)}>{FILTER_COPY.goneSource}</option> : null}
           {lineChoices.length > 0 ? (
             <optgroup label={FILTER_COPY.lines}>
               {lineChoices.map((line) => (

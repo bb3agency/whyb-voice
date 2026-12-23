@@ -74,7 +74,8 @@ export function NumberHealthCard({ slug }: AccountCardProps) {
 }
 
 function NumberRow({ number: n }: { number: NumberHealth }) {
-  const rates = n.weeks.map((w) => (w.placed > 0 ? w.answered / w.placed : 0));
+  // A week with no calls has no answer rate; drawn as 0% it was a fall that never happened.
+  const rates = n.weeks.filter((w) => w.placed > 0).map((w) => w.answered / w.placed);
   const phone = formatPhone(n.e164);
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
@@ -99,6 +100,11 @@ function NumberRow({ number: n }: { number: NumberHealth }) {
       <Sparkline
         values={rates}
         label={`Answer rate of ${phone}, by week`}
+        summary={
+          rates.length < 2
+            ? `Answer rate of ${phone}, by week: not enough weeks with calls`
+            : `Answer rate of ${phone}, by week: from ${percent(rates[0]!)} to ${percent(rates[rates.length - 1]!)}`
+        }
         tone={n.dropped ? "neutral" : "brand"}
         className="w-24 shrink-0"
       />

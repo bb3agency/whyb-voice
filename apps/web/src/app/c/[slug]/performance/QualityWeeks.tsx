@@ -100,7 +100,7 @@ export function QualityWeeks() {
                   href={href(`/c/${session.orgSlug}/agents/${agent.agent_id}?section=training`)}
                   className={SECONDARY_BUTTON_SM}
                 >
-                  <span className="max-w-48 truncate">{agent.name}</span> ({formatCount(agent.open_questions)})
+                  <span className="max-w-48 truncate" title={agent.name}>{agent.name}</span> ({formatCount(agent.open_questions)})
                   <ArrowRight aria-hidden className="h-3.5 w-3.5" />
                 </Link>
               ))}

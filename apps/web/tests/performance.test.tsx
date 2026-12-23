@@ -3,14 +3,16 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest";
 
 import PerformancePage from "@/app/c/[slug]/performance/page";
+import { PerformanceFilters } from "@/app/c/[slug]/performance/Filters";
 import { clampRange } from "@/app/c/[slug]/performance/PerformanceScreen";
 import { todayIST } from "@/components/arc/ist-dates";
 import type { CallGroups, Durations, Heatmap, Stats, Summary, Timeline } from "@/lib/api/analytics";
 import type { Me } from "@/lib/api/client";
 import type { Performance } from "@/lib/api/performance";
+import { useClientSession } from "@/lib/api/session";
 
 import { REPLY_SPEED_FIXTURE } from "./fixtures/proof";
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * The performance report — the screen an owner uses to decide whether the agent is worth
@@ -268,6 +270,41 @@ describe("the performance report", () => {
         calls.some((call) => call.path === `/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`),
       ).toBe(true),
     );
+  });
+
+  it("draws no figure of the choice before while the new one is on its way", async () => {
+    const including = `days=30&to=${TODAY}&test_calls=true`;
+    await renderClientPage(
+      page,
+      routes({
+        [`/v1/analytics/stats?${including}`]: stats(),
+        [`/v1/analytics/heatmap?${including}&metric=calls`]: heatmap(),
+        [`/v1/analytics/durations?${including}&group_by=agent&bin_s=30`]: durations(),
+        [`/v1/analytics/timeline?days=90&to=${TODAY}&test_calls=true`]: timeline(),
+        [`/v1/performance?days=30&to=${TODAY}&test_calls=true`]: stillLoading(),
+        [`/v1/analytics/summary?${including}&bucket=week`]: summary(),
+        [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
+      }),
+    );
+    expect((await screen.findByRole("table", { name: "How calls ended" })).textContent).toContain("Appointment booked");
+    await act(async () => fireEvent.click(screen.getByRole("switch", { name: "Include my test calls" })));
+    await waitFor(() => expect(screen.queryByRole("table", { name: "How calls ended" })).toBeNull());
+  });
+
+  it("still names what the figures are narrowed to when the lists did not load", async () => {
+    function Narrowed() {
+      return <PerformanceFilters session={useClientSession()} value={{ agentId: "gone", lineId: "gone" }} onChange={() => undefined} />;
+    }
+    await renderClientPage(<Narrowed />, {
+      "/v1/me": ME,
+      "/v1/agents": problem(503),
+      "/v1/campaigns": [],
+      "/v1/inbound-lines": { lines: [] },
+    });
+    await screen.findByText(/We could not list your agents/);
+    const shown = (name: string) => (screen.getByRole("combobox", { name }) as HTMLSelectElement).selectedOptions[0]?.textContent;
+    expect(shown("Agent")).toBe("The agent you chose");
+    expect(shown("Campaign or line")).toBe("The campaign or line you chose");
   });
 
   it("opens on the choices it was left with, after a person or a call was opened from it", async () => {

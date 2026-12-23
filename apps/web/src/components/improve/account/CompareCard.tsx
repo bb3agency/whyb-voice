@@ -149,7 +149,8 @@ function UseWhatWorks({
   const others = holders.filter((h) => h.id !== best.id);
   const [targetId, setTargetId] = useState(others[0]?.id ?? "");
   const selectId = useId();
-  const target = others.find((h) => h.id === targetId) ?? null;
+  // The one picked may have left the list since: the next one stands in, or the picker would go too.
+  const target = others.find((h) => h.id === targetId) ?? others[0] ?? null;
   return (
     <div className="mt-4 border-t border-line pt-3">
       <h3 className="text-body font-semibold text-ink">What {best.name} does differently</h3>
@@ -169,7 +170,7 @@ function UseWhatWorks({
             <select
               id={selectId}
               className={`${FIELD} max-w-sm`}
-              value={targetId}
+              value={target.id}
               onChange={(e) => setTargetId(e.target.value)}
             >
               {others.map((h) => (
