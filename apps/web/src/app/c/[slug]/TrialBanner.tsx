@@ -20,6 +20,8 @@ import {
   type WalletTrial,
 } from "@/lib/api/wallet";
 
+import { TRIAL } from "./_ui/copy";
+
 /**
  * The free trial in the shell: a chip in the top bar while it runs (D-536, D-697), and a
  * one-line strip above the bar ONLY when it needs acting on — the last day, under a tenth
@@ -201,6 +203,24 @@ export function TrialChip({ slug }: { slug: string }) {
   );
 }
 
+/** The free minutes as a meter filled with what is left, as its words say; no limit draws no bar. */
+export function FreeMinutesMeter({ free, left, usedUp }: { free: number; left: number; usedUp: string }) {
+  return (
+    <UsageMeter
+      label="Free minutes"
+      used={left}
+      limit={free}
+      // Amber in the last tenth, however short the bar: a full one is a good sign here.
+      warnAt={left <= free / 10 ? 0 : 2}
+      usedText={formatCount(left)}
+      limitText={formatCount(free)}
+      caption={TRIAL.minutesLeft(formatCount(left), formatCount(free))}
+      noLimitText="No minute limit"
+      hint={free > 0 && left === 0 ? usedUp : undefined}
+    />
+  );
+}
+
 export function TrialChipView({
   view,
   creditsHref,
@@ -273,14 +293,8 @@ export function TrialChipView({
           )}
         </dl>
         {freeMinutes !== null ? (
-          <UsageMeter
-            label="Free minutes"
-            used={freeMinutes - minutesLeft}
-            limit={freeMinutes}
-            usedText={formatCount(freeMinutes - minutesLeft)}
-            limitText={formatCount(freeMinutes)}
-            hint={minutesLeft <= 0 ? "Your free minutes are used up." : undefined}
-          />
+          // Its own button says Add credit, so the line under the bar does not.
+          <FreeMinutesMeter free={freeMinutes} left={minutesLeft} usedUp="Your free minutes are used up." />
         ) : null}
         {running.testCallsOnly && callsToday !== null && callsToday !== undefined && callsToday !== "loading" ? (
           <UsageMeter

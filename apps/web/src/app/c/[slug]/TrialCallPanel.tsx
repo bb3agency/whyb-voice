@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { UsageMeter } from "@/components/arc/usage-meter";
 import {
   FIELD_INLINE,
   FIELD_LABEL,
@@ -13,7 +12,6 @@ import {
   PRIMARY_BUTTON_SM,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
-  formatCount,
   formatIST,
 } from "@/components/ui";
 import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
@@ -38,6 +36,7 @@ import {
 
 import { LifecycleError } from "./agents/AgentLifecycle";
 import { EarlierTestCalls, TestCallFollow } from "./TestCallStatus";
+import { FreeMinutesMeter } from "./TrialBanner";
 import { HOME, TRIAL } from "./_ui/copy";
 import { Why } from "@/components/why";
 import { windowWords } from "./campaigns/callingWindow";
@@ -166,24 +165,11 @@ function Chip({ children, title }: { children: React.ReactNode; title?: string }
   );
 }
 
-/** The free minutes as a meter filled with what is left, as its words say; no limit draws no bar. */
+/** The free minutes, from the trial the dashboard read. */
 function TrialMinutes({ trial }: { trial: TrialPanel }) {
   const free = trial.free_minutes ?? 0;
   const left = Math.max(0, Math.min(free, trial.minutes_left ?? free));
-  return (
-    <UsageMeter
-      label="Free minutes"
-      used={left}
-      limit={free}
-      // Amber in the last tenth, however short the bar: a full one is a good sign here.
-      warnAt={left <= free / 10 ? 0 : 2}
-      usedText={formatCount(left)}
-      limitText={formatCount(free)}
-      caption={TRIAL.minutesLeft(formatCount(left), formatCount(free))}
-      noLimitText="No minute limit"
-      hint={free > 0 && left === 0 ? TRIAL.minutesUsedUp : undefined}
-    />
-  );
+  return <FreeMinutesMeter free={free} left={left} usedUp={TRIAL.minutesUsedUp} />;
 }
 
 function minutesText(seconds: number): string {

@@ -164,7 +164,7 @@ describe("the trial chip in the top bar", () => {
     const panel = screen.getByRole("dialog", { name: "Your free trial" });
     const text = panel.textContent ?? "";
     expect(text).toContain("10 Oct, 10:58\u00a0pm IST");
-    expect(text).toContain("3 of 1,000");
+    expect(text).toContain("997 of 1,000 minutes left");
     expect(text).toContain("2 of 10");
     expect(text).toContain("Add credit to open your number, incoming calls");
     expect(within(panel).getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);
