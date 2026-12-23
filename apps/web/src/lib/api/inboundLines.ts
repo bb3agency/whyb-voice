@@ -23,6 +23,7 @@ import { cancelDraftPath, keepLivePath } from "@/lib/scriptDraft/stream";
 
 import { PIP_POLL_MS, type CampaignProposal } from "./campaignWorkspace";
 import { ApiProblem, apiRequest, type Session } from "./client";
+import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 import type { CallScript } from "./script";
@@ -363,7 +364,7 @@ export function useLineTestNumbers(session: Session, lineId: string) {
 export function useArchiveInboundLine(session: Session, lineId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => apiRequest<void>(session, `${linePath(lineId)}/archive`, { method: "POST" }),
+    mutationFn: () => goneIsDone(apiRequest<void>(session, `${linePath(lineId)}/archive`, { method: "POST" })),
     onSuccess: () => {
       client.removeQueries({ queryKey: inboundLineKeys.one(session.orgSlug, lineId) });
       void client.invalidateQueries({ queryKey: inboundLineKeys.all(session.orgSlug), exact: true });

@@ -96,7 +96,7 @@ export function TestPanel({
           </ul>
         </Disclosure>
       )}
-      {run.error != null && <ProblemNotice error={run.error} />}
+      {run.error != null && !testRunning(latest) && <ProblemNotice error={run.error} />}
       {/* Busy for the whole test, not only the request that starts it: the call takes
           about two minutes and a second press would ring the number twice. */}
       {available && (

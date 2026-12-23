@@ -20,6 +20,7 @@ import {
 
 import { attentionKey } from "./attention";
 import { apiRequest, type Session } from "./client";
+import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
 import type { components, paths } from "./schema";
@@ -664,9 +665,11 @@ export function useDeleteCampaign(session: Session, campaignId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiRequest<Schemas["DeleteCampaignOut"]>(session, `/v1/campaigns/${campaignId}`, {
-        method: "DELETE",
-      }),
+      goneIsDone(
+        apiRequest<Schemas["DeleteCampaignOut"]>(session, `/v1/campaigns/${campaignId}`, {
+          method: "DELETE",
+        }),
+      ),
     onSuccess: () => {
       const org = session.orgSlug;
       void client.invalidateQueries({ queryKey: ["campaigns", org] });

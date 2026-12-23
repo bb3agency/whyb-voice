@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { accountAction, withAccountCode } from "./accountCode";
 import { adminSession } from "./admin";
 import { apiRequest, type Session } from "./client";
+import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
@@ -106,9 +107,11 @@ export function useRemoveLine(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (lineId: string) =>
-      apiRequest<void>(session, `${FORWARDING_PATH}/lines/${encodeURIComponent(lineId)}`, {
-        method: "DELETE",
-      }),
+      goneIsDone(
+        apiRequest<void>(session, `${FORWARDING_PATH}/lines/${encodeURIComponent(lineId)}`, {
+          method: "DELETE",
+        }),
+      ),
     onSuccess: () => client.invalidateQueries({ queryKey: forwardingKeys.all(session.orgSlug) }),
   });
 }

@@ -859,8 +859,17 @@ function NumbersSection({
   const offered = (numbers.data ?? [])
     .filter((n) => !onThisLine.has(n.id))
     .sort((a, b) => Number(b.places_calls) - Number(a.places_calls));
-  const chosen = numberId || offered[0]?.id || "";
+  const chosen = offered.find((n) => n.id === numberId)?.id ?? offered[0]?.id ?? "";
   const movesFrom = chosen ? lineOf.get(chosen) : undefined;
+  // The answer was lost and the number moved all the same: the form has nothing left to ask.
+  const landed = assign.error != null && assign.variables !== undefined && onThisLine.has(assign.variables);
+  useEffect(() => {
+    if (!landed) return;
+    assign.reset();
+    setAdding(false);
+    setNumberId("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `assign` is a new object every render
+  }, [landed]);
 
   return (
     <FoldSection
@@ -965,6 +974,7 @@ function NumbersSection({
               id={`${line.id}-add-number`}
               className={`${FIELD} max-w-md`}
               value={chosen}
+              disabled={assign.isPending}
               onChange={(event) => setNumberId(event.target.value)}
             >
               {offered.map((n) => (
