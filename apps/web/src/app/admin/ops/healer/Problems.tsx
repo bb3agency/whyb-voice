@@ -31,6 +31,7 @@ import {
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
 import { lookup } from "@/lib/lookup";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { ReadFailure } from "../ReadFailure";
 import { ActionLink } from "./actionLink";
@@ -95,18 +96,24 @@ export function Problems() {
   const retry = useRetryIncident();
   const retryFeedback = useActionFeedback(retry, {
     errorTitle: "Could not ask for a fresh check",
-    successToast: "Checking again on the next minute's run",
+    successToast: (incident) =>
+      `${incident.place?.name ?? incident.agent_name ?? incident.problem}: checking again within a minute`,
   });
   const resolve = useResolveIncident();
   const resolveFeedback = useActionFeedback(resolve, {
     errorDisplay: "inline",
-    successToast: "Marked as handled",
+    successToast: (incident) => `“${incident.problem}” is closed`,
+    successDescription: "Any line it held is given back and any campaign it paused is resumed.",
   });
   const [resolving, setResolving] = useState<HealerIncident | null>(null);
   // A success closes the dialog; the toast above says what happened.
+  // The closed problem's row, with the menu that had focus, leaves the list.
+  const { ref: headingRef, arrive } = useArrivalFocus<HTMLSpanElement>();
   useEffect(() => {
-    if (resolveFeedback.status === "success") setResolving(null);
-  }, [resolveFeedback.status]);
+    if (resolveFeedback.status !== "success") return;
+    setResolving(null);
+    arrive();
+  }, [resolveFeedback.status, arrive]);
 
   const items = incidents.data?.items ?? [];
   const inBucket = (bucket: HealerIncident["bucket"]) => items.filter((i) => i.bucket === bucket);
@@ -124,7 +131,14 @@ export function Problems() {
 
   return (
     <>
-      <Section panel title="Needs you now">
+      <Section
+        panel
+        title={
+          <span ref={headingRef} tabIndex={-1} className="scroll-mt-24 outline-none">
+            Needs you now
+          </span>
+        }
+      >
         {incidents.error != null && (
           <ReadFailure
             error={incidents.error}

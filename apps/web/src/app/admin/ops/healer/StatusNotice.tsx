@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 
 import { Field } from "@/components/arc/field";
-import { useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback, type ActionFeedbackOptions } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FIELD, FIELD_LABEL } from "@/components/ui";
 import { usePostStatus, type HealerIncident, type StatusComponentKey } from "@/lib/api/opsHealer";
+import { siteUrl } from "@/lib/site";
 
 export const STATUS_COMPONENTS: { value: StatusComponentKey; label: string }[] = [
   { value: "calls", label: "Phone calls" },
@@ -14,6 +15,22 @@ export const STATUS_COMPONENTS: { value: StatusComponentKey; label: string }[] =
   { value: "dashboard", label: "Dashboard" },
   { value: "assistant", label: "Pip" },
 ];
+
+/** What the public reads, on the public site: this console runs on another host. */
+const STATUS_PAGE = siteUrl("/status");
+
+type Post = { incidentId: string | null; title: string | null; component: StatusComponentKey };
+
+/** What a change to the public page says once it is made, with the way to look at it. */
+function posted(title: string): ActionFeedbackOptions<HealerIncident, Post> {
+  return {
+    errorDisplay: "inline",
+    successToast: title,
+    successDescription: (_data, vars) => (vars.title === null ? undefined : `“${vars.title}”`),
+    undo: () => void window.open(STATUS_PAGE, "_blank", "noopener"),
+    undoLabel: "See it",
+  };
+}
 
 /** Too short to tell the public anything, and what the server refuses. */
 const SHORTEST = 3;
@@ -24,7 +41,11 @@ const SHORTEST = 3;
  */
 export function StatusDialog({ incident, onClose }: { incident: HealerIncident | null; onClose: () => void }) {
   const post = usePostStatus();
-  const feedback = useActionFeedback(post, { errorDisplay: "inline", successToast: "Status page updated" });
+  const changing = incident?.public ?? false;
+  const feedback = useActionFeedback(
+    post,
+    posted(changing ? "Status page notice changed" : "Posted on the status page"),
+  );
   // Each opening mounts this afresh, so it starts from what the public reads now.
   const [title, setTitle] = useState(incident?.public_title ?? "");
   const [component, setComponent] = useState<StatusComponentKey>(incident?.component ?? "calls");
@@ -34,7 +55,6 @@ export function StatusDialog({ incident, onClose }: { incident: HealerIncident |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedback.status]);
   const trimmed = title.trim();
-  const changing = incident?.public ?? false;
   return (
     <ConfirmDialog
       title={changing ? "Change the status page notice" : incident ? "Show this on the status page" : "Post on the status page"}
@@ -97,7 +117,15 @@ export function StatusNotice({
     <>
       {incident.public && (
         <p className="text-meta text-ink">
-          On the status page: <span className="font-semibold">“{incident.public_title}”</span>
+          On the status page: <span className="font-semibold">“{incident.public_title}”</span>{" "}
+          <a
+            href={STATUS_PAGE}
+            target="_blank"
+            rel="noopener"
+            className="whitespace-nowrap font-emphasis underline underline-offset-2"
+          >
+            See it
+          </a>
         </p>
       )}
       {editing === "post" && <StatusDialog incident={incident} onClose={onClose} />}
@@ -108,7 +136,7 @@ export function StatusNotice({
 
 function TakeOffDialog({ incident, onClose }: { incident: HealerIncident; onClose: () => void }) {
   const post = usePostStatus();
-  const feedback = useActionFeedback(post, { errorDisplay: "inline", successToast: "Status page updated" });
+  const feedback = useActionFeedback(post, posted("Taken off the status page"));
   useEffect(() => {
     if (feedback.status === "success") onClose();
     // `onClose` is a new function on every render of the row.

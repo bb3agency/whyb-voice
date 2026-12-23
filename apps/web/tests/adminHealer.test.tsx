@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
+import { ToastProvider } from "@/components/arc/toast";
 import OpsHealerPage from "@/app/admin/ops/healer/page";
 import {
   HEALER_LIST_LIMIT,
@@ -461,6 +462,39 @@ describe("the problems", () => {
     expect(post?.headers["X-Confirm-Action"]).toBe(`resolve_heal_incident:${MONEY}`);
   });
 
+  it("names the closed problem and leaves the reader at the list's heading", async () => {
+    let open = INCIDENTS;
+    await renderAdminRoute(
+      <ToastProvider>
+        <OpsHealerPage />
+      </ToastProvider>,
+      routes({
+        "/v1/ops/healer/incidents?open_only=true&limit=51": () => ({ items: open }),
+        [`POST /v1/ops/healer/incidents/${MONEY}/resolve`]: () => {
+          open = INCIDENTS.slice(1);
+          return { ...INCIDENTS[0], state: "resolved" };
+        },
+      }),
+    );
+    await settle();
+    fireEvent.click(within(row("The voice platform wallet is low")).getByRole("button", { name: "Mark as handled" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Mark as handled" }));
+    expect(await screen.findByText("“The voice platform wallet is low” is closed")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Needs you now"));
+  });
+
+  it("says which problem is checked again, and when", async () => {
+    await renderAdminRoute(
+      <ToastProvider>
+        <OpsHealerPage />
+      </ToastProvider>,
+      routes({ [`POST /v1/ops/healer/incidents/${MISTAKE.id}/retry`]: MISTAKE }),
+    );
+    await settle();
+    await choose("Said the same line again", "Check again now");
+    expect(await screen.findByText("Diabetes camp: checking again within a minute")).toBeTruthy();
+  });
+
   it("keeps the other actions in the row's menu, a re-check only where the healer acts", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
@@ -621,6 +655,27 @@ describe("the healer's set-up", () => {
     expect(calls.some((c) => c.method !== "GET")).toBe(false);
   });
 
+  it("says a notice is posted, with a way to look at the public page", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    await renderAdminRoute(
+      <ToastProvider>
+        <OpsHealerPage />
+      </ToastProvider>,
+      routes({ "POST /v1/ops/healer/status-posts": incident({ public: true, public_title: "Some calls are not connecting" }) }),
+    );
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Post a notice" }));
+    const dialog = await screen.findByRole("dialog", { name: "Post on the status page" });
+    fireEvent.change(within(dialog).getByLabelText("What the public reads"), {
+      target: { value: "Some calls are not connecting" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Post it" }));
+    expect(await screen.findByText("Posted on the status page")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See it" }));
+    expect(opened).toHaveBeenCalledWith("https://whybvoice.com/status", "_blank", "noopener");
+    opened.mockRestore();
+  });
+
   it("keeps the playbooks folded, with how many are switched off", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
@@ -684,6 +739,7 @@ describe("an open problem's status page notice", () => {
     await settle();
     const live = row("Calls are failing for many clients");
     expect(live.textContent).toContain("Calls are not connecting for some customers");
+    expect(within(live).getByRole("link", { name: "See it" }).getAttribute("href")).toBe("https://whybvoice.com/status");
     await choose("Calls are failing for many clients", "Take it off the status page");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Take it off" }));
