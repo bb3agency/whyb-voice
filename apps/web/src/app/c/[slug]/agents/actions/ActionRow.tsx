@@ -85,7 +85,7 @@ export function ActionRow({
           </div>
         </div>
         {fix ? (
-          <span className="col-start-2 row-start-3 mt-2 justify-self-start sm:mt-0 sm:shrink-0">
+          <span className="col-start-2 row-start-3 mt-1 justify-self-start sm:mt-0 sm:shrink-0">
             {fix}
           </span>
         ) : null}
@@ -117,7 +117,8 @@ export function ActionRow({
             <ChevronRight aria-hidden className="-mr-1 h-4 w-4" />
           </button>
         ) : (
-          <span aria-hidden className={`hidden ${holdOpen ? "sm:block" : "sm:[ul:has([data-open])_&]:block"} ${OPEN_PLACE}`} />
+          // With the margin the button there has, so the two take the same room.
+          <span aria-hidden className={`-mx-2 hidden ${holdOpen ? "sm:block" : "sm:[ul:has([data-open])_&]:block"} -mx-2 ${OPEN_PLACE}`} />
         )}
       </div>
       {answer ? <div className="mt-3">{answer}</div> : null}

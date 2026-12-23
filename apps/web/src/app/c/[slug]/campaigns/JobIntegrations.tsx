@@ -250,7 +250,8 @@ function DuringRow({
             <span className="font-emphasis text-ink">{changedHere(changed, first.kind)}</span>
             <ActionButton
               variant="text"
-              className="-mx-2 min-h-8 text-meta"
+              // Its press area reaches over the lines beside it, so the row is no taller for it.
+              className="-mx-2 min-h-8 text-meta touch:-my-2.5"
               disabled={!allowed}
               aria-label={`Use the shared settings for ${title}`}
               onClick={() => {
@@ -405,7 +406,8 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
       )}
       <Link
         href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}
-        className={`${TEXT_ACTION} text-meta`}
+        // Its press area hangs into the foot, so this section ends where the others do.
+        className={`${TEXT_ACTION} -mb-1.5 text-meta touch:-mb-3`}
       >
         {page.results.length === 0 ? "Choose where on Integrations" : "Change these on Integrations"}
       </Link>
