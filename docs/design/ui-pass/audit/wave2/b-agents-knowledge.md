@@ -40,7 +40,10 @@
 | 34 | C | One agent, Voice, 320 | Beside "Your opening" a Studio voice's name has 53px: five letters a line | c/engineCatalogueList.tsx | fixed 27b4c154a: the button goes under it |
 | 35 | C | One agent, the browser's text at 200% | The count on a tab stays 12px | c/console/settingsLayout.tsx | fixed 27b4c154a |
 | 36 | B | Every client page, the browser's text at 200%, 1440 | "Live: 1 call" is drawn over the Find box, "Ctrl K" breaks in two, the menu's names are cut to "Das…" | s/ClientTopHeader.tsx, ClientSidebar.tsx | not ours: a-home-results-pip, written to KIT-REQUESTS |
+| 37 | C | /knowledge with 300 facts (the most it holds), the agents list with 200 | Each letter in Search waits for the whole list to be drawn again (4.8 s and 3.7 s here, on a machine busy with other work) | s/knowledge/WhatItKnows.tsx, s/agents/Roster.tsx | fixed 4049cfce9: the box shows the letter at once, the list follows |
+| 38 | C | Windows contrast colours (forced colours) | Every tab has the line of the open one, and the chosen way to teach looks like the other four | c/interior/tabs.tsx, c/console/settingsLayout.tsx, s/knowledge/AddArea.tsx | fixed 4049cfce9; the switches, which could not be told on from off, are f-integrations-billing's |
 
-Tried, and nothing wrong: every list, tab and form with nothing, one, 12,34,567 and thousands, nulls in every field that may be null, words the page does not know, Telugu names, a 61-letter word, 320, 375, 768,
-1366x650, 1920 and 200% zoom; each read of each page failing alone; 27 writes pressed twice within 50 ms or with Enter held (one request each; two switches send the same "off" twice, which changes nothing);
+Tried, and nothing wrong: every list, tab and form with nothing, one, 12,34,567 and thousands, nulls in every field that may be null, words the page does not know, Telugu names and long Telugu sentences, a 61-letter word, 320, 375, 768,
+1366x650, 1920 and 200% zoom; each read of each page failing alone; 27 writes pressed twice at once or with Enter held (one request each; three switches send the same value twice, which changes nothing); a refusal of each kind
+(401, 403, 422, 429) on six forms, all of which keep the words;
 back, forward and reload in the tabs; stale and wrong addresses; a test call pressed twice or repeated after a lost answer (one key for one call).
