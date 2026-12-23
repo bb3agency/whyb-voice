@@ -88,7 +88,7 @@ export function TasksList({
     <div className="space-y-6">
       {refusal}
       {planSection}
-      <ul className="-my-2 divide-y divide-line border-y border-line" aria-label="Background tasks">
+      <ul className="-mb-3.5 divide-y divide-line border-y border-line first:-mt-3.5" aria-label="Background tasks">
         {jobs.data.jobs.map((job) => (
           <TaskRow key={job.id} session={session} job={job} onOpenApprovals={onOpenApprovals} />
         ))}
@@ -113,7 +113,7 @@ function PlanRow({ session, plan }: { session: Session; plan: CopilotPlanOut }) 
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen((value) => !value)}
-        className="press flex w-full min-w-0 items-center gap-3 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="press -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-md px-2 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {plan.title}

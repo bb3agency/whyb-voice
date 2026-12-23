@@ -52,14 +52,14 @@ function LeadsLike() {
 describe("the words the workspace uses", () => {
   it("says a schedule the way a person would", () => {
     expect(scheduleWords({ days: ["mon", "tue", "wed", "thu", "fri"], time: "09:30" })).toBe(
-      "Weekdays at 9:30am",
+      "Weekdays at 9:30\u00a0am",
     );
-    expect(scheduleWords({ days: ["fri"], time: "17:00" })).toBe("Every Friday at 5pm");
+    expect(scheduleWords({ days: ["fri"], time: "17:00" })).toBe("Every Friday at 5:00\u00a0pm");
     expect(
       scheduleWords({ days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], time: "00:05" }),
-    ).toBe("Every day at 12:05am");
-    expect(scheduleWords({ days: ["sat", "sun"], time: "12:00" })).toBe("Weekends at 12pm");
-    expect(scheduleWords({ days: ["mon", "thu"], time: "10:00" })).toBe("Mon, Thu at 10am");
+    ).toBe("Every day at 12:05\u00a0am");
+    expect(scheduleWords({ days: ["sat", "sun"], time: "12:00" })).toBe("Weekends at 12:00\u00a0pm");
+    expect(scheduleWords({ days: ["mon", "thu"], time: "10:00" })).toBe("Mon, Thu at 10:00\u00a0am");
     expect(clockWords("nonsense")).toBe("nonsense");
   });
 
@@ -194,6 +194,19 @@ describe("Pip's own page", () => {
     // The row over the task: not the figure's label, nor the words read out beside the row.
     expect(await screen.findByText("Waiting for you", { selector: "p" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Waiting for you" })).toBeNull();
+  });
+});
+
+describe("the figures beside the conversation when nothing answers", () => {
+  it("says it once, with one Try again for all three", async () => {
+    await renderClientPage(<PipPage />, {
+      ...workspaceRoutes(),
+      "/v1/copilot/approvals": new NoReply(),
+      "/v1/copilot/jobs": new NoReply(),
+      "/v1/copilot/routines": new NoReply(),
+    });
+    expect(await screen.findByText("What waits for you and what is running did not load.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't check")).toBeNull();
   });
 });
 
@@ -375,7 +388,7 @@ describe("routines", () => {
       },
     );
     await screen.findByText(ROUTINE_ON.name);
-    expect(screen.getByText(/Weekdays at 9:30am/)).toBeTruthy();
+    expect(screen.getByText(/Weekdays at 9:30 am/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New routine" }));
     const drawer = await screen.findByRole("dialog", { name: "New routine" });
     fireEvent.click(within(drawer).getByRole("button", { name: "Friday summary" }));

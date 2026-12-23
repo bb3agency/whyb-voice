@@ -18,6 +18,7 @@ import { Search, X } from "lucide-react";
 import { QUIET_ICON_BUTTON } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { isImeComposing } from "@/lib/imeEnter";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 const BOUNDARY = /[\s\-_/.:]/;
 
@@ -106,13 +107,16 @@ export function CommandPalette({
 
   useFocusTrap(panelRef, true, onClose);
 
+  const phone = useMediaQuery("(max-width: 639.98px)");
+
   // Ranked, then regrouped in the caller's order, so arrow keys walk the list as drawn.
   const sections = useMemo(() => {
     const ranked = rankCommands(items, query);
-    return groups
+    const drawn = phone && firstOnPhone ? [firstOnPhone, ...groups.filter((group) => group !== firstOnPhone)] : groups;
+    return drawn
       .map((group) => ({ group, items: ranked.filter((item) => item.group === group) }))
       .filter((section) => section.items.length > 0);
-  }, [items, groups, query]);
+  }, [items, groups, query, phone, firstOnPhone]);
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
 
   const activeId = flat.some((item) => item.id === pinned) ? pinned : (flat[0]?.id ?? null);
@@ -210,7 +214,7 @@ export function CommandPalette({
           className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1.5"
         >
           {sections.map((section, s) => (
-            <div key={section.group} role="group" aria-labelledby={`${uid}-g-${s}`} className={`py-1 ${section.group === firstOnPhone ? "max-sm:order-first" : ""}`}>
+            <div key={section.group} role="group" aria-labelledby={`${uid}-g-${s}`} className="py-1">
               <div
                 id={`${uid}-g-${s}`}
                 role="presentation"

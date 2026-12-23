@@ -2,6 +2,9 @@
 
 import { useEffect, type RefObject } from "react";
 
+/** Room kept beside the open tab: the faded edge of `scroll-fade-x` (24px) and a little more. */
+const ROOM = 32;
+
 /**
  * Brings the open tab of a sideways row into view, when the page opens on it and whenever
  * `open` changes. `list` is the row itself, directly inside its `ScrollRegion`; the open one
@@ -19,8 +22,9 @@ export function useOpenInView(list: RefObject<HTMLElement | null>, open: string)
       const box = region.getBoundingClientRect();
       const at = tab.getBoundingClientRect();
       const end = box.left + region.clientWidth;
-      if (at.left < box.left) region.scrollLeft -= box.left - at.left + 16;
-      else if (at.right > end) region.scrollLeft += at.right - end + 16;
+      // At the row's own start or end the browser stops the scroll, and there nothing is faded.
+      if (at.left < box.left + ROOM) region.scrollLeft = Math.max(0, region.scrollLeft - (box.left + ROOM - at.left));
+      else if (at.right > end - ROOM) region.scrollLeft += at.right - end + ROOM;
     };
     bring();
     // Measured again whenever the row changes width (the web font arriving, a badge appearing

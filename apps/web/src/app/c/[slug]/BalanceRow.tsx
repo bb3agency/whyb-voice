@@ -14,12 +14,22 @@ import { trialLabels, trialView } from "./TrialBanner";
 /**
  * What is left to call with, at the foot of the menu on every screen, so the bar holds a balance
  * only when it is about to stop calls. A trial stands in the bar with its own panel (`TrialChip`),
- * so its words are here on a phone alone, where the bar has room for a figure only.
+ * so its words are here on a phone alone, where the bar has room for a figure only; and "Calls
+ * stopped" the same, because from `sm` the bar says it beside Add credit.
  */
 export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isCollapsed: boolean; onOpen: () => void }) {
   const { session, href } = useClientRealm();
-  const wallet = useWallet(session).data;
+  const read = useWallet(session);
+  const wallet = read.data;
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
+  // Its place is kept for those who will see it, or the foot grows under the last link in view.
+  if (read.isPending && billing) {
+    return (
+      <span aria-hidden className={`${SIDEBAR_ROW_CLASS} w-full`}>
+        <span className="my-1 h-3 w-28 max-w-full animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
+      </span>
+    );
+  }
   if (!wallet) return null;
   const trial = trialView(wallet);
   const state = walletState(wallet);
@@ -37,7 +47,7 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
       href={href(`/c/${slug}/billing?tab=credits`)}
       onClick={onOpen}
       title={words}
-      className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink ${trial ? "sm:hidden" : ""}`}
+      className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink ${trial || state === "stopped" ? "sm:hidden" : ""}`}
     >
       <span className="relative flex shrink-0">
         <WalletIcon aria-hidden className="h-4 w-4 shrink-0" />

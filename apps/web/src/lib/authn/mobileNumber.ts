@@ -19,9 +19,6 @@ export function addMobileNumberPath(slug: string): string {
   return `${clientAccountPath(slug)}#${MOBILE_NUMBER_ANCHOR}`;
 }
 
-/** What the number is for, said once wherever the number is asked for. No provider names. */
-export const MOBILE_NUMBER_USE = "For WhatsApp alerts and automatic top-ups.";
-
 export { MOBILE_NUMBER_INVALID } from "./problems";
 
 /** E.164 from what was typed, or null: the server's rules, from `lib/phoneNumber`. */

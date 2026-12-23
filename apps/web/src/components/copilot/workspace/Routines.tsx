@@ -10,6 +10,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { ExpandableText } from "@/components/arc/expandable-text";
 import { RowMenu } from "@/components/arc/menu";
 import { StepFlow } from "@/components/console/stepFlow";
 import {
@@ -116,7 +117,7 @@ export function Routines({ session }: { session: Session }) {
       {run.error != null && <ProblemNotice error={run.error} />}
 
       {rows.length > 0 && (
-        <ul className="divide-y divide-line border-y border-line" aria-label="Your routines">
+        <ul className="-mb-3.5 divide-y divide-line border-y border-line" aria-label="Your routines">
           {rows.map((routine) => (
             <li
               key={routine.id}
@@ -126,7 +127,16 @@ export function Routines({ session }: { session: Session }) {
                 <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
                   {routine.name}
                 </p>
-                <Instruction text={routine.instruction} />
+                {/* It can run to 2,000 characters. */}
+                <ExpandableText
+                  lines={2}
+                  moreLabel="More"
+                  lessLabel="Less"
+                  className="mt-0.5"
+                  textClassName="whitespace-pre-line text-body text-ink-muted [overflow-wrap:anywhere]"
+                >
+                  {routine.instruction}
+                </ExpandableText>
                 <p className="mt-1 text-meta text-ink-muted">
                   {scheduleWords(routine.schedule)}
                   {routine.enabled && routine.next_run_at
@@ -189,7 +199,7 @@ export function Routines({ session }: { session: Session }) {
       <Drawer
         open={history !== null}
         onClose={() => setHistory(null)}
-        title={history?.name ?? "History"}
+        title={history === null ? "History" : `History: ${history.name}`}
         width="md"
       >
         {history !== null && <RunHistory session={session} routineId={history.id} />}
@@ -209,25 +219,6 @@ export function Routines({ session }: { session: Session }) {
         </ConfirmDialog>
       )}
     </div>
-  );
-}
-
-/** What a routine was told, two lines of it until it is tapped: it can run to 2,000 characters. */
-function Instruction({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={() => setOpen((value) => !value)}
-      className="mt-0.5 block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-    >
-      <span
-        className={`${open ? "whitespace-pre-wrap" : "line-clamp-2"} break-words text-body text-ink-muted [overflow-wrap:anywhere]`}
-      >
-        {text}
-      </span>
-    </button>
   );
 }
 
@@ -452,7 +443,6 @@ function RunHistory({ session, routineId }: { session: Session; routineId: strin
     {
       id: "when",
       header: "When",
-      sort: { value: (row) => row.created_at, kind: "time", first: "desc" },
       cell: (row) => (
         <span className="text-ink">
           {formatIST(row.created_at)}
@@ -482,7 +472,6 @@ function RunHistory({ session, routineId }: { session: Session; routineId: strin
       rows={runs.data.runs}
       columns={columns}
       getRowId={(row) => row.id}
-      defaultSort={{ id: "when", direction: "desc" }}
       label="Runs of this routine"
     />
   );

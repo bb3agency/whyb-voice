@@ -67,10 +67,10 @@ export function ClientFind({ slug, compact = false }: { slug: string; compact?: 
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         aria-label="Find a person, call or screen"
-        className={`press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 ${
+        className={`press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 ${
           compact
-            ? "xl:w-52 xl:min-w-28 xl:shrink xl:justify-start xl:border xl:border-line xl:bg-surface xl:px-2.5"
-            : "lg:w-52 lg:justify-start lg:border lg:border-line lg:bg-surface lg:px-2.5"
+            ? "xl:w-52 xl:min-w-28 xl:shrink xl:justify-start xl:px-2.5"
+            : "lg:w-52 lg:justify-start lg:px-2.5"
         } dark:hover:bg-white/5`}
       >
         <Search aria-hidden className="h-4 w-4 shrink-0" />

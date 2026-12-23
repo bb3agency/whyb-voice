@@ -150,7 +150,7 @@ export function UsageMeter({
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-muted">
           {parts.map((p, i) => (
             <li key={p.label} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: seriesColor(i) }} />
+              <span aria-hidden data-legend="block" className="h-2 w-2 shrink-0 rounded-full" style={{ background: seriesColor(i) }} />
               {p.label}
             </li>
           ))}

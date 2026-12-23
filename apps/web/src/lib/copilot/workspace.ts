@@ -17,7 +17,7 @@ import { untilRefused } from "@/lib/api/queryRetry";
 import { withAccountCode } from "@/lib/api/accountCode";
 import { confirmActionFor, refreshAfterConfirm } from "@/lib/api/copilot";
 import type { components } from "@/lib/api/schema";
-import { clockWords } from "@/lib/clock";
+import { clockAsInstant } from "@/lib/clock";
 
 type Schemas = components["schemas"];
 
@@ -276,7 +276,7 @@ export const WEEKDAYS: readonly { value: Weekday; short: string; long: string }[
 
 const WEEKDAY_SET: readonly Weekday[] = ["mon", "tue", "wed", "thu", "fri"];
 
-/** "Every day at 9am", "Weekdays at 6:30pm", "Mon, Thu at 10am". */
+/** "Every day at 9:00 am", "Weekdays at 6:30 pm", "Mon, Thu at 10:00 am". */
 export function scheduleWords(schedule: { days: readonly Weekday[]; time: string }): string {
   const days = WEEKDAYS.filter((day) => schedule.days.includes(day.value));
   const when =
@@ -289,5 +289,5 @@ export function scheduleWords(schedule: { days: readonly Weekday[]; time: string
           : days.length === 1
             ? `Every ${days[0].long}`
             : days.map((day) => day.short).join(", ");
-  return `${when} at ${clockWords(schedule.time)}`;
+  return `${when} at ${clockAsInstant(schedule.time)}`;
 }

@@ -288,7 +288,7 @@ export function TaskSteps({
                   className={`shrink-0 tabular-nums transition-opacity duration-200 ${
                     md
                       ? `basis-full pl-7 text-meta text-ink-muted sm:basis-auto sm:pl-0 ${showMeta ? "" : "hidden"}`
-                      : "font-mono text-[10.5px] [:root:has([data-look=whyb])_&]:text-meta text-ink-faint"
+                      : "text-[10.5px] [:root:has([data-look=whyb])_&]:text-meta text-ink-faint"
                   } ${showMeta ? "opacity-100" : "opacity-0"}`}
                   aria-hidden={!showMeta}
                 >

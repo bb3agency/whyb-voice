@@ -42,7 +42,7 @@ import {
   LifeBuoy,
   Megaphone,
   MessageSquare,
-  PhoneCall,
+  Logs,
   PhoneIncoming,
   PhoneOutgoing,
   PhoneOff,
@@ -139,7 +139,7 @@ export function clientNavigation(slug: string): NavGroup[] {
     {
       heading: "Results",
       items: [
-        { href: `/c/${slug}/calls`, label: "Call logs", icon: PhoneCall },
+        { href: `/c/${slug}/calls`, label: "Call logs", icon: Logs },
         { href: `/c/${slug}/leads`, label: "Leads", icon: Users },
         // D-940: the steps each lead goes through after it arrives or after a call.
         { href: `/c/${slug}/follow-ups`, label: "Follow-ups", icon: Workflow },

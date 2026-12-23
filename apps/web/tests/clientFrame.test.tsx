@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BalanceRow } from "@/app/c/[slug]/BalanceRow";
-import { ClientAnnouncements } from "@/app/c/[slug]/ClientAnnouncements";
+import { ClientAnnouncements, KeptAnnouncement } from "@/app/c/[slug]/ClientAnnouncements";
 import NotFound from "@/app/c/[slug]/not-found";
 import { ShellNotices } from "@/app/c/[slug]/ShellNotices";
 import { ToastProvider } from "@/components/arc/toast";
@@ -116,9 +117,67 @@ describe("the announcement strip", () => {
     await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [] } });
     await waitFor(() => expect(screen.queryByText(/New hours for support/)).toBeNull());
   });
+
+  it("holds its place while the session is checked, only when one stood last time", () => {
+    const { unmount } = render(<KeptAnnouncement slug="acme" />);
+    expect(document.body.textContent).toBe("");
+    unmount();
+    window.localStorage.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
+    render(<KeptAnnouncement slug="acme" />);
+    // Nothing can be dismissed or opened yet.
+    expect(screen.getByText("New hours for support").closest("[inert]")).toBeTruthy();
+  });
+});
+
+describe("the strip's room before the first paint", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("is kept with the window's width, and forgotten when no strip stands", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(61);
+    const strip = (
+      <ToastProvider>
+        <ClientAnnouncements slug="acme" />
+      </ToastProvider>
+    );
+    const one = { id: "a", message: "New hours", tone: "info", link_url: null, link_label: null, starts_at: "2026-10-09T03:30:00Z", ends_at: null };
+    const first = await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [one] } });
+    const kept = () => JSON.parse(window.localStorage.getItem("whyb.strip-room.acme") ?? "null") as unknown;
+    await waitFor(() => expect(kept()).toEqual({ w: window.innerWidth, h: 61 }));
+    first.unmount();
+    await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [] } });
+    await waitFor(() => expect(kept()).toBeNull());
+  });
+
+  it("is held in what the server sends", () => {
+    const sent = renderToString(<KeptAnnouncement slug="acme" />);
+    expect(sent).toContain("--strip-room");
+  });
 });
 
 describe("the balance in the menu's foot", () => {
+  const PAYER = { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "billing:read"] };
+
+  it("keeps its row while the balance is read", async () => {
+    const { container } = await renderClientPage(
+      <BalanceRow slug="acme" isCollapsed={false} onOpen={() => undefined} />,
+      { "/v1/me": PAYER, "/v1/billing/wallet": new NeverAnswers() },
+    );
+    await waitFor(() => expect(container.querySelector("[aria-hidden] .animate-pulse")).toBeTruthy());
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("leaves \"Calls stopped\" to the bar, where Add credit is, except on a phone", async () => {
+    await renderClientPage(<BalanceRow slug="acme" isCollapsed={false} onOpen={() => undefined} />, {
+      "/v1/me": PAYER,
+      "/v1/billing/wallet": prepaidWallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
+    });
+    expect((await screen.findByRole("link", { name: "Calls stopped" })).className).toContain("sm:hidden");
+  });
+
   it("shows the short figure, and is named by the whole sentence", async () => {
     await renderClientPage(<BalanceRow slug="acme" isCollapsed={false} onOpen={() => undefined} />, {
       "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "billing:read"] },

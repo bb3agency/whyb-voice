@@ -35,6 +35,7 @@ import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 
+import { RecordLoading } from "../../ClientPageTop";
 import { fixDestination } from "../../campaigns/blockerCopy";
 import { isLive } from "../callColumns";
 
@@ -374,14 +375,7 @@ export function CallDetailScreen({
   const header = embedded ? null : look ? <PageTop back={back} title="This call" /> : <PageHeader back={back} />;
 
   if (call.isLoading)
-    return look ? (
-      <>
-        <PageTop back={back} title="This call" summaryPending />
-        <CallDetailSkeleton panels />
-      </>
-    ) : (
-      <CallDetailSkeleton />
-    );
+    return look ? <RecordLoading list="calls" /> : <CallDetailSkeleton />;
   // Only with nothing to show: the page polls while a call is live or its summary is on
   // the way, and a poll that fails after an answer must not take the call (and a playing
   // recording) off the screen. That case is a notice above the call instead.

@@ -227,7 +227,8 @@ export function StepFlow({
         </div>
         <div
           className={`flex items-center justify-between gap-3 border-t border-line bg-surface py-3 ${
-            inDrawer ? "sticky -bottom-4 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:-mx-5 sm:px-5 sm:pb-3" : `${EDGE} sm:rounded-b-card`
+            // On a phone the buttons share the width, as at the foot of every drawer.
+            inDrawer ? "max-sm:gap-2 max-sm:[&>button]:flex-auto sticky -bottom-4 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:-mx-5 sm:px-5 sm:pb-3" : `${EDGE} sm:rounded-b-card`
           } ${fullScreen && !inDrawer ? "sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:static sm:pb-3" : ""}`}
         >
           {index > 0 ? (
@@ -235,7 +236,7 @@ export function StepFlow({
               Back
             </ActionButton>
           ) : (
-            <span />
+            <span className="max-sm:hidden" />
           )}
           {last ? (
             <ActionButton type="submit" status={shown} pendingLabel={pendingLabel}>

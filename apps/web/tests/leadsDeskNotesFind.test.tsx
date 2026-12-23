@@ -233,6 +233,35 @@ describe("Find", () => {
     expect(calls.every((c) => !c.url.includes("7345"))).toBe(true);
   });
 
+  it("starts on the first row shown, which on a phone is Pip's", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width: 639.98px"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderClientPage(<ClientFind slug="acme" />, {
+        "/v1/me": ME,
+        "/v1/agents": [],
+        "/v1/campaigns": [],
+        "/v1/inbound-lines": { lines: [] },
+        "POST /v1/find": FOUND,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Find a person, call or screen" }));
+      fireEvent.change(await screen.findByRole("combobox", { name: "Find a person, call or screen" }), {
+        target: { value: "7345" },
+      });
+      await screen.findByText("శ్రీనివాస్");
+      const [first] = screen.getAllByRole("option");
+      expect(first.textContent).toBe("Ask Pip: 7345");
+      expect(first.getAttribute("aria-selected")).toBe("true");
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it("names a person's stage by the business's own name once the names arrive", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await renderClientPage(

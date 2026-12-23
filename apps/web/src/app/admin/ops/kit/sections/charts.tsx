@@ -210,7 +210,7 @@ export function ChartsSection() {
         </KitDemo>
         <KitDemo label="Countdown · server-clock corrected">
           {now === null ? null : (
-            <div className="space-y-2 text-body">
+            <div className="flex flex-col items-start gap-2 text-body">
               <Countdown
                 target={new Date(now + 2 * 3600_000 + 14 * 60_000).toISOString()}
                 serverNow={new Date(now).toISOString()}

@@ -21,8 +21,8 @@ describe("a row of tabs too wide for the screen", () => {
   it("opens with the open tab in view", () => {
     layOut();
     render(<Tabs items={ITEMS} defaultValue="three" renderPanel={(value) => <p>{value}</p>} />);
-    // The third tab ends at 450 in a 200px row, and 16px of what follows shows beside it.
-    expect(screen.getByRole("region", { name: "Tabs" }).scrollLeft).toBe(266);
+    // The third tab ends at 450 in a 200px row, and it stands 32px clear of the faded edge.
+    expect(screen.getByRole("region", { name: "Tabs" }).scrollLeft).toBe(282);
   });
 
   it("stays where it is when the open tab is already in view", () => {

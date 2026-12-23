@@ -20,7 +20,10 @@ export function usePageFit(panel: RefObject<HTMLElement | null>, active: boolean
       const own = panel.current;
       if (own === null || own.offsetParent === null || main.clientHeight === 0) return;
       const above = own.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
-      const foot = Number.parseFloat(getComputedStyle(main).paddingBottom) || 0;
+      // The panel's own margin takes the page's foot back on a phone (`panelFrame`).
+      const foot =
+        (Number.parseFloat(getComputedStyle(main).paddingBottom) || 0) +
+        (Number.parseFloat(getComputedStyle(own).marginBottom) || 0);
       setHeight(Math.floor(main.clientHeight - above - foot));
     };
     measure();

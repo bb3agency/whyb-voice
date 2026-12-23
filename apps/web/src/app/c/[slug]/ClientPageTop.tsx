@@ -50,7 +50,7 @@ function shapeOf(words: readonly string[]): Shape {
 const RECORDS = {
   agents: { back: "All agents", opening: "Opening the agent…", shape: "columns" },
   calls: { back: "All calls", opening: "Opening the call…", shape: "columns" },
-  "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…", shape: "page" },
+  "follow-ups": { back: "All follow-ups", opening: "Opening the follow-up…", shape: "page" },
   inbound: { back: "All inbound lines", opening: "Opening the line…", shape: "page" },
 } as const;
 type RecordList = keyof typeof RECORDS | "leads";
@@ -92,7 +92,8 @@ export function PageLoading({ label = "Opening…" }: { label?: string }) {
 }
 
 /**
- * One record's page while its code arrives: the way back it is about to show, and a grey bar where
+ * One record's page while its code arrives, and then while the record is read, so one wait has one
+ * shape: the way back it is about to show, and a grey bar where
  * its own name goes, or the top says the list's name and then the record's.
  */
 export function RecordLoading({ list }: { list: RecordList }) {
@@ -135,12 +136,12 @@ function RecordOpening({
 
 const BAR = "rounded bg-ink/[0.06] motion-safe:animate-pulse";
 
-/** The room an agent's mark, sentence and buttons take (`AgentWorkspace` holds the same while it
- *  reads): on a phone they are two rows, and the tabs dropped by them. */
+/** The room an agent's mark, sentence and buttons take: on a phone they are two rows, and the tabs
+ *  dropped by them. */
 const AGENT_ROOM: Pick<PageTopProps, "mark" | "summaryPending" | "actions"> = {
-  mark: <span aria-hidden className="block size-9" />,
+  mark: <span aria-hidden className={`block size-9 ${BAR}`} />,
   summaryPending: true,
-  actions: <span aria-hidden className="block h-9 w-full touch:h-11 sm:w-48" />,
+  actions: <span aria-hidden className={`block h-9 w-full touch:h-11 sm:w-48 ${BAR}`} />,
 };
 
 function Opening({ label, shape }: { label: string; shape: Shape }) {

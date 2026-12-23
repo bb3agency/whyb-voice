@@ -49,6 +49,7 @@ import Link from "next/link";
 import { BrandWordmark } from "@/components/brand";
 import { ActionButton } from "@/components/arc/feedback";
 import { useUnderPageTop } from "@/components/console/pageTop";
+import { Panel } from "@/components/console/panel";
 import { WithContactLink } from "@/components/contactUs";
 import { DisconnectedCall } from "@/components/illustration/disconnectedCall";
 import { MonoValue, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
@@ -97,7 +98,7 @@ export function failureCopy(error: unknown): {
 }
 
 /**
- * The frame both states sit in: centred, readable, and correct inside a shell or without one.
+ * The frame both states sit in: centred, readable, and for a page with no shell round it.
  * `logo` where no shell is drawn round it: nothing else on the page says whose it is. A
  * picture rather than a link, because the exits below hold the way to the homepage.
  */
@@ -113,9 +114,9 @@ function Frame({ children, logo }: { children: ReactNode; logo: boolean }) {
 }
 
 /** The exits, as buttons. First is primary; on a phone they stand full width, one under another. */
-function Exits({ exits, before }: { exits: Exit[]; before?: ReactNode }) {
+function Exits({ exits, before, start = false }: { exits: Exit[]; before?: ReactNode; start?: boolean }) {
   return (
-    <div className="mt-6 flex flex-col gap-2 *:justify-center sm:flex-row sm:flex-wrap sm:justify-center">
+    <div className={`flex flex-col gap-2 *:justify-center sm:flex-row sm:flex-wrap ${start ? "" : "mt-6 sm:justify-center"}`}>
       {before}
       {exits.map((exit, i) => (
         <Link key={exit.href} href={exit.href} className={i === 0 && !before ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
@@ -198,36 +199,44 @@ export function FailureScreen({
   const [again] = useState(() => Date.now() - retriedAt < 5_000);
   const inShell = useUnderPageTop();
   const Heading = inShell ? "h2" : "h1";
+  const said = (
+    <NoticeBox
+      tone="stop"
+      className="text-left"
+      title={<Heading className="text-base font-semibold">{heading}</Heading>}
+    >
+      {again && reset ? (
+        <p role="alert" className="mt-1">
+          It stopped again.
+        </p>
+      ) : null}
+      <p className="mt-1">{detail}</p>
+      {remediation && (
+        <p className="mt-2">
+          <WithContactLink text={remediation} />
+        </p>
+      )}
+      {reference && (
+        <p className="mt-3 text-xs">
+          Error code <MonoValue>{reference}</MonoValue>
+        </p>
+      )}
+    </NoticeBox>
+  );
+  const retry = reset && <RetryPage again={again} reset={reset} />;
+  // Under a console's own title it is a panel on the title's edge, like every other state of a page.
+  if (inShell) {
+    return (
+      <Panel className="space-y-4">
+        {said}
+        <Exits start exits={exits} before={retry} />
+      </Panel>
+    );
+  }
   return (
-    <Frame logo={!inShell}>
-      <NoticeBox
-        tone="stop"
-        className="text-left"
-        title={<Heading className="text-base font-semibold">{heading}</Heading>}
-      >
-        {again && reset ? (
-          <p role="alert" className="mt-1">
-            It stopped again.
-          </p>
-        ) : null}
-        <p className="mt-1">{detail}</p>
-        {remediation && (
-          <p className="mt-2">
-            <WithContactLink text={remediation} />
-          </p>
-        )}
-        {reference && (
-          <p className="mt-3 text-xs">
-            Error code <MonoValue>{reference}</MonoValue>
-          </p>
-        )}
-      </NoticeBox>
-      <Exits
-        exits={exits}
-        before={
-          reset && <RetryPage again={again} reset={reset} />
-        }
-      />
+    <Frame logo>
+      {said}
+      <Exits exits={exits} before={retry} />
     </Frame>
   );
 }

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
-import { ScrollRegion } from "@/components/ui";
+import { FIELD_INLINE, ScrollRegion } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 const CELL = { type: "spring", stiffness: 520, damping: 34, mass: 0.45 } as const;
@@ -19,6 +19,9 @@ const STILL = { duration: 0 } as const;
 // `touch:` class: on a coarse pointer a page number is a 44 px tap target, under a mouse 32 px.
 const slotFor = (digits: number, coarse: boolean) => Math.max(coarse ? 44 : 32, 18 + digits * 8);
 const GAP = 4;
+
+/** The page numbers that stand beside the two arrows at 343px, under a finger. */
+const FIT_A_PHONE = 5;
 
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -186,6 +189,7 @@ export function Pagination({
   const digits = String(Math.max(1, count)).length;
   const coarse = useMediaQuery("(pointer: coarse)");
   const slot = slotFor(digits, coarse);
+  const jump = useMediaQuery("(max-width: 639.98px)") && count > FIT_A_PHONE;
 
   const [spoken, setSpoken] = useState("");
   useEffect(() => {
@@ -208,11 +212,27 @@ export function Pagination({
         >
           <Chevron flip />
         </button>
-        {/* Mobile: the number strip scrolls inside a ScrollRegion (role=region +
+        {/* On a phone more pages than fit are one choice, "4 of 12": a strip that slid cut the number
+            beside the open page in half. */}
+        {/* The number strip scrolls inside a ScrollRegion (role=region +
             tabIndex + name — keyboard-reachable, per tests/responsive.test.ts) so a
             large page count never pushes the page wider than the viewport. The
             thumb is an absolute child of this scroll container, so it scrolls
             with the number row and its x-offset stays aligned under scroll. */}
+        {jump ? (
+          <select
+            aria-label="Page"
+            className={`${FIELD_INLINE} tabular-nums`}
+            value={current}
+            onChange={(event) => pagination.goTo(Number(event.target.value))}
+          >
+            {range(1, count).map((number) => (
+              <option key={number} value={number}>
+                {number} of {count}
+              </option>
+            ))}
+          </select>
+        ) : (
         <ScrollRegion
           label="Pages"
           className="relative min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -270,6 +290,7 @@ export function Pagination({
             })}
           </ol>
         </ScrollRegion>
+        )}
         <button
           type="button"
           aria-label="Next page"

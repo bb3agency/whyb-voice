@@ -494,7 +494,7 @@ export function CopilotPanel({
           // for what it holds beside the name.
           inPage && selected === null && conversation.turns.length === 0
             ? "sr-only"
-            : `flex items-center gap-2 border-b border-line px-4 ${inPage ? "py-1" : "justify-between py-2"}`
+            : `flex items-center gap-2 border-b border-line px-4 ${inPage ? "py-1 sm:px-5" : "justify-between py-2"}`
         }
       >
         <div className={inPage && selected === null ? "sr-only" : "min-w-0"}>
@@ -566,7 +566,7 @@ export function CopilotPanel({
           the disclosure and the tick, everyone else who can turn it on. Nothing below is
           offered, because the server would refuse it. */}
       {lockedConsent !== null ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${inPage ? "sm:px-1" : ""}`}>
           <PipConsentGate session={session} consent={lockedConsent} />
         </div>
       ) : (
@@ -585,7 +585,7 @@ export function CopilotPanel({
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
           if (stick.current) setUnseen(0);
         }}
-        className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-body"
+        className={`flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-body ${inPage ? "sm:px-5" : ""}`}
       >
         {/* THE EMPTY PANEL (founder, 9 Nov 2026: "just see how chatgpt homepage looks like,
             simple"): one question, the same on every screen, up to three questions worth

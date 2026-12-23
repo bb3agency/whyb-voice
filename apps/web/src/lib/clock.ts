@@ -20,6 +20,14 @@ export function clockWords(value: string): string {
   return words(hour, minute);
 }
 
+/** "09:30" → "9:30 am", for a wall-clock time in a list whose other times are instants: `formatIST`'s shape. */
+export function clockAsInstant(value: string): string {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value.trim());
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return value;
+  const hour = Number(match[1]);
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${match[2]}\u00a0${hour < 12 ? "am" : "pm"}`;
+}
+
 /** An hour of the day, 0-23: `9` → "9am", `18` → "6pm". */
 export function hourWords(hour: number): string {
   return words(hour, 0);

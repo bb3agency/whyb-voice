@@ -16,6 +16,7 @@ import { clientNavigation } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { useLook } from "@/lib/look";
 
+import { KeptAnnouncement } from "./ClientAnnouncements";
 import { opensRecord, PageLoading } from "./ClientPageTop";
 import { currentItem, selectedRow } from "./ClientSidebar";
 
@@ -40,9 +41,10 @@ export function ClientShellFallback({ slug }: { slug: string }) {
 
   return (
     <>
+      <KeptAnnouncement slug={slug} />
       <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
         <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
-        <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
+        <div className="min-w-0 flex-1 px-4 lg:px-8">
           <div className={`${SHELL_RAIL_CLASS} flex items-center gap-3`}>
             <span className="sm:hidden">
               <BrandIcon size={32} />
@@ -130,7 +132,7 @@ export function ClientShellFallback({ slug }: { slug: string }) {
           </main>
           <div
             aria-hidden
-            className="flex shrink-0 justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+            className="flex shrink-0 justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] sm:hidden"
           >
             {["home", "leads", "calls", "pip", "more"].map((tab) => (
               <span key={tab} className="flex min-h-14 items-center">

@@ -15,7 +15,6 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
-  Skeleton,
   formatCount,
   formatIST,
 } from "@/components/ui";
@@ -26,6 +25,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { lookup } from "@/lib/lookup";
 
+import { RecordLoading } from "../../ClientPageTop";
 import { STATUS_TONES, STATUS_WORDS, triggerWords } from "../followUpCopy";
 import { isFollowUpConflict, useConflictToast } from "./conflict";
 import { PublishPanel } from "./PublishPanel";
@@ -92,16 +92,9 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
     );
   }
 
-  const back = { href: href(`/c/${slug}/follow-ups`), label: "All Follow-ups" };
+  const back = { href: href(`/c/${slug}/follow-ups`), label: "All follow-ups" };
   if (query.isLoading) {
-    return (
-      <PageStack>
-        <PageTop back={back} title="This Follow-up" summaryPending />
-        <Panel>
-          <Skeleton rows={6} label="Loading this Follow-up" />
-        </Panel>
-      </PageStack>
-    );
+    return <RecordLoading list="follow-ups" />;
   }
   if (!data) {
     return (

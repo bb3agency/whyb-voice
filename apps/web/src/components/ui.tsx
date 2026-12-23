@@ -423,15 +423,14 @@ export function Disclosure({
         data-slot="disclosure-row"
         className={clsx("group", className)}
       >
-        <summary className="flex cursor-pointer list-none items-baseline gap-3 rounded-card px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-baseline gap-x-3 gap-y-0.5 rounded-card max-sm:flex-wrap px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <Heading className="text-[15px] font-semibold leading-5 text-ink">{title}</Heading>
             {subtitle && <span className="min-w-0 text-meta text-ink-muted">{subtitle}</span>}
           </span>
-          {/* Capped and wrapping, not shrink-0: a long status ("Call when you open") held its
-              full width and squeezed the title to a word a line on a phone. */}
+          {/* Under the title on a phone, where the two on one line left the title a word a line. */}
           {status !== undefined && status !== null && (
-            <span className="max-w-[45%] text-right text-meta tabular-nums text-ink-muted">{status}</span>
+            <span className="text-meta tabular-nums text-ink-muted max-sm:order-last max-sm:basis-full sm:max-w-[45%] sm:text-right">{status}</span>
           )}
           <ChevronDown
             aria-hidden

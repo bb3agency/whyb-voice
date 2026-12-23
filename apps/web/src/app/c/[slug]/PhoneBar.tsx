@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * THE PHONE BAR (W12.5): under 768px, the four things an owner opens on a phone and the
+ * THE PHONE BAR (W12.5): under 640px, the four things an owner opens on a phone and the
  * rest of the menu, at the bottom where the thumb is (navigation-patterns: a tab bar of
  * three to five destinations). It sits in the shell's column under the scrolling page
  * rather than over it, so it never covers content or Pip's panel, and pads itself by the
  * home-indicator inset (`env(safe-area-inset-bottom)`). A window under 500px tall (a laptop at
- * 200%, a phone on its side) has no height for it: there the top bar's menu button stands in.
+ * 200%, a phone on its side) has no height for it: there, and from 640px up, the top bar's menu
+ * button stands in.
  *
  * The first agent's guide (`/agents/first`) keeps the foot of the screen for its own button, and
  * has its own way out, so the bar is not drawn there.
@@ -17,7 +18,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu as MenuIcon, PhoneCall, Users } from "lucide-react";
+import { LayoutDashboard, Logs, Menu as MenuIcon, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
 import { PipIcon } from "@/components/illustration/pip";
@@ -49,7 +50,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
   const tabs: Tab[] = [
     { path: "", label: "Home", icon: LayoutDashboard, tour: "dashboard" },
     { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
-    { path: "/calls", label: "Calls", icon: PhoneCall },
+    { path: "/calls", label: "Calls", icon: Logs },
   ];
   const onPip = phoneTabActive(pathname, slug, "/assistant");
   if (phoneTabActive(pathname, slug, "/agents/first")) return null;
@@ -57,7 +58,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
     <nav
       aria-label="Quick links"
       {...{ [BOTTOM_TABS_ATTR]: "" }}
-      className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] md:hidden [@media(max-height:500px)]:hidden"
+      className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] sm:hidden [@media(max-height:500px)]:hidden"
     >
       {tabs.map((tab) => {
         const active = phoneTabActive(pathname, slug, tab.path);

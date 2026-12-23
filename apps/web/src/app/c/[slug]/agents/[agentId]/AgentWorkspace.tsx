@@ -50,6 +50,7 @@ import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
+import { RecordLoading } from "../../ClientPageTop";
 import { DeleteAgentDialog } from "../AgentDialogs";
 import { AgentHeader, AgentLinks } from "./sections/agentHeader";
 import { AGENT_TABS_LABEL, LEGACY_SECTIONS, useAgentSections, type AgentTab } from "./sections/agentSections";
@@ -175,29 +176,7 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
     );
   }
   if (agent.isLoading || !agent.data) {
-    return (
-      <>
-        <PageTop
-          title="Loading…"
-          back={{ href: href(`/c/${slug}/agents`), label: "All agents" }}
-          mark={<span aria-hidden className="block size-9" />}
-          summaryPending
-          // The switch and Try it, which on a phone take a row of their own under the name.
-          actions={<span aria-hidden className="block h-9 w-full touch:h-11 sm:w-48" />}
-        />
-        <PageColumns
-          side={
-            <Panel>
-              <Skeleton rows={3} label="Loading this agent" />
-            </Panel>
-          }
-        >
-          <Panel>
-            <Skeleton rows={6} label="Loading this agent" />
-          </Panel>
-        </PageColumns>
-      </>
-    );
+    return <RecordLoading list="agents" />;
   }
   // A failed REFRESH keeps the page mounted under the refusal: TanStack keeps the last
   // answer, and unmounting it threw away whatever the owner was typing in its forms.

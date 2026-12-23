@@ -29,7 +29,6 @@ import { formatPhone } from "@/components/ui";
 import {
   MOBILE_NUMBER_ANCHOR,
   MOBILE_NUMBER_INVALID,
-  MOBILE_NUMBER_USE,
   normaliseMobileNumber,
   setOwnMobileNumber,
   type MobileNumberChange,
@@ -118,7 +117,9 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
               <span>{savedLine(save.data)}</span>
             </span>
           ) : (
-            MOBILE_NUMBER_USE
+            <>
+              For WhatsApp alerts and automatic <span className="whitespace-nowrap">top-ups</span>.
+            </>
           )
         }
         value={value}

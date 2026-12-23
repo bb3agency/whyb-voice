@@ -72,7 +72,7 @@ describe("adding a mobile number", () => {
     await renderPage({ "/v1/me": ME });
 
     expect(await screen.findByText("Not added")).toBeTruthy();
-    expect(screen.getByText("For WhatsApp alerts and automatic top-ups.")).toBeTruthy();
+    expect(screen.getByText(/^For WhatsApp alerts and automatic/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add your mobile number" })).toBeTruthy();
   });
 

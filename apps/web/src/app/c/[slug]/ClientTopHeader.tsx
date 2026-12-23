@@ -19,6 +19,7 @@ import {
   PRIMARY_BUTTON_SM,
   SECONDARY_BUTTON_SM,
   SHELL_RAIL_CLASS,
+  SITE_STRIP,
   formatCount,
   formatCountOf,
   formatINR,
@@ -71,7 +72,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
         <DesktopAlerts />
       </FrameGuard>
       <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
-      <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
+      <div className="min-w-0 flex-1 px-4 lg:px-8">
         <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
           {/* `shrink-0` until the Find box has words to give up: the bar's right side grows with a live
               call and low credit, and squeezed this side to nothing, drawing one over the other. */}
@@ -86,7 +87,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
               onClick={onMenuToggle}
               aria-label="Open navigation"
               {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
-              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden dark:hover:bg-white/5"
+              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden dark:hover:bg-white/5"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -251,12 +252,10 @@ export function CreditStrip({ slug }: { slug: string }) {
   return (
     <div
       role="status"
-      className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 text-body text-ink sm:hidden"
+      className={`${SITE_STRIP} sm:hidden`}
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[stopped ? "stop" : "warn"]}`} />
-        <span className="min-w-0">{stopped ? HOME.creditStopped : HOME.creditLow}</span>
-      </span>
+      <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[stopped ? "stop" : "warn"]}`} />
+      <span className="min-w-0 flex-1 font-semibold">{stopped ? HOME.creditStopped : HOME.creditLow}</span>
       <Link
         href={href(`/c/${slug}/billing?tab=credits`)}
         className={`${stopped ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} shrink-0`}

@@ -527,7 +527,7 @@ describe("the rest of the screen", () => {
 
   it("is a skeleton shaped like the page while the call loads", async () => {
     await renderClientPage(page, routes(new NeverAnswers()));
-    expect(await screen.findByText("Loading this call")).toBeTruthy();
+    expect((await screen.findAllByText("Opening the call…")).length).toBeGreaterThan(0);
   });
 
   it("keeps the second reading behind a closed disclosure, with no sparkle", async () => {

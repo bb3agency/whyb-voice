@@ -77,6 +77,7 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
 
+import { RecordLoading } from "../ClientPageTop";
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
@@ -190,14 +191,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
   );
 
   if (line.isLoading) {
-    return (
-      <PageStack>
-        <PageTop back={back} title="Inbound line" summaryPending />
-        <Panel>
-          <Skeleton rows={4} label="Loading the line" />
-        </Panel>
-      </PageStack>
-    );
+    return <RecordLoading list="inbound" />;
   }
   if (!line.data) {
     return (

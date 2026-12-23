@@ -2172,6 +2172,13 @@ describe("the assistant inside a view-as session", () => {
     ).toBeNull();
   });
 
+  it("has no launcher on Pip's own page, which says why itself", () => {
+    nav.pathname = "/c/acme/assistant";
+    render(withQuery(<CopilotDock session={VIEW_AS} realm="client" />));
+    expect(screen.queryByRole("button", { name: "Ask Pip" })).toBeNull();
+    nav.pathname = "/";
+  });
+
   it("leaves the client's OWN session with the real assistant", async () => {
     stubCopilot({ chunks: [] });
     await openDockFor(SESSION);

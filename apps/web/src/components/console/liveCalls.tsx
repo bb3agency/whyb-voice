@@ -70,7 +70,8 @@ export function LiveCallsPill({ slug, compact = false }: { slug: string; compact
       </Link>
     );
   }
-  if (live.data.length === 0) return null;
+  // Nothing live, or an answer that is not a list: "undefined calls" is no news.
+  if (!(live.data.length > 0)) return null;
   const count = live.data.length;
   const label = count >= LIVE_PAGE ? `${LIVE_PAGE}+` : String(count);
   const noun = count === 1 ? "call" : "calls";

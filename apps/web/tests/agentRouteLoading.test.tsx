@@ -97,7 +97,7 @@ describe("a record on its way", () => {
     [CallLoading, "All calls", "/c/acme/calls", "Opening the call…"],
     [LeadLoading, "All leads", "/c/acme/leads", "Opening the lead…"],
     [LineLoading, "All inbound lines", "/c/acme/inbound", "Opening the line…"],
-    [FollowUpLoading, "All Follow-ups", "/c/acme/follow-ups", "Opening the Follow-up…"],
+    [FollowUpLoading, "All follow-ups", "/c/acme/follow-ups", "Opening the follow-up…"],
   ])("%#: shows its way back, and no list's name for a title", async (Loading, back, href, label) => {
     await renderClientPage(
       <PageTopFrame on title="Call logs">

@@ -102,7 +102,7 @@ function OwnerConsent({ session, consent }: { session: Session; consent: PipCons
           type="checkbox"
           checked={agreed}
           onChange={(event) => setAgreed(event.target.checked)}
-          className="mt-1 h-4 w-4 shrink-0 accent-brand touch:h-5 touch:w-5"
+          className="mt-[3px] shrink-0 touch:mt-0"
         />
         <label htmlFor={checkboxId} className="text-body text-ink">
           I&apos;ve read this, and I&apos;m turning {ASSISTANT_NAME} on for everyone on this account.

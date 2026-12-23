@@ -12,7 +12,7 @@ import { FlashValue } from "@/components/console/valueFlash";
 import { LiveActivity, useLiveActivity } from "@/components/interior/live-activity";
 import { SkeletonSwap } from "@/components/interior/skeleton-swap";
 import { Tabs } from "@/components/interior/tabs";
-import { MAIN_CONTENT_ID, formatIST } from "@/components/ui";
+import { MAIN_CONTENT_ID, ProblemNotice, formatIST } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { fallbackSurface } from "@/lib/copilot/fallback";
 import { useAssistantRequests } from "@/lib/copilot/launcher";
@@ -91,6 +91,13 @@ export function ClientAssistantWorkspace({
           side={
             <div className="flex flex-col gap-(--panel-gap) @max-4xl:hidden">
               <Panel className="space-y-3">
+                {[approvals, jobs, routines].every((read) => read.isError && read.data === undefined) ? (
+                  <ProblemNotice
+                    what="What waits for you and what is running did not load."
+                    error={approvals.error}
+                    onRetry={() => void Promise.all([approvals, jobs, routines].map((read) => read.refetch()))}
+                  />
+                ) : (
                 <div className="-mx-2 -my-2 grid grid-cols-3 gap-1">
                   <Tile
                     label="Waiting for you"
@@ -102,6 +109,7 @@ export function ClientAssistantWorkspace({
                   <Tile label="Running now" read={jobs} value={running} onOpen={() => setTab("tasks")} />
                   <Tile label="Routines on" read={routines} value={routinesOn} onOpen={() => setTab("routines")} />
                 </div>
+                )}
                 <RunningTask jobs={jobs.data?.jobs} approvalsListed={(waiting ?? 0) > 0} />
               </Panel>
               {waiting !== undefined && waiting > 0 && tab !== "approvals" ? (

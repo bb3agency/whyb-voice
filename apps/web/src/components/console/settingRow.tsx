@@ -93,11 +93,11 @@ export function SettingRow({
 
 /**
  * A text action on a phone takes only its line's height, whatever its touch target, so its word
- * stands level with the line beside it. A bordered button keeps its box, or it would touch its
+ * stands level with the line beside it, and it keeps the right edge when a long one goes under the words. A bordered button keeps its box, or it would touch its
  * neighbours.
  */
 const ACTION =
-  "shrink-0 self-start has-[>.border]:self-center @max-md:[&>:is(a,button):not(.border)]:-my-1.5 @max-md:touch:[&>:is(a,button):not(.border)]:-my-3 @md:contents";
+  "shrink-0 self-start @max-md:has-[>:is(a,button):not(.border)]:ml-auto has-[>.border]:self-center @max-md:[&>:is(a,button):not(.border)]:-my-1.5 @max-md:touch:[&>:is(a,button):not(.border)]:-my-3 @md:contents";
 
 /** A list of `SettingRow`s with hairlines between them. */
 export function SettingRows({ children, className = "" }: { children: ReactNode; className?: string }) {

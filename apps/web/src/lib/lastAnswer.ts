@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const PREFIX = "whyb.last.";
 
@@ -27,4 +27,32 @@ export function useLastAnswer<T>(key: string, now: T | null | undefined): T | nu
     }
   }, [key, now]);
   return now === undefined ? last : now;
+}
+
+const never = () => () => undefined;
+
+/**
+ * The same answer for a frame that is drawn before anything can be asked. `undefined` in what the
+ * server draws, which cannot know it, and then the answer or `null` as soon as the page is awake.
+ */
+export function useKeptAnswer<T>(key: string): T | null | undefined {
+  const kept = useSyncExternalStore(
+    never,
+    () => {
+      try {
+        return window.localStorage.getItem(PREFIX + key);
+      } catch {
+        return null;
+      }
+    },
+    () => undefined,
+  );
+  return useMemo(() => {
+    if (kept === undefined) return undefined;
+    try {
+      return JSON.parse(kept ?? "null") as T | null;
+    } catch {
+      return null;
+    }
+  }, [kept]);
 }

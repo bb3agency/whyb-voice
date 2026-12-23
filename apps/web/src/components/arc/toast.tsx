@@ -261,12 +261,19 @@ function ToastViewport({
   useEffect(() => setMounted(true), []);
 
   // A strip over a console's bar (an announcement, an outage) pushes the bar down, so the stack's
-  // place on a phone is read from the page each time a toast comes, never a fixed distance.
+  // place on a phone is read from the page, never a fixed distance: when a toast comes, and again when
+  // a strip comes or goes meanwhile, which changes the height of what stands beside the bar.
   const newestId = toasts[0]?.id;
   useLayoutEffect(() => {
     const bar = document.querySelector("[data-app-shell] header");
     if (newestId === undefined || bar === null) return;
-    region.current?.style.setProperty("--bar-end", `${Math.round(bar.getBoundingClientRect().bottom)}px`);
+    const place = () =>
+      region.current?.style.setProperty("--bar-end", `${Math.round(bar.getBoundingClientRect().bottom)}px`);
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(place);
+    for (const part of Array.from(bar.parentElement?.children ?? [])) watch.observe(part);
+    return () => watch.disconnect();
   }, [newestId]);
 
   // Two live regions, filled with the newest toast's words: errors interrupt (assertive),

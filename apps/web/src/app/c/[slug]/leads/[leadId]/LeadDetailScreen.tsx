@@ -13,7 +13,6 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
-  Skeleton,
   formatCount,
   formatIST,
   formatISTStamp,
@@ -35,6 +34,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
 
+import { RecordLoading } from "../../ClientPageTop";
 import { AssigneeSelect } from "../AssigneeSelect";
 import { STATUSES, StageChipSelect } from "../StatusSelect";
 import { LeadCallPermission, LeadCallWarning, type LeadCall } from "./LeadCallPermission";
@@ -254,11 +254,13 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
     />
   );
 
+  if (lead.isLoading) return <RecordLoading list="leads" />;
+
   return (
     <PageStack>
       <PageTop
         back={{ href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
-        title={person ? leadTitle(person) : lead.isLoading ? undefined : nouns.Lead}
+        title={person ? leadTitle(person) : nouns.Lead}
         status={
           person ? (
             // The stage is CHANGED here (ux-audit LD1): this page is where the decision is made,
@@ -283,7 +285,6 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             </div>
           ) : undefined
         }
-        summaryPending={lead.isLoading}
         summary={
           person ? (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -364,7 +365,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             onRetry={() => void members.refetch()}
           />
         )}
-        {!lead.isLoading && !person && !lead.error ? (
+        {!person && !lead.error ? (
           // react-query resolved with nothing, which is a broken premise rather than a
           // lead with no content. Say we have nothing rather than describing the lead as
           // having none.
@@ -385,11 +386,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
         ) : null}
       </Panel>
 
-      {lead.isLoading ? (
-        <Panel>
-          <Skeleton rows={3} />
-        </Panel>
-      ) : person ? (
+      {person ? (
         <section aria-label={nouns.Lead}>
           <PageColumns
             sideFirst

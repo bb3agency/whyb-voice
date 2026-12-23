@@ -211,11 +211,14 @@ function SectionBlock({
         id={`${base}-box`}
         value={section.value}
         rows={section.rows ?? 3}
+        // As tall as its words, so no line of them is cut through; never under its own rows, and a long
+        // one scrolls before it fills the screen.
+        style={{ minHeight: `calc(${section.rows ?? 3}lh + 1rem + 2px)` }}
         placeholder={section.placeholder}
         aria-invalid={over || unknown.length > 0 || undefined}
         aria-describedby={clsx(section.hint && hintId, section.maxChars !== undefined && meterId, keys.length > 0 && fieldsId) || undefined}
         onChange={(event) => commit(event.target.value)}
-        className="w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-transcript text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger"
+        className="field-sizing-content max-h-[70svh] w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-transcript text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger"
       />
       {variables.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`${strings.insertLabel}: ${section.title}`}>

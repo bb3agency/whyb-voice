@@ -51,7 +51,7 @@ export function ApprovalsInbox({ session }: { session: Session }) {
     );
   }
   return (
-    <ul className="-my-2 divide-y divide-line border-y border-line" aria-label="Waiting for your approval">
+    <ul className="-my-3.5 divide-y divide-line border-y border-line" aria-label="Waiting for your approval">
       {items.map((item, at) =>
         "sentence" in item ? (
           <DecidedRow key={item.row.id} decided={item} />
@@ -114,7 +114,7 @@ function ApprovalRow({
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen((value) => !value)}
-        className="press flex w-full min-w-0 items-start gap-3 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="press -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-start gap-3 rounded-md px-2 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="min-w-0 flex-1">
           <span className="block break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">

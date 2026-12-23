@@ -181,12 +181,10 @@ export function CopilotDock({
   // WHERE THE CONVERSATION IS PART OF THE PAGE (Pip's own page, and the first-agent screen while
   // it is talked through with Pip, D-854), a side panel would be a second copy of one thread; that
   // panel answers the requests itself. The address is asked too, so the launcher does not show for
-  // a moment before the page's panel is there. A view-as session has no conversation anywhere, so
-  // the launcher stays and says why.
+  // a moment before the page's panel is there. In a view-as session
+  // that page says why there is no conversation, and the launcher would open the same words again.
   const pageHasConversation = usePageHasConversation();
-  const onWorkspace =
-    pageHasConversation ||
-    (!session.impersonateOrg && /^\/(c\/[^/]+|admin)\/assistant\/?$/.test(pathname ?? ""));
+  const onWorkspace = pageHasConversation || /^\/(c\/[^/]+|admin)\/assistant\/?$/.test(pathname ?? "");
 
   // A button on the screen asked for the panel ("Let the assistant do this"). Opening is
   // the screen's request; SENDING stays the person's (`lib/copilot/launcher.ts`).
