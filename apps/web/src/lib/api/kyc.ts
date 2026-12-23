@@ -109,7 +109,7 @@ export const KYC_STATUS_COPY: Record<KycStatus, KycStatusCopy> = {
     headline: "Your business is verified.",
     next: "Nothing here is holding up your calls.",
     tone: "ok",
-    operator: "Verified: cleared, opens the gates below",
+    operator: "Verified: their business papers are in order",
   },
   rejected: {
     label: "Rejected",

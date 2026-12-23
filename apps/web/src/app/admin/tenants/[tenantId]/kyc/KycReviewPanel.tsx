@@ -365,6 +365,7 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
             variant="secondary"
             status={set.variables?.required ? setFeedback.status : "idle"}
             disabled={!access.allowed || !reason.trim()}
+            waitingFor={access.allowed && !reason.trim() ? "Say why." : null}
             onClick={() =>
               set.mutate({ required: true, reason: reason.trim() }, { onSuccess: () => setReason("") })
             }

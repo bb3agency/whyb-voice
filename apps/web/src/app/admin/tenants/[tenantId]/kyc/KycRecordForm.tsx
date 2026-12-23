@@ -381,7 +381,7 @@ function WillRecord({ draft, tenantName }: { draft: KycRecordIn; tenantName: str
                 ? `${DOCUMENT_KINDS[draft.document_kind].label} ${(draft.document_ref ?? "").trim() || "(no reference yet)"}`
                 : "Nothing yet",
             },
-            { label: "Verified by", value: "Your admin account" },
+            { label: "Verified by", value: verified ? "Your admin account" : null },
             {
               label: "Blank fields",
               value: "Keep what is filed. Only the rejection reason is replaced.",
