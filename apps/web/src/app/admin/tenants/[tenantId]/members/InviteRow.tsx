@@ -78,12 +78,13 @@ export function InviteRow({
             {invite.email}
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            {lookup(ROLE_COPY, invite.role)?.label ?? invite.role} · issued{" "}
-            {formatIST(invite.invited_at)} · expires {formatIST(invite.expires_at)}
+            {lookup(ROLE_COPY, invite.role)?.label ?? invite.role} ·{" "}
+            <span className="whitespace-nowrap">issued {formatIST(invite.invited_at)}</span> ·{" "}
+            <span className="whitespace-nowrap">expires {formatIST(invite.expires_at)}</span>
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            Link last sent {formatIST(invite.last_sent_at)} · sent{" "}
-            {formatCountOf(invite.send_count, "time")}
+            <span className="whitespace-nowrap">Link last sent {formatIST(invite.last_sent_at)}</span> ·{" "}
+            <span className="whitespace-nowrap">sent {formatCountOf(invite.send_count, "time")}</span>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 max-sm:w-full">

@@ -107,10 +107,12 @@ export function MemberRow({
             {member.email}
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            Joined {formatIST(member.joined_at, { year: true })},{" "}
-            {member.leads_assigned === 0
-              ? "no leads assigned"
-              : `${formatCountOf(member.leads_assigned, "lead")} assigned`}
+            <span className="whitespace-nowrap">Joined {formatIST(member.joined_at, { year: true })},</span>{" "}
+            <span className="whitespace-nowrap">
+              {member.leads_assigned === 0
+                ? "no leads assigned"
+                : `${formatCountOf(member.leads_assigned, "lead")} assigned`}
+            </span>
           </p>
           {!member.email_verified && (
             <p className="mt-0.5 max-w-prose text-meta text-ink-muted">
@@ -197,7 +199,6 @@ export function MemberRow({
         open={removing}
         onClose={closeRemoval}
         title={`Remove ${who}'s access`}
-        description={remove.data == null && !lastOwner ? "Takes effect on their very next request." : undefined}
         initialFocus="container"
         footer={
           lastOwner || remove.data != null ? (
@@ -234,7 +235,7 @@ export function MemberRow({
             </NoticeBox>
           ) : remove.data != null ? (
             <>
-              <NoticeBox tone="ok">
+              <NoticeBox tone="ok" role="status">
                 <p>
                   Access removed.{" "}
                   {remove.data.leads_still_assigned === 0

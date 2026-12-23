@@ -120,11 +120,12 @@ export function OffsetPager({
           ? "Loading…"
           : `Showing ${formatCount(offset + 1)}–${formatCount(offset + shown)} of ${formatCount(total)}`}
       </span>
+      {/* The line beside them says it is loading: a spinner on both widened them, and on a phone
+          the buttons dropped under the line for as long as the page took. */}
       <div className="flex items-center gap-2">
         <ActionButton
           variant="secondary-sm"
-          status={busy && !atStart ? "pending" : "idle"}
-          disabled={atStart}
+          disabled={atStart || busy}
           onClick={() => onOffset(Math.max(0, offset - pageSize))}
         >
           <ChevronLeft aria-hidden className="h-3.5 w-3.5" />
@@ -132,8 +133,7 @@ export function OffsetPager({
         </ActionButton>
         <ActionButton
           variant="secondary-sm"
-          status={busy && !atEnd ? "pending" : "idle"}
-          disabled={atEnd}
+          disabled={atEnd || busy}
           onClick={() => onOffset(offset + pageSize)}
         >
           {nextLabel}

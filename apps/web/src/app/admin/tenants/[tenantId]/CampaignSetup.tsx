@@ -169,13 +169,15 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
           <ul className={ROWS}>
             {templates.data.map((template) => (
               <li key={template.id} className="py-3 text-body">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <StatusPill tone="neutral">{sentenceCase(template.classification)}</StatusPill>
-                  <span className="text-meta text-ink-muted">{state(template.status)}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <StatusPill tone="neutral">{sentenceCase(template.classification)}</StatusPill>
+                    <span className="text-meta text-ink-muted">{state(template.status)}</span>
+                  </div>
                   {template.status !== "approved" && (
                     <ActionButton
                       variant="secondary-sm"
-                      className="ml-auto"
+                      className="shrink-0"
                       status={
                         setStatus.variables?.templateId === template.id ? setStatusFeedback.status : "idle"
                       }

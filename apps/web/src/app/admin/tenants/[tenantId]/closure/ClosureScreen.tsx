@@ -359,8 +359,8 @@ function CloseForm({
         }}
       >
         <div>
-          <p className="text-body text-ink">
-            Stops the account now. Calls, transcripts and leads are erased on a set date; undo here
+          <p className="text-body text-ink [text-wrap:pretty]">
+            Stops the account now. Calls, transcripts and leads are erased on a set date. Undo here
             until then.
           </p>
           <Why label="What closing does" className="mt-1">

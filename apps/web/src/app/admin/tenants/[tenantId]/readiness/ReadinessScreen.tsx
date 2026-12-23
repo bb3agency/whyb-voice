@@ -57,6 +57,13 @@ const ACTOR_COPY = {
  * Not a `Checklist`: the server returns only the BLOCKERS, never the cleared gates, so a
  * "0 of 3 done" bar would describe a list the server never sent.
  */
+/** Whose move the list is, in a few words. */
+function whoseMove(all: number, ours: number, theirs: number): string {
+  if (all === 1) return ours ? "Ours to clear" : "The client's to clear";
+  if (ours) return `${ours} of ${all} are ours to clear`;
+  return theirs === all ? `All ${all} are the client's to clear` : `${theirs} of ${all} are the client's to clear`;
+}
+
 export function ReadinessScreen({
   tenantId,
   ruleScreens,
@@ -123,11 +130,7 @@ export function ReadinessScreen({
         status={
           blocked ? (
             <StatusPill tone={ours.length ? "warn" : "neutral"}>
-              {ours.length
-                ? `${ours.length} of ${rows.length} are ours to clear`
-                : theirs.length === rows.length
-                  ? `All ${rows.length} are the client's to clear`
-                  : `${theirs.length} of ${rows.length} are the client's to clear`}
+              {whoseMove(rows.length, ours.length, theirs.length)}
             </StatusPill>
           ) : null
         }

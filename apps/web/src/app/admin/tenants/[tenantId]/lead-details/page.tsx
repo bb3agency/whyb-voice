@@ -177,8 +177,7 @@ function JobCount({ data }: { data: LeadFields }) {
   const lines = data.jobs.length - campaigns;
   return (
     <>
-      , for <b>{campaigns}</b> {campaigns === 1 ? "campaign" : "campaigns"} and <b>{lines}</b> {lines === 1 ? "line" : "lines"} (
-      {data.business_type_label} details)
+      , for <b>{campaigns}</b> {campaigns === 1 ? "campaign" : "campaigns"} and <b>{lines}</b> {lines === 1 ? "line" : "lines"}
     </>
   );
 }

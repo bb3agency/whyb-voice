@@ -327,7 +327,7 @@ function FlagRow({
             <dd className="mt-0.5 whitespace-pre-wrap text-ink">
               {flag.reason ?? "—"}
               {flag.set_at && (
-                <span className="ml-1 text-ink-muted">· set {formatIST(flag.set_at)} IST</span>
+                <span className="ml-1 text-ink-muted">· set {formatIST(flag.set_at, { year: true })} IST</span>
               )}
             </dd>
           </div>

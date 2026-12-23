@@ -226,7 +226,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
 export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   const pathname = usePathname() ?? "";
   const look = useLook();
-  const chosen = look ? "bg-brand-soft font-semibold text-brand-strong" : "bg-ink/[0.06] text-ink";
+  const chosen = `font-semibold ${look ? "text-brand-strong" : "text-ink"}`;
   const current = currentTenantSection(tenantId, pathname);
   const openGroup = TENANT_SECTION_GROUPS.find((group) =>
     group.items.some((item) => item === current),
@@ -281,7 +281,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
           edgeCue="fade"
           className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-        <ul aria-label={openGroup.label} className="flex w-max gap-1">
+        <ul aria-label={openGroup.label} className="flex w-max gap-5">
           {openGroup.items.map((section) => {
             const on = section === current;
             return (
@@ -290,8 +290,8 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
                   ref={on ? pageRef : undefined}
                   href={tenantSectionHref(tenantId, section)}
                   aria-current={on ? "true" : undefined}
-                  className={`press flex h-8 items-center whitespace-nowrap ${look ? "rounded-md" : "rounded-full"} px-3 text-meta font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
-                    on ? chosen : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                  className={`press flex h-8 items-center whitespace-nowrap rounded-sm text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
+                    on ? chosen : "font-emphasis text-ink-muted hover:text-ink"
                   }`}
                 >
                   {section.label}

@@ -55,10 +55,12 @@ export function MovePanel({
 }) {
   const fixed: LifecycleStatus | null =
     currentStatus === "active" ? "suspended" : currentStatus === "suspended" ? "active" : null;
-  const [chosen, setChosen] = useState<LifecycleStatus>("suspended");
+  const [chosen, setChosen] = useState<LifecycleStatus>("active");
   const status = fixed ?? chosen;
   const [reason, setReason] = useState("");
   const copy = LIFECYCLE_COPY[status];
+  // "Reactivate" is for an account that was active before; here it goes live for the first time.
+  const actionOf = (move: LifecycleStatus) => (!fixed && move === "active" ? "Set active" : LIFECYCLE_COPY[move].action);
   // The API refuses a reasonless suspension with a 422; this previews it.
   const blocked = copy.needsReason && reason.trim().length < 3;
   useUnsavedGuard(reason !== "");
@@ -98,7 +100,7 @@ export function MovePanel({
             >
               {CHOICES.map((choice) => (
                 <option key={choice} value={choice}>
-                  {LIFECYCLE_COPY[choice].action}
+                  {actionOf(choice)}
                 </option>
               ))}
             </select>
@@ -142,7 +144,7 @@ export function MovePanel({
             disabled={blocked || !write.allowed}
             className={`max-sm:w-full max-sm:justify-center ${status === "suspended" ? "[&:not(:disabled)]:border-warn-line! [&:not(:disabled)]:text-warn!" : ""}`}
           >
-            {copy.action}
+            {actionOf(status)}
           </ActionButton>
           {blocked && write.allowed && (
             <span className="text-meta text-ink-muted">A reason is required before this can be applied.</span>

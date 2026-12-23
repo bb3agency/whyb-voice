@@ -381,13 +381,20 @@ function EditForm({
   );
 }
 
+/** A saved field inside a sentence; the address's own label is a sentence of its own. */
+function savedName(field: string): string {
+  if (field === "billing_email") return "address for notices";
+  const label = EDIT_FIELD_COPY[field as keyof EditTenantIn]?.label ?? field;
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 /** What was saved, and what a new notice address did to the old one. */
 function Receipt({ saved }: { saved: EditTenantOut }) {
   if (saved.changed.length === 0)
     return <p className="text-meta text-ink-muted">Nothing changed. These values were already on file.</p>;
   const moved = saved.changed.includes("billing_email");
   const waiting = saved.pending_notices_retargeted;
-  const names = saved.changed.map((field) => EDIT_FIELD_COPY[field as keyof EditTenantIn]?.label ?? field);
+  const names = saved.changed.map(savedName);
   return (
     <div className="space-y-1">
       <SavedNote>Saved: {names.join(", ")}.</SavedNote>
