@@ -18,6 +18,7 @@ import { PasswordInput } from "@/components/passwordInput";
 import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
 import {
   MIN_PASSWORD_CHARS_BY_REALM,
+  passwordLength,
   passwordProblem,
   passwordRule,
   type AuthnRealm,
@@ -100,7 +101,7 @@ export function AuthField({
 export function NewPasswordHint({ password, realm }: { password: string; realm: AuthnRealm }) {
   if (password === "") return passwordRule(realm);
   if (passwordProblem(password, realm) !== null) {
-    return `At least ${MIN_PASSWORD_CHARS_BY_REALM[realm]} characters · ${password.length} so far`;
+    return `At least ${MIN_PASSWORD_CHARS_BY_REALM[realm]} characters · ${passwordLength(password)} so far`;
   }
   return (
     <span className="inline-flex items-center gap-1 text-brand-strong dark:text-brand-bright">
@@ -125,13 +126,16 @@ export function NewPasswordHint({ password, realm }: { password: string; realm: 
 export function AuthProblemNotice({
   error,
   title,
+  says,
 }: {
   error: unknown;
+  /** The sentence for this error, where the usual one would tell a stranger something. */
+  says?: string;
   /** What did not work, where the person did not just press a button that says it. */
   title?: string;
 }) {
   if (!error) return null;
-  const message = signInMessage(error);
+  const message = says ?? signInMessage(error);
   if (message === null) return <ProblemNotice error={error} what={title} />;
   return (
     <NoticeBox

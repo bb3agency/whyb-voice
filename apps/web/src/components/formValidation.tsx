@@ -100,8 +100,9 @@ function isTextual(el: Control): boolean {
 export function fieldProblem(el: Control, ask: string): string | null {
   const textual = isTextual(el);
   const raw = el.value;
-  // A space at the end of a password is part of it.
-  const value = textual && el.type !== "password" ? raw.trim() : raw;
+  // A space at the end of a password is part of it, also while the password is shown.
+  const secret = el.type === "password" || /password/.test(el.getAttribute("autocomplete") ?? "");
+  const value = textual && !secret ? raw.trim() : raw;
 
   if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
     return el.required && !el.checked ? ask : null;
@@ -114,7 +115,8 @@ export function fieldProblem(el: Control, ask: string): string | null {
 
   if (el instanceof HTMLSelectElement) return null;
 
-  if (el.minLength > 0 && value.length < el.minLength) {
+  // Characters, as the server counts them: `.length` counts an emoji twice.
+  if (el.minLength > 0 && [...value].length < el.minLength) {
     return `Use at least ${el.minLength} characters.`;
   }
   if (el.maxLength > 0 && value.length > el.maxLength) {

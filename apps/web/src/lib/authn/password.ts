@@ -46,6 +46,11 @@ export function passwordRule(realm: AuthnRealm): string {
   return `At least ${MIN_PASSWORD_CHARS_BY_REALM[realm]} characters. A few unrelated words work well.`;
 }
 
+/** How many characters the server will count in this password. */
+export function passwordLength(password: string): number {
+  return [...password.normalize("NFC")].length;
+}
+
 /**
  * Why this password cannot be submitted, or `null` if it can.
  *
@@ -55,23 +60,18 @@ export function passwordRule(realm: AuthnRealm): string {
  * a client that quietly trimmed to fit would store a different password than the one the
  * person typed.
  *
- * **Counted in JavaScript string units deliberately, matching the server.** Pydantic's
- * `max_length` counts Python characters (code points) and `len()` in `_refuse_unusable`
- * does the same, while JavaScript's `.length` counts UTF-16 code units — so an emoji or
- * an astral-plane character counts twice here and once there. The difference can only
- * make this client STRICTER than the server, never looser, which is the safe direction
- * for a bound whose whole purpose is to not over-promise. The alternative,
- * `[...password].length`, would count code points and match exactly; it is not used
- * because a client that accepts a password the server will refuse is the failure this
- * file exists to prevent, and being one notch tight costs a user nothing they can see.
+ * Counted as the server counts, in characters of the normalised string (`policy.normalize`,
+ * then Python's `len()`): `.length` counts an emoji twice, so four of them read "Long enough"
+ * here and were refused there.
  */
 export function passwordProblem(password: string, realm: AuthnRealm): string | null {
   const floor = MIN_PASSWORD_CHARS_BY_REALM[realm];
-  if (password.length < floor) {
-    return `Use at least ${floor} characters — this one has ${password.length}.`;
+  const length = passwordLength(password);
+  if (length < floor) {
+    return `Use at least ${floor} characters — this one has ${length}.`;
   }
-  if (password.length > MAX_PASSWORD_CHARS) {
-    return `Use at most ${MAX_PASSWORD_CHARS} characters — this one has ${password.length}.`;
+  if (length > MAX_PASSWORD_CHARS) {
+    return `Use at most ${MAX_PASSWORD_CHARS} characters — this one has ${length}.`;
   }
   return null;
 }
