@@ -306,7 +306,7 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
           </p>
           <p>Unsaved typing will be lost.</p>
           {failure !== null && (
-            <NoticeBox tone="warn" title="We could not extend the session">
+            <NoticeBox tone="warn" role="alert" title="We could not extend the session">
               {/* Two sentences, because there are two causes and only one of them is the
                   operator's connection. Claiming the network for a refusal we did not
                   diagnose is the same defect one layer down. */}

@@ -498,7 +498,7 @@ describe("the web address (e2e audit OB-22)", () => {
     expect(pageText()).toContain("/c/lakeview-properties");
     expect(pageText()).not.toContain("Workspace URL");
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(screen.getByLabelText("Your web address")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Your web address"));
   });
 
   it("is asked for at once when the name cannot become one", async () => {

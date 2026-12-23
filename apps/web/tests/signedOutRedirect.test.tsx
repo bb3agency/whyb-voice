@@ -148,7 +148,12 @@ describe("whether the door says anything", () => {
     try {
       rememberSession("admin");
       markSignedOut("admin");
-      render(<SignedOutToast realm="admin" realmLabel="operator console" />);
+      render(
+        <main>
+          <SignedOutToast realm="admin" realmLabel="operator console" />
+          <h1>Sign in to the operator console</h1>
+        </main>,
+      );
       expect(screen.getByTestId("signed-out-toast")).toBeTruthy();
       act(() => {
         vi.advanceTimersByTime(60_000);
@@ -156,6 +161,7 @@ describe("whether the door says anything", () => {
       expect(screen.getByTestId("signed-out-toast")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
       expect(screen.queryByTestId("signed-out-toast")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("heading"));
     } finally {
       vi.useRealTimers();
     }

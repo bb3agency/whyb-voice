@@ -353,7 +353,7 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(view.container.textContent).toContain("could not extend");
+    expect(screen.getByRole("alert").textContent).toContain("could not extend");
     expect(calls.some((c) => c.path.endsWith("/logout"))).toBe(false);
     expect(
       view.container.textContent,

@@ -96,7 +96,7 @@ export function AuthPageFrame({
             {children}
           </main>
           <footer className="flex justify-center px-5 pb-6 text-meta text-ink-muted">
-            <div className={`flex flex-wrap items-center justify-center gap-x-4 ${ground === "app" ? GROUNDED : ""}`}>
+            <div className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 ${ground === "app" ? GROUNDED : ""}`}>
               <Link href="/legal/privacy" className={FOOT_LINK}>
                 Privacy
               </Link>
@@ -160,7 +160,7 @@ export function AuthHeading({
       >
         {keepHyphenatedWhole(title)}
       </h1>
-      {lead ? <p className="text-body text-ink-muted">{lead}</p> : null}
+      {lead ? <p className="text-balance text-body text-ink-muted">{lead}</p> : null}
     </div>
   );
 }

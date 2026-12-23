@@ -34,6 +34,7 @@ import { useEffect, useState } from "react";
 import { ShieldAlert, X } from "lucide-react";
 
 import { takeSignedOut } from "@/lib/authn/signedOutNotice";
+import { rest } from "@/lib/mainFocus";
 
 export interface SignedOutToastProps {
   /** The realm whose mark to consume — `"admin"` or `"client"`. */
@@ -80,7 +81,12 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
       </div>
       <button
         type="button"
-        onClick={() => setVisible(false)}
+        onClick={() => {
+          setVisible(false);
+          // This button goes with the notice; the next Tab goes on from the form's heading.
+          const heading = document.querySelector<HTMLElement>("main h1");
+          if (heading) rest(heading);
+        }}
         aria-label="Dismiss"
         className="press -my-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-app hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:h-11 touch:w-11"
       >

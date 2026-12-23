@@ -393,6 +393,10 @@ function SignupForm() {
   // needs.
   const mustChooseSlug = businessName.trim().length > 0 && !slugIsDerivable(derived);
   const [editingSlug, setEditingSlug] = useState(false);
+  // The button that opened the box is gone with the line it stood in.
+  useEffect(() => {
+    if (editingSlug) document.getElementById(FIELD_IDS.slug)?.focus();
+  }, [editingSlug]);
   const created = signup.data;
   const terms = useSignupTerms();
   const [agreed, setAgreed] = useState(false);
