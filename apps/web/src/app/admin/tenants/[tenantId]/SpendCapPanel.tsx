@@ -4,15 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
+import { WriteReceipt } from "@/components/admin/writeEnd";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { InfoTip } from "@/components/console/infoTip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { Why } from "@/components/why";
 import {
   Disclosure,
-  FIELD,
-  FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -21,6 +20,7 @@ import {
   formatINRExact,
 } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useCaps } from "@/lib/api/caps";
 import { useRecomputeSpendCap, viewAsSession } from "@/lib/api/admin";
 
@@ -63,6 +63,11 @@ import { useRecomputeSpendCap, viewAsSession } from "@/lib/api/admin";
  * where it belongs: this button's whole subject is a flag, and a screen that offered it
  * over an unreadable one would let an operator "release" a client who was never capped
  * and report success to them.
+ *
+ * ## Asked once, with no word to type
+ *
+ * It only checks the cap again (founder, 23 Dec 2026), but the check can start or stop their
+ * outgoing calls, so it is asked. The tenant-bound header the route demands goes with the request.
  */
 export function SpendCapPanel({
   tenantId,
@@ -80,10 +85,9 @@ export function SpendCapPanel({
   // lives under `/v1/ops`, and only `superadmin` holds it (core/rbac.py). Gating it with
   // the panel's neighbours would offer an `operator` a button whose only outcome is a 403.
   const write = useAdminAccess("ops:manage", "recompute a client's spend cap");
-  const [confirm, setConfirm] = useState("");
+  const [asking, setAsking] = useState(false);
 
   const data = caps.data;
-  const ready = confirm === "RECOMPUTE";
 
   return (
     <Section
@@ -218,61 +222,45 @@ export function SpendCapPanel({
             defaultOpen={data.capped || directoryCapped !== data.capped}
             className="border-t border-line"
           >
-          <form
-            className="space-y-4"
-            // A typed confirmation is the only gate and it is not a rule about an answer,
-            // so there is nothing for `useFormValidation` to word. `noValidate` all the
-            // same, so a rule added later cannot be answered by the browser.
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              recompute.mutate(undefined, { onSuccess: () => setConfirm("") });
-            }}
-          >
+          <div className="space-y-4">
             {/* WHAT IT DOES AND WHAT IT CANNOT DO, before the click. The second half is
                 what stops this being read as an "un-cap" button. */}
             <div className="text-body">
-              <div className="min-w-0">
-                <p className="text-body font-semibold text-ink">
-                  This checks the cap again. It does not lift it.
-                </p>
-                <p className="mt-1 text-ink-muted">
-                  Re-checks this month&apos;s metered usage against today&apos;s ceiling; a
-                  client still over it stays stopped, so raise the ceiling first. This client
-                  only. It never moves a counter and never affects incoming calls.
-                </p>
-              </div>
+              <p className="font-semibold text-ink">This checks the cap again. It does not lift it.</p>
+              <p className="mt-1 text-ink-muted">
+                Re-checks this month&apos;s metered usage against today&apos;s ceiling; a
+                client still over it stays stopped, so raise the ceiling first. This client
+                only. It never moves a counter and never affects incoming calls.
+              </p>
             </div>
-
-            <label className="block">
-              <span className={FIELD_LABEL}>Type RECOMPUTE to confirm</span>
-              <input
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                disabled={!write.allowed}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                className={`${FIELD} font-mono`}
-              />
-            </label>
-
-            <FormEnd error={recompute.error}>
-              <ActionButton
-                type="submit"
-                variant="secondary"
-                status={recomputeFeedback.status}
-                pendingLabel="Recomputing…"
-                successLabel="Recomputed"
-                disabled={!write.allowed || !ready}
-                waitingFor={write.allowed && !ready ? "Type RECOMPUTE first." : null}
-              >
-                Recompute this client&apos;s spend cap
-              </ActionButton>
-              <RestrictionNote reason={write.reason} />
-            </FormEnd>
-          </form>
+            <ActionButton
+              variant="secondary"
+              disabled={!write.allowed}
+              onClick={() => {
+                resetIfSettled(recompute);
+                setAsking(true);
+              }}
+            >
+              Recompute this client&apos;s spend cap
+            </ActionButton>
+            <RestrictionNote reason={write.reason} />
+          </div>
           </Disclosure>
+          )}
+          {asking && (
+            <ConfirmDialog
+              title="Recompute this client's spend cap?"
+              confirmLabel="Recompute"
+              pendingLabel="Recomputing…"
+              tone="primary"
+              status={recomputeFeedback.status}
+              error={recompute.error}
+              onCancel={() => setAsking(false)}
+              onConfirm={() => recompute.mutate(undefined, { onSuccess: () => setAsking(false) })}
+            >
+              Under the ceiling, their outgoing calls and campaigns start again at once. At or over it,
+              they stop.
+            </ConfirmDialog>
           )}
         </div>
       )}

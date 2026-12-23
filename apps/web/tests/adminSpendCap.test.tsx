@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -159,20 +159,17 @@ function render(routes: Partial<Routes> = {}) {
 }
 
 /**
- * The panel renders its button before `GET /v1/admin/me` has answered, disabled and with
- * no sentence beside it — a control must never flash an explanation it is about to
- * withdraw. So arming waits for the verdict rather than reading the first paint.
+ * Opens the question and answers with its confirm button. The panel renders its own button
+ * before `GET /v1/admin/me` has answered, disabled and with no sentence beside it, so this
+ * waits for the verdict rather than reading the first paint.
  */
 async function arm(): Promise<HTMLButtonElement> {
   const button = (await screen.findByRole("button", {
     name: /Recompute this client's spend cap/,
   })) as HTMLButtonElement;
-  await waitFor(() => expect(button.disabled).toBe(true));
-  fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
-    target: { value: "RECOMPUTE" },
-  });
   await waitFor(() => expect(button.disabled).toBe(false));
-  return button;
+  fireEvent.click(button);
+  return within(await screen.findByRole("dialog")).getByRole("button", { name: "Recompute" }) as HTMLButtonElement;
 }
 
 describe("the two ceilings, and which of them this console can move", () => {
@@ -246,32 +243,27 @@ describe("the spend-cap panel's permission gate", () => {
     expect(container.textContent).toContain("does not have permission to");
     expect(container.textContent).toContain("Ask a super admin");
 
-    // Typing the word does not revive it, and the endpoint is never reached.
-    fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
-      target: { value: "RECOMPUTE" },
-    });
+    // The endpoint is never reached.
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls.some((c) => c.path === RECOMPUTE_PATH)).toBe(false);
   });
 });
 
 describe("the spend-cap recompute", () => {
-  it("does not fire without its typed confirmation", async () => {
+  it("asks once, saying that calls can start or stop, and asks for no word", async () => {
     const { calls } = await render({ [RECOMPUTE_PATH]: recomputed() });
 
-    const button = (await screen.findByRole("button", {
-      name: /Recompute this client's spend cap/,
-    })) as HTMLButtonElement;
-    // A near-miss is not a confirmation.
-    fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
-      target: { value: "recompute" },
-    });
-    await waitFor(() => {
-      expect(screen.getByText(/This client only/)).toBeDefined();
-    });
-    expect(button.disabled).toBe(true);
-    fireEvent.click(button);
+    await arm();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("their outgoing calls and campaigns start again at once");
+    expect(dialog.textContent).toContain("they stop");
+    expect(within(dialog).queryByRole("textbox")).toBeNull();
+    expect(calls.some((c) => c.path === RECOMPUTE_PATH)).toBe(false);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls.some((c) => c.path === RECOMPUTE_PATH)).toBe(false);
   });
 
@@ -346,11 +338,11 @@ describe("the spend-cap recompute", () => {
 
     fireEvent.click(await arm());
     await screen.findByText("Not capped. Calls can go out.");
-    expect(screen.queryByLabelText("Type RECOMPUTE to confirm")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Recompute this client/ })).toBeNull();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Result");
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-    expect(await screen.findByLabelText("Type RECOMPUTE to confirm")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Recompute this client/ })).toBeTruthy();
   });
 
   it("does not report a release when the recompute FAILED", async () => {
