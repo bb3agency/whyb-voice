@@ -105,7 +105,7 @@ function useRoving({ options, value, onValueChange }: Pick<SegmentedControlProps
 }
 
 const LABEL_FACE = {
-  chosen: "border-transparent bg-brand-soft font-semibold text-brand-strong",
+  chosen: "border-transparent bg-brand-soft font-semibold text-brand-strong dark:text-brand-bright",
   other: "border-line bg-surface text-ink-muted hover:bg-ink/[0.04] hover:text-ink",
   disabled: "cursor-not-allowed border-line text-ink-faint/60",
 } as const;
@@ -197,7 +197,7 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
             {option.dot ? <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${option.dot}`} /> : null}
             {option.label}
             {option.count !== undefined && (
-              <span className={`tabular-nums text-[0.75rem] ${checked ? "text-brand-strong" : "text-ink-faint"}`}>{option.count}</span>
+              <span className={`tabular-nums text-[0.75rem] ${checked ? "text-brand-strong dark:text-brand-bright" : "text-ink-faint"}`}>{option.count}</span>
             )}
           </button>
         );

@@ -281,7 +281,7 @@ function Sidebar({
           className={`${SIDEBAR_ROW_CLASS} transition-colors ${row}`}
         >
           <Icon
-            className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`}
+            className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong dark:text-brand-bright" : "text-ink-faint"}`}
           />
           {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
               `components/sidebarCollapse.tsx`. */}

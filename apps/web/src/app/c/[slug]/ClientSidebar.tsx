@@ -79,7 +79,7 @@ export const SELECTED_ICON = "text-ink";
 /** The same under the WHYB look, where green is also the colour of what is chosen (D-1129). */
 export function selectedRow(look: Look | undefined): { row: string; icon: string } {
   return look
-    ? { row: "bg-brand-soft font-semibold text-brand-strong", icon: "text-brand-strong" }
+    ? { row: "bg-brand-soft font-semibold text-brand-strong dark:text-brand-bright", icon: "text-brand-strong dark:text-brand-bright" }
     : { row: SELECTED_ROW, icon: SELECTED_ICON };
 }
 
