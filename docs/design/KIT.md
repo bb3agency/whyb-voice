@@ -130,8 +130,8 @@ no-op, so a screen in a unit test does not crash.
   place (a `loading` toast becomes its result).
 - From `sm` bottom right, newest nearest the edge; bottom left while a drawer is open or while a menu or bubble stands in that
   corner, and left of Pip's side panel. On a phone full width just under the console's bar, or under an open drawer's head.
-- Successes and notes leave after 5 s. An error has 15 s from the first sign that somebody is at the screen; `loading`
-  stays until replaced. Hover, focus or a hidden tab pauses the countdown. Swipe sideways or press Escape on a
+- Successes and notes leave after 5 s; errors and `loading` stay until replaced or closed.
+  Hover, focus or a hidden tab pauses the countdown. Swipe sideways or press Escape on a
   toast to dismiss it.
 - Errors are announced assertively, everything else politely, from two live regions; the
   cards themselves are not live regions.
