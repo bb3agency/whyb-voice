@@ -14,6 +14,11 @@ export const BUILD: BuildInfo = {
   builtAt: process.env.NEXT_PUBLIC_APP_BUILT_AT ?? "",
 };
 
+/** Where a tab notes that it loaded this build again for a missing file: `<commit>@<epoch ms>`. */
+export const CHUNK_RELOAD_KEY = "whyb:chunk-reload";
+/** A file failing again this soon after that reload means the reload did not help. */
+export const CHUNK_RETRY_WINDOW_MS = 2 * 60_000;
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "22 Dec 2026" in IST (D-709), as every other date on screen. */

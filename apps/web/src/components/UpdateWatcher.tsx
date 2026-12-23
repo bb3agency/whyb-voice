@@ -29,7 +29,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
-import { BUILD, buildDay, isNewerBuild, type BuildInfo } from "@/lib/buildInfo";
+import {
+  BUILD,
+  buildDay,
+  CHUNK_RELOAD_KEY,
+  CHUNK_RETRY_WINDOW_MS,
+  isNewerBuild,
+  type BuildInfo,
+} from "@/lib/buildInfo";
 
 const POLL_MS = 5 * 60 * 1000;
 /** Matches the deploy's prune of old web files (`find … -mtime +2 -delete`). */
@@ -104,10 +111,6 @@ function isMissingChunk(reason: unknown): boolean {
  * dropped phone signal hours afterwards) skip the reload and sit on the "Updating" screen
  * for `DEPLOY_WAIT_MS`, with no deploy happening.
  */
-const CHUNK_RELOAD_KEY = "whyb:chunk-reload";
-/** A chunk failing again this soon after its reload means the reload did not help. */
-const CHUNK_RETRY_WINDOW_MS = 2 * 60_000;
-
 function reloadedForChunkRecently(): boolean {
   let stored: string | null = null;
   try {
