@@ -27,7 +27,13 @@ import { GoogleSignIn } from "@/components/authn/googleSignIn";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { latestFailure } from "@/lib/api/latestOutcome";
-import { completeEmailSignup, startEmailSignup } from "@/lib/authn/clientAuthn";
+import { WrapAddress } from "@/components/wrapAddress";
+import { withPartnerCode } from "@/lib/api/partners";
+import {
+  CLIENT_CONSOLE_PATH,
+  completeEmailSignup,
+  startEmailSignup,
+} from "@/lib/authn/clientAuthn";
 import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS_BY_REALM } from "@/lib/authn/password";
 import { codeWasRefused, passwordFieldMessage } from "@/lib/authn/problems";
@@ -118,7 +124,9 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
           title="Create your WHYB Voice account"
           lead="Your free trial starts once you add your business."
         />
-        <GoogleSignIn />
+        {/* Back through `/c`, which sends a person with no business here again: with the
+            partner's code, when they came with one. */}
+        <GoogleSignIn next={withPartnerCode(CLIENT_CONSOLE_PATH)} />
         <AuthField
           label="Work email"
           type="email"
@@ -153,7 +161,16 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
           new password against it rather than against no username (Chromium, "Create
           amazing password forms": a hidden autocomplete="username" field). */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <AuthHeading title="Check your email" lead="If this address is new, a six-digit code is on its way." />
+      {/* The address as it was typed just now, so a slip in it is seen here and not after a
+          wait for a code that cannot come. */}
+      <AuthHeading
+        title="Check your email"
+        lead={
+          <>
+            If <WrapAddress>{email.trim()}</WrapAddress> is new, a six-digit code is on its way.
+          </>
+        }
+      />
       <p className="-mt-3 text-body text-ink-muted">
         Already have an account? We emailed a sign-in link instead.
       </p>

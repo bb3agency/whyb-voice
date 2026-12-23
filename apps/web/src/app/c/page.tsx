@@ -40,6 +40,7 @@ import { Avatar, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/
 import { useUnscopedMe } from "@/lib/api/hooks";
 import { ApiProblem, apiRequest } from "@/lib/api/client";
 import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
+import { withPartnerCode } from "@/lib/api/partners";
 import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
@@ -107,11 +108,11 @@ function Resolve() {
   }, [slug, decided, due, goLiveDue]);
 
   // A signed-in person with no workspace yet (a new self-serve account, D-703) goes to
-  // create one rather than reading a refusal.
+  // create one rather than reading a refusal, with the partner's code they arrived with.
   const noWorkspace =
     me.error instanceof ApiProblem && me.error.status === 403 && me.error.code === "forbidden";
   useEffect(() => {
-    if (noWorkspace) window.location.replace("/signup");
+    if (noWorkspace) window.location.replace(withPartnerCode("/signup"));
   }, [noWorkspace]);
 
   const several = me.error instanceof ApiProblem && me.error.code === "org_required";

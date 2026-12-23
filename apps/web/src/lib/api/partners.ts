@@ -20,6 +20,28 @@ export function partnerLinkUrl(code: string): string {
   return `https://app.whybvoice.com/signup?partner=${encodeURIComponent(code)}`;
 }
 
+/** The name a partner's code has in an address, and the most of it the server takes. */
+const PARTNER_PARAM = "partner";
+const MAX_PARTNER_CODE_CHARS = 24;
+
+/** The code in the page's own address, or "". Browser only. */
+export function partnerCodeFromLocation(): string {
+  if (typeof window === "undefined") return "";
+  return (new URLSearchParams(window.location.search).get(PARTNER_PARAM) ?? "")
+    .trim()
+    .slice(0, MAX_PARTNER_CODE_CHARS);
+}
+
+/**
+ * `path` with the address's partner code on it. A person sent here by a partner may leave the
+ * signup page to come back signed in (Google, or the sign-in page), and the code, which can
+ * never be added to an account afterwards, has to come back with them.
+ */
+export function withPartnerCode(path: string): string {
+  const code = partnerCodeFromLocation();
+  return code === "" ? path : `${path}?${PARTNER_PARAM}=${encodeURIComponent(code)}`;
+}
+
 /** The public route reads nothing about its caller, so nothing is sent. */
 const NOBODY: Session = { orgSlug: "" };
 

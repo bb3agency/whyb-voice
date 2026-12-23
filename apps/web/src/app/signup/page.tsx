@@ -1,7 +1,8 @@
 "use client";
 
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 
 import { Providers } from "@/app/providers";
@@ -24,11 +25,17 @@ import { useSignInOptions } from "@/components/authn/googleSignIn";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { ApiProblem } from "@/lib/api/client";
-import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
+import { CLIENT_CONSOLE_PATH, CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { ClientSessionProvider, useClientSession } from "@/lib/authn/clientSession";
+import { listMyAccounts, MY_ACCOUNTS_KEY } from "@/lib/authn/myAccounts";
+import { withNext } from "@/lib/authn/nextPath";
+import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
+import { SEND_NOW } from "@/lib/authn/sendNow";
+import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { lookup } from "@/lib/lookup";
 import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
 import { useBusinessTypes } from "@/lib/businessTypes";
+import { partnerCodeFromLocation, withPartnerCode } from "@/lib/api/partners";
 import {
   isSignupClosed,
   isSignupDeferred,
@@ -157,7 +164,7 @@ function SignupOrAccount() {
   // moment later, under whatever they had started typing.
   if (status === "restoring") return <Skeleton rows={4} label="Loading…" />;
   return session !== null ? (
-    <SignupForm />
+    <SignedInSignup />
   ) : (
     <>
       <AuthCard>
@@ -169,12 +176,96 @@ function SignupOrAccount() {
 }
 
 function SignInInstead() {
+  // After mount, like the form's own code: the server render has no address to read.
+  const [href, setHref] = useState(CLIENT_SIGN_IN_PATH);
+  useEffect(() => {
+    if (partnerCodeFromLocation() !== "") {
+      setHref(withNext(CLIENT_SIGN_IN_PATH, withPartnerCode(CLIENT_CONSOLE_PATH)));
+    }
+  }, []);
   return (
     <AuthFoot>
       Already have an account?{" "}
-      <Link href={CLIENT_SIGN_IN_PATH} className={INLINE_LINK}>
+      <Link href={href} className={INLINE_LINK}>
         Sign in
       </Link>
+    </AuthFoot>
+  );
+}
+
+/**
+ * The business form, for whoever is signed in. "Get started" on the public pages leads here
+ * for an owner too, so one who has a business is told so before making a second. Read before
+ * the form is drawn, so the notice does not push it down under somebody typing; a read that
+ * fails only leaves the notice out.
+ */
+function SignedInSignup() {
+  const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
+  const [made, setMade] = useState(false);
+  const onCreated = useCallback(() => setMade(true), []);
+  if (accounts.isPending) return <Skeleton rows={4} label="Loading…" />;
+  return (
+    <>
+      <SignupForm
+        already={accounts.data?.accounts.map((account) => account.name) ?? []}
+        onCreated={onCreated}
+      />
+      {made ? null : <NotThisLogin />}
+    </>
+  );
+}
+
+function AlreadyHere({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <NoticeBox
+      tone="info"
+      title={names.length === 1 ? `You already have ${names[0]} here` : "You already have businesses here"}
+      action={
+        <a href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={TEXT_ACTION}>
+          Open {names.length === 1 ? "it" : "one"}
+        </a>
+      }
+    >
+      This form makes a new one.
+    </NoticeBox>
+  );
+}
+
+/**
+ * The way out for a person signed in with the wrong login: an invited colleague whose Google
+ * account is not the invited address lands on this form, and would otherwise set up a business
+ * nobody wanted. The page is loaded again, so the partner's code in its address stays.
+ */
+function NotThisLogin() {
+  const signOut = useMutation({
+    ...SEND_NOW,
+    mutationFn: () => clientAuthn.signOut(),
+    onSuccess: () => window.location.reload(),
+    onError: (error) => {
+      if (isSessionGone(error)) window.location.reload();
+    },
+  });
+  const feedback = useActionFeedback(signOut, { errorDisplay: "inline" });
+  return (
+    <AuthFoot>
+      Joining a colleague? Open the link in their email.
+      <span className="flex flex-wrap items-center justify-center gap-x-1.5">
+        Signed in with the wrong email?
+        <ActionButton
+          variant="text"
+          status={feedback.status === "pending" ? "pending" : "idle"}
+          pendingLabel="Signing out…"
+          onClick={() => feedback.run()}
+        >
+          Sign out
+        </ActionButton>
+      </span>
+      {signOut.isError && !isSessionGone(signOut.error) ? (
+        <span role="alert" className="block text-ink">
+          {NOT_SIGNED_OUT.title}. {NOT_SIGNED_OUT.detail}
+        </span>
+      ) : null}
     </AuthFoot>
   );
 }
@@ -345,7 +436,14 @@ function SlugFree({ shown }: { shown: boolean }) {
   );
 }
 
-function SignupForm() {
+function SignupForm({
+  already,
+  onCreated,
+}: {
+  already: readonly string[];
+  /** The business is made; called with a stable function. */
+  onCreated: () => void;
+}) {
   const signup = useSignup();
   // Every refusal is drawn on this page (beside its field, or as the panel that replaces
   // the form), so none is toasted.
@@ -378,8 +476,7 @@ function SignupForm() {
   // boundary around the whole form; the field stays editable either way.
   const [partnerCode, setPartnerCode] = useState("");
   useEffect(() => {
-    const fromLink = new URLSearchParams(window.location.search).get("partner");
-    if (fromLink) setPartnerCode(fromLink.slice(0, 24));
+    setPartnerCode(partnerCodeFromLocation());
   }, []);
 
   const derived = slug || previewSlug(businessName);
@@ -395,6 +492,9 @@ function SignupForm() {
     if (editingSlug) document.getElementById(FIELD_IDS.slug)?.focus();
   }, [editingSlug]);
   const created = signup.data;
+  useEffect(() => {
+    if (created) onCreated();
+  }, [created, onCreated]);
   const terms = useSignupTerms();
   const [agreed, setAgreed] = useState(false);
   const [pledged, setPledged] = useState(false);
@@ -536,6 +636,7 @@ function SignupForm() {
   return (
     <AuthCard>
       <AuthHeading title="Tell us about your business" lead="You will be its owner." />
+      <AlreadyHere names={already} />
         <form
           className="flex flex-col gap-5"
           noValidate

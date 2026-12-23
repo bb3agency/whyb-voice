@@ -411,12 +411,13 @@ describe("what a prospect types", () => {
       expect(made.url).not.toContain("owner@srisai.example");
       expect(made.url).not.toContain("Sri%20Sai");
     }
-    // FIVE calls: the session restore, the sign-up switch, the business types and the signup
-    // terms on mount, then the signup.
+    // SIX calls: the session restore, the person's businesses, the sign-up switch, the business
+    // types and the signup terms on mount, then the signup.
     // Named rather than counted away, so a fourth call still fails this the way it should.
     expect(calls.map((c) => c.path).sort()).toEqual(
       [
         "/v1/auth/client/session",
+        "/v1/auth/client/accounts",
         "/v1/auth/client/sign-in-options",
         BUSINESS_TYPES_PATH,
         SIGNUP_TERMS_PATH,
@@ -435,11 +436,11 @@ describe("what a prospect types", () => {
     const calls = stubApi({});
     await mount();
     fill();
-    // The session restore, the sign-up switch, the business types and the signup terms are
-    // the calls a mount may make, and none is "what a prospect typed" — nothing this screen
+    // The session restore, the person's businesses, the sign-up switch, the business types and
+    // the signup terms are the calls a mount may make, and none is "what a prospect typed" — nothing this screen
     // collects has been sent.
     expect(calls.map((c) => c.path).sort()).toEqual(
-      ["/v1/auth/client/session", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH, SIGNUP_TERMS_PATH].sort(),
+      ["/v1/auth/client/session", "/v1/auth/client/accounts", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH, SIGNUP_TERMS_PATH].sort(),
     );
   });
 });
@@ -643,5 +644,79 @@ describe("the agreements and the pledge (D-855: two ticks, asked once)", () => {
     expect((agreementsTick() as HTMLInputElement).checked).toBe(false);
     expect((pledgeTick() as HTMLInputElement).checked).toBe(false);
     expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
+  });
+});
+
+describe("a person a partner sent (D-1055)", () => {
+  const SIGNED_OUT = {
+    "GET /v1/auth/client/session": problem(401, { code: "unauthorized", title: "Signed out" }),
+    "GET /v1/auth/client/sign-in-options": { google: true, self_serve_signup: true },
+  };
+
+  it("keeps the partner's code through Google and through the sign-in page", async () => {
+    window.history.replaceState(null, "", "/signup?partner=TILES24");
+    const calls = stubApi({
+      ...SIGNED_OUT,
+      "POST /v1/auth/client/google/start": problem(503, { code: "google_unreachable" }),
+    });
+    await act(async () => {
+      render(<SignupPage />);
+    });
+    const back = `/c?partner=TILES24`;
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+    await vi.waitFor(() => {
+      const start = calls.find((c) => c.path.endsWith("/google/start"));
+      expect(JSON.parse(start?.body ?? "{}")).toEqual({ next: back });
+    });
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
+      `/auth/sign-in?next=${encodeURIComponent(back)}`,
+    );
+    window.history.replaceState(null, "", "/signup");
+  });
+});
+
+describe("the code step", () => {
+  it("shows the address it was asked for, so a slip in it is seen", async () => {
+    stubApi({
+      "GET /v1/auth/client/session": problem(401, { code: "unauthorized", title: "Signed out" }),
+      "POST /v1/auth/client/signup/start": null,
+    });
+    await act(async () => {
+      render(<SignupPage />);
+    });
+    fireEvent.change(await screen.findByLabelText("Work email"), {
+      target: { value: "owner@srisai.exmaple" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await screen.findByText("Check your email");
+    expect(pageText()).toContain("If owner@srisai.exmaple is new, a six-digit code is on its way.");
+  });
+});
+
+describe("a signed-in person who may not belong on this form", () => {
+  it("tells an owner about the business they have, with the way to it", async () => {
+    stubApi({
+      "GET /v1/auth/client/accounts": {
+        accounts: [{ slug: "sri-sai", name: "Sri Sai Tiles", role: "owner" }],
+        more: false,
+      },
+    });
+    await mount();
+    expect(screen.getByText("You already have Sri Sai Tiles here")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open it" }).getAttribute("href")).toMatch(/\/c$/);
+  });
+
+  it("still shows the form when the businesses cannot be read", async () => {
+    stubApi({ "GET /v1/auth/client/accounts": problem(500, { title: "Server error" }) });
+    await mount();
+    expect(pageText()).not.toContain("You already have");
+  });
+
+  it("offers a way out of the wrong login, and says so when it did not work", async () => {
+    const calls = stubApi({ "POST /v1/auth/client/logout": problem(503, { title: "Down" }) });
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("You may still be signed in");
+    expect(calls.some((c) => c.path === "/v1/auth/client/logout")).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import ClientConsoleJunction from "@/app/c/page";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
@@ -40,5 +40,24 @@ describe("the console junction for a person in more than one account", () => {
     expect(hrefs).toContain("/c/rytu-khata-trial");
     expect(screen.getByText("Rytu Khata Trial")).toBeTruthy();
     expect(document.body.textContent).not.toContain("X-Org-Slug");
+  });
+});
+
+describe("the console junction for a person with no business yet", () => {
+  it("sends them to set one up, with the partner's code they came with", async () => {
+    const replace = vi.fn();
+    const real = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: Object.assign(new URL("https://app.whybvoice.com/c?partner=TILES24"), { replace }),
+    });
+    try {
+      await renderClientPage(<ClientConsoleJunction />, {
+        "/v1/me": problem(403, { type: "https://whybvoice.com/problems/forbidden", title: "No business" }),
+      });
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/signup?partner=TILES24"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: real });
+    }
   });
 });
