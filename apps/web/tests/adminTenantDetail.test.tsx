@@ -582,6 +582,15 @@ describe("the client detail screen", () => {
     expect(container.textContent).not.toContain("days left");
   });
 
+  it("does not chase the owner of a closed account to join it", async () => {
+    const { container } = await render({
+      [TENANT_PATH]: tenant({ status: "churned" }),
+      [`${TENANT_PATH}/owner-status`]: { owner_present: false, invite_pending: true },
+    });
+    await screen.findByText("This account is closed.");
+    expect(container.textContent).not.toContain("has not joined yet");
+  });
+
   it("marks a closed client grey: it is settled, not broken", () => {
     expect(TENANT_STATUS_TONE.churned).toBe("neutral");
     expect(TENANT_STATUS_TONE.suspended).toBe("warn");

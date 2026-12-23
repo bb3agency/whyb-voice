@@ -163,16 +163,14 @@ export default function FeatureFlagsPage({
           notes are explanation, so they sit behind the ⓘ. */}
       <Panel>
       <NoticeBox tone="neutral">
-        <div className="flex items-start gap-1 text-meta">
-          <p className="max-w-prose">
+          <p className="max-w-prose text-meta">
             <span className="font-semibold">Never a compliance control.</span> Nothing here
             can switch off the{" "}
             <Term id="dnc" audience="operator" />, calling hours, the
             disclosure line, the campaign review or{" "}
             <Term id="kyc" audience="operator" />{" "}
             for a client. Those checks are the law, so the answer to such a request is no.
-          </p>
-          <InfoTip label="What these flags are not">
+          <InfoTip label="What these flags are not" afterWords>
             <p>
               Not the platform switches. Halting outbound calling, the load-shed mode and our
               own <Term id="tm" term="telemarketer" audience="operator" /> registration are
@@ -187,7 +185,7 @@ export default function FeatureFlagsPage({
               dated commercial agreement, on Commercials.
             </p>
           </InfoTip>
-        </div>
+          </p>
       </NoticeBox>
       </Panel>
 
