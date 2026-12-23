@@ -448,7 +448,8 @@ export function CallbacksScreen() {
                 <li>Calls a Follow-up books show here too.</li>
                 <li>If a check stops it, the row says why.</li>
                 <li>Move it to any time, {windowWords()}.</li>
-                <li>Cancelling does not tell the caller. Call them yourself if it matters.</li>
+                <li>Cancelling does not tell the caller.</li>
+                <li>If it matters, call them yourself.</li>
               </ul>
             </InfoTip>
             {waiting.length > 0 ? (
@@ -557,7 +558,7 @@ export function CallbacksScreen() {
             setStoppingMany(ticked);
           }}
         >
-          {ticked.length === 1 ? "Cancel" : "Cancel them"}
+          {ticked.length === 1 ? <>Cancel</> : <>Cancel them</>}
         </button>
       </SelectionBar>
 
