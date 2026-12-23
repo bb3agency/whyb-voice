@@ -15,6 +15,8 @@ import {
   type Wallet as WalletData,
 } from "@/lib/api/wallet";
 
+import { formatPayableINR } from "@/lib/numberDisplay";
+
 import { TierRunwayLines } from "./LotsPanel";
 import { Why } from "@/components/why";
 import { firstLapse, formatISTDate, type WalletLots } from "./lots";
@@ -86,7 +88,7 @@ export function WalletHero({
           </p>
           {owed !== null && (
             <div className="pt-1 text-body">
-              <p className="font-semibold text-danger">You owe {formatINR(owed)}</p>
+              <p className="font-semibold text-danger">You owe {formatPayableINR(owed)}</p>
               {/* Read off the SIGN of the server's string, never a parsed number. */}
               <p className="text-ink-muted">Your next top-up clears this first.</p>
               <Why>

@@ -11,6 +11,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -27,10 +28,16 @@ export function autoRechargeKey(orgSlug: string) {
   return ["billing-auto-recharge", orgSlug] as const;
 }
 
-export function useAutoRecharge(session: Session) {
-  return useQuery({
+/** How often an approval the bank has not answered yet is looked for. */
+export const MANDATE_POLL_MS = 10_000;
+
+export function useAutoRecharge(session: Session, { waiting = false }: { waiting?: boolean } = {}) {
+  return useQuery<AutoRecharge>({
     queryKey: autoRechargeKey(session.orgSlug),
     queryFn: () => apiRequest<AutoRecharge>(session, AUTO_RECHARGE_PATH),
+    refetchInterval: untilRefused((query) =>
+      waiting && query.state.data?.mandate_status === "pending" ? MANDATE_POLL_MS : false,
+    ),
   });
 }
 
@@ -74,6 +81,8 @@ export function useConfirmMandate(session: Session) {
         body,
       }),
     onSuccess: (data) => client.setQueryData(autoRechargeKey(session.orgSlug), data),
+    // The approval may stand all the same: the bank tells the server, not this page.
+    onError: () => void client.invalidateQueries({ queryKey: autoRechargeKey(session.orgSlug) }),
   });
 }
 

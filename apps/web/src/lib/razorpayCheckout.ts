@@ -255,6 +255,8 @@ export interface CheckoutRequest {
   purpose?: string;
   /** Set for a mandate authorisation: the payment registers a recurring token. */
   recurringCustomerId?: string;
+  /** Aborted when the person has moved on while the script was still loading: nothing opens then. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -271,6 +273,7 @@ export interface CheckoutRequest {
  */
 export async function openRazorpayCheckout(request: CheckoutRequest): Promise<void> {
   const Checkout = await loadRazorpayCheckout();
+  if (request.signal?.aborted) return;
   const checkout = new Checkout({
     key: request.keyId,
     amount: request.amountPaise,

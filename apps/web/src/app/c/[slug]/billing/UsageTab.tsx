@@ -438,7 +438,17 @@ export function SpendLimit({ session }: { session: Session }) {
   const [minutes, setMinutes] = useState<number | null | undefined>(undefined);
   const [spend, setSpend] = useState<string | undefined>(undefined);
 
-  if (caps.isLoading || caps.error)
+  /* Saved: the boxes follow the server again, so a limit changed later in another tab is not put
+     back by this one. Typing during the save forgets that save, and is kept. */
+  const saved = save.isSuccess;
+  useEffect(() => {
+    if (!saved) return;
+    setMinutes(undefined);
+    setSpend(undefined);
+  }, [saved]);
+
+  // A failed re-read keeps what is on screen: the limit being typed is in it.
+  if (!caps.data && (caps.isLoading || caps.error))
     return (
       <Panel>
         {caps.isLoading ? (

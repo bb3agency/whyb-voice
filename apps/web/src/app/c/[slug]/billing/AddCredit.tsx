@@ -30,6 +30,7 @@ export function AddCreditDrawer({
 }) {
   const close = () => {
     onClose();
+    payment.leave();
     // A finished payment is not shown again; anything still open is, with its reference.
     if (payment.landing === "landed") payment.clear();
   };

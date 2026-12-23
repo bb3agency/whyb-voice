@@ -6,7 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { useConfirmTopUp, useTopUpIntent, type TopUpIntent } from "@/lib/api/billing";
 import type { ApiProblem, Session } from "@/lib/api/client";
 import { CREDIT_WAIT_MS, useCreditLanding, type AwaitedCredit } from "@/lib/api/wallet";
-import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
+import { usePaymentWindow } from "@/lib/usePaymentWindow";
 
 /** The value of `choice` that means "Other amount", distinct from any pack id. */
 export const CUSTOM = "__custom__";
@@ -59,6 +59,7 @@ export function useTopUpPayment(session: Session) {
   useActionFeedback(confirm, { errorDisplay: "inline" });
   // Both outcomes are said in the drawer, so neither is toasted.
   const intentFeedback = useActionFeedback(intent, { errorDisplay: "inline" });
+  const paymentWindow = usePaymentWindow();
   const [stage, setStage] = useState<Stage>({ at: "idle" });
   const landing = useCreditLanding(
     session,
@@ -74,7 +75,7 @@ export function useTopUpPayment(session: Session) {
     setStage({ at: "opening" });
     // Every value handed over is the server's, copied and not computed — `amount_paise`
     // above all (hard rule 7). Nothing is prefilled: the intent carries no contact detail.
-    void openRazorpayCheckout({
+    void paymentWindow.open({
       keyId: order.key_id,
       orderId: order.provider_order_id,
       amountPaise: order.amount_paise,
@@ -122,6 +123,15 @@ export function useTopUpPayment(session: Session) {
     reset();
     setStage({ at: "idle" });
   }, [reset]);
+  const { drop } = paymentWindow;
+  const pricing = intent.isPending;
+  /** The drawer was closed. A window that has not opened yet must not open over the page: an
+      order still being made is dropped, one already made is kept to be paid later. */
+  const leave = useCallback(() => {
+    if (pricing) back();
+    drop();
+    setStage(whileOpening({ at: "idle" }));
+  }, [pricing, back, drop]);
   /** A new payment, with nothing chosen. */
   const clear = useCallback(() => {
     back();
@@ -146,6 +156,7 @@ export function useTopUpPayment(session: Session) {
     pay,
     start,
     back,
+    leave,
     clear,
   };
 }

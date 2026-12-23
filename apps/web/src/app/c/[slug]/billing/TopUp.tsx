@@ -48,6 +48,7 @@ import {
   tierLabels,
   type TierLabels,
 } from "./lots";
+import { UNCONFIRMED, answeredBy } from "./unconfirmed";
 import { CUSTOM, type TopUpPayment } from "./useTopUpPayment";
 
 /**
@@ -296,19 +297,20 @@ export function TopUp({
  * the webhook credits a real payment without this page.
  */
 function DoNotPayAgain({ error }: { error: Error | null }) {
-  const problem = error instanceof ApiProblem ? error : null;
+  const problem = answeredBy(error);
+  const reference = error instanceof ApiProblem ? error.traceId : undefined;
   return (
     <NoticeBox tone="warn" role="alert" title="Do not pay again">
-      <p>{problem?.message ?? "We couldn\u2019t confirm this payment here."}</p>
+      <p>{problem?.message ?? UNCONFIRMED}</p>
       {problem?.remediation ? <p>{problem.remediation}</p> : null}
       <Why>
         <p>
           If the money has left your account, the credit is added when the payment is
           confirmed. Send us the reference below if your balance does not move.
         </p>
-        {problem?.traceId ? (
+        {reference ? (
           <p>
-            Error code <MonoValue>{problem.traceId}</MonoValue>
+            Error code <MonoValue>{reference}</MonoValue>
           </p>
         ) : null}
       </Why>

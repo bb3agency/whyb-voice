@@ -5,7 +5,7 @@ import type { PlatformFee } from "@/lib/api/platformFee";
 
 import { hubUsageIdle, renderBillingHub } from "./billingHub";
 import { PLATFORM_FEE_OFF, prepaidWallet } from "./fixtures/sharedReads";
-import { problem } from "./harness";
+import { noReply, problem } from "./harness";
 
 /**
  * The monthly platform fee card on the client's billing screen (D-707).
@@ -188,4 +188,52 @@ describe("after paying the fee in the checkout window", () => {
     expect(container.textContent).toContain("Do not pay again");
     expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
   });
+
+  it("keeps 'Do not pay again' when the fee's next read fails, with no Pay button behind it", async () => {
+    // The card once fell back to "did not load" on one failed poll, and came back with a live
+    // Pay button for a fee whose payment was on its way.
+    const opened = stubRazorpay();
+    let failing = false;
+    await renderBillingHub({
+      ...routes(OVERDUE),
+      "/v1/billing/platform-fee": () =>
+        failing ? problem(422, { title: "Not now", kind: "business_rule", retryable: false }) : OVERDUE,
+      [`POST /v1/billing/platform-fee/${CHARGE_ID}/order`]: FEE_ORDER,
+      "POST /v1/billing/topups/callback": () => {
+        failing = true;
+        return noReply();
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /Pay ₹1,999/ }));
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => opened[0]!.handler(CHECKOUT_RESPONSE));
+
+    await screen.findByText("Do not pay again");
+    // Past the first poll, which is refused.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5_000)));
+    expect(screen.getByText("Do not pay again")).toBeTruthy();
+    expect(screen.getByText("fee_TESTONLY1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pay ₹1,999/ })).toBeNull();
+  }, 15_000);
+
+  it("says the fee is paid once the record does, though our own check got no answer", async () => {
+    const opened = stubRazorpay();
+    let sent = false;
+    await renderBillingHub({
+      ...routes(OVERDUE),
+      "/v1/billing/platform-fee": () => (sent ? PAID : OVERDUE),
+      [`POST /v1/billing/platform-fee/${CHARGE_ID}/order`]: FEE_ORDER,
+      "POST /v1/billing/topups/callback": () => {
+        sent = true;
+        return noReply();
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Pay ₹1,999/ }));
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => opened[0]!.handler(CHECKOUT_RESPONSE));
+
+    await waitFor(() => expect(screen.getByText("Fee paid.")).toBeTruthy(), { timeout: 8_000 });
+    expect(screen.queryByText("Do not pay again")).toBeNull();
+  }, 15_000);
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Me } from "@/lib/api/client";
@@ -7,7 +7,7 @@ import { RAZORPAY_CHECKOUT_SRC } from "@/lib/razorpayCheckout";
 
 import { expectNoA11yViolations } from "./a11y";
 import { renderBillingHub } from "./billingHub";
-import { expectTextCount, problem } from "./harness";
+import { expectTextCount, noReply, problem } from "./harness";
 import { WALLET_LOTS_PATH } from "@/app/c/[slug]/billing/lots";
 import { PLATFORM_FEE_OFF, walletLots } from "./fixtures/sharedReads";
 
@@ -1061,6 +1061,42 @@ describe("the payment window", () => {
     expect(
       calls.filter((c) => c.path === "/v1/billing/topups/intent"),
     ).toHaveLength(1);
+  });
+
+  it("opens no payment window for an order that arrives after the drawer was closed", async () => {
+    const opened = stubRazorpay();
+    let answer: (order: unknown) => void = () => undefined;
+    await renderBillingHub(
+      routes({ [INTENT]: () => new Promise((resolve) => (answer = resolve)) }),
+      "Credits",
+    );
+
+    await payCustomAmount();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    const discard = screen.queryByRole("button", { name: "Discard changes" });
+    if (discard) fireEvent.click(discard);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => answer(ORDER_INTENT));
+
+    expect(opened).toHaveLength(0);
+    // Asked for again, the picker is there with the choice still made.
+    fireEvent.click(screen.getAllByRole("button", { name: "Add credit" })[0]!);
+    expect(await screen.findByRole("button", { name: "Continue" })).toBeTruthy();
+  });
+
+  it("does not say to try again under 'Do not pay again' when the check got no answer", async () => {
+    const opened = stubRazorpay();
+    const { container } = await renderBillingHub(
+      routes({ [INTENT]: ORDER_INTENT, [CALLBACK]: noReply() }),
+      "Credits",
+    );
+    await payCustomAmount();
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => opened[0].options.handler(CHECKOUT_RESPONSE));
+
+    expect(await screen.findByText("Do not pay again")).toBeTruthy();
+    expect(container.ownerDocument.body.textContent).not.toMatch(/try again/i);
+    expect(screen.getByText(ORDER_INTENT.receipt)).toBeTruthy();
   });
 
   it("withdraws the order when the amount is changed, so the old figure cannot be paid", async () => {

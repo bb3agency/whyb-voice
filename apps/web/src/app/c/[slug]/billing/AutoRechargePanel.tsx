@@ -38,10 +38,12 @@ import { ApiProblem, type Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { rupeeProblem } from "@/lib/api/credits";
-import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
+import { usePaymentWindow } from "@/lib/usePaymentWindow";
 
 import { Why } from "@/components/why";
 import { wordsFor } from "@/lib/plainWords";
+
+import { answeredBy } from "./unconfirmed";
 
 /** The approval's refusal while the approver's login has no mobile number. */
 const NEEDS_CONTACT = "auto_recharge_needs_contact";
@@ -78,11 +80,14 @@ export function AutoRechargePanel({
 }) {
   const write = useWriteAccess(session, "org:manage", "change auto top-up");
   const canManage = write.allowed;
-  const settings = useAutoRecharge(session);
   const charges = useRechargeCharges(session);
   const save = useSaveAutoRecharge(session);
   const start = useStartMandate(session);
   const confirm = useConfirmMandate(session);
+  /* Approved in the window, and our check of it never got an answer: it may well stand. */
+  const unchecked = confirm.isError && answeredBy(confirm.error) === null;
+  const settings = useAutoRecharge(session, { waiting: confirm.isSuccess || unchecked });
+  const paymentWindow = usePaymentWindow();
   const withdraw = useWithdrawMandate(session);
   // This account's credit term, from the card the Add credit drawer states it from; none
   // until the Terms that set it are accepted (D-900).
@@ -137,7 +142,8 @@ export function AutoRechargePanel({
     setCap(twoPlaces(savedCap));
   }, [savedThreshold, savedAmount, savedCap]);
 
-  if (settings.isLoading || settings.error || !data) {
+  /* A failed re-read keeps what is on screen: the amounts being typed are in it. */
+  if (!data) {
     return (
       <Panel>
         {settings.isLoading ? (
@@ -194,6 +200,17 @@ export function AutoRechargePanel({
       monthly_cap_inr: cap,
     });
   };
+  /* With the amounts as saved, never the ones being typed: one the server refuses would refuse
+     the switch with it, and the next debit would still be taken. */
+  const switchOff = () => {
+    setCheckoutProblem(null);
+    saveFeedback.run({
+      enabled: false,
+      threshold_inr: twoPlaces(data.threshold_inr),
+      amount_inr: twoPlaces(data.amount_inr),
+      monthly_cap_inr: twoPlaces(data.monthly_cap_inr),
+    });
+  };
 
   const approve = async () => {
     setWindowNote(null);
@@ -205,7 +222,7 @@ export function AutoRechargePanel({
     // means "nothing was set up" only when nothing was heard before it.
     let answered = false;
     // The checkout script can fail to load; it rejects with a problem worth showing.
-    await openRazorpayCheckout({
+    await paymentWindow.open({
       keyId: checkout.key_id,
       orderId: checkout.order_id,
       amountPaise: checkout.amount_paise,
@@ -230,7 +247,9 @@ export function AutoRechargePanel({
 
   /* Approved in the window and with the bank now. Another approval beside it would be a second
      one for the same thing, so the button goes until the bank has answered. */
-  const withTheBank = confirm.isSuccess && data.mandate_status === "pending";
+  const withTheBank = 
+    (confirm.isSuccess && data.mandate_status === "pending") ||
+    (unchecked && (data.mandate_status === "pending" || !hasApproval));
   const approvalProblem = checkoutProblem ?? latestFailure(start, confirm);
   const methodName = data.mandate_method === "card" ? "Card" : "UPI Autopay";
   return (
@@ -275,7 +294,15 @@ export function AutoRechargePanel({
               {windowNote}
             </p>
           )}
-          <ProblemNotice error={approvalProblem} />
+          {unchecked ? (
+            withTheBank ? (
+              <NoticeBox tone="warn" role="alert" title="Do not approve again yet">
+                We could not check your approval. If it went through, it shows here by itself.
+              </NoticeBox>
+            ) : null
+          ) : (
+            <ProblemNotice error={approvalProblem} />
+          )}
           <p className="text-body text-ink-muted">
             {confirmed && data.mandate_method
               ? `${methodName} approved, up to ${formatPayableINR(data.mandate_max_inr)} per top-up.`
@@ -368,11 +395,13 @@ export function AutoRechargePanel({
               label="Top up automatically"
               hint={confirmed ? undefined : "Approve a payment method first."}
               checked={data.enabled}
-              disabled={!confirmed || fieldProblem !== null}
+              // Off is never held back: it is what stops the next debit.
+              disabled={!data.enabled && (!confirmed || fieldProblem !== null)}
               status={savingAmounts ? "idle" : saveFeedback.status}
               onChange={(next) => {
                 setSavingAmounts(false);
-                persist(next);
+                if (next) persist(true);
+                else switchOff();
               }}
             />
           ) : (

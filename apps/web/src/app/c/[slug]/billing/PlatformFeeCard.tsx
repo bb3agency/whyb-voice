@@ -29,11 +29,12 @@ import {
   type FeeOrder,
   type PlatformFee,
 } from "@/lib/api/platformFee";
-import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
+import { usePaymentWindow } from "@/lib/usePaymentWindow";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Why } from "@/components/why";
+import { UNCONFIRMED, answeredBy } from "./unconfirmed";
 
 /**
  * The monthly platform fee (D-707), on the client's billing screen.
@@ -47,7 +48,9 @@ import { Why } from "@/components/why";
  */
 export function PlatformFeeCard({ session }: { session: Session }) {
   const fee = usePlatformFee(session);
-  if (fee.isLoading || fee.error)
+  /* Only with nothing to show: the body holds what became of a payment, and taking it away for one
+     failed re-read would bring it back with "Do not pay again" forgotten and a live Pay button. */
+  if (!fee.data && (fee.isLoading || fee.error))
     return (
       <Section panel title="Monthly platform fee">
         {fee.isLoading ? (
@@ -69,7 +72,7 @@ type PayStage =
   | { at: "verifying" }
   | { at: "received"; awaited: AwaitedFee }
   /** Paid in the window, refused by our check: money may have moved, so no second try. */
-  | { at: "unverified"; chargeId: string; receipt: string; problem: ApiProblem }
+  | { at: "unverified"; awaited: AwaitedFee; receipt: string; problem: ApiProblem }
   | { at: "failed"; problem: ApiProblem };
 
 function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
@@ -81,7 +84,10 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   const confirmFeedback = useActionFeedback(confirm, { errorDisplay: "inline" });
   const queries = useQueryClient();
   const [stage, setStage] = useState<PayStage>({ at: "idle" });
-  const landed = useFeeLanding(session, stage.at === "received" ? stage.awaited : null);
+  // A payment our check refused is waited for too: the webhook settles a real one without it.
+  const landing = useFeeLanding(session, stage.at === "received" || stage.at === "unverified" ? stage.awaited : null);
+  const landed = landing === "landed";
+  const paymentWindow = usePaymentWindow();
   /* The payment window takes the focus and leaves it nowhere; the button pressed may be gone too. */
   const outcome = useRef<HTMLDivElement>(null);
   const said = stage.at === "idle" || stage.at === "opening" || stage.at === "verifying" ? null : stage.at;
@@ -91,14 +97,14 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   const owed = oldestUnpaid(fee);
   /** The month whose payment is on its way but not on the record yet. */
   const checking =
-    stage.at === "received" && !landed ? stage.awaited.chargeId : stage.at === "unverified" ? stage.chargeId : null;
+    (stage.at === "received" || stage.at === "unverified") && !landed ? stage.awaited.chargeId : null;
   /* The month just paid keeps no Pay button: until the record says paid it is a second payment
      for one fee, and after an unverified confirmation it may be one. Nor does one whose bank
      details are on screen, where it would only ask for the same details again. */
   const answered =
     owed !== null &&
     (checking === owed.id ||
-      (stage.at === "received" && stage.awaited.chargeId === owed.id) ||
+      ((stage.at === "received" || stage.at === "unverified") && stage.awaited.chargeId === owed.id) ||
       (stage.at === "bank" && stage.chargeId === owed.id));
   const amount = fee.amount_inr;
 
@@ -118,13 +124,17 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   const pay = (chargeId: string) => {
     setStage({ at: "opening" });
     order.mutate(chargeId, {
-      onError: (error) => setStage({ at: "failed", problem: error as ApiProblem }),
+      onError: (error) => {
+        setStage({ at: "failed", problem: error as ApiProblem });
+        // It may have been paid in another tab, or by a colleague.
+        refresh();
+      },
       onSuccess: (data) => {
         if (data.provider_order_id === null) {
           setStage({ at: "bank", chargeId, order: data });
           return;
         }
-        void openRazorpayCheckout({
+        void paymentWindow.open({
           keyId: data.key_id,
           orderId: data.provider_order_id,
           amountPaise: data.amount_paise,
@@ -134,13 +144,14 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
           purpose: "Monthly platform fee",
           onSuccess: (response) => {
             setStage({ at: "verifying" });
+            const awaited = (): AwaitedFee => ({ chargeId, until: Date.now() + CREDIT_WAIT_MS });
             confirm.mutate(response, {
               onSuccess: () => {
-                setStage({ at: "received", awaited: { chargeId, until: Date.now() + CREDIT_WAIT_MS } });
+                setStage({ at: "received", awaited: awaited() });
                 refresh();
               },
               onError: (error) =>
-                setStage({ at: "unverified", chargeId, receipt: data.receipt, problem: error as ApiProblem }),
+                setStage({ at: "unverified", awaited: awaited(), receipt: data.receipt, problem: error as ApiProblem }),
             });
           },
           onDismissed: () => setStage((now) => (now.at === "opening" ? { at: "idle" } : now)),
@@ -170,7 +181,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
         )}
 
         {/* Once the payment is received its own notice speaks for the pause, which is about to lift. */}
-        {fee.outbound_paused && stage.at !== "received" && (
+        {fee.outbound_paused && stage.at !== "received" && !landed && (
           <NoticeBox tone="stop" title="Outgoing calls are paused">
             <p>Fee unpaid. Incoming calls still answered.</p>
           </NoticeBox>
@@ -220,20 +231,22 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
             </Why>
           </NoticeBox>
         )}
-        {stage.at === "received" && (
+        {stage.at === "received" || (stage.at === "unverified" && landed) ? (
           <NoticeBox tone="ok" title="Payment received">
-            {landed ? <p role="status">Fee paid.</p> : (
+            {landed ? <p role="status">Fee paid.</p> : landing === "late" ? (
+              <p>Taking longer than usual. Do not pay again.</p>
+            ) : (
               <p>
                 Shows as paid within about a minute.
                 {fee.outbound_paused ? " Outgoing calls start again then." : null}
               </p>
             )}
           </NoticeBox>
-        )}
-        {stage.at === "unverified" && (
+        ) : null}
+        {stage.at === "unverified" && !landed && (
           <NoticeBox tone="warn" role="alert" title="Do not pay again">
-            <p>{stage.problem.message}</p>
-            {stage.problem.remediation ? <p>{stage.problem.remediation}</p> : null}
+            <p>{answeredBy(stage.problem)?.message ?? UNCONFIRMED}</p>
+            {answeredBy(stage.problem)?.remediation ? <p>{answeredBy(stage.problem)?.remediation}</p> : null}
             <p>
               Reference{" "}
               <span className="whitespace-nowrap">

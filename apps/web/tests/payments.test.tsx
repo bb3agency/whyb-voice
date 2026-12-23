@@ -11,7 +11,7 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { expectNoA11yViolations } from "./a11y";
 import { RATE_CARD } from "./fixtures/rateCard";
-import { problem, renderAdminPage, renderClientPage } from "./harness";
+import { noReply, problem, renderAdminPage, renderClientPage } from "./harness";
 
 /**
  * D-699: the auto-recharge card (client) and the payments page (admin). Money arrives as
@@ -264,6 +264,68 @@ describe("auto top-up keeps what the owner typed", () => {
     await waitFor(() => expect(calls.some((call) => call.method === "PUT")).toBe(true));
     const put = calls.find((call) => call.method === "PUT");
     expect(JSON.parse(put?.body ?? "{}").amount_inr).toBe("3000.00");
+  });
+
+  it("switches off with the saved amounts, whatever is being typed", async () => {
+    // An amount the server refuses, or an empty box, once kept the switch from going off, and
+    // the next debit would still have been taken.
+    const on = { ...SETTINGS, enabled: true, mandate_status: "confirmed", mandate_method: "upi", mandate_max_inr: "2000.00" };
+    const { calls } = await renderClientPage(<Panel />, {
+      "/v1/me": ME,
+      "/v1/billing/auto-recharge": on,
+      "/v1/billing/auto-recharge/charges?limit=20": [],
+      ...NO_TERM,
+      "PUT /v1/billing/auto-recharge": { ...on, enabled: false },
+    });
+    fireEvent.change(await screen.findByLabelText(/Top up by/), { target: { value: "" } });
+    const off = screen.getByRole("switch", { name: /Top up automatically/ }) as HTMLButtonElement;
+    expect(off.disabled).toBe(false);
+    fireEvent.click(off);
+    await waitFor(() => expect(calls.some((call) => call.method === "PUT")).toBe(true));
+    expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toEqual({
+      enabled: false,
+      threshold_inr: "500.00",
+      amount_inr: "2000.00",
+      monthly_cap_inr: "6000.00",
+    });
+  });
+
+  it("offers no second approval when the check of the first got no answer", async () => {
+    const opened: { handler: Handler }[] = [];
+    function FakeCheckout(options: { handler: Handler }) {
+      opened.push(options);
+      return { open: () => undefined, on: () => undefined };
+    }
+    window.Razorpay = FakeCheckout as unknown as typeof window.Razorpay;
+    let started = false;
+    await renderClientPage(<Panel />, {
+      "/v1/me": ME,
+      "/v1/billing/auto-recharge": () => ({ ...SETTINGS, mandate_status: started ? "pending" : "none" }),
+      "/v1/billing/auto-recharge/charges?limit=20": [],
+      ...NO_TERM,
+      "POST /v1/billing/auto-recharge/mandate": () => {
+        started = true;
+        return {
+          key_id: "rzp_test_ONLYFORTESTS",
+          order_id: "order_MANDATETEST1",
+          customer_id: "cust_TEST1",
+          amount_paise: 0,
+          notes: {},
+        };
+      },
+      "POST /v1/billing/auto-recharge/mandate/confirm": noReply(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Approve a payment method/ }));
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => {
+      opened[0]!.handler({
+        razorpay_order_id: "order_MANDATETEST1",
+        razorpay_payment_id: "pay_MANDATETEST1",
+        razorpay_signature: "s1gnature",
+      });
+    });
+    expect(await screen.findByText("Do not approve again yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve a payment method|Try again/ })).toBeNull();
   });
 
   it("never says nothing was set up once an approval was sent, and offers no second one", async () => {

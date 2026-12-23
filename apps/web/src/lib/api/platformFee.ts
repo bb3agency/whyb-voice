@@ -13,6 +13,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
@@ -21,7 +22,7 @@ import { lookup } from "@/lib/lookup";
 import { feeWaiverConfirmation, feePaymentConfirmation } from "./admin";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
-import { CREDIT_POLL_MS } from "./wallet";
+import { CREDIT_POLL_MS, type CreditLanding } from "./wallet";
 
 import type { components } from "./schema";
 
@@ -102,9 +103,16 @@ function settled(fee: PlatformFee | undefined, chargeId: string): boolean {
  * proves the payment and settles nothing, the webhook settles it seconds later, and the
  * refetch on the callback almost always reads the fee from before it. Without polling the
  * card kept the month "Due" with a live Pay button until the page was reloaded. Polls the
- * fee read (one key, so the card itself updates) until that charge is paid or at `until`.
+ * fee read (one key, so the card itself updates) until that charge is paid or at `until`, when
+ * the answer is `late` rather than a "within a minute" that goes on being said for ever.
  */
-export function useFeeLanding(session: Session, awaited: AwaitedFee | null): boolean {
+export function useFeeLanding(session: Session, awaited: AwaitedFee | null): CreditLanding | null {
+  const [lateFor, setLateFor] = useState<AwaitedFee | null>(null);
+  useEffect(() => {
+    if (awaited === null) return undefined;
+    const timer = setTimeout(() => setLateFor(awaited), Math.max(0, awaited.until - Date.now()));
+    return () => clearTimeout(timer);
+  }, [awaited]);
   const fee = useQuery<PlatformFee>({
     queryKey: platformFeeKey(session.orgSlug),
     queryFn: () => apiRequest<PlatformFee>(session, PLATFORM_FEE_PATH),
@@ -114,7 +122,9 @@ export function useFeeLanding(session: Session, awaited: AwaitedFee | null): boo
         ? CREDIT_POLL_MS
         : false),
   });
-  return awaited !== null && settled(fee.data, awaited.chargeId);
+  if (awaited === null) return null;
+  if (settled(fee.data, awaited.chargeId)) return "landed";
+  return lateFor === awaited ? "late" : "waiting";
 }
 
 export function useFeeOrder(session: Session) {
