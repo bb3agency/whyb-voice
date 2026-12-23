@@ -110,6 +110,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Meeting your first agent.** It asks what your callers really ask, never when it may call if it only
   answers. The last step shows everything the agent says and lets you type to it. Language is asked
   once, and the dashboard no longer asks for the job again (D-1185).
+- **Meet your agent, on one sheet.** Each step shows its question on the left and, on the right, the
+  agent's first call filling in with your answers. Voices play from one big button, opening hours are
+  a week you tap, and at the end you ask your agent a question and it answers there.
 
 ## 0.12.0 — 11-Dec-2026
 
