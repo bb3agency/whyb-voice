@@ -38,7 +38,7 @@ import { useMe } from "@/lib/api/hooks";
 import { useLineTestCall } from "@/lib/api/inboundLines";
 import { TEST_CALLS_PAUSED, isPhoneServiceDown } from "@/lib/api/phoneServiceCodes";
 import { useClientRealm } from "@/lib/api/session";
-import { useTrialPanel } from "@/lib/api/trialCalls";
+import { NO_TEST_LINE_RULE, useTrialPanel } from "@/lib/api/trialCalls";
 import { useAcceptPledge, useOutboundPledge } from "@/lib/api/verifyBusiness";
 import { callIntroFor, trialMinutesLine, workHref, type FirstWork } from "@/lib/firstAgent";
 import { lookup } from "@/lib/lookup";
@@ -72,19 +72,11 @@ export function isLimitRule(rule: string | null | undefined): boolean {
   return Boolean(rule && /daily_cap|minutes_used|trial_ended/.test(rule));
 }
 
-/**
- * The test line itself is not set up (`trial_calls.NOT_READY_RULE`). Nothing the owner retries
- * changes that, so its frame offers no "Try again": it offers typing to the agent instead, the
- * one way to try it that needs no line.
- */
-export const NO_TEST_LINE_RULE = "trial_calling_not_ready";
-
 /** No test line: what it says, and the agent answering it by typing, on this step. */
 function NoTestLine({ agent, work, detail }: { agent: Agent; work: FirstWork; detail: string | null | undefined }) {
   const { session } = useClientRealm();
   return (
     <>
-      <WorkOpening work={work} lang={agent.language_primary} />
       <FirstWordsPlayer
         session={session}
         agentId={agent.id}
@@ -92,11 +84,10 @@ function NoTestLine({ agent, work, detail }: { agent: Agent; work: FirstWork; de
         lang={agent.language_primary}
         version={work.opening}
         boxed={false}
+        quiet
       />
       <EverythingItSays work={work} open />
-      <div className="border-t border-line pt-5">
-        <TypeToIt agent={agent} work={work} />
-      </div>
+      <TypeToIt agent={agent} work={work} />
       <p className="text-meta text-ink-muted">{detail ?? "Phone test calls are not switched on yet."}</p>
     </>
   );

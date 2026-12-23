@@ -142,6 +142,7 @@ export const TRIAL = {
   minutesUsedUp: "Free minutes used up. Add credit.",
   rules: (minutes: string) => `Test calls: ${windowWords("–")}, up to ${minutes} each`,
   howItWorks: "How test calls work",
+  typeInstead: "Type to your agent",
   pledgeTitle: "Accept the no-cold-calls promise",
   pledgeAction: "Accept promise",
   agent: "Agent",
@@ -213,7 +214,7 @@ export const SETUP = {
 export const FIRST = {
   workHint: "Pick one. You can add the other later.",
   workSuggested: "Ticked from what you wrote. Change it if you like.",
-  agentHint: "Callers hear both. What it says comes next.",
+  agentHint: "What it says comes next.",
   nameHint: "Callers hear this name.",
   workWriting: "Pip is writing what it says…",
   workFailed: "Pip couldn't write it this time.",

@@ -35,6 +35,7 @@ export function FirstWordsPlayer({
   lang,
   version,
   boxed = true,
+  quiet = false,
 }: {
   session: Session;
   agentId: string;
@@ -45,6 +46,8 @@ export function FirstWordsPlayer({
   version: string | null;
   /** False on a panel of its own, where a second box would sit inside the first. */
   boxed?: boolean;
+  /** Says nothing where it cannot be heard, for a step that offers another way to try it. */
+  quiet?: boolean;
 }) {
   const known = useFirstWords(session, agentId, work, version);
   const speak = useSpeakFirstWords(session, agentId, work);
@@ -108,7 +111,7 @@ export function FirstWordsPlayer({
   const data = known.data;
   if (work === null || data === undefined) return null;
   if (!data.playable) {
-    return data.unavailable_rule === "first_words_needs_studio_voice" && data.unavailable_reason ? (
+    return !quiet && data.unavailable_rule === "first_words_needs_studio_voice" && data.unavailable_reason ? (
       <p className="text-meta text-ink-muted">{data.unavailable_reason}</p>
     ) : null;
   }

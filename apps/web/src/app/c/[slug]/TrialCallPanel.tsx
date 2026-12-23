@@ -21,12 +21,14 @@ import { RowLink } from "@/components/console/checklist";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { canTestCall, isDeleted } from "@/lib/agentState";
+import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useAgentLifecycle, useAgents } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 import { useKeptState } from "@/lib/keptState";
 import {
+  NO_TEST_LINE_RULE,
   testCallIsLive,
   testCallPollMs,
   usePlaceTrialCall,
@@ -185,6 +187,28 @@ function minutesText(seconds: number): string {
  */
 export const STUDIO_MINUTES_USED = "trial_studio_minutes_used";
 
+/**
+ * In place of the test-call form while no line is set up for it: why, and the way to try the
+ * agent that works now, typing to it on its first job's own page, where its script answers.
+ */
+function TypeInstead({ reason, agentId }: { reason: string; agentId: string }) {
+  const { session, href } = useClientRealm();
+  const job = useAgentJobs(session, agentId).data?.jobs[0];
+  const to = job
+    ? `/c/${session.orgSlug}/${job.kind === "inbound_line" ? "inbound" : "campaigns"}/${job.id}`
+    : `/c/${session.orgSlug}/agents/${agentId}?section=training`;
+  return (
+    <div className="space-y-3">
+      <p role="status" className="text-body text-ink-muted">
+        {reason}
+      </p>
+      <Link href={href(to)} className={SECONDARY_BUTTON_SM}>
+        {TRIAL.typeInstead}
+      </Link>
+    </div>
+  );
+}
+
 /** The card itself, separate from the read so it can be tested with a fixed answer. */
 export function TrialCallCard({
   trial,
@@ -218,6 +242,8 @@ export function TrialCallCard({
   const prepareFeedback = useActionFeedback(prepare, { errorDisplay: "inline" });
   const placeFeedback = useActionFeedback(place, { errorDisplay: "inline" });
   const { paused, errorIsPause } = useTestCallsPaused(place.error);
+  // Nothing in the form can be used until our own line is set up, so it is not shown.
+  const noLine = !trial.can_call && trial.blocked_rule === NO_TEST_LINE_RULE && chosen !== "";
   const ready = trial.can_call && chosen !== "" && number.trim() !== "" && numberIsMine;
   // The paperwork dialog asks for what these refusals are missing, so the card says nothing of them.
   const prepareInDialog = paperworkKinds(prepare.error).length > 0;
@@ -287,12 +313,15 @@ export function TrialCallCard({
               />
             )}
 
-            {trial.blocked_reason && trial.pledge_accepted && (
+            {trial.blocked_reason && trial.pledge_accepted && !noLine && (
               <p role="status" className="text-sm text-warn">
                 {trial.blocked_reason}
               </p>
             )}
 
+            {noLine ? (
+              <TypeInstead reason={trial.blocked_reason ?? ""} agentId={chosen} />
+            ) : (
             <form
               className="flex flex-wrap items-start gap-3"
               noValidate
@@ -390,6 +419,7 @@ export function TrialCallCard({
                 }}
               </LiveCallGate>
             </form>
+            )}
 
             {place.data?.status === "blocked" && paperworkKinds(place.data).length === 0 && (
               <p role="status" className="text-sm text-warn">

@@ -80,6 +80,8 @@ export function StepScreen({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
+    // The step before may have been left from its foot: the new one is read from its heading.
+    heading.current?.scrollIntoView?.({ block: "nearest" });
   }, [title]);
 
   const shown: FeedbackStatus = status ?? (pending ? "pending" : "idle");

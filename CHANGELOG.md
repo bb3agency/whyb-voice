@@ -107,6 +107,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Setting up your business picks up where you left it.** A closed tab or a sign-out brings you back
   to the same form with your answers, the home page says "Finish setup", and a new Google account no
   longer sees a dashboard on the way. The form is one calm column (D-1184).
+- **Meeting your first agent.** It asks what your callers really ask, never when it may call if it only
+  answers. The last step shows everything the agent says and lets you type to it. Language is asked
+  once, and the dashboard no longer asks for the job again (D-1185).
 
 ## 0.12.0 — 11-Dec-2026
 
