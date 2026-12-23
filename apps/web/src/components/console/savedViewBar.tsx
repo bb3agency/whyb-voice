@@ -128,7 +128,9 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
   // What the filters were when the view was put on them: a view whose saved shape the screen words
   // in another way still counts as unchanged then.
   const asPicked = useRef<{ id: string | undefined; filters: string }>({ id: activeViewId, filters: "" });
-  const now = active ? asAsked(bodyFor("", true)) : "";
+  const now = active || naming ? asAsked(bodyFor("", true)) : "";
+  const latest = useRef(now);
+  latest.current = now;
   useEffect(() => {
     if (asPicked.current.id === activeViewId) return;
     asPicked.current = { id: activeViewId, filters: now };
@@ -204,6 +206,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
             onSubmit={(e) => {
               e.preventDefault();
               if (!name.trim()) return;
+              const sent = now;
               save.mutate(
                 { body: bodyFor(name.trim(), rolling) },
                 {
@@ -211,7 +214,8 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
                     setNaming(false);
                     setName("");
                     setMoving(null);
-                    onApply(view);
+                    // Filters changed while it was being saved are what the person is looking at now.
+                    if (latest.current === sent) onApply(view);
                   },
                 },
               );

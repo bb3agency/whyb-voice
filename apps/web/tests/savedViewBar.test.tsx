@@ -77,6 +77,25 @@ describe("SavedViewBar", () => {
     );
   });
 
+  it("leaves alone the filters changed while a new view was being saved", async () => {
+    page(<Screen />);
+    let answer: (view: View) => void = () => {};
+    saved.mockReturnValue(new Promise<View>((done) => (answer = done)));
+    fireEvent.click(screen.getByRole("button", { name: "Save this view" }));
+    fireEvent.change(screen.getByLabelText("Name this view"), { target: { value: "Everyone" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Only handled" }));
+    answer({ id: "v1", name: "Everyone", filters: { status: null } });
+    await waitFor(() => expect(screen.queryByLabelText("Name this view")).toBeNull());
+    // Saving again sends what is on screen: the filter chosen meanwhile is still on.
+    fireEvent.click(screen.getByRole("button", { name: "Save this view" }));
+    fireEvent.change(screen.getByLabelText("Name this view"), { target: { value: "Handled" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(saved).toHaveBeenLastCalledWith({ body: { name: "Handled", filters: { status: "handled", when: null } } }),
+    );
+  });
+
   it("asks before it deletes a view", async () => {
     page(<Screen />);
     fireEvent.change(screen.getByLabelText("Saved view"), { target: { value: "v1" } });
