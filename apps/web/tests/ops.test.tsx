@@ -57,6 +57,7 @@ import { PIPECAT_CLOUD_PATH } from "@/lib/api/pipecatCloud";
 import { formatISTInput, istInputToInstant } from "@/components/ui";
 
 import { problem, renderAdminPage, type Routes } from "./harness";
+import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { OPS_RATE_CARD_PATH } from "@/lib/api/opsRateCard";
 import { OPS_RATE_CARD } from "./fixtures/opsRateCard";
 
@@ -3396,6 +3397,40 @@ const GEMINI_ROW = {
   env_var: "GEMINI_API_KEY",
   last_four: "a1b2",
 };
+
+describe("the in-call data-use record", () => {
+  it("says a refusal between the boxes and the button that was pressed", async () => {
+    renderAdminPage(<InCallDataUsePanel access={{ allowed: true, reason: null }} />, {
+      [`GET ${OPS_IN_CALL_DATA_USE_PATH}`]: {
+        statement: "I have looked.",
+        providers: [
+          {
+            provider: "google",
+            permits: false,
+            vendor_account_ref: null,
+            paid_tier_confirmed: null,
+            no_training_opt_in_confirmed: null,
+            attested_at: null,
+            attested_by: null,
+            source_note: null,
+          },
+        ],
+      },
+      [`POST ${OPS_IN_CALL_DATA_USE_PATH}/google`]: problem(409, { title: "Already changed" }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Record: .* data use$/ }));
+    fireEvent.change(screen.getByLabelText(/Project or account/), { target: { value: "whyb-voice-prod" } });
+    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "AI Studio, 2 Dec" } });
+    const word = screen.getByLabelText(/to confirm/);
+    fireEvent.change(word, { target: { value: "CONFIRM" } });
+    const press = screen.getByRole("button", { name: "Record the answer" });
+    fireEvent.click(press);
+
+    const said = await screen.findByRole("alert");
+    expect(word.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
 
 describe("a first key", () => {
   beforeEach(() => openSection("credentials"));
