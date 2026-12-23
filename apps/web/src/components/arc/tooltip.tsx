@@ -73,7 +73,7 @@ export function Tooltip({
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className="popover-enter z-popover max-w-64 rounded-md bg-ink px-2 py-1 text-[12px] leading-4 [:root:has([data-look=whyb])_&]:text-meta text-surface shadow-raised"
+          className="popover-enter z-popover max-w-64 rounded-md bg-ink px-2 py-1 text-[0.75rem] leading-4 [:root:has([data-look=whyb])_&]:text-meta text-surface shadow-raised"
         >
           {content}
         </TooltipPrimitive.Content>

@@ -150,7 +150,7 @@ export function VoiceWave({ className = "" }: { className?: string }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className={`voice-field pointer-events-none fixed inset-0 z-below block h-full w-full select-none font-mono text-[10px] text-brand-strong sm:text-xs lg:text-[13px] ${className}`}
+      className={`voice-field pointer-events-none fixed inset-0 z-below block h-full w-full select-none font-mono text-[0.625rem] text-brand-strong sm:text-xs lg:text-[0.8125rem] ${className}`}
     />
   );
 }

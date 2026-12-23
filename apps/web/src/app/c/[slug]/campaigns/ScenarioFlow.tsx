@@ -208,7 +208,7 @@ function ExitChip({
     <li
       data-exit={target}
       title={when ? `${when}: ${end}` : end}
-      className={`flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-surface-muted text-[11px] text-ink-muted ${onRemove ? "pl-2" : "px-2"}`}
+      className={`flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-surface-muted text-[0.6875rem] text-ink-muted ${onRemove ? "pl-2" : "px-2"}`}
     >
       {when && (
         <>
@@ -283,7 +283,7 @@ function StepOutcomeField({
           <span className="sr-only">, step {step}</span>
         </label>
         {busy && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+          <span className="inline-flex items-center gap-1 text-[0.6875rem] text-ink-muted">
             <LoaderCircle aria-hidden className="h-3.5 w-3.5 motion-safe:animate-spin" />
             <TextShimmer>{OUTCOME_WRITING}</TextShimmer>
           </span>
@@ -308,7 +308,7 @@ function StepOutcomeField({
       />
       <p
         id={`${id}-count`}
-        className="text-right text-[11px] tabular-nums text-ink-faint"
+        className="text-right text-[0.6875rem] tabular-nums text-ink-faint"
       >
         {used}/{STEP_OUTCOME_MAX}
       </p>
@@ -901,7 +901,7 @@ function Columns({
                 {!readOnly && (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-emphasis text-brand-strong hover:bg-brand/10 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-emphasis text-brand-strong hover:bg-brand/10 disabled:opacity-40"
                     disabled={full}
                     onClick={() => onAdd(step)}
                     aria-label={`Add a reply to step ${step}`}
@@ -1048,7 +1048,7 @@ function Columns({
                 onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
               >
                 <span className="flex w-full items-center gap-2">
-                  <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-series-2-strong px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                  <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-series-2-strong px-1.5 text-[0.6875rem] font-semibold tabular-nums text-white">
                     {p.label}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">
@@ -1058,7 +1058,7 @@ function Columns({
                 <span className="mt-1 line-clamp-2 text-meta text-ink-muted">
                   {p.section.instruction.trim() || "No description yet."}
                 </span>
-                <span className="mt-auto truncate text-[11px] text-ink-faint" data-then={p.section.id}>
+                <span className="mt-auto truncate text-[0.6875rem] text-ink-faint" data-then={p.section.id}>
                   {[
                     thenShown ? thenWords(p, steps, named) : null,
                     p.section.mode === "say" ? "Word for word" : null,
@@ -1243,7 +1243,7 @@ function OpeningNode({
         onClick={() => onSelect(on ? null : OPENING_KEY)}
       >
         <span className="flex w-full items-center gap-2">
-          <span className="inline-flex h-5 items-center justify-center rounded-full bg-brand-strong px-2 text-[11px] font-semibold text-white">
+          <span className="inline-flex h-5 items-center justify-center rounded-full bg-brand-strong px-2 text-[0.6875rem] font-semibold text-white">
             {opening.placed ? "First thing it says when it calls" : "First thing it says"}
           </span>
         </span>
@@ -1254,7 +1254,7 @@ function OpeningNode({
           {opening.line ? `“${opening.line}”` : "Not written yet."}
         </span>
         {!readOnly && !on && (
-          <span aria-hidden className="mt-auto shrink-0 pt-1 text-[11px] font-emphasis text-brand-strong">
+          <span aria-hidden className="mt-auto shrink-0 pt-1 text-[0.6875rem] font-emphasis text-brand-strong">
             Edit the opening
           </span>
         )}
@@ -1321,7 +1321,7 @@ function Stacked({
               {opening.line ? `“${opening.line}”` : "Not written yet."}
             </span>
           </button>
-          <p className="-mt-1 px-3 pb-3 text-[11px] text-ink-faint">
+          <p className="-mt-1 px-3 pb-3 text-[0.6875rem] text-ink-faint">
             Next:{" "}
             {items
               .filter((p) => p.step === 1)
@@ -1380,14 +1380,14 @@ function Stacked({
                     onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="rounded-full bg-series-2-strong px-1.5 text-[11px] font-semibold text-white">
+                      <span className="rounded-full bg-series-2-strong px-1.5 text-[0.6875rem] font-semibold text-white">
                         {p.label}
                       </span>
                       <span className="font-semibold text-ink">
                         {p.section.name}
                       </span>
                       {p.section.mode === "say" && (
-                        <span className="ml-auto shrink-0 text-[11px] text-ink-muted">
+                        <span className="ml-auto shrink-0 text-[0.6875rem] text-ink-muted">
                           Word for word
                         </span>
                       )}
@@ -1397,7 +1397,7 @@ function Stacked({
                     </span>
                   </button>
                   {/* Outside the box's button, so each chip can carry its own remove button. */}
-                    <div className="-mt-1 flex flex-wrap items-center gap-1.5 px-3 pb-3 text-[11px] text-ink-faint">
+                    <div className="-mt-1 flex flex-wrap items-center gap-1.5 px-3 pb-3 text-[0.6875rem] text-ink-faint">
                       <span>Next:</span>
                       {p.section.otherwise ? (
                         <span
@@ -1530,7 +1530,7 @@ function OpeningEditor({
           aria-describedby={`${id}-hint ${id}-count`}
           onChange={(e) => onChange({ ...script, [key]: e.target.value })}
         />
-        <p id={`${id}-count`} className="text-right text-[11px] tabular-nums text-ink-faint">
+        <p id={`${id}-count`} className="text-right text-[0.6875rem] tabular-nums text-ink-faint">
           {chars(value)}/{OPENING_LINE_MAX}
         </p>
         <WarningLines warnings={partWarnings(warnings, key)} idBase={`${id}-warn`} />
@@ -2022,7 +2022,7 @@ function ScenarioEditor({
               if (choices.length === 0) return null;
               return (
                 <div key={step}>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                  <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-faint">
                     Step {step}
                   </p>
                   {choices.map((p) =>
@@ -2040,7 +2040,7 @@ function ScenarioEditor({
               );
             })}
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-faint">
                 End points
               </p>
               {SPECIAL_TARGETS.map((t) => nextChoice(t, END_NAMES[t]))}

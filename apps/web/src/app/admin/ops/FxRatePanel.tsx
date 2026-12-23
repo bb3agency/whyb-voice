@@ -189,7 +189,7 @@ function FxRateBody({ rate }: { rate: FxRate }) {
           </div>
           <table className="w-full text-left text-meta text-ink">
             <caption className="sr-only">Recent publications</caption>
-            <thead className="text-[12px] text-ink-faint">
+            <thead className="text-[0.75rem] text-ink-faint">
               <tr className="border-b border-line">
                 <th scope="col" className="py-1.5 pr-3">Rate for</th>
                 <th scope="col" className="py-1.5 pr-3 text-right">Rupees</th>

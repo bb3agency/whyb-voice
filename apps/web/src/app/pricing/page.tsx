@@ -280,7 +280,7 @@ export default async function PricingPage() {
                 studio: tierLabel(rateCard, "studio"),
               }, "priced above").map((row) => (
                 <div key={row.voice} className={CELL}>
-                  <dt className="text-[17px] font-semibold text-pretty text-ink tabular-nums sm:text-xl">
+                  <dt className="text-[1.0625rem] font-semibold text-pretty text-ink tabular-nums sm:text-xl">
                     {row.headline}
                   </dt>
                   <dd className="mt-2 text-sm text-pretty text-ink-muted tabular-nums sm:text-base">
@@ -311,7 +311,7 @@ export default async function PricingPage() {
           <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 lg:grid-cols-12">
             <section className="col-span-full grid min-w-0 grid-cols-1 gap-6 rounded-xl border border-line bg-surface p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10">
               <div className="min-w-0">
-                <h3 className="text-[17px] font-semibold text-ink sm:text-xl">Prepaid credit</h3>
+                <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">Prepaid credit</h3>
                 <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
                   {/* apps/api/billing/wallet.py and credit_packs.py; `compliance.service.
                       credits_exhausted` is the ONE predicate, and since D-551 it decides both
@@ -334,7 +334,7 @@ export default async function PricingPage() {
             </section>
 
             <section className={`${CELL} col-span-full lg:col-span-6`}>
-              <h3 className="text-[17px] font-semibold text-ink sm:text-xl">
+              <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">
                 Two limits, and the stricter one wins
               </h3>
               <p className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">
@@ -357,7 +357,7 @@ export default async function PricingPage() {
 
             <section className={`${CELL} col-span-full lg:col-span-6`}>
               <div className="min-w-0">
-                <h3 className="text-[17px] font-semibold text-ink sm:text-xl">
+                <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">
                   A statement you can check
                 </h3>
                 <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
@@ -403,7 +403,7 @@ export default async function PricingPage() {
             <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
               {metered(step).map(({ title, body }) => (
                 <section key={title} className="bg-surface p-5 sm:p-8">
-                  <h3 className="text-[17px] font-semibold text-ink sm:text-xl">{title}</h3>
+                  <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">{title}</h3>
                   <p className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">{body}</p>
                 </section>
               ))}

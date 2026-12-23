@@ -348,7 +348,7 @@ export function TrialCallCard({
                   inputMode="tel"
                   autoComplete="off"
                   placeholder="9876543210 or +919876543210"
-                  className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[13px] sm:w-72`}
+                  className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[0.8125rem] sm:w-72`}
                 />
               </label>
               <div className="basis-full">

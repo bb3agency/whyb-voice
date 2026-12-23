@@ -144,7 +144,7 @@ export function Ridgeline({
             const dim = hover !== null && hover !== i;
             return (
               <g key={r.label} opacity={dim ? 0.35 : 1} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
-                <text x={0} y={base - 4} className="fill-ink-muted text-[12px]">
+                <text x={0} y={base - 4} className="fill-ink-muted text-[0.75rem]">
                   {/* The full label is in the table; code points, so a character is never split. */}
                   {Array.from(r.label).length > 16 ? `${Array.from(r.label).slice(0, 15).join("")}…` : r.label}
                 </text>
@@ -157,7 +157,7 @@ export function Ridgeline({
             );
           })}
           {[0, 0.25, 0.5, 0.75, 1].map((q) => (
-            <text key={q} x={sx(domainMax * q)} y={height - 4} textAnchor={q === 0 ? "start" : q === 1 ? "end" : "middle"} className="fill-ink-faint text-[12px] tabular-nums">
+            <text key={q} x={sx(domainMax * q)} y={height - 4} textAnchor={q === 0 ? "start" : q === 1 ? "end" : "middle"} className="fill-ink-faint text-[0.75rem] tabular-nums">
               {formatValue(domainMax * q)}
             </text>
           ))}

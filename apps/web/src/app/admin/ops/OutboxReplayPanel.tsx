@@ -265,7 +265,7 @@ export function OutboxReplayPanel({
             <ScrollRegion label="Stuck message types" className="mt-3">
             <table className="w-full text-left text-meta">
               <caption className="sr-only">Stuck message types</caption>
-              <thead className="text-[12px] text-ink-faint">
+              <thead className="text-[0.75rem] text-ink-faint">
                 <tr>
                   <th scope="col" className="pb-1 font-semibold">Type</th>
                   <th scope="col" className="pb-1 text-right font-semibold">Stuck</th>

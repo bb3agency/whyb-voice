@@ -57,7 +57,7 @@ export default function LegalIndexPage() {
                     <CardLinkTitle as="h2" className="text-lg sm:text-xl">
                       {doc.shortTitle}
                     </CardLinkTitle>
-                    <p className="mt-2 flex-1 text-[15px] leading-6 text-pretty text-ink-muted sm:text-base sm:leading-7">
+                    <p className="mt-2 flex-1 text-[0.9375rem] leading-6 text-pretty text-ink-muted sm:text-base sm:leading-7">
                       {doc.summary}
                     </p>
                   </Link>

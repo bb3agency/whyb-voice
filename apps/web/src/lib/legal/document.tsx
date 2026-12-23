@@ -113,7 +113,7 @@ function Prose({ text }: { text: string }) {
 const PROSE_MEASURE = "max-w-[68ch]";
 
 /** Running prose: 16px on a phone, 17px from `sm`, at a reading line height. */
-const BODY = `text-base leading-7 text-ink-muted sm:text-[17px] sm:leading-[1.8] print:text-black ${PROSE_MEASURE}`;
+const BODY = `text-base leading-7 text-ink-muted sm:text-[1.0625rem] sm:leading-[1.8] print:text-black ${PROSE_MEASURE}`;
 
 /**
  * Tables reflow into one block per row, each cell under its column's name, where the
@@ -138,7 +138,7 @@ const REFLOW_BELOW_MD = {
   row: "max-md:block max-md:py-2 max-md:first:border-t",
   cell:
     "px-3 py-3 max-md:block max-md:px-0 max-md:py-1.5 max-md:first:pt-2 max-md:first:text-base " +
-    "max-md:before:mb-0.5 max-md:before:block max-md:before:text-[13px] max-md:before:font-emphasis " +
+    "max-md:before:mb-0.5 max-md:before:block max-md:before:text-[0.8125rem] max-md:before:font-emphasis " +
     "max-md:before:text-ink-faint max-md:before:content-[attr(data-label)] max-md:first:before:hidden",
 } as const;
 
@@ -148,8 +148,8 @@ const REFLOW_ALWAYS = {
   body: "block",
   row: "block py-3 first:border-t sm:grid sm:grid-cols-2 sm:gap-x-8 sm:py-4",
   cell:
-    "block py-1.5 first:pt-2 first:text-base sm:first:col-span-2 sm:first:text-[17px] " +
-    "before:mb-0.5 before:block before:text-[13px] before:font-emphasis before:text-ink-faint " +
+    "block py-1.5 first:pt-2 first:text-base sm:first:col-span-2 sm:first:text-[1.0625rem] " +
+    "before:mb-0.5 before:block before:text-[0.8125rem] before:font-emphasis before:text-ink-faint " +
     "before:content-[attr(data-label)] first:before:hidden",
 } as const;
 
@@ -185,10 +185,10 @@ function Block({ block }: { block: LegalBlock }) {
         <dl className={`mt-5 divide-y divide-line border-y border-line ${PROSE_MEASURE}`}>
           {block.items.map((item) => (
             <div key={item.term} className="py-4">
-              <dt className="text-base font-semibold text-ink sm:text-[17px] print:break-after-avoid">
+              <dt className="text-base font-semibold text-ink sm:text-[1.0625rem] print:break-after-avoid">
                 <Prose text={item.term} />
               </dt>
-              <dd className="mt-1 text-base leading-7 text-ink-muted sm:text-[17px] sm:leading-[1.8] print:text-black">
+              <dd className="mt-1 text-base leading-7 text-ink-muted sm:text-[1.0625rem] sm:leading-[1.8] print:text-black">
                 <Prose text={item.detail} />
               </dd>
             </div>
@@ -208,8 +208,8 @@ function Block({ block }: { block: LegalBlock }) {
         // table semantics in the accessibility tree, and the roles put them back
         // (adrianroselli.com/2018/02/tables-css-display-properties-and-aria.html).
         <ScrollRegion label={block.caption} className="mt-6">
-          <table role="table" className={`w-full border-collapse text-left text-sm sm:text-[15px] ${reflow.table}`}>
-            <caption className="pb-3 text-left text-sm font-semibold text-ink sm:text-[15px]">
+          <table role="table" className={`w-full border-collapse text-left text-sm sm:text-[0.9375rem] ${reflow.table}`}>
+            <caption className="pb-3 text-left text-sm font-semibold text-ink sm:text-[0.9375rem]">
               {block.caption}
             </caption>
             {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- the reflow removes it */}
@@ -277,10 +277,10 @@ function Block({ block }: { block: LegalBlock }) {
             />
             {warning ? "Important" : "Note"}
           </p>
-          <p className="mt-2 text-base font-semibold text-ink sm:text-[17px]">
+          <p className="mt-2 text-base font-semibold text-ink sm:text-[1.0625rem]">
             <Prose text={block.title} />
           </p>
-          <p className="mt-1.5 text-base leading-7 text-ink-muted sm:text-[17px] sm:leading-[1.8] print:text-black">
+          <p className="mt-1.5 text-base leading-7 text-ink-muted sm:text-[1.0625rem] sm:leading-[1.8] print:text-black">
             <Prose text={block.text} />
           </p>
         </aside>
@@ -366,7 +366,7 @@ function TableOfContents({ doc }: { doc: LegalDocument }) {
                   <li key={sub.id}>
                     <a
                       href={`#${sub.id}`}
-                      className="-ml-px inline-block border-l-2 border-transparent py-1 pr-1 pl-7 text-[13px] leading-snug text-ink-muted transition-colors duration-(--duration-fast) ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong aria-[current=location]:border-brand-strong aria-[current=location]:text-ink touch:py-2"
+                      className="-ml-px inline-block border-l-2 border-transparent py-1 pr-1 pl-7 text-[0.8125rem] leading-snug text-ink-muted transition-colors duration-(--duration-fast) ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong aria-[current=location]:border-brand-strong aria-[current=location]:text-ink touch:py-2"
                     >
                       {sub.heading}
                     </a>
@@ -396,13 +396,13 @@ export function PendingReviewBanner() {
   return (
     <aside className="rounded-card border-2 border-dashed border-warn-line bg-warn-soft p-4">
       {/* `text-ink-muted` on a tinted ground — see the tone label above. */}
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-ink-muted">
         Draft — not yet in force
       </p>
-      <p className="mt-1 text-[15px] font-semibold text-ink">
+      <p className="mt-1 text-[0.9375rem] font-semibold text-ink">
         {PENDING_LEGAL_REVIEW_MARKER}
       </p>
-      <p className="mt-1 text-[15px] leading-7 text-ink-muted">
+      <p className="mt-1 text-[0.9375rem] leading-7 text-ink-muted">
         These documents were drafted against what the WHYB Voice codebase actually
         does and against Indian law as researched, and they have not been
         reviewed by a lawyer qualified in India. Highlighted tokens are facts
@@ -531,7 +531,7 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
               className="mt-16 border-t border-line pt-8 print:hidden"
             >
               <h2 className="text-lg font-semibold text-ink">Other legal documents</h2>
-              <ul className="mt-4 grid gap-x-8 gap-y-1 text-[15px] sm:grid-cols-2 xl:grid-cols-3">
+              <ul className="mt-4 grid gap-x-8 gap-y-1 text-[0.9375rem] sm:grid-cols-2 xl:grid-cols-3">
                 {others.map((other) => (
                   <li key={other.slug}>
                     <Link

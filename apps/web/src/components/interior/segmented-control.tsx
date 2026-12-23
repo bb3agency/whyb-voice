@@ -197,7 +197,7 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
             {option.dot ? <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${option.dot}`} /> : null}
             {option.label}
             {option.count !== undefined && (
-              <span className={`tabular-nums text-[12px] ${checked ? "text-brand-strong" : "text-ink-faint"}`}>{option.count}</span>
+              <span className={`tabular-nums text-[0.75rem] ${checked ? "text-brand-strong" : "text-ink-faint"}`}>{option.count}</span>
             )}
           </button>
         );
@@ -299,7 +299,7 @@ function Track({
               {option.label}
               {option.count !== undefined && (
                 <span
-                  className={`tabular-nums text-[12px] ${checked ? "text-ink-muted" : "text-ink-faint"}`}
+                  className={`tabular-nums text-[0.75rem] ${checked ? "text-ink-muted" : "text-ink-faint"}`}
                 >
                   {option.count}
                 </span>

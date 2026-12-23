@@ -74,13 +74,13 @@ export function PageHeader({
           {!title && status && <div className="flex flex-wrap items-center gap-2">{status}</div>}
           {description &&
             (typeof description === "string" ? (
-              <p className={`max-w-prose text-[14px] text-ink-muted ${title || status ? "mt-1" : ""}`}>
+              <p className={`max-w-prose text-[0.875rem] text-ink-muted ${title || status ? "mt-1" : ""}`}>
                 {description}
               </p>
             ) : (
               // A composed description (an agent's main task with its own controls) may hold
               // blocks and a form, which a <p> cannot.
-              <div className={`max-w-prose text-[14px] text-ink-muted ${title || status ? "mt-1" : ""}`}>
+              <div className={`max-w-prose text-[0.875rem] text-ink-muted ${title || status ? "mt-1" : ""}`}>
                 {description}
               </div>
             ))}

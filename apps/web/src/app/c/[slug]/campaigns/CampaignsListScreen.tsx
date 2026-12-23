@@ -320,7 +320,7 @@ function CampaignRow({
         </div>
         <Link
           href={href}
-          className="block rounded-sm text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="block rounded-sm text-[0.9375rem] font-semibold leading-snug text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {campaign.name}
         </Link>

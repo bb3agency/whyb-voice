@@ -424,7 +424,7 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
         )}
         <table aria-label="What hosting a minute costs" className="w-full text-meta tabular-nums">
           <thead>
-            <tr className="align-bottom text-[12px] text-ink-faint">
+            <tr className="align-bottom text-[0.75rem] text-ink-faint">
               <th scope="col" className="py-1.5 pr-3 text-left">
                 Minutes a month
               </th>

@@ -87,7 +87,7 @@ export function ClientShellFallback({
                 {/* The real sidebar's heading face (`SidebarGroupHeading`), so nothing changes
                     size when it replaces this one. */}
                 {group.heading && (
-                  <span className="mb-1 block h-7 truncate px-4 text-[12px] leading-7 text-ink-faint [:root:has([data-look=whyb])_&]:text-meta">
+                  <span className="mb-1 block h-7 truncate px-4 text-[0.75rem] leading-7 text-ink-faint [:root:has([data-look=whyb])_&]:text-meta">
                     {group.heading}
                   </span>
                 )}

@@ -276,7 +276,7 @@ export function TaskSteps({
                   shimmer sweeping the words forever only made them harder to read. */}
               <span
                 className={`min-w-0 flex-1 [overflow-wrap:anywhere] transition-colors duration-200 ${
-                  md ? "text-body" : "text-[12.5px] [:root:has([data-look=whyb])_&]:text-meta"
+                  md ? "text-body" : "text-[0.78125rem] [:root:has([data-look=whyb])_&]:text-meta"
                 } ${tone}`}
               >
                 {row.label}
@@ -288,7 +288,7 @@ export function TaskSteps({
                   className={`shrink-0 tabular-nums transition-opacity duration-200 ${
                     md
                       ? `basis-full pl-7 text-meta text-ink-muted sm:basis-auto sm:pl-0 ${showMeta ? "" : "hidden"}`
-                      : "text-[10.5px] [:root:has([data-look=whyb])_&]:text-meta text-ink-faint"
+                      : "text-[0.65625rem] [:root:has([data-look=whyb])_&]:text-meta text-ink-faint"
                   } ${showMeta ? "opacity-100" : "opacity-0"}`}
                   aria-hidden={!showMeta}
                 >

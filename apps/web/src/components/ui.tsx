@@ -89,7 +89,7 @@ export function Card({
           }
         >
           {title && (
-            <div className={`min-w-0 ${compact ? "text-[15px]" : "text-[17px]"}`}>
+            <div className={`min-w-0 ${compact ? "text-[0.9375rem]" : "text-[1.0625rem]"}`}>
               <h2 className="inline font-semibold text-ink">{title}</h2>
               {info && (
                 <InfoTip label={title} afterWords>
@@ -469,7 +469,7 @@ export function Disclosure({
       >
         <summary className="flex cursor-pointer list-none items-baseline gap-x-3 gap-y-0.5 rounded-card max-sm:flex-wrap px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <Heading className="text-[15px] font-semibold leading-5 text-ink">{title}</Heading>
+            <Heading className="text-[0.9375rem] font-semibold leading-5 text-ink">{title}</Heading>
             {subtitle && <span className="min-w-0 text-meta text-ink-muted">{subtitle}</span>}
           </span>
           {/* Under the title on a phone, where the two on one line left the title a word a line. */}
@@ -529,7 +529,7 @@ export function Disclosure({
           <Heading
             className={clsx(
               "text-ink",
-              inline ? "text-body font-emphasis" : "text-[15px] font-semibold",
+              inline ? "text-body font-emphasis" : "text-[0.9375rem] font-semibold",
             )}
           >
             {title}
@@ -703,7 +703,7 @@ export function Avatar({
     <span
       aria-hidden
       className={clsx(
-        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[12px] font-bold text-brand-strong",
+        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[0.75rem] font-bold text-brand-strong",
         className ?? "h-9 w-9",
       )}
     >

@@ -28,13 +28,13 @@ const OUTLINE = [
 
 const SIZE = {
   /** Inside a table row. */
-  sm: "size-[22px] text-[12px]",
+  sm: "size-[22px] text-[0.75rem]",
   /** In the menu. */
-  md: "size-[26px] text-[13px]",
+  md: "size-[26px] text-[0.8125rem]",
   /** A list row. */
-  lg: "size-9 text-[15px]",
+  lg: "size-9 text-[0.9375rem]",
   /** The agent's own page. */
-  xl: "size-12 text-[20px]",
+  xl: "size-12 text-[1.25rem]",
 } as const;
 
 type Roster = { slots: Map<string, number> } | "loading" | null;

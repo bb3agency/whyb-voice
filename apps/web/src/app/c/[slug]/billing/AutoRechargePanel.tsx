@@ -171,7 +171,7 @@ export function AutoRechargePanel({
             <RefreshCw className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-[15px] font-semibold text-ink">Auto top-up</p>
+            <p className="text-[0.9375rem] font-semibold text-ink">Auto top-up</p>
             <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>
           </div>
         </div>

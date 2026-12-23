@@ -188,7 +188,7 @@ function TurnTable({ turns }: { turns: Turn[] }) {
           Reply wait in ms (1000 = 1 second). “Est.” = estimate.
         </caption>
         <thead>
-          <tr className="text-left text-[12px] text-ink-faint">
+          <tr className="text-left text-[0.75rem] text-ink-faint">
             <th scope="col" className="pr-3">Turn</th>
             <th scope="col" className="pr-3">Answer</th>
             <th scope="col" className="pr-3">First sound</th>

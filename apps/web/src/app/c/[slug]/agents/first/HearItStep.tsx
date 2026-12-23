@@ -507,7 +507,7 @@ function CallYou({
             value={number}
             placeholder="98765 43210"
             onChange={(event) => setNumber(event.target.value)}
-            className={`${FIELD_GROUP_INPUT} pl-16 font-mono text-[16px]`}
+            className={`${FIELD_GROUP_INPUT} pl-16 font-mono text-[1rem]`}
           />
         </div>
         {trial?.on_trial ? <p className="mt-2 text-meta text-ink-muted">{trialMinutesLine(trial)}</p> : null}

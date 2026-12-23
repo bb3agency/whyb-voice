@@ -274,7 +274,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
             <table className="w-full text-left text-body">
               <caption className="sr-only">Platform fees by month</caption>
               <thead>
-                <tr className="text-[12px] text-ink-faint">
+                <tr className="text-[0.75rem] text-ink-faint">
                   <th scope="col" className="py-1">Month</th>
                   <th scope="col" className="py-1 pr-3 text-right">Amount</th>
                   <th scope="col" className="py-1 text-right">Status</th>

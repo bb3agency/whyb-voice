@@ -30,7 +30,7 @@ export { StatusPill } from "@/components/console/statusPill";
 export const HAIRLINE_LIST = "divide-y divide-line border-y border-line";
 
 /** The column labels above a list, in the size and ink of `DataTable`'s own: visual only, so pass `aria-hidden` when each cell names itself. */
-export const LIST_HEAD = "text-[12px] font-semibold text-ink-faint";
+export const LIST_HEAD = "text-[0.75rem] font-semibold text-ink-faint";
 
 /** A list row's hover wash, the same 3% ink the chooser uses. */
 export const ROW_HOVER = "transition-colors duration-(--duration-fast) hover:bg-ink/[0.03]";

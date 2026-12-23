@@ -46,7 +46,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
       className="space-y-5"
     >
       <div>
-        <h2 id="campaign-run" className="flex items-center gap-2 text-[13px] font-emphasis text-ink-muted">
+        <h2 id="campaign-run" className="flex items-center gap-2 text-[0.8125rem] font-emphasis text-ink-muted">
           {calling ? <LiveDot /> : null}
           {live ? "Right now" : "Progress"}
         </h2>
@@ -103,7 +103,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
       <div className={`grid grid-cols-1 gap-x-10 gap-y-5 border-t border-line pt-4 ${onCall ? "lg:grid-cols-2" : ""}`}>
         {onCall ? <OnACallNow campaignId={campaignId} count={run.onCallNow} /> : null}
         <div className="min-w-0">
-          <h3 className="mb-1 text-[13px] font-emphasis text-ink-muted">Steps</h3>
+          <h3 className="mb-1 text-[0.8125rem] font-emphasis text-ink-muted">Steps</h3>
           <TaskSteps size="md" steps={run.steps} current={run.current} hold={run.hold} label="Where this campaign is" />
         </div>
       </div>
@@ -114,7 +114,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
 function Fact({ label, value, hint, flash }: { label: string; value: string; hint?: string; flash?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="min-h-5 text-[13px] text-ink-muted">{label}</dt>
+      <dt className="min-h-5 text-[0.8125rem] text-ink-muted">{label}</dt>
       <dd className="mt-0.5 text-body font-semibold tabular-nums text-ink">
         {flash === undefined ? value : <FlashValue value={flash}>{value}</FlashValue>}
         {hint ? <span className="block text-meta font-normal text-ink-muted">{hint}</span> : null}
@@ -135,7 +135,7 @@ function LinesInUse({ progress, onCallNow }: { progress: CampaignProgress; onCal
   const limited = progress.effective_concurrency < progress.concurrency;
   return (
     <div className="min-w-0">
-      <dt className="flex h-5 items-center gap-1 text-[13px] text-ink-muted">
+      <dt className="flex h-5 items-center gap-1 text-[0.8125rem] text-ink-muted">
         Calls at once
         {limited ? (
           <InfoTip label="Calls at once" align="start">
@@ -172,7 +172,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
   if (!now.data || now.data.items.length === 0) {
     return (
       <div className="min-w-0 space-y-1">
-        <h3 className="text-[13px] font-emphasis text-ink-muted">On a call now</h3>
+        <h3 className="text-[0.8125rem] font-emphasis text-ink-muted">On a call now</h3>
         <p className="text-meta text-ink-muted">{now.error ? "Who is on a call did not load." : "Connecting…"}</p>
       </div>
     );
@@ -180,7 +180,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
   const people = now.data.items;
   return (
     <div className="min-w-0 space-y-1">
-      <h3 className="text-[13px] font-emphasis text-ink-muted">On a call now</h3>
+      <h3 className="text-[0.8125rem] font-emphasis text-ink-muted">On a call now</h3>
       <ul className="divide-y divide-line">
         {people.map((person) => (
           <OnACallRow key={person.id} person={person} />

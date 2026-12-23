@@ -333,7 +333,7 @@ function NeverList({ lines }: { lines: readonly string[] }) {
   return (
     <ul className="mt-3 space-y-2.5">
       {lines.map((line) => (
-        <li key={line} className="flex items-start gap-2.5 text-[15px] text-pretty text-ink-muted">
+        <li key={line} className="flex items-start gap-2.5 text-[0.9375rem] text-pretty text-ink-muted">
           <X aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
           <span>
             <KeptWords text={line} />
@@ -411,7 +411,7 @@ function SolutionSection({
             <PhoneFold title="What you set up">
               <ul className="mt-3 space-y-2.5">
                 {solution.yours.map((line) => (
-                  <li key={line} className="text-[15px] text-pretty text-ink-muted">
+                  <li key={line} className="text-[0.9375rem] text-pretty text-ink-muted">
                     <KeptWords text={line} />
                   </li>
                 ))}

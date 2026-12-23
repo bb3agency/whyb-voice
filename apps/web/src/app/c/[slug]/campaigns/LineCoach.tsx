@@ -54,7 +54,7 @@ function Hear({ agent, language, line, access }: HearProps & { agent: FlowAgent 
   if (!tuning.data) return null;
   if (!tuning.data.studio) {
     return (
-      <p className="mt-1.5 text-[12px] text-ink-muted">
+      <p className="mt-1.5 text-[0.75rem] text-ink-muted">
         {agent.name}&apos;s voice is a Clear voice, which has no sample. Use Test call to hear this line on a call.
       </p>
     );
@@ -90,13 +90,13 @@ function Hear({ agent, language, line, access }: HearProps & { agent: FlowAgent 
         <Play aria-hidden className="h-3.5 w-3.5" />
         {`Hear it in ${agent.name}'s voice`}
       </ActionButton>
-      {left != null && <span className="text-[11px] text-ink-faint">{left} samples left today</span>}
+      {left != null && <span className="text-[0.6875rem] text-ink-faint">{left} samples left today</span>}
       {src && (
         // eslint-disable-next-line jsx-a11y/media-has-caption -- a spoken sample of the line written just above it
         <audio ref={audio} src={src} controls className="h-8 max-w-full" />
       )}
       {hear.error != null && (
-        <p role="alert" className="w-full text-[12px] text-danger">
+        <p role="alert" className="w-full text-[0.75rem] text-danger">
           {problemToast(hear.error, "It could not be spoken").description ?? "It could not be spoken"}
         </p>
       )}

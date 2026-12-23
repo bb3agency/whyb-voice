@@ -223,7 +223,7 @@ export function AgentStep({
               event.preventDefault();
               if (status !== "pending") submit();
             }}
-            className={`${FIELD} mt-2 w-full text-[16px] sm:max-w-xs`}
+            className={`${FIELD} mt-2 w-full text-[1rem] sm:max-w-xs`}
           />
         )}
       </Field>
