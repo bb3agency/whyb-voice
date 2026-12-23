@@ -133,7 +133,10 @@ export function updateInput(before: AnnouncementDraft, after: AnnouncementDraft)
     change.audience = after.audience;
     change.target_tenant_id = after.audience === "tenant" ? after.targetTenantId : null;
   }
-  if (after.startsAt !== before.startsAt && after.startsAt) change.starts_at = istInputToInstant(after.startsAt);
+  if (after.startsAt !== before.startsAt) {
+    // Empty means "now", as it does on a new one; the server has no empty start to store.
+    change.starts_at = after.startsAt ? istInputToInstant(after.startsAt) : new Date().toISOString();
+  }
   if (after.endsAt !== before.endsAt) change.ends_at = istInputToInstant(after.endsAt);
   return change;
 }

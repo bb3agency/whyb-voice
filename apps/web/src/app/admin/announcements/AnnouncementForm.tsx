@@ -37,6 +37,7 @@ export function AnnouncementForm({
   onChange,
   errors,
   attempts,
+  started,
   disabled,
   onSubmit,
 }: {
@@ -46,6 +47,8 @@ export function AnnouncementForm({
   errors: DraftErrors;
   /** How many times it was sent with something wrong. Errors are said from the first, never per keystroke. */
   attempts: number;
+  /** Clients see it already, so its start is past choosing. */
+  started: boolean;
   disabled: boolean;
   onSubmit: () => void;
 }) {
@@ -194,10 +197,10 @@ export function AnnouncementForm({
       <div className="grid gap-5">
         <IstDateTimeField
           label="Starts"
-          hint="Leave empty to show it as soon as you publish."
+          hint={started ? "It is showing already." : "Leave empty to show it at once."}
           value={draft.startsAt}
           min={todayIST()}
-          clearable
+          clearable={!started}
           disabled={disabled}
           error={shown("startsAt")}
           onChange={(value) => set("startsAt", value)}

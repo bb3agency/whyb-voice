@@ -89,6 +89,31 @@ describe("announcement draft rules", () => {
   });
 });
 
+describe("an announcement clients have not seen", () => {
+  it("starts now when its start is cleared", () => {
+    const before = { ...EMPTY_DRAFT, message: "Hi", startsAt: "2099-01-01T09:00" };
+    const change = updateInput(before, { ...before, startsAt: "" });
+    expect(Math.abs(Date.parse(change.starts_at ?? "") - Date.now())).toBeLessThan(5_000);
+  });
+
+  it("is called off, not ended", async () => {
+    const later = { ...SHOWING, state: "scheduled", starts_at: "2099-01-01T03:30:00Z" };
+    renderAdminPage(<AnnouncementsScreen />, {
+      "/v1/admin/me": ME,
+      "GET /v1/admin/announcements": { items: [later], total: 1 },
+      "POST /v1/admin/announcements/a1/end": { ...later, state: "ended", ended_at: "2026-10-24T05:00:00Z" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /More actions for/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Call it off" }));
+    const dialog = await screen.findByRole("dialog", { name: "Call off this announcement?" });
+    expect(within(dialog).getByText(/will not be shown to every client/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Call it off" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
 describe("the outbound audience (D-941)", () => {
   it("is offered, named in words, and sent as its wire value", () => {
     expect(AUDIENCE_OPTIONS.find((option) => option.value === "outbound")?.label).toBe(

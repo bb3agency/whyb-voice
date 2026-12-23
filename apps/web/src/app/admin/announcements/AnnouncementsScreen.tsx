@@ -85,8 +85,9 @@ export function AnnouncementsScreen() {
   });
   const endFeedback = useActionFeedback(end, {
     errorDisplay: "inline",
-    successToast: "Announcement ended",
-    successDescription: "Clients stop seeing it on their next page load.",
+    successToast: (row) => (unseen(row) ? "Announcement called off" : "Announcement ended"),
+    successDescription: (row) =>
+      unseen(row) ? "No client will see it." : "Clients stop seeing it on their next page load.",
   });
 
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -95,6 +96,7 @@ export function AnnouncementsScreen() {
   const [attempts, setAttempts] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [ending, setEnding] = useState<AdminAnnouncement | null>(null);
+  const calledOff = ending?.state === "scheduled";
   const formId = useId();
 
   const open = (next: Editing) => {
@@ -249,7 +251,9 @@ export function AnnouncementsScreen() {
         description={
           editing?.mode === "edit" && editing.row.state === "showing"
             ? "Clients see the change on their next page load."
-            : "Nothing is shown until you publish."
+            : editing?.mode === "edit"
+              ? "No client has seen it yet."
+              : "Nothing is shown until you publish."
         }
         width="lg"
         formId={formId}
@@ -291,6 +295,7 @@ export function AnnouncementsScreen() {
           onChange={setDraft}
           errors={errors}
           attempts={attempts}
+          started={editing?.mode === "edit" && editing.row.state === "showing"}
           disabled={!write.allowed}
           onSubmit={submit}
         />
@@ -299,20 +304,20 @@ export function AnnouncementsScreen() {
 
       {ending ? (
         <ConfirmDialog
-          title="End this announcement now?"
-          confirmLabel="End it now"
-          pendingLabel="Ending…"
-          successLabel="Ended"
-          cancelLabel="Keep it showing"
+          title={calledOff ? "Call off this announcement?" : "End this announcement now?"}
+          confirmLabel={calledOff ? "Call it off" : "End it now"}
+          pendingLabel={calledOff ? "Calling it off…" : "Ending…"}
+          successLabel={calledOff ? "Called off" : "Ended"}
+          cancelLabel={calledOff ? "Keep it" : "Keep it showing"}
           status={endFeedback.status}
           error={end.error}
           onCancel={() => setEnding(null)}
           onConfirm={() => end.mutate(ending.id, { onSuccess: () => setEnding(null) })}
         >
           <p className="break-words">
-            “{shortened(ending.message)}” stops showing to{" "}
+            “{shortened(ending.message)}” {calledOff ? "will not be shown to" : "stops showing to"}{" "}
             {ending.audience === "tenant" ? audienceLabel(ending) : audienceLabel(ending).toLowerCase()}. It cannot be
-            shown again.
+            {calledOff ? " scheduled" : " shown"} again.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -364,12 +369,17 @@ function AnnouncementRow({
           label={`the announcement “${shortened(row.message)}”`}
           items={[
             { id: "edit", label: "Change", onSelect: onEdit },
-            { id: "end", label: "End now", tone: "danger", onSelect: onEnd, separated: true },
+            { id: "end", label: row.state === "scheduled" ? "Call it off" : "End now", tone: "danger", onSelect: onEnd, separated: true },
           ]}
         />
       ) : null}
     </li>
   );
+}
+
+/** Taken down before its start, so nobody was shown it. */
+function unseen(row: AdminAnnouncement): boolean {
+  return Date.parse(row.starts_at) > Date.now();
 }
 
 function shortened(message: string): string {
