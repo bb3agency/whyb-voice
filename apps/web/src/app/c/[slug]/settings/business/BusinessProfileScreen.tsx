@@ -296,6 +296,7 @@ function Profile({
                       state={states[step.id]}
                       needed={blocking.has(step.id)}
                       open={step.id === "hours" ? daysNotSet(saved) : 0}
+                      empty={states[step.id] === "done" && isEmpty(saved, step.id)}
                     />
                   }
                   render={(errorAt) => (
@@ -321,16 +322,43 @@ function Profile({
   );
 }
 
+/** A list the owner went through and left with nothing in it. */
+function isEmpty(profile: ProfileDraft, section: SectionId): boolean {
+  switch (section) {
+    case "branches":
+    case "services":
+    case "faqs":
+    case "staff":
+      return profile[section].length === 0;
+    case "contacts":
+      return profile.escalation_contacts.length === 0;
+    default:
+      return false;
+  }
+}
+
 /** Days with no answer: neither closed nor given its times. */
 function daysNotSet(profile: ProfileDraft): number {
   return profile.business_hours.filter((row) => !row.closed && (row.opens === "" || row.closes === "")).length;
 }
 
-function AnswerMark({ state, needed, open }: { state?: "done" | "skipped" | "todo"; needed: boolean; open: number }) {
+function AnswerMark({
+  state,
+  needed,
+  open,
+  empty,
+}: {
+  state?: "done" | "skipped" | "todo";
+  needed: boolean;
+  open: number;
+  /** Gone through, with nothing in it: "Done" would stand over an empty list. */
+  empty: boolean;
+}) {
   if (needed) return <StatusPill tone="warn">Needed</StatusPill>;
   // The server counts the week as answered from its first day; the days it still lacks are said.
   if (state === "done" && open > 0)
     return <span className="text-meta text-ink-muted">{open === 1 ? "1 day not set" : `${open} days not set`}</span>;
+  if (empty) return <span className="text-meta text-ink-muted">None yet</span>;
   if (state === "done") return <StatusPill tone="ok">Done</StatusPill>;
   if (state === "skipped") return <StatusPill>Skipped</StatusPill>;
   return null;

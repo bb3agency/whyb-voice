@@ -178,9 +178,8 @@ describe("who may change the team", () => {
     expect(
       screen.queryByRole("combobox", { name: /Role for Anita/ }),
     ).toBeNull();
-    expect(container.textContent).toContain(
-      "Another owner can change it",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "About your own role" }));
+    expect(await screen.findByText(/Another owner can change it/)).toBeTruthy();
   });
 
   /**
@@ -341,6 +340,8 @@ describe("what a click actually sends", () => {
     await waitFor(() =>
       expect(container.textContent).toContain("4 leads are still assigned"),
     );
+    // Their row is gone and the answer is above it, off a phone's screen: it takes the focus.
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("can no longer sign in"));
   });
 
   it("hands a removed colleague's leads to the owner in one press", async () => {
@@ -460,9 +461,8 @@ describe("failure is never an empty state", () => {
     await waitFor(() =>
       expect(container.textContent).toContain("database down"),
     );
-    expect(container.textContent).not.toContain(
-      "Your team did not load",
-    );
+    // The failure names the list, once; the empty list's own words are not beside it.
+    expect(container.textContent?.split("Your team did not load")).toHaveLength(2);
     // Nor a count invented from a list that never arrived.
     expect(container.textContent).not.toContain("0 people");
     expect(container.textContent).not.toContain("1 person");

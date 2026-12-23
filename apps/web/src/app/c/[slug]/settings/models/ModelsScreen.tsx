@@ -128,7 +128,7 @@ export function ModelsScreen({ slug }: { slug: string }) {
       />
       {state.error != null && (
         <Panel>
-          <ProblemNotice error={state.error} what="Your AI model" onRetry={() => void state.refetch()} />
+          <ProblemNotice error={state.error} what="Your AI model did not load." onRetry={() => void state.refetch()} />
         </Panel>
       )}
 

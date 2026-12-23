@@ -33,7 +33,7 @@ export function DailySummary() {
   return (
     <Section panel title="Daily summary" description="Your day on the phones, once a day.">
       {state.error ? (
-        <ProblemNotice error={state.error} what="Your daily summary" onRetry={() => void state.refetch()} />
+        <ProblemNotice error={state.error} what="Your daily summary did not load." onRetry={() => void state.refetch()} />
       ) : !state.data ? (
         <Skeleton rows={2} label="Checking your daily summary" />
       ) : (

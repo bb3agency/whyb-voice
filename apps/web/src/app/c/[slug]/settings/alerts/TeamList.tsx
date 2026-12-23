@@ -61,7 +61,7 @@ export function TeamList({ canWrite, reason }: { canWrite: boolean; reason: stri
       <li className="py-4">
         <ProblemNotice
           error={contacts.error ?? new Error("Your team could not be read just now.")}
-          what="Your team"
+          what="Your team did not load."
           onRetry={() => void contacts.refetch()}
         />
       </li>
@@ -358,7 +358,7 @@ function AddContact({
             </div>
           ) : null}
           {templates.error != null ? (
-            <ProblemNotice error={templates.error} what="Your WhatsApp messages" onRetry={() => void templates.refetch()} />
+            <ProblemNotice error={templates.error} what="Your WhatsApp messages did not load." onRetry={() => void templates.refetch()} />
           ) : !templates.data ? (
             <Skeleton rows={1} label="Loading your WhatsApp messages" />
           ) : (

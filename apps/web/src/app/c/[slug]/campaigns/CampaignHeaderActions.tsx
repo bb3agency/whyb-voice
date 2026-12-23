@@ -71,7 +71,7 @@ export function CampaignHeaderActions({
   });
   const [confirming, setConfirming] = useState<Confirming>(null);
   const status = progress.status;
-  const ownerOnly = canWrite ? undefined : (refusal ?? "Only the account owner can do this.");
+  const ownerOnly = canWrite ? undefined : (refusal ?? "Only an account owner can do this.");
 
   const duplicateStatus = (withUnreached: boolean) =>
     Boolean(duplicate.variables?.with_unreached) === withUnreached ? duplicateFeedback.status : "idle";

@@ -5,8 +5,6 @@ import { useState, type ReactNode } from "react";
 import { type FeedbackStatus } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
 import { SaveBar } from "@/components/console/saveBar";
-import { SavedTick } from "@/components/console/savedTick";
-import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ModelPicker, type ModelChoice } from "@/components/llmModelPicker";
 import { RestrictionNote } from "@/components/ui";
 import {
@@ -35,7 +33,6 @@ export type ModelTierMode = "agent" | "organisation";
 const COPY: Record<
   ModelTierMode,
   {
-    row: string;
     legend: string;
     follow: string;
     follows: (label: string) => string;
@@ -44,7 +41,6 @@ const COPY: Record<
   }
 > = {
   agent: {
-    row: "Now",
     legend: "Choose how well it thinks",
     follow: "Same as my business",
     follows: (label) => `${label} now. Changes when your business setting does.`,
@@ -52,7 +48,6 @@ const COPY: Record<
     note: "Applies from this agent's next call.",
   },
   organisation: {
-    row: "Model your agents use",
     legend: "Model for all your agents",
     follow: "WHYB Voice's default",
     follows: (label) =>
@@ -72,10 +67,10 @@ type ModelTierSettingProps = {
   catalogue: ClientLlmDefaults;
   /** The tier stored at THIS level, or `null` when it follows the level above. */
   saved: LlmTier | null;
-  /** The server's word for the tier running now. */
-  inForceLabel: string;
-  /** Where that tier comes from, as one line under the summary. */
-  source: ReactNode;
+  /** The server's word for the tier running now, said over one agent's list. */
+  inForceLabel?: string;
+  /** Where that tier comes from, as one line under it. */
+  source?: ReactNode;
   /** The tier following the level above resolves to today. */
   followLabel: string;
   /** What following the level above adds per minute, as the server sent it. */
@@ -86,8 +81,6 @@ type ModelTierSettingProps = {
   /** The caller's `useActionFeedback` status, drawn on the save bar. */
   status: FeedbackStatus;
   error: unknown;
-  /** The save's `submittedAt` once it succeeded, 0 otherwise; left out where a toast says it. */
-  savedAt?: number;
   onSave: (tier: LlmTier | null, done: () => void) => void;
   /** A notice about what runs now, under the summary. */
   notice?: ReactNode;
@@ -115,7 +108,6 @@ function TierChoice({
   write,
   status,
   error,
-  savedAt,
   onSave,
   notice,
 }: ModelTierSettingProps) {
@@ -157,24 +149,15 @@ function TierChoice({
 
   return (
     <div className="space-y-6">
+      {/* The account's page has only this list, whose own mark says which one is in use. */}
       {mode === "agent" ? (
-        // The agent page draws this in its narrow column, where a two-column row breaks every word.
         <div className="space-y-0.5">
           <p className="text-body text-ink">
-            {copy.row}: <span className="font-semibold">{inForceLabel}</span>
+            Now: <span className="font-semibold">{inForceLabel}</span>
           </p>
           <p className="text-meta text-ink-muted">{source}</p>
         </div>
-      ) : (
-        <SettingRows className="border-y border-line [[data-slot=panel]_&]:*:py-0">
-          <SettingRow
-            label={copy.row}
-            hint={source}
-            value={<span className="font-semibold">{inForceLabel}</span>}
-            action={savedAt === undefined ? undefined : <SavedTick at={savedAt} />}
-          />
-        </SettingRows>
-      )}
+      ) : null}
       {notice}
 
         <form

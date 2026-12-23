@@ -42,7 +42,7 @@ export function PipSwitch({ session }: { session: Session }) {
               Turn {ASSISTANT_NAME} off
             </button>
           ) : (
-            <p className="text-body text-ink-muted">Only the account owner can turn it off.</p>
+            <p className="text-body text-ink-muted">Only an account owner can turn it off.</p>
           )}
         </div>
       ) : (

@@ -41,7 +41,6 @@ describe("the model running now is shown in one true state (A-24)", () => {
         write={{ allowed: true, reason: null }}
         status="idle"
         error={null}
-        savedAt={0}
         onSave={() => undefined}
       />,
     );

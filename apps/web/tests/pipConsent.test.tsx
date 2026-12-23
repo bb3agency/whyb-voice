@@ -226,7 +226,7 @@ describe("the owner turns Pip off (D-839)", () => {
   it("tells anyone but the owner who can turn it off", async () => {
     stubConsent(consentOf({ status: "accepted", can_accept: false, can_withdraw: false }), consentOf({}));
     renderSwitch();
-    expect(await screen.findByText("Only the account owner can turn it off.")).toBeTruthy();
+    expect(await screen.findByText("Only an account owner can turn it off.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Turn Pip off" })).toBeNull();
   });
 });

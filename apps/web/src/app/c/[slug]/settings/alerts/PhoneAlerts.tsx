@@ -38,7 +38,7 @@ export function PhoneAlerts() {
   return (
     <Section panel title="On your phone" description="Alerts even when WHYB Voice is closed.">
       {status.error != null ? (
-        <ProblemNotice error={status.error} what="Phone alerts" onRetry={() => void status.refetch()} />
+        <ProblemNotice error={status.error} what="Phone alerts did not load." onRetry={() => void status.refetch()} />
       ) : !status.data ? (
         <Skeleton rows={1} label="Loading your phone alerts" />
       ) : (

@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 
 import { ModalDialog } from "./modalDialog";
 import { ActionButton, hasFailed, retryCanCure, type FeedbackStatus } from "./arc/feedback";
+import { ApiProblem } from "@/lib/api/client";
+
 import { ProblemNotice } from "./ui";
 
 /**
@@ -101,7 +103,10 @@ export function ConfirmDialog({
   const given: FeedbackStatus = status ?? (pending ? "pending" : "idle");
   const shown: FeedbackStatus = hasFailed(given) && stale ? "idle" : given;
   // Pressing again cannot change a refusal the server calls final, so only the way out is left.
-  const final = fresh != null && !retryCanCure(fresh);
+  // One whose own words say "Try again" is not final, whatever its flag says: the dialog would ask
+  // for a press on a button that is grey for good.
+  const mayRetry = retryCanCure(error) || (error instanceof ApiProblem && /^try again/i.test(error.remediation?.trim() ?? ""));
+  const final = fresh != null && !mayRetry;
   return (
     <ModalDialog
       title={title}
@@ -120,7 +125,7 @@ export function ConfirmDialog({
             variant={tone}
             status={shown}
             // A refusal the server calls final never wears "Try again".
-            retryable={retryCanCure(error)}
+            retryable={mayRetry}
             pendingLabel={pendingLabel}
             successLabel={successLabel}
             onClick={onConfirm}

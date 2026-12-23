@@ -34,7 +34,7 @@ export const DNC_COPY = {
   postureHint: "Checked before every outbound call.",
   postureSaving: "Loading this account's calling posture",
   postureOnWhy: "Capture the opt-in first: a form, a booking, a reply, or an inbound call from them.",
-  postureOffWhy: "Turn this on if you only contact your own customers about their own bookings. Off, this system stops checking and the choice of who is called stays with you.",
+  postureOffWhy: "Turn this on if you only contact your own customers about something they asked for. Off, this system stops checking and the choice of who is called stays with you.",
 
   listHeading: "Numbers on your list",
   listFind: "Looking for one? Check it above.",

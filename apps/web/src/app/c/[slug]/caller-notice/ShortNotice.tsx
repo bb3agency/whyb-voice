@@ -58,7 +58,7 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
           }}
         />
         {notice.error ? (
-          <ProblemNotice error={notice.error} what="The short notice" onRetry={() => void notice.refetch()} />
+          <ProblemNotice error={notice.error} what="The short notice did not load." onRetry={() => void notice.refetch()} />
         ) : !notice.data ? (
           <Skeleton rows={6} label={COPY.loading} />
         ) : (

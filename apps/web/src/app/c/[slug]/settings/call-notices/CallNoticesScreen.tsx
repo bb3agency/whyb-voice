@@ -119,7 +119,7 @@ export function CallNoticesScreen() {
       >
         <Section panel title="Said at the start of a call">
           {notices.error ? (
-            <ProblemNotice error={notices.error} what="Your call notices" onRetry={() => void notices.refetch()} />
+            <ProblemNotice error={notices.error} what="Your call notices did not load." onRetry={() => void notices.refetch()} />
           ) : !notices.data ? (
             <Skeleton rows={2} label="Checking your call notices" />
           ) : (

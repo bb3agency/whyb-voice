@@ -194,7 +194,7 @@ export function SuppressedList({
         {/* While the dialog is open the refusal belongs INSIDE it, where the decision is
             being made. */}
         {remove.error != null && unsuppressing == null && <ProblemNotice error={remove.error} />}
-        {entries.error != null && <ProblemNotice error={entries.error} what="Your do-not-call list" onRetry={() => entries.refetch()} />}
+        {entries.error != null && <ProblemNotice error={entries.error} what="Your do-not-call list did not load." onRetry={() => entries.refetch()} />}
 
         {/* Loading is a skeleton, failure is the notice above and NOTHING ELSE, and the empty
             state is reached only through rows the server actually sent: "Nobody is

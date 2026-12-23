@@ -45,9 +45,9 @@ export default function DoNotCallPage() {
         mixed
         side={
           <>
-            {/* A complaint has a deadline, so it comes before everything else; it shows only
-                when one exists. */}
-            <InOrder place={1}>
+            {/* Shows only when one exists. In one column it comes after the check, which is the
+                page's own job, and before the settings: a complaint has a deadline. */}
+            <InOrder place={2}>
               <Complaints session={session} />
             </InOrder>
             {/* The list names people we must not ring; this says whether anyone with no record
@@ -60,7 +60,7 @@ export default function DoNotCallPage() {
       >
         {/* Checking comes first: "did we stop calling this person?" is the question people
             arrive with, and the one thing everyone with access may do. */}
-        <InOrder place={2}>
+        <InOrder place={1}>
           <NumberField
             session={session}
             value={paste}

@@ -2,14 +2,14 @@
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { DataTable } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { TEXT_ACTION } from "@/components/console/section";
+import { PageColumns, PageStack } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   NoticeBox,
   ProblemNotice,
@@ -19,6 +19,7 @@ import {
   formatCount,
   formatCountOf,
 } from "@/components/ui";
+import { WrapAddress } from "@/components/wrapAddress";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useActAccess, useMe } from "@/lib/api/hooks";
@@ -114,6 +115,18 @@ export function TeamScreen() {
   // Who was removed last, until the notice is closed. How many leads are still theirs is read
   // again after a refusal: "9 leads match now, not 8" can only be answered with the new number.
   const [removed, setRemoved] = useState<{ id: string; name: string; leads: number } | null>(null);
+  // The row and its Remove button are gone, and on a phone the answer is above the screen.
+  const answer = useRef<HTMLDivElement>(null);
+  const removedId = removed?.id;
+  useEffect(() => {
+    if (!removedId) return undefined;
+    // After the closing dialog has put the focus back.
+    const show = window.setTimeout(() => {
+      answer.current?.scrollIntoView?.({ block: "center" });
+      answer.current?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(show);
+  }, [removedId]);
   const theirLeads = useLeadsUnderLens(
     session,
     { assigned_to: removed?.id },
@@ -303,15 +316,17 @@ export function TeamScreen() {
   });
 
   const team = (
-    <Panel className="space-y-4 empty:hidden">
+    <Section panel title="People">
+      <div className="space-y-4">
       {members.error != null && (
-        <ProblemNotice error={members.error} what="Your team" onRetry={() => members.refetch()} />
+        <ProblemNotice error={members.error} what="Your team did not load." onRetry={() => members.refetch()} />
       )}
       {invitations.error != null && (
-        <ProblemNotice error={invitations.error} what="Your unused invites" onRetry={() => invitations.refetch()} />
+        <ProblemNotice error={invitations.error} what="Your unused invites did not load." onRetry={() => invitations.refetch()} />
       )}
 
       {removed && (
+        <div ref={answer} tabIndex={-1} className="outline-none">
         <NoticeBox
           tone={leadsLeft > 0 ? "warn" : "ok"}
           role="status"
@@ -357,6 +372,7 @@ export function TeamScreen() {
             </span>
           )}
         </NoticeBox>
+        </div>
       )}
 
       {/* Loading is a skeleton; a failure is the notice above and NOTHING else. There is
@@ -398,7 +414,8 @@ export function TeamScreen() {
       {me.data && !mayReadRoster && people && people.length > 0 && (
         <p className="text-meta text-ink-muted">Emails are shown to owners only.</p>
       )}
-    </Panel>
+      </div>
+    </Section>
   );
 
   return (
@@ -478,7 +495,7 @@ export function TeamScreen() {
       )}
       {cancelling && (
         <ConfirmDialog
-          title={`Cancel the invite to ${cancelling.email}?`}
+          title="Cancel this invite?"
           confirmLabel="Cancel invite"
           pendingLabel="Cancelling…"
           cancelLabel="Keep it"
@@ -490,7 +507,9 @@ export function TeamScreen() {
           }}
           onConfirm={() => revoke.mutate(cancelling.id, { onSuccess: () => setCancelling(null) })}
         >
-          <p>The link in their email stops working.</p>
+          <p>
+            The link we sent to <WrapAddress>{cancelling.email}</WrapAddress> stops working.
+          </p>
         </ConfirmDialog>
       )}
     </PageStack>

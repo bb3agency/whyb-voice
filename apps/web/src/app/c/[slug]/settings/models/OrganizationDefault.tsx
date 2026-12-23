@@ -54,12 +54,6 @@ export function OrganizationDefault({
         name="organization-llm-default"
         catalogue={defaults}
         saved={defaults.default_llm_tier}
-        inForceLabel={defaults.effective_tier_label}
-        source={
-          defaults.default_llm_tier === null
-            ? "Follows WHYB Voice's default."
-            : "Chosen for your account."
-        }
         followLabel={platformDefault?.label ?? defaults.effective_tier_label}
         followSurcharge={
           platformDefault?.client_surcharge_inr_per_minute ?? "0"
@@ -68,7 +62,6 @@ export function OrganizationDefault({
         write={write}
         status={feedback.status}
         error={save.error}
-        savedAt={0}
         onSave={(tier, done) =>
           save.mutate({ default_llm_tier: tier }, { onSuccess: done })
         }

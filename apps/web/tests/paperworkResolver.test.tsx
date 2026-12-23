@@ -519,7 +519,7 @@ describe("someone who cannot accept", () => {
       fireEvent.click(screen.getByRole("button", { name: "Switch on" }));
     });
     const dialog = await screen.findByRole("dialog", { name: "Accept the agreements first" });
-    expect(await within(dialog).findByText("Only the account owner can accept this. Ask Asha Rao.")).toBeTruthy();
+    expect(await within(dialog).findByText("Only an account owner can accept this. Ask Asha Rao.")).toBeTruthy();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
     expect(within(dialog).queryByRole("link")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Accept/ })).toBeNull();

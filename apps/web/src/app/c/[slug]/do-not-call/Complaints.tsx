@@ -49,7 +49,7 @@ export function Complaints({ session }: { session: Session }) {
   if (complaints.error != null) {
     return (
       <Panel>
-        <ProblemNotice error={complaints.error} what="Complaints about your calls" onRetry={() => void complaints.refetch()} />
+        <ProblemNotice error={complaints.error} what="Complaints about your calls did not load." onRetry={() => void complaints.refetch()} />
       </Panel>
     );
   }

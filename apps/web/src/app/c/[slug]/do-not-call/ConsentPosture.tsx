@@ -42,7 +42,7 @@ export function ConsentPosture({
   return (
     <Section panel title={COPY.postureHeading}>
         {policy.isPending && <Skeleton rows={1} label={COPY.postureSaving} />}
-        {policy.error != null && <ProblemNotice error={policy.error} what="This setting" onRetry={() => void policy.refetch()} />}
+        {policy.error != null && <ProblemNotice error={policy.error} what="This setting did not load." onRetry={() => void policy.refetch()} />}
         {enabled !== undefined && (
           <>
             {/* The whole label is the switch's target, not a bare 20px track: a setting row

@@ -9,6 +9,7 @@ import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FIELD_INLINE, NoticeBox, ProblemNotice, formatIST } from "@/components/ui";
+import { WrapAddress } from "@/components/wrapAddress";
 import { agentInitial } from "@/lib/agentColour";
 import { lookup } from "@/lib/lookup";
 import {
@@ -64,7 +65,11 @@ export function IssuedInvite({ invitation }: { invitation: CreatedInvitation }) 
   return (
     <NoticeBox
       tone="ok"
-      title={`Invite sent to ${invitation.email}`}
+      title={
+        <>
+          Invite sent to <WrapAddress>{invitation.email}</WrapAddress>
+        </>
+      }
       info="Sending again makes a new link. The old one stops working."
       infoLabel="sending an invite again"
     >
@@ -175,7 +180,9 @@ function NameCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
           <Mail className="size-4" />
         </span>
         <span className="block min-w-0">
-          <span className="text-ink [overflow-wrap:anywhere]">{row.invitation.email}</span>
+          <span className="text-ink">
+            <WrapAddress>{row.invitation.email}</WrapAddress>
+          </span>
           {/* "Invited" is a state the row is in until they accept, so it reads as one beside
               a member's name would; the expiry is its detail. */}
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
@@ -197,7 +204,9 @@ function NameCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
         {ctx.showEmail && row.email && (
           // Under the name at every width: an invitation has only an address, so a column of
           // its own stood half empty and cut both short. Wrapped rather than cut.
-          <span className="block text-meta font-normal text-ink-muted">{row.email}</span>
+          <span className="block text-meta font-normal text-ink-muted">
+            <WrapAddress>{row.email}</WrapAddress>
+          </span>
         )}
       </span>
     </span>
@@ -213,11 +222,11 @@ function RoleCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
     // The reason where the control would have been: the API refuses self-directed changes
     // so a mis-click cannot cost somebody their own access.
     return (
-      <span className="block">
-        <span className="text-ink-muted">{roleLabel(row.member.role)}</span>
-        <span className="block text-meta text-ink-faint [text-wrap:balance]">
-          Another owner can change it.
-        </span>
+      <span className="inline-flex items-center gap-1 text-ink-muted">
+        {roleLabel(row.member.role)}
+        <InfoTip label="your own role">
+          <p>Another owner can change it.</p>
+        </InfoTip>
       </span>
     );
   }

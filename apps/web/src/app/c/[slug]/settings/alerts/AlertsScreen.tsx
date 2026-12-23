@@ -197,7 +197,7 @@ export function AlertsScreen() {
                           </Link>
                         </div>
                       ) : state.error != null ? (
-                        <ProblemNotice error={state.error} what="Your WhatsApp alerts" onRetry={() => state.refetch()} />
+                        <ProblemNotice error={state.error} what="Your WhatsApp alerts did not load." onRetry={() => state.refetch()} />
                       ) : !current ? (
                         <Skeleton rows={1} label="Checking your WhatsApp alerts" />
                       ) : (

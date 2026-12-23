@@ -53,7 +53,7 @@ export default function BreachPlaybookPage() {
           {BREACH_STEPS.map((step, index) => (
             <li
               key={step.title}
-              className="flex flex-col items-start gap-y-2 py-4 first:pt-0 last:pb-0 @2xl:grid @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:items-center @2xl:gap-x-5 @4xl:grid-cols-[minmax(0,1fr)_18rem_16rem]"
+              className="flex flex-col items-start gap-y-2 py-4 first:pt-0 last:pb-0 @lg:grid @lg:grid-cols-[minmax(0,1fr)_17rem] @lg:items-center @lg:gap-x-5 @4xl:grid-cols-[minmax(0,1fr)_17rem_17.5rem]"
             >
               <div className="min-w-0">
                 <h2 className="flex flex-wrap items-center gap-x-1 text-heading text-ink">
@@ -94,7 +94,10 @@ export default function BreachPlaybookPage() {
                         {COPY.tellUs}
                       </a>
                       {/* The address itself, for a computer with no mail program set up. */}
-                      <CopyButton value={supportEmail} label={supportEmail} variant="text" />
+                      <InfoTip label="our address" align="end">
+                        <p>Write to us at</p>
+                        <CopyButton value={supportEmail} label={supportEmail} variant="text" />
+                      </InfoTip>
                     </>
                   )}
                 </div>

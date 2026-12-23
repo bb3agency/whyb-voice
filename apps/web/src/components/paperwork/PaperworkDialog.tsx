@@ -184,7 +184,7 @@ export function PaperworkDialog({
   else if (!canAccept)
     body = (
       <p role="status" className="text-body text-ink">
-        {owner ? `Only the account owner can accept this. Ask ${owner}.` : "Only the account owner can accept this."}
+        {owner ? `Only an account owner can accept this. Ask ${owner}.` : "Only an account owner can accept this."}
       </p>
     );
   else
