@@ -16,9 +16,10 @@ const PILL: Record<Tone, NoticeTone> = { ok: "ok", warn: "warn", danger: "stop",
  * The platform at a glance, above the switches: five facts, each the SERVER's value and
  * each a link to the panel that owns it (`onJump` opens the ones that fold).
  *
- * There is no default state here either: a platform row that did not arrive renders every
+ * There is no default state here either: a platform row that could not be read renders every
  * fact as "Unknown", never as "Running" — the one line this screen must not get wrong is
- * whether outbound calling is stopped.
+ * whether outbound calling is stopped. While the first read is on its way each fact is a grey
+ * bar, because "Unknown" then reads as a system nobody can see.
  */
 export function OpsStatusStrip({
   platform,
@@ -31,7 +32,9 @@ export function OpsStatusStrip({
   engineDrift: EngineDriftState;
   onJump: (id: string) => void;
 }) {
-  const unknown = { value: "Unknown", tone: "unknown" as const };
+  // Both summaries travel on the platform row, so one still loading means all five are.
+  const waiting = !platform && deadLetters.status === "loading";
+  const unknown = { value: waiting ? null : "Unknown", tone: "unknown" as const };
   const outbound = platform
     ? platform.outbound_halted
       ? { value: "Halted", tone: "danger" as const }
@@ -67,6 +70,9 @@ export function OpsStatusStrip({
 }
 
 type FactValue = { value: string; tone: Tone };
+
+/** A pill's own height, so nothing below moves when the facts arrive. */
+const WAITING_BAR = "block h-6 w-20 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none dark:bg-white/10";
 
 /**
  * Not delivered = failed, or pending longer than the retry loop can hold a message. A stopped
@@ -105,6 +111,7 @@ function Fact({
   id: string;
   onJump: (id: string) => void;
   label: string;
+  /** `null` until the first read answers. */
   value: ReactNode;
   tone: Tone;
 }) {
@@ -112,15 +119,22 @@ function Fact({
     <div className="min-w-0 last:col-span-2 lg:last:col-span-1">
       <dt className="text-meta text-ink-muted">{label}</dt>
       <dd className="mt-1">
-        <a
-          href={`#${id}`}
-          onClick={() => onJump(id)}
-          className="inline-flex max-w-full items-center rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-        >
-          <StatusPill tone={PILL[tone]} wrap>
-            {value}
-          </StatusPill>
-        </a>
+        {value === null ? (
+          <span className="flex items-center touch:min-h-11">
+            <span aria-hidden className={WAITING_BAR} />
+            <span className="sr-only">Loading</span>
+          </span>
+        ) : (
+          <a
+            href={`#${id}`}
+            onClick={() => onJump(id)}
+            className="inline-flex max-w-full items-center rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          >
+            <StatusPill tone={PILL[tone]} wrap>
+              {value}
+            </StatusPill>
+          </a>
+        )}
       </dd>
     </div>
   );
