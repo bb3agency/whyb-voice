@@ -135,8 +135,13 @@ describe("a background read that fails keeps what is being typed", () => {
     expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Yes, all of Hyderabad.");
 
+    // A re-read that got no answer shuts nothing; one that was refused does.
     await failLater(client, table, "/v1/me");
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Yes, all of Hyderabad.");
+    expect((screen.getByRole("button", { name: "Save answer" }) as HTMLButtonElement).disabled).toBe(false);
+
+    table["/v1/me"] = problem(403, { title: "Not allowed" });
+    await reread(client);
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "Save answer" }) as HTMLButtonElement).disabled).toBe(true),
     );

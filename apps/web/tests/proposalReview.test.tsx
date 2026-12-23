@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { LeftOutNotice } from "@/app/c/[slug]/agents/[agentId]/script/PipProposal";
@@ -167,7 +167,7 @@ describe("a suggestion reworded before it is kept (D-831)", () => {
     expect(kept.stages[0]).toMatchObject({ id: "price", instruction: "Ask what they need first." });
   });
 
-  it("holds the draft and shows the builder's own message on the row until it is fixed", () => {
+  it("holds the draft and shows the builder's own message on the row until it is fixed", async () => {
     const onApply = vi.fn();
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={onApply} onDiscard={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Price objection" }));
@@ -181,6 +181,8 @@ describe("a suggestion reworded before it is kept (D-831)", () => {
     expect(screen.getByRole("alert").textContent).toContain("Fix “Price objection” first");
 
     fireEvent.change(name, { target: { value: "Too costly" } });
+    // The button takes the next press once the one before it is over.
+    await act(() => new Promise<void>((over) => setTimeout(over, 0)));
     fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).stages[0].name).toBe("Too costly");
   });

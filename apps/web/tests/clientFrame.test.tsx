@@ -12,7 +12,7 @@ import { pageMemory } from "@/lib/pageMemory";
 
 import { expectNoA11yViolations } from "./a11y";
 import { OWNER_ME, prepaidWallet } from "./fixtures/sharedReads";
-import { NeverAnswers, NoReply, renderClientPage } from "./harness";
+import { NeverAnswers, NoReply, problem, renderClientPage } from "./harness";
 
 /** The frame round every client page: what stands over the bar, and an address with no page. */
 
@@ -104,10 +104,14 @@ describe("the announcement strip", () => {
     await waitFor(() => expect(screen.queryByText(/New hours for support/)).toBeNull());
   });
 
-  it("comes back when the dismissal does not go through, and says so", async () => {
-    await dismissing(new NoReply());
+  it.each([
+    ["is refused", problem(409, { detail: "It cannot be put away." }), /Could not dismiss the announcement/],
+    // Nobody knows whether it was put away, so it is not said that it was not.
+    ["gets no answer", new NoReply(), /We could not confirm that went through/],
+  ])("comes back when the dismissal %s, and says so", async (_what, answer, said) => {
+    await dismissing(answer);
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss this announcement" }));
-    expect((await screen.findAllByText(/Could not dismiss the announcement/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
     expect(screen.getByText(/New hours for support/)).toBeTruthy();
   });
 
