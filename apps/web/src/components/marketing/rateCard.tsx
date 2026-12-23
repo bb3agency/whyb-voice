@@ -58,7 +58,7 @@ export function RateCard({ card }: { card: PublicRateCard }) {
   // pricing the other one.
   const opensOn = headlineVoice(card);
   return (
-    <fieldset className="mt-10 sm:mt-12">
+    <fieldset className="mt-10 flex flex-wrap gap-x-2 sm:mt-12">
       <legend className="mb-3 text-sm font-emphasis text-ink">Show packs for</legend>
       {/*
        * BOTH INPUTS COME FIRST, and every label and panel below is a following SIBLING of
@@ -85,7 +85,7 @@ export function RateCard({ card }: { card: PublicRateCard }) {
       />
       <label
         htmlFor={VOICE_INPUT_IDS[0]}
-        className={`${SWITCH} me-2 peer-checked/voice1:border-brand-strong peer-checked/voice1:bg-brand-soft peer-checked/voice1:text-brand-strong peer-focus-visible/voice1:ring-2 peer-focus-visible/voice1:ring-brand-strong peer-focus-visible/voice1:ring-offset-2 peer-focus-visible/voice1:ring-offset-app dark:peer-checked/voice1:border-brand-bright dark:peer-checked/voice1:bg-brand-strong/20 dark:peer-checked/voice1:text-brand-bright`}
+        className={`${SWITCH} peer-checked/voice1:border-brand-strong peer-checked/voice1:bg-brand-soft peer-checked/voice1:text-brand-strong peer-focus-visible/voice1:ring-2 peer-focus-visible/voice1:ring-brand-strong peer-focus-visible/voice1:ring-offset-2 peer-focus-visible/voice1:ring-offset-app dark:peer-checked/voice1:border-brand-bright dark:peer-checked/voice1:bg-brand-strong/20 dark:peer-checked/voice1:text-brand-bright`}
       >
         <VoicePrice card={card} voice={first} />
       </label>
@@ -99,10 +99,10 @@ export function RateCard({ card }: { card: PublicRateCard }) {
           radio; the first is visible and hidden by the second's. Written that way round so
           that a browser which somehow applied none of the variants still shows a complete,
           correct rate card rather than an empty section. */}
-      <div className="mt-7 peer-checked/voice2:hidden">
+      <div className="mt-7 w-full min-w-0 peer-checked/voice2:hidden">
         <VoicePanel card={card} voice={first} />
       </div>
-      <div className="mt-7 hidden peer-checked/voice2:block">
+      <div className="mt-7 hidden w-full min-w-0 peer-checked/voice2:block">
         <VoicePanel card={card} voice={second} />
       </div>
     </fieldset>
@@ -124,7 +124,7 @@ void ONE_SLOT_PER_VOICE;
 
 /** One position of the switch, unselected. The selected look is a `peer-checked` variant. */
 const SWITCH =
-  "press inline-flex w-[calc(50%-0.25rem)] cursor-pointer flex-col rounded-lg border border-line bg-surface px-3 py-3 text-ink-muted hover:border-brand/50 sm:w-auto sm:min-w-52 sm:px-5";
+  "press flex w-[calc(50%-0.25rem)] cursor-pointer flex-col rounded-lg border border-line bg-surface px-3 py-3 text-ink-muted hover:border-brand/50 sm:w-auto sm:min-w-52 sm:px-5";
 
 /** A voice's name and what a minute on it costs, as the switch prints them. */
 function VoicePrice({ card, voice }: { card: PublicRateCard; voice: VoiceTier }) {
@@ -136,7 +136,10 @@ function VoicePrice({ card, voice }: { card: PublicRateCard; voice: VoiceTier })
           {formatINRExact(minuteRate(card, voice))}
         </span>{" "}
         <span className="text-sm">a minute</span>
-      </span>
+      </span>{" "}
+      {/* On the switch too, so it is known before the voice is chosen; the reason is above
+          that voice's table. */}
+      {voice === voiceNotOffered(card) ? <span className="mt-1 text-sm">Not open yet</span> : null}
     </>
   );
 }

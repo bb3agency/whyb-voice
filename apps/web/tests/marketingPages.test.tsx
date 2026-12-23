@@ -12,7 +12,7 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 
-import { headlineVoice, minuteRate, packMinutes, tierLabel, VOICE_TIERS } from "@/lib/api/rateCard";
+import { headlineVoice, minuteRate, packMinutes, tierLabel, VOICE_TIERS, voiceNotOffered } from "@/lib/api/rateCard";
 
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { noReply, stubApi } from "./harness";
@@ -357,6 +357,19 @@ describe("the pricing page", () => {
     expect(text).not.toMatch(/clear|studio|sonic/i);
   });
 
+  it("says a voice is not open on its switch, and why once, above that voice's packs", async () => {
+    const notice = "Not open yet: we are still confirming what this voice costs to run.";
+    stubApi({
+      "/v1/public/rate-card": { ...RATE_CARD, voice_not_offered: "clear", voice_not_offered_notice: notice },
+    });
+    const { container } = render(await PricingPage());
+    const card = container.querySelector("#self-serve") as HTMLElement;
+    expect([...card.querySelectorAll("label")].map((l) => /Not open yet/.test(l.textContent ?? ""))).toEqual(
+      [...card.querySelectorAll("label")].map((l) => /Clear/.test(l.textContent ?? "")),
+    );
+    expect(card.textContent?.split(notice)).toHaveLength(2);
+  });
+
   it("shows no price at all when the rate card cannot be loaded", async () => {
     // The honest state, and the reason it is asserted: a page that fell back to a typed
     // constant would look identical to a working one while quoting a rate nobody set.
@@ -556,10 +569,15 @@ describe("the pricing page", () => {
 
       // Every control has a real name (UX-DOCTRINE §8.1), and the name is the card's,
       // never this page's — the relabelled fixture is what proves the second half.
-      for (const input of radios) {
+      // The voice nobody can be put on yet says so in its own name.
+      for (const [i, input] of radios.entries()) {
         const label = container.querySelector(`label[for="${input.id}"]`);
         expect(label, `no label points at ${input.id}`).not.toBeNull();
-        expect(label?.textContent).toMatch(/^(Everyday|Concert) voice ₹[\d.]+ a minute$/);
+        expect(label?.textContent?.trim()).toMatch(
+          VOICE_TIERS[i] === voiceNotOffered(RATE_CARD)
+            ? /^(Everyday|Concert) voice ₹[\d.]+ a minute Not open yet$/
+            : /^(Everyday|Concert) voice ₹[\d.]+ a minute$/,
+        );
       }
     });
 

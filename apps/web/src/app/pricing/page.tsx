@@ -9,8 +9,6 @@ import {
   minuteRate,
   tierLabel,
   headlineVoice,
-  voiceNotOffered,
-  voiceNotOfferedNotice,
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
@@ -143,7 +141,6 @@ export default async function PricingPage() {
   const step = rateCard?.billing_step_seconds ?? null;
   // The voice the mockups name is the one an agent can be put on today, by the card's name.
   const lead = rateCard === null ? null : headlineVoice(rateCard);
-  const notOpen = rateCard === null ? null : voiceNotOffered(rateCard);
   const offeredVoice = rateCard === null || lead === null ? null : tierLabel(rateCard, lead);
   // D-707: the monthly platform fee, quoted only from the live card and only while it is on.
   const fee = rateCard?.platform_fee_inr_per_month ?? null;
@@ -232,12 +229,6 @@ export default async function PricingPage() {
                 <RateCard card={rateCard} />
                 {/* Everything the headline leaves out, once the packs have been seen. */}
                 <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-3 border-t border-line pt-6 md:mt-0 lg:grid-cols-2">
-                  {notOpen === null ? null : (
-                    <CardNote>
-                      <span className="font-emphasis text-ink">{tierLabel(rateCard, notOpen)} voice.</span>{" "}
-                      {voiceNotOfferedNotice(rateCard)}
-                    </CardNote>
-                  )}
                   <CardNote>{feeLine}.</CardNote>
                   <CardNote>
                     Calls are billed {stepPhrase(step)}, rounded up
