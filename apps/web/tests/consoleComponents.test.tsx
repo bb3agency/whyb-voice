@@ -118,6 +118,16 @@ describe("SegmentedControl", () => {
     expect(screen.getByRole("radio", { name: "Archived" }).getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("draws the chosen one of a long row in the selected green, at every width", () => {
+    const labels = ["All", "New", "Contacted", "Interested", "Ready to book"];
+    render(
+      <SegmentedControl label="Stage" value="New" onValueChange={() => undefined} options={labels.map((label) => ({ value: label, label }))} />,
+    );
+    const face = (name: string) => screen.getByRole("radio", { name }).className.split(/\s+/);
+    expect(face("New")).toEqual(expect.arrayContaining(["border-transparent", "bg-brand-soft", "text-brand-strong"]));
+    expect(face("All")).toEqual(expect.arrayContaining(["border-line", "bg-surface"]));
+  });
+
   it("checks nothing when the value matches no option, rather than pretending the first", () => {
     render(<Segmented initial="unknown" />);
     for (const radio of screen.getAllByRole("radio")) {

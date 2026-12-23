@@ -105,7 +105,7 @@ function useRoving({ options, value, onValueChange }: Pick<SegmentedControlProps
 }
 
 const LABEL_FACE = {
-  chosen: "max-sm:bg-surface max-sm:shadow-card max-sm:ring-1 max-sm:ring-ink/[0.06] max-[22.5rem]:px-2",
+  chosen: "border-transparent bg-brand-soft font-semibold text-brand-strong",
   other: "border-line bg-surface text-ink-muted hover:bg-ink/[0.04] hover:text-ink",
   disabled: "cursor-not-allowed border-line text-ink-faint/60",
 } as const;
