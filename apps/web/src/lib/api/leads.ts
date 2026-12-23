@@ -170,7 +170,8 @@ export function useEditLead(session: Session) {
   return useMutation({
     mutationFn: ({ leadId, edit }: { leadId: string; edit: LeadEdit }) =>
       apiRequest<Lead>(session, `/v1/leads/${leadId}`, { method: "PATCH", body: edit }),
-    onSuccess: (_lead, { leadId, edit }) => {
+    onSuccess: (lead, { leadId, edit }) => {
+      showEditedLead(client, session.orgSlug, leadId, lead);
       invalidateEditedLead(client, session.orgSlug, leadId);
       // Calls name the caller from their lead, so a rename shows on the call log too.
       if (edit.name !== undefined) {
@@ -182,8 +183,30 @@ export function useEditLead(session: Session) {
   });
 }
 
+/** What an edit can change on the lead itself, taken from the server's answer to it. */
+const EDITED_FIELDS = ["name", "status", "status_set_by", "assigned_to", "assigned_to_name", "updated_at"] as const;
+
 /**
- * Everything one lead's edit (owner, status, name) can move. Invalidate rather than patch:
+ * The saved lead on every page and row already on screen, until the re-read `invalidateEditedLead`
+ * asks for lands. Without it a control shows its new value while it saves, falls back to the old one
+ * for as long as the list takes to answer, and only then changes: a save that looks refused.
+ */
+export function showEditedLead(client: QueryClient, org: string, leadId: string, saved: Lead | undefined): void {
+  if (saved?.id !== leadId) return;
+  const edited = Object.fromEntries(EDITED_FIELDS.map((field) => [field, saved[field]])) as Pick<
+    Lead,
+    (typeof EDITED_FIELDS)[number]
+  >;
+  client.setQueryData<Lead>(["lead", org, leadId], (lead) => (lead ? { ...lead, ...edited } : lead));
+  client.setQueriesData<{ items?: Lead[] }>({ queryKey: ["leads", org] }, (list) =>
+    list?.items?.some((lead) => lead.id === leadId)
+      ? { ...list, items: list.items.map((lead) => (lead.id === leadId ? { ...lead, ...edited } : lead)) }
+      : list,
+  );
+}
+
+/**
+ * Everything one lead's edit (owner, status, name) can move. Read again as well as shown:
  * an edit also writes a timeline row, the server may have moved the lead itself (a
  * hot-lead rule fires on the pipeline side), and the list's status counts AND the facet
  * counts are computed over the filtered set — so a screen filtered to "assigned to me"

@@ -37,10 +37,12 @@ export function calledTimes(callCount: number): string | null {
 /**
  * Who put the lead in its stage. The rules after a call never move a stage backwards and
  * never over a person's choice, so an owner needs to see which of the two they are
- * looking at before they trust it.
+ * looking at before they trust it. Nothing for a lead still where it started: one from a form or a
+ * list has had no call to set it.
  */
-export function stageSetBy(setBy: Lead["status_set_by"]): string {
-  return setBy === "person" ? "Set by your team" : "Set after a call";
+export function stageSetBy(setBy: Lead["status_set_by"], stage?: Lead["status"]): string | null {
+  if (setBy === "person") return "Set by your team";
+  return stage === "new" ? null : "Set after a call";
 }
 
 /**

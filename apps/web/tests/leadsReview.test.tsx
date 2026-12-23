@@ -130,6 +130,8 @@ describe("the words for a lead", () => {
   it("tells a stage a person chose from one the rules set after a call", () => {
     expect(stageSetBy("person")).toBe("Set by your team");
     expect(stageSetBy("system")).toBe("Set after a call");
+    // Nobody has rung a lead that came from a form and is still New.
+    expect(stageSetBy("system", "new")).toBeNull();
   });
 
   it("puts the soonest call back before the suggested next step", () => {

@@ -31,7 +31,7 @@ import {
 import { apiRequest, type Session } from "./client";
 import { refreshCutShort } from "./cutShort";
 import { queryKeys } from "./hooks";
-import { invalidateEditedLead } from "./leads";
+import { invalidateEditedLead, showEditedLead } from "./leads";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -85,6 +85,7 @@ export function useMarkLeadStatus(session: Session) {
         method: "PATCH",
         body: { status, expected_status: expectedStatus },
       }),
+    onSuccess: (lead, { leadId }) => showEditedLead(client, session.orgSlug, leadId, lead),
     onSettled: (_lead, _err, { leadId }) => invalidateEditedLead(client, session.orgSlug, leadId),
   });
 }

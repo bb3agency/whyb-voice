@@ -4,7 +4,8 @@ import Link from "next/link";
 import { MessageSquareText } from "lucide-react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
-import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { problemToast, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { InlineEdit } from "@/components/arc/inline-edit";
 import { NO_DIALER_REASON, NO_DIALER_SETUP, useFollowUpActions } from "@/components/calls/followUpActions";
 
 import {
@@ -100,6 +101,9 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   // Each select shows its own "Saving…/Saved" beside its label; a failure is a toast.
   const editing = useActionFeedback(editLead, { errorTitle: "Could not save the change" });
   const editingField = editLead.variables?.edit.status !== undefined ? "status" : "owner";
+  // Apart from the selects' own save, so typing a name never holds them. Its refusal stands under the box.
+  const rename = useEditLead(session);
+  const renaming = useActionFeedback(rename, { errorDisplay: "inline" });
   const me = useMe(session);
   const agents = useAgents(session);
   const nouns = useLeadNouns();
@@ -266,6 +270,24 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
       <PageTop
         back={{ href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
         title={person ? leadTitle(person) : nouns.Lead}
+        titleControl={
+          person ? (
+            <InlineEdit
+              // With no name yet the number stands there, and the box opens empty.
+              value={person.name?.trim() ?? ""}
+              placeholder={formatPhone(person.phone_e164)}
+              label="Name"
+              textClassName="text-title sm:text-page"
+              // `LeadUpdateIn.name`'s limit.
+              maxLength={120}
+              wrap
+              disabled={!mayAssign.allowed}
+              status={renaming.status}
+              errorMessage={problemToast(rename.error, "That name did not save").description}
+              onSave={(name) => renaming.run({ leadId, edit: { name } })}
+            />
+          ) : undefined
+        }
         status={
           person ? (
             // The stage is CHANGED here (ux-audit LD1): this page is where the decision is made,
@@ -285,7 +307,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                   ? "Saving…"
                   : editingField === "status" && editing.status === "success"
                     ? "Saved"
-                    : stageSetBy(person.status_set_by)}
+                    : stageSetBy(person.status_set_by, person.status)}
               </span>
               <LeadCallWarning session={session} leadId={leadId} />
             </div>

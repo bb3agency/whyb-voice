@@ -206,7 +206,7 @@ export function useLeadRowKit({
         return <MonoValue className="tabular-nums">{formatPhone(lead.phone_e164)}</MonoValue>;
       case "status":
         return (
-          <span title={stageSetBy(lead.status_set_by)} className="block">
+          <span title={stageSetBy(lead.status_set_by, lead.status) ?? undefined} className="block">
             <StageChipSelect
               inColumn
               value={rows.savingFor(lead.id)?.status ?? lead.status}

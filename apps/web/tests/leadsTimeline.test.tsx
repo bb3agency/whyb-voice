@@ -10,7 +10,7 @@ import type {
   Member,
 } from "@/lib/api/leads";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * The lead's own screen, and the history nobody could read until M3.
@@ -221,6 +221,28 @@ describe("the history a client can finally read", () => {
       (c) => c.method === "PATCH" && c.path === "/v1/leads/lead-a",
     );
     expect(JSON.parse(patch?.body ?? "{}")).toEqual({ status: "won" });
+  });
+
+  it("changes the name on the lead's own page, the only place a phone can", async () => {
+    let reads = 0;
+    const { calls } = await renderClientPage(
+      page(),
+      routes({
+        // Read again after the save, the lead takes as long as it takes.
+        "GET /v1/leads/lead-a": () => ((reads += 1) === 1 ? { ...LEAD, name: null } : stillLoading()),
+        "PATCH /v1/leads/lead-a": { ...LEAD, name: "Ramesh K" },
+      }),
+    );
+    // Without a name the number stands there, and the box opens empty.
+    fireEvent.click(await screen.findByRole("button", { name: /^Edit Name: \+91/ }));
+    const box = screen.getByRole("textbox", { name: "Name" });
+    expect((box as HTMLInputElement).value).toBe("");
+    fireEvent.change(box, { target: { value: "Ramesh K" } });
+    fireEvent.submit(box.closest("form")!);
+    // The saved answer is shown at once, before the lead is read again.
+    expect(await screen.findByRole("button", { name: "Edit Name: Ramesh K" })).toBeTruthy();
+    const patch = calls.find((c) => c.method === "PATCH");
+    expect(JSON.parse(patch?.body ?? "{}")).toEqual({ name: "Ramesh K" });
   });
 
   it("links an event that names a call, and never puts a number in the href", async () => {
