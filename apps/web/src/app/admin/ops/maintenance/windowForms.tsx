@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
-import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
 import { todayIST } from "@/components/arc/ist-dates";
@@ -16,6 +15,7 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
+  ProblemNotice,
   istInputToInstant,
 } from "@/components/ui";
 import {
@@ -25,6 +25,7 @@ import {
 } from "@/lib/api/maintenance";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "../FormFoot";
 import { amendmentOf, draftOf, hasChanges, type WindowDraft } from "./windowDraft";
 
 /** The drain bound the API accepts, in minutes. */
@@ -91,6 +92,10 @@ export function AmendWindowDrawer({
     timesProblem(istInputToInstant(draft.startsAt), istInputToInstant(draft.endsAt)) ??
     reasonProblem(draft.reason);
   const movable = current.state === "scheduled";
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (dirty && problem === null) amendFeedback.run({ windowId: current.id, ...amendment });
+  };
   useUnsavedGuard(dirty);
   // Closed from an effect, after the feedback hook has raised its toast, rather than from
   // `onSuccess`, which would unmount the drawer before the hook saw the success.
@@ -105,66 +110,65 @@ export function AmendWindowDrawer({
       onClose={onClose}
       title="Change window"
       description="Only what you change is saved."
-      footer={
-        <>
-          <ActionButton variant="secondary" onClick={onClose} disabled={amend.isPending}>
-            Cancel
-          </ActionButton>
+    >
+      <form className={DRAWER_FORM} noValidate onSubmit={save}>
+        <div className={DRAWER_FIELDS}>
+          <label className="block">
+            <span className={FIELD_LABEL}>What clients are told</span>
+            <textarea
+              value={draft.reason}
+              rows={3}
+              maxLength={REASON_MAX}
+              onChange={(event) => set({ reason: event.target.value })}
+              className={FIELD}
+            />
+            <span className={FIELD_HINT}>
+              Shown as written in the email and lockout page. Changing it emails clients again.
+            </span>
+          </label>
+          {movable && (
+            <IstDateTimeField
+              label="Opens at"
+              value={draft.startsAt}
+              onChange={(startsAt) => set({ startsAt })}
+              hint="Movable until the window opens. After that, end it instead."
+            />
+          )}
+          <IstDateTimeField
+            label="Ends at"
+            value={draft.endsAt}
+            onChange={(endsAt) => set({ endsAt })}
+            hint="Clients are told to come back at this time."
+          />
+          <DrainField
+            value={draft.drain}
+            onChange={(drain) => set({ drain })}
+            hint="How long to wait for running calls and queued work. After that the portals close anyway."
+          />
+          {current.announced && (
+            <NoticeBox
+              tone="neutral"
+              title="Clients have already been told about this window"
+            >
+              <p>Changing the time or wording emails every client again.</p>
+            </NoticeBox>
+          )}
+        </div>
+        <FormFoot
+          problem={amend.error != null && <ProblemNotice error={amend.error} />}
+          note={dirty ? problem : "Nothing to save yet."}
+          onCancel={onClose}
+        >
           <ActionButton
+            type="submit"
             status={amendFeedback.status}
-            disabled={!dirty}
-            waitingFor={dirty ? problem : null}
+            disabled={!dirty || problem !== null}
             pendingLabel="Saving…"
-            onClick={() => amendFeedback.run({ windowId: current.id, ...amendment })}
           >
             Save changes
           </ActionButton>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <label className="block">
-          <span className={FIELD_LABEL}>What clients are told</span>
-          <textarea
-            value={draft.reason}
-            rows={3}
-            maxLength={REASON_MAX}
-            onChange={(event) => set({ reason: event.target.value })}
-            className={FIELD}
-          />
-          <span className={FIELD_HINT}>
-            Shown as written in the email and lockout page. Changing it emails clients again.
-          </span>
-        </label>
-        {movable && (
-          <IstDateTimeField
-            label="Opens at"
-            value={draft.startsAt}
-            onChange={(startsAt) => set({ startsAt })}
-            hint="Movable until the window opens. After that, end it instead."
-          />
-        )}
-        <IstDateTimeField
-          label="Ends at"
-          value={draft.endsAt}
-          onChange={(endsAt) => set({ endsAt })}
-          hint="Clients are told to come back at this time."
-        />
-        <DrainField
-          value={draft.drain}
-          onChange={(drain) => set({ drain })}
-          hint="How long to wait for running calls and queued work. After that the portals close anyway."
-        />
-        {current.announced && (
-          <NoticeBox
-            tone="neutral"
-            title="Clients have already been told about this window"
-          >
-            <p>Changing the time or wording emails every client again.</p>
-          </NoticeBox>
-        )}
-        <FormEnd error={amend.error}>{null}</FormEnd>
-      </div>
+        </FormFoot>
+      </form>
     </Drawer>
   );
 }
@@ -199,6 +203,11 @@ export function ScheduleWindowDrawer({
   const missing = timesProblem(start, finish) ?? reasonProblem(reason);
   const dirty = startsAt !== "" || endsAt !== "" || reason !== "" || drain !== DEFAULT_DRAIN;
   useUnsavedGuard(dirty);
+  const plan = (event: FormEvent) => {
+    event.preventDefault();
+    if (start === null || finish === null || missing !== null) return;
+    scheduleFeedback.run({ startsAt: start, endsAt: finish, reason: reason.trim(), maxDrainMinutes: Number(drain) });
+  };
 
   return (
     <Drawer
@@ -207,76 +216,68 @@ export function ScheduleWindowDrawer({
       onClose={onClose}
       title="Schedule a window"
       description="It lets running work finish, then closes the client portals until it ends."
-      footer={
-        <>
-          <ActionButton variant="secondary" onClick={onClose} disabled={schedule.isPending}>
-            Cancel
-          </ActionButton>
+    >
+      <form className={DRAWER_FORM} noValidate onSubmit={plan}>
+        <div className={DRAWER_FIELDS}>
+          {/* The lead comes from the server: it is a dial an operator sets, not a constant. */}
+          <IstDateTimeField
+            label="Opens at"
+            min={todayIST()}
+            value={startsAt}
+            onChange={setStartsAt}
+            hint={`Clients are emailed ${leadHours} ${leadHours === 1 ? "hour" : "hours"} ahead. Closer than that, they get less notice.`}
+          />
+          <p className="-mt-2 text-meta text-ink-muted">
+            <Link
+              href={configHref("notifications", { setting: "maintenance_notice_lead_hours" })}
+              className={TEXT_ACTION}
+            >
+              Change how far ahead
+            </Link>
+          </p>
+          <IstDateTimeField
+            label="Ends at"
+            min={startsAt.split("T")[0] || todayIST()}
+            value={endsAt}
+            onChange={setEndsAt}
+            hint="Clients are told to come back at this time, so leave room to finish."
+          />
+          <label className="block">
+            <span className={FIELD_LABEL}>What clients are told</span>
+            <textarea
+              value={reason}
+              rows={3}
+              maxLength={REASON_MAX}
+              placeholder="We are upgrading the telephony stack. Nothing is deleted."
+              onChange={(event) => setReason(event.target.value)}
+              className={FIELD}
+            />
+            <span className={FIELD_HINT}>
+              Written for a business owner, not an engineer. It is the email and the lockout page.
+            </span>
+          </label>
+          <DrainField
+            value={drain}
+            onChange={setDrain}
+            hint="How long to wait for running calls and queued work. After that the portals close anyway."
+          />
+        </div>
+        <FormFoot
+          problem={schedule.error != null && <ProblemNotice error={schedule.error} />}
+          note={missing}
+          onCancel={onClose}
+        >
           <ActionButton
+            type="submit"
             status={scheduleFeedback.status}
-            waitingFor={missing}
+            disabled={missing !== null}
             pendingLabel="Scheduling…"
             successLabel="Scheduled"
-            onClick={() => {
-              if (start === null || finish === null) return;
-              scheduleFeedback.run({
-                startsAt: start,
-                endsAt: finish,
-                reason: reason.trim(),
-                maxDrainMinutes: Number(drain),
-              });
-            }}
           >
             Schedule it
           </ActionButton>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        {/* The lead comes from the server: it is a dial an operator sets, not a constant. */}
-        <IstDateTimeField
-          label="Opens at"
-          min={todayIST()}
-          value={startsAt}
-          onChange={setStartsAt}
-          hint={`Clients are emailed ${leadHours} ${leadHours === 1 ? "hour" : "hours"} ahead. Closer than that, they get less notice.`}
-        />
-        <p className="-mt-2 text-meta text-ink-muted">
-          <Link
-            href={configHref("notifications", { setting: "maintenance_notice_lead_hours" })}
-            className={TEXT_ACTION}
-          >
-            Change how far ahead
-          </Link>
-        </p>
-        <IstDateTimeField
-          label="Ends at"
-          min={startsAt.split("T")[0] || todayIST()}
-          value={endsAt}
-          onChange={setEndsAt}
-          hint="Clients are told to come back at this time, so leave room to finish."
-        />
-        <label className="block">
-          <span className={FIELD_LABEL}>What clients are told</span>
-          <textarea
-            value={reason}
-            rows={3}
-            maxLength={REASON_MAX}
-            placeholder="We are upgrading the telephony stack. Nothing is deleted."
-            onChange={(event) => setReason(event.target.value)}
-            className={FIELD}
-          />
-          <span className={FIELD_HINT}>
-            Written for a business owner, not an engineer. It is the email and the lockout page.
-          </span>
-        </label>
-        <DrainField
-          value={drain}
-          onChange={setDrain}
-          hint="How long to wait for running calls and queued work. After that the portals close anyway."
-        />
-        <FormEnd error={schedule.error}>{null}</FormEnd>
-      </div>
+        </FormFoot>
+      </form>
     </Drawer>
   );
 }
