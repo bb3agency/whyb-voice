@@ -1547,7 +1547,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-103 | C | /lead-sources, Waiting for you | The coloured letter is the agent's (R beside Suresh, L beside Priya) but stands where the person's would | fixed 33e39df |
 | 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | fixed f496720 |
 | 08-105 | C | /lead-sources, hours written two ways | "9am to 9pm", "Between 9am and 9pm only", "9 AM and 9 PM Indian time", "09:00 AM" in one panel | fixed a191b27 |
-| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | kept: the server's list of screens |
+| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | fixed: Lead sources & hours, docs/design/ui-pass/MENU-NAMES.md |
 | 08-107 | C | /lead-sources, hand-made controls | Boxes and quiet buttons copied from the kit instead of used | fixed 33e39df |
 | 08-108 | C | /settings/lead-details, How calls end | A new outcome lands under the button with no focus, and "Not saved yet: | fixed 3715999 |
 | 08-109 | C | /settings/lead-details, How calls end | Move up, move down and delete are three 42x30 boxes 4px apart, on a phone 44x44 and still 4px | fixed 3715999 |
@@ -1967,7 +1967,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-88 | C | By agent and by call, costliest calls, 1440 | "13 Dec, / 10:00 am" on two lines while Direction has room | fixed de23fc7 |
 | 12-89 | C | By agent and by call, row without an agent | "Not attributed to an agent" is office language | fixed de23fc7 |
 | 12-90 | C | Credit history, large, 1440 and 1024 | "Phone number +91 98765 / 43210, December 2026": | fixed de23fc7 |
-| 13-39 | C | Sidebar, all widths | Near-same names for different things: | waiting: Call notices has its own icon (be0a2a8); the names 'AI help' and 'Leads & hours' are fixed by the server's list of screens (apps/api/copilot/screens_test.py), which this pass may not change |
+| 13-39 | C | Sidebar, all widths | Near-same names for different things: | fixed: Call notices has its own icon (be0a2a8); Lead sources & hours and AI usage, docs/design/ui-pass/MENU-NAMES.md |
 | 13-40 | C | Same pages | 'Saved' is said five ways: | fixed 0f59e77 |
 | 13-41 | C | All ten pages, 1440 | Two page shapes with no reason the owner can see: | fixed 0f59e77 |
 | 13-42 | C | Messaging consent (number box 35 beside Check 37), Data rights (Export | Controls in one row differ in height by 2 to 5px | fixed f6de1cf |

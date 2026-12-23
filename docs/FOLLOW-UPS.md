@@ -25,7 +25,7 @@ dial path, the post-call outcome, the client's WhatsApp, after-call actions and 
 | 4 | Without Pip the client can make small edits: change a wait, a WhatsApp template or the calling agent, remove a step, pause, resume, turn off. Bigger changes: "Ask Pip to change it". |
 | 5 | Paying and trial accounts alike. A trial's limits are the gate's (`TRIAL_DIAL_REFUSALS`, trial minutes). |
 | 6 | "How did the call go" uses OUR call outcome (the agent's business outcomes, D-836; `derive_outcome`, D-718). No extra model call. |
-| 7 | The fixed new-lead plan's call part (agent, wait, retries, D-716) is retired into a ready-made **Call new leads** Follow-up for every client, with identical behaviour. The calling hours, days, holidays, after-hours choice and the answering-machine switch stay on **Leads & hours** as the account's calling hours, which every Follow-up call keeps to. |
+| 7 | The fixed new-lead plan's call part (agent, wait, retries, D-716) is retired into a ready-made **Call new leads** Follow-up for every client, with identical behaviour. The calling hours, days, holidays, after-hours choice and the answering-machine switch stay on **Lead sources & hours** as the account's calling hours, which every Follow-up call keeps to. |
 
 ## What a Follow-up is
 
@@ -190,7 +190,7 @@ A run stops (`stopped`, with the reason) when:
 | `starts_per_hour` | NULL | a cap; the rest wait their turn |
 
 Calling hours are not a Follow-up setting: every call keeps to the platform window, the
-account's **Leads & hours** and the campaign-free gate, and every WhatsApp to the gate.
+account's **Lead sources & hours** and the campaign-free gate, and every WhatsApp to the gate.
 
 ## Ready-made Follow-ups (starters)
 
@@ -238,7 +238,7 @@ the step stores `wait_seconds` too, and `ingest_lead` honours it exactly as befo
 `retry_interval_minutes` stop being written in this release and are dropped in a later one
 (hard rule 8). The hours, days, holidays, after-hours choice and `detect_machines` stay.
 
-Turning **Call new leads** off means new leads are stored and not called, and **Leads & hours**
+Turning **Call new leads** off means new leads are stored and not called, and **Lead sources & hours**
 says so with a button to turn it back on.
 
 ## HTTP contract (`/v1/follow-ups`, client realm)
@@ -350,7 +350,7 @@ schemas.py` and the OpenAPI snapshot are the exact shapes.
   (`follow_ups.service.make_new_lead_caller`). It is written there rather than through
   publish because the agent is born a draft; until it is published the order above passes
   over it. A Follow-up that is off stays off.
-* **Leads & hours** (`/v1/lead-calling`) no longer takes or returns `calling_agent_id`,
+* **Lead sources & hours** (`/v1/lead-calling`) no longer takes or returns `calling_agent_id`,
   `wait_seconds`, `retry_attempts`, `retry_interval_minutes`; it returns
   `new_leads_follow_up: {id, name, status} | null` so the screen can say "Call new leads is
   off" and offer to turn it back on.

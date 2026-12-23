@@ -7,7 +7,7 @@
  * went wrong, picked by the server's `reason`, its own sentence beneath, and the one move
  * that helps, which is nearly always Try again (a failed draft is replaced by the next
  * request, so there is nothing to dismiss first). An allowance that is used up or paused
- * cannot be retried from here, so it points to the AI allowance page instead.
+ * cannot be retried from here, so it points to the AI usage page instead.
  */
 
 import Link from "next/link";
@@ -54,7 +54,7 @@ export function PipAskRefused({ error, onRetry }: { error: unknown; onRetry: () 
       <NoticeBox tone="warn" role="alert" title={failedTitle(error.code)}>
         <p className="mt-1 max-w-prose text-meta text-ink">Pip needs AI allowance to write the script.</p>
         <Link className={`${PRIMARY_BUTTON_SM} mt-3`} href={href(`/c/${session.orgSlug}/ai-assist`)}>
-          See AI allowance
+          See AI usage
         </Link>
       </NoticeBox>
     );
@@ -142,7 +142,7 @@ export function PipFailed({
           </button>
         ) : (
           <Link className={PRIMARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/ai-assist`)}>
-            See AI allowance
+            See AI usage
           </Link>
         )}
         <button

@@ -6,7 +6,7 @@
  *
  * - When to call: the hours of the day and the days of the week it may call (inside the
  *   platform's 09:00-21:00 IST). Until the owner changes them they are the business's own from
- *   Leads & hours, and saving them unchanged keeps following those (null on the wire); and
+ *   Lead sources & hours, and saving them unchanged keeps following those (null on the wire); and
  *   optionally a day and time to start (the existing Start later).
  * - If nobody answers: the retries as they are until one is picked; a try a day, on up to
  *   as many days as the console's most tries (`GET /v1/campaigns/limits`), while a day's gap is
@@ -366,7 +366,7 @@ export function OtherCallSettings({
 }
 
 /**
- * Whether these are the business's own hours and days (Leads & hours) and, when they are
+ * Whether these are the business's own hours and days (Lead sources & hours) and, when they are
  * not, one button back to them.
  */
 function BusinessHoursLine({
@@ -400,7 +400,7 @@ function BusinessHoursLine({
 }
 
 /**
- * The business's holidays, the one list Leads & hours keeps (W6.3): the campaign calls nobody
+ * The business's holidays, the one list Lead sources & hours keeps (W6.3): the campaign calls nobody
  * on them, and Change goes to where the list is edited.
  */
 function HolidaysLine({ holidays }: { holidays: readonly string[] }) {

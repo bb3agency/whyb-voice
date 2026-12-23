@@ -20,7 +20,7 @@ import { Row, StateNotice } from "./notices";
 import { AI_ASSIST_COPY as COPY, aboutMore, overBy, rowPrep, usedOf } from "./copy";
 
 /**
- * AI help: what this month includes, what it has used, and what more costs (D-127 —
+ * AI usage: what this month includes, what it has used, and what more costs (D-127 —
  * G-3, G-4, G-5).
  *
  * ## What this screen is for
@@ -86,7 +86,7 @@ export function AiAssistScreen() {
    */
   useCopilotSurface({
     route: "/c/{slug}/ai-assist",
-    title: "AI help",
+    title: "AI usage",
     realm: "client",
     fields: [],
     facts: [

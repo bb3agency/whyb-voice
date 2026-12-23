@@ -165,7 +165,7 @@ describe("Pip writing a campaign's script", () => {
     expect(screen.getByRole("button", { name: "Pick files and notes" })).toBeTruthy();
   });
 
-  it("points a used-up allowance to the AI allowance page", async () => {
+  it("points a used-up allowance to the AI usage page", async () => {
     await render({
       [`POST ${base}/script/proposal`]: problem(402, {
         type: "https://whybvoice.com/problems/ai_quota_exceeded",
@@ -175,7 +175,7 @@ describe("Pip writing a campaign's script", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Let Pip write it" }));
     expect(await screen.findByText("Your AI allowance is used up")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "See AI allowance" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See AI usage" })).toBeTruthy();
   });
 
   it("shows Pip's reason for a part behind Why?", async () => {

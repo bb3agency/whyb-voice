@@ -23,6 +23,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   button to fix it. One due at night goes in the morning. AiSensy and Interakt work too (D-1152).
   Meta charges your card for each. If "Save our number" was already on, Needs attention says so, or
   says it has stopped until you connect WhatsApp (D-1159).
+- **Two clearer names in the menu.** "Leads & hours" is now "Lead sources & hours", and "AI help" is
+  "AI usage". Old links work, and Find still knows the old names. The extra block you can buy is
+  still called "Extra AI help".
 - **The new logo**, two chat bubbles with voice bars, on the site, emails, link previews, browser tabs and phone icons.
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.

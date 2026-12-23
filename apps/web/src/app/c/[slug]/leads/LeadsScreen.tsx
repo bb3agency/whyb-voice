@@ -623,7 +623,7 @@ export function LeadsScreen() {
             choosing={choosing}
             addSource={
               <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
-                Set up Leads &amp; hours
+                Set up Lead sources &amp; hours
               </Link>
             }
             partialNote={

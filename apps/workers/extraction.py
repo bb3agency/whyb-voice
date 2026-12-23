@@ -2088,8 +2088,8 @@ def assist_capability(
 #: here for the admin realm, and through `assist_unavailable`'s log line on every refusal.
 _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", QUOTA_EXHAUSTED_REASON): (
-        "This month's included AI assistance is used up. Add credit, or wait for the "
-        "next billing month."
+        "This month's included AI help is used up. Open AI usage to see if you can add more, "
+        "or wait for next month."
     ),
     ("operator", QUOTA_EXHAUSTED_REASON): (
         "This tenant is past its included monthly assist quota and has not accepted the "
@@ -2210,7 +2210,7 @@ def assist_unavailable(
     return ProblemError(
         kind="dependency",
         code=f"assist_{reason}",
-        title="AI assistance is not available",
+        title="AI help is not available",
         detail=_ASSIST_DETAIL[audience],
         remediation=remediation,
     )

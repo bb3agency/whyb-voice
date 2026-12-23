@@ -3,7 +3,7 @@
  * The charge dialog's wording is the shared `AcceptChargeDialog`'s and is not here.
  */
 export const AI_ASSIST_COPY = {
-  refused: "Only an account owner can see AI help. Ask them about it.",
+  refused: "Only an account owner can see AI usage. Ask them about it.",
   description: "AI help used this month.",
   loading: "Loading this month's AI help",
   used: "AI help used",

@@ -180,7 +180,7 @@ describe("the leads table", () => {
 
   it("offers a way to bring leads in, and nothing to filter, while nobody is here yet", async () => {
     await renderClientPage(<LeadsPage />, routes([]));
-    const add = await screen.findByRole("link", { name: "Set up Leads & hours" });
+    const add = await screen.findByRole("link", { name: "Set up Lead sources & hours" });
     expect(add.getAttribute("href")).toContain("/lead-sources");
     expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Filter by stage" })).toBeNull();

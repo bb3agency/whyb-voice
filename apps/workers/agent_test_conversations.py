@@ -143,7 +143,8 @@ PAUSE_S: Final = 4.0
 #: (`agent_tests_standard_set`, `agent_tests_not_judged`) carries the same code for us.
 _AI_REFUSAL: Final[dict[str, str]] = {
     "assist_quota_exhausted": (
-        "this month's AI help allowance is used up. Add credit, or wait for next month."
+        "this month's AI help allowance is used up. Open AI usage to see if you can add more, "
+        "or wait for next month."
     ),
     "assist_provider_unavailable": (
         "the AI that does this did not answer in time. Test again in a few minutes; if it "

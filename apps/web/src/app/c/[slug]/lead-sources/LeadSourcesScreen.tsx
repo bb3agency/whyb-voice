@@ -48,7 +48,7 @@ import { addedWords } from "./sourceKinds";
 import { sampleText } from "./testSample";
 
 /**
- * Leads & hours: how new leads are called (one plan for the business, D-716), the leads held
+ * Lead sources & hours: how new leads are called (one plan for the business, D-716), the leads held
  * for release, where leads come from, and proof that they are arriving.
  *
  * PRIMARY JOB: connect a website form or Meta ads, and see that leads land. The sources
@@ -56,7 +56,7 @@ import { sampleText } from "./testSample";
  * the list stays the screen. Every test, setup and provisioning route is `org:manage`, and
  * the screen says so once at the top rather than on each control.
  *
- * No `<h1>`: the shell prints "Leads & hours".
+ * No `<h1>`: the shell prints "Lead sources & hours".
  */
 export function LeadSourcesScreen() {
   const { session, href } = useClientRealm();

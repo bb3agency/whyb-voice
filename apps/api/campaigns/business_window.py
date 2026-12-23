@@ -1,4 +1,4 @@
-"""When a campaign may call: its own hours and days, else the business's (Leads & hours).
+"""When a campaign may call: its own hours and days, else the business's (Lead sources & hours).
 
 The business keeps one set of calling hours and days for the whole account
 (`lead_call_policies`, the "When to call" card). A campaign that set none of its own calls

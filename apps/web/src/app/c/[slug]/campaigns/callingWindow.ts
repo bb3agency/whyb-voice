@@ -26,7 +26,7 @@ export function windowRefusal(start: string, end: string): string | null {
   return null;
 }
 
-/** A calling day as the API names it (`calling_days`, Leads & hours `days`). */
+/** A calling day as the API names it (`calling_days`, Lead sources & hours `days`). */
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 export const CALLING_DAYS: readonly { key: Weekday; short: string; long: string }[] = [
@@ -49,7 +49,7 @@ export interface WindowFacts {
 }
 
 /**
- * When a campaign calls: its own hours and days, else its business's (Leads & hours), else
+ * When a campaign calls: its own hours and days, else its business's (Lead sources & hours), else
  * the platform window every day. The server resolves the same way
  * (`apps/api/campaigns/business_window.py`).
  */

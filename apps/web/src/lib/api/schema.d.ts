@@ -21910,7 +21910,7 @@ export interface components {
         };
         /**
          * BusinessHoursOut
-         * @description The business's calling hours (IST) and days from Leads & hours: what a campaign that
+         * @description The business's calling hours (IST) and days from Lead sources & hours: what a campaign that
          *     set none of its own calls inside.
          */
         BusinessHoursOut: {

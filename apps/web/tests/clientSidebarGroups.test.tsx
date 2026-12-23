@@ -159,6 +159,6 @@ describe("the full sidebar", () => {
   it("puts Pip at the foot of the list", async () => {
     await renderShell({});
     const names = linkNames();
-    expect(names.indexOf("Pip")).toBeGreaterThan(names.indexOf("AI help"));
+    expect(names.indexOf("Pip")).toBeGreaterThan(names.indexOf("AI usage"));
   });
 });

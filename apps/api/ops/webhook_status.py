@@ -232,7 +232,7 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         host="api",
         path="/hooks/v1/ingest/…",
         set_by="vendor",
-        where="Each client has an address of their own, on their Lead sources page.",
+        where="Each client has an address of their own, on their Lead sources & hours page.",
         missing=lambda _s: [],
     ),
 )

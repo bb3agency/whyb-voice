@@ -714,7 +714,7 @@ export function PaceFields({
             onValueChange={(next) => form.setRestrictHours(next === "set")}
           />
           <p className={FIELD_HINT}>
-            {form.restrictHours ? null : <>Your hours from Leads &amp; hours. </>}Never before {clockWords(PLATFORM_WINDOW.start)} or after{" "}
+            {form.restrictHours ? null : <>Your hours from Lead sources &amp; hours. </>}Never before {clockWords(PLATFORM_WINDOW.start)} or after{" "}
             {clockWords(PLATFORM_WINDOW.end)} IST.
           </p>
         </div>

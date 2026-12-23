@@ -525,7 +525,7 @@ def test_with_nothing_configured_it_refuses_with_something_a_user_can_do(
     assert "AZURE_OPENAI_RESOURCE" in (operator.remediation or "")
 
     quota = assist_unavailable(AssistCapability(available=False, reason=QUOTA_EXHAUSTED_REASON))
-    assert "Add credit" in (quota.remediation or "")
+    assert "Open AI usage" in (quota.remediation or "")
     assert quota.remediation != problem.remediation, (
         "two different reasons produced one sentence — the reason codes buy nothing"
     )

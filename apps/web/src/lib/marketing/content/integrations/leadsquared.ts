@@ -22,7 +22,7 @@ export const page: IntegrationPageCopy = {
           caption: "The two directions side by side",
           head: ["What we compare", "LeadSquared to the agent", "The agent to LeadSquared"],
           rows: [
-            ["Where you set it", "Leads & hours, Add a lead source", "Integrations, Send results to"],
+            ["Where you set it", "Lead sources & hours, Add source", "Integrations, Send results to"],
             ["What LeadSquared needs", "A webhook on lead creation", "Your access key, secret key and API host"],
             ["What moves", "Phone, name, email, lead ID, do-not-call mark", "Phone, name, and the call details you pick"],
             ["When", "When a lead is created in LeadSquared", "After a lead or a call is finished here"],

@@ -54,7 +54,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "steps",
           items: [
-            { title: "Add the source", body: "On Leads & hours, add a lead source and pick Website or app form. Then say where it comes from: a website form, Zoho, Google Sheets or something else." },
+            { title: "Add the source", body: "On Lead sources & hours, press Add source and pick Website or app form. Then say where it comes from: a website form, Zoho, Google Sheets or something else." },
             { title: "Match the names", body: "Open Your form's field names and type what your form calls the phone, the name and the consent box. Left blank, we expect ours." },
             { title: "Hand over the secret", body: "Copy the secret and the address and give them to your web person in a safe way. If you lose the secret, make a new one from the source's menu." },
             { title: "Try a pretend lead", body: "Send test lead shows whether such a person would be called. It rings nobody and saves nothing." },

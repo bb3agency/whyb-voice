@@ -297,7 +297,7 @@ async def test_a_weave_no_model_answered_is_retried_and_then_left(
         raise ProblemError(
             kind="dependency",
             code="assist_provider_unavailable",
-            title="AI assistance is not available",
+            title="AI help is not available",
             detail="No model answered.",
         )
 
