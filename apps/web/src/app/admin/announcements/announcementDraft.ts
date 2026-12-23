@@ -4,6 +4,7 @@ import type {
   AnnouncementInput,
   AnnouncementUpdate,
 } from "@/lib/api/announcements";
+import { plainWords } from "@/lib/plainWords";
 
 /** `announcements/models.MAX_MESSAGE_CHARS`; the server refuses one character more. */
 export const MAX_MESSAGE_CHARS = 280;
@@ -159,5 +160,5 @@ export const AUDIENCE_OPTIONS: { value: Audience; label: string; hint: string }[
 
 export function audienceLabel(row: Pick<AdminAnnouncement, "audience" | "target_tenant_name">): string {
   if (row.audience === "tenant") return row.target_tenant_name ?? "One client";
-  return AUDIENCE_OPTIONS.find((option) => option.value === row.audience)?.label ?? row.audience;
+  return AUDIENCE_OPTIONS.find((option) => option.value === row.audience)?.label ?? plainWords(row.audience);
 }

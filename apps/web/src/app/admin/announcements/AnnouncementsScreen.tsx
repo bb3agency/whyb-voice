@@ -372,7 +372,7 @@ function AnnouncementRow({
           <StatusPill tone={state.tone}>{state.label}</StatusPill>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone?.dot ?? "bg-ink-faint"}`} />
-            {tone?.label ?? row.tone} for {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}
+            {tone?.label ?? plainWords(row.tone)} for {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}
           </span>
           <span>
             {until ? `${formatISTDate(row.starts_at)} to ${formatISTDate(until)}` : `From ${formatISTDate(row.starts_at)}, until ended`}{" "}
