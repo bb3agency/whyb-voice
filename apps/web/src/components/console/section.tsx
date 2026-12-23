@@ -5,17 +5,17 @@ import { Panel } from "./panel";
 
 /**
  * In a panel a button takes no more height than the heading's own line, so two panels side by side
- * keep their headings level. Not a bordered one on a phone: there it may wrap under the heading,
+ * keep their headings level; a switch gives up a little too. Not a bordered one on a phone: there it may wrap under the heading,
  * and pulled up it would touch it.
  */
-const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.border)]:-my-2.5";
+const PANEL_ACTION = "sm:[&>:not(a,button)]:-my-1 sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.border)]:-my-2.5";
 
 /**
  * The action stands at the right of the title's own line and the description runs beside it, so a
  * button never touches the words under the title. On a phone it stays there whatever the title's
  * length, which breaks into 8rem if it must; only an action too wide for the rest goes under.
  */
-const HEAD = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6";
+const HEAD = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6 sm:gap-y-2";
 const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4";
 
 /** The words of a title that also holds a count or a badge, without the count. */

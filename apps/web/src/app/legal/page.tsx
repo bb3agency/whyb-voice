@@ -27,9 +27,8 @@ export const metadata: Metadata = publicPageMetadata({
   path: "/legal",
   title: "Legal — WHYB Voice",
   description:
-    "WHYB Voice's privacy policy, terms of service, acceptable use policy, data " +
-    "processing addendum, sub-processor list, refund policy, grievance redressal and " +
-    "cookie notice.",
+    "Privacy policy, terms, acceptable use, data processing addendum, sub-processors, " +
+    "refunds, grievance redressal and cookies at WHYB Voice.",
 });
 
 export default function LegalIndexPage() {

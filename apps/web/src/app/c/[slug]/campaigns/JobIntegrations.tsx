@@ -389,7 +389,7 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
         <h3 className="text-body font-semibold text-ink">After the call</h3>
         {sheets ? (
           <button type="button" className={SECONDARY_BUTTON_SM} disabled={!owner.allowed} onClick={() => setAdding(true)}>
-            <FileSpreadsheet aria-hidden className="h-4 w-4" />
+            <FileSpreadsheet aria-hidden className="h-4 w-4 max-sm:hidden" />
             Give this {noun} its own spreadsheet
           </button>
         ) : null}
