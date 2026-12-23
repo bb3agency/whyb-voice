@@ -1,12 +1,48 @@
 "use client";
 
-import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+
+/** True inside `GuideSheet`: the step then stands on the sheet and draws no panel of its own. */
+const OnSheet = createContext(false);
+
+/**
+ * ONE SHEET FOR A STEP AND WHAT IT CHANGES: the question on white, and beside it, on the tinted
+ * half, the thing the answers are building. One surface, because two boxes side by side read as two
+ * unrelated cards. On a phone the side goes above the step as `narrow`.
+ */
+export function GuideSheet({
+  side,
+  sideLabel,
+  narrow,
+  children,
+}: {
+  side: ReactNode;
+  sideLabel: string;
+  narrow?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {narrow ? <div className="min-w-0 lg:hidden">{narrow}</div> : null}
+      <div className="overflow-clip rounded-card border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+        <OnSheet.Provider value>
+          <section className="min-w-0 px-(--panel-x) py-(--panel-y) sm:p-6 xl:px-10 xl:py-6" aria-label="This step">
+            {children}
+          </section>
+        </OnSheet.Provider>
+        <aside className="hidden min-w-0 border-l border-line bg-brand-soft/50 lg:block" aria-label={sideLabel}>
+          <div className="lg:sticky lg:top-4 lg:p-5 xl:p-7">{side}</div>
+        </aside>
+      </div>
+    </>
+  );
+}
 
 /**
  * ONE STEP OF "MEET YOUR AGENT": its question as the heading, what it needs, and its one
@@ -93,7 +129,8 @@ export function StepScreen({
     go();
   };
   const Root = asForm ? "form" : "div";
-  const Sheet = onCanvas ? "div" : Panel;
+  const onSheet = useContext(OnSheet);
+  const Sheet = onCanvas || onSheet ? "div" : Panel;
 
   return (
     <Root
@@ -108,7 +145,7 @@ export function StepScreen({
             ref={heading}
             id={titleId}
             tabIndex={-1}
-            className="min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none"
+            className={`min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none ${onSheet ? "sm:text-page" : ""}`}
           >
             {title}
           </h2>

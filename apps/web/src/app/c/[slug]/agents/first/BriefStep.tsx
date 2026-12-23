@@ -1,52 +1,38 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, Check, Lightbulb, Plus } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { TEXT_ACTION } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
-import { FIELD, FIELD_INLINE, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
-import { VoiceButton } from "@/components/voiceButton";
+import { ProblemNotice } from "@/components/ui";
 import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
-import {
-  isRecordingBusy,
-  useRecordBrief,
-  useRecording,
-  useSaveBrief,
-  type FirstRun,
-} from "@/lib/api/firstRun";
+import { useSaveBrief, type FirstRun } from "@/lib/api/firstRun";
 import { useClientSession } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import {
-  FIRST_WORKS,
   briefWaitingFor,
   holdCardPick,
   isFirstWorkJob,
-  jobCard,
   jobFromBrief,
-  languageLabel,
   languageShortLabel,
   readCardPick,
   type FirstWorkJob,
 } from "@/lib/firstAgent";
-import { lookup } from "@/lib/lookup";
-import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
-import { useBriefExamples, useVerticalExamples, type BriefExample } from "@/lib/useVerticalExamples";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
-import { AddFileButton, BriefDocumentList, BriefFileDrop, FILES_FULL, useBriefDocuments } from "./BriefDocuments";
-import { JobChoice } from "./JobChoice";
+import { BriefComposer } from "./BriefComposer";
+import { useBriefDocuments } from "./BriefDocuments";
+import { JOB_GROUP, JobChoices } from "./JobChoice";
 import { StepScreen } from "./shell";
 import { FIRST } from "../../_ui/copy";
 import { Why } from "@/components/why";
-import { BRIEF_MAX_CHARS } from "@/lib/textLimits";
 
-export const HEARD_FAILURES: Record<string, string> = {
-  voice_unreadable: "Couldn't make that out. Try somewhere quieter.",
-  nothing_heard: "No words heard. Hold the phone closer.",
-};
+/** The other way to do this step: there to be found, quieter than the one filled button. */
+const QUIET_ACTION =
+  "press button-words inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-emphasis text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
 /** The card's question, which also names the box. */
 export const BRIEF_TITLE = "What should your agent do?";
@@ -155,14 +141,14 @@ export function BriefStep({
   };
 
   return (
-    <div onDragOver={(event) => event.preventDefault()} onDrop={files.onDrop}>
+    <div onDragOver={files.onDragOver} onDragLeave={files.onDragLeave} onDrop={files.onDrop}>
       <StepScreen
         title={BRIEF_TITLE}
         titleId={titleId}
-        titleAside={<LanguagePick value={language} choices={languages.choices} onChange={pickLanguage} />}
         hint={
           <>
-            {FIRST.briefHint}{" "}
+            {/* One line, so words of ours in the box are said to be ours without a line of their own. */}
+            <span>{fromDetails ? "Written from your business details. Change anything." : FIRST.briefHint}</span>{" "}
             <Why inline>Pip trains your agents from this and writes their first script.</Why>
           </>
         }
@@ -178,47 +164,39 @@ export function BriefStep({
         onSubmit={submit}
         aside={
           pipOff === null ? (
-            <button type="button" className={TEXT_ACTION} onClick={onPip}>
+            <button type="button" className={QUIET_ACTION} onClick={onPip}>
               <PipMark size={16} className="shrink-0" />
               Talk it through with {ASSISTANT_NAME} instead
             </button>
           ) : null
         }
       >
-        <div>
-          <textarea
-            ref={box}
-            aria-labelledby={titleId}
-            value={text}
-            maxLength={BRIEF_MAX_CHARS}
-            placeholder={examples.scriptBrief}
-            onFocus={adopt}
-            onChange={(event) => setBrief(event.target.value)}
-            rows={5}
-            className={`${FIELD} mt-0 w-full resize-y text-[16px] leading-relaxed`}
-          />
-          <p className="mt-1 flex justify-between gap-3 text-meta text-ink-faint">
-            <span>{fromDetails ? "Written from your business details. Change anything." : ""}</span>
-            <span className="shrink-0 whitespace-nowrap tabular-nums">
-              {Array.from(text).length} of {BRIEF_MAX_CHARS}
-            </span>
-          </p>
-        </div>
-
-        <BriefTools
+        <BriefComposer
           run={run}
+          box={box}
+          titleId={titleId}
+          text={text}
+          placeholder={examples.scriptBrief}
           language={language}
           files={files}
-          text={text}
-          onHeard={append}
-          onExample={append}
-          onTypeInstead={() => box.current?.focus()}
+          onFocus={adopt}
+          onText={setBrief}
+          onAppend={append}
           onHearing={setHearing}
         />
 
-        <BriefDocumentList files={files} />
-
-        <JobPick job={job} suggested={suggested !== null} onPick={pickJob} />
+        {/* The language stands at the end of the jobs' own line where there is room, and above it on a
+            phone. It is laid over that line, not put in it, because it is not one of the jobs. */}
+        <div className="@container">
+          <div className="grid grid-cols-1">
+            <div className="@md:relative @md:col-start-1 @md:row-start-1 @md:-mt-1.5 @md:self-start @md:justify-self-end">
+              <LanguagePick value={language} choices={languages.choices} onChange={pickLanguage} />
+            </div>
+            <div className="min-w-0 @md:col-start-1 @md:row-start-1">
+              <JobPick job={job} suggested={suggested !== null} onPick={pickJob} />
+            </div>
+          </div>
+        </div>
 
         {pipOff !== null ? <p className="text-meta text-ink-muted">{pipOff}</p> : null}
         {save.error ? <ProblemNotice error={save.error} /> : null}
@@ -227,7 +205,10 @@ export function BriefStep({
   );
 }
 
-/** The language it speaks first, on the card's title line. The agent's step starts from it. */
+/**
+ * The language it speaks first, said as a short sentence: the words, then the language itself as
+ * the thing to press. The agent's step starts from it.
+ */
 function LanguagePick({
   value,
   choices,
@@ -241,162 +222,24 @@ function LanguagePick({
   // A held or saved language the server no longer offers stays shown rather than jumping.
   const options = choices.some((choice) => choice.value === value) || value === "" ? choices : [{ value }, ...choices];
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-meta text-ink-muted">
-        Speaks first in
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD_INLINE} py-1 pr-7 text-[16px] sm:text-sm`}
-      >
-        {options.map((choice) => (
-          <option key={choice.value} value={choice.value} lang={choice.value}>
-            {languageShortLabel(choice.value)}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-const PHONE_BUTTONS = "max-sm:[&>button]:px-1 max-sm:[&>button>svg]:hidden";
-/** A line among the buttons: on a phone it takes the row under them. */
-const PHONE_LINE = "max-sm:order-1 max-sm:col-span-full";
-/** The microphone's button with its own lines, laid out as if they stood in the row themselves. */
-const PHONE_VOICE = `contents ${PHONE_BUTTONS} max-sm:[&>:not(button)]:order-1 max-sm:[&>:not(button)]:col-span-full`;
-
-/** The phone's columns for one, two or three buttons (literal, so Tailwind sees them). */
-const PHONE_ROW: Readonly<Record<number, string>> = {
-  1: "max-sm:grid-cols-1",
-  2: "max-sm:grid-cols-2",
-  3: "max-sm:grid-cols-3",
-};
-
-/** The card's one row of tools: speak it, add a file, and the account's own examples. */
-function BriefTools({
-  run,
-  language,
-  files,
-  text,
-  onHeard,
-  onExample,
-  onTypeInstead,
-  onHearing,
-}: {
-  run: FirstRun;
-  language: string;
-  files: ReturnType<typeof useBriefDocuments>;
-  text: string;
-  onHeard: (words: string) => void;
-  onExample: (words: string) => void;
-  onTypeInstead: () => void;
-  onHearing: (busy: boolean) => void;
-}) {
-  const examples = useBriefExamples();
-  const [open, setOpen] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const panelId = useId();
-  const canSpeak = run.recordings_left > 0;
-  const buttons = [canSpeak, !files.full, examples.length > 0].filter(Boolean).length;
-  const spent = [canSpeak ? null : FIRST.briefDone, files.full ? FILES_FULL : null].filter((line) => line !== null);
-  return (
-    <div className="space-y-2">
-      {/* On a phone the buttons share one row equally, words only, and what they say while they
-          work takes the line under them. */}
-      <div
-        className={`flex flex-wrap items-center gap-2 max-sm:grid ${PHONE_BUTTONS} ${PHONE_ROW[buttons] ?? ""}`}
-      >
-        <SpokenBrief
-          language={language}
-          piecesLeft={run.recordings_left}
-          onHeard={onHeard}
-          onTypeInstead={onTypeInstead}
-          onBusy={onHearing}
-          onSpeaking={() => setSpeaking(true)}
-        />
-        {files.full ? null : <AddFileButton files={files} />}
-        {examples.length > 0 ? (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON}
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen((was) => !was)}
-          >
-            <Lightbulb aria-hidden className="h-4 w-4" />
-            Examples
-          </button>
-        ) : null}
-      </div>
-      {/* About speaking, so it comes when speaking is chosen. */}
-      {speaking && canSpeak ? (
-        <p className="text-meta text-ink-muted">
-          {FIRST.sayIt(languageLabel(language), run.recordings_left)} {FIRST.audioNotKept}
-        </p>
-      ) : null}
-      {spent.length > 0 ? (
-        <p className="text-meta text-ink-muted">
-          {spent.map((line, index) => (
-            <span key={line}>
-              {index > 0 ? " " : null}
-              {line}
-            </span>
+    <div className="flex items-center text-body text-ink-muted">
+      <label htmlFor={id}>Speaks first in</label>
+      <span className="relative inline-flex items-center">
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="field-sizing-content min-h-8 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-1.5 text-[16px] font-semibold text-brand-strong transition-colors duration-(--duration-fast) hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:text-body touch:min-h-11"
+        >
+          {options.map((choice) => (
+            <option key={choice.value} value={choice.value} lang={choice.value}>
+              {languageShortLabel(choice.value)}
+            </option>
           ))}
-        </p>
-      ) : null}
-      <BriefFileDrop files={files} />
-      {open && examples.length > 0 ? (
-        <ExampleList id={panelId} examples={examples} text={text} onPick={onExample} />
-      ) : null}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-1 size-4 text-brand-strong" />
+      </span>
     </div>
-  );
-}
-
-/** The account's own example sentences; each one tapped is added to the box, once. */
-function ExampleList({
-  id,
-  examples,
-  text,
-  onPick,
-}: {
-  id: string;
-  examples: readonly BriefExample[];
-  text: string;
-  onPick: (words: string) => void;
-}) {
-  return (
-    <ul id={id} aria-label="Examples for your business" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {examples.map((example) => {
-        const inBox = text.includes(example.text);
-        return (
-          <li key={example.id}>
-            <button
-              type="button"
-              disabled={inBox}
-              onClick={() => onPick(example.text)}
-              className={`press flex h-full w-full items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-default ${
-                inBox ? "border-line bg-surface-muted" : "border-line bg-surface hover:border-ink-faint"
-              }`}
-            >
-              {inBox ? (
-                <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" />
-              ) : (
-                <Plus aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
-              )}
-              <span className="min-w-0">
-                <span className="block text-meta font-semibold text-ink">
-                  {example.label}
-                  {inBox ? <span className="font-normal text-ink-muted"> · in the box</span> : null}
-                </span>
-                <span className="block text-meta text-ink-muted">{example.text}</span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -411,104 +254,10 @@ function JobPick({
   onPick: (job: FirstWorkJob) => void;
 }) {
   return (
-    // By the step's own width: beside the agent's card it is narrow while the window is not.
-    <fieldset className="@container">
-      <legend className="text-body font-semibold text-ink">What it does first</legend>
-      <div className="mt-2 grid grid-cols-1 gap-2 @lg:grid-cols-2">
-        {FIRST_WORKS.map((entry) => {
-          const card = jobCard(entry);
-          return card ? (
-            <JobChoice key={entry} name="first-job" card={card} checked={job === entry} onChange={() => onPick(entry)} />
-          ) : null;
-        })}
-      </div>
+    <fieldset className={JOB_GROUP}>
+      <legend className="mb-2 text-body font-semibold text-ink">What it does first</legend>
+      <JobChoices name="first-job" chosen={job} onPick={onPick} />
       {suggested ? <p className="mt-2 text-meta text-ink-muted">{FIRST.workSuggested}</p> : null}
     </fieldset>
-  );
-}
-
-/**
- * The microphone: up to three pieces, each heard in turn. The words go into the box; the
- * owner reads and corrects them there.
- */
-function SpokenBrief({
-  language,
-  piecesLeft,
-  onHeard,
-  onTypeInstead,
-  onBusy,
-  onSpeaking,
-}: {
-  language: string;
-  piecesLeft: number;
-  onHeard: (words: string) => void;
-  onTypeInstead: () => void;
-  /** Whether a piece is still being turned into words, for the step's Continue. */
-  onBusy: (busy: boolean) => void;
-  /** Speaking was chosen, so what is kept of it is said. */
-  onSpeaking: () => void;
-}) {
-  const session = useClientSession();
-  const record = useRecordBrief(session);
-  // The working line and "Added to the box" below are this action's pending and success.
-  useActionFeedback(record, { errorDisplay: "inline" });
-  const [current, setCurrent] = useState<string | null>(null);
-  const heard = useRecording(session, current);
-  const added = useRef(new Set<string>());
-  const status = heard.data?.status;
-
-  useEffect(() => {
-    const data = heard.data;
-    if (!data || data.status !== "heard" || !data.words || added.current.has(data.id)) return;
-    added.current.add(data.id);
-    onHeard(data.words);
-  }, [heard.data, onHeard]);
-
-  const busy = record.isPending || isRecordingBusy(status);
-  // The Stop button leaves with the recording, so focus goes to the line that says what happens to it.
-  const { ref: heardLine, arrive } = useArrivalFocus<HTMLSpanElement>();
-  useEffect(() => onBusy(busy), [busy, onBusy]);
-  return (
-    <>
-      {piecesLeft > 0 ? (
-        <span className={PHONE_VOICE} onClickCapture={onSpeaking}>
-          <VoiceButton
-            label={current === null ? "Say it" : "Say more"}
-            why="Tell your agent about your business. Your browser will ask to use the microphone; choose Allow."
-            disabled={busy}
-            onRecorded={(audio) => {
-              arrive();
-              record.mutate({ audio, language }, { onSuccess: (started) => setCurrent(started.id) });
-            }}
-            onTypeInstead={onTypeInstead}
-          />
-        </span>
-      ) : null}
-      <span
-        ref={heardLine}
-        role="status"
-        tabIndex={-1}
-        className={`inline-flex items-center gap-1 text-meta text-ink-muted empty:hidden focus:outline-none ${PHONE_LINE}`}
-      >
-        {busy ? (
-          <span className="text-shimmer">Turning your words into text…</span>
-        ) : status === "heard" ? (
-          <>
-            <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
-            Added to the box
-          </>
-        ) : null}
-      </span>
-      {status === "failed" ? (
-        <p role="alert" className={`basis-full text-meta text-ink ${PHONE_LINE}`}>
-          {lookup(HEARD_FAILURES, heard.data?.error_code ?? "") ?? "Couldn't hear that. Type it instead."}
-        </p>
-      ) : null}
-      {record.error ? (
-        <div className={`basis-full ${PHONE_LINE}`}>
-          <ProblemNotice error={record.error} />
-        </div>
-      ) : null}
-    </>
   );
 }
