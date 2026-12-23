@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { AfterNotices, answered } from "@/app/c/[slug]/_ui/afterNotices";
 
@@ -21,6 +21,18 @@ describe("a page whose first notice only some accounts have", () => {
     expect(screen.getByText("The panels")).toBe(panels);
     expect(panels.parentElement?.className).toBe("contents");
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows them after a few seconds when the notice's read hangs", () => {
+    vi.useFakeTimers();
+    try {
+      render(page(false));
+      act(() => void vi.advanceTimersByTime(4_100));
+      expect(screen.getByText("The panels").parentElement?.className).toBe("contents");
+      expect(screen.queryByRole("status")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("waits for one answer, never for the retries of a read that fails", () => {
