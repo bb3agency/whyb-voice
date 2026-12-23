@@ -287,6 +287,9 @@ function PriceForm<Input>({
   );
 }
 
+/** Above nought, six digits and six decimals at most: what the price store holds. */
+const PRICE = "^(?:0*[1-9]\\d{0,5}(?:\\.\\d{1,6})?|0*\\.(?=\\d*[1-9])\\d{1,6})$";
+
 const AMOUNTS = "grid grid-cols-1 items-start gap-4 sm:grid-cols-3";
 
 /** One amount. A text box, not a number box: that would hand the server a rounded figure. */
@@ -313,14 +316,15 @@ function Amount({
     <label className="block">
       <span className={FIELD_LABEL}>{label}</span>
       <input
-        {...(optional ? {} : valid.field(name, ask))}
+        {...valid.field(name, ask)}
         required={!optional}
+        pattern={PRICE}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         inputMode="decimal"
         className={`${FIELD} font-mono`}
       />
-      {optional ? null : valid.error(name)}
+      {valid.error(name)}
       {hint && <span className={FIELD_HINT}>{hint}</span>}
     </label>
   );
@@ -484,7 +488,7 @@ function ModelPriceForm({ price, inline }: { price: ModelPrice; inline: InlineFo
             <Amount
               label="Input price"
               name="inputUsd"
-              ask="Enter the input price you were billed."
+              ask="Enter the input price you were billed, in figures like 0.15."
               value={input}
               onChange={setInput}
               hint={`${from} ${withoutPadding(price.reference_input_usd_per_mtok)}. Check your invoice.`}
@@ -493,7 +497,7 @@ function ModelPriceForm({ price, inline }: { price: ModelPrice; inline: InlineFo
             <Amount
               label="Output price"
               name="outputUsd"
-              ask="Enter the output price you were billed."
+              ask="Enter the output price you were billed, in figures like 0.60."
               value={output}
               onChange={setOutput}
               hint={`${from} ${withoutPadding(price.reference_output_usd_per_mtok)}.`}
@@ -502,7 +506,7 @@ function ModelPriceForm({ price, inline }: { price: ModelPrice; inline: InlineFo
             <Amount
               label="Cached input price (optional)"
               name="cachedUsd"
-              ask=""
+              ask="Enter it in figures like 0.05, or leave it empty."
               value={cached}
               onChange={setCached}
               hint="The invoice's cached input line. Empty: billed at the input price."
@@ -648,7 +652,7 @@ function InrLlmPriceForm({ price, inline }: { price: InrLlmPrice; inline: Inline
               <Amount
                 label="Input price"
                 name={`${id}-in`}
-                ask="Enter the input price you were billed."
+                ask="Enter the input price you were billed, in figures like 0.15."
                 value={input}
                 onChange={setInput}
                 valid={valid}
@@ -656,7 +660,7 @@ function InrLlmPriceForm({ price, inline }: { price: InrLlmPrice; inline: Inline
               <Amount
                 label="Cached input price"
                 name={`${id}-cached`}
-                ask=""
+                ask="Enter it in figures like 0.05, or leave it empty."
                 value={cached}
                 onChange={setCached}
                 hint="Empty if the company has none."
@@ -666,7 +670,7 @@ function InrLlmPriceForm({ price, inline }: { price: InrLlmPrice; inline: Inline
               <Amount
                 label="Output price"
                 name={`${id}-out`}
-                ask="Enter the output price you were billed."
+                ask="Enter the output price you were billed, in figures like 0.60."
                 value={output}
                 onChange={setOutput}
                 valid={valid}
@@ -781,7 +785,7 @@ function TtsPriceForm({ price, inline }: { price: TtsPrice; inline: InlineForm }
         <Amount
           label="Rupees for 1,000 characters"
           name="inrPer1k"
-          ask="Enter the rate your plan works out to."
+          ask="Enter the rate your plan works out to, in figures like 3.00."
           value={amount}
           onChange={setAmount}
           hint="On a monthly plan: what you pay divided by the thousands of characters it buys. Characters past the plan cost the company's extra rate, which we have not read anywhere, so name the plan and the month below."
@@ -914,7 +918,7 @@ function EmbeddingPriceForm({ price, inline }: { price: EmbeddingPrice; inline: 
         <Amount
           label="US dollars for a million tokens"
           name="embeddingInputUsd"
-          ask="Enter the input price you were billed."
+          ask="Enter the input price you were billed, in figures like 0.15."
           value={input}
           onChange={setInput}
           hint={`${

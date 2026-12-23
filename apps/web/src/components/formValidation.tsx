@@ -122,6 +122,8 @@ export function fieldProblem(el: Control, ask: string): string | null {
   }
 
   if (el instanceof HTMLInputElement) {
+    // The form's own sentence says what the value looks like ("like 1.00 or 2.50"); the shape alone cannot.
+    if (el.pattern !== "" && !new RegExp(`^(?:${el.pattern})$`, "u").test(value)) return ask;
     if (el.type === "email" && !EMAIL_SHAPE.test(value)) {
       return "Enter an email address, like name@example.com.";
     }

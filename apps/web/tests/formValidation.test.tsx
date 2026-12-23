@@ -391,6 +391,15 @@ describe("the words each rule uses", () => {
     );
   });
 
+  it("asks again for a value whose shape is not the one the form takes", () => {
+    const price = input({ pattern: "[1-9][0-9]*(?:\\.[0-9]{1,2})?" });
+    const ask = "Enter rupees, like 499 or 499.50.";
+    for (const [typed, said] of [["abc", ask], ["0", ask], ["499.505", ask], ["499.50", null], ["", null]] as const) {
+      price.value = typed;
+      expect(fieldProblem(price, ask), typed).toBe(said);
+    }
+  });
+
   it("passes an answer that satisfies the rule", () => {
     const email = input({ type: "email", required: "", minlength: "5" });
     email.value = "priya@clinic.example";

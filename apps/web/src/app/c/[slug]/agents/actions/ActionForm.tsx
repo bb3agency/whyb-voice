@@ -355,7 +355,7 @@ export function ActionForm({
               <label className="block max-w-sm">
                 <span className={FIELD_LABEL}>Name (for your developer)</span>
                 <input
-                  {...valid.field("name", "Give this action a name.")}
+                  {...valid.field("name", "Name it with 3 to 40 letters, digits or _, starting with a letter.")}
                   className={FIELD}
                   value={name}
                   onChange={(e) => setName(e.target.value)}

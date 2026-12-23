@@ -133,6 +133,18 @@ describe("EngineMinutePricePanel", () => {
     expect(document.activeElement?.closest("li")).toBe(itsRow);
   });
 
+  it("asks for a figure when the rate is not one, and sends nothing", async () => {
+    const { calls } = renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Record: Bolna, Studio minute/ }));
+    fireEvent.change(screen.getByLabelText(/Rupees per billed minute/), { target: { value: "one rupee" } });
+    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Bolna invoice, Oct 2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record the rate" }));
+    expect(await screen.findByText("Enter rupees per minute, like 1.00 or 2.50.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
   it("says a refusal inside the form, over its buttons, and keeps what was typed", async () => {
     renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
       [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
