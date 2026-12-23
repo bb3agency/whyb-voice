@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -187,7 +188,12 @@ function ComplaintRow({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
-            <span className="[overflow-wrap:anywhere]">{complaint.tenant_name ?? complaint.tenant_id}</span>
+            <Link
+              href={`/admin/tenants/${complaint.tenant_id}`}
+              className="rounded-sm underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+            >
+              {complaint.tenant_name ?? complaint.tenant_id}
+            </Link>
             <StatusPill tone={state.tone}>{state.label}</StatusPill>
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">

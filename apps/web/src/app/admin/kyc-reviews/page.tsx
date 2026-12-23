@@ -16,8 +16,8 @@ const ID_TYPE_LABEL: Record<string, string> = { aadhaar: "Aadhaar", pan: "PAN" }
 
 const COLUMNS: DataColumn<KycReviewItem>[] = [
   {
-    id: "business",
-    header: "Business",
+    id: "client",
+    header: "Client",
     cell: (item) => (
       <Link
         href={`/admin/tenants/${item.tenant_id}/kyc`}

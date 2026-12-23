@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { StatusPill } from "@/components/admin/kit";
@@ -143,7 +144,14 @@ function ClientRow({
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <>
-      <Heading className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">{client.name}</Heading>
+      <Heading className="min-w-0 text-heading text-ink">
+        <Link
+          href={`/admin/tenants/${client.tenant_id}/numbers`}
+          className="rounded-sm underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        >
+          {client.name}
+        </Link>
+      </Heading>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
         {client.unfiled > 0 ? (
           <StatusPill tone="warn">{client.unfiled} to file</StatusPill>

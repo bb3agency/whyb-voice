@@ -287,7 +287,7 @@ function HealthRow({ row }: { row: ClientHealth }) {
         )}
         <span className="mt-0.5 block text-ink-faint">Last call {formatIST(row.last_call_at)}</span>
       </div>
-      <div className="grid w-fit max-w-full grid-cols-2 gap-2 max-sm:w-full xl:w-auto xl:grid-cols-1">
+      <div className="flex flex-wrap gap-2 xl:flex-col">
         {[...remedies(row)].map(([href, cta]) => (
           <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             <span className="min-w-0">{cta}</span>
