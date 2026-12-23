@@ -2611,6 +2611,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The words of one prompt version */
+        get: operations["prompt_version_body_v1_admin_tenants__tenant_id__agents__agent_id__prompt_versions__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/publish": {
         parameters: {
             query?: never;
@@ -7173,6 +7190,26 @@ export interface paths {
         get: operations["read_credit_packs_v1_billing_topups_packs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/topups/window-closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The payment window was closed: stop waiting for a payment nobody made
+         * @description The browser says only that the window closed. Whether anything was paid is asked of the payment provider, and while it cannot say, the payment stays awaited.
+         */
+        post: operations["topup_window_closed_v1_billing_topups_window_closed_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15691,6 +15728,23 @@ export interface paths {
          * @description Records what an ENCODER costs this account, read off your own vendor console or invoice, as a NEW effective-dated row — a correction is a later attestation, never an edit. Requires `X-Confirm-Action: attest_embedding_price:<model>`. The figure is USD per million **INPUT** tokens as a decimal string, and there is NO OUTPUT PRICE TO ENTER: an embedding request returns a vector, so the vendor bills no output leg and the column is stored NULL. Until this exists, a client's uploaded knowledge is indexed by word-matching only — nothing is embedded, nothing is charged, and the panel says so with its ground. The model identifier is sent VERBATIM and may contain one interior slash (a vendor-prefixed `models/<name>`).
          */
         post: operations["attest_embedding_model_price_v1_ops_embedding_prices__model__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-drift/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agents running something other than what we published, longest first */
+        get: operations["drifted_agents_v1_ops_engine_drift_agents_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28955,6 +29009,34 @@ export interface components {
             /** Spent Inr */
             spent_inr: string;
         };
+        /** DriftedAgentOut */
+        DriftedAgentOut: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /**
+             * Holder
+             * @enum {string}
+             */
+            holder: "line" | "campaign" | "agent";
+            /** Holder Name */
+            holder_name: string | null;
+            /** Since */
+            since: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string;
+            /** Truthful Answer Missing */
+            truthful_answer_missing: boolean;
+        };
         /** DropOffOut */
         DropOffOut: {
             /** Judged Calls */
@@ -38955,6 +39037,13 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PromptVersionBodyOut */
+        PromptVersionBodyOut: {
+            /** Body */
+            body: string;
+            /** Version */
+            version: number;
+        };
         /** PromptVersionOut */
         PromptVersionOut: {
             /** Active */
@@ -41113,6 +41202,8 @@ export interface components {
             covered: boolean;
             /** Decided At */
             decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
             /** Decision */
             decision: boolean | null;
             /** Reason */
@@ -46885,6 +46976,11 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** TopUpWindowClosedIn */
+        TopUpWindowClosedIn: {
+            /** Receipt */
+            receipt: string;
         };
         /** TrainingIn */
         TrainingIn: {
@@ -54841,6 +54937,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RollbackOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    prompt_version_body_v1_admin_tenants__tenant_id__agents__agent_id__prompt_versions__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                agent_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionBodyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -63258,6 +63387,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CreditPacksOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    topup_window_closed_v1_billing_topups_window_closed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpWindowClosedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {
@@ -79327,6 +79487,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbeddingPriceWriteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    drifted_agents_v1_ops_engine_drift_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriftedAgentOut"][];
                 };
             };
             /** @description RFC-9457 problem+json */

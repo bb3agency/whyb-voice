@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import PromptLayer
@@ -113,6 +113,35 @@ async def prompt_history(
             scoped, request=request, principal=principal, tenant_id=tenant_id
         )
     return [PromptVersionOut.model_validate(row) for row in rows]
+
+
+class PromptVersionBodyOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int
+    body: str
+
+
+@router.get(
+    "/versions/{version}",
+    response_model=PromptVersionBodyOut,
+    openapi_extra=permission_meta("agents:write"),
+    summary="The words of one prompt version",
+)
+async def prompt_version_body(
+    tenant_id: UUID,
+    agent_id: UUID,
+    version: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    request: Request,
+    principal: AgentsWrite,
+) -> PromptVersionBodyOut:
+    async with tenant_session(tenant_id) as scoped:
+        found = await prompts.read_prompt_version(scoped, agent_id, version=version)
+        # The words carry the client's own business detail, and this read is not a view-as.
+        await record_admin_tenant_read(
+            scoped, request=request, principal=principal, tenant_id=tenant_id
+        )
+    return PromptVersionBodyOut.model_validate(found)
 
 
 @router.post(

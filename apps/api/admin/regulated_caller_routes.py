@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
@@ -45,6 +46,8 @@ class RegulatedCallerOut(BaseModel):
     decision: bool | None
     reason: str | None
     decided_at: datetime | None
+    #: Who gave the answer in force, from the audit record. None while there is no answer.
+    decided_by: str | None
     #: Covered and holding no 1600 number, so no outgoing call can be placed.
     calls_blocked: bool
     #: The AI's reading that callers ask this business about money: a hint to check an account
@@ -60,9 +63,29 @@ class SetRegulatedCallerIn(BaseModel):
     reason: str | None = Field(default=None, max_length=REASON_MAX)
 
 
+_SET: Final = "organization.regulated_caller_set"
+
+
+async def _decided_by(session: AsyncSession, tenant_id: UUID) -> str | None:
+    """The operator behind the newest recorded answer. The audit row is where that is kept, so
+    an answer given before this was shown has its name too."""
+    name = (
+        await session.execute(
+            text(
+                "SELECT u.name FROM audit_log l JOIN admin_users u ON u.id = l.actor_id "
+                "WHERE l.tenant_id = :tid AND l.action = :action ORDER BY l.at DESC, l.id DESC "
+                "LIMIT 1"
+            ),
+            {"tid": tenant_id, "action": _SET},
+        )
+    ).scalar()
+    return None if name is None else str(name)
+
+
 async def _out(session: AsyncSession, tenant_id: UUID) -> RegulatedCallerOut:
     state = await read_regulated_caller(session, tenant_id=tenant_id)
     copy = await copy_for(session, tenant_id)
+    checker = None if state.decision is None else await _decided_by(session, tenant_id)
     judged = None if copy is None else copy.sensitive
     return RegulatedCallerOut(
         covered=state.covered,
@@ -70,6 +93,7 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> RegulatedCallerOut:
         decision=state.decision,
         reason=state.reason,
         decided_at=state.decided_at,
+        decided_by=checker,
         calls_blocked=await account_regulated_blocker(session, tenant_id=tenant_id) is not None,
         talks_about_money=None if judged is None else "money_advice" in judged,
     )
@@ -120,15 +144,15 @@ async def record_regulated_caller(
         await set_regulated_caller(
             scoped, tenant_id=tenant_id, decision=payload.decision, reason=payload.reason
         )
-        out = await _out(scoped, tenant_id)
+        after = await read_regulated_caller(scoped, tenant_id=tenant_id)
         await write_audit(
             scoped,
-            action="organization.regulated_caller_set",
+            action=_SET,
             actor=principal,
             tenant_id=tenant_id,
             object_type="organization",
             object_id=str(tenant_id),
             ip=client_request_ip(request),
-            summary={"before": before.decision, "after": out.decision, "reason": out.reason},
+            summary={"before": before.decision, "after": after.decision, "reason": after.reason},
         )
-    return out
+        return await _out(scoped, tenant_id)

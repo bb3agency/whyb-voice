@@ -115,6 +115,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   a week you tap, and at the end you ask your agent a question and it answers there.
 - **One press makes one thing.** If the connection drops while you create a campaign, copy one, start
   an inbound line or log a data request, pressing again no longer makes a second (D-1186).
+- **A closed payment window is just closed.** If you close it without paying, Billing no longer says the
+  payment is still settling. For operators: Operations names the agents that differ from what we
+  published, a script version can be read before going back to it, and a licence check says who did it
+  (D-1187).
 
 ## 0.12.0 — 11-Dec-2026
 

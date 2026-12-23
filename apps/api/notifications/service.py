@@ -83,7 +83,7 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
 #: A "needs you" call, told apart (W4.3): what it becomes on the bell and the end of its title.
 _NEEDS_YOU_SUFFIX: Final = " needs you"
 _SPLIT: Final[dict[str, tuple[str, str]]] = {
-    "callback_asked": ("callback_asked", " asked for a call back"),
+    "callback_asked": ("callback_asked", " asked for a call-back"),
     "message_left": ("message_left", " left you a message"),
 }
 

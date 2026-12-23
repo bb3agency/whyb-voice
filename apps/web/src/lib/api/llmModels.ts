@@ -210,7 +210,7 @@ export function tierOption(
  * an API build that omits it.
  */
 export const MODEL_UNAVAILABLE_FALLBACK_CLIENT =
-  "it isn't switched on for your account yet; ask your WHYB Voice team to enable it.";
+  "it isn't switched on for your account yet; contact us to switch it on.";
 
 /** Why this tier cannot be chosen, or `null` when it can. */
 export function tierUnavailableReason(option: LlmTierOption): string | null {

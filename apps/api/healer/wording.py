@@ -346,7 +346,7 @@ def progress(
         if outcome == "rolled_back":
             return "Script fix did not hold; the old script is back and it is handed to you"
         if outcome == "held_for_person":
-            return "Line broke again after it was given back; held until you turn it back on"
+            return "Line broke again after it was given back; held until you switch it back on"
         if attempts == 0:
             return "Handed to you"
         return f"Automatic fix tried {_tries(attempts)} without clearing it; handed to you"

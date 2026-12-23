@@ -292,6 +292,7 @@ function routes(over: Record<string, unknown> = {}) {
     // the string it was looking for.
     [LEDGER]: { entries: [], payments: [] },
     [ATTEMPTS]: [],
+    "POST /v1/billing/topups/window-closed": null,
     // The wallet's ₹1,200 as one open lot at the published card's starter rates.
     [WALLET_LOTS_PATH]: walletLots({
       tiers: [
@@ -1049,9 +1050,15 @@ describe("the payment window", () => {
       opened[0].options.modal.ondismiss();
     });
 
-    // Nothing was sent: a closed window is not a payment to verify.
+    // A closed window is not a payment to verify.
     expect(calls.some((c) => c.path === "/v1/billing/topups/callback")).toBe(
       false,
+    );
+    // The server is told which, and asks the provider whether anything was paid (D-1187).
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path === "/v1/billing/topups/window-closed").map((c) => JSON.parse(c.body ?? "{}")),
+      ).toEqual([{ receipt: ORDER_INTENT.receipt }]),
     );
     // Not an error, and not a spinner: the panel is usable and the SAME order is still
     // payable, so an accidental close does not mint a second order.
@@ -1105,6 +1112,22 @@ describe("the payment window", () => {
     expect(await screen.findByText("Do not pay again")).toBeTruthy();
     expect(container.ownerDocument.body.textContent).not.toMatch(/try again/i);
     expect(screen.getByText(ORDER_INTENT.receipt)).toBeTruthy();
+  });
+
+  it("does not call a paid window closed, though it closes after the payment too", async () => {
+    const opened = stubRazorpay();
+    const { calls } = await renderBillingHub(
+      routes({ [INTENT]: ORDER_INTENT, [CALLBACK]: noReply() }),
+      "Credits",
+    );
+    await payCustomAmount();
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => {
+      opened[0].options.handler(CHECKOUT_RESPONSE);
+      opened[0].options.modal.ondismiss();
+    });
+    expect(await screen.findByText("Do not pay again")).toBeTruthy();
+    expect(calls.some((c) => c.path === "/v1/billing/topups/window-closed")).toBe(false);
   });
 
   it("withdraws the order when the amount is changed, so the old figure cannot be paid", async () => {

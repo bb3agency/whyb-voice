@@ -253,9 +253,7 @@ def resolve_tier_choice(
             f"{label} isn't switched on for your account yet. The tiers you can choose "
             f"are: {listed}."
         ),
-        remediation=(
-            f"Choose one of {listed} for now, or ask your WHYB Voice team to enable {label}."
-        ),
+        remediation=(f"Choose one of {listed} for now, or contact us to switch {label} on."),
         fields=[{"name": field, "reason": "this tier is not switched on yet"}],
     )
 

@@ -342,8 +342,8 @@ def _unusable_kek(env_var: str, what: str) -> ProblemError:
             "been changed or lost."
         ),
         remediation=(
-            "There is nothing for you to fix. Your WHYB Voice team has been alerted — "
-            "quote the reference on this message if you contact us."
+            "There is nothing for you to fix. We have been alerted. Quote the reference on "
+            "this message if you contact us."
         ),
     )
 
@@ -358,8 +358,8 @@ _SECRET_REFUSAL_DETAIL = (
     "of yours has been changed or lost."
 )
 _SECRET_REFUSAL_REMEDIATION = (
-    "There is nothing for you to fix. Your WHYB Voice team has been alerted — quote the "
-    "reference on this message if you contact us."
+    "There is nothing for you to fix. We have been alerted. Quote the reference on this "
+    "message if you contact us."
 )
 
 

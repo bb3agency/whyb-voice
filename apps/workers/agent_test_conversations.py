@@ -151,10 +151,10 @@ _AI_REFUSAL: Final[dict[str, str]] = {
         "keeps happening, contact us."
     ),
     "assist_no_credential": (
-        "AI help is not switched on for your account yet. Ask your WHYB Voice team to switch it on."
+        "AI help is not switched on for your account yet. Contact us to switch it on."
     ),
     "assist_tenant_provider_unsupported": (
-        "AI help is not switched on for your account yet. Ask your WHYB Voice team to switch it on."
+        "AI help is not switched on for your account yet. Contact us to switch it on."
     ),
     "assist_answer_unusable": (
         "the AI's answer came back incomplete. Test again; if it keeps happening, contact us."

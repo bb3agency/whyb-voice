@@ -97,7 +97,8 @@ function RegulatedCallerCard({
       {state.decision !== null ? (
         <div className="mt-3 space-y-2">
           <p className="text-body text-ink [overflow-wrap:anywhere]">
-            Checked{state.decided_at ? ` ${formatIST(state.decided_at, { year: true })}` : ""}: {state.reason}
+            Checked{state.decided_by ? ` by ${state.decided_by}` : ""}
+            {state.decided_at ? ` ${formatIST(state.decided_at, { year: true })}` : ""}: {state.reason}
           </p>
           <ActionButton
             variant="secondary"

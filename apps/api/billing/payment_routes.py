@@ -153,10 +153,11 @@ from apps.api.billing.rates import (
     VoiceTier,
     voice_tier_label,
 )
+from apps.api.billing.razorpay_api import razorpay_api
 from apps.api.billing.refund_hold import claim_hold_key, open_refund_hold
 from apps.api.billing.service import plan_tier_of, refuse_json_float, to_paise
 from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
-from apps.api.billing.wallet import attempt_paid, record_attempt
+from apps.api.billing.wallet import attempt_paid, mark_window, open_order, record_attempt
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
@@ -1282,6 +1283,15 @@ async def confirm_topup_callback(
             remediation="Do not retry the payment. Contact us if it was debited.",
         )
 
+    # A window closed earlier and opened again on the same order: this one was paid.
+    async with tenant_session(principal.tenant_id) as session:
+        await mark_window(
+            session,
+            tenant_id=principal.tenant_id,
+            order_id=payload.razorpay_order_id,
+            paid_nothing=False,
+        )
+
     log.info(
         "topup_callback_verified",
         extra={"tenant_id": str(principal.tenant_id), "payment_id": payload.razorpay_payment_id},
@@ -1292,6 +1302,49 @@ async def confirm_topup_callback(
         order_id=payload.razorpay_order_id,
         credit_pending=True,
     )
+
+
+class TopUpWindowClosedIn(Strict):
+    #: OUR reference for the attempt, as the intent answered it.
+    receipt: str = Field(min_length=1, max_length=100)
+
+
+@router.post(
+    "/window-closed",
+    status_code=204,
+    openapi_extra=permission_meta("org:manage"),
+    summary="The payment window was closed: stop waiting for a payment nobody made",
+    description=(
+        "The browser says only that the window closed. Whether anything was paid is asked of "
+        "the payment provider, and while it cannot say, the payment stays awaited."
+    ),
+)
+async def topup_window_closed(payload: TopUpWindowClosedIn, principal: TopUpWrite) -> None:
+    """Without this, an abandoned window read "Still settling. Don't pay again yet." for a day,
+    to somebody who had decided not to pay."""
+    assert principal.tenant_id is not None
+    tenant_id = principal.tenant_id
+    async with tenant_session(tenant_id) as session:
+        order_id = await open_order(session, tenant_id=tenant_id, receipt=payload.receipt)
+    if order_id is None:
+        return
+    try:
+        payments = await razorpay_api().order_payments(order_id)
+    except ProblemError as refused:
+        log.warning(
+            "topup_window_unreadable",
+            extra={"tenant_id": str(tenant_id), "order_id": order_id, "code": refused.code},
+        )
+        return
+    # Anything but a failed try may still take the money: a UPI request waiting on the payer's
+    # phone is a payment that exists and is not finished.
+    async with tenant_session(tenant_id) as session:
+        await mark_window(
+            session,
+            tenant_id=tenant_id,
+            order_id=order_id,
+            paid_nothing=all(payment.status == "failed" for payment in payments),
+        )
 
 
 async def _signed_before_rotation(raw: bytes, signature: str) -> bool:

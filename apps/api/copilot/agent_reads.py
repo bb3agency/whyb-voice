@@ -188,7 +188,7 @@ def _target(target: str, stages: Sequence[ConversationStage]) -> str:
     if target == HAND_OVER:
         return "Hand to a person"
     if target == CALL_BACK:
-        return "Offer a call back"
+        return "Offer a call-back"
     for number, stage in enumerate(stages, 1):
         if stage.id == target:
             return f"{number}. {stage.name.strip()}"

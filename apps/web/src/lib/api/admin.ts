@@ -822,6 +822,18 @@ export function usePlatformState(options: { enabled?: boolean } = {}): UseQueryR
   });
 }
 
+export type DriftedAgent = Schemas["DriftedAgentOut"];
+
+/** The agents behind `engine_drift.out_of_sync`, under the same key so a write that re-reads the
+ *  platform's state re-reads them too. */
+export function useDriftedAgents(): UseQueryResult<DriftedAgent[]> {
+  return useQuery({
+    queryKey: ["admin", "platform", "drifted-agents"],
+    queryFn: () => apiRequest<DriftedAgent[]>(adminSession(), "/v1/ops/engine-drift/agents"),
+    refetchInterval: livePoll(60_000),
+  });
+}
+
 /**
  * WHYB Voice's OWN telemarketer registration (SEC-COMP §3, company half).
  *

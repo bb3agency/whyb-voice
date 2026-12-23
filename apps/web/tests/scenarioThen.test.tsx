@@ -79,7 +79,7 @@ describe("the call's own order on the canvas", () => {
     // The owner's way out to a call back is a chip on 1.1, never a line.
     expect(container.querySelector('path[data-link="login-0"]')).toBeNull();
     expect(container.querySelector('[data-scenario="login"] [data-exit="call_back"]')?.textContent).toContain(
-      "Offer a call back",
+      "Offer a call-back",
     );
 
     const overridden = await view({
@@ -110,7 +110,7 @@ describe("the call's own order on the canvas", () => {
     expect(container.querySelector('[data-link-hit="login~then~farms"]')).toBeNull();
     expect(container.querySelector('[data-unlink="login~then~farms"]')).toBeNull();
     // The owner's own way out keeps its ×, on its chip.
-    expect(screen.getByRole("button", { name: "Remove the link from 1.1 Login to Offer a call back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove the link from 1.1 Login to Offer a call-back" })).toBeTruthy();
   });
 
   it("removes an Otherwise with its ×, and the call goes on to the next step again", async () => {

@@ -43,6 +43,7 @@ const UNCHECKED: RegulatedCaller = {
   decision: null,
   reason: null,
   decided_at: null,
+  decided_by: null,
   calls_blocked: true,
   talks_about_money: null,
 };
@@ -188,9 +189,9 @@ describe("the operator's panel", () => {
   });
 
   it("shows a recorded answer with what was checked", async () => {
-    panel({ ...UNCHECKED, covered: false, decision: false, reason: "Sells for an insurer", calls_blocked: false, decided_at: "2026-12-23T05:30:00Z" });
+    panel({ ...UNCHECKED, covered: false, decision: false, reason: "Sells for an insurer", calls_blocked: false, decided_at: "2026-12-23T05:30:00Z", decided_by: "Asha Rao" });
     expect(await screen.findByText("Not licensed. Can call out")).toBeTruthy();
-    expect(screen.getByText(/Sells for an insurer/)).toBeTruthy();
+    expect(screen.getByText(/Checked by Asha Rao .*2026.*: Sells for an insurer/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save answer" })).toBeNull();
   });
 });

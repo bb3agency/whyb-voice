@@ -23,7 +23,7 @@ from apps.api.copilot.diagnostics import account_outbound
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.crm.attention import stalled_campaigns
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.legal.readiness import readiness_rows
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
@@ -353,6 +353,7 @@ async def test_the_operator_reads_and_records_it_audited_and_lifting_takes_a_cod
         assert first["covered"] is True and first["decision"] is None
         assert first["by_business_type"] is True and first["calls_blocked"] is True
         assert first["talks_about_money"] is None
+        assert first["decided_by"] is None
 
         body = {"decision": False, "reason": "No licence of its own"}
         unconfirmed = await http.post(path, headers=admin, json=body)
@@ -361,6 +362,15 @@ async def test_the_operator_reads_and_records_it_audited_and_lifting_takes_a_cod
         lifted = await http.post(path, headers=lift, json=body)
         assert lifted.status_code == 200, lifted.text
         assert lifted.json()["covered"] is False and lifted.json()["calls_blocked"] is False
+        async with untenanted_session() as names:
+            who = (
+                await names.execute(
+                    text("SELECT name FROM admin_users WHERE id = :id"),
+                    {"id": admin["Authorization"].rsplit(":", 1)[1]},
+                )
+            ).scalar_one()
+        assert lifted.json()["decided_by"] == who
+        assert (await http.get(path, headers=admin)).json()["decided_by"] == who
         assert (await _gate(tenant_id, agent_id)).allowed
 
         blocked = await http.post(

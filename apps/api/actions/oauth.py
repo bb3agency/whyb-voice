@@ -234,8 +234,8 @@ def unavailable(kind: OAuthKind) -> ProblemError:
             "be connected. Nothing else about your agents is affected."
         ),
         remediation=(
-            f"There is nothing for you to set up. Ask your WHYB Voice team when {label} will "
-            "be ready — quote the reference on this message."
+            f"There is nothing for you to set up. Contact us to ask when {label} will be "
+            "ready, and quote the reference on this message."
         ),
     )
 

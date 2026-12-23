@@ -52,7 +52,7 @@ const EXAMPLES: readonly { name: string; instruction: string; days: Weekday[]; t
   },
   {
     name: "Friday summary",
-    instruction: "Summarise this week's calls: how many came in, who asked for a call back, and who to call next.",
+    instruction: "Summarise this week's calls: how many came in, who asked for a call-back, and who to call next.",
     days: ["fri"],
     time: "17:00",
   },

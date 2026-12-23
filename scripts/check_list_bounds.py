@@ -318,6 +318,10 @@ _HEALER_INCIDENT = BoundedByConstruction(
 
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/loop-place": _LOOP_PLACES,
+    "GET /v1/ops/engine-drift/agents": BoundedByConstruction(
+        by="the SQL's own LIMIT, `agents/reconciliation.DRIFTED_AGENTS_LIMIT` (50); the count "
+        "beside it on `GET /v1/ops/platform` is never cut."
+    ),
     "GET /v1/ops/public-lookups": BoundedByConstruction(
         by="one sentence per step still to do, two at most (`public_lookup/offer.missing`)."
     ),

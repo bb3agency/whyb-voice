@@ -70,6 +70,24 @@ export function usePromptHistory(
   });
 }
 
+/** The words of one version. A version never changes, so once read it is not asked for again. */
+export function usePromptVersionBody(
+  tenantId: string,
+  agentId: string,
+  version: number | null,
+): UseQueryResult<Schemas["PromptVersionBodyOut"]> {
+  return useQuery({
+    queryKey: [...promptHistoryKey(tenantId, agentId), "version", version] as const,
+    queryFn: () =>
+      apiRequest<Schemas["PromptVersionBodyOut"]>(
+        adminSession(),
+        `${promptPath(tenantId, agentId)}/versions/${version}`,
+      ),
+    enabled: version !== null,
+    staleTime: Infinity,
+  });
+}
+
 export function useWritePrompt(
   tenantId: string,
   agentId: string,

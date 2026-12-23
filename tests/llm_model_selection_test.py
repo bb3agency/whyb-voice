@@ -377,7 +377,7 @@ def test_the_client_audience_hides_the_operator_ground_but_not_availability(
 ) -> None:
     """THE AUDIENCE SPLIT. A client has no ops console, no keys and no vendor portal, so the
     three operator grounds (a deployment, a key, a price) collapse to the ONE action a client
-    has — ask their WHYB Voice team. What must NOT change between audiences is WHICH models are
+    has — contact us. What must NOT change between audiences is WHICH models are
     available: only the wording of a blocked row's reason forks, never the flag."""
     _azure(monkeypatch)
 
@@ -415,7 +415,7 @@ def test_the_client_validator_refusal_names_no_operator_ground(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A client submitting a blocked model (the picker disables it, but a hand-built request
-    can still reach the validator) is told to ask their WHYB Voice team — never to edit a
+    can still reach the validator) is told to contact us — never to edit a
     deployments setting or install a key."""
     _azure(monkeypatch)
     with pytest.raises(ProblemError) as refused:

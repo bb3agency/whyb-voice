@@ -491,7 +491,7 @@ describe("routines", () => {
     expect(body).toEqual({
       name: "Friday summary",
       instruction:
-        "Summarise this week's calls: how many came in, who asked for a call back, and who to call next.",
+        "Summarise this week's calls: how many came in, who asked for a call-back, and who to call next.",
       schedule: { days: ["mon", "fri"], time: "17:00" },
       enabled: true,
     });

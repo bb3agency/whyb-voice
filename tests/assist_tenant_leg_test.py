@@ -428,12 +428,12 @@ def test_no_client_sentence_names_a_variable_a_setting_or_a_document(reason: str
 @pytest.mark.parametrize("reason", [NO_CREDENTIAL_REASON, TENANT_PROVIDER_UNSUPPORTED_REASON])
 def test_where_the_honest_answer_is_ask_us_it_says_exactly_that(reason: str) -> None:
     """A remediation a person cannot act on is not a remediation. For the two grounds only
-    WHYB Voice can fix, the action is "ask your WHYB Voice team" and the sentence says there is
+    WHYB Voice can fix, the action is "contact us" and the sentence says there is
     nothing on their side to change — which is both true and the thing they most need to
     know before they go looking."""
     problem = assist_unavailable(AssistCapability(available=False, reason=reason))
 
-    assert "WHYB Voice team" in (problem.remediation or "")
+    assert "contact us" in (problem.remediation or "").lower()
     assert "nothing to change on your side" in (problem.remediation or "")
 
 
@@ -629,7 +629,7 @@ def test_the_refusal_a_choiceless_account_reads_blames_no_choice_of_theirs() -> 
 
     assert "The AI model on your account" in (problem.remediation or "")
     assert "you chose" not in (problem.remediation or "")
-    assert "WHYB Voice team" in (problem.remediation or "")
+    assert "contact us" in (problem.remediation or "").lower()
     # And the account that DID choose still reads the sentence written for it.
     chose = AssistCapability(available=False, reason=TENANT_PROVIDER_UNSUPPORTED_REASON)
     assert "you chose" in (assist_unavailable(chose).remediation or "")
