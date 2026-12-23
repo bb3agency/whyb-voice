@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AcceptInvitationPage from "@/app/(auth)/auth/accept-invitation/page";
@@ -942,5 +943,19 @@ describe("an operator setup link for an account that already has a password", ()
     const link = screen.getByRole("link", { name: "Go to sign-in" });
     expect(link.getAttribute("href")).toBe("/auth/admin/sign-in");
     expect(screen.queryByLabelText("New password")).toBeNull();
+  });
+});
+
+describe("a link's page before its address has been read", () => {
+  it.each([
+    ["an invitation", <AcceptInvitationPage key="a" />],
+    ["the first operator", <AdminBootstrapPage key="b" />],
+  ])("shows no form and nothing to press for %s", (_, page) => {
+    // What the server sends, which is on the screen until the page is live.
+    const sent = document.createElement("div");
+    sent.innerHTML = renderToString(page);
+    const form = sent.querySelector("form");
+    expect(form?.closest(".invisible")).not.toBeNull();
+    expect(sent.textContent).toContain("Opening your link…");
   });
 });

@@ -63,6 +63,7 @@ import {
   INLINE_LINK,
   NewPasswordHint,
 } from "@/components/authn/fields";
+import { Bar } from "@/components/authn/skeletons";
 import { useFormValidation } from "@/components/formValidation";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { PRIMARY_BUTTON } from "@/components/ui";
@@ -118,6 +119,21 @@ export interface SetPasswordFormProps<T> {
 
 const NEW_HERE = "new";
 const HAS_ACCOUNT = "existing";
+
+/** The form in grey: its heading, two lines and its boxes. */
+function FormWait() {
+  return (
+    <div role="status" className="absolute inset-0 overflow-hidden">
+      <span className="sr-only">Opening your link…</span>
+      <Bar className="h-6 w-3/5" />
+      <Bar className="mt-6 h-3.5 w-full" />
+      <Bar className="mt-2 h-3.5 w-2/3" />
+      <Bar className="mt-6 h-10 w-full" />
+      <Bar className="mt-6 h-10 w-full" />
+      <Bar className="mt-6 h-11 w-full" />
+    </div>
+  );
+}
 
 export function SetPasswordForm<T>({
   realm,
@@ -208,127 +224,132 @@ export function SetPasswordForm<T>({
   }
 
   return (
-    <>
-      <AuthHeading title={title} />
-      <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={valid.onSubmit(() => {
-          if (submit.isPending || token === "") return;
-          if (!known && confirmation !== password) {
-            confirmationField.current?.focus();
-            return;
-          }
-          feedback.run();
-        })}
-      >
-        <div className="space-y-2 text-body text-ink-muted">
-          {typeof intro === "function" ? intro(token) : intro}
-        </div>
+    // Until the link has been read there may be no form at all, so it only keeps its room,
+    // under grey: a link without its code never shows a form that is then taken away.
+    <div className="relative">
+      {ready ? null : <FormWait />}
+      <div className={`flex flex-col gap-5 ${ready ? "" : "invisible"}`}>
+        <AuthHeading title={title} />
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={valid.onSubmit(() => {
+            if (submit.isPending || token === "") return;
+            if (!known && confirmation !== password) {
+              confirmationField.current?.focus();
+              return;
+            }
+            feedback.run();
+          })}
+        >
+          <div className="space-y-2 text-body text-ink-muted">
+            {typeof intro === "function" ? intro(token) : intro}
+          </div>
 
-        {existing && (
-          <SegmentedControl
-            label="Do you have an account already?"
-            fill
-            options={[
-              { value: NEW_HERE, label: "I am new here" },
-              { value: HAS_ACCOUNT, label: "I have an account" },
-            ]}
-            value={known ? HAS_ACCOUNT : NEW_HERE}
-            onValueChange={(value) => {
-              setKnown(value === HAS_ACCOUNT);
-              // What was typed or refused was for the other kind of password.
-              setPassword("");
-              setConfirmation("");
-              submit.reset();
-              valid.reset();
-            }}
-          />
-        )}
+          {existing && (
+            <SegmentedControl
+              label="Do you have an account already?"
+              fill
+              options={[
+                { value: NEW_HERE, label: "I am new here" },
+                { value: HAS_ACCOUNT, label: "I have an account" },
+              ]}
+              value={known ? HAS_ACCOUNT : NEW_HERE}
+              onValueChange={(value) => {
+                setKnown(value === HAS_ACCOUNT);
+                // What was typed or refused was for the other kind of password.
+                setPassword("");
+                setConfirmation("");
+                submit.reset();
+                valid.reset();
+              }}
+            />
+          )}
 
-        {askForName && !known && (
+          {askForName && !known && (
+            <AuthField
+              label="Your name (optional)"
+              autoComplete="name"
+              autoCapitalize="words"
+              maxLength={200}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              hint="Shown to colleagues. You can change it later."
+            />
+          )}
+
           <AuthField
-            label="Your name (optional)"
-            autoComplete="name"
-            autoCapitalize="words"
-            maxLength={200}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            hint="Shown to colleagues. You can change it later."
-          />
-        )}
-
-        <AuthField
-          // Its own box in each case, so a phone's password manager reads it afresh.
-          key={known ? HAS_ACCOUNT : NEW_HERE}
-          label={known ? "Password" : "New password"}
-          name="password"
-          type="password"
-          reveals={known ? "password" : "new password"}
-          autoComplete={known ? "current-password" : "new-password"}
-          minLength={known ? undefined : MIN_PASSWORD_CHARS_BY_REALM[realm]}
-          maxLength={MAX_PASSWORD_CHARS}
-          valid={valid}
-          ask={known ? "Enter your password." : "Choose a password."}
-          inputRef={passwordField}
-          value={password}
-          onChange={(event) => {
-            setPassword(event.target.value);
-            // The refusal described the string that WAS submitted. The moment it is
-            // edited it describes nothing on screen, and leaving it up is a red field a
-            // person cannot clear by fixing it. `reset()` rather than a remembered copy
-            // of the refused password: nothing here should hold a credential longer than
-            // the request needed it (see `onSuccess`).
-            if (submit.isError) submit.reset();
-          }}
-          hint={known ? undefined : <NewPasswordHint password={password} realm={realm} />}
-          error={passwordRefusal}
-        />
-
-        {!known && (
-          <AuthField
-            label="Type it again"
-            name="password-again"
+            // Its own box in each case, so a phone's password manager reads it afresh.
+            key={known ? HAS_ACCOUNT : NEW_HERE}
+            label={known ? "Password" : "New password"}
+            name="password"
             type="password"
-            // Distinct from the field above's, because two controls named "Show password"
-            // on one form are two controls a screen-reader user cannot tell apart.
-            reveals="the repeated password"
-            autoComplete="new-password"
+            reveals={known ? "password" : "new password"}
+            autoComplete={known ? "current-password" : "new-password"}
+            minLength={known ? undefined : MIN_PASSWORD_CHARS_BY_REALM[realm]}
             maxLength={MAX_PASSWORD_CHARS}
             valid={valid}
-            ask="Type the same password again."
-            inputRef={confirmationField}
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
-            error={mismatch ? "These two do not match." : null}
+            ask={known ? "Enter your password." : "Choose a password."}
+            inputRef={passwordField}
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              // The refusal described the string that WAS submitted. The moment it is
+              // edited it describes nothing on screen, and leaving it up is a red field a
+              // person cannot clear by fixing it. `reset()` rather than a remembered copy
+              // of the refused password: nothing here should hold a credential longer than
+              // the request needed it (see `onSuccess`).
+              if (submit.isError) submit.reset();
+            }}
+            hint={known ? undefined : <NewPasswordHint password={password} realm={realm} />}
+            error={passwordRefusal}
           />
-        )}
 
-        {existing && known && (
-          // In a new tab: this page holds the invitation, which has left the address bar.
-          <Link
-            href={existing.forgotPath}
-            target="_blank"
-            className={`-mt-2 inline-flex items-center self-start text-body touch:min-h-11 ${INLINE_LINK}`}
+          {!known && (
+            <AuthField
+              label="Type it again"
+              name="password-again"
+              type="password"
+              // Distinct from the field above's, because two controls named "Show password"
+              // on one form are two controls a screen-reader user cannot tell apart.
+              reveals="the repeated password"
+              autoComplete="new-password"
+              maxLength={MAX_PASSWORD_CHARS}
+              valid={valid}
+              ask="Type the same password again."
+              inputRef={confirmationField}
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.target.value)}
+              error={mismatch ? "These two do not match." : null}
+            />
+          )}
+
+          {existing && known && (
+            // In a new tab: this page holds the invitation, which has left the address bar.
+            <Link
+              href={existing.forgotPath}
+              target="_blank"
+              className={`-mt-2 inline-flex items-center self-start text-body touch:min-h-11 ${INLINE_LINK}`}
+            >
+              <span>
+                Forgot your password?<span className="sr-only"> (opens in a new tab)</span>
+              </span>
+            </Link>
+          )}
+
+          {passwordRefusal === null && <AuthProblemNotice error={submit.error} />}
+
+          <ActionButton
+            type="submit"
+            className={AUTH_BUTTON}
+            status={feedback.status}
+            pendingLabel={pendingLabel}
           >
-            <span>
-              Forgot your password?<span className="sr-only"> (opens in a new tab)</span>
-            </span>
-          </Link>
-        )}
-
-        {passwordRefusal === null && <AuthProblemNotice error={submit.error} />}
-
-        <ActionButton
-          type="submit"
-          className={AUTH_BUTTON}
-          status={feedback.status}
-          pendingLabel={pendingLabel}
-        >
-          {existing && known ? existing.submitLabel : submitLabel}
-        </ActionButton>
-      </form>
-    </>
+            {existing && known ? existing.submitLabel : submitLabel}
+          </ActionButton>
+        </form>
+      </div>
+    </div>
   );
 }
 

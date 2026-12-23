@@ -131,6 +131,15 @@ describe("/auth/account", () => {
     return replace;
   }
 
+  it("draws no frame of its own for a person it is about to send on", async () => {
+    await renderSignInAccount(ME);
+
+    // The console's page has the one frame they see.
+    expect(await screen.findByText("Opening your account…")).toBeTruthy();
+    expect(screen.queryByText("Client console")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("sends a person in a business to the console's page, on the same row", async () => {
     const replace = await renderSignInAccount(ME);
 

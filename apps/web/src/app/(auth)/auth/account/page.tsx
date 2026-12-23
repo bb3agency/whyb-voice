@@ -9,18 +9,20 @@
  * there, anchor kept, so old links and bookmarks still land on the right row.
  */
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
+import { BrandWordmark } from "@/components/brand";
 import { BACK_LINK, EmailRow, SessionsSection } from "@/components/authn/accountSections";
 import { PasswordRow } from "@/components/authn/passwordRow";
 import { AccountPageSkeleton } from "@/components/authn/skeletons";
 import { Section } from "@/components/console/section";
 import { SettingRows } from "@/components/console/settingRow";
+import { LookMarker } from "@/components/lookMarker";
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useUnscopedMe } from "@/lib/api/hooks";
@@ -41,56 +43,36 @@ export default function ClientAccountPage() {
   return (
     <Providers>
       <ClientSessionProvider>
-        <AuthPageFrame realmLabel="Client console" width="page" ground="surface">
-          <div>
-            <header className="space-y-3">
-              <BackToConsole />
-              <h1 className="text-title text-ink">Your account</h1>
-            </header>
-            <div className="mt-6">
-              <AccountGate>
-                <ClientAccountBody />
-              </AccountGate>
-            </div>
-          </div>
-        </AuthPageFrame>
+        <AccountPage />
       </ClientSessionProvider>
     </Providers>
   );
 }
 
-/**
- * The realm's fail-closed gate, except that the wait is drawn as this page's own skeleton.
- * Every other state (unreachable, partial, signed out) is the shared gate's.
- */
-function AccountGate({ children }: { children: ReactNode }) {
-  const { status } = useClientSession();
-  if (status === "restoring") return <AccountPageSkeleton />;
-  return <ClientSessionGate>{children}</ClientSessionGate>;
+function AccountPage() {
+  const { status, session } = useClientSession();
+  if (session !== null) return <SignedInAccount />;
+  if (status === "restoring") return <OpeningAccount />;
+  return <AccountFrame />;
 }
 
 /**
- * `/c` rather than `/c/<slug>`: `/c` is the junction that resolves "which console is mine".
- * Absolute: on the apex the junction is served but `/c/<slug>` is refused. Not offered to a
- * person the server has said has no business, who has no console to go back to.
+ * Before it is known whether the person belongs here or in their business's console. Neither
+ * page's frame is drawn, so somebody sent on sees one page open and not two; the mark comes
+ * only when the wait is long enough to be noticed.
  */
-function BackToConsole() {
-  const { session } = useClientSession();
-  if (session !== null) return <BackUnlessNoBusiness />;
-  return <BackLink />;
-}
-
-function BackUnlessNoBusiness() {
-  const me = useUnscopedMe();
-  return hasNoBusiness(me) ? null : <BackLink />;
-}
-
-function BackLink() {
+function OpeningAccount() {
   return (
-    <Link href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={BACK_LINK}>
-      <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-      Back to your console
-    </Link>
+    <main className="flex flex-1 bg-app">
+      <LookMarker />
+      <h1 className="sr-only">Your account</h1>
+      <p role="status" className="sr-only">
+        Opening your account…
+      </p>
+      <div aria-hidden className="m-auto [animation:stage-in_200ms_800ms_both]">
+        <BrandWordmark height={36} />
+      </div>
+    </main>
   );
 }
 
@@ -100,20 +82,69 @@ function hasNoBusiness(me: ReturnType<typeof useUnscopedMe>): boolean {
   return me.error instanceof ApiProblem && me.error.status === 403 && me.error.code === "forbidden";
 }
 
-function ClientAccountBody() {
-  const { session, retry } = useClientSession();
+/** Mounted for as long as there is a session, so it asks who this is once. */
+function SignedInAccount() {
   // `useUnscopedMe` because this page is inside a session and outside an account.
   const me = useUnscopedMe();
-  const noBusiness = hasNoBusiness(me);
   const slug = me.data?.organization?.slug ?? null;
-
   useEffect(() => {
     // Absolute and a full load: on the apex this page is served but `/c/<slug>` is refused.
     if (slug) window.location.replace(clientConsoleUrl(clientAccountPath(slug)) + window.location.hash);
   }, [slug]);
 
-  // Held until the answer is in, so a person being sent on never sees this page first.
-  if (me.isPending || slug) return <AccountPageSkeleton />;
+  // Once the page has been drawn, asking again (Try again) keeps it on the screen.
+  const [drawn, setDrawn] = useState(false);
+  const stays = !me.isPending && slug === null;
+  useEffect(() => {
+    if (stays) setDrawn(true);
+  }, [stays]);
+  if (!stays && !drawn) return <OpeningAccount />;
+  return (
+    <AccountFrame noBusiness={hasNoBusiness(me)}>
+      {stays ? <ClientAccountBody me={me} /> : <AccountPageSkeleton />}
+    </AccountFrame>
+  );
+}
+
+/**
+ * The page's frame, and the realm's fail-closed gate in it. The wait of a session read again
+ * (the address was just verified) is drawn as this page's own skeleton; every other state
+ * (unreachable, partial, signed out) is the shared gate's.
+ */
+function AccountFrame({ noBusiness = false, children }: { noBusiness?: boolean; children?: ReactNode }) {
+  const { status } = useClientSession();
+  return (
+    <AuthPageFrame realmLabel="Client console" width="page" ground="surface">
+      <div>
+        <header className="space-y-3">
+          {/* A person the server has said has no business has no console to go back to. */}
+          {noBusiness ? null : <BackLink />}
+          <h1 className="text-title text-ink">Your account</h1>
+        </header>
+        <div className="mt-6">
+          {status === "restoring" ? <AccountPageSkeleton /> : <ClientSessionGate>{children}</ClientSessionGate>}
+        </div>
+      </div>
+    </AuthPageFrame>
+  );
+}
+
+/**
+ * `/c` rather than `/c/<slug>`: `/c` is the junction that resolves "which console is mine".
+ * Absolute: on the apex the junction is served but `/c/<slug>` is refused.
+ */
+function BackLink() {
+  return (
+    <Link href={clientConsoleUrl(CLIENT_CONSOLE_PATH)} className={BACK_LINK}>
+      <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
+      Back to your console
+    </Link>
+  );
+}
+
+function ClientAccountBody({ me }: { me: ReturnType<typeof useUnscopedMe> }) {
+  const { session, retry } = useClientSession();
+  const noBusiness = hasNoBusiness(me);
 
   return (
     <div className="flex flex-col gap-(--panel-gap,2.5rem)">
