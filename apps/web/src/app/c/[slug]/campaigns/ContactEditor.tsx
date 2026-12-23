@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ClipboardPaste, Download, FileUp, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 
 import { SearchField } from "@/components/arc/search-field";
@@ -30,10 +30,13 @@ import {
 import { ColumnPicker } from "./ColumnPicker";
 import {
   MAX_CONTACTS_PER_UPLOAD,
-  MAX_FILE_BYTES,
   SAMPLE_CSV,
+  WRONG_FILE,
   checkContacts,
   decodeTextFile,
+  fileContent,
+  fileProblem,
+  fromHeader,
   guessColumns,
   hasHeaderRow,
   newEntry,
@@ -98,13 +101,18 @@ export function ContactEditor({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
-  // "Added 4 rows" is about rows in this list: once they are added to the campaign and the list
-  // empties, the answer to that press is the only one left standing.
-  const [hadRows, setHadRows] = useState(entries.length > 0);
-  if (hadRows !== entries.length > 0) {
-    setHadRows(entries.length > 0);
-    if (hadRows) setNotice(null);
+  // "Added 4 rows" is about rows in this list: once they leave it, added to the campaign or
+  // removed, it is no longer true.
+  const [counted, setCounted] = useState(entries.length);
+  if (counted !== entries.length) {
+    setCounted(entries.length);
+    if (entries.length < counted) setNotice(null);
   }
+  // A sheet is read on the server, so rows typed or pasted meanwhile are in the list by the time
+  // its own arrive: they join the list as it stands then.
+  const latest = useRef(entries);
+  latest.current = entries;
+  const [reading, setReading] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<PendingFile | null>(null);
   // The list is only in this page until it is added to the campaign.
@@ -134,7 +142,7 @@ export function ContactEditor({
   const problems = checked.counts.invalid + checked.counts.duplicate;
 
   const addRows = (rows: ContactEntry[], source: string, dropped: string[]) => {
-    onChange([...entries, ...rows]);
+    onChange([...latest.current, ...rows]);
     setNotice(
       `Added ${formatCount(rows.length)} ${rows.length === 1 ? "row" : "rows"} from ${source}.` +
         (dropped.length ? ` Left out: ${dropped.join(", ")}.` : ""),
@@ -143,7 +151,7 @@ export function ContactEditor({
   };
 
   const append = (text: string, source: string) => {
-    const table = parseCsv(text);
+    const table = fromHeader(parseCsv(text));
     // A header row names its columns, so the owner says which is which before any row is
     // added; the choice starts from what they chose for this sheet last time.
     if (hasHeaderRow(table) && table.length > 1) {
@@ -160,23 +168,32 @@ export function ContactEditor({
   };
 
   const readFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
-      setNotice(`${file.name} is over 4 MB. Split it into smaller files.`);
+    if (!file || reading) return;
+    const refused = fileProblem(file);
+    if (refused) {
+      setNotice(refused);
       return;
     }
     let text: string;
+    setNotice(null);
+    setReading(file);
     try {
+      const bytes = /\.xlsx$/i.test(file.name) ? null : new Uint8Array(await file.arrayBuffer());
+      const content = bytes ? fileContent(bytes) : "workbook";
+      if (content === "other") {
+        setNotice(WRONG_FILE);
+        return;
+      }
       // An Excel sheet is read on the server into CSV text, then checked exactly as a CSV is.
-      text = /\.xlsx$/i.test(file.name)
-        ? (await contactsFromExcel(session, file)).csv
-        : decodeTextFile(new Uint8Array(await file.arrayBuffer()));
+      text = content === "text" && bytes ? decodeTextFile(bytes) : (await contactsFromExcel(session, file)).csv;
     } catch (failure) {
       // The server's own sentence when it refused the sheet; otherwise the file moved or was
       // locked after it was picked.
       const fallback = `${file.name} could not be opened. Pick it again.`;
       setNotice(failure instanceof ApiProblem ? (problemToast(failure, fallback).description ?? fallback) : fallback);
       return;
+    } finally {
+      setReading(null);
     }
     append(text, file.name);
   };
@@ -265,11 +282,8 @@ export function ContactEditor({
             }
             compact
             accept={CSV_ACCEPT}
-            validate={(file) =>
-              file.size > MAX_FILE_BYTES
-                ? "That file is over 4 MB. Split it into smaller files."
-                : null
-            }
+            validate={fileProblem}
+            sending={reading ? { file: reading, percent: null } : null}
             onFiles={([file]) => void readFile(file)}
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -304,13 +318,14 @@ export function ContactEditor({
                 accept={CSV_ACCEPT}
                 className="sr-only"
                 aria-label="Import an Excel or CSV file"
+                disabled={reading !== null}
                 onChange={(e) => {
                   void readFile(e.target.files?.[0]);
                   e.target.value = "";
                 }}
               />
               <FileUp aria-hidden className="h-3.5 w-3.5" />
-              Import Excel or CSV
+              {reading ? "Reading the file…" : "Import Excel or CSV"}
             </label>
             {pasteToggle}
             {addToggle}
@@ -358,7 +373,17 @@ export function ContactEditor({
       )}
 
       {panel === "add" && (
-        <div className="settings-enter flex flex-wrap items-end gap-2 border-l-2 border-line pl-4">
+        <form
+          noValidate
+          className="settings-enter flex flex-wrap items-end gap-2 border-l-2 border-line pl-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (phone.trim() === "") return;
+            onChange([...entries, newEntry(phone, name)]);
+            setPhone("");
+            setName("");
+          }}
+        >
           <label className="block min-w-0 flex-1 basis-40">
             <span className={FIELD_LABEL}>Phone</span>
             <input
@@ -374,18 +399,13 @@ export function ContactEditor({
             <input value={name} onChange={(e) => setName(e.target.value)} className={FIELD} />
           </label>
           <button
-            type="button"
+            type="submit"
             disabled={phone.trim() === ""}
-            onClick={() => {
-              onChange([...entries, newEntry(phone, name)]);
-              setPhone("");
-              setName("");
-            }}
             className={SECONDARY_BUTTON}
           >
             Add
           </button>
-        </div>
+        </form>
       )}
 
       {notice && (
@@ -430,11 +450,6 @@ export function ContactEditor({
               </button>
             )}
           </div>
-          {checked.refusal && (
-            <p role="alert" className="border-b border-line px-3 py-2 text-meta text-danger">
-              {checked.refusal}
-            </p>
-          )}
           <ContactTable
             rows={visible}
             variables={checked.variables}

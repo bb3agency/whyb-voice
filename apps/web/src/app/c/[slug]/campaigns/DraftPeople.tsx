@@ -2,7 +2,7 @@
 
 import { ListPlus } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, RestrictionNote, formatCount } from "@/components/ui";
 import { useAddContacts } from "@/lib/api/campaigns";
@@ -121,7 +121,23 @@ function AddPeoplePanel({
   // was added, so success needs no toast.
   const contactsFeedback = useActionFeedback(addContacts, { errorDisplay: "inline" });
   const { checked } = form;
+  const { batch } = checked;
+  const left = checked.ready.length - batch.contacts.length;
   const result = addContacts.data;
+  // A second press would be answered "0 added, all on the list" over the first one's count.
+  const onePress = useOnePress();
+  const add = () =>
+    onePress((release) =>
+      addContacts.mutate(batch.contacts, {
+        onSuccess: () => {
+          // Only what was sent goes: a row that could not be read, one changed or added while
+          // the list was on its way, and the people of the next upload all stay.
+          const settled = new Set(batch.settles);
+          form.setContacts((now) => now.filter((entry) => !settled.has(entry)));
+        },
+        onSettled: release,
+      }),
+    );
   return (
     <div className="space-y-8">
       <div className="space-y-3">
@@ -132,15 +148,24 @@ function AddPeoplePanel({
         <ActionButton
           variant="primary"
           title={refusal}
-          disabled={!canWrite || checked.refusal !== null}
+          disabled={!canWrite}
           status={contactsFeedback.status}
           pendingLabel="Adding"
           successLabel="Added"
-          onClick={() => addContacts.mutate(checked.ready, { onSuccess: () => form.setContacts([]) })}
+          onClick={add}
         >
           <ListPlus aria-hidden className="h-4 w-4" />
-          {checked.ready.length === 1 ? "Add 1 person to the campaign" : `Add ${formatCount(checked.ready.length)} people to the campaign`}
+          {left > 0
+            ? `Add the first ${formatCount(batch.contacts.length)} people`
+            : checked.ready.length === 1
+              ? "Add 1 person to the campaign"
+              : `Add ${formatCount(checked.ready.length)} people to the campaign`}
         </ActionButton>
+        )}
+        {left > 0 && (
+          <p className="text-meta text-ink-muted">
+            One upload takes no more. The other {formatCount(left)} stay here for your next press.
+          </p>
         )}
         {addContacts.error && <ProblemNotice error={addContacts.error} />}
       </div>

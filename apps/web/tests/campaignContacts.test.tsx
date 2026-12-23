@@ -9,6 +9,9 @@ import {
   MAX_CONTACTS_PER_UPLOAD,
   SAMPLE_CSV,
   checkContacts,
+  fileContent,
+  fileProblem,
+  fromHeader,
   normalizePhone,
   parseCsv,
   rowsToEntries,
@@ -179,20 +182,75 @@ describe("checking a list", () => {
     expect(list.counts.invalid).toBe(2);
   });
 
-  it("refuses a list larger than one upload takes", () => {
+  it("sends a list larger than one upload takes in turns, the first rows first", () => {
     const many: ContactEntry[] = Array.from({ length: MAX_CONTACTS_PER_UPLOAD + 1 }, (_, i) => ({
       id: String(i),
       phone: `98${String(i).padStart(8, "0")}`,
       name: "",
       vars: {},
     }));
-    expect(checkContacts(many).refusal).toMatch(/at most 5,000/);
+    const { batch, ready } = checkContacts(many);
+    expect(ready).toHaveLength(MAX_CONTACTS_PER_UPLOAD + 1);
+    expect(batch.contacts).toHaveLength(MAX_CONTACTS_PER_UPLOAD);
+    expect(batch.settles).toHaveLength(MAX_CONTACTS_PER_UPLOAD);
+    expect(batch.settles).not.toContain(many[MAX_CONTACTS_PER_UPLOAD]);
+  });
+
+  it("cuts an upload by its size too: a request takes 2 MB", () => {
+    const wide: ContactEntry[] = Array.from({ length: 1500 }, (_, i) => ({
+      id: String(i),
+      phone: `98${String(i).padStart(8, "0")}`,
+      name: "",
+      vars: Object.fromEntries(Array.from({ length: 10 }, (_, v) => [`note${v}`, "క".repeat(100)])),
+    }));
+    const { batch } = checkContacts(wide);
+    expect(batch.contacts.length).toBeGreaterThan(100);
+    expect(batch.contacts.length).toBeLessThan(1500);
+    const sent = JSON.stringify({ contacts: batch.contacts });
+    expect(new TextEncoder().encode(sent).length).toBeLessThanOrEqual(2 * 1024 * 1024);
+  });
+
+  it("is done with a later duplicate of a row it sends, never with one it could not read", () => {
+    const rows = entries("phone,name\n9876543210,Priya\n12345,Bad\n9876543210,Priya again");
+    expect(checkContacts(rows).batch.settles.map((entry) => entry.name)).toEqual(["Priya", "Priya again"]);
   });
 
   it("carries variables as `custom`", () => {
     expect(checkContacts(entries("phone,slot\n9876543210,4pm")).ready).toEqual([
       { phone: "+919876543210", custom: { slot: "4pm" } },
     ]);
+  });
+});
+
+describe("other people's files", () => {
+  it("finds the column names under a title and a date", () => {
+    const text = "Customer contact list 2026,,\nExported 12 Dec,,\n\nSl No,Customer name,Mobile\n1,Priya,9876543210";
+    expect(rowsToEntries(fromHeader(parseCsv(text))).entries).toMatchObject([
+      { phone: "9876543210", name: "Priya", vars: { "Sl No": "1" } },
+    ]);
+  });
+
+  it("reads the delimiter from the first line that has one", () => {
+    expect(parseCsv("Customer list\nphone;name\n9876543210;Priya")[1]).toEqual(["phone", "name"]);
+  });
+
+  it("finds the phone and the name by what they hold when no column is named", () => {
+    expect(entries("1,Priya,9876543210\n2,రవి,98765 01234")).toMatchObject([
+      { phone: "9876543210", name: "Priya" },
+      { phone: "98765 01234", name: "రవి" },
+    ]);
+    expect(entries("9876543210\n9876501234")).toMatchObject([{ name: "" }, { name: "" }]);
+  });
+
+  it("knows a file by what is in it, and refuses one that is no list", () => {
+    expect(fileContent(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe("workbook");
+    expect(fileContent(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0]))).toBe("other");
+    expect(fileContent(new TextEncoder().encode("%PDF-1.7"))).toBe("other");
+    expect(fileContent(new TextEncoder().encode("phone,name"))).toBe("text");
+    expect(fileContent(new Uint8Array([0xff, 0xfe, 0x70, 0]))).toBe("text");
+    expect(fileProblem(new File(["x"], "list.xls"))).toMatch(/Save it as Excel \(\.xlsx\) or CSV/);
+    expect(fileProblem(new File([], "list.csv"))).toMatch(/is empty/);
+    expect(fileProblem(new File(["x"], "list.CSV"))).toBeNull();
   });
 });
 
@@ -246,6 +304,20 @@ describe("the contact editor", () => {
     });
     fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
     expect(await screen.findByText(/This sheet has no phone column\./)).toBeTruthy();
+  });
+
+  it("keeps a row typed while a sheet is being read", async () => {
+    let answer: (value: { csv: string; rows: number }) => void = () => undefined;
+    vi.mocked(contactsFromExcel).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
+    fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [new File(["x"], "list.xlsx")] } });
+    expect(await screen.findByRole("progressbar", { name: "Sending your file" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Phone" }), { target: { value: "98765 00000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    // No column names, so its rows join the list as soon as they arrive.
+    answer({ csv: "9876543210,Priya", rows: 1 });
+    expect(await screen.findByText("2 ready")).toBeTruthy();
   });
 
   it("removes a row, and clears every row that will not be called in one press", async () => {

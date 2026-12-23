@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import {
   consentCollectedAt,
@@ -70,7 +70,7 @@ export interface CampaignFormState {
   setTemplateId: (value: string) => void;
   /** The contact list as the editor holds it, before upload. */
   contacts: ContactEntry[];
-  setContacts: (value: ContactEntry[]) => void;
+  setContacts: Dispatch<SetStateAction<ContactEntry[]>>;
   consentSource: ConsentSource | "";
   setConsentSource: (value: ConsentSource | "") => void;
   consentDate: string;

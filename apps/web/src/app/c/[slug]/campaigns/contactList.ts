@@ -2,8 +2,8 @@
  * A campaign's contact list, as the browser holds it before upload: parsing, checking and
  * the request it becomes. React-free so the rules are tested without a render.
  *
- * Every limit here is the server's, mirrored so a list is refused (or a row marked) before
- * the click rather than by a 422 that rejects the whole upload:
+ * Every limit here is the server's, mirrored so a list is cut into uploads (`firstBatch`) or a
+ * row marked before the click rather than by a 422 that rejects the whole upload:
  * - `AddContactsIn.contacts` is 1–5,000 rows (`apps/api/campaigns/routes.py:129`);
  * - `ContactIn.phone` is 8–20 characters and `name` at most 120 (`routes.py:118-119`);
  * - `custom` holds at most 10 variables, names up to 128 and values up to 200 characters
@@ -66,8 +66,14 @@ export interface CheckedList {
   counts: { ready: number; invalid: number; duplicate: number };
   /** The variable columns, in first-seen order. */
   variables: string[];
-  /** Why the list as a whole cannot be sent, if it cannot. */
-  refusal: string | null;
+  /** What the next upload sends: the first ready rows, as many as one request takes. */
+  batch: UploadBatch;
+}
+
+export interface UploadBatch {
+  contacts: ContactPayload[];
+  /** The rows these answer for, a later duplicate of one included: done with once it is sent. */
+  settles: ContactEntry[];
 }
 
 /**
@@ -82,6 +88,28 @@ export function decodeTextFile(bytes: Uint8Array): string {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
+/** What a file is by its first bytes, whatever its name says: a workbook saved as ".csv" is common. */
+export type FileContent = "workbook" | "text" | "other";
+
+export function fileContent(bytes: Uint8Array): FileContent {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) return "workbook";
+  if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)) return "text";
+  const start = bytes.subarray(0, 1024);
+  const pdf = start[0] === 0x25 && start[1] === 0x50 && start[2] === 0x44 && start[3] === 0x46;
+  // No text file holds a zero byte; the old Excel format, pictures and the rest all do.
+  return pdf || start.includes(0) ? "other" : "text";
+}
+
+const LIST_FILE = /\.(xlsx|csv|tsv|txt)$/i;
+export const WRONG_FILE = "Save it as Excel (.xlsx) or CSV, then choose it again.";
+
+/** Why a file is not read, before it is opened, or null. */
+export function fileProblem(file: File): string | null {
+  if (!LIST_FILE.test(file.name) && file.type !== "text/csv") return WRONG_FILE;
+  if (file.size === 0) return `${file.name} is empty.`;
+  return file.size > MAX_FILE_BYTES ? `${file.name} is over 4 MB. Split it into smaller files.` : null;
+}
+
 /**
  * CSV text → rows of cells. Handles a byte-order mark, CRLF / LF / CR line ends, quoted
  * fields with embedded commas, quotes (`""`) and line breaks, and the delimiter an Excel
@@ -90,8 +118,9 @@ export function decodeTextFile(bytes: Uint8Array): string {
  */
 export function parseCsv(input: string): string[][] {
   const text = input.replace(/^﻿/, "");
-  const firstLine = text.split(/\r\n|\n|\r/, 1)[0] ?? "";
-  const delimiter = pickDelimiter(firstLine);
+  // A title line over the columns has no delimiter, so the first line that has one decides.
+  const top = text.slice(0, 20_000).split(/\r\n|\n|\r/, TOP_LINES);
+  const delimiter = pickDelimiter(top.find((line) => /[,;\t]/.test(line)) ?? "");
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -216,6 +245,40 @@ function phoneColumn(header: string[], body: string[][]): number {
   return best;
 }
 
+/** How far down a sheet its column names may start, under a title or an empty line. */
+const TOP_LINES = 10;
+
+/**
+ * The table from its column names on. Exports put a title, a date or a note over them, and
+ * read as rows those hid the column names, so every person in the file came out unreadable.
+ */
+export function fromHeader(table: string[][]): string[][] {
+  const filled = (cells: string[]) => cells.filter((cell) => cell !== "").length;
+  let start = 0;
+  for (let i = 0; i < Math.min(TOP_LINES, table.length); i += 1) {
+    if (table[i].some((cell) => normalizePhone(cell))) break;
+    if (hasHeaderRow(table.slice(i, i + 1)) && (i === 0 || !hasHeaderRow([table[start]]) || filled(table[i]) > filled(table[start]))) start = i;
+  }
+  return table.slice(start);
+}
+
+/** Which column of a list without column names holds the phone, and which the name. */
+function columnsByContent(table: string[][]): { phone: number; name: number } {
+  const width = table.reduce((most, cells) => Math.max(most, cells.length), 0);
+  const count = (index: number, is: (cell: string) => boolean) =>
+    table.reduce((total, cells) => total + (is(cells[index] ?? "") ? 1 : 0), 0);
+  let phone = 0;
+  let most = 0;
+  for (let i = 0; i < width; i += 1) {
+    const readable = count(i, (cell) => normalizePhone(cell) !== null);
+    if (readable > most) [phone, most] = [i, readable];
+  }
+  for (let i = 0; i < width; i += 1) {
+    if (i !== phone && count(i, (cell) => /\p{L}/u.test(cell)) > 0) return { phone, name: i };
+  }
+  return { phone, name: -1 };
+}
+
 let nextId = 0;
 const newId = () => `c${(nextId += 1)}`;
 
@@ -293,9 +356,9 @@ export function rowsWithColumns(table: string[][], roles: ColumnRole[]): Contact
 }
 
 /**
- * Cells → entries with the guessed columns (`guessColumns`). Without a header the first
- * column is the phone and the second the name, and nothing else is kept, because a variable
- * needs a name. `dropped` names the header columns left out. `callerNoun` is what the
+ * Cells → entries with the guessed columns (`guessColumns`). Without a header the phone and the
+ * name are found by what the cells hold, and nothing else is kept, because a variable needs a
+ * name. `dropped` names the header columns left out. `callerNoun` is what the
  * business calls its callers (`BusinessCapabilities.callerNoun`), when known.
  */
 export function rowsToEntries(
@@ -305,8 +368,9 @@ export function rowsToEntries(
 ): { entries: ContactEntry[]; dropped: string[] } {
   if (table.length === 0) return { entries: [], dropped: [] };
   if (!hasHeaderRow(table)) {
+    const at = columnsByContent(table);
     return {
-      entries: table.map((cells) => ({ id: newId(), phone: cells[0] ?? "", name: cells[1] ?? "", vars: {} })),
+      entries: table.map((cells) => ({ id: newId(), phone: cells[at.phone] ?? "", name: cells[at.name] ?? "", vars: {} })),
       dropped: [],
     };
   }
@@ -339,7 +403,25 @@ export function checkContacts(entries: ContactEntry[]): CheckedList {
       });
     }
   }
-  return { rows, ready, counts, variables, refusal: refusalFor(ready) };
+  return { rows, ready, counts, variables, batch: firstBatch(rows, ready) };
+}
+
+/** The first ready rows one request takes, by its count and by its size. */
+function firstBatch(rows: CheckedRow[], ready: ContactPayload[]): UploadBatch {
+  const encoder = new TextEncoder();
+  let bytes = '{"contacts":[]}'.length;
+  let taken = 0;
+  while (taken < Math.min(ready.length, MAX_CONTACTS_PER_UPLOAD)) {
+    bytes += encoder.encode(JSON.stringify(ready[taken])).length + 1;
+    if (bytes > MAX_BODY_BYTES) break;
+    taken += 1;
+  }
+  const contacts = ready.slice(0, taken);
+  const sent = new Set(contacts.map((contact) => contact.phone));
+  return {
+    contacts,
+    settles: rows.flatMap(({ entry, status }) => (status.kind !== "invalid" && sent.has(status.e164) ? [entry] : [])),
+  };
 }
 
 function verdict(entry: ContactEntry, seen: Set<string>): RowStatus {
@@ -353,17 +435,6 @@ function verdict(entry: ContactEntry, seen: Set<string>): RowStatus {
   if (seen.has(e164)) return { kind: "duplicate", e164 };
   seen.add(e164);
   return { kind: "ready", e164 };
-}
-
-function refusalFor(ready: ContactPayload[]): string | null {
-  if (ready.length > MAX_CONTACTS_PER_UPLOAD) {
-    return `One upload takes at most ${MAX_CONTACTS_PER_UPLOAD.toLocaleString("en-IN")} contacts. Remove some, and add the rest from the campaign afterwards.`;
-  }
-  const bytes = new TextEncoder().encode(JSON.stringify({ contacts: ready })).length;
-  if (bytes > MAX_BODY_BYTES) {
-    return "This list is too large to send in one upload. Remove some columns or rows, and add the rest from the campaign afterwards.";
-  }
-  return null;
 }
 
 /**
