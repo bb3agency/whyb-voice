@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BusinessCopySection, NEEDS_DETAILS, REFRESH_REQUEST, lastRefreshed, notJudged } from "@/app/c/[slug]/settings/business/BusinessCopySection";
+import { BusinessCopySection, NEEDS_DETAILS, REFRESH_REQUEST, notJudged } from "@/app/c/[slug]/settings/business/BusinessCopySection";
 import { TeachBox, exampleSentences } from "@/app/c/[slug]/knowledge/TeachBox";
 import {
   BusinessCopyPanel,
@@ -186,7 +186,7 @@ describe("the Business profile's examples row", () => {
   it("says when they were written and asks Pip for a refresh", async () => {
     const asked = listenToPip();
     const { calls } = await renderClientPage(<Section />, { "/v1/business-copy": LANDED });
-    expect(await screen.findByText(lastRefreshed(LANDED, false, false))).toBeTruthy();
+    expect(await screen.findByText("19 Oct, 10:00 am")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Refresh now: / }));
     });
@@ -236,7 +236,7 @@ describe("the Business profile's examples row", () => {
     expect(notJudged(judged)).toBe(false);
     expect(notJudged({ ...LANDED, refreshing: true })).toBe(false);
     await renderClientPage(<Section />, { "/v1/business-copy": judged });
-    expect(await screen.findByText(lastRefreshed(judged, false, false))).toBeTruthy();
+    expect(await screen.findByText("19 Oct, 10:00 am")).toBeTruthy();
     expect(screen.queryByText("Still learning what your business does")).toBeNull();
   });
 

@@ -304,20 +304,21 @@ describe("Y6-05 switching how to answer the business profile keeps unsaved typin
   }
 
   it("asks before One at a time throws the typing away, and Keep editing keeps it", async () => {
-    const { container } = await renderClientPage(<BusinessProfileScreen />, {
+    await renderClientPage(<BusinessProfileScreen />, {
       "/v1/me": PROFILE_OWNER,
       "/v1/business-profile": profile(),
     });
-    await screen.findAllByRole("button", { name: "Save" });
-    const address = Array.from(container.querySelectorAll("input")).find(
-      (box) => box.value === "12 MG Road, Hyderabad",
-    ) as HTMLInputElement;
+    const address = (await screen.findByDisplayValue("12 MG Road, Hyderabad")) as HTMLTextAreaElement;
+    // Nothing to save until something is typed; then the topic offers it.
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     fireEvent.change(address, { target: { value: "14 MG Road, Hyderabad" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "One at a time" }));
     const ask = await screen.findByRole("dialog", { name: "Leave without saving?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
     expect(screen.queryByRole("dialog", { name: "Leave without saving?" })).toBeNull();
+    expect(address.isConnected).toBe(true);
     expect(address.value).toBe("14 MG Road, Hyderabad");
   });
 });
@@ -327,7 +328,7 @@ describe("Y6-05b the one-at-a-time wizard asks too", () => {
 
   it("asks before All answers throws a half-typed step away", async () => {
     window.history.replaceState(null, "", "/?mode=steps&step=branches");
-    const { container } = await renderClientPage(<BusinessProfileScreen />, {
+    await renderClientPage(<BusinessProfileScreen />, {
       "/v1/me": { ...OWNER, permissions: ["org:read", "org:manage", "agents:read"] },
       "/v1/business-profile": {
         ...businessProfileFixture(),
@@ -336,12 +337,13 @@ describe("Y6-05b the one-at-a-time wizard asks too", () => {
       },
       "POST /v1/business-profile/setup": businessProfileFixture(),
     });
-    const typed = () =>
-      Array.from(container.querySelectorAll("input")).find((box) => box.value === "12 MG Road, Hyderabad");
-    await waitFor(() => expect(typed()).toBeTruthy());
-    fireEvent.change(typed() as HTMLInputElement, { target: { value: "14 MG Road, Hyderabad" } });
+    const address = (await screen.findByDisplayValue("12 MG Road, Hyderabad")) as HTMLTextAreaElement;
+    fireEvent.change(address, { target: { value: "14 MG Road, Hyderabad" } });
     fireEvent.click(screen.getByRole("radio", { name: "All answers" }));
-    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeTruthy();
+    const ask = await screen.findByRole("dialog", { name: "Leave without saving?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    expect(address.isConnected).toBe(true);
+    expect(address.value).toBe("14 MG Road, Hyderabad");
   });
 });
 

@@ -70,8 +70,8 @@ export function notJudged(data: BusinessCopy): boolean {
   return !data.refreshing && Object.values(data.capabilities).every((c) => c.applies === null);
 }
 
-/** The row's value, in plain words. Exported for the test. */
-export function lastRefreshed(data: BusinessCopy | undefined, pending: boolean, failed: boolean): string {
+/** The row's value, in plain words. */
+function lastRefreshed(data: BusinessCopy | undefined, pending: boolean, failed: boolean): string {
   if (pending) return "Checking…";
   if (failed || !data) return "Could not check just now";
   if (data.refreshing) return `${ASSISTANT_NAME} is writing them now`;
