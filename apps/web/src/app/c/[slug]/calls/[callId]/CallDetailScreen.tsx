@@ -737,8 +737,8 @@ export function CallDetailScreen({
               {notes}
               {/* Told apart from the facts above: how the call ran, and what can be made of it. */}
               <Panel>
-                <Disclosure variant="inline" title="More about this call" defaultOpen={viewAsRequested} className="-my-2">
-                  <div className="space-y-6 pt-3">
+                <Disclosure variant="row" title="More about this call" defaultOpen={viewAsRequested}>
+                  <div className="space-y-6">
                     {talk}
                     {quality}
                     {steps}

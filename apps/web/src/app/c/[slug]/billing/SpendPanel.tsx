@@ -162,7 +162,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
                 <table className={`w-full text-body sm:min-w-[560px] ${CARD.table}`}>
                   <caption className="sr-only">Charge by agent</caption>
                   <thead className={CARD.head}>
-                    <tr className="border-b border-line text-left text-meta text-ink-muted">
+                    <tr className={CARD.headRow}>
                       <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
                       <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
                       <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
@@ -201,7 +201,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
                 <table className={`w-full text-body sm:min-w-[640px] ${CARD.table}`}>
                   <caption className="sr-only">Your costliest calls</caption>
                   <thead className={CARD.head}>
-                    <tr className="border-b border-line text-left text-meta text-ink-muted">
+                    <tr className={CARD.headRow}>
                       <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
                       <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
                       <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>

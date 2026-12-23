@@ -181,12 +181,12 @@ function Measuring({ data }: { data: OpeningTest }) {
       )}
       <table className="w-full text-meta">
         <caption className="sr-only">The two openings so far</caption>
-        <thead className="text-ink-muted">
+        <thead className="text-[12px] text-ink-faint">
           <tr>
-            <th scope="col" className="text-left font-emphasis">Opening</th>
-            <th scope="col" className="text-right font-emphasis">Picked up</th>
-            <th scope="col" className="text-right font-emphasis">Stayed</th>
-            <th scope="col" className="text-right font-emphasis">Goal reached</th>
+            <th scope="col" className="text-left">Opening</th>
+            <th scope="col" className="text-right">Picked up</th>
+            <th scope="col" className="text-right">Stayed</th>
+            <th scope="col" className="text-right">Goal reached</th>
           </tr>
         </thead>
         <tbody className="text-ink">

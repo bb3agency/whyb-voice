@@ -93,7 +93,7 @@ export function CallNoticesScreen() {
         side={
           notices.data ? (
             <Panel>
-              <Disclosure variant="inline" headingLevel={2} title="How these work">
+              <Disclosure variant="row" title="How these work">
                 {/* The reasoning, behind a tap; never a control. */}
                 <div className="max-w-prose space-y-2 text-sm text-ink-muted">
                   {splitPromise(notices.data.truthful_answer_rule).rest && (

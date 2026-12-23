@@ -424,14 +424,14 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
         )}
         <table aria-label="What hosting a minute costs" className="w-full text-meta tabular-nums">
           <thead>
-            <tr className="align-bottom text-ink-muted">
-              <th scope="col" className="py-1.5 pr-3 text-left font-normal">
+            <tr className="align-bottom text-[12px] text-ink-faint">
+              <th scope="col" className="py-1.5 pr-3 text-left">
                 Minutes a month
               </th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-normal">
+              <th scope="col" className="py-1.5 pr-3 text-right">
                 Our server
               </th>
-              <th scope="col" className="py-1.5 text-right font-normal">
+              <th scope="col" className="py-1.5 text-right">
                 Pipecat Cloud
               </th>
             </tr>

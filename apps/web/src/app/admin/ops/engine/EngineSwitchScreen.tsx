@@ -170,7 +170,7 @@ function InUse({
             </div>
             <p className="text-body text-ink-muted">{agentsLine(engine)}</p>
           </div>
-          <Link href={`/admin/ops/engine/${engine.engine}`} className={SECONDARY_BUTTON}>
+          <Link href={`/admin/ops/engine/${engine.engine}`} className={SECONDARY_BUTTON_SM}>
             Open its settings
           </Link>
         </div>

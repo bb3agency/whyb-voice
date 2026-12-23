@@ -116,7 +116,7 @@ function Fact({
   tone: Tone;
 }) {
   return (
-    <div className="min-w-0 last:col-span-2 lg:last:col-span-1">
+    <div className="min-w-0 min-[18rem]:last:col-span-2 lg:last:col-span-1">
       <dt className="text-meta text-ink-muted">{label}</dt>
       <dd className="mt-1">
         {value === null ? (

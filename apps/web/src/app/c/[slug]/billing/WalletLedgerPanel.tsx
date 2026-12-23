@@ -126,8 +126,8 @@ export function WalletLedgerPanel({
                   Your credit history, newest first — {formatCountOf(ledger.data.entries.length, "entry", "entries")}
                 </caption>
                 <thead className={CARD.head}>
-                  <tr className="border-b border-line text-left text-meta text-ink-muted">
-                    <th scope="col" className="py-2 pr-3 font-semibold">
+                  <tr className={CARD.headRow}>
+                    <th scope="col" className="py-2 pr-3">
                       When
                     </th>
                     <th scope="col" className="py-2 pr-3">

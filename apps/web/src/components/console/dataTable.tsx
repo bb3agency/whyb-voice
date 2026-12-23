@@ -177,6 +177,8 @@ function cardOf(column: { header: string; card?: DataColumn<unknown>["card"] }) 
 export const CARD = {
   table: CARD_TABLE,
   head: "max-sm:hidden",
+  /** On the head's own `<tr>`: the size and grey of a `DataTable`'s column names. */
+  headRow: "border-b border-line text-left text-[12px] text-ink-faint",
   body: CARD_TABLE,
   row: CARD_ROW,
   title: CARD_TITLE,

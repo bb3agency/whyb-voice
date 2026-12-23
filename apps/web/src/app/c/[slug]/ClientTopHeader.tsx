@@ -100,7 +100,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
             {look ? (
               <ClientFind slug={slug} compact />
             ) : (
-              <h1 className="line-clamp-2 text-heading text-ink [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
+              <h1 className="line-clamp-2 text-heading text-ink max-[22rem]:text-body max-[22rem]:font-semibold [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
             )}
           </div>
 

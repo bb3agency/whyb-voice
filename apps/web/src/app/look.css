@@ -482,7 +482,7 @@
   inset: -0.75rem 0;
   z-index: var(--z-below);
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary h3 {
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary :is(h2, h3) {
   font-size: var(--text-heading);
   line-height: var(--text-heading--line-height);
 }

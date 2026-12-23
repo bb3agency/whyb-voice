@@ -286,7 +286,11 @@ function Problems({
               <li key={call.call_id}>
                 <Link href={href(`/c/${slug}/calls/${call.call_id}`)} className={SECONDARY_BUTTON_SM}>
                   <PhoneCall aria-hidden className="h-3.5 w-3.5" />
-                  Ring back, called {formatIST(call.at)}
+                  {/* On a phone the line over the list says it, and the time keeps to one line. */}
+                  <span>
+                    <span className="max-sm:sr-only">Ring back, called </span>
+                    {formatIST(call.at)}
+                  </span>
                 </Link>
               </li>
             ))}
