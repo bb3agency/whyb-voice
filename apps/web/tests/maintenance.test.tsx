@@ -525,7 +525,8 @@ describe("what a client sees", () => {
     const view = await renderClientPage(<MaintenanceBanner />, {
       "/v1/maintenance": () => new Promise<Response>((resolve) => (answer = resolve)),
     });
-    expect(view.container.textContent).toContain("Planned maintenance");
+    // The provider draws the page once it has restored the session; the server is still silent.
+    expect(await view.findByText(/Planned maintenance/)).toBeTruthy();
     answer(new Response(JSON.stringify({ state: "none" }), { status: 200 }));
     await waitFor(() => expect(view.container.textContent).toBe(""));
     expect(window.localStorage.getItem("whyb.last.maintenance")).toBeNull();
