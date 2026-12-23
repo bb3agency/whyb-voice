@@ -99,7 +99,9 @@ describe("SavedViewBar", () => {
       expect(await screen.findByText("You already have a view called Missed.")).toBeTruthy();
     };
     await refuse();
+    expect(document.activeElement).toBe(screen.getByLabelText("Name this view"));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Save this view" })));
     await waitFor(() => expect(screen.queryByText("You already have a view called Missed.")).toBeNull());
     await refuse();
     fireEvent.change(screen.getByLabelText("Name this view"), { target: { value: "Missed 2" } });

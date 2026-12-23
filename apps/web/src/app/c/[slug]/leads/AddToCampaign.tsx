@@ -118,7 +118,8 @@ export function AddToCampaign({
             aria-label="Campaign"
             value={chosen?.id ?? ""}
             onChange={(e) => setCampaignId(e.target.value)}
-            className={`${FIELD_INLINE} max-w-56`}
+            // A row to itself on a phone: beside the button its name was cut to two words.
+            className={`${FIELD_INLINE} max-sm:min-w-full! sm:max-w-56`}
           >
             {open.map((c) => (
               <option key={c.id} value={c.id}>

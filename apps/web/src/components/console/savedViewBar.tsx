@@ -117,6 +117,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
   const updatingThis = Boolean(save.variables?.viewId);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
+  const opener = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
   /** Whether dates that end today keep moving; null until the person says. */
   const [moving, setMoving] = useState<boolean | null>(null);
@@ -221,6 +222,9 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
             </label>
             <input
               id={`${ids}-name`}
+              // Pressing "Save this view" is asking to name it.
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -246,6 +250,8 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
                 setNaming(false);
                 setName("");
                 if (save.isError) save.reset();
+                // The button pressed goes away with the form.
+                window.requestAnimationFrame(() => opener.current?.focus());
               }}
               className={`${TEXT_ACTION} mx-0`}
             >
@@ -254,6 +260,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
           </form>
         ) : (
           <button
+            ref={opener}
             type="button"
             onClick={() => setNaming(true)}
             disabled={!canWrite}

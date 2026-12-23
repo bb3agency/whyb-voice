@@ -107,7 +107,8 @@ export function StartFollowUp({
         aria-label="Follow-up"
         value={chosen?.id ?? ""}
         onChange={(event) => setChosenId(event.target.value)}
-        className={`${FIELD_INLINE} max-w-56`}
+        // As the campaign picker: its name whole on a phone.
+        className={`${FIELD_INLINE} max-sm:min-w-full! sm:max-w-56`}
       >
         {startable.map((item) => (
           <option key={item.id} value={item.id}>
