@@ -169,7 +169,7 @@ export function CallTop({
               <span role="listitem" className="inline-flex items-center gap-1 text-ink">
                 {named ? <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue> : null}
                 {/* Its press area reaches past the line without setting the line's height. */}
-                <span className="-my-2 -mr-2 inline-flex touch:-my-3">
+                <span className={`-my-2 -mr-2 inline-flex touch:-my-3 touch:-mr-[15px] ${named ? "touch:-ml-2" : "-ml-2 touch:-ml-[15px]"}`}>
                   <CopyButton value={detail.caller_e164} label="Copy phone number" />
                 </span>
               </span>
@@ -185,7 +185,8 @@ export function CallTop({
               </span>
             ) : null}
             {source ? (
-              <span role="listitem" className="flex min-w-0 max-w-full">
+              // The link's press area reaches past its line, as the copy button's does.
+              <span role="listitem" className="flex min-w-0 max-w-full touch:-my-2.5">
                 <CallSourceLabel source={source} href={sourceHref(source)} />
               </span>
             ) : null}

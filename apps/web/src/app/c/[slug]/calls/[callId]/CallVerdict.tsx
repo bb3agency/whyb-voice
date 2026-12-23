@@ -89,7 +89,7 @@ export function CallVerdict({
         )}
       </div>
 
-      <div className="sm:order-last">{action}</div>
+      <div className={`empty:hidden ${live ? "order-last" : "sm:order-last"}`}>{action}</div>
 
       <div className="empty:hidden">
         <Summary detail={detail} />
@@ -249,15 +249,17 @@ function NextSteps({
         </Row>
       )}
       {callback && (
-        <Row term="Call back">
+        <Row term="Call-back">
           <span className={`tabular-nums ${callback.overdue ? "font-semibold text-warn" : ""}`}>
             {goalLed && !look && (
               <span className="mr-1.5 inline-flex align-middle">
                 <OutcomeDot kind="call_back" />
               </span>
             )}
-            {callback.state}
+            {/* The day and time stay on one line. */}
+            {callback.at ? `${callback.words} ${callback.at.replaceAll(" ", "\u00a0")}` : callback.words}
           </span>
+          {callback.overdue ? <span className="block font-semibold text-warn">Overdue</span> : null}
           {callback.why && <Aside>{callback.why}</Aside>}
           {callback.reason && <Aside>{callback.reason}</Aside>}
           {callback.nextTry && <Aside>{callback.nextTry}</Aside>}

@@ -477,10 +477,10 @@ function callbackWhy(callback: Callback): string {
 export function callbackLine(
   callback: Callback,
   now: Date = new Date(),
-): { state: string; overdue: boolean; why: string | null; reason: string | null; nextTry: string | null } {
+): { state: string; words: string; at: string | null; overdue: boolean; why: string | null; reason: string | null; nextTry: string | null } {
   const overdue = callbackOverdue(callback, now);
   const words = lookup(CALLBACK_WORDS, callback.status) ?? callback.status;
-  const timed = CALLBACK_TIMED.has(callback.status) ? `${words} ${callbackWhen(callback.due_at)}` : words;
+  const at = CALLBACK_TIMED.has(callback.status) ? callbackWhen(callback.due_at) : null;
   const waiting = callback.status === "scheduled";
   // A later try than the booked time is the only news `next_try_at` carries: the hours or
   // the lines pushed it.
@@ -489,7 +489,9 @@ export function callbackLine(
       ? callback.next_try_at
       : null;
   return {
-    state: overdue ? `${timed} · Overdue` : timed,
+    state: at ? `${words} ${at}` : words,
+    words,
+    at,
     overdue,
     why: waiting ? callbackWhy(callback) : null,
     reason: callback.blocked_reason ?? null,

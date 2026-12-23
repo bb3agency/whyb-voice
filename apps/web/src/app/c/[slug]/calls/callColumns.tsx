@@ -120,7 +120,7 @@ export function NeedsYouMark({
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-emphasis text-warn">
       <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
-      {overdue ? "Call back overdue" : "Needs you"}
+      {overdue ? "Call-back overdue" : "Needs you"}
     </span>
   );
 }

@@ -289,6 +289,18 @@ describe("the call detail screen", () => {
     expect((container.textContent ?? "").split(reason).length - 1).toBe(1);
   });
 
+  it("tells staff once what is the owner's, beside the greyed Call back", async () => {
+    await renderClientPage(
+      page,
+      routes(detail(), { "/v1/me": STAFF, "/v1/calls/c1/callback": { eligible: true, reason: null, rule: null } }),
+    );
+    expect(await screen.findByText("Call back and the full transcript are for account owners.")).toBeTruthy();
+    expect(screen.queryByText("The full transcript is for account owners.")).toBeNull();
+    expect(screen.queryByText(/^Only an account owner can call/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Call back" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /full transcript/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("keeps the redacted turns on screen when the raw transcript is refused", async () => {
     const { container } = await renderClientPage(
       page,

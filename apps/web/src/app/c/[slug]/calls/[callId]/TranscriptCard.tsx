@@ -52,6 +52,7 @@ export function TranscriptCard({
   rawPending,
   onRetryRaw,
   rawAccess,
+  reasonAbove = false,
   onToggleRaw,
   player,
   noRecording,
@@ -75,6 +76,8 @@ export function TranscriptCard({
   rawPending: boolean;
   onRetryRaw: () => void;
   rawAccess: RawTranscriptAccess;
+  /** Why the full transcript is held is already said on the page. */
+  reasonAbove?: boolean;
   onToggleRaw: () => void;
   /** The recording, or the line saying there is none. Kept in view while reading. */
   player: ReactNode;
@@ -152,7 +155,7 @@ export function TranscriptCard({
         {/* WHY THE CONTROL ABOVE IS DEAD, on the screen and not only in a tooltip.
             `RestrictionNote` renders nothing while `/v1/me` is in flight, so the sentence
             never flashes and is never retracted. */}
-        {hasWords && !rawAccess.allowed && <RestrictionNote reason={rawAccess.reason} />}
+        {hasWords && !rawAccess.allowed && !reasonAbove && <RestrictionNote reason={rawAccess.reason} />}
 
         {/* Which transcript this is, said before it is read. Quiet in the default view,
             louder in the raw one, which carries personal details. */}
@@ -222,10 +225,10 @@ export interface EnglishRetry {
 }
 
 function emptyTranscript(detail: Pick<CallDetail, "status" | "summary_state">): { message: string; hint?: string } {
-  if (detail.status === "in_progress") return { message: "The call is still going", hint: "It shows here when the call ends." };
-  if (detail.status !== "completed") return { message: "Nobody spoke on this call" };
-  if (detail.summary_state === "empty") return { message: "Nothing was said on this call" };
-  return { message: "No transcript yet", hint: "It arrives a few minutes after the call." };
+  if (detail.status === "in_progress") return { message: "The call is still going.", hint: "It shows here when the call ends." };
+  if (detail.status !== "completed") return { message: "Nobody spoke on this call." };
+  if (detail.summary_state === "empty") return { message: "Nothing was said on this call." };
+  return { message: "No transcript yet.", hint: "It arrives a few minutes after the call." };
 }
 
 function speakerName(speaker: string, detail: Pick<CallDetail, "agent_name" | "lead_name">): string {

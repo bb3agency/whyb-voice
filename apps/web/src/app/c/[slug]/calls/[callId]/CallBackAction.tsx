@@ -114,12 +114,14 @@ export function CallBackAction({
   }
 
   const picksUp = !write.allowed ? (
-    <RestrictionNote reason={write.reason} />
+    // Beside the button, wherever that stands.
+    buttonAbove ? null : <RestrictionNote reason={write.reason} />
   ) : spoke ? (
     <p className="text-meta text-ink-muted">Your agent picks up where this call stopped.</p>
   ) : null;
 
   if (buttonAbove) {
+    if (!picksUp && !lead) return null;
     return (
       <div className="space-y-2">
         {picksUp}

@@ -197,7 +197,7 @@ export function CallDetailScreen({
    * while impersonating" (D-22): D-587 made `leads:dispatch` writable in a view-as
    * session, so an operator now gets a working button and an audit row naming them.
    */
-  const write = useWriteAccess(session, "leads:dispatch", "place a call-back");
+  const write = useWriteAccess(session, "leads:dispatch", "call them back");
   // The save's own permission (`POST /v1/calls/{call_id}/test-case`), which Pip's
   // `call_test_prepare` also holds (D-822).
   const testWrite = useWriteAccess(session, "agents:write", "save a call as a test");
@@ -529,6 +529,9 @@ export function CallDetailScreen({
   // The page's one filled button, at the top under the look; why a call cannot be called back stays
   // with the verdict.
   const buttonAbove = look && !live && eligibility.data?.eligible === true;
+  // Why this person may not, said once and beside the actions: it stood in two panels, in two sentences.
+  const bothHeld = buttonAbove && !write.allowed && !write.unknown && !rawAccess.allowed && turns.length > 0;
+  const heldNote = bothHeld ? "Call back and the full transcript are for account owners." : buttonAbove ? write.reason : null;
 
   return (
     <div className={embedded ? "space-y-6" : look ? "flex flex-col gap-(--panel-gap) pb-12" : "space-y-8 pb-12"}>
@@ -550,10 +553,13 @@ export function CallDetailScreen({
           back={back}
           sourceHref={(source) => href(sourcePath(slug, source))}
           actions={
-            <>
-              {buttonAbove ? <CallBackButton callHref={callHref} write={write} /> : null}
-              {actions}
-            </>
+            <div className="flex flex-col gap-1.5 sm:items-end">
+              <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-auto">
+                {buttonAbove ? <CallBackButton callHref={callHref} write={write} /> : null}
+                {actions}
+              </div>
+              {heldNote ? <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{heldNote}</p> : null}
+            </div>
           }
         />
       ) : (
@@ -667,6 +673,7 @@ export function CallDetailScreen({
               rawPending={raw.isPending}
               onRetryRaw={() => raw.mutate()}
               rawAccess={rawAccess}
+              reasonAbove={bothHeld}
               onToggleRaw={toggleRaw}
               marker={(turn) => <MomentTag moments={momentsOnTurn.get(turn.idx) ?? []} className="mt-1" />}
               player={

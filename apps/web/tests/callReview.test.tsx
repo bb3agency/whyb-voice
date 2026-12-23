@@ -454,7 +454,7 @@ describe("the conversation", () => {
         }),
       ),
     );
-    expect(await screen.findByText("Nobody spoke on this call")).toBeTruthy();
+    expect(await screen.findByText("Nobody spoke on this call.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What they told you" })).toBeNull();
   });
 });
