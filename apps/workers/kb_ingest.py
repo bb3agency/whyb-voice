@@ -45,8 +45,10 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+import traceback
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
 
@@ -1150,10 +1152,15 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     )
     if failures:
         # Every other item has run; failing the tick now keeps the job's own retry, DLQ and
-        # alarm on what did not heal, instead of a green return over it.
-        raise KbSweepIncompleteError(
-            f"{len(failures)} item(s) raised: {', '.join(failures[:_SWEEP_FAILURES_NAMED])}"
+        # alarm on what did not heal, instead of a green return over it. The alarm is raised
+        # here because the one `job_failure` raises for a job names only the exception class.
+        named = f"{len(failures)} item(s) raised: {', '.join(failures[:_SWEEP_FAILURES_NAMED])}"
+        alert(
+            "WORKER_TERMINAL",
+            "kb_sweep_incomplete",
+            detail=f"The half-hourly knowledge sweep could not finish. {named}",
         )
+        raise KbSweepIncompleteError(named)
     return (
         f"redriven={redriven} typed={published} reparsed={reparsed} caught_up={caught_up} "
         f"links={checked} "
@@ -1212,15 +1219,29 @@ def _sweep_item_failed(failures: list[str], arm: str, item_id: UUID, exc: Except
     object cannot be read (a storage outage, a lost key) ended the sweep before every later
     re-drive, the typed-knowledge arm (D-658) and the link re-reads — and its `converting`
     mark rolled back with it, so the same row led the queue on every tick. Ids and the
-    exception class only: a driver or vendor error can quote the row or page it failed on
+    `_failure_name` only: a driver or vendor error can quote the row or page it failed on
     (hard rule 6).
     """
-    failures.append(f"{arm}:{item_id}:{type(exc).__name__}")
+    name = _failure_name(exc)
+    failures.append(f"{arm}:{item_id}:{name}")
     log.error(
         "kb_upload_sweep_item_failed",
         # A source id, or an agent id for the `catch_up` arm.
-        extra={"arm": arm, "item_id": str(item_id), "error": type(exc).__name__},
+        extra={"arm": arm, "item_id": str(item_id), "error": name},
     )
+
+
+def _failure_name(exc: Exception) -> str:
+    """The class, our own refusal code, and the line of ours it came from. Never the message."""
+    name = type(exc).__name__
+    if isinstance(exc, ProblemError):
+        name = f"{name}({exc.code})"
+    ours = [
+        frame
+        for frame in traceback.extract_tb(exc.__traceback__)
+        if "/apps/" in frame.filename.replace("\\", "/")
+    ]
+    return f"{name} at {Path(ours[-1].filename).name}:{ours[-1].lineno}" if ours else name
 
 
 async def _due_link_sources(due: Sequence[Any]) -> dict[tuple[UUID, UUID], str]:

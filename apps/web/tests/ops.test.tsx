@@ -3632,8 +3632,23 @@ describe("resetting a setting from its row", () => {
   });
 
   it("is not offered for a value that is already the default", async () => {
-    renderAdminPage(<OpsConfigPage />, configRoutes());
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: configList({ fields: [configField({ etag: '"0"' })] }) }),
+    );
     await screen.findByText("self_serve_inr_per_min");
     expect(screen.queryByRole("button", { name: /^Reset to default:/ })).toBeNull();
+    expect(screen.queryByText(/no longer works/)).toBeNull();
+  });
+
+  it("is offered for a stored value the release ignores, and says the default is in use", async () => {
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: configList({ fields: [configField({ etag: '"3"' })] }) }),
+    );
+    await screen.findByText(/The saved choice no longer works, so the default is used/);
+    fireEvent.click(screen.getByRole("button", { name: /^Reset to default:/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/The saved choice is taken away/)).toBeTruthy();
   });
 });

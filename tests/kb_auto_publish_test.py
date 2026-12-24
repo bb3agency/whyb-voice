@@ -310,12 +310,20 @@ async def test_one_item_that_raises_does_not_stop_the_rest_of_the_sweep(
         raise ConnectionError("object storage unreachable")
 
     monkeypatch.setattr(kb_ingest, "ingest_kb_source", _redrive_fails)
+    alarms: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        kb_ingest, "alert", lambda _stage, code, *, detail, **_: alarms.append((code, detail))
+    )
 
     try:
         with pytest.raises(
             kb_ingest.KbSweepIncompleteError, match=f"redrive:{broken}:ConnectionError"
         ):
             await kb_ingest.sweep_kb_uploads({})
+        assert [code for code, _ in alarms] == ["kb_sweep_incomplete"]
+        detail = alarms[0][1]
+        assert f"redrive:{broken}:ConnectionError at kb_ingest.py:" in detail
+        assert "unreachable" not in detail, "the message may quote the row it failed on"
         assert (await _source(tenant_id, created["id"])).is_active is True
     finally:
         # Out of the retryable set, so the next sweep on this database never sees it: an

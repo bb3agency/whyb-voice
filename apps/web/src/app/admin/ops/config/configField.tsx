@@ -45,9 +45,18 @@ export function etagOf(field: ConfigField): string | null {
   return typeof field.etag === "string" && field.etag.length > 0 ? field.etag : null;
 }
 
+/** The tag of a setting nobody has stored (`ConfigField.etag` on the server). */
+const NOTHING_STORED = '"0"';
+
+/** A value is stored and this release does not accept it, such as a model its maker switched off. */
+export function storedIsIgnored(field: ConfigField): boolean {
+  const tag = etagOf(field);
+  return field.editable && field.source === "default" && tag !== null && tag !== NOTHING_STORED;
+}
+
 /** Whether a stored value can be taken away: there is a row, and a default to fall back to. */
 export function canReset(field: ConfigField): boolean {
-  return field.editable && field.source === "db" && field.has_default;
+  return field.editable && field.has_default && (field.source === "db" || storedIsIgnored(field));
 }
 
 /** "Clear" when the default is no value at all, otherwise "Reset to default". */

@@ -208,6 +208,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "call_mistake_back": "record",
     # A client's knowledge upload has failed to publish for hours and is still being retried.
     "kb_ingest_stuck": "attention",
+    # Part of the half-hourly knowledge sweep failed; everything else in it ran.
+    "kb_sweep_incomplete": "attention",
     "engine_capability_absent": "attention",
     "engine_not_configured": "attention",
     # A number cannot be sold until an operator attests its monthly price (hard rule 7),
