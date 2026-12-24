@@ -209,7 +209,10 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
             return "trial_active"
         row = (
             await session.execute(
-                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
+                text(
+                    "SELECT billing_email, slug, name FROM organizations WHERE id = :tid "
+                    "AND deleted_at IS NULL AND status <> 'churned'"
+                ),
                 {"tid": tenant_id},
             )
         ).first()
@@ -228,8 +231,8 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         # true one.
         runway = await tier_minutes(session, tenant_id=tenant_id) if row is not None else ()
     if row is None:
-        # The tenant went away between the ledger write and this send. Nothing to do and
-        # nothing wrong: an erasure does exactly this.
+        # Closed or erased: credit still lapses on a closed account, and nobody can open the
+        # page this email asks them to add credit on.
         return "tenant_missing"
     billing_email, slug, business = row
 

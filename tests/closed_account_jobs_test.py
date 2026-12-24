@@ -34,6 +34,7 @@ from apps.workers import (
     push_alerts,
     rate_card_notice,
     trial_notices,
+    wallet_alerts,
 )
 from apps.workers.fleet_walk import WalkBudget
 from sqlalchemy import text
@@ -239,5 +240,9 @@ async def test_nobody_at_a_closed_account_is_alerted_or_written_to(
     assert await credit_expiry._promise_lapse_notices(tenant_id, now=now) == 0
     ends_soon = now + timedelta(days=2, hours=12)
     assert await trial_notices.notify_ending_if_due(tenant_id, now=ends_soon) == "none"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE tenant_trials SET status = 'expired', ended_at = now()"))
+    low = {"tenant_id": str(tenant_id), "level": "low", "balance_inr": "10"}
+    assert await wallet_alerts.notify_low_balance({"job_try": 1}, low) == "tenant_missing"
     monkeypatch.setattr(push_alerts, "candidates", _found)
     assert await push_alerts.sweep_one(tenant_id, first_subscribed_at=now, now=now) == 0
