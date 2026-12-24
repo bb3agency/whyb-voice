@@ -570,6 +570,23 @@ async def test_each_move_is_one_save_and_off_is_sarvam_for_everybody(
     assert told, "what the switch emptied is on record"
 
 
+async def test_putting_the_switch_back_to_its_default_is_sarvam_for_everybody_too(
+    carrier: FakeCarrier, ops: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def always(_session: Any) -> company_offer.HearingReadiness:
+        return company_offer.HearingReadiness(False, True, MAYNA_PRICE, SARVAM_PRICE, True)
+
+    monkeypatch.setattr(company_offer, "hearing_readiness", always)
+    tag = await _saves(ops, MAYNA.enabled, True)
+    await _saves(ops, MAYNA.test_accounts, str((await make_place()).tenant))
+    back = await ops.delete(
+        f"/v1/ops/config/{MAYNA.enabled}",
+        headers={"If-Match": tag, "X-Confirm-Action": f"revert_config:{MAYNA.enabled}"},
+    )
+    assert back.status_code == 200, back.text
+    assert await _stored() == {}
+
+
 async def test_the_card_says_what_is_missing_and_whom_sarvam_goes_on_hearing(
     carrier: FakeCarrier, ops: httpx.AsyncClient, account: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
