@@ -76,6 +76,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.lifecycle import release_account_numbers, restore_account_numbers
+from apps.api.agents.live_apply import queue_live_apply
 from apps.api.billing.plans import IST
 from apps.api.billing.service import get_balance, to_paise
 from apps.api.compliance.audit import write_audit
@@ -368,6 +369,15 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
         if before.is_closed:
             await enqueue_closure_notice(scoped, tenant_id=tenant_id, event=NOTICE_RESTORED)
             numbers = await restore_account_numbers(scoped)
+            # Nothing is published for a closed account, so its agents may hold older settings,
+            # a finished maintenance window's words or a healer's hold.
+            await queue_live_apply(
+                scoped,
+                scope="tenant",
+                tenant_id=tenant_id,
+                reason="account_reopened",
+                requested_by=principal.user_id,
+            )
             await write_audit(
                 scoped,
                 action="tenant.closure_reversed",

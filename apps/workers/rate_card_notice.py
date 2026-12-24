@@ -104,6 +104,7 @@ RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0)
 _WALLET_TENANTS = (
     "SELECT id FROM organizations "
     "WHERE billing_email IS NOT NULL AND billing_email <> '' AND deleted_at IS NULL "
+    "AND status <> 'churned' "
     "AND plan_tier = ANY(CAST(:tiers AS text[])) "
     "ORDER BY id LIMIT :limit"
 )

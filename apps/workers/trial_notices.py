@@ -57,6 +57,7 @@ from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.tenancy.members import account_is_open
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -397,6 +398,8 @@ async def notify_ending_if_due(tenant_id: UUID, *, now: datetime) -> EndingOutco
     async with tenant_session(tenant_id) as session:
         trial = await read_trial(session, tenant_id=tenant_id)
         if trial is None or not trial.is_active(at=now):
+            return "none"
+        if not await account_is_open(session, tenant_id):
             return "none"
         if trial.ends_at - now > ENDING_NOTICE_WINDOW:
             return "not_yet"

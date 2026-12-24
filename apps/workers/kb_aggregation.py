@@ -169,7 +169,7 @@ _LIVE_AGENTS_SQL = (
 _RECIPIENT_SQL = (
     "SELECT a.name, o.billing_email, o.name, o.slug FROM agents a "
     "JOIN organizations o ON o.id = a.tenant_id "
-    "WHERE a.id = :aid AND a.status = 'live'"
+    "WHERE a.id = :aid AND a.status = 'live' AND o.status <> 'churned'"
 )
 
 

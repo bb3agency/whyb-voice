@@ -65,8 +65,8 @@ MORNING_MINUTE: Final = 2
 RETRY_BACKOFF_S: Final = (300.0, 900.0)
 
 _OPTED_IN = text(
-    "SELECT id FROM organizations WHERE deleted_at IS NULL AND owner_digest_enabled "
-    "AND owner_digest_slot = :slot ORDER BY id"
+    "SELECT id FROM organizations WHERE deleted_at IS NULL AND status <> 'churned' "
+    "AND owner_digest_enabled AND owner_digest_slot = :slot ORDER BY id"
 )
 #: The claim: only the first run of the day moves the stamp.
 _CLAIM = text(
