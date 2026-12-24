@@ -658,7 +658,7 @@ describe("the page's structure asks for one thing, once", () => {
     // Both halves of the product: it answers, and it calls out.
     expect(said).toMatch(/answers your\s+phone\s+and calls your\s+leads/);
     for (const language of ["Telugu", "Hindi", "English"]) expect(said).toContain(language);
-    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(36);
+    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(32);
 
     const cta = hero!.querySelector('a[href="/signup"]');
     expect(cta).not.toBeNull();
@@ -682,10 +682,10 @@ describe("the page's structure asks for one thing, once", () => {
   it("answers what an owner asks, in one order, and stops", async () => {
     const { container } = render(await Home());
     const sections = [...container.querySelectorAll("main section")].map((section) => section.id);
-    expect(sections).toEqual(["", "", "trades", "capabilities", "on-call", "leads", "start", "cost", "rules", "faq", ""]);
+    expect(sections).toEqual(["", "", "capabilities", "trades", "on-call", "leads", "start", "cost", "rules", "faq", ""]);
   });
 
-  it("shows every kind of call at once, each with the page that explains it", async () => {
+  it("names every kind of call, each with a line and a picture", async () => {
     const { container } = render(await Home());
     const jobs = [...container.querySelectorAll("#capabilities li")];
     expect(jobs.map((job) => job.querySelector("h3")?.textContent)).toEqual([
@@ -694,21 +694,19 @@ describe("the page's structure asks for one thing, once", () => {
       "Calls new enquiries",
       "Calls a list",
       "Sends reminders",
-      "Passes the call to you",
+      "Passes calls to you",
       "Speaks three languages",
     ]);
     for (const job of jobs) {
       expect(job.querySelector("p")?.textContent).not.toBe("");
-      expect(job.querySelector('h3 a[href^="/"]')).not.toBeNull();
     }
   });
 
-  it("says of each trade what its own page says", async () => {
+  it("shows a call of each trade, with the door to its own page", async () => {
     const { container } = render(await Home());
     expect(container.querySelectorAll("#trades button")).toHaveLength(TRADES.length);
-    for (const { slug, answer } of TRADES) {
+    for (const { slug } of TRADES) {
       const shown = container.querySelector(`#trades [data-trade="${slug}"]`);
-      expect(shown?.textContent).toContain(answer);
       expect(shown?.querySelector(`a[href="/industries/${slug}"]`)).not.toBeNull();
     }
   });
@@ -733,7 +731,7 @@ describe("the page's structure asks for one thing, once", () => {
 
   it("sets every section's title at one size", async () => {
     const { container } = render(await Home());
-    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#rules) h2")].map((title) =>
+    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#rules):not(#trades) h2")].map((title) =>
       title.className.split(/\s+/).filter((token) => /^(?:sm:|lg:)?(?:text-\[|leading-)/.test(token)).sort().join(" "),
     );
     expect(sizes.length).toBeGreaterThan(3);

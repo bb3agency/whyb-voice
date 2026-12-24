@@ -13,7 +13,6 @@ import {
   type VoiceTier,
 } from "@/lib/api/rateCard";
 import { formatINRExact } from "@/lib/numberDisplay";
-import { WORKED_MONTH_CAVEAT, workedMonthRows } from "@/lib/workedMonth";
 
 import { Head, NAME, Section, WORDS } from "./frame";
 
@@ -43,15 +42,6 @@ const CELL = "flex flex-col px-4 py-7 sm:px-8 lg:py-12";
 
 export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
   const held = rateCard === null ? null : voiceNotOffered(rateCard);
-  const month =
-    rateCard?.worked_month == null
-      ? []
-      : workedMonthRows(
-          rateCard.worked_month,
-          "clear",
-          { clear: tierLabel(rateCard, "clear"), studio: tierLabel(rateCard, "studio") },
-          "priced above",
-        );
   return (
     <Section id="cost">
       <Head title="Pay by the minute">Same price on every pack. No setup fee.</Head>
@@ -89,19 +79,6 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
         <p className={`${WORDS} border-t border-line px-4 py-5 sm:px-8`}>
           {tierLabel(rateCard, held)}: {voiceNotOfferedNotice(rateCard)}
         </p>
-      ) : null}
-      {month.length > 0 ? (
-        <div className="border-t border-line px-4 py-6 sm:px-8 lg:py-8">
-          <ul className="grid gap-x-10 gap-y-5 md:grid-cols-2">
-            {month.map((row) => (
-              <li key={row.voice}>
-                <h3 className={`${NAME} tabular-nums`}>{row.headline}</h3>
-                <p className={`${WORDS} mt-1 tabular-nums`}>{row.breakdown}</p>
-              </li>
-            ))}
-          </ul>
-          <p className={`${WORDS} mt-4`}>{WORKED_MONTH_CAVEAT}</p>
-        </div>
       ) : null}
       <div className="flex flex-col gap-5 border-t border-line px-4 py-6 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
         <ul className="flex flex-col gap-2.5 lg:flex-row lg:gap-8">

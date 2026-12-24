@@ -30,7 +30,7 @@ function keepInView(event: MouseEvent<HTMLElement>) {
 /**
  * A list of names, one of them open on its picture. On a phone the open one spreads under its
  * name; from `lg` the names stand in a column and the open one's picture fills the tray beside
- * them.
+ * them, as `home/callTypes.tsx` shows its calls.
  *
  * The browser's own exclusive disclosure (`<details name>`) rather than state: it works without
  * script, the page's Find opens the right row, and a closed row's words stay in the markup. From

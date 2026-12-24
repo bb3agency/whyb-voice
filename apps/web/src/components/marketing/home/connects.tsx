@@ -11,10 +11,10 @@ const TOOLS: readonly { name: string; mark: string }[] = [
   { name: "Zoho CRM", mark: "zoho.ico" },
 ];
 
-/** The strip under the hero. These are tools it works with, never customers. A phone leaves it out: the call further down (`onCall.tsx`) names the same tools. */
+/** The strip under the hero. These are tools it works with, never customers. */
 export function Connects() {
   return (
-    <Section className="flex flex-wrap max-sm:hidden items-center gap-x-5 gap-y-4 px-4 py-5 sm:px-8 lg:justify-between">
+    <Section className="flex flex-wrap items-center gap-x-5 gap-y-4 px-4 py-5 sm:px-8 lg:justify-between">
       <h2 className="text-base text-ink-muted max-lg:w-full">
         <Link
           href="/integrations"
@@ -23,9 +23,9 @@ export function Connects() {
           Works with
         </Link>
       </h2>
-      <ul className="grid w-full justify-start gap-x-4 gap-y-3 min-[18rem]:grid-cols-[auto_auto] sm:contents">
+      <ul className="grid w-full justify-start gap-x-4 gap-y-3 min-[18rem]:grid-cols-[minmax(0,auto)_minmax(0,auto)] sm:contents">
         {TOOLS.map(({ name, mark }) => (
-          <li key={name} className="flex items-center gap-2 text-base font-emphasis text-ink-muted">
+          <li key={name} className="flex min-w-0 items-center wrap-anywhere gap-2 text-base font-emphasis text-ink-muted">
             <img
               src={`/brand/services/${mark}`}
               alt=""

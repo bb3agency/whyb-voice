@@ -14,7 +14,6 @@ import { Start } from "@/components/marketing/home/start";
 import { Trades } from "@/components/marketing/home/trades";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
-import { TRADES } from "@/lib/marketing/content";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
 
@@ -61,11 +60,11 @@ export const metadata: Metadata = publicPageMetadata({
  * ## The shape of the page
  *
  * SHOWN, NOT EXPLAINED, AND COMPLETE. The founder refused both ends on 24 Dec 2026: sixteen
- * phone screens ("a lot of scrolling"), then five that said too little ("very less informative").
+ * phone screens ("a lot of scrolling"), then six that said too little ("very less informative").
  * So every subject an owner asks about is here as a picture and one line, and the long answer is
  * on a page of its own. One column between two hairlines (`home/frame.tsx`):
  *
- *   hero → works with → a call of the visitor's own trade → the kinds of call → what it does
+ *   hero → works with → the kinds of call → a call of the visitor's own trade → what it does
  *   during one → the console → how to start → price → the rules → questions → closing
  *
  * ## Motion
@@ -93,8 +92,8 @@ export default async function Home() {
     <MarketingPage>
       <Hero open={open} rateCard={rateCard} />
       <Connects />
-      <Trades does={Object.fromEntries(TRADES.map(({ slug, answer }) => [slug, answer]))} />
       <Capabilities />
+      <Trades />
       <OnCall />
       <Screens />
       <Start />

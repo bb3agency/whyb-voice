@@ -388,9 +388,9 @@ describe("every scroll container can be reached from a keyboard", () => {
       "browser scrolls a focused option into view, so nothing hidden is out of a keyboard's " +
       "reach. A `tabIndex={0}` on the strip would add a second tab stop the pattern forbids. " +
       "The assertion checks the strip is that radio group.",
-    "components/marketing/home/capabilities.tsx":
-      "A phone's row of cards, each named by a link, so Tab walks the row and the browser " +
-      "scrolls the focused card into view. The assertion checks for the link.",
+    "components/marketing/home/callTypes.tsx":
+      "A phone's row of cards, each opening with a button, so Tab walks the row and the " +
+      "browser scrolls the focused card into view. The assertion checks for the button.",
     "components/marketing/home/trades.tsx":
       "A phone's row of buttons, reached the same way. The assertion checks for the button.",
     "components/marketing/why/pageHero.tsx":
