@@ -35,7 +35,7 @@ How it was looked at, by script in a real browser with the sample data (paying b
 | 20 | C | First agent, result of the call | "Reading your call" said twice, once while loading | `C/agents/first/ResultStep.tsx` | c646aabfa |
 | 21 | C | Any page with several failed reads | "Try again" up to 7 times, and nothing said of what | `K/ui.tsx` ProblemNotice | 57fb6431e: described by the notice's first line |
 | 22 | C | How agents speak: "Edit: ధన్యవాదాలు → thanks" and 12 like it | An English word and a Telugu one in one name | A name can have only one language | left: said by the voice of the page, and the Telugu stands beside it as text of its own, marked |
-| 23 | C | Leads and calls on a phone | The buttons a swipe shows (4 a row) are also in the row's menu, so they are met twice | `K/arc/swipe-actions.tsx` | left: each set is a group with the person's name, and taking them out would hide them from somebody who swipes with a reader |
+| 23 | C | Leads and calls on a phone | The buttons a swipe shows (4 a row) are also in the row's menu, so they are met twice | `K/arc/swipe-actions.tsx` | fixed 24 Dec: the swipe's buttons are for the finger only; the menu, which holds the same actions, is what a reader and the Tab key meet |
 
 ## Looked at and sound
 

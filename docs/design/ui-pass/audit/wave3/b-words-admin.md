@@ -73,7 +73,7 @@ The rate card's words and links, "Price a minute" and the do-not-call list (Add 
 | Place | What | Why |
 |---|---|---|
 | Menu: Switch engine; pages: voice platform, engine, our own call loop | Three words for what carries the calls | The menu's names are the server's too (`apps/api/copilot/admin_screens.py`), and the server's messages say "voice platform" |
-| Alerts | The alarm's name is its code (`outbox_stalled`) | `runbooks/alarm-index.md` is looked up by it |
+| Alerts | Fixed 24 Dec: the name in words, its code under it for `runbooks/alarm-index.md` | |
 | Commercials | A trade word for the terms of a plan | The page's name in the founder's use; asked on 23 Dec, the name stays |
 | Admin accounts, "Super admin" in amber | Amber means "look here" elsewhere | On purpose: the code says it marks the most power |
-| Copy at the server's end | Readiness, holds and alarms still say "outbound" and "spend cap" in some sentences | server |
+| Copy at the server's end | Nine sentences still say "outbound" and the like | With the other session, listed to it on 24 Dec |

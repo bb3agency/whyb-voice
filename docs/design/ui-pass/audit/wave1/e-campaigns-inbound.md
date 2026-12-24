@@ -24,9 +24,9 @@ Lens: somebody uses it for the first time, for real work. `C` = `apps/web/src/ap
 | 18 | C | /campaigns/[id], Settings, If nobody answers | "At most 5 days, so no one is called every day", though 5 days is a call on each of them | `OtherCallSettings.tsx` | 467482db2 |
 | 19 | C | Start campaign with one person | "It calls the 1 people on the list." | `StartCampaign.tsx` | 467482db2 |
 | 20 | C | /campaigns/[id], Checks, all done | "It cannot start until each one is answered." stands above "Everything checks out." | `C/campaigns/LaunchGate.tsx` | 467482db2 |
-| 21 | C | /campaigns/[id], Script, a script is there | The filled button still says "Let Pip write it", as if there were none; a line's page says "Write it again" | `CampaignWorkspace.tsx` | left: how campaigns look waits for the founder (23 Dec) |
+| 21 | C | /campaigns/[id], Script, a script is there | The filled button still says "Let Pip write it", as if there were none; a line's page says "Write it again" | `CampaignWorkspace.tsx` | fixed 24 Dec: "Write it again", as on a line; the look is unchanged |
 | 22 | C | /campaigns/[id], Script, 375 | "Each column is a step of the call", but a phone draws no columns | `CampaignFlow.tsx` | 467482db2 |
-| 23 | C | /campaigns/[id], Progress, How it calls, 1440 | A line stands over "Dialling" and none over "The call"; the two groups' rows are 1px apart | `C/campaigns/CampaignSettings.tsx` | left: how campaigns look waits for the founder (23 Dec) |
+| 23 | C | /campaigns/[id], Progress, How it calls, 1440 | A line stands over "Dialling" and none over "The call"; the two groups' rows are 1px apart | `C/campaigns/CampaignSettings.tsx` | fixed 24 Dec: no line over either, both begin at one height |
 | 24 | C | /campaigns/[id] and /inbound/[id], Integrations, After the call, 1440 | The switches stand 112px in from the edge the ones above touch, keeping room for a Customise button no row has | `C/campaigns/JobIntegrations.tsx` | 467482db2 |
 | 25 | C | /phone-number, a number's agent picked and not saved | Lost without a question | `C/phone-number/NumberAssignment.tsx` | aa0a23624 |
 | 26 | C | /phone-number?section=existing, Change, then Save with nothing changed | "Saved. Now dial the new codes.", though the codes are the same | `C/phone-number/ExistingNumber.tsx` | aa0a23624 |
