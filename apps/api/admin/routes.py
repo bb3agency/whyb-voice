@@ -3366,8 +3366,8 @@ async def record_commercial_terms(
             # told that rather than being asked to confirm.
             if principal.role is None or not role_has(principal.role, "ops:manage"):
                 raise ProblemError.forbidden(
-                    "Raising or removing a client's spend ceiling needs a superadmin. "
-                    "Tightening one, or setting a first ceiling, does not."
+                    "Raising or removing a client's spending limit needs a superadmin. "
+                    "Tightening one, or setting a first limit, does not."
                 )
             step_up.require(x_confirm_action, spend_ceiling_confirmation(tenant_id))
 

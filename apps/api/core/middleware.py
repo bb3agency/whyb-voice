@@ -628,8 +628,8 @@ def _shed_problem(status: PlatformStatus) -> ProblemError:
             detail=detail,
             status=503,
             remediation=(
-                "Nothing to do at your end — the console comes back on its own when the "
-                "window closes. Inbound calls are still being answered."
+                "Nothing to do at your end. The dashboard comes back by itself when the "
+                "window closes. Incoming calls are still answered."
             ),
             headers={"Retry-After": str(_retry_after_s(status.maintenance_ends_at))},
         )

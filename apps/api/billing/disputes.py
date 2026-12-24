@@ -406,8 +406,8 @@ async def _hold(session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts
             "ROUTE_HANDLER",
             "platform_fee_payment_disputed",
             detail="A platform-fee payment is disputed. Nothing was taken from the client's "
-            "calling credit; outbound is paused while the dispute is open. Decide on the fee "
-            "by hand: /admin/payments/disputes.",
+            "calling credit; outgoing calls are paused while the dispute is open. Decide on the "
+            "fee by hand: /admin/payments/disputes.",
             tenant_id=str(tenant_id),
             dispute_id=dispute.dispute_id,
         )

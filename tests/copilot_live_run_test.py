@@ -204,7 +204,7 @@ async def test_an_admin_answer_without_words_is_kept_as_what_it_did(
             proposal=CopilotProposalEvent(
                 token="t",
                 tool="platform_halt_outbound",
-                title="Stop all outbound calling",
+                title="Halt all outgoing calls",
                 summary="Halt it.",
                 object_type="platform_state",
                 object_id="1",
@@ -222,7 +222,7 @@ async def test_an_admin_answer_without_words_is_kept_as_what_it_did(
     body = {**BODY, "screen": ADMIN_SCREEN, "fields": [field]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
         frames = await _frames(http, "/v1/admin/copilot/ask", body, headers)
-    said = "I changed Reason." if kind == "fill" else "Stop all outbound calling. Halt it."
+    said = "I changed Reason." if kind == "fill" else "Halt all outgoing calls. Halt it."
     assert ("text" in [name for name, _ in frames]) is (kind == "fill")
     turns = await _stored(transcript.ADMIN, admin_id, None)
     assert [content for _id, role, content in turns if role == "assistant"] == [said]

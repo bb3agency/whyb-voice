@@ -165,8 +165,8 @@ class WhatsAppBlockedError(ProblemError):
             title="This number may not be contacted",
             detail="Sending a message to this number is blocked by a compliance rule.",
             remediation=(
-                "Check this number on the do-not-call screen and check the account's "
-                "outbound status before trying again."
+                "Check this number on the do-not-call screen, and whether the account may "
+                "call out, before trying again."
             ),
         )
 

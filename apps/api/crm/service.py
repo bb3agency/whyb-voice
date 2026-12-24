@@ -3720,7 +3720,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         # dispatching through it would fail at the gate anyway — say so here instead.
         raise ProblemError.business_rule(
             "callback_agent_inbound_only",
-            "This agent only answers calls; it cannot place a callback.",
+            "This agent only answers calls; it cannot call anybody back.",
         )
 
     age_days = (datetime.now(UTC) - created_at).days if created_at else 0

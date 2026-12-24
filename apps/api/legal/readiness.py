@@ -123,7 +123,7 @@ ROW_COPY: dict[str, _Copy] = {
         ),
     ),
     "big_red_switch": _Copy(
-        title="Outbound calling is halted platform-wide",
+        title="Outgoing calls are halted for every client",
         actor="whyb",
         next_step=(
             "Nothing to do at your end. Our operations team has stopped all outgoing "
@@ -332,7 +332,7 @@ async def readiness_rows(
         rows.append(
             _row(
                 "big_red_switch",
-                "Outbound calling is halted platform-wide by the operations team.",
+                "Our operations team has halted outgoing calls for every client.",
             )
         )
 
