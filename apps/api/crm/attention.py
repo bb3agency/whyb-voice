@@ -36,24 +36,59 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import owner_step
 
 from apps.api.agents.call_outcomes import outcome_lead_move
-from apps.api.agents.service import NEEDS_A_NUMBER_RULES
+from apps.api.agents.service import CLIENT_NUMBER_UNAVAILABLE_RULE, NEEDS_A_NUMBER_RULES
 from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.display import display_inr
+from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON
 from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
 from apps.api.campaigns import cut_short
 from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
 from apps.api.campaigns.service import campaigns_stopped_by_their_number
+from apps.api.compliance.autodialer import (
+    A2P_DECLARATION_MISSING_REASON,
+    A2P_DECLARATION_MISSING_RULE,
+    A2P_NUMBER_UNDECLARED_REASON,
+    A2P_NUMBER_UNDECLARED_RULE,
+)
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
+from apps.api.compliance.kyc import DIGILOCKER_REQUIRED_REASON
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
+from apps.api.compliance.outbound_pledge import (
+    PLEDGE_MISSING_REASON,
+    PLEDGE_MISSING_RULE,
+    PLEDGE_OUTDATED_REASON,
+    PLEDGE_OUTDATED_RULE,
+)
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_REASON, REGULATED_NUMBER_RULE
+from apps.api.compliance.service import (
+    ACCOUNT_CLOSED_REASON,
+    ACCOUNT_SUSPENDED_REASON,
+    DESTINATION_NOT_INDIA_REASON,
+    NO_CONSENT_RECORD_RULE,
+    TRUTHFUL_ANSWER_DRIFT_REASON,
+    TRUTHFUL_ANSWER_DRIFT_RULE,
+)
+from apps.api.compliance.trial_access import (
+    TRIAL_ENDED_REASON,
+    TRIAL_ENDED_RULE,
+    TRIAL_MINUTES_USED_REASON,
+    TRIAL_MINUTES_USED_RULE,
+    TRIAL_REFUSALS,
+)
 from apps.api.core.logging import get_logger
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
 from apps.api.engine.hosted_platform import remembers_callers
+from apps.api.ingest.service import (
+    NO_CONSENT_FIELD_RULE,
+    NO_FOLLOW_UP_RULE,
+    STALE_SUBMISSION_RULE,
+)
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
+from apps.api.legal.service import AGREEMENTS_REASON, AGREEMENTS_RULE
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers.redaction import redact
 
@@ -145,6 +180,47 @@ BLOCK_REMEDIES: dict[str, str] = {
     REGULATED_NUMBER_RULE: f"{REGULATED_NUMBER_REASON} Ring this person yourself.",
     "big_red_switch": "Outgoing calls are paused platform-wide. We are on it.",
     "disclosure_missing": "The agent has no AI disclosure line, so it may not dial.",
+    # What the account must do first, in the gate's own words.
+    "kyc_missing": "Your business is not verified yet. Verify it to start calling; until then, "
+    "call them yourself.",
+    "kyc_not_verified": "Your business check is not finished. Open Verify your business to see "
+    "what is left; until then, call them yourself.",
+    "kyc_digilocker_required": DIGILOCKER_REQUIRED_REASON,
+    PLEDGE_MISSING_RULE: PLEDGE_MISSING_REASON,
+    PLEDGE_OUTDATED_RULE: PLEDGE_OUTDATED_REASON,
+    AGREEMENTS_RULE: AGREEMENTS_REASON,
+    A2P_DECLARATION_MISSING_RULE: A2P_DECLARATION_MISSING_REASON,
+    A2P_NUMBER_UNDECLARED_RULE: A2P_NUMBER_UNDECLARED_REASON,
+    TRIAL_REFUSALS["live_outbound"][0]: TRIAL_REFUSALS["live_outbound"][1],
+    TRIAL_ENDED_RULE: TRIAL_ENDED_REASON,
+    TRIAL_MINUTES_USED_RULE: TRIAL_MINUTES_USED_REASON,
+    "payment_dispute": DISPUTE_HOLD_REASON,
+    "account_suspended": ACCOUNT_SUSPENDED_REASON,
+    "account_closed": ACCOUNT_CLOSED_REASON,
+    TRUTHFUL_ANSWER_DRIFT_RULE: TRUTHFUL_ANSWER_DRIFT_REASON,
+    "agent_inbound_only": "The agent chosen for new leads only answers calls. Choose one that "
+    "places calls in Call new leads, under Follow-ups.",
+    CLIENT_NUMBER_UNAVAILABLE_RULE: "You have no phone number this call can be made from. Get "
+    "one on Phone numbers.",
+    # About the person, or how the enquiry reached us.
+    "no_consent": "This person has not agreed to be called, so we did not ring them.",
+    "consent_expired": "This person's permission to be called has run out. Ask them again "
+    "before calling.",
+    NO_CONSENT_RECORD_RULE: "Your account calls only people who agreed to it, and none is on "
+    "file for this person.",
+    "destination_not_india": DESTINATION_NOT_INDIA_REASON,
+    NO_CONSENT_FIELD_RULE: "This form does not ask whether we may call. Add that question to "
+    "the form, or call them yourself.",
+    STALE_SUBMISSION_RULE: "This enquiry reached us too long after it was sent to call about "
+    "it. Call them yourself if they still expect it.",
+    NO_FOLLOW_UP_RULE: "Calling new leads is switched off. Switch it on under Follow-ups, or "
+    "call them yourself.",
+    # A Follow-up's own settings, as the owner left them.
+    "follow_up_not_matched": "This person does not match who your follow-up calls.",
+    "follow_up_not_again": "Your follow-up has already been through this person, and does not "
+    "start again for them.",
+    "follow_up_not_live": "Your follow-up was switched off as this enquiry came in.",
+    "follow_up_already_in": "They are already in your follow-up, which goes on calling them.",
 }
 
 
