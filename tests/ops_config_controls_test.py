@@ -20,6 +20,7 @@ from apps.api.healer.playbooks import PLAYBOOKS
 from apps.api.ingest.meta import GRAPH_PROVIDER, RECORDED_PROVIDER
 from apps.api.ops import config_catalog as catalog
 from apps.api.ops import config_controls as controls
+from apps.api.ops.config_catalog import FIELD_META
 from apps.api.ops.config_routes import _out
 from apps.workers.sheets_sync import CLIENT_ACCOUNT_PROVIDER
 from apps.workers.sheets_sync import CONSOLE_PROVIDER as SHEETS_CONSOLE
@@ -181,6 +182,15 @@ def test_only_the_dangerous_settings_ask_for_a_typed_confirmation() -> None:
     assert _control("self_serve_inr_per_min").risk == "high"
     assert _control("trial_daily_call_cap").risk == "standard"
     assert _control("trial_daily_call_cap").risk_reason is None
+
+
+def test_the_old_list_price_does_not_claim_to_charge_anybody() -> None:
+    """Credit is priced by the rate card and a client's own price; nothing prices a minute from
+    this setting, so an operator who types a new price here has to be told so."""
+    meta = FIELD_META["self_serve_inr_per_min"]
+    risk = _control("self_serve_inr_per_min").risk_reason or ""
+    assert "rate card" in meta.description and "rate card" in risk
+    assert "is charged this price" not in risk
 
 
 def test_model_options_read_as_names() -> None:
