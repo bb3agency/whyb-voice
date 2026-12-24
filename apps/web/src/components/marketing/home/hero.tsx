@@ -19,7 +19,7 @@ import { HeroCall } from "./mockups/heroCall";
  */
 export function Hero() {
   return (
-    <Section className="grid lg:min-h-[41rem] lg:grid-cols-2">
+    <Section className="grid grid-cols-1 lg:min-h-[41rem] lg:grid-cols-2">
       <div className="flex flex-col justify-end px-4 pt-10 pb-8 sm:px-8 lg:px-12 lg:pb-12">
         <h1 className="text-[length:clamp(2rem,10vw,3rem)] leading-[1.06] font-normal tracking-[-0.025em] text-ink lg:text-[3.25rem]">
           AI answers your <br />

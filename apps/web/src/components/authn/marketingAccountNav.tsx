@@ -55,10 +55,11 @@ const LINK_FROM_SM =
 const SIGN_IN_ON_PHONE =
   "mk-header-signin press hidden items-center min-h-11 rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
 // The page's own primary button (`pageShell.CTA_PRIMARY`: its corner, weight and press) at the
-// header's size. On a phone it is drawn at 36px, so the row stays light, and `before` gives the
+// header's size. Its words stop growing at 20px, so at twice the text size the row still fits a
+// phone with its menu. On a phone it is drawn at 36px, so the row stays light, and `before` gives the
 // thumb its 44px.
 const PRIMARY =
-  "press relative inline-flex h-9 items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-1 rounded-full border border-transparent bg-action px-3.5 text-sm font-emphasis whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4";
+  "press relative inline-flex h-[min(2.25rem,44px)] items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-1 rounded-full border border-transparent bg-action px-[14px] text-[length:min(0.875rem,20px)] font-emphasis whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4 sm:text-sm";
 
 export interface MarketingAccountNavProps {
   /**
@@ -147,7 +148,7 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
             never moves. */}
         <Link href={CLIENT_SIGN_IN_PATH} className={SIGN_IN_ON_PHONE}>
           {/* Drawn at 36px; the link around it keeps the 44px a thumb needs. */}
-          <span className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-4 text-sm font-semibold whitespace-nowrap">
+          <span className="inline-flex h-[min(2.25rem,44px)] items-center rounded-full border border-line bg-surface px-[16px] text-[length:min(0.875rem,20px)] font-semibold whitespace-nowrap">
             Sign in
           </span>
         </Link>

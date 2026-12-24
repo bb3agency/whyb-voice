@@ -87,7 +87,7 @@ export function CallTypes() {
         return (
           <li
             key={name}
-            className="flex w-[17.5rem] shrink-0 snap-center flex-col-reverse justify-end sm:w-80 lg:block lg:w-1/2 lg:pr-12"
+            className="flex w-[min(17.5rem,76vw)] shrink-0 snap-center flex-col-reverse justify-end sm:w-80 lg:block lg:w-1/2 lg:pr-12"
           >
             <div className="pt-5 lg:pt-0 lg:pb-5">
               <h3>
@@ -111,11 +111,11 @@ export function CallTypes() {
             >
               {/* A phone, cut by the tray's foot: the picture is the top of a screen. */}
               <div className="flex h-[34rem] w-full max-w-[21rem] flex-col overflow-hidden rounded-t-[1.75rem] border border-b-0 border-line bg-surface">
-                <span className="flex items-center gap-3 px-4 pt-4 pb-3">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-4 pb-3">
                   <span className="relative size-9 shrink-0 overflow-hidden rounded-[34%] rounded-br-none">
                     <img src="/brand/home/voice.webp" alt="" width={720} height={720} loading="lazy" className="size-full" />
                   </span>
-                  <span className="min-w-0 flex-1 text-[15px] font-emphasis text-ink">{screen}</span>
+                  <span className="flex-1 text-[15px] font-emphasis text-ink">{screen}</span>
                   <span className="text-[13px] text-ink-muted">{state}</span>
                 </span>
                 <span className="block px-3 pb-3">{piece}</span>

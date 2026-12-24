@@ -238,7 +238,7 @@ function FooterLinks({
           <li key={item.href}>
             <Link
               href={item.href}
-              className="inline-block rounded-sm py-1 text-pretty text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+              className="inline-block rounded-sm py-1 text-pretty wrap-anywhere text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
             >
               {item.label}
             </Link>
@@ -267,7 +267,7 @@ export function MarketingFooter({ framed = false }: { framed?: boolean }) {
             : `${SHELL} py-10 sm:py-14`
         }
       >
-        <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
           <div>
             {/* The picture carries clear space at its left; the pull puts the drawing over the links. */}
             <Link
@@ -282,7 +282,7 @@ export function MarketingFooter({ framed = false }: { framed?: boolean }) {
             {SIGNUP_CONTACT_EMAIL ? (
               <EmailLink
                 address={SIGNUP_CONTACT_EMAIL}
-                className="mt-1 inline-block rounded-sm py-1 text-sm break-words text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+                className="mt-1 inline-block rounded-sm py-1 text-sm wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
               />
             ) : null}
           </div>
@@ -297,7 +297,7 @@ export function MarketingFooter({ framed = false }: { framed?: boolean }) {
                   <li key={doc.slug}>
                     <Link
                       href={`/legal/${doc.slug}`}
-                      className="inline-block rounded-sm py-1 text-pretty text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+                      className="inline-block rounded-sm py-1 text-pretty wrap-anywhere text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
                     >
                       {doc.title}
                     </Link>

@@ -120,7 +120,8 @@ export function BrandWordmark({
  * `width`/`height` describe the SQUARE, which is what `<img>` falls back to and what the
  * narrowest phone loads; the wordmark's own ratio is carried by `w-auto` beside a stated height, so
  * the row's height never shifts even though its width settles on load. In a flex row with
- * a fixed height that is the trade worth making.
+ * a fixed height that is the trade worth making. The height is in px: a picture has no need
+ * to grow with the reader's text, and in rem it pushed the menu off a phone at twice the size.
  */
 export function BrandHeaderMark({ size = 36, className = "" }: { size?: number; className?: string }) {
   return (
@@ -131,7 +132,7 @@ export function BrandHeaderMark({ size = 36, className = "" }: { size?: number; 
         alt="WHYB Voice"
         width={size}
         height={size}
-        className={`h-9 w-auto shrink-0 min-[360px]:h-11 ${className}`}
+        className={`h-[36px] w-auto shrink-0 min-[360px]:h-[44px] ${className}`}
       />
     </picture>
   );

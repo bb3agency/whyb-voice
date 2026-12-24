@@ -105,7 +105,7 @@ export function SiteHeader({ framed = false }: { framed?: boolean }) {
   return (
     <header className="sticky top-0 z-header border-b border-line bg-surface print:hidden">
       <div
-        className={`mx-auto flex w-full items-center justify-between gap-3 px-5 py-1.5 sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] ${
+        className={`mx-auto flex w-full items-center justify-between gap-[12px] px-[20px] py-[6px] sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] ${
           framed ? "max-w-[76rem]" : "max-w-6xl sm:px-6 xl:max-w-7xl 2xl:max-w-[90rem]"
         }`}
       >
@@ -138,18 +138,18 @@ export function SiteHeader({ framed = false }: { framed?: boolean }) {
         </nav>
 
         <MarketingAccountProvider>
-          <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
+          <div className="flex items-center gap-[6px] justify-self-end sm:gap-2">
             <MarketingAccountNav ctaHref={HEADER_CTA.href} ctaLabel={HEADER_CTA.label} />
 
             {/* The menu, below `xl`. `relative` on the wrapper so the panel hangs off the
                 header rather than off the page. */}
-            <MenuDisclosure className="group relative max-sm:-mr-3 xl:hidden">
+            <MenuDisclosure className="group relative max-sm:mr-[-12px] xl:hidden">
               <summary
-                className="press flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:h-11 touch:w-11 [&::-webkit-details-marker]:hidden dark:hover:bg-white/5"
+                className="press flex h-[36px] w-[36px] cursor-pointer list-none items-center justify-center rounded-md text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:h-[44px] touch:w-[44px] [&::-webkit-details-marker]:hidden dark:hover:bg-white/5"
                 aria-label="Menu"
               >
-                <Menu aria-hidden className="h-5 w-5 group-open:hidden" />
-                <X aria-hidden className="hidden h-5 w-5 group-open:block" />
+                <Menu aria-hidden className="size-[20px] group-open:hidden" />
+                <X aria-hidden className="hidden size-[20px] group-open:block" />
               </summary>
               {/* `right-0` and a fixed width: anchored to the button, never wider than the
                   narrowest phone this page is designed for. `mk-menu-panel` scales it in from

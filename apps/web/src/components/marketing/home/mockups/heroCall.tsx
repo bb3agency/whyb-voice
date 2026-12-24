@@ -35,7 +35,7 @@ export function HeroCall() {
       label="Example: a caller asks a coaching centre about a batch and its fees in Telugu. The AI agent answers in Telugu and offers a demo class, and a new lead is saved."
       className="w-full max-w-sm"
     >
-      <span className="relative mx-auto block size-36 overflow-hidden rounded-[34%] rounded-br-none sm:size-60">
+      <span className="relative mx-auto block aspect-square w-[min(9rem,60vw)] overflow-hidden rounded-[34%] rounded-br-none sm:w-60">
         <img
           src="/brand/home/voice.webp"
           alt=""

@@ -54,7 +54,7 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
               <div key={voice} className={`${CELL} border-line max-[339px]:border-b min-[340px]:first:border-r md:border-r`}>
                 <h3 className={NAME}>{tierLabel(rateCard, voice)}</h3>
                 <p className="mt-3 text-ink sm:mt-6">
-                  <span className="text-4xl leading-none sm:text-5xl font-normal tracking-[-0.03em] tabular-nums">
+                  <span className="text-[length:min(2.25rem,11vw)] leading-none sm:text-5xl font-normal tracking-[-0.03em] tabular-nums">
                     {formatINRExact(minuteRate(rateCard, voice))}
                   </span>{" "}
                   <span className="text-base text-ink-muted max-sm:mt-1 max-sm:block">a minute</span>
