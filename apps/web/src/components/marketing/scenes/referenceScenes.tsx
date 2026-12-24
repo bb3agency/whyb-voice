@@ -92,7 +92,7 @@ export function ChooseTypeScene() {
         <span className={CARD_NAME}>Your kind of business</span>
         <span className="mt-1 block divide-y divide-line">
           {BUSINESS_TYPE_COPY.filter((type) => OFFERED.some((key) => key === type.key)).map((type) => (
-            <span key={type.key} className="flex min-h-12 items-center justify-between gap-3 py-2 text-base leading-5 text-ink">
+            <span key={type.key} className="flex items-center justify-between gap-3 py-3 text-base leading-5 text-ink last:pb-0">
               {type.label}
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line">
                 {type.key === CHOSEN?.key ? (
@@ -110,7 +110,7 @@ export function ChooseTypeScene() {
         <span className={CARD_NAME}>Your agent writes down</span>
         <span className="mt-1 block">
           {fields.map((field, i) => (
-            <span key={field} className={`flex items-center gap-2.5 py-1 text-base text-ink ${enters((5 + i) as Beat)}`}>
+            <span key={field} className={`flex items-center gap-2.5 py-1 text-base text-ink last:pb-0 ${enters((5 + i) as Beat)}`}>
               <Check className="size-4 shrink-0 text-brand-strong" strokeWidth={2} />
               {field}
             </span>
@@ -129,17 +129,17 @@ function LanguageName({ name, on }: { name: string; on: boolean }) {
   );
 }
 
-/** The caller changes language, and the agent goes with them. The lines are shown in English. */
+/** The caller changes language, and the agent goes with them. Each line is in the language it is said in, with the English under it. */
 export function LanguageScene({
   lines,
 }: {
   /** An agent's line in the first language, then a caller's and the agent's in the second. */
-  lines: readonly { readonly who: string; readonly language: string; readonly says: string }[];
+  lines: readonly { readonly who: string; readonly language: string; readonly lang: string; readonly says: string; readonly en: string }[];
 }) {
   const first = lines[0]?.language ?? "";
   const second = lines[1]?.language ?? "";
   return (
-    <Scene label={`A call in ${first}. A caller speaks ${second}, and the agent answers in ${second}. The words are shown here in English.`}>
+    <Scene label={`A call in ${first}. A caller speaks ${second}, and the agent answers in ${second}.`}>
       <span className="flex justify-center">
         <span className="flex flex-wrap rounded-3xl border border-line bg-surface p-1">
           <Swap beat={3} from={<LanguageName name={first} on />} to={<LanguageName name={first} on={false} />} />
@@ -147,17 +147,17 @@ export function LanguageScene({
         </span>
       </span>
       <span className="mt-5 flex flex-col gap-2">
-        {lines.map(({ who, language, says }, i) => {
+        {lines.map(({ who, lang, says, en }, i) => {
           const agent = who === "Agent";
           return (
             <span key={says} className={`flex ${agent ? "justify-end" : "justify-start"} ${enters((i * 3) as Beat)}`}>
               <span
                 className={`max-w-[90%] rounded-2xl px-4 py-2.5 ${agent ? "rounded-br-sm bg-brand-soft" : "rounded-bl-sm border border-line bg-surface"}`}
               >
-                <span className="block text-sm text-ink-muted">
-                  {who}, in {language}
+                <span lang={lang} className="block text-base leading-normal text-ink">
+                  {says}
                 </span>
-                <span className="mt-0.5 block text-base leading-snug text-ink">{says}</span>
+                <span className="mt-0.5 block text-sm leading-snug text-ink-muted">{en}</span>
               </span>
             </span>
           );

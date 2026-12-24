@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * The voice field behind the public auth screens: lanes of ASCII speech waveforms, drawn
- * from `lib/voiceWave.ts`, filling the viewport behind the header, the form and the
- * footer. It is DECORATIVE: the screen reads the same with it removed, so it is
+ * The voice field in the picture beside the public auth screens: lanes of ASCII speech
+ * waveforms, drawn from `lib/voiceWave.ts`, filling the box it stands in
+ * (`authn/doorPicture.tsx`). It is DECORATIVE: the screen reads the same with it removed, so it is
  * `aria-hidden`, takes no pointer events and holds nothing focusable.
  *
  * ## Canvas rather than a `<pre>`
@@ -15,19 +15,12 @@
  * backed at `devicePixelRatio`, so it is as sharp as DOM text; a full-screen `<pre>` would
  * re-lay out thousands of glyphs every frame.
  *
- * ## Keeping the text in front readable
- *
- * The mask dims the field to a fraction of its strength in an ellipse behind the centre
- * column (the heading and the form) and along the header and footer strips, so text
- * never sits on full-strength characters; the card itself is opaque. Everywhere else the
- * field runs at full strength, which is what fills the screen.
- *
  * ## What it costs
  *
  * 15 frames a second from `requestAnimationFrame`, backed at most at 2x, and none at all
  * while the tab is hidden, after unmount, or under `prefers-reduced-motion: reduce` — which
  * gets one still frame (`STILL_TIME`), redrawn only when the viewport changes size. It is
- * `position: fixed`, so it is always in view and needs no IntersectionObserver, never takes
+ * out of the flow and always in view, so it needs no IntersectionObserver, never takes
  * part in layout and cannot cause a sideways scroll; the grid comes from its measured size.
  */
 
@@ -41,7 +34,8 @@ const MAX_DPR = 2;
 /** Opacity of the faint, mid and full ink layers (`inkLayers`). */
 const INK_ALPHA = [0.4, 0.75, 1] as const;
 
-export function VoiceWave({ className = "" }: { className?: string }) {
+/** `className` is its ink. */
+export function VoiceWave({ className = "text-brand-strong" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion() === true;
 
@@ -150,7 +144,7 @@ export function VoiceWave({ className = "" }: { className?: string }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className={`voice-field pointer-events-none fixed inset-0 z-below block h-full w-full select-none font-mono text-[0.625rem] text-brand-strong sm:text-xs lg:text-[0.8125rem] ${className}`}
+      className={`pointer-events-none absolute inset-0 z-below block h-full w-full select-none font-mono text-[0.625rem] sm:text-xs lg:text-[0.8125rem] ${className}`}
     />
   );
 }

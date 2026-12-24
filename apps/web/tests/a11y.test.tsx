@@ -4382,7 +4382,7 @@ const CLIENT_SCREENS: Screen[] = [
     file: "solutions/page.tsx",
     realm: "client",
     element: () => <SolutionsPage />,
-    routes: {},
+    routes: RATE_CARD_ROUTES,
   },
   {
     file: "industries/page.tsx",

@@ -1,5 +1,5 @@
 import demoCall from "./demoCall.json";
-import { Avatar, Chip, MaskedPhone, Panel, StatusPill, Tag, Waveform, type LeadStatus } from "./kit";
+import { Avatar, StatusPill, type LeadStatus } from "./kit";
 
 /**
  * The call and the lead it leaves, for one illustrative caller: Kavya, ringing a coaching
@@ -29,112 +29,6 @@ export const SAMPLE_BUSINESS: string = demoCall.business;
 export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string };
 
 export const CALL_TURNS: readonly CallTurn[] = demoCall.turns as readonly CallTurn[];
-
-/** One turn of a conversation, as a bubble. Agent on the left, caller on the right. */
-export function Turn({
-  who,
-  te,
-  en,
-  marked = false,
-  className = "",
-}: {
-  who: "Agent" | "Caller";
-  te: string;
-  en: string;
-  /** Outlines the bubble, where the page is talking about this one line. */
-  marked?: boolean;
-  className?: string;
-}) {
-  const agent = who === "Agent";
-  return (
-    <span className={`flex ${agent ? "justify-start" : "justify-end"} ${className}`}>
-      <span
-        className={`flex max-w-[88%] flex-col gap-0.5 rounded-xl px-3 py-2 ${
-          agent ? "rounded-bl-sm bg-brand-soft dark:bg-brand-strong/20" : "rounded-br-sm bg-surface-muted"
-        } ${marked ? "ring-2 ring-brand/40" : ""}`}
-      >
-        <span className={`text-[12px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
-          {who}
-        </span>
-        <span lang="te" className="text-[13px] leading-snug text-ink">
-          {te}
-        </span>
-        <span className="text-[12px] leading-snug text-ink-muted">{en}</span>
-      </span>
-    </span>
-  );
-}
-
-/** The call as it happens: who is ringing, in what language, and the first exchange. */
-export function CallCard({ className = "", turns = 2 }: { className?: string; turns?: number }) {
-  return (
-    <Panel className={`p-4 ${className}`}>
-      <span className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="mk-ping absolute inline-flex h-full w-full rounded-full bg-brand-bright" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-bright" />
-          </span>
-          <span className="text-[12px] font-semibold text-ink">Live call</span>
-          <span className="text-[12px] text-ink-muted">Incoming</span>
-        </span>
-        <Chip tone="brand">Telugu</Chip>
-      </span>
-
-      <span className="mt-3 flex items-center gap-3">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <MaskedPhone />
-          <span className="break-words text-[12px] font-emphasis text-ink">{SAMPLE_BUSINESS} · Front desk</span>
-        </span>
-        <span className="font-mono text-[12px] font-semibold text-ink-muted">01:12</span>
-      </span>
-
-      <span className="mt-3 flex justify-center rounded-lg bg-app px-3 py-1.5">
-        <Waveform live />
-      </span>
-
-      <span className="mt-3 flex flex-col gap-2">
-        {CALL_TURNS.slice(0, turns).map((turn) => (
-          <Turn key={turn.en} {...turn} />
-        ))}
-      </span>
-    </Panel>
-  );
-}
-
-/** The record the call leaves: the coaching centre's own columns, filled in. */
-export function LeadCapturedCard({ className = "" }: { className?: string }) {
-  const fields = [
-    ["Name", "Kavya Reddy"],
-    ["Course", "EAMCET long-term"],
-    ["Class / year", "Inter 2nd year"],
-    ["Fee concern", "Yes"],
-    ["Demo booked", "Not yet"],
-  ] as const;
-  return (
-    <Panel className={`p-4 ${className}`}>
-      <span className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-          <span className="h-2 w-2 rounded-full bg-brand" />
-          Lead captured
-        </span>
-        <StatusPill status="new" />
-      </span>
-      <span className="mt-3 flex flex-col divide-y divide-line rounded-lg border border-line">
-        {fields.map(([label, value]) => (
-          <span key={label} className="flex items-center justify-between gap-4 px-3 py-1.5">
-            <span className="text-[12px] text-ink-muted">{label}</span>
-            <span className="break-words text-[12px] font-semibold text-ink">{value}</span>
-          </span>
-        ))}
-      </span>
-      <span className="mt-3 flex flex-wrap items-center gap-2">
-        <Tag tone="emerald">Wants Saturday demo</Tag>
-        <Tag>Incoming · 2:14</Tag>
-      </span>
-    </Panel>
-  );
-}
 
 /**
  * A leads-table row for the coaching centre: Name (with source and age under it), Stage,

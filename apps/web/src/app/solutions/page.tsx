@@ -13,6 +13,8 @@ import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/p
 import { BookScene, JobsScene } from "@/components/marketing/scenes/interiorScenes";
 import { AnswerScene, LeadScene, SortScene, TeachScene, ToolsScene } from "@/components/marketing/scenes/scenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
+import { fetchPublicRateCard } from "@/lib/api/rateCard";
+import { FIRST_CALL_MINUTES, firstCallCost } from "@/lib/sampleCall";
 
 /**
  * `/solutions` — the six jobs an agent does. Each is a name the reader opens on a scene of it
@@ -45,6 +47,8 @@ interface Solution {
   readonly name: string;
   readonly line: string;
   readonly scene: ReactNode;
+  /** What one such call costs, in one sentence. */
+  readonly price?: string;
   /** What actually happens, in the owner's words. */
   readonly does: readonly string[];
   /** The page that goes further into the same job. */
@@ -55,7 +59,8 @@ interface Solution {
   readonly never: readonly string[];
 }
 
-const SOLUTIONS: readonly Solution[] = [
+/** The six jobs. `cost` is what a first call to a lead costs, from the live rate card. */
+const solutions = (cost: string | null): readonly Solution[] => [
   {
     id: "answering",
     name: "Answers your phone",
@@ -97,10 +102,12 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "follow-up",
-    name: "Follows up enquiries",
-    line: "It calls people who fill in your form, and works through a list in order.",
-    scene: <LeadScene />,
+    name: "Calls and qualifies leads",
+    line: "It calls new leads and asks your questions. Your team takes over the hot ones, and spends no time on the rest.",
+    scene: <LeadScene cost={cost} />,
     more: { href: "/jobs/lead-call", label: "More on calling new leads" },
+    price:
+      cost === null ? undefined : `A ${FIRST_CALL_MINUTES} minute first call costs from ${cost}. A call nobody answers is free.`,
     does: [
       // apps/api/ingest/service.py:1 — webhook-in -> lead -> compliance gate -> outbound.
       "An enquiry arrives from your website, the calling rules are checked, and the call goes out.",
@@ -253,7 +260,8 @@ const kept = (lines: readonly string[]) => (
   </Lines>
 );
 
-export default function SolutionsPage() {
+export default async function SolutionsPage() {
+  const jobs = solutions(firstCallCost(await fetchPublicRateCard()));
   return (
     <MarketingPage>
       <PageHero
@@ -266,13 +274,14 @@ export default function SolutionsPage() {
         <Band id="jobs" title="The six jobs">
           <Chooser
             group="job"
-            choices={SOLUTIONS.map(({ id, name, line, scene, does, yours, never, more }) => ({
+            choices={jobs.map(({ id, name, line, price, scene, does, yours, never, more }) => ({
               id,
               name,
               line,
               picture: scene,
               more: (
                 <>
+                  {price ? <p className="mb-3 max-w-md text-base leading-6 text-pretty text-ink">{price}</p> : null}
                   <Details
                     as="h4"
                     items={[

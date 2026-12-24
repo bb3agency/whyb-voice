@@ -13,8 +13,8 @@ import { TryLine } from "./tryLine";
  * costs, and a call being answered.
  *
  * The visitor is a shop or clinic owner on a phone, so the page shows a call, it does not
- * describe one. From `lg` the words stand at the foot of the left half and the call fills the
- * right; below it the call follows the button. The headline's three lines are authored: "and calls
+ * describe one. From `lg` the words stand in the middle of the left half, level with the call that
+ * fills the right; below it the call follows the button. The headline's three lines are authored: "and calls
  * your leads" is about 9em wide, so 9vw keeps it inside the column from 320px and 4.3vw inside
  * its half at `lg`.
  *
@@ -24,7 +24,7 @@ import { TryLine } from "./tryLine";
 export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCard | null }) {
   return (
     <Section className="grid grid-cols-1 lg:min-h-[41rem] lg:grid-cols-2">
-      <div className="flex flex-col justify-end px-4 pt-10 pb-8 sm:px-8 lg:pb-12">
+      <div className="flex flex-col justify-center px-4 pt-10 pb-8 sm:px-8 lg:py-12">
         <h1 className="text-[length:clamp(1.75rem,9vw,3.25rem)] leading-[1.06] font-normal tracking-[-0.03em] text-ink lg:text-[length:min(4.3vw,3.5rem)]">
           An AI agent that <br />
           answers your phone <br />

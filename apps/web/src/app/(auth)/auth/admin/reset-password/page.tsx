@@ -24,7 +24,7 @@ import { useLinkToken } from "@/lib/authn/useLinkToken";
 export default function AdminResetPasswordPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Operator console">
+      <AuthPageFrame realmLabel="Operator console" about={false}>
         <AuthCard>
           <AdminResetBody />
         </AuthCard>

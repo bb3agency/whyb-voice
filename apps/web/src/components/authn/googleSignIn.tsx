@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { AuthProblemNotice } from "@/components/authn/fields";
+import { AUTH_BUTTON, AuthProblemNotice } from "@/components/authn/fields";
 import { rememberPlace } from "@/lib/authn/lastPlace";
 import { readSignInOptions, startGoogleSignIn, type SignInOptions } from "@/lib/authn/clientAuthn";
 
@@ -73,7 +73,7 @@ export function GoogleSignIn({
   next,
   invitationToken,
   label = "Continue with Google",
-  divider = "or use your email",
+  divider = "or",
   signingUp = false,
 }: {
   /** The console page to return to afterwards, when the person was sent here from one. */
@@ -96,7 +96,7 @@ export function GoogleSignIn({
     <div className="space-y-4">
       <ActionButton
         variant="secondary"
-        className="w-full py-2.5 text-ink"
+        className={`${AUTH_BUTTON} py-2.5 text-ink group-data-door/door:border-transparent! group-data-door/door:bg-app! group-data-door/door:hover:bg-surface-muted!`}
         status={pending ? "pending" : "idle"}
         pendingLabel="Opening Google…"
         onClick={async () => {

@@ -25,8 +25,12 @@ import {
 } from "@/lib/authn/password";
 import { signInMessage } from "@/lib/authn/problems";
 
-/** The full-width button an auth card ends with, and the Google button above it: one height. */
-export const AUTH_BUTTON = "w-full min-h-11";
+/** The full-width button a form ends with, and the Google button above it. Round and a size up on a public door. */
+export const AUTH_BUTTON =
+  "w-full min-h-11 group-data-door/door:min-h-12 group-data-door/door:rounded-full! group-data-door/door:text-base";
+
+/** A text box, round on a public door. */
+const DOOR_FIELD = `${FIELD} group-data-door/door:min-h-12! group-data-door/door:rounded-full! group-data-door/door:pl-5! group-data-door/door:text-base!`;
 
 export { INLINE_LINK } from "@/components/contactUs";
 
@@ -101,9 +105,9 @@ export function AuthField({
     <Field label={label} hint={hint} error={valid?.message(name) ?? error}>
       {(control) =>
         type === "password" ? (
-          <PasswordInput {...own} {...control} inputRef={attach} reveals={reveals} />
+          <PasswordInput {...own} {...control} className={DOOR_FIELD} inputRef={attach} reveals={reveals} />
         ) : (
-          <input {...own} {...control} ref={attach} type={type} className={FIELD} />
+          <input {...own} {...control} ref={attach} type={type} className={DOOR_FIELD} />
         )
       }
     </Field>

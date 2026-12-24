@@ -17,7 +17,7 @@ import { ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 export default function AdminForgotPasswordPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Operator console">
+      <AuthPageFrame realmLabel="Operator console" about={false}>
         <AuthCard>
           <ResetRequestForm title="Reset your operator password" authn={adminAuthn} />
         </AuthCard>

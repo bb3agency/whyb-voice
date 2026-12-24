@@ -15,6 +15,7 @@ import {
 
 import { CALL_TURNS, type CallTurn } from "@/components/marketing/home/mockups/callCards";
 import { StatusPill, Tag } from "@/components/marketing/home/mockups/kit";
+import { FIRST_CALL_MINUTES } from "@/lib/sampleCall";
 
 import { enters, Step, Swap, Then, VoiceBubble, type Beat } from "./parts";
 import { Scene } from "./scene";
@@ -71,19 +72,28 @@ export function MissedScene() {
   );
 }
 
-/** A form comes in and is rung at once. */
-export function LeadScene() {
+/** A form comes in and is rung; only the lead who is ready reaches the team. `cost` is the call's, worked out by the caller. */
+export function LeadScene({ cost = null }: { cost?: string | null }) {
+  const length = `${FIRST_CALL_MINUTES} minute call`;
   return (
-    <Scene label="Someone fills in a form on your website. The agent calls them and marks them as interested.">
+    <Scene label={`Someone fills in a form on your website. The agent calls them and asks your questions${cost ? `, in a ${length} that costs ${cost}` : ""}. A hot lead goes to your team. Somebody who is only looking stays on your list, and takes none of your team's time.`}>
       <span className="block rounded-2xl border border-line bg-surface p-4">
         <span className="block text-sm text-ink-muted">Your website form</span>
         <span className={`mt-2 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(1)}`}>Sneha Rao</span>
         <span className={`mt-1.5 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(2)}`}>+91 98XXX XX456</span>
       </span>
       <Then beat={3} />
-      <Step title="The agent calls Sneha" beat={4} end={<Swap beat={6} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
+      <Step
+        title="It asks your questions"
+        note={cost ? `${length}, ${cost}` : length}
+        beat={4}
+        end={<Swap beat={6} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />}
+      />
       <Then beat={7} />
-      <Step icon={UserCheck} tone="go" title="Your team calls her next" beat={8} end={<StatusPill status="hot" />} />
+      <span className="flex flex-col gap-2">
+        <Step icon={UserCheck} tone="go" title="Ready to join" note="Your team takes over" beat={8} end={<StatusPill status="hot" />} />
+        <Step icon={UserRound} title="Only looking" note="None of your team’s time" beat={9} end={<StatusPill status="contacted" />} />
+      </span>
     </Scene>
   );
 }

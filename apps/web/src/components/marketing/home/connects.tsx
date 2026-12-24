@@ -25,14 +25,14 @@ export function Connects() {
       </h2>
       <ul className="grid w-full justify-start gap-x-4 gap-y-3 min-[18rem]:grid-cols-[minmax(0,auto)_minmax(0,auto)] sm:contents">
         {TOOLS.map(({ name, mark }) => (
-          <li key={name} className="flex min-w-0 items-center wrap-anywhere gap-2 text-base font-emphasis text-ink-muted">
+          <li key={name} className="flex min-w-0 items-center wrap-anywhere gap-2.5 text-base font-emphasis text-ink">
             <img
               src={`/brand/services/${mark}`}
               alt=""
-              width={20}
-              height={20}
+              width={28}
+              height={28}
               loading="lazy"
-              className="size-5 object-contain opacity-70 grayscale"
+              className="size-7 shrink-0 object-contain"
             />
             {name}
           </li>

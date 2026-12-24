@@ -48,53 +48,6 @@ export function AnsweringVignette() {
 }
 
 /**
- * Follow-up — a campaign contact's attempts: the retry ladder working a no-answer
- * (`apps/workers/campaign_dispatch.py`), contact states as `campaigns` prints them.
- */
-export function FollowUpVignette() {
-  return (
-    <span className="flex flex-col gap-1.5">
-      <Line>
-        <span className="min-w-0 flex-1 break-words font-semibold text-ink">Sneha Rao</span>
-        <span className="text-[12px] text-ink-muted">Website form</span>
-      </Line>
-      <span className="ml-4 flex flex-col gap-1.5 border-l border-dashed border-ink/20 pl-3">
-        <span className="mk-rise mk-s1 flex items-center justify-between gap-2 text-[12px]">
-          <span className="text-ink-muted">First call</span>
-          <Tag tone="amber">No answer</Tag>
-        </span>
-        <span className="mk-rise mk-s2 flex items-center justify-between gap-2 text-[12px]">
-          <span className="text-ink-muted">Retry</span>
-          <Tag tone="emerald">Spoke to the agent</Tag>
-        </span>
-      </span>
-    </span>
-  );
-}
-
-/** Appointments — a booked slot and a call-back, as the call's outcome records them. */
-export function AppointmentsVignette() {
-  return (
-    <span className="flex flex-col gap-1.5">
-      <Line className="mk-rise mk-s1">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words font-semibold text-ink">Sat, 10:00 am</span>
-          <span className="break-words text-[12px] text-ink-muted">Counsellor visit · Manasa Rao</span>
-        </span>
-        <Tag tone="emerald">Booked</Tag>
-      </Line>
-      <Line className="mk-rise mk-s2">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words font-semibold text-ink">Tomorrow, 11:00 am</span>
-          <span className="break-words text-[12px] text-ink-muted">Call-back · Manoj Kumar</span>
-        </span>
-        <Tag tone="amber">Call-back</Tag>
-      </Line>
-    </span>
-  );
-}
-
-/**
  * Your answers — facts on the knowledge screen, live on the agent ("In use",
  * `knowledge/WhatItKnows.tsx`). There is no review state to show for what the business
  * adds (D-658).

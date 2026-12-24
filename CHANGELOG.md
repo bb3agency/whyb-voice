@@ -11,6 +11,13 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **A new home page.** It shows a Telugu call being answered, every kind of call the agent handles,
   an example call for your kind of business, what it does while it is still talking, the real
   screens, how to start, and what a minute costs (D-1188, D-1192).
+- **New sign-in, sign-up and password pages.** The form stands on plain white under our mark, with
+  round buttons and few words. Beside it, our own picture moves and says what an agent does.
+- **The website's pictures are even and speak the right language.** A call in Hindi is written in
+  Hindi and one in Telugu in Telugu, with the English under it, and every picture keeps the same space
+  on all sides. The sound of the example call plays, and the tools it works with are in colour.
+- **The website says what qualifying a lead costs**: the agent asks your questions, your team takes
+  over the hot ones, and the price of a two minute first call comes from the live price list.
 - **The other public pages show instead of tell.** Each opens on a short moving picture of the job it
   describes, and the explanations open when you tap them: about four phone screens a page (D-1190).
 - **Shorter, plainer words on every public page.** Each heading names the thing, with one fact under

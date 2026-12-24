@@ -32,7 +32,7 @@ import { AUTHN_CODES } from "@/lib/authn/problems";
 export default function AdminBootstrapPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Operator console">
+      <AuthPageFrame realmLabel="Operator console" about={false}>
         <AuthCard>
           <SetPasswordForm
             realm="admin"

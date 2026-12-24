@@ -44,7 +44,7 @@ export function PageHero({
       <section>
         <div className={`${SHELL} px-0! sm:px-0!`}>
           <div className="grid grid-cols-1 lg:min-h-[34rem] lg:grid-cols-2">
-            <div className="flex flex-col justify-end px-4 pt-10 pb-8 sm:px-8 lg:pb-12">{words}</div>
+            <div className="flex flex-col justify-center px-4 pt-10 pb-8 sm:px-8 lg:py-12">{words}</div>
             <div className="flex items-center justify-center border-line bg-app px-4 py-10 max-lg:border-t sm:px-8">
               {scene}
             </div>

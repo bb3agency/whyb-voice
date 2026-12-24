@@ -134,7 +134,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
       <form className="flex flex-col gap-5" method="post" onSubmit={onEmail} noValidate>
         <AuthHeading
           title="Create your account"
-          lead="Your free trial starts once you add your business."
+          lead="Free trial, no card needed."
         />
         {/* Back through `/c`, which sends a person with no business here again: with the
             partner's code, when they came with one. */}

@@ -32,7 +32,7 @@ import { AdminGuestOnly } from "@/lib/authn/adminSession";
 export default function AdminSignInPage() {
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Operator console">
+      <AuthPageFrame realmLabel="Operator console" about={false}>
         <SignedOutToast realm="admin" realmLabel="operator console" />
         <AuthCard>
           <AdminGuestOnly>
@@ -41,7 +41,7 @@ export default function AdminSignInPage() {
               forgotPath={ADMIN_FORGOT_PATH}
               heading={
                 <AuthHeading
-                  title="Sign in to the operator console"
+                  title="Sign in"
                   lead="Password, then a six-digit code we email you."
                 />
               }
@@ -52,7 +52,7 @@ export default function AdminSignInPage() {
                 window.location.assign(adminSignedInDestination());
               }}
               footer={
-                <p className="text-balance text-body text-ink-muted">
+                <p className="text-center text-balance text-body text-ink-muted">
                   Operator accounts are created by invitation only.
                 </p>
               }

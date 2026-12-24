@@ -27,7 +27,7 @@ export function JobsScene() {
         </span>
         <span className="mt-2 block divide-y divide-line">
           {JOBS.map((job, i) => (
-            <span key={job} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2 text-base leading-5 text-ink">
+            <span key={job} className="flex flex-wrap items-center justify-between gap-x-3 py-3 text-base leading-5 text-ink last:pb-0">
               {job}
               <span className="ml-auto">
                 <Swap beat={(i + 1) as Beat} from={<span className="text-sm text-ink-faint">Waiting</span>} to={<Tag tone="emerald">Done</Tag>} />
@@ -117,7 +117,7 @@ export function DayScene() {
         </span>
         <span className="block divide-y divide-line border-t border-line">
           {DAY.map(({ when, alone }, i) => (
-            <span key={when} className="block py-3">
+            <span key={when} className="block py-3 last:pb-0">
               <span className="block text-sm text-ink-muted">{when}</span>
               <span className={`${pair} mt-1.5 items-center`}>
                 <span className={enters((i * 2) as Beat)}>

@@ -143,7 +143,7 @@ describe("<VoiceWave />", () => {
     const canvas = container.querySelector("canvas");
     expect(canvas?.getAttribute("aria-hidden")).toBe("true");
     expect(canvas?.className).toContain("pointer-events-none");
-    expect(canvas?.className).toContain("fixed");
+    expect(canvas?.className).toContain("absolute");
     expect(container.querySelectorAll("[tabindex], a, button, input")).toHaveLength(0);
   });
 
@@ -158,7 +158,7 @@ describe("<VoiceWave />", () => {
     expect(raf).not.toHaveBeenCalled();
   });
 
-  it("is behind the public doors and not behind a signed-in settings page", () => {
+  it("moves beside the public doors and not behind a signed-in settings page", () => {
     const door = render(
       <AuthPageFrame realmLabel="Client dashboard">
         <p>form</p>

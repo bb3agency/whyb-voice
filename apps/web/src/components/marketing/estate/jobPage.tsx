@@ -15,6 +15,7 @@ import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/p
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { JOBS, type JobCopy } from "@/lib/marketing/jobs";
+import { firstCallCost } from "@/lib/sampleCall";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { JOB_PAGES } from "@/lib/site";
 import { lookup } from "@/lib/lookup";
@@ -31,23 +32,23 @@ export function jobMetadata(slug: string): Metadata {
   return publicPageMetadata({ path: `/jobs/${slug}`, title: job.title, description: job.description });
 }
 
-const SCENES: Readonly<Record<string, () => ReactElement>> = {
+const SCENES: Readonly<Record<string, (cost: string | null) => ReactElement>> = {
   receptionist: () => <AnswerScene />,
-  "missed-call-call-back": MissedScene,
-  "lead-call": LeadScene,
-  campaigns: ListScene,
-  reminders: ReminderScene,
+  "missed-call-call-back": () => <MissedScene />,
+  "lead-call": (cost) => <LeadScene cost={cost} />,
+  campaigns: () => <ListScene />,
+  reminders: () => <ReminderScene />,
 };
 
 /** One of the five job pages (master plan W11.3): how it runs, what you decide, a month priced. */
 export async function JobPage({ slug }: { slug: string }) {
   const job = jobCopy(slug);
   const card = await fetchPublicRateCard();
-  const Scene = lookup(SCENES, slug) ?? SCENES.receptionist;
+  const scene = (lookup(SCENES, slug) ?? SCENES.receptionist)?.(firstCallCost(card));
   const others = JOB_PAGES.filter((page) => page.slug !== slug);
   return (
     <MarketingPage>
-      <PageHero title={job.heading} lede={job.lede} scene={<Scene />} />
+      <PageHero title={job.heading} lede={job.lede} scene={scene} />
 
       <Chapter>
         <Band id="how-it-runs" title="How it works">

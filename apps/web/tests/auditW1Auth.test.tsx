@@ -11,8 +11,8 @@ import { problem, stubApi } from "./harness";
 
 const SIGNED_OUT = { "GET /v1/auth/client/session": problem(401, { code: "unauthorized" }) };
 
-describe("the sign-in page's lead", () => {
-  it("does not offer Google where the Google button is not shown", async () => {
+describe("the sign-in page's Google button", () => {
+  it("is not there, and Google is not named, where the server has it off", async () => {
     stubApi({
       ...SIGNED_OUT,
       "GET /v1/auth/client/sign-in-options": { google: false, self_serve_signup: true },
@@ -20,11 +20,11 @@ describe("the sign-in page's lead", () => {
     await act(async () => {
       render(<ClientSignInPage />);
     });
-    expect(await screen.findByText("Use your email and password.")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("Use Google");
+    const form = (await screen.findByLabelText("Email address")).closest("form");
+    expect(form?.textContent).not.toContain("Google");
   });
 
-  it("names Google when its button is there", async () => {
+  it("is there where the server has it on", async () => {
     stubApi({
       ...SIGNED_OUT,
       "GET /v1/auth/client/sign-in-options": { google: true, self_serve_signup: true },
@@ -32,7 +32,7 @@ describe("the sign-in page's lead", () => {
     await act(async () => {
       render(<ClientSignInPage />);
     });
-    expect(await screen.findByText("Use Google or your email.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeTruthy();
   });
 });
 

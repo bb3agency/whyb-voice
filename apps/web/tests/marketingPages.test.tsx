@@ -7,6 +7,8 @@ import ResourcesPage from "@/app/resources/page";
 import RoiPage from "@/app/roi/page";
 import SecurityPage from "@/app/security/page";
 import SolutionsPage from "@/app/solutions/page";
+import { fetchPublicRateCard } from "@/lib/api/rateCard";
+import { firstCallCost } from "@/lib/sampleCall";
 import WhyWhybPage from "@/app/why-whyb-voice/page";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
@@ -61,7 +63,7 @@ const PAGES: readonly {
   // page. Calling it returns the promise of its tree, which is what `render` needs.
   {
     name: "/solutions",
-    element: () => <SolutionsPage />,
+    element: () => SolutionsPage(),
     minChars: 5200 /* renders 6989 */,
   },
   {
@@ -948,8 +950,19 @@ describe("the pricing page's billing step (G8-3)", () => {
 });
 
 describe("the solutions page's own tools", () => {
-  it("sends a reader who has a CRM to the page that says which ones connect", () => {
-    const { container } = render(<SolutionsPage />);
+  it("prices a first call to a lead from the served card", async () => {
+    stubApi(RATE_CARD_ROUTES);
+    const { container } = render(await SolutionsPage());
+    const cost = firstCallCost(await fetchPublicRateCard());
+    expect(cost).toMatch(/^₹\d/);
+    const leads = container.querySelector("#follow-up");
+    expect(leads?.textContent).toContain(`minute first call costs from ${cost}`);
+    // The picture says the same figure as the sentence beside it.
+    expect(leads?.textContent).toContain(`minute call, ${cost}`);
+  });
+
+  it("sends a reader who has a CRM to the page that says which ones connect", async () => {
+    const { container } = render(await SolutionsPage());
     const tools = container.querySelector("#delivery");
     expect(tools?.querySelector('a[href="/integrations"]')?.textContent).toBe("Every tool it connects to");
     expect(tools?.textContent).not.toContain("no certified integration");
@@ -957,8 +970,8 @@ describe("the solutions page's own tools", () => {
 });
 
 describe("the solutions page's calling rules", () => {
-  it("shows them without a row being opened", () => {
-    const { container } = render(<SolutionsPage />);
+  it("shows them without a row being opened", async () => {
+    const { container } = render(await SolutionsPage());
     // Folding hides the reasons, never the rule: what stands outside every closed fold.
     const rules = container.querySelector("#rules")?.cloneNode(true) as HTMLElement;
     for (const words of rules.querySelectorAll("details > :not(summary)")) words.remove();
@@ -969,8 +982,8 @@ describe("the solutions page's calling rules", () => {
     expect(container.querySelector("#follow-up")?.textContent).toContain("It does not call outside 9am–9pm");
   });
 
-  it("offers every job as a row that closes the others, the first one open", () => {
-    const { container } = render(<SolutionsPage />);
+  it("offers every job as a row that closes the others, the first one open", async () => {
+    const { container } = render(await SolutionsPage());
     const rows = [...container.querySelectorAll<HTMLDetailsElement>('details[name="job"]')];
     expect(rows.map((row) => row.open)).toEqual([true, false, false, false, false, false]);
     for (const row of rows) expect(row.textContent, row.id).toContain("Limits");

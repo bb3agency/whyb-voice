@@ -773,7 +773,7 @@ function AdminMfaGate({ children }: { children: React.ReactNode }) {
   if (!refused || problem === null) return <>{children}</>;
 
   return (
-    <AuthPageFrame realmLabel="Operator console">
+    <AuthPageFrame realmLabel="Operator console" about={false}>
       <h1 className="sr-only">Two-step verification required</h1>
       <Card>
         <div className="space-y-4">

@@ -24,6 +24,7 @@ import {
 import { stepExample, stepPhrase } from "@/lib/billingStep";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
+import { callCost } from "@/lib/sampleCall";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, wholeRupees, workedMonthRows } from "@/lib/workedMonth";
 
@@ -70,12 +71,6 @@ export const metadata: Metadata = publicPageMetadata({
 
 /** The sample call in the hero. Whole minutes, so no billing step changes what it costs. */
 const SAMPLE_MINUTES = 3;
-
-/** What the sample call uses on one voice, from the served rate, in whole paise. */
-function sampleCallCost(card: PublicRateCard, voice: VoiceTier): string {
-  const paise = Math.round((rateToTenThousandths(minuteRate(card, voice)) * SAMPLE_MINUTES) / 100);
-  return wholeRupees(`${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, "0")}`);
-}
 
 /** Everything a bill can hold beside talk time, and how the time is counted. */
 function otherCharges(card: PublicRateCard | null): readonly Detail[] {
@@ -254,7 +249,7 @@ export default async function PricingPage() {
           scene={
             <MinutesScene
               minutes={SAMPLE_MINUTES}
-              amount={sampleCallCost(rateCard, lead)}
+              amount={callCost(rateCard, lead, SAMPLE_MINUTES)}
               voice={tierLabel(rateCard, lead)}
             />
           }

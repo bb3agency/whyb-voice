@@ -7,11 +7,13 @@ import { CALL_RULES } from "@/components/marketing/estate/callRules";
 import { ExampleCall } from "@/components/marketing/estate/contentPage";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { TRAY } from "@/components/marketing/home/frame";
+import { CALL_TURNS } from "@/components/marketing/home/mockups/callCards";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { LanguageScene } from "@/components/marketing/scenes/referenceScenes";
 import { TalkScene } from "@/components/marketing/scenes/scenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
+import { founderLine } from "@/lib/founderLines";
 import { HUBS } from "@/lib/marketing/hubs";
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 import { PLACE_PAGES } from "@/lib/site";
@@ -81,6 +83,25 @@ const CHANGING_LANGUAGE = [
   { who: "Agent", language: "Hindi", says: "I will ask for eleven. May I have your name, please?" },
 ] as const;
 
+/** The picture of it: a coaching centre's agent opens in Telugu, and a parent speaks Hindi. */
+const CHANGING_PICTURE = [
+  { who: "Agent", language: "Telugu", lang: "te", says: CALL_TURNS[0]!.te, en: CALL_TURNS[0]!.en },
+  {
+    who: "Caller",
+    language: "Hindi",
+    lang: "hi",
+    says: founderLine("marketing.industry_call.12"),
+    en: "My son wants to sit NEET again. He finished Class 12 this year.",
+  },
+  {
+    who: "Agent",
+    language: "Hindi",
+    lang: "hi",
+    says: founderLine("marketing.industry_call.13"),
+    en: "We have a repeater batch. Would he like to sit in on a demo class on Friday?",
+  },
+] as const;
+
 const ROWS: readonly Detail[] = [
   {
     key: "english-words",
@@ -133,7 +154,7 @@ export default async function TeluguPage() {
         >
           <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
             <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
-              <LanguageScene lines={CHANGING_LANGUAGE.slice(2)} />
+              <LanguageScene lines={CHANGING_PICTURE} />
             </div>
             <Details items={ROWS} />
           </div>

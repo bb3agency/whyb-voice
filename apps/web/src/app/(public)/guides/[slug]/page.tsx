@@ -26,7 +26,7 @@ const SCENES: Readonly<Record<string, (() => ReactElement) | undefined>> = {
   "ai-receptionist-for-small-business": () => <AnswerScene />,
   "choosing-a-telugu-ai-voice-agent": () => <TalkScene />,
   "forward-your-number-to-an-ai-agent": () => <AnswerScene />,
-  "how-fast-to-call-a-new-lead": LeadScene,
+  "how-fast-to-call-a-new-lead": () => <LeadScene />,
   "appointment-reminder-call-script": ReminderScene,
   "payment-reminder-call-script": ReminderScene,
 };

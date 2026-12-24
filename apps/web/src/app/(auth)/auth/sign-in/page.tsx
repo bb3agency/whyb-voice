@@ -23,9 +23,8 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/authPage";
-import { AuthShowcase } from "@/components/authn/authShowcase";
 import { INLINE_LINK } from "@/components/authn/fields";
-import { GoogleSignIn, useSignInOptions } from "@/components/authn/googleSignIn";
+import { GoogleSignIn } from "@/components/authn/googleSignIn";
 import { SetupOpening } from "@/components/authn/setupFrame";
 import { SignInForm } from "@/components/authn/signInForm";
 import { SignedOutToast } from "@/components/authn/signedOutToast";
@@ -62,14 +61,14 @@ export default function ClientSignInPage() {
   useEffect(() => setPlace(lastPlace()), []);
   return (
     <Providers>
-      <AuthPageFrame realmLabel="Client dashboard" aside={<AuthShowcase />}>
+      <AuthPageFrame realmLabel="Client dashboard">
         <SignedOutToast realm="client" realmLabel="WHYB Voice" />
         <AuthCard>
           <ClientGuestOnly opening={opening(place)}>
             <SignInForm
               authn={clientAuthn}
               forgotPath={CLIENT_FORGOT_PATH}
-              heading={<SignInHeading />}
+              heading={<AuthHeading title="Sign in to WHYB Voice" />}
               openingScreen={opening(place)}
               alternatives={<GoogleSignIn next={nextFromLocation(CLIENT_CONSOLE_PATH)} />}
               onSignedIn={() => {
@@ -77,11 +76,6 @@ export default function ClientSignInPage() {
                 // screen is served on three hostnames and the apex refuses `/c/`.
                 void signedInDestination().then((url) => window.location.assign(url));
               }}
-              footer={
-                <p className="text-balance text-body text-ink-muted">
-                  Invited by a colleague? Open the link in their email.
-                </p>
-              }
             />
           </ClientGuestOnly>
         </AuthCard>
@@ -102,17 +96,7 @@ function GetStarted() {
       <Link href={href} className={INLINE_LINK}>
         Get started
       </Link>
+      <span className="mt-1 block">Invited? Open the link in your email.</span>
     </AuthFoot>
-  );
-}
-
-/** Names Google only where its button is shown: the server's live answer, not a promise. */
-function SignInHeading() {
-  const google = useSignInOptions().data?.google === true;
-  return (
-    <AuthHeading
-      title="Sign in"
-      lead={google ? "Use Google or your email." : "Use your email and password."}
-    />
   );
 }
