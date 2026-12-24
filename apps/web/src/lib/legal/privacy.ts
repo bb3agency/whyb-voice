@@ -159,7 +159,7 @@ export const PUBLISHED_RETENTION: readonly {
     category: "caller_memory",
     days: 180,
     label:
-      "What an assistant remembers about YOU between calls — a short note of what " +
+      "What an assistant remembers about you between calls — a short note of what " +
       "you asked about and any preference you stated",
     period: "180 days",
     what:
@@ -575,7 +575,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "Any opt-out you gave, any messaging opt-in, and whether your " +
                     "number is on the " +
                     "client's do-not-call list. These are kept on an append-only ledger " +
-                    "and are deliberately NOT erased on request — see section 12.4. " +
+                    "and are deliberately not erased on request — see section 12.4. " +
                     "This list used to open with whether you granted or declined " +
                     "recording consent; nothing captures that today, and section 4.1 " +
                     "says why.",
@@ -609,7 +609,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               title: "What we do not do with it",
               text:
                 "A client's caller data is used to run that client's service and for " +
-                "nothing else. WE do not use it to train models — and section 6 says " +
+                "nothing else. We do not use it to train models — and section 6 says " +
                 "exactly what two of our vendors' own terms permit, because a promise " +
                 "wider than we can keep is worse than the true sentence. It is not " +
                 "pooled across " +
@@ -636,7 +636,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               text:
                 "Calls handled by a client's agent are recorded. Neither the client nor " +
                 "we can switch that off: what a client chooses is whether the agent " +
-                "ANNOUNCES the recording at the start of the call, and an agent asked " +
+                "announces the recording at the start of the call, and an agent asked " +
                 "outright whether it is being recorded always answers yes, whatever the " +
                 "announcement is set to and whatever script the client wrote.",
             },
@@ -873,7 +873,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           text:
             "We do not sell personal data and we do not share it for anyone else's " +
             "marketing. On training we are going to be exact, because this sentence used " +
-            "to be wider than we could keep: WE do not use client or caller data to " +
+            "to be wider than we could keep: we do not use client or caller data to " +
             "train, fine-tune or evaluate any model. What a vendor may do with what we " +
             "send it is that vendor's own term, and one of them says something we have " +
             "to pass on rather than promise away. The provider that reads every " +
@@ -1110,7 +1110,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "we have not established where it processes: its published documents, " +
                 "as read to us, name no region and make no data-residency commitment, " +
                 "and our build environment cannot reach its pages for us to check. So " +
-                "the sub-processor register's location cell for it says NOT VERIFIED, " +
+                "the sub-processor register's location cell for it says \"not verified\", " +
                 "and this notice will not fill that in with a plausible country. Assume " +
                 "processing outside India. Its privacy policy does say that its " +
                 "services \u201care designed for users in the United States only and " +
@@ -1268,7 +1268,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "controls is a defect even when the error runs in your favour, so it is " +
             "corrected rather than quietly dropped. What is true now: both stores are on " +
             "the same nightly job as everything else, with the periods in the table " +
-            "above. An erasure request SEARCHES a client's knowledge content for the " +
+            "above. An erasure request searches a client's knowledge content for the " +
             "person's number and reports how many documents mention it — and does not " +
             "edit or delete any of it. That is a deliberate limit, not a gap: the " +
             "material is the client's own writing, and a processor silently rewriting a " +
@@ -1443,7 +1443,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               text:
                 "The rights above come from an Act that is passed but mostly not yet " +
                 "operative. The DPDP Rules 2025 phase it in, and rule 1 of those Rules " +
-                "does it by COUNTING FROM THEIR OWN PUBLICATION rather than by naming " +
+                "does it by counting from their own publication rather than by naming " +
                 "days: the Data Protection Board framework on publication, the Consent " +
                 "Manager provisions twelve months after it, and the substantive " +
                 "obligations — notice, consent, data principal rights and grievance " +
@@ -1565,7 +1565,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "what they receive on their own terms: the speech company by default for " +
                   "30 days after it was last accessed (the sub-processor page, section " +
                   "3.4).",
-                "Knowledge content a client uploaded is SEARCHED for the number, and the " +
+                "Knowledge content a client uploaded is searched for the number, and the " +
                   "number of matching documents is reported on the erasure certificate — " +
                   "but nothing in it is edited or deleted. This list said the content was " +
                   "not searched at all, which was wrong in the client's favour and is " +
@@ -1577,7 +1577,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "A client's conversations with the in-app assistant are searched for " +
                   "the number, and every stored question or answer that contains it is " +
                   "deleted. The notes the assistant distils from those conversations are " +
-                  "NOT searched, and that is NOT YET ON THE CERTIFICATE: identifiers are " +
+                  "not searched, and that is not yet on the certificate: identifiers are " +
                   "stripped from those notes before they are written, but the pass that " +
                   "strips them recognises phone numbers and document numbers, not names, " +
                   "so a first name typed into a question can survive in one. They are " +

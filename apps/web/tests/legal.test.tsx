@@ -924,7 +924,7 @@ describe("what each document must contain", () => {
     expect(synthesis?.[2] ?? "").toMatch(/Not the caller's own audio/);
     // Location: unknown, and it may not resolve to a country. §A5 records no residency
     // commitment at all, and a plausible one on this page is the expensive kind of wrong.
-    expect(synthesis?.[3] ?? "").toMatch(/NOT VERIFIED/);
+    expect(synthesis?.[3] ?? "").toMatch(/not verified/);
 
     // The vendor's own published training and retention position, which is the reason the
     // section exists — stated as the vendor's, never as our finding.
@@ -1111,7 +1111,7 @@ describe("what each document must contain", () => {
       /conversations with the in-app assistant are searched for\s+the number/,
     );
     expect(privacy).toMatch(
-      /The notes the assistant distils from those conversations are\s+NOT searched/,
+      /The notes the assistant distils from those conversations are\s+not searched/,
     );
 
     // PROPOSES, NEVER PERFORMS — the promise the write tools have to keep, in the two
@@ -1156,7 +1156,7 @@ describe("what each document must contain", () => {
     expect(
       row[1] ?? "",
       "the row must say one provider does not serve the assistant leg",
-    ).toMatch(/does NOT serve the in-app assistant/);
+    ).toMatch(/does not serve the in-app assistant/);
     expect(
       row[2] ?? "",
       "the row must not claim assistant content reaches that provider",

@@ -351,7 +351,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
               text:
                 "Whether the disclosure line was actually spoken is measured against each " +
                 "call's transcript and shown on the call record, so you have evidence " +
-                "either way. What you do NOT have, and this paragraph claimed until " +
+                "either way. What you do not have, and this paragraph claimed until " +
                 "22 August 2026: a caller declining recording does not stop the " +
                 "recording. Nothing in the product can stop one mid-call, and the voice " +
                 "platform reports no per-call recording decision, so a decline is " +

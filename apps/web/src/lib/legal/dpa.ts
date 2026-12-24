@@ -141,7 +141,7 @@ export const DPA: LegalDocument = {
             "We do not use your callers' personal data for our own purposes.",
             "We do not use it to train, fine-tune or evaluate any model. That is our " +
               "own undertaking and it is unqualified.",
-            "What a VENDOR may do with what we send it is a different promise, and we " +
+            "What a vendor may do with what we send it is a different promise, and we " +
               "will not make one we cannot keep. Until 27 August 2026 this clause said " +
               "our vendor arrangements were selected so that submitted content is not " +
               "used to improve a vendor's products. For the vendor that hears every " +
@@ -198,7 +198,7 @@ export const DPA: LegalDocument = {
               "agreement with it, so that is its statement and not a term we hold.",
             "We do not pool it across clients, sell it, or share it for anyone's marketing.",
             "The in-app assistant we provide inside your dashboard reads your account to " +
-              "answer your own people's questions about it, and it can PROPOSE a small " +
+              "answer your own people's questions about it, and it can propose a small " +
               "set of changes — a lead's status, adding a number to your suppression " +
               "list, pausing a campaign, adding an entry to your knowledge. It never " +
               "makes one: a proposal is shown to the person who asked, and it is their " +
@@ -404,9 +404,9 @@ export const DPA: LegalDocument = {
               "systems and the archived raw call documents, carries out the erasure, and " +
               "produces a certificate recording what was done, where and when. The " +
               "evidence on it is at two levels of detail and the certificate says which " +
-              "is which: a per-record hash for every CALL RECORD and every LEAD RECORD " +
+              "is which: a per-record hash for every call record and every lead record " +
               "it cleared, so a later audit can check exactly which rows were reached " +
-              "without the certificate itself carrying anyone's number; and a COUNT for " +
+              "without the certificate itself carrying anyone's number; and a count for " +
               "everything else it touched — transcript turns, extracted fields, " +
               "recordings, uploaded campaign contact rows, the payload bodies delivered " +
               "to your own systems, the archived raw call documents, and knowledge-base " +
@@ -439,7 +439,7 @@ export const DPA: LegalDocument = {
             "writing. A person's erasure is not passed to the speech company or the " +
             "language-model provider our own program uses, which keep what they receive " +
             "on their own terms (section 3.4 of the sub-processor page). " +
-            "Knowledge content you uploaded is SEARCHED for the " +
+            "Knowledge content you uploaded is searched for the " +
             "subject's number and the number of matching documents is reported on the " +
             "certificate, but none of it is edited or deleted — this callout said it was " +
             "not searched at all, which was wrong and is corrected rather than dropped; " +
@@ -521,7 +521,7 @@ export const DPA: LegalDocument = {
             "categories on the same nightly job as everything else — the archived " +
             "document for 90 days by default, superseded knowledge versions for 365 — " +
             "and the correction is made here rather than left to run in our favour. The " +
-            "limit that remains, and it is deliberate: an erasure request SEARCHES your " +
+            "limit that remains, and it is deliberate: an erasure request searches your " +
             "knowledge content for the subject's number and reports the count on the " +
             "certificate, but never edits or deletes it. That material is yours, and a " +
             "processor rewriting a controller's own documents on its own initiative " +
@@ -541,7 +541,7 @@ export const DPA: LegalDocument = {
             "personal data outside India except to a country the Central Government " +
             "notifies as restricted, and no such notification has been made. It is a " +
             "permission by absence rather than by grant, and it is not yet in force. " +
-            "The date is DERIVED and we would rather show the derivation than state a " +
+            "The date is derived and we would rather show the derivation than state a " +
             "day as though the Act contained one: rule 1 of the DPDP Rules 2025 " +
             "commences the substantive provisions — sections 3 to 17 of the Act, which " +
             "include section 16 — eighteen months after those Rules were published in " +
@@ -602,7 +602,7 @@ export const DPA: LegalDocument = {
             "goes is listed by category on the sub-processor page, and the question is on the " +
             "list for " +
             "the advocate whose review this document is waiting on. Read it as a question " +
-            "about the LIVE call and not only about the stored file: the audio goes " +
+            "about the live call and not only about the stored file: the audio goes " +
             "while the call is happening to a speech provider that turns it into text " +
             "and may process it outside India under its own published policy, and the " +
             "words reach a model whose provider lets us choose no region, turn by turn " +
@@ -631,7 +631,7 @@ export const DPA: LegalDocument = {
             "platform, while it runs calls, processes them in the United States; the " +
             "speech company that hears the caller and makes the first pass that " +
             "reads the transcript after the call is an Indian provider — a " +
-            "statement about the COMPANY " +
+            "statement about the company " +
             "and not about the country, which this clause used to let you read as the " +
             "same thing. That provider's published privacy policy permits it to transfer " +
             "personal data to and process it in countries outside India, including on " +
@@ -677,13 +677,13 @@ export const DPA: LegalDocument = {
             "sub-processor page — so a choice of model is also a choice of which " +
             "provider handles the language leg and where it runs. The single-vendor, " +
             "single-region promise this clause used to make about that leg is " +
-            "WITHDRAWN, not narrowed. The first " +
-            "pass that reads your transcript is unaffected BY THE MODEL CHOICE: it " +
+            "withdrawn, not narrowed. The first " +
+            "pass that reads your transcript is unaffected by the model choice: it " +
             "stays with the same Indian provider, whose own locations and terms are set " +
             "out above and on the sub-processor page — and an Indian provider is not the " +
             "same as processing in India, which this clause used to let you read as one " +
             "claim. Voice synthesis is unaffected by the model choice too; it follows " +
-            "the VOICE QUALITY you set on an agent, and choosing between the two " +
+            "the voice quality you set on an agent, and choosing between the two " +
             "qualities is a choice about which company hears what your agent says. " +
             "What the figure beside each model is, and whether choosing a " +
             "model changes what you pay, is set out in clause 6.1 of the Terms of " +
@@ -698,12 +698,12 @@ export const DPA: LegalDocument = {
             "leg from more than one provider, in more than one place; until 19 August " +
             "2026 it was a single Indian region, and this clause said the language leg " +
             "ran in India. Both promises — that the leg runs with one vendor in one " +
-            "region, and that the region is India — are WITHDRAWN, not narrowed: we are " +
+            "region, and that the region is India — are withdrawn, not narrowed: we are " +
             "not going to keep either alive with qualifiers, and you should read the " +
             "warranty here as a promise about our code rather than about a country or a " +
             "single vendor. The change is recorded in our decision log and is the " +
             "sub-processor location change clause 5 governs. " +
-            "What we DO warrant: our software cannot send a language-model request to a " +
+            "What we do warrant: our software cannot send a language-model request to a " +
             "provider or a place our source code does not declare, without a change to " +
             "our source code that declares a different residency posture in a named " +
             "constant — a change our build rejects until every other file agrees with " +
@@ -712,7 +712,7 @@ export const DPA: LegalDocument = {
             "once, and no configuration setting may carry a region, an endpoint or a " +
             "posture; that set is not a value any setting, console control or " +
             "environment variable holds, and only a reviewed commit can change it. " +
-            "What we DO NOT warrant, and this clause used to imply: that those " +
+            "What we do not warrant, and this clause used to imply: that those " +
             "providers are one, that those places are one, or that any of them is " +
             "India. Which provider handles a given call is your model choice; where " +
             "each provider processes is on the sub-processor page. The paragraph below " +
@@ -721,12 +721,12 @@ export const DPA: LegalDocument = {
         {
           kind: "para",
           text:
-            "We do NOT " +
+            "We do not " +
             "warrant any of this as machine-proved at the provider, and we will not let " +
             "a shorter sentence imply that we do. Take the leg served from the " +
             "hyperscale provider's United States region: that provider's endpoint " +
             "address contains no region — the region belongs to the account resource " +
-            "that address points at. WHICH resource we point at is an operational " +
+            "that address points at. Which resource we point at is an operational " +
             "setting our own operators can change, as is which model deployment inside " +
             "it answers, so the warranty above is a warranty about our source code and " +
             "not the whole story: a resource created in another region would move that " +
@@ -752,7 +752,7 @@ export const DPA: LegalDocument = {
             "before you sign. It is worth saying where such a duty comes from, because it " +
             "is not the law described above: a bank, an NBFC or an insurer is required to " +
             "pass localisation and audit terms down its outsourcing chain, so the duty " +
-            "reaches us through YOUR contract rather than through data-protection law, " +
+            "reaches us through your contract rather than through data-protection law, " +
             "and it binds us whatever the DPDP position is. We will tell you honestly " +
             "whether we can meet it — and on the evidence on the sub-processor page, a " +
             "requirement that the call itself stay in India is one we cannot meet today, " +
@@ -923,7 +923,7 @@ export const DPA: LegalDocument = {
                   "therefore treated as a change-making permission rather than a read; it " +
                   "reads full transcripts to answer whoever asks it, and each such read is " +
                   "audited. Staff may curate the knowledge the " +
-                  "Client's agents answer from ONLY in an account whose owner has " +
+                  "Client's agents answer from, only in an account whose owner has " +
                   "switched that on; it is off for every account until an owner turns " +
                   "it on, staff cannot turn it on for themselves, and an operator " +
                   "viewing the account cannot turn it on either.",

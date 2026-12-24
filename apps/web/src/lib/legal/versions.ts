@@ -410,6 +410,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:daa5e8d4db5d143ce245107baaf7c6ec32783f92829ebe198ca9602db4806864",
       },
+      // Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no word
+      // changes.
+      {
+        revision: "32",
+        material: false,
+        contentHash: "sha256:686411bea17465dcd4ef4196c8862e5f11aeb502b7f9915b57e85afae4f8dc43",
+      },
     ],
     effectiveDate: "2026-12-18",
   },
@@ -599,6 +606,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:6b34a718c08c42b97d7a4f72c1225ae08b54c959adf447ede79972661b15ce85",
       },
+      // Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no word
+      // changes.
+      {
+        revision: "24",
+        material: false,
+        contentHash: "sha256:545c0d15d645ec3abf497f0f98bb9ac06b1765c94cfc7c35718771bbdd2e71f5",
+      },
     ],
     effectiveDate: "2026-12-19",
   },
@@ -673,6 +687,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "8",
         material: true,
         contentHash: "sha256:298d69186d20e8417d3522f343a4d3dad7b24e8104cbb8af9b7321978ad1317f",
+      },
+      // Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no word
+      // changes.
+      {
+        revision: "9",
+        material: false,
+        contentHash: "sha256:a17b04c20bd92f7200384092e36b4c210b541147085bb20ac2fbae926febe399",
       },
     ],
     effectiveDate: "2026-12-18",
@@ -847,6 +868,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "20",
         material: true,
         contentHash: "sha256:0bd742dd89254f4977864784d80c1806403ec8050736de593dac1830f288d307",
+      },
+      // Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no word
+      // changes.
+      {
+        revision: "21",
+        material: false,
+        contentHash: "sha256:28108d588d95eae1c4782576dde265ce724ecfc1fd88e868ebe2108170fc4254",
       },
     ],
     effectiveDate: "2026-12-18",
@@ -1127,6 +1155,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "27",
         material: false,
         contentHash: "sha256:40b3e690d2df7dfe2426b54b68fb0e8bf593ce306236049596a6302b0f8c1f8f",
+      },
+      // Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no word
+      // changes.
+      {
+        revision: "28",
+        material: false,
+        contentHash: "sha256:684bf26432b8e56b8bb08a1a66d125cda6458bec4598dc8f8618e047a0af058e",
       },
     ],
     effectiveDate: "2026-12-18",

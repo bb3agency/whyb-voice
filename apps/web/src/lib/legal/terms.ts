@@ -438,7 +438,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
               title: "Choosing an AI model changes what you pay only if your plan says so",
               text:
                 "You can choose which of our AI models your agents use. Your plan may " +
-                "quote a per-minute SURCHARGE for models above the standard one, and if " +
+                "quote a per-minute surcharge for models above the standard one, and if " +
                 "it does, that figure is on your order form and nowhere else — it is a " +
                 "commercial term agreed with you under the paragraph above, and no model " +
                 "list, setting or screen can introduce or raise it on its own. **If your " +
@@ -568,7 +568,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "The Data Processing Addendum governs our handling of Caller Data and forms " +
             "part of this agreement. In summary: you are the Data Fiduciary, we are your " +
             "Data Processor, we act on your documented instructions, we do not use your " +
-            "callers' data for our own purposes or to train any model OF OURS, what a " +
+            "callers' data for our own purposes or to train any model of ours, what a " +
             "vendor's own terms permit that vendor to do is stated rather than promised " +
             "away (clause 2 of that Addendum, which was narrowed on 27 August 2026 for " +
             "exactly that reason), and the sub-processors we use are named.",

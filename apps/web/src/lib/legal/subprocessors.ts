@@ -87,7 +87,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Voice platform",
     named: [],
     does:
-      "RUNS THE CALL. Since December 2026 calls are run by our own call program, which " +
+      "Runs the call. Since December 2026 calls are run by our own call program, which " +
       "answers, listens, thinks, speaks and records with services on our own accounts: a " +
       "speech company turns what the caller says into text and speaks the cheaper of our " +
       "two voice qualities, a language-model provider's model answers (the language-model " +
@@ -171,7 +171,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "addresses and identity numbers replaced by markers — never a file a user " +
       "attached and never anything the assistant read in the client's account.",
     location:
-      "An Indian company, and NOT India for the data. Its published privacy policy " +
+      "An Indian company, and not India for the data. Its published privacy policy " +
       "states that personal data may be transferred to and processed in countries " +
       "outside India, and names United States cloud infrastructure and analytics " +
       "providers, European Union model and security vendors, and other jurisdictions as " +
@@ -207,7 +207,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "no client data goes into it.",
     location:
       "The cheaper quality: an Indian company whose published policy allows processing " +
-      "outside India (section 3.4). The dearer quality: NOT VERIFIED, and we would rather " +
+      "outside India (section 3.4). The dearer quality: not verified, and we would rather " +
       "say so than name a country. The company's own " +
       "pages cannot be read from our build environment; what we hold is a reading of them " +
       "relayed to us, which records no data-residency commitment and no region we could " +
@@ -234,13 +234,13 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "provider and place (section 3.3). The default is a hyperscale cloud provider's " +
       "service, which is the assistant's fallback for a client whose own model cannot " +
       "serve it, and runs the hourly job that distils durable business facts out of past " +
-      "assistant conversations. A second provider can be configured but does NOT serve " +
+      "assistant conversations. A second provider can be configured but does not serve " +
       "the in-app assistant: nobody here has read that provider's published position on " +
       "what it may do with what an API sends it, and an unread position is not a " +
       "permission. A third serves the assistant only while we hold a recorded " +
       "confirmation that our own account with it is on a plan under which it does not " +
       "train on what is submitted. Since 9 October 2026 that third provider answers the " +
-      "in-app assistant FIRST, while that confirmation holds, and the default provider " +
+      "in-app assistant first, while that confirmation holds, and the default provider " +
       "answers it when the third cannot. The post-call extraction company is the " +
       "assistant's standby if no other provider can answer; there it answers in prose " +
       "only, is given none of the assistant's look-up tools, cannot read a client's " +
@@ -409,7 +409,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "search their own records for, and what an agent looks up for a caller. Never the call audio, never a transcript, and never " +
       "a recording.",
     location:
-      "NOT VERIFIED for the store. It is software we intend to run on our OWN server, in " +
+      "Not verified for the store. It is software we intend to run on our own server, in " +
       "which case nothing reaches the company that writes it; its address is a setting, " +
       "so an operator could point it at a service that company runs instead. Nobody here " +
       "has read that company's own terms or retention position: its site cannot be " +
@@ -417,7 +417,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "each question from a model vendor on our account, described in the " +
       "language-model row. The contingency embedding company is outside India.",
     status:
-      "Configured, NOT SELECTED: the product ships set to a different store and nothing " +
+      "Configured, not selected: the product ships set to a different store and nothing " +
       "of anybody's has reached this one. Two cautions belong with it: switching it on is " +
       "an operator setting that takes effect on the next request with no release, so this " +
       "row can become live without a code change; and when an account is closed, removing " +
@@ -440,7 +440,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "The recipient's phone number and the template's variables — whatever your action " +
       "was configured to fill them with. Never the recording or the transcript.",
     location:
-      "Meta: global. AiSensy and Interakt: NOT VERIFIED, and we would rather say so than " +
+      "Meta: global. AiSensy and Interakt: not verified, and we would rather say so than " +
       "name a country — neither company's documentation could be read from our build " +
       "environment. If you are choosing one of them, ask them directly, and ask us to " +
       "fill this in.",
@@ -457,7 +457,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     named: ["Google", "Meta", "Zoho", "HubSpot", "Razorpay"],
     does:
       "Services you connect to your own account, which act only on your instruction and " +
-      "under your own terms with each company — they are YOUR processors, not ours: Google " +
+      "under your own terms with each company — they are your processors, not ours: Google " +
       "Sheets (writes each new lead, or a caller's answers, into a sheet you own, and " +
       "looks a caller up in it), Google Calendar (reads free time on a calendar you own " +
       "and adds a booking to it as a calendar event), Zoho CRM and HubSpot (look a caller up by their " +
@@ -525,7 +525,7 @@ export const SUBPROCESSORS: LegalDocument = {
         {
           kind: "para",
           text:
-            "Sub-processors are listed here by CATEGORY. Each row describes every company " +
+            "Sub-processors are listed here by category. Each row describes every company " +
             "we use in that category: what it does, what reaches it, where it processes, " +
             "and its status. Where the companies in one category differ — one live and " +
             "one switched off, or one whose location we know and one whose location we " +
@@ -586,13 +586,13 @@ export const SUBPROCESSORS: LegalDocument = {
         {
           kind: "callout",
           tone: "note",
-          title: "Some Location cells say NOT VERIFIED, and that is the honest answer",
+          title: "Some Location cells say \"not verified\", and that is the honest answer",
           text:
             "The Location column says where the companies in a category process the data " +
             "they receive. Where we have read a company's own published position, it says " +
             "so; where a person confirms it by hand against a console rather than a build " +
             "check, the row says that too, and section 3.2 explains which. Some cells say " +
-            "NOT VERIFIED. That is not an oversight we forgot to fill in: those are " +
+            "\"not verified\". That is not an oversight we forgot to fill in: those are " +
             "companies nobody here has been able to confirm, on a page whose only job is " +
             "telling you where data goes, and inventing a plausible country would be " +
             "worse than the gap. Every one of them is switched off or reached only " +
@@ -657,7 +657,7 @@ export const SUBPROCESSORS: LegalDocument = {
               kind: "para",
               text:
                 "The hearing, the cheaper voice and the first-extraction work after every " +
-                "call are with an Indian company. It does NOT follow that they stay in " +
+                "call are with an Indian company. It does not follow that they stay in " +
                 "India, and until 27 August 2026 this paragraph let you read it that way. " +
                 "That company's own published privacy policy permits it to " +
                 "transfer personal data to and process it in countries outside India, " +
@@ -786,8 +786,8 @@ export const SUBPROCESSORS: LegalDocument = {
                 "list, and it is no longer true. The models on offer now run with three " +
                 "providers in more than one place, so your choice is a choice of which " +
                 "provider handles the language leg and where. The single-vendor, " +
-                "single-region promise this section used to make is WITHDRAWN, not " +
-                "narrowed. What has NOT changed: the set of providers our code may reach " +
+                "single-region promise this section used to make is withdrawn, not " +
+                "narrowed. What has not changed: the set of providers our code may reach " +
                 "at all is fixed in code and moves only by a reviewed change to it, " +
                 "never by a control on a screen — ours or yours — and the one operator " +
                 "setting that can still reach where a given provider processes is the " +
@@ -991,7 +991,7 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "What we have NOT established, listed rather than left for you to " +
+                "What we have not established, listed rather than left for you to " +
                 "assume. We have not established where this vendor processes the text " +
                 "we send it: its published documents, as read to us, name no " +
                 "region and make no residency commitment, so the Location cell says so " +

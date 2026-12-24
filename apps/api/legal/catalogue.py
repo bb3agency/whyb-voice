@@ -508,6 +508,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 'Section 8 writes "company" and "voice patterns" in ordinary letters. NOT '
                 "MATERIAL: no word changes, only its capitals.",
             ),
+            Revision(
+                "32",
+                False,
+                "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
+                "word changes.",
+            ),
         ),
         effective_date="2026-12-18",
     ),
@@ -724,6 +730,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "MATERIAL: no pack has carried a bonus since D-547 (7 September 2026), and an "
                 "agreed rate is only ever lower.",
             ),
+            Revision(
+                "24",
+                False,
+                "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
+                "word changes.",
+            ),
         ),
         effective_date="2026-12-19",
     ),
@@ -798,6 +810,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1127: the product and the supplier are named WHYB Voice, and every contact "
                 "address is the one mailbox on the new domain. MATERIAL: who the client "
                 "contracts with, and how to reach them, are named differently.",
+            ),
+            Revision(
+                "9",
+                False,
+                "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
+                "word changes.",
             ),
         ),
         effective_date="2026-12-18",
@@ -1005,6 +1023,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1127: the product and the supplier are named WHYB Voice, and every contact "
                 "address is the one mailbox on the new domain. MATERIAL: who the client "
                 "contracts with, and how to reach them, are named differently.",
+            ),
+            Revision(
+                "21",
+                False,
+                "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
+                "word changes.",
             ),
         ),
         effective_date="2026-12-18",
@@ -1291,6 +1315,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1127: the product and the supplier are named WHYB Voice, with the one "
                 "mailbox on the new domain. NOT MATERIAL: no company receives data it did not "
                 "receive before.",
+            ),
+            Revision(
+                "28",
+                False,
+                "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
+                "word changes.",
             ),
         ),
         effective_date="2026-12-18",
