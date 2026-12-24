@@ -222,17 +222,22 @@ async def _write(
             "cred": credential,
         },
     )
-    if job.kind == "line":
-        # The release before this one reads the names; it must still honour them after a rollback.
-        await session.execute(
-            text(
-                "UPDATE inbound_lines SET updated_at = now(), actions_off = ARRAY("
-                "SELECT t.name FROM job_actions j JOIN action_tools t ON t.id = j.tool_id "
-                "WHERE j.inbound_line_id = :line AND NOT j.enabled ORDER BY t.name) "
-                "WHERE id = :line"
-            ),
-            {"line": job.id},
-        )
+    await _name_what_is_off(session, job)
+
+
+async def _name_what_is_off(session: AsyncSession, job: Job) -> None:
+    """The release before this one reads the names; it must still honour them after a rollback."""
+    if job.kind != "line":
+        return
+    await session.execute(
+        text(
+            "UPDATE inbound_lines SET updated_at = now(), actions_off = ARRAY("
+            "SELECT t.name FROM job_actions j JOIN action_tools t ON t.id = j.tool_id "
+            "WHERE j.inbound_line_id = :line AND NOT j.enabled ORDER BY t.name) "
+            "WHERE id = :line"
+        ),
+        {"line": job.id},
+    )
 
 
 async def _held(session: AsyncSession, job: Job, tool_id: UUID) -> tuple[LoadedTool, _Row | None]:
@@ -326,6 +331,39 @@ async def keep_working(session: AsyncSession, *, was: LoadedTool, now: LoadedToo
         await _write(session, job, now, enabled=row.enabled, own=own, values=kept)
 
 
+async def follow_agent(
+    session: AsyncSession, *, job: Job, from_agent: UUID, to_agent: UUID
+) -> None:
+    """A campaign or line given another agent keeps what it chose for itself: its switch and its
+    own settings move to the new agent's action of the same shared set-up. Without this a line's
+    own calendar silently became the shared one, and what it had switched off came back on. The
+    old agent's rows stay, for a move that is put back."""
+    pairs = (
+        "FROM action_tools o JOIN action_tools n ON n.setup_id = o.setup_id "
+        f"LEFT JOIN job_actions j ON j.tool_id = o.id AND j.{job_column(job.kind)} = :job "
+        "WHERE o.agent_id = :old AND n.agent_id = :new AND (o.enabled OR j.id IS NOT NULL)"
+    )
+    params = {"job": job.id, "old": from_agent, "new": to_agent}
+    # What it chose the last time it was with the new agent is older than what it uses now.
+    await session.execute(
+        text(
+            f"DELETE FROM job_actions WHERE {job_column(job.kind)} = :job "
+            f"AND tool_id IN (SELECT n.id {pairs})"
+        ),
+        params,
+    )
+    await session.execute(
+        text(
+            f"INSERT INTO job_actions (id, tenant_id, tool_id, {job_column(job.kind)}, enabled, "
+            "own_settings, settings, credential_id) SELECT gen_random_uuid(), j.tenant_id, n.id, "
+            f":job, j.enabled, j.own_settings, j.settings, j.credential_id {pairs} "
+            "AND j.id IS NOT NULL"
+        ),
+        params,
+    )
+    await _name_what_is_off(session, job)
+
+
 async def own_versions(session: AsyncSession, *, kind: str) -> list[tuple[Job, JobAction]]:
     """Every campaign's and line's own version of an action of this kind."""
     rows = await session.execute(
@@ -370,6 +408,7 @@ __all__ = [
     "JobUse",
     "change",
     "declare",
+    "follow_agent",
     "in_call_tool",
     "in_call_tools",
     "job_actions",
