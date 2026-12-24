@@ -47,6 +47,22 @@ export function nextFromLocation(prefix: string): string | null {
   return safeNextPath(new URLSearchParams(window.location.search).get(NEXT_PARAM), prefix);
 }
 
+/**
+ * The page a Google sign-in set out for, read out of the `state` our API made for it (`nxt` in
+ * `apps/api/authn/google.py`). Google returns the `state` with a refusal too, when nothing can
+ * be asked of the API. Not verified here, so it is checked as any `next` in an address is.
+ */
+export function nextFromGoogleState(state: string, prefix: string): string | null {
+  try {
+    const body = (state.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const claims: unknown = JSON.parse(atob(body));
+    if (typeof claims !== "object" || claims === null || !("nxt" in claims)) return null;
+    return typeof claims.nxt === "string" ? safeNextPath(claims.nxt, prefix) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The sign-in path with `here` carried as `next`, for a gate that is sending someone out. */
 export function withNext(signInPath: string, here: string): string {
   if (!here || here === "/" || here.startsWith(signInPath)) return signInPath;

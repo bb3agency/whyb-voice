@@ -21,6 +21,7 @@ import { SetupFrame, SetupHeading, SetupPanel } from "@/components/authn/setupFr
 import { WayIn } from "@/components/authn/wayIn";
 import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
 import { inviteLink } from "@/lib/api/members";
+import { withCarriedPartnerCode } from "@/lib/api/partners";
 import {
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
@@ -29,7 +30,7 @@ import {
 } from "@/lib/authn/clientAuthn";
 import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
 import { rememberPlace } from "@/lib/authn/lastPlace";
-import { safeNextPath } from "@/lib/authn/nextPath";
+import { nextFromGoogleState, safeNextPath, withNext } from "@/lib/authn/nextPath";
 import { businessSetupUrl } from "@/lib/authn/wayOnward";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
@@ -43,6 +44,7 @@ export default function GoogleCallbackPage() {
   const [view, setView] = useState<View>({ kind: "working" });
   const started = useRef(false);
   const [invitation, setInvitation] = useState<string | null>(null);
+  const [setOutFor, setSetOutFor] = useState<string | null>(null);
 
   useEffect(() => {
     // Strict mode runs effects twice in development; the code is single-use.
@@ -55,6 +57,7 @@ export default function GoogleCallbackPage() {
     window.history.replaceState(null, "", url.pathname);
     const invitationToken = takeGoogleInvitation();
     setInvitation(invitationToken);
+    setSetOutFor(nextFromGoogleState(state, CLIENT_CONSOLE_PATH));
     if (refused || !code || !state) {
       setView({ kind: "cancelled" });
       return;
@@ -96,7 +99,7 @@ export default function GoogleCallbackPage() {
                 title="Google sign-in was cancelled"
                 lead="Nothing was changed. Try again or use your email."
               />
-              <WaysOn invitation={invitation} label="Back to sign-in" />
+              <WaysOn invitation={invitation} setOutFor={setOutFor} label="Back to sign-in" />
             </>
           )}
           {view.kind === "failed" && (
@@ -111,6 +114,7 @@ export default function GoogleCallbackPage() {
               )}
               <WaysOn
                 invitation={invitation}
+                setOutFor={setOutFor}
                 label={codeOf(view.error) === AUTHN_CODES.googleUnreachable ? "Try again" : "Back to sign-in"}
               />
             </>
@@ -164,10 +168,18 @@ function Finishing() {
 
 /**
  * On from a Google sign-in that did not happen. "Accept with Google" and "Create your account" end
- * here too, so each has its own way back. What Google does not hand back is the page they set out
- * for, and with it a partner's code, so the partner's own link is named.
+ * here too, so each has its own way back. Both ways on keep the page they set out for, and with it
+ * a partner's code; where Google did not hand that back, the partner's own link is named.
  */
-function WaysOn({ invitation, label }: { invitation: string | null; label: string }) {
+function WaysOn({
+  invitation,
+  setOutFor,
+  label,
+}: {
+  invitation: string | null;
+  setOutFor: string | null;
+  label: string;
+}) {
   if (invitation) {
     return (
       <Link href={inviteLink(invitation)} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
@@ -177,17 +189,17 @@ function WaysOn({ invitation, label }: { invitation: string | null; label: strin
   }
   return (
     <>
-      <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+      <Link href={withNext(CLIENT_SIGN_IN_PATH, setOutFor ?? "")} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
         {label}
       </Link>
       <div className="space-y-1 text-center text-body text-ink-muted">
         <p>
           New to WHYB Voice?{" "}
-          <Link href="/signup" className={INLINE_LINK}>
+          <Link href={withCarriedPartnerCode("/signup", setOutFor)} className={INLINE_LINK}>
             Get started
           </Link>
         </p>
-        <p>Sent by a partner? Open their link again.</p>
+        {setOutFor === null ? <p>Sent by a partner? Open their link again.</p> : null}
       </div>
     </>
   );

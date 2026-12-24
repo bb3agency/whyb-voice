@@ -226,7 +226,19 @@ describe("a partner's code, which can never be added to an account later", () =>
     await waitFor(() => expect(onward).toHaveBeenCalledWith("/signup/business?partner=ABC12"));
   });
 
-  it("is asked for again after Google was cancelled, which hands nothing back", async () => {
+  it("is on both ways on after Google was cancelled, read from the state it hands back", async () => {
+    const claims = btoa(JSON.stringify({ aud: "x", nxt: "/c?partner=ABC12" })).replace(/=+$/, "");
+    await go(`error=access_denied&state=h.${claims}.s`, {});
+    expect((await screen.findByRole("link", { name: "Get started" })).getAttribute("href")).toBe(
+      "/signup?partner=ABC12",
+    );
+    expect(screen.getByRole("link", { name: "Back to sign-in" }).getAttribute("href")).toBe(
+      "/auth/sign-in?next=%2Fc%3Fpartner%3DABC12",
+    );
+    expect(screen.queryByText("Sent by a partner? Open their link again.")).toBeNull();
+  });
+
+  it("is asked for again after Google was cancelled and handed nothing back", async () => {
     await go("error=access_denied&state=s", {});
     expect((await screen.findByRole("link", { name: "Get started" })).getAttribute("href")).toBe("/signup");
     expect(screen.getByText("Sent by a partner? Open their link again.")).toBeTruthy();
