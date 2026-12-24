@@ -25,7 +25,7 @@ export default function GuidesPage() {
       <PageHero
         label="Guides"
         title={HUB.heading}
-        lede="The rules, the number series, the costs and the scripts. Each guide opens with the answer, and a guide about a rule links to the rule."
+        lede="Calling rules, costs and scripts for India."
       />
       {GUIDE_GROUPS.map((group) => (
         <Chapter key={group.id}>
@@ -36,7 +36,7 @@ export default function GuidesPage() {
           </Band>
         </Chapter>
       ))}
-      <ClosingCta line="Hear it answer your own phone" />
+      <ClosingCta line="Try it on your own phone" />
     </MarketingPage>
   );
 }

@@ -134,7 +134,6 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     fields: [],
     calls: "Whatever your callers ask about.",
     note:
-      "Its details are drafted once from your business’s own description, and you can " +
-      "change them.",
+      "We draft its details once from your business’s own description, and you can change them.",
   },
 ];

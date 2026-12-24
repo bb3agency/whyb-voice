@@ -4,18 +4,18 @@ export const page: IntegrationPageCopy = {
   slug: "google-calendar",
   service: "Google Calendar",
   logo: "google_calendar",
-  does: "Reads when you are free and books the caller into an open slot while they are on the line.",
+  does: "Finds a free time and books the caller during the call.",
   group: "during-the-call",
   title: "Phone agent that books into Google Calendar",
   description:
     "A phone agent can check your Google Calendar for free time and book the caller during the call. How to connect it, what Google asks, and what it will not do.",
-  heading: "Callers get booked into your Google Calendar while they talk",
+  heading: "Book callers into Google Calendar",
   answer:
-    "The agent looks at your Google Calendar, offers up to three free times, and writes the booking when the caller picks one. It only books inside the hours you set. It never moves, edits or cancels anything already in your calendar, so changes to a booking still come to you.",
+    "The agent offers up to three free times and books the one the caller picks, inside the hours you set. It does not move, edit or cancel anything already in your calendar.",
   sections: [
     {
       id: "on-a-call",
-      heading: "What it sounds like",
+      heading: "An example call",
       blocks: [
         {
           kind: "script",
@@ -26,42 +26,42 @@ export const page: IntegrationPageCopy = {
             { who: "Caller", says: "Six thirty." },
             { who: "Agent", says: "And what is it for, so the doctor knows?" },
             { who: "Caller", says: "Tooth pain, upper left." },
-            { who: "Agent", says: "You are booked for tomorrow at six thirty for tooth pain. Please come ten minutes early." },
+            { who: "Agent", says: "You are booked for tomorrow at six thirty for tooth pain." },
           ],
         },
         {
           kind: "p",
-          text: "Behind that, the slot is checked a second time at the moment of booking. If your receptionist filled six thirty by hand a few seconds earlier, the agent says it has gone and offers another. In your calendar a new event appears with the reason as its title and the caller's number inside.",
+          text: "The time is checked again at the moment of booking. If someone took it seconds earlier, the agent says so and offers another. The new event has the reason as its title and the caller's number inside.",
         },
       ],
     },
     {
       id: "connect",
-      heading: "Connecting your calendar",
+      heading: "How to set it up",
       blocks: [
         {
           kind: "steps",
           items: [
-            { title: "Sign in with Google", body: "On the Integrations page press Connect Google Calendar and choose the Google account that holds the diary. Only the account owner in WHYB Voice can do this." },
+            { title: "Sign in with Google", body: "On Integrations, press Connect Google Calendar and choose the Google account that holds your diary. Only the account owner can do this." },
             { title: "Set up bookings", body: "Under Used on calls, add an integration and choose Take bookings. Clinics see it as Book appointments." },
-            { title: "Say how you work", body: "Choose the length, from 15 minutes to 2 hours, your days, and your hours in Indian time." },
-            { title: "Let an agent use it", body: "Switch it on for one agent, or for every agent." },
-            { title: "Try it", body: "From the agent's page make a test booking, look for it in Google Calendar, then delete it there." },
+            { title: "Set your times", body: "Choose the length, from 15 minutes to 2 hours, then your days and your hours in Indian time." },
+            { title: "Choose your agents", body: "Switch it on for one agent, or for all of them." },
+            { title: "Make a test booking", body: "Do it from the agent's page. Look for it in Google Calendar, then delete it there." },
           ],
         },
       ],
     },
     {
       id: "permission",
-      heading: "What Google will ask you, and what we do with it",
+      heading: "What Google asks you",
       blocks: [
         {
           kind: "p",
-          text: "[Google describes](https://developers.google.com/workspace/calendar/api/auth) the permission for adding bookings as one to view and edit events on your calendars. The agent needs it to write a booking into the diary. This is everything our program does with it.",
+          text: "[Google describes](https://developers.google.com/workspace/calendar/api/auth) the permission for adding bookings as one to view and edit events on your calendars. This is all we do with it.",
         },
         {
           kind: "table",
-          caption: "What the agent does in your calendar, and what it never does",
+          caption: "What the agent does in your calendar",
           head: ["Action", "Does it happen"],
           rows: [
             ["See when you are busy", "Yes, to find free times"],
@@ -73,51 +73,47 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "Google reviews apps that ask to add events. If [a notice about that review](https://support.google.com/cloud/answer/7454865?hl=en) appears when you connect, ask us where it stands before you go on. Without a calendar the agent can still take the caller's preferred time as a note.",
+          text: "Google reviews apps that ask to add events. If [a notice about that review](https://support.google.com/cloud/answer/7454865?hl=en) appears when you connect, ask us where it stands before you go on. With no calendar connected, the agent can still note the time a caller prefers.",
         },
       ],
     },
     {
       id: "per-campaign",
-      heading: "Two doctors, two diaries",
+      heading: "Change it for one campaign",
       blocks: [
         {
           kind: "p",
-          text: "The shared set-up covers most businesses. When one phone line or campaign needs something else, open it, find Integrations and press Customise. You can give it another calendar, a longer visit or shorter hours. The screen then shows what differs, and Use the shared settings undoes it.",
-        },
-        {
-          kind: "p",
-          text: "One example: a clinic keeps 15 minute visits on its main line, and uses 60 minutes for a campaign that calls patients about implants. Another: a property office sends weekend site visits to the site manager's calendar.",
+          text: "Open the phone line or campaign, find Integrations and press Customise. You can give it another calendar, a longer visit or shorter hours. Use the shared settings undoes it.",
         },
       ],
     },
     {
       id: "wont",
-      heading: "Where it stops",
+      heading: "What it does not do",
       blocks: [
         {
           kind: "list",
           items: [
-            "It does not cancel or shift a booking. If a caller asks, the agent notes the request and your team makes the change.",
-            "It sends the caller no Google invitation or email. The time is confirmed aloud. A written confirmation needs [WhatsApp](/integrations/whatsapp).",
-            "It treats a slot as full once anything is in it. If you see three patients in one slot, give each doctor a calendar, or keep tokens on paper.",
-            "It cannot book a time that has passed or lies outside your hours, even when the caller presses for it.",
-            "It does not know about leave you never put in the calendar. Block the day as busy and it will stop offering it.",
+            "Cancel or move a booking. It notes the request and your team makes the change.",
+            "Send a Google invitation or email. The time is confirmed aloud, and a written confirmation needs [WhatsApp](/integrations/whatsapp).",
+            "Put two people in one slot. A slot with anything in it counts as full, so give each doctor a calendar.",
+            "Book a time that has passed or is outside your hours.",
+            "Know about leave you did not add. Mark the day as busy and it stops offering it.",
           ],
         },
       ],
     },
     {
       id: "failure",
-      heading: "If Google does not answer",
+      heading: "If it stops working",
       blocks: [
         {
           kind: "p",
-          text: "The agent has a few seconds to reach your calendar. If Google is slow, or our access was removed, it does not pretend. It says it could not book, takes the day and time the person wants, and leaves it for your team. The item shows under Needs attention, and the account says Needs reconnecting. Press Reconnect and your settings are as you left them.",
+          text: "If Google is slow, or our access was removed, the agent says it could not book. It notes the day and time for your team, and you see it under Needs attention. If the account says Needs reconnecting, press Reconnect. Your settings stay.",
         },
         {
           kind: "p",
-          text: "Want to end it? Press Disconnect in WHYB Voice. You can also remove our access from [your Google Account](https://support.google.com/accounts/answer/13533235?hl=en). Bookings already made stay in your calendar because they are yours.",
+          text: "To end it, press Disconnect, or remove our access from [your Google Account](https://support.google.com/accounts/answer/13533235?hl=en). Bookings already made stay in your calendar.",
         },
       ],
     },
@@ -128,7 +124,7 @@ export const page: IntegrationPageCopy = {
     { label: "Google Account Help, Manage connections with third parties", href: "https://support.google.com/accounts/answer/13533235?hl=en", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   related: ["/jobs/receptionist", "/jobs/reminders", "/integrations/whatsapp", "/integrations/property-portals"],
-  closing: "Put your free hours in front of every caller",
+  closing: "Connect Google Calendar",
 };

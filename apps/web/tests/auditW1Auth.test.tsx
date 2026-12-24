@@ -20,7 +20,7 @@ describe("the sign-in page's lead", () => {
     await act(async () => {
       render(<ClientSignInPage />);
     });
-    expect(await screen.findByText("Welcome back.")).toBeTruthy();
+    expect(await screen.findByText("Use your email and password.")).toBeTruthy();
     expect(document.body.textContent).not.toContain("Use Google");
   });
 
@@ -32,7 +32,7 @@ describe("the sign-in page's lead", () => {
     await act(async () => {
       render(<ClientSignInPage />);
     });
-    expect(await screen.findByText("Welcome back. Use Google or your email.")).toBeTruthy();
+    expect(await screen.findByText("Use Google or your email.")).toBeTruthy();
   });
 });
 

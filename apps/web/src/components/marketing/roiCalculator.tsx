@@ -408,12 +408,12 @@ const MODES: readonly {
   {
     id: "answers",
     label: "WHYB Voice answers the calls",
-    caption: "It handles the call end to end",
+    caption: "The whole call",
   },
   {
     id: "qualifies",
     label: "WHYB Voice calls first, your team closes",
-    caption: "A short first call, then a real conversation",
+    caption: "A short first call to everyone",
   },
 ];
 
@@ -438,7 +438,7 @@ function voiceOptions(
   return VOICE_TIERS.map((voice) => {
     return {
       id: voice,
-      label: `${tierLabel(card, voice)} voice — ${formatINRExact(minuteRate(card, voice))}/min`,
+      label: `${tierLabel(card, voice)} voice, ${formatINRExact(minuteRate(card, voice))}/min`,
       ...(voice === voiceNotOffered(card) ? { chip: "Not open yet" } : {}),
       caption:
         // No agent can start on or be moved to this rung on this deployment (the server's
@@ -454,8 +454,8 @@ function voiceOptions(
             // and `staff` (D-586), with the picker at
             // `app/c/[slug]/agents/panels/delivery.tsx`.
             voice === dearer
-            ? "Costs more per minute because it costs us more, and it is set per agent rather than for the whole account."
-            : "Set per agent rather than for the whole account.",
+            ? "Costs us more, so it costs more. Set per agent."
+            : "Set per agent.",
     };
   });
 }
@@ -475,16 +475,14 @@ export function RoiCalculator({
         className="mt-8 max-w-2xl"
       >
         <h3 className={NAME}>
-          The comparison cannot run right now
+          The calculator is not available
         </h3>
         <p className={`${WORDS} mt-2`}>
-          Our live rate card could not be loaded, so there is no honest
-          per-minute figure to price WHYB Voice at, and we would rather show
-          nothing than a figure that may be out of date. Reload in a moment, or{" "}
+          Our prices could not be loaded just now. Reload in a moment, or see{" "}
           <Link href="/pricing" className={LINK}>
-            read how the bill is shaped
-          </Link>{" "}
-          while you wait.
+            what a bill includes
+          </Link>
+          .
         </p>
       </div>
     );
@@ -640,14 +638,14 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       <div className="space-y-3">
         <p>
           At {avgMinutes}-minute conversations one person manages about{" "}
-          <span className={fact}>{twoStage.allHuman.effectiveCallsPerAgentPerDay}</span> a day, every one a
-          full conversation, whether or not the person turns out to be interested.
+          <span className={fact}>{twoStage.allHuman.effectiveCallsPerAgentPerDay}</span> a day, interested
+          or not.
         </p>
         {!singleShift && (
           <p>
-            Answering {coverage.label.toLowerCase()} means staffing{" "}
-            <span className={fact}>{twoStage.allHuman.shifts}</span> shifts, on both sides of this comparison:
-            every shift needs somebody on the phone. WHYB Voice’s first call costs the same at every hour.
+            Answering {coverage.label.toLowerCase()} needs{" "}
+            <span className={fact}>{twoStage.allHuman.shifts}</span> shifts of your people on both sides. WHYB
+            Voice’s first call costs the same at every hour.
           </p>
         )}
         <CostLine label="Base pay" value={formatPaiseINR(twoStage.allHuman.humanBasePaise)} />
@@ -665,11 +663,11 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       <div className="space-y-3">
         <p>
           WHYB Voice holds a {qualifyMinutes}-minute first call with every one of the{" "}
-          <span className={fact}>{monthlyCalls}</span>, sorts them, and writes each one down. Your{" "}
+          <span className={fact}>{monthlyCalls}</span> and writes each one down. Your{" "}
           <span className={fact}>{twoStage.humans.headcount.toLocaleString("en-IN")}</span>{" "}
           {salespeople(twoStage.humans.headcount)} then {twoStage.humans.headcount === 1 ? "holds" : "hold"} the{" "}
           <span className={fact}>{twoStage.qualifiedCallsPerMonth.toLocaleString("en-IN")}</span> conversations
-          that are worth having.
+          with interested people.
         </p>
         <CostLine label="WHYB Voice, first call to everyone" value={formatPaiseINR(twoStage.qualificationPaise)} />
         <CostLine
@@ -684,14 +682,14 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       <div className="space-y-3">
         <p>
           At {avgMinutes}-minute calls, one person handles about{" "}
-          <span className={fact}>{result.effectiveCallsPerAgentPerDay}</span> a day. Once calls run long, the limit
-          is hours of talking, not how many calls can be started.
+          <span className={fact}>{result.effectiveCallsPerAgentPerDay}</span> a day. On long
+          calls the limit is their hours of talking.
         </p>
         {!singleShift && (
           <p>
-            To answer {coverage.label.toLowerCase()} you staff <span className={fact}>{result.shifts}</span> shifts:
-            every shift needs someone on the phone even when it is quiet. WHYB Voice answers all{" "}
-            {coverageHours === 24 ? "24 hours" : `${coverageHours} hours`} at the very same per-minute price.
+            To answer {coverage.label.toLowerCase()} you staff <span className={fact}>{result.shifts}</span> shifts,
+            each with at least one person. WHYB Voice answers all{" "}
+            {coverageHours === 24 ? "24 hours" : `${coverageHours} hours`} at the same price a minute.
           </p>
         )}
         <CostLine label="Base pay" value={formatPaiseINR(result.humanBasePaise)} />
@@ -704,12 +702,10 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       <div className="space-y-3">
         <p>
           With WHYB Voice you pay for minutes used, at {formatINRExact(selectedRate)}/min on the{" "}
-          {tierLabel(card, voice)} voice, whichever pack you buy: it rises with your calls and falls to zero on a
-          quiet day. See the{" "}
+          {tierLabel(card, voice)} voice, whichever pack you buy.{" "}
           <Link href="/pricing#self-serve" className={LINK}>
-            full rate card
+            See all prices
           </Link>
-          .
         </p>
         <CostLine label="WHYB Voice, a month" value={formatPaiseINR(result.whybPaise)} strong />
       </div>
@@ -717,9 +713,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
           names where to change them and never fakes a gap. */}
       {result.humanTotalPaise > 0 && singleShift && !(cheaper && !close) && (
         <p>
-          This is a business-hours comparison, one human shift. If your line should be answered into the evening or
-          overnight, set the hours under &ldquo;Change the other assumptions&rdquo;: a human team is paid per shift,
-          so the cost climbs, while WHYB Voice answers around the clock at the same rate.
+          This compares business hours, one shift. To answer evenings or nights, set the hours under &ldquo;Change
+          the other assumptions&rdquo;. A team is paid per shift, and WHYB Voice costs the same at every hour.
         </p>
       )}
     </div>
@@ -728,8 +723,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
   const assumptions = (
     <div className="space-y-8">
       <p>
-        Pre-filled with illustrative benchmarks for the role in Andhra Pradesh and Telangana. You don’t need to touch
-        these: open them only to run the comparison on your own numbers.
+        Pre-filled with illustrative benchmarks for the role in Andhra Pradesh and Telangana. Change any of them to
+        match your business.
       </p>
       <RadioCards legend="What you want WHYB Voice to do" options={MODES} value={mode} onChange={setMode} columns={2} />
       {/* The one assumption on the WHYB Voice side. Both labels come from the card. */}
@@ -762,7 +757,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
         value={callsPerAgentPerDay}
         onChange={setCallsPerAgent}
         unit="calls"
-        hint="The most calls one person starts in a day: roughly 80–120 in a 5.5–6.5 hour shift. On longer calls the talk hours below are the real limit."
+        hint="Roughly 80–120 calls started in a 5.5–6.5 hour shift. On longer calls the talk hours below are the limit."
       />
       <Control
         label="Productive talk hours a day"
@@ -770,7 +765,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
         value={talkHoursPerDay}
         onChange={setTalkHours}
         unit="hrs"
-        hint="Actual talk time in a shift, after dialling, ringing, no-answers and wrap-up: usually 3–5 hours. This is why longer calls mean fewer calls for each person, and more people."
+        hint="Time spent talking in a shift, after dialling, unanswered calls and wrap-up: usually 3–5 hours."
       />
       <Control
         label="Advertised base pay"
@@ -778,7 +773,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
         value={basePerAgentInr}
         onChange={setBase}
         unit="/mo"
-        hint="The figure a job ad shows, around ₹18k–₹25k for the role. It is counted inside the monthly cost above, never on top of it."
+        hint="The figure a job ad shows, around ₹18k–₹25k for the role. It is part of the monthly cost above."
       />
       <div>
         <label className="flex cursor-pointer items-start gap-2.5 text-lg leading-6 text-ink">
@@ -788,7 +783,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             onChange={(e) => setLeadOpen(e.target.checked)}
             className="mt-1 touch:mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
           />
-          Also weigh the value of the leads at stake
+          Add the value of the leads at stake
         </label>
         {leadOpen && (
           <div className="mt-6 space-y-8">
@@ -835,8 +830,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
           illustrative and fully adjustable
         </span>
         : the starting figures are general industry figures for the
-        telecalling job, not measurements we have taken or promises we make. Move any
-        slider to your own numbers and everything recalculates.
+        telecalling job, not measurements we have taken or promises we make.
       </p>
       <ul className="list-disc space-y-2 pl-5">
         <li>
@@ -870,53 +864,41 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
           <span className="font-emphasis text-ink">Hours covered</span>: a
           person works one ~9-hour shift, so answering into the evening
           (≈15h) or around the clock (24h) means staffing two or three
-          shifts — and every staffed shift needs at least one person on
-          the phone, even a quiet night one. We spread your call volume
+          shifts, each with at least one person. We spread your call volume
           evenly across the shifts you choose, which is the assumption
-          kindest to the human side. WHYB Voice answers at every hour for
-          the same per-minute rate, so widening the hours never changes
-          its figure.
+          kindest to the human side. WHYB Voice costs the same at every hour.
         </li>
         <li>
           <span className="font-emphasis text-ink">
             WHYB Voice calls first, your team closes
           </span>
-          : the other comparison. One side is your people working the
-          whole list, every lead at the full conversation length. The
-          other is WHYB Voice holding a short first call with everyone, and
-          your people holding the full conversation only with the share
-          that came back interested — so how many people you need follows the interested
-          leads, not the whole list. The two figures you set for it — how much
-          of your list is worth a real conversation, and how long the
-          first call runs — are assumptions about your list, not
-          benchmarks. Nobody can tell you those from outside, which is
-          exactly why they are sliders. Set that share to
-          everyone and the arithmetic turns against us; the verdict says
-          so.
+          : one side is your people working the whole list, every lead at the
+          full conversation length. The other is WHYB Voice holding a short
+          first call with everyone, and your people holding the full
+          conversation only with the share that came back interested. How much
+          of your list is worth a real conversation, and how long the first
+          call runs, are assumptions about your list, not benchmarks. Set the
+          share to everyone and this way costs more.
         </li>
         <li>
           <span className="font-emphasis text-ink">Loaded vs. base</span>:
           the advertised base (~₹21,240) is what an ad shows; the loaded
           figure (~₹32,000 default) adds PF/ESI, on-target incentives
           (often 30–80% of base), a share of a supervisor,
-          desk/power/phone/software, and ramp-up. The whole point is that
-          the base hides the real cost.
+          desk/power/phone/software, and ramp-up.
         </li>
         <li>
           <span className="font-emphasis text-ink">
-            What this deliberately leaves out
+            What this leaves out
           </span>
-          : turnover and the cost of replacing someone. Both are real, and
-          neither is what a business owner here is weighing while deciding
-          — so counting them would be arguing a case you are not making.
-          Leaving them out makes the human side of this comparison
-          smaller, not larger.
+          : turnover and the cost of replacing someone. Leaving them out makes
+          the human side of this comparison smaller.
         </li>
       </ul>
       <p>
         All amounts are computed in whole paise and rounded once, so the
         rupee figures add up exactly. This is a planning estimate, not a
-        quote — your actual WHYB Voice cost is your minutes used at the rate
+        quote. Your actual WHYB Voice cost is your minutes used at the rate
         above, and {monthlyExtras(card)}.
       </p>
     </div>
@@ -945,7 +927,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             unit="min"
             hint={
               twoStageMode
-                ? "The conversation your salesperson has with someone worth talking to, not the first call."
+                ? "Your salesperson’s talk with someone interested."
                 : undefined
             }
           />
@@ -957,7 +939,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 value={qualifiedPct}
                 onChange={setQualifiedPct}
                 unit="%"
-                hint="Out of everyone on the list, the share that turns out to be interested. Only these reach a person."
+                hint="The share of your list. Only these reach a person."
               />
               <Control
                 label="WHYB Voice’s first call"
@@ -965,7 +947,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 value={qualifyMinutes}
                 onChange={setQualifyMinutes}
                 unit="min"
-                hint="Long enough to find out what they want and whether they are interested. Every lead gets this call."
+                hint="Every lead gets this call."
               />
             </>
           )}
@@ -975,7 +957,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             value={loadedPerAgentInr}
             onChange={setLoaded}
             unit="/mo"
-            hint="Everything, not only the salary: incentives, PF/ESI, desk, supervisor."
+            hint="Salary, incentives, PF/ESI, desk and supervisor."
           />
         </div>
 
@@ -984,8 +966,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             name={
               twoStageMode ? (
                 <>
-                  To work the whole list yourself, <span className="tabular-nums">{monthlyCalls}</span> conversations a
-                  month, you’d hire{" "}
+                  To call the whole list, <span className="tabular-nums">{monthlyCalls}</span> conversations a month,
+                  you’d hire{" "}
                   <span className="tabular-nums">{twoStage.allHuman.headcount.toLocaleString("en-IN")}</span>{" "}
                   {salespeople(twoStage.allHuman.headcount)}
                 </>
@@ -1023,22 +1005,21 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             ) : cheaper ? (
               <>
                 <p className="text-xl leading-7 text-pretty text-ink">
-                  The running costs come out close: WHYB Voice costs about {formatPaiseINR(delta)} less a month.
+                  The costs are close. WHYB Voice is about {formatPaiseINR(delta)} less a month.
                 </p>
                 <p className={WORDS}>
                   {twoStageMode
-                    ? "The difference that matters is where your team’s hours go."
-                    : "The difference that matters is not in the price: WHYB Voice answers at any hour and takes several callers at once."}
+                    ? "Your team’s hours go to interested people."
+                    : "It also answers at any hour and takes several callers at once."}
                 </p>
               </>
             ) : twoStageMode ? (
               <>
                 <p className="text-xl leading-7 text-pretty text-ink">
-                  A first call to everyone costs {formatPaiseINR(-delta)} more a month, not less.
+                  A first call to everyone costs {formatPaiseINR(-delta)} more a month.
                 </p>
                 <p className={WORDS}>
-                  At this share of interested leads there is little for it to filter out. If that is really your list,
-                  your team should keep calling it.
+                  So many of these leads are interested that your team should keep calling them.
                 </p>
               </>
             ) : (
@@ -1049,8 +1030,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                     : `At this volume hiring costs ${formatPaiseINR(-delta)} less a month.`}
                 </p>
                 <p className={WORDS}>
-                  What a small team cannot do is answer at any hour or take several callers at once, so the case for
-                  WHYB Voice here is what it can do, not the price.
+                  WHYB Voice answers at any hour and takes several callers at once.
                 </p>
               </>
             )}
@@ -1060,12 +1040,11 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             {twoStageMode && baseline > 0 && twoStage.triagedAwayPerMonth > 0 && (
               <p className={WORDS}>
                 <span className={fact}>{twoStage.triagedAwayPerMonth.toLocaleString("en-IN")}</span> of those calls
-                never reach a person: about{" "}
+                never reach a person. That saves your team about{" "}
                 <span className={fact}>
                   {hoursFromMinutes(twoStage.humanMinutesReleased).toLocaleString("en-IN")}
                 </span>{" "}
-                hours a month your team is not spending on someone who was never going to buy. Each of them still lands
-                as a filled-in row you can read.
+                hours a month, and each call is still written down.
               </p>
             )}
 
@@ -1073,11 +1052,11 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             {longCall && (
               <>
                 <p className={WORDS}>
-                  A {avgMinutes}-minute call is a sales conversation, not an enquiry being written down. The answer to
-                  that is not a cheaper conversation, it is having fewer of them with the wrong people.
+                  A {avgMinutes}-minute call is a sales conversation. Compare a short first call from us, with your
+                  team talking to the interested people.
                 </p>
                 <button type="button" onClick={() => setMode("qualifies")} className={BUTTON}>
-                  Compare calling first instead
+                  Compare calling first
                 </button>
               </>
             )}
@@ -1086,7 +1065,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               <p className={WORDS}>
                 At the figures you set these calls carry about{" "}
                 <span className={fact}>{formatPaiseINR(result.pipelineValuePaise)}</span> a month in customers you could
-                win. It is not credited to either side above.
+                win. Neither side above counts it.
               </p>
             )}
 
@@ -1104,9 +1083,9 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       <Details
         className="mt-4 max-w-4xl"
         items={[
-          { key: "adds-up", name: "How this adds up", words: addsUp },
+          { key: "adds-up", name: "How it adds up", words: addsUp },
           { key: "assumptions", name: "Change the other assumptions", words: assumptions },
-          { key: "method", name: "How we calculate this, and where the numbers come from", words: method },
+          { key: "method", name: "How we calculate this", words: method },
         ]}
       />
     </div>

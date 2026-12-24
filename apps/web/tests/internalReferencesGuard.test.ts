@@ -145,6 +145,11 @@ const CLIENT_ALLOWED: ReadonlyArray<{ file: string; word: RegExp; reason: string
     reason: "the developer docs page's data: its operations and events",
   },
   {
+    file: "src/lib/marketing/hubs.ts",
+    word: /^webhooks?$/i,
+    reason: "the developer docs page's own heading, kept here for its share picture",
+  },
+  {
     file: "src/app/(public)/at-a-glance/page.tsx",
     word: /^(?:webhooks?|the API)$/i,
     reason: "the sales sheet's section for whoever wires the buyer's systems, as /solutions does",

@@ -118,8 +118,8 @@ describe("what a client reads names no vendor and no setting", () => {
     expect(seen.length, "the copy scan found almost nothing — have the roots moved?")
       .toBeGreaterThan(700);
     const all = seen.join("\n");
-    expect(all).toContain("Evenings, Sundays and festival days");
-    expect(all).toContain("Prepaid balance, if your account runs that way");
+    expect(all).toContain("on Sundays and on festival days");
+    expect(all).toContain("Your prepaid balance, bought in packs");
   });
 
   it("never names the company that speaks", () => {

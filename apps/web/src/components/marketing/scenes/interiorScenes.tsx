@@ -19,7 +19,7 @@ const JOBS = [
 /** The six jobs, ticked off one by one. */
 export function JobsScene() {
   return (
-    <Scene label="Six pieces of phone work on a list: answering, following up, asking who is interested, booking a time, passing the lead on and answering questions. The agent does each one.">
+    <Scene label="Six jobs on a list: answering, following up, asking who is interested, booking a time, passing the lead on and answering questions. The agent does each one.">
       <span className="block rounded-2xl border border-line bg-surface p-4">
         <span className="flex items-center gap-3 text-base text-ink">
           <VoiceBubble className="size-10" />
@@ -99,17 +99,17 @@ export function QuestionsScene() {
 }
 
 const DAY = [
-  { when: "11 am, several ring at once", alone: "One at a time" },
-  { when: "9 pm, after you close", alone: "Rings out" },
-  { when: "Sunday", alone: "Rings out" },
-  { when: "A festival day", alone: "Rings out" },
+  { when: "11 am, several calls at once", alone: "One at a time" },
+  { when: "9 pm, after you close", alone: "No answer" },
+  { when: "Sunday", alone: "No answer" },
+  { when: "A festival day", alone: "No answer" },
 ] as const;
 
 /** The same day twice: one person at the desk, and an agent. */
 export function DayScene() {
   const pair = "flex gap-3 *:flex-1";
   return (
-    <Scene label="One day, twice. With one person at the desk, several calls at 11 am are taken one at a time, and calls after closing, on a Sunday or on a festival day ring out. With the agent, each of them is answered.">
+    <Scene label="One day, twice. With one person at the desk, several calls at 11 am are taken one at a time, and calls after closing, on a Sunday or on a festival day get no answer. With the agent, each of them is answered.">
       <span className="block rounded-2xl border border-line bg-surface p-4">
         <span className={`${pair} pb-3 text-base leading-5 text-ink`}>
           <span>One person</span>

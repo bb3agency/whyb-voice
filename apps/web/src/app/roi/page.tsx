@@ -56,33 +56,23 @@ export const metadata: Metadata = publicPageMetadata({
 const AGAINST: readonly Detail[] = [
   {
     key: "close",
-    name: "When the running costs come out close",
-    words: (
-      <p>
-        At low volume a small team can match the running cost, and the verdict says so rather than rounding in our
-        favour.
-      </p>
-    ),
+    name: "When you get few calls",
+    words: <p>At low volume a small team can cost the same as us or less, and the result says so.</p>,
   },
   {
     key: "sales",
-    name: "When the call is a sales conversation",
+    name: "When your calls are long",
     words: (
       <p>
-        Past about four minutes, the alternative to a closer is not a cheaper closer. The tool names that rather
-        than quietly showing a losing number, and points at the comparison that is like-for-like.
+        From about four minutes a call is a sales conversation. The calculator then offers a second comparison: a
+        short first call from us, and your team closing.
       </p>
     ),
   },
   {
     key: "screening",
-    name: "When screening first costs more",
-    words: (
-      <p>
-        Set the share worth a salesperson’s time to everyone and a first call has nobody to filter out. The tool
-        says that it costs more a month, not less.
-      </p>
-    ),
+    name: "When every lead needs a salesperson",
+    words: <p>A first call from us then filters out nobody, and it costs more a month.</p>,
   },
 ];
 
@@ -94,30 +84,24 @@ export default async function RoiPage() {
   return (
     <MarketingPage>
       <PageHero
-        title="What would hiring cost you instead?"
-        lede="Fill in three boxes and see a month with telecallers beside a month with WHYB Voice."
+        title="Compare with hiring"
+        lede="Enter your numbers to compare a telecaller with an AI agent."
         actions={false}
       />
 
       <Chapter>
-        <Band id="calculator" title="Your numbers, side by side">
+        <Band id="calculator" title="Your numbers">
           <RoiCalculator rateCard={rateCard} />
         </Band>
       </Chapter>
 
       <Chapter>
-        <Band
-          id="against"
-          title="A calculator that cannot lose is a brochure"
-          lede="On ordinary numbers, this one says plainly that we are not the answer in three cases."
-        >
+        <Band id="against" title="When we cost more">
           <Details className="mt-6 max-w-4xl" items={AGAINST} />
           <p className={`mt-6 max-w-2xl text-pretty text-ink-muted ${HOME.bodySm}`}>
-            What it cannot price is the call nobody answered:{" "}
             <Link href="/why-whyb-voice" className={INLINE_LINK}>
-              the part a cost comparison cannot see
+              What an agent and a telecaller each do
             </Link>
-            .
           </p>
         </Band>
       </Chapter>
@@ -125,8 +109,8 @@ export default async function RoiPage() {
       <Chapter>
         <Band
           id="console"
-          title="Then watch the real month"
-          lede="Your dashboard counts every billed minute, and every caller becomes a lead your team can work through."
+          title="Track the real cost"
+          lede="Your dashboard counts every billed minute, beside the leads from those calls."
         >
           <div className={`${TRAY} ${HOME.contentGap} p-3 sm:p-8`}>
             <RoiConsoleMock voiceLabel={offeredVoice} />
@@ -134,10 +118,7 @@ export default async function RoiPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta
-        line="Do the numbers work for you?"
-        body="Get an account and check them against your own calls, or write to us."
-      />
+      <ClosingCta line="Check it on your own calls" />
     </MarketingPage>
   );
 }

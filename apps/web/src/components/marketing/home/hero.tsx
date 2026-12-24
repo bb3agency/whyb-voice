@@ -1,32 +1,37 @@
 import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
+import type { PublicRateCard } from "@/lib/api/rateCard";
 import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
 
 import { Section } from "./frame";
 import { HeroCall } from "./mockups/heroCall";
+import { TryLine } from "./tryLine";
 
 /**
- * The hero: what it does in five words, one sentence, the door, and a call being answered.
+ * The hero: both halves of the product in one line, one sentence, the door with what starting
+ * costs, and a call being answered.
  *
  * The visitor is a shop or clinic owner on a phone, so the page shows a call, it does not
  * describe one. From `lg` the words stand at the foot of the left half and the call fills the
- * right; below it the call follows the button. The headline's two lines are authored: "calls in
- * Telugu" is about 7.3em wide, so 10vw keeps it inside the column from 320px.
+ * right; below it the call follows the button. The headline's three lines are authored: "and calls
+ * your leads" is about 9em wide, so 9vw keeps it inside the column from 320px and 4.3vw inside
+ * its half at `lg`.
  *
  * The words carry no entrance: they are the first thing a slow phone paints, and an entrance
  * starts them invisible.
  */
-export function Hero() {
+export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCard | null }) {
   return (
     <Section className="grid grid-cols-1 lg:min-h-[41rem] lg:grid-cols-2">
       <div className="flex flex-col justify-end px-4 pt-10 pb-8 sm:px-8 lg:pb-12">
-        <h1 className="text-[length:clamp(2rem,10vw,3rem)] leading-[1.06] font-normal tracking-[-0.025em] text-ink lg:text-[3.25rem]">
-          AI answers your <br />
-          calls in Telugu
+        <h1 className="text-[length:clamp(1.75rem,9vw,3.25rem)] leading-[1.06] font-normal tracking-[-0.03em] text-ink lg:text-[length:min(4.3vw,3.5rem)]">
+          An AI agent that <br />
+          answers your phone <br />
+          and calls your leads
         </h1>
         <p className="mt-4 max-w-md text-lg leading-7 text-pretty text-ink-muted">
-          Hindi and English too. It calls your new enquiries, and saves every lead.
+          Day and night, in Telugu, Hindi and English. Every caller is saved as a lead.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-2">
           <AppHostLink href="/signup" data-hero-door="" className={CTA_PRIMARY}>
@@ -36,6 +41,7 @@ export function Hero() {
             See what it does
           </Link>
         </div>
+        <TryLine open={open} rateCard={rateCard} className="mt-4" />
       </div>
       <div className="flex items-center justify-center border-line bg-app px-4 py-9 max-lg:border-t sm:py-12 sm:px-8">
         <HeroCall />

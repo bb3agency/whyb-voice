@@ -26,7 +26,8 @@ afterEach(() => {
 describe.each(["production", "development"])("the page's React, %s build", (build) => {
   it("keeps the server's elements when a child arrives late", async () => {
     vi.stubEnv("NODE_ENV", build);
-    for (const path of Object.keys(load.cache)) if (path.includes("/next/dist/compiled/")) delete load.cache[path];
+    // Either slash: on Windows a forward slash alone clears nothing, and the second build runs on the first one's React.
+    for (const path of Object.keys(load.cache)) if (/[\\/]next[\\/]dist[\\/]compiled[\\/]/.test(path)) delete load.cache[path];
     const React = load("next/dist/compiled/react") as ReactModule;
     const client = load(`next/dist/compiled/react-dom/cjs/react-dom-client.${build}.js`) as Client;
 

@@ -36,8 +36,8 @@ export function AnswerScene({
   noted?: readonly (readonly [name: string, value?: string])[];
 }) {
   return (
-    <Scene label="A caller rings. The AI agent answers, and writes down what they wanted as a new lead.">
-      <Step icon={PhoneIncoming} title="A caller rings" note="+91 98XXX XX123" end={<Swap beat={2} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
+    <Scene label="Someone calls. The AI agent answers and saves what they want as a new lead.">
+      <Step icon={PhoneIncoming} title="Someone calls" note="+91 98XXX XX123" end={<Swap beat={2} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
       <Then beat={1} />
       <span className={`flex justify-center rounded-2xl bg-brand-soft/60 py-6 ${enters(2)}`}>
         <VoiceBubble className="size-24" />
@@ -61,10 +61,10 @@ export function AnswerScene({
 /** A missed call, rung back. */
 export function MissedScene() {
   return (
-    <Scene label="A call is missed. Five minutes later the agent rings the person back, they answer, and they are saved as a lead.">
+    <Scene label="A call is missed. Five minutes later the agent calls the person back, they answer, and they are saved as a lead.">
       <Step icon={PhoneMissed} tone="stop" title="Missed call" note="+91 98XXX XX123" />
       <Then beat={1} words="5 minutes later" />
-      <Step title="The agent rings back" beat={3} end={<Swap beat={5} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
+      <Step title="The agent calls back" beat={3} end={<Swap beat={5} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
       <Then beat={6} />
       <Step icon={UserCheck} tone="go" title="Wants a visit on Saturday" beat={7} end={<StatusPill status="interested" />} />
     </Scene>
@@ -74,16 +74,16 @@ export function MissedScene() {
 /** A form comes in and is rung at once. */
 export function LeadScene() {
   return (
-    <Scene label="Somebody fills in a form on your website. The agent rings them, and marks them as interested.">
+    <Scene label="Someone fills in a form on your website. The agent calls them and marks them as interested.">
       <span className="block rounded-2xl border border-line bg-surface p-4">
         <span className="block text-sm text-ink-muted">Your website form</span>
         <span className={`mt-2 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(1)}`}>Sneha Rao</span>
         <span className={`mt-1.5 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(2)}`}>+91 98XXX XX456</span>
       </span>
       <Then beat={3} />
-      <Step title="The agent rings Sneha" beat={4} end={<Swap beat={6} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
+      <Step title="The agent calls Sneha" beat={4} end={<Swap beat={6} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
       <Then beat={7} />
-      <Step icon={UserCheck} tone="go" title="Your team rings her next" beat={8} end={<StatusPill status="hot" />} />
+      <Step icon={UserCheck} tone="go" title="Your team calls her next" beat={8} end={<StatusPill status="hot" />} />
     </Scene>
   );
 }
@@ -150,14 +150,14 @@ export function SortScene() {
     { name: "Fatima Begum", said: "Only comparing", end: <StatusPill status="contacted" />, beat: 6 },
   ] as const;
   return (
-    <Scene label="Three callers, each marked by how interested they are, so your team knows who to ring first.">
+    <Scene label="Three callers, each marked by how interested they are, so your team knows who to call first.">
       <span className="flex flex-col gap-2">
         {rows.map(({ name, said, end, beat }) => (
           <Step key={name} icon={UserRound} title={name} note={said} beat={(beat - 1) as Beat} end={<span className={enters(beat, "sc-pop")}>{end}</span>} />
         ))}
       </span>
       <Then beat={7} />
-      <Step icon={Phone} tone="go" title="Your team rings Karthik first" beat={8} />
+      <Step icon={Phone} tone="go" title="Your team calls Karthik first" beat={8} />
     </Scene>
   );
 }
@@ -278,7 +278,7 @@ export function PrivateScene() {
 export function RulesScene() {
   const tile = "flex min-w-0 flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-5 text-center";
   return (
-    <Scene label="Four rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, the agent never denies being an AI, and recordings are kept at least 90 days.">
+    <Scene label="Four rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, the agent says it is an AI when asked, and recordings are kept at least 90 days.">
       <span className="grid grid-cols-1 gap-2 min-[21rem]:grid-cols-2">
         <span className={tile}>
           <svg viewBox="0 0 64 64" className="size-16 -rotate-90">
@@ -303,7 +303,7 @@ export function RulesScene() {
             <span className="self-start rounded-xl rounded-bl-sm border border-line px-2.5 py-1 text-ink">Are you an AI?</span>
             <span className={`self-end rounded-xl rounded-br-sm bg-brand-soft px-2.5 py-1 text-ink ${enters(5)}`}>Yes, I am.</span>
           </span>
-          <span className="text-base leading-5 text-ink">Honest when asked</span>
+          <span className="text-base leading-5 text-ink">Says so when asked</span>
         </span>
         <span className={tile}>
           <span className={`flex h-16 items-center text-4xl tracking-tight tabular-nums text-ink ${enters(7, "sc-pop")}`}>90</span>
@@ -358,10 +358,10 @@ export function ServiceScene({
 }) {
   if (when === "leads-in") {
     return (
-      <Scene label={`An enquiry arrives from ${name}. The agent rings the person, who answers, and your team sees how interested they are.`}>
+      <Scene label={`An enquiry arrives from ${name}. The agent calls the person, who answers, and your team sees how interested they are.`}>
         <Service name={name} mark={mark} note="New enquiry" beat={0} />
         <Then beat={1} />
-        <Step title="The agent rings them" beat={2} end={<Swap beat={4} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
+        <Step title="The agent calls them" beat={2} end={<Swap beat={4} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
         <Then beat={5} />
         <Step icon={UserCheck} tone="go" title="On your list" beat={6} end={<StatusPill status="interested" />} />
       </Scene>

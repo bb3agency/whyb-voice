@@ -12,7 +12,7 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 
-import { headlineVoice, minuteRate, packMinutes, RATE_CARD_TIMEOUT_MS, tierLabel, VOICE_TIERS, voiceNotOffered } from "@/lib/api/rateCard";
+import { headlineVoice, minuteRate, packMinutes, RATE_CARD_TIMEOUT_MS, VOICE_TIERS, voiceNotOffered } from "@/lib/api/rateCard";
 
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { noReply, stillLoading, stubApi } from "./harness";
@@ -72,23 +72,23 @@ const PAGES: readonly {
   {
     name: "/why-whyb-voice",
     element: () => <WhyWhybPage />,
-    minChars: 1700 /* renders 2805 */,
+    minChars: 1000 /* renders 1665 */,
   },
   {
     name: "/pricing",
     element: () => PricingPage(),
-    minChars: 3700 /* renders 4897 */,
+    minChars: 3700 /* renders 3931 */,
   },
-  { name: "/roi", element: () => RoiPage(), minChars: 5600 /* renders 7529 */ },
+  { name: "/roi", element: () => RoiPage(), minChars: 5600 /* renders 5809 */ },
   {
     name: "/security",
     element: () => <SecurityPage />,
-    minChars: 4300 /* renders 5780 */,
+    minChars: 4300 /* renders 4626 */,
   },
   {
     name: "/resources",
     element: () => ResourcesPage(),
-    minChars: 4700 /* renders 5615 */,
+    minChars: 2100 /* renders 3511 */,
   },
 ];
 
@@ -269,7 +269,7 @@ describe("the pricing page", () => {
 
     // And it must still be USEFUL: the two facts a buyer needs are pinned rather than
     // merely permitted.
-    expect(text).toMatch(/minutes your agents actually talk/i);
+    expect(text).toMatch(/pay for talk time/i);
     expect(text).toMatch(/same for every client/i);
   });
 
@@ -306,6 +306,8 @@ describe("the pricing page", () => {
     stubApi(RATE_CARD_ROUTES);
     for (const page of [PricingPage, RoiPage, ResourcesPage]) {
       const { container, unmount } = render(await page());
+      // The `/pricing` headline's "from" is across the two voices, and its figure is pinned below.
+      if (page === PricingPage) container.querySelector("h1")?.remove();
       expect(bodyText(container)).not.toMatch(
         /\bfrom ₹|starts at|down to|comes? down|lowest rate|best rate|best value|save more|cheaper pack|cheapest pack|list rate|volume price|₹[\d,]+ pack/i,
       );
@@ -439,21 +441,35 @@ describe("the pricing page", () => {
     for (const figure of prose.match(/₹[\d,]+(\.\d{2})?/g) ?? []) {
       counted.set(figure, (counted.get(figure) ?? 0) + 1);
     }
-    const price = formatRateForTest(minuteRate(RATE_CARD, "studio"));
     for (const [figure, times] of counted) {
       expect(times, `${figure} is quoted ${times} times outside the card`).toBe(1);
     }
-    // The headline is a price somebody can be put on, so it is the voice that is open.
-    expect(container.querySelector("h1")?.textContent).toBe(
-      `${price} a minute on the ${tierLabel(RATE_CARD, "studio")} voice`,
-    );
+  });
+
+  it("headlines the price of each voice an agent can be put on today", async () => {
+    const quoted = async (voice_not_offered: "clear" | "studio" | null) => {
+      stubApi({ "/v1/public/rate-card": { ...RATE_CARD, voice_not_offered } });
+      const { container, unmount } = render(await PricingPage());
+      const radios = [...container.querySelectorAll<HTMLInputElement>("#self-serve input")];
+      const seen = {
+        title: container.querySelector("h1")?.textContent,
+        voice: VOICE_TIERS[radios.findIndex((radio) => radio.defaultChecked)],
+      };
+      unmount();
+      return seen;
+    };
+    const price = (voice: "clear" | "studio") => formatRateForTest(minuteRate(RATE_CARD, voice));
+    // A voice the server holds back is never quoted.
+    expect(await quoted("clear")).toEqual({ title: `${price("studio")} a minute`, voice: "studio" });
+    expect(await quoted("studio")).toEqual({ title: `${price("clear")} a minute`, voice: "clear" });
+    expect(await quoted(null)).toEqual({ title: `${price("clear")} or ${price("studio")} a minute`, voice: "studio" });
   });
 
   it("states one pricing model, with no negotiated plan and no setup fee (D-707)", async () => {
     stubApi(RATE_CARD_ROUTES);
     const { container } = render(await PricingPage());
     const text = bodyText(container);
-    expect(text).toMatch(/our published price, and there is no minimum/i);
+    expect(text).toMatch(/our published price is the same with every pack\. there is no minimum/i);
     // One client may have agreed a lower price (D-1183), so no page says everyone pays this one.
     expect(text).not.toMatch(/nothing is negotiated|costs the same for every client/i);
     expect(text).toMatch(/no setup fee/i);
@@ -490,7 +506,8 @@ describe("the pricing page", () => {
     const unpriced = render(await PricingPage());
     const unpricedText = bodyText(unpriced.container);
     expect(unpricedText).not.toMatch(/not per number|numbers configured/i);
-    expect(unpricedText).toMatch(/each phone number has a monthly fee, shown before you buy/i);
+    expect(unpricedText).toMatch(/phone numbers have a monthly fee/i);
+    expect(unpricedText).toMatch(/shown before you buy/i);
     unpriced.unmount();
 
     stubApi({
@@ -859,18 +876,16 @@ describe("the ROI page", () => {
     // The methodology the homepage hides is OPEN here — that is the page's reason to exist.
     const text = bodyText(container);
     expect(text).toMatch(/illustrative/i);
-    expect(text).toMatch(
-      /costs more|goes against us|cannot lose is a brochure/i,
-    );
+    expect(text).toMatch(/when we cost more/i);
     /*
-     * AND THE THREE REFUSALS AS STRUCTURE, because the alternation above cannot see them.
-     * Its last arm is the section's own title, so a page that deleted every honest branch
-     * and kept the title would leave it green. The count is against the section, and the
-     * verdict a buyer is owed is the one that says we cost more.
+     * AND THE THREE REFUSALS AS STRUCTURE, because the line above is the section's own title:
+     * a page that deleted every honest branch and kept the title would leave it green. The
+     * count is against the section, and the verdict a buyer is owed is the one that says we
+     * cost more.
      */
     const against = container.querySelector("#against");
     expect(against?.querySelectorAll("details")).toHaveLength(3);
-    expect(against?.textContent).toMatch(/costs more a month, not less/);
+    expect(against?.textContent).toMatch(/costs more a month/);
   });
 
   it("says what a month costs beside its minutes, in the card's own figures", async () => {
@@ -947,15 +962,17 @@ describe("the solutions page's calling rules", () => {
     // Folding hides the reasons, never the rule: what stands outside every closed fold.
     const rules = container.querySelector("#rules")?.cloneNode(true) as HTMLElement;
     for (const words of rules.querySelectorAll("details > :not(summary)")) words.remove();
-    expect(rules.textContent).toMatch(/9am to 9pm, always/);
-    expect(rules.textContent).toMatch(/Do-not-call is checked first/);
-    expect(container.querySelector("#follow-up")?.textContent).toContain("It does not dial outside 9am–9pm");
+    expect(rules.textContent).toMatch(/Outgoing calls, 9am to 9pm/);
+    expect(rules.textContent).toMatch(/Do-not-call checked first/);
+    // Each rule leads to the legal page that states it, matched by its title.
+    expect(container.querySelectorAll('#rules a[href^="/legal/"]')).toHaveLength(4);
+    expect(container.querySelector("#follow-up")?.textContent).toContain("It does not call outside 9am–9pm");
   });
 
   it("offers every job as a row that closes the others, the first one open", () => {
     const { container } = render(<SolutionsPage />);
     const rows = [...container.querySelectorAll<HTMLDetailsElement>('details[name="job"]')];
     expect(rows.map((row) => row.open)).toEqual([true, false, false, false, false, false]);
-    for (const row of rows) expect(row.textContent, row.id).toContain("What it does not do");
+    for (const row of rows) expect(row.textContent, row.id).toContain("Limits");
   });
 });

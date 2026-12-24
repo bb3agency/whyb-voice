@@ -47,23 +47,23 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
     description:
       "An AI phone agent beside a person answering and making your calls: what each does, and " +
       "the questions to ask before you choose.",
-    heading: "An agent, or a person on the phone?",
-    lede: "Both can answer your line and call your leads. Here is what the agent does, and what to ask about the person.",
+    heading: "AI agent or a person",
+    lede: "What the agent does, and what to ask about the person.",
     rows: [
       {
         topic: "What a month costs",
         us: "The minutes the agent talks, at the published rate. A call nobody answers costs nothing.",
-        ask: "What does the person cost a month, all in, and how many calls do they handle?",
+        ask: "What does the person cost a month, and how many calls do they handle?",
         source: { href: "/roi", label: "Work it out with your own numbers" },
       },
       {
         topic: "Every call written down",
         us: "Each caller becomes a lead with a summary and the details your business asks for.",
-        ask: "Is every call written down, the same way, every time?",
+        ask: "Is every call written down the same way?",
       },
       {
         topic: "Hours",
-        us: "Answers the calls your line sends it; places calls only between 9am and 9pm.",
+        us: "Answers the calls your line sends it. Makes calls only between 9am and 9pm.",
         ask: "Which hours can they take calls, and who covers leave?",
         source: { href: "/trust#on-the-call", label: "Calling hours" },
       },
@@ -74,15 +74,15 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
       },
       {
         topic: "Do-not-call",
-        us: "Checked before every dial by the product, not remembered by someone.",
+        us: "Checked by the product before every call.",
         ask: "How does the person know a number asked not to be called?",
         source: { href: "/trust#who-is-called", label: "How it is checked" },
       },
     ],
     whenItWins: [
       "A conversation that needs judgement the agent was not given: a complaint, a negotiation, a sensitive case.",
-      "Callers who want a person, and say so.",
-      "A business whose calls are so few that no tool is worth setting up.",
+      "Callers who ask for a person.",
+      "A business with very few calls.",
     ],
   },
   {
@@ -92,8 +92,8 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
     description:
       "An AI phone agent beside a phone menu callers press keys on: what each does, and the " +
       "questions to ask before you choose.",
-    heading: "An agent, or a phone menu?",
-    lede: "A menu routes a caller by the keys they press. An agent listens to what they say. Here is the difference, as questions.",
+    heading: "AI agent or a phone menu",
+    lede: "What the agent does, and what to ask about the menu.",
     rows: [
       {
         topic: "How the caller says what they want",
@@ -119,13 +119,13 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
       },
       {
         topic: "Calling out",
-        us: "It also calls new leads and lists, with consent and do-not-call checked.",
+        us: "It also calls new leads and lists, after checking consent and do-not-call.",
         ask: "Does the menu only answer, or can it call people too?",
       },
     ],
     whenItWins: [
-      "A line whose callers always want one of three fixed options and nothing else.",
-      "Announcements that must be read word for word, every time.",
+      "A line whose callers want one of a few fixed options.",
+      "Announcements that must be read word for word.",
     ],
   },
   {
@@ -136,29 +136,29 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
       "The questions that separate AI calling tools, and WHYB Voice’s answer to each, with where " +
       "it is kept.",
     heading: "Choosing an AI calling tool",
-    lede: "Most tools can place a call. These are the questions that tell them apart, with our answer to each and where it is kept.",
+    lede: "Questions to ask any tool, with our answer to each.",
     rows: [
       {
         topic: "Do-not-call",
-        us: "Checked by one rule before every dial: test calls, campaigns, new-lead calls and call-backs alike.",
+        us: "Checked before every call: test calls, campaigns, new-lead calls and call-backs.",
         ask: "Is do-not-call checked on every way a call goes out, or only on campaigns?",
         source: { href: "/trust#who-is-called", label: "How it is kept" },
       },
       {
         topic: "Calling hours",
-        us: "9am to 9pm, fixed by the platform, not a setting.",
+        us: "9am to 9pm, fixed by the platform.",
         ask: "Can a customer’s setting move the calling window?",
         source: { href: "/legal/acceptable-use#hours", label: "Calling hours" },
       },
       {
         topic: "Asked if it is an AI",
-        us: "Added above your script at every publish, and a publish without it is refused.",
-        ask: "Is the honest answer enforced, or only suggested in a prompt?",
+        us: "It says yes. The answer is added above your script, and an agent without it cannot be published.",
+        ask: "Does it have to answer truthfully?",
         source: { href: "/trust#on-the-call", label: "Disclosure" },
       },
       {
         topic: "Where a list came from",
-        us: "A campaign does not start without its list’s source and consent date.",
+        us: "A campaign needs its list’s source and consent date before it starts.",
         ask: "Can a list be called with no record of consent?",
         source: { href: "/legal/acceptable-use#consent", label: "Consent" },
       },
@@ -170,8 +170,8 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
       },
       {
         topic: "Refunds",
-        us: "One policy: a mistaken top-up comes back, up to what you have not spent, within 30 days.",
-        ask: "Is there one refund policy, and does it match what sales told you?",
+        us: "A mistaken top-up is refunded up to what you have not spent, if you ask within 30 days.",
+        ask: "Is there one published refund policy?",
         source: { href: "/legal/refunds#refundable", label: "What we refund" },
       },
       {
@@ -189,7 +189,7 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
     ],
     whenItWins: [
       "You need a language we do not offer yet: we offer Telugu, Hindi and English.",
-      "You need a certification we do not hold. We hold none, and say so.",
+      "You need a security certification. We hold none.",
     ],
   },
 ];

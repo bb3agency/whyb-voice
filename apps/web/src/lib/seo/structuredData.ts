@@ -97,8 +97,8 @@ export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
  * thing to keep true.
  */
 export const SITE_DESCRIPTION =
-  "WHYB Voice answers your calls, follows up on every enquiry, works out who is worth " +
-  "your team’s time, and turns each conversation into a lead they can act on.";
+  "WHYB Voice is an AI phone agent for Indian businesses. It answers your calls, calls new " +
+  "enquiries, and saves callers as leads, in Telugu, Hindi and English.";
 
 export function organizationJsonLd(): JsonLdNode {
   return {

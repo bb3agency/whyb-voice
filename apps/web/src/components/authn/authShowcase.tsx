@@ -14,10 +14,10 @@ export function AuthShowcase() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-10 py-12">
       <div className="space-y-2">
         <p className="text-balance text-xl font-semibold tracking-tight text-ink">
-          Every call answered. Every lead written down.
+          See each call and its lead
         </p>
         <p className="text-balance text-body text-ink-muted">
-          Answers in your customer&apos;s language. Notes every lead.
+          Your agent speaks Telugu, Hindi and English.
         </p>
       </div>
       <div role="img" aria-label="A live call with a business's agent, and the lead it captured" className="flex flex-col gap-3">

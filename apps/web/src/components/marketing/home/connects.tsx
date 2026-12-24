@@ -23,9 +23,9 @@ export function Connects() {
           Works with
         </Link>
       </h2>
-      <ul className="grid w-full justify-start gap-x-4 gap-y-3 min-[18rem]:grid-cols-[auto_auto] sm:contents">
+      <ul className="grid w-full justify-start gap-x-4 gap-y-3 min-[18rem]:grid-cols-[minmax(0,auto)_minmax(0,auto)] sm:contents">
         {TOOLS.map(({ name, mark }) => (
-          <li key={name} className="flex items-center gap-2 text-base font-emphasis text-ink-muted">
+          <li key={name} className="flex min-w-0 items-center wrap-anywhere gap-2 text-base font-emphasis text-ink-muted">
             <img
               src={`/brand/services/${mark}`}
               alt=""

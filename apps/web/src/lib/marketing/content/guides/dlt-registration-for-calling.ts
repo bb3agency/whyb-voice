@@ -7,33 +7,33 @@ export const page: ContentPageCopy = {
     "DLT is the shared record phone companies keep of businesses that call and text. What TRAI asks of a small business, the steps, the fee and the papers.",
   heading: "DLT registration for business calls",
   answer:
-    "DLT is a shared record, kept by India's phone companies, of every business that makes commercial calls or sends commercial texts. TRAI's guidance asks all such businesses, small ones included, to register with one phone company first. The one fee for calling businesses we could confirm is ₹5,000 plus GST, so it is not free everywhere.",
+    "DLT is a shared record, kept by India's phone companies, of every business that makes commercial calls or sends commercial texts. TRAI's guidance asks all such businesses, small ones included, to register with one phone company first. The one fee for calling businesses we could confirm is ₹5,000 plus GST.",
   sections: [
     {
       id: "what",
-      heading: "What DLT is, in one minute",
+      heading: "What DLT is",
       blocks: [
         {
           kind: "p",
-          text: "The letters stand for distributed ledger technology. Forget the name. Think of a register that every operator can read. It holds who you are, which sender names and numbers you use, which text messages you have had approved, and which people have agreed to hear from you or blocked you.",
+          text: "The letters stand for distributed ledger technology. The record holds who you are, which sender names and numbers you use, which text messages you have had approved, and which people have agreed to hear from you or blocked you.",
         },
         {
           kind: "p",
-          text: "Two words come up on every form. A principal entity is the business whose goods or services the call is about. That is you. A telemarketer is a firm registered to deliver calls or texts for others.",
+          text: "A principal entity is the business whose goods or services the call is about. That is you. A telemarketer is a firm registered to deliver calls or texts for others.",
         },
       ],
     },
     {
       id: "mandatory",
-      heading: "Is it mandatory for calls, or only for SMS?",
+      heading: "Is it mandatory for calls?",
       blocks: [
         {
           kind: "p",
-          text: "Many owners meet DLT through bulk SMS and think it stops there. It does not. TRAI's [guidelines for senders of June 2024](https://connectbroadband.in/cms/TRAI%20Guidelines%20for%20PEs%20-%2018%20June%202024.pdf) speak of voice calls and messages together, and list \"big and small businesses\" among those who must register before sending either.",
+          text: "TRAI's [guidelines for senders of June 2024](https://connectbroadband.in/cms/TRAI%20Guidelines%20for%20PEs%20-%2018%20June%202024.pdf) speak of voice calls and messages together, and list \"big and small businesses\" among those who must register before sending either.",
         },
         {
           kind: "p",
-          text: "The regulation itself was tightened in [February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf). A business that is not registered with any phone company may not make commercial calls. If it does, the calls count as spam even when they are polite and useful, and its lines can be suspended or cut.",
+          text: "The regulation was tightened in [February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf). A business that is not registered with any phone company may not make commercial calls. If it does, the calls count as spam even when they are polite and useful, and its lines can be suspended or cut.",
         },
         {
           kind: "table",
@@ -48,8 +48,8 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "note",
-          title: "Where it is unclear for a small firm",
-          text: "A commercial communication is a call or text whose main purpose is to inform people about goods or services, advertise them or ask for business. A sales call plainly fits. Is ringing one patient about her own appointment covered? The definition of a service call suggests yes. We have not found a TRAI text that carves out small firms, though the 2026 change lets TRAI set different terms for different classes of sender. Ask your phone company, and get the answer in writing.",
+          title: "Not clear for small firms",
+          text: "A commercial communication is a call or text whose main purpose is to inform people about goods or services, advertise them or ask for business. A sales call fits. The definition of a service call suggests that calling one patient about her own appointment is covered too. We have not found a TRAI text that carves out small firms, though the 2026 change lets TRAI set different terms for different classes of sender. Ask your phone company, and get the answer in writing.",
         },
       ],
     },
@@ -69,7 +69,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "The February 2025 change also asks phone companies to check a business in person and to verify the authorised person by fingerprint or similar. So expect more than a form.",
+          text: "The February 2025 change also asks phone companies to check a business in person and to verify the authorised person by fingerprint or similar.",
         },
       ],
     },
@@ -89,17 +89,17 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "You will see other figures on sellers' blogs, including \"free\". We could not check those against an operator's own page, so we leave them out. Look at the fee and the renewal period together: a yearly fee and a five-year fee are not the same price.",
+          text: "Sellers' blogs give other figures, including \"free\". We could not check those against an operator's own page, so we leave them out.",
         },
       ],
     },
     {
       id: "with-us",
-      heading: "What WHYB Voice asks of you",
+      heading: "What we ask of you",
       blocks: [
         {
           kind: "p",
-          text: "Here is what our product does. It is not a view on what the law asks of you.",
+          text: "This is what our product does. It is not a view on what the law asks of you.",
         },
         {
           kind: "list",
@@ -112,11 +112,11 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Why build it this way? Our agents are for people who already know the business: the caller who rang and got no answer, the parent who filled in a form, the customer with a booking. If mass selling by phone is your plan, register, get 140 numbers and use a registered telemarketer. We are the wrong choice for that.",
+          text: "For mass selling by phone, register, get 140 numbers and use a registered telemarketer.",
         },
         {
           kind: "p",
-          text: "Passing our checks does not register you anywhere, and the caller's duties remain yours. [Our acceptable use policy](/legal/acceptable-use) sets out who answers for what. The [guide to the number series](/guides/140-and-1600-number-series) explains why small firms are in an awkward spot just now.",
+          text: "Passing our checks does not register you anywhere, and the caller's duties remain yours. [Our acceptable use policy](/legal/acceptable-use) sets out who answers for what. See also the [guide to the number series](/guides/140-and-1600-number-series).",
         },
       ],
     },
@@ -130,8 +130,8 @@ export const page: ContentPageCopy = {
     { label: "Vodafone Idea, DLT questions and answers", href: "https://www.vilpower.in/faq/", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   related: ["/guides/140-and-1600-number-series", "/guides/is-ai-calling-legal-in-india", "/guides/auto-dialer-vs-ai-calling-agent", "/trust"],
-  closing: "Begin with the calls that come to you",
+  closing: "Try it on your own phone",
   legal: true,
 };

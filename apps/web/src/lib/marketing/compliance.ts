@@ -3,7 +3,8 @@ import { BadgeCheck, Clock, Database, ShieldCheck } from "lucide-react";
 /**
  * THE LEGALLY LOAD-BEARING MARKETING COPY, HELD IN ONE PLACE SO IT CANNOT DIVERGE.
  *
- * ⚠ **DO NOT REWORD ANYTHING IN THIS FILE.** These sentences may be re-laid-out, shortened
+ * ⚠ **DO NOT REWORD ANYTHING IN THIS FILE without the founder's yes to the exact words**
+ * (the four rules below: D-1191). These sentences may be re-laid-out, shortened
  * by MOVING them behind a disclosure, or linked to. They may not be paraphrased, summarised
  * or "tightened": each has been through a correction round, and a paraphrase of a corrected
  * sentence is a new claim nobody has checked.
@@ -41,33 +42,28 @@ export const COMPLIANCE_INVARIANTS: readonly {
 }[] = [
   {
     icon: Clock,
-    title: "9am to 9pm, always",
-    body:
-      "Fixed by the platform, not by a setting you can raise. A campaign cannot dial " +
-      "outside them.",
+    title: "Outgoing calls, 9am to 9pm",
+    body: "No setting can change these hours, and no campaign can call outside them.",
   },
   {
     icon: ShieldCheck,
-    title: "Do-not-call is checked first",
+    title: "Do-not-call checked first",
     body:
-      "Scrubbed before every dispatch. Anyone who asks to be removed mid-call is added " +
-      "immediately.",
+      "We check your list before every call. Anyone who asks to be removed during a call " +
+      "is added at once.",
   },
   {
     icon: BadgeCheck,
-    title: "It never denies being an AI",
+    title: "Says it is an AI when asked",
     body:
-      "Every agent has an AI disclosure line and cannot go live without one. Whether " +
-      "it volunteers that line at the start of a call is your setting; that it answers " +
-      "honestly when a caller asks — “I am an AI assistant” — is not, and no " +
-      "script can override it.",
+      "Every agent has an AI disclosure line and cannot go live without one. You choose " +
+      "whether it says so at the start of a call. If a caller asks, it says it is an AI, " +
+      "and no script can change that.",
   },
   {
     icon: Database,
-    title: "Recordings are kept for at least 90 days",
-    body:
-      "The 90-day floor is enforced by the database itself, so a shorter retention " +
-      "policy cannot be set — not by you and not by us.",
+    title: "Recordings kept at least 90 days",
+    body: "Nobody can set a shorter time, including us.",
   },
 ];
 

@@ -19,7 +19,7 @@ const STAGES: readonly LeadStatus[] = ["new", "contacted", "interested", "hot", 
 /** Three of our words, each beside the thing in the console it names. */
 export function WordsScene() {
   return (
-    <Scene label="Three words from the glossary as pictures. Lead status: new, contacted, interested, hot, won or lost. Redacted transcript: a phone number covered over. Do-not-call list: a number crossed out, so it is not rung.">
+    <Scene label="Three words from the glossary as pictures. Lead status: new, contacted, interested, hot, won or lost. Redacted transcript: a phone number covered over. Do-not-call list: a number crossed out, so it is not called.">
       <span className="flex flex-col gap-2">
         <span className={CARD}>
           <span className="block text-base text-ink">Lead status</span>
@@ -47,7 +47,7 @@ export function WordsScene() {
               <span className={`absolute inset-x-0 top-1/2 h-px bg-chart-danger ${enters(8, "sc-draw")} sc-across`} />
             </span>
             <span className={enters(9, "sc-pop")}>
-              <Tag>Not rung</Tag>
+              <Tag>Not called</Tag>
             </span>
           </span>
         </span>
@@ -59,10 +59,10 @@ export function WordsScene() {
 /** A lead out, a call, and the event that comes back: the two halves of the API. */
 export function ApiScene() {
   return (
-    <Scene label="Your server sends a lead with POST /leads. The agent rings the person, who answers. When the call is finished, a signed call.completed event arrives at your server.">
+    <Scene label="Your server sends a lead with POST /leads. The agent calls the person, who answers. When the call is finished, a signed call.completed event arrives at your server.">
       <Step icon={Server} title={<code className="text-base wrap-anywhere">POST /leads</code>} note="From your server" />
       <Then beat={1} />
-      <Step title="The agent rings them" beat={2} end={<Swap beat={4} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
+      <Step title="The agent calls them" beat={2} end={<Swap beat={4} from={<Tag>Calling</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
       <Then beat={5} />
       <Step
         icon={Webhook}

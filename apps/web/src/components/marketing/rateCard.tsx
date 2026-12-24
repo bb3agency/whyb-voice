@@ -183,7 +183,7 @@ function VoicePanel({ card, voice }: { card: PublicRateCard; voice: VoiceTier })
 
 /** What the table is, in the words a screen reader hears before the figures. */
 function caption(card: PublicRateCard, voice: VoiceTier): string {
-  return `Prepaid credit packs on the ${tierLabel(card, voice)} voice: what you put on, and the talk time that comes to.`;
+  return `Prepaid credit packs on the ${tierLabel(card, voice)} voice: what you add, and the talk time it buys.`;
 }
 
 /** From `md` up: one COLUMN per pack. The comparison form. */
@@ -202,7 +202,7 @@ function PackColumns({ card, voice }: { card: PublicRateCard; voice: VoiceTier }
       <caption className="sr-only">{caption(card, voice)}</caption>
       <thead>
         <tr className="border-b border-line">
-          <td className="w-20 py-4 text-ink-muted lg:w-28">You put on</td>
+          <td className="w-20 py-4 text-ink-muted lg:w-28">You add</td>
           {card.packs.map((pack) => (
             <th key={pack.pack_id} scope="col" className="px-1.5 py-4 text-lg font-emphasis text-ink lg:px-3">
               {formatINR(pack.amount_inr)}
@@ -237,7 +237,7 @@ function PackRows({ card, voice }: { card: PublicRateCard; voice: VoiceTier }) {
       <thead>
         <tr className="border-b border-line text-ink-muted">
           <th scope="col" className="py-3 font-normal">
-            You put on
+            You add
           </th>
           <th scope="col" className="py-3 text-right font-normal">
             Talk time

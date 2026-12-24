@@ -79,7 +79,7 @@ describe("a deployment where Studio is held back and Clear is sold", () => {
     stubApi({ "/v1/public/rate-card": STUDIO_HELD_BACK });
     const { container } = render(await PricingPage());
     const heading = container.querySelector("h1")?.textContent ?? "";
-    expect(heading).toBe(`${formatINRExact(minuteRate(STUDIO_HELD_BACK, "clear"))} a minute on the Clear voice`);
+    expect(heading).toBe(`${formatINRExact(minuteRate(STUDIO_HELD_BACK, "clear"))} a minute`);
   });
 });
 
@@ -102,7 +102,7 @@ describe("the ROI calculator's own words about which voice it prices", () => {
       );
       expect(picker?.querySelector("legend")?.textContent).toBe("Which voice your agents use");
       for (const [name, voice] of [["Clear", "clear"], ["Studio", "studio"]] as const) {
-        expect(picker?.textContent).toContain(`${name} voice — ${formatINRExact(minuteRate(card, voice))}/min`);
+        expect(picker?.textContent).toContain(`${name} voice, ${formatINRExact(minuteRate(card, voice))}/min`);
       }
       expect(container.textContent).not.toMatch(/₹[\d,]+ pack|list rate/i);
       unmount();

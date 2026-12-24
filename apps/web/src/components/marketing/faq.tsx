@@ -55,15 +55,14 @@ import { useMotion } from "./motion";
 import { INLINE_LINK } from "./pageShell";
 import { WhereItRuns } from "./whereItRuns";
 
-/** One question and the answer the product can stand behind. */
-const QUESTIONS: { q: string; a: string }[] = [
+/** One question, the answer the product can stand behind, and the page that says more. */
+const QUESTIONS: { q: string; a: string; more: { href: string; label: string } }[] = [
   {
     q: "How do we get started?",
     a:
-      "Choose Get started: the next page says how to get an account today. You tell the agent " +
-      "about your business, add the facts it answers from, and hear it on your own phone. " +
-      "Nothing dials anybody until you launch it. If you would rather set it up with us, " +
-      "write to us.",
+      "Choose Get started: the next page says how to get an account today. Tell the agent " +
+      "about your business, then hear it on your own phone. It calls no one until you launch it.",
+    more: { href: "/resources", label: "Guides and help" },
   },
   {
     q: "What does it cost?",
@@ -76,17 +75,16 @@ const QUESTIONS: { q: string; a: string }[] = [
      * NO FIGURE HERE: this is a `"use client"` component holding no card, so a typed rate is
      * the drift `lib/api/rateCard.ts` exists to prevent.
      *
-     * The link is worded without "per minute" or "pricing" because this block renders on
+     * It is worded without "per minute" or "pricing" because this block renders on
      * the HOMEPAGE, where `tests/publicLanding.test.tsx` bans a price, a fee and the
      * vocabulary of one outside the ROI calculator.
      */
     a:
-      "You buy prepaid calling credit at a published " +
-      "rate for each of the two voices, and the full list is on our price page, so " +
-      "you can see what a minute costs before you talk to anybody. Nothing is charged " +
-      "to set you up, and if a monthly platform charge applies it is the same for every " +
-      "client, it is on the price list, and it is paid separately from your credit. A " +
-      "phone number you rent through us has a monthly charge, shown before you buy.",
+      "You buy prepaid calling credit and pay for talk time, at a published rate for each " +
+      "of the two voices. Nothing is charged to set you up. A phone number you rent through " +
+      "us has a monthly charge, shown before you buy, and any monthly platform charge is on " +
+      "the price list.",
+    more: { href: "/pricing", label: "See all prices" },
   },
   {
     q: "Where does the agent get its answers from?",
@@ -108,10 +106,10 @@ const QUESTIONS: { q: string; a: string }[] = [
      * rather than silently resolved by a copy sweep.
      */
     a:
-      "From facts your business has added — your timings, your prices, the questions you " +
-      "get asked every day. What you or your staff add goes to the agent once it has been " +
-      "read, with no approval step, and is written into the agent before it takes a call, " +
-      "so the answer comes back straight away. It is not answering from the open internet.",
+      "From facts your business has added, such as your timings and prices. They go to the " +
+      "agent once they have been read, with no approval step, and are written into the agent " +
+      "before it takes a call. It does not search the open internet.",
+    more: { href: "/solutions#answers", label: "How it answers" },
   },
   {
     q: "Who can see our callers’ phone numbers?",
@@ -120,22 +118,19 @@ const QUESTIONS: { q: string; a: string }[] = [
     // outlive the product. What is still true is the part that matters to a prospect:
     // it is their staff, on their account, not us and not the internet.
     a:
-      "Your team, on your account — a lead nobody can ring back is not a lead. Who on " +
-      "your team is your choice: roles decide who sees the CRM at all, and downloading " +
-      "the whole contact list is a separate permission that writes an audit entry naming " +
-      "who took it. Transcripts are stricter still: they come back with numbers, IDs and " +
-      "card details stripped out, and reading the raw text takes that same audited role. " +
-      "WHYB Voice’s own staff can also see your account to run and support the service, " +
-      "and Pip reads your data in full once your account owner turns it on.",
+      "Your team, by the roles you choose. Transcripts hide numbers, IDs and card details, " +
+      "and reading the full text takes a role and is recorded. WHYB Voice’s own staff can " +
+      "see your account to run and support the service, and Pip reads your data in full once " +
+      "your account owner turns it on.",
+    more: { href: "/security", label: "How we protect your data" },
   },
   {
     q: "What happens when someone says stop calling me?",
     a:
       "They go on your do-not-call list during that call, and the list is checked before " +
-      "every call after it. You can add numbers to it yourself and take those ones " +
-      "back off. A caller’s own request stays, unless the account’s owner restores the " +
-      "number and says why: it was put down by mistake, or the person has since asked to be " +
-      "called. That is kept with the owner’s name.",
+      "every call after it. Only the account’s owner can undo that, and has to say why: it " +
+      "was a mistake, or the person has since asked to be called.",
+    more: { href: "/trust", label: "Rules on every call" },
   },
   {
     q: "Do we need a DLT registration to make outbound calls?",
@@ -149,14 +144,11 @@ const QUESTIONS: { q: string; a: string }[] = [
      * counsel. No figure and no price vocabulary: this block renders on the homepage.
      */
     a:
-      "The product does not ask for one, from you or from a telemarketer. Before your " +
-      "agent can call out, we verify the identity of the business behind the account, " +
-      "and you accept our no-cold-calls pledge: your agent calls only people who asked " +
-      "to hear from you, with our disclosure of how your automated calls are placed and " +
-      "what we keep for each one. You also confirm the numbers your " +
-      "automated calls come from, and we register them with the telephone company for " +
-      "you. The product refuses to dial until these are in place. " +
-      "Inbound answering is not affected by any of them.",
+      "The product does not ask for one, from you or from a telemarketer. Your agent can " +
+      "call out once we have verified your business, you have accepted our no-cold-calls " +
+      "pledge to call only people who asked to hear from you, and you have confirmed your " +
+      "calling numbers. Answering incoming calls needs none of these.",
+    more: { href: "/guides/dlt-registration-for-calling", label: "DLT registration for business calls" },
   },
 ];
 
@@ -178,22 +170,31 @@ export function Faq() {
 
   return (
     <div className="divide-y divide-dashed divide-ink/20 max-lg:mt-6 lg:-mt-4">
-      {QUESTIONS.map(({ q, a }) => (
+      {QUESTIONS.map(({ q, a, more }) => (
         <Question key={q} q={q} onToggle={handleToggle}>
-          <p>{a}</p>
+          <p>
+            {a}{" "}
+            <Link href={more.href} className={INLINE_LINK}>
+              {more.label}
+            </Link>
+          </p>
         </Question>
       ))}
       {/* The two disclosures, whole and from the one definition `/security` renders. */}
-      <Question q="What rules does it keep on a call?" onToggle={handleToggle}>
-        <p>Four things are enforced on every call.</p>
+      <Question q="What rules apply to every call?" onToggle={handleToggle}>
         <Terms items={COMPLIANCE_INVARIANTS.map(({ title, body }) => ({ term: title, detail: body }))} />
+        <p>
+          <Link href="/trust" className={INLINE_LINK}>
+            How each rule works
+          </Link>
+        </p>
       </Question>
       <Question q="Where does our callers’ data go?" onToggle={handleToggle}>
         <WhereItRuns />
         <Terms items={DATA_PROMISES} />
         <p>
           <Link href="/security" className={INLINE_LINK}>
-            Security, in full
+            How we protect your data
           </Link>
         </p>
       </Question>

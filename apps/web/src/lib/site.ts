@@ -110,11 +110,11 @@ export interface PublicRoute {
  * module may import nothing.
  */
 export const JOB_PAGES: readonly { readonly slug: string; readonly label: string }[] = [
-  { slug: "receptionist", label: "Answering your phone" },
-  { slug: "missed-call-call-back", label: "Calling back a missed call" },
-  { slug: "lead-call", label: "Calling a new lead" },
-  { slug: "campaigns", label: "Calling a list" },
-  { slug: "reminders", label: "Reminding before a date" },
+  { slug: "receptionist", label: "Answers your phone" },
+  { slug: "missed-call-call-back", label: "Calls back missed calls" },
+  { slug: "lead-call", label: "Calls new leads" },
+  { slug: "campaigns", label: "Calls a list" },
+  { slug: "reminders", label: "Sends reminders" },
 ];
 
 /**
@@ -131,54 +131,54 @@ export interface DatedPage {
 }
 
 export const GUIDE_PAGES: readonly DatedPage[] = [
-  { slug: "is-ai-calling-legal-in-india", label: "Is AI calling legal in India?", updated: "2026-12-23" },
-  { slug: "140-and-1600-number-series", label: "140, 1600 and 1601 numbers: what each one is for", updated: "2026-12-23" },
-  { slug: "dlt-registration-for-calling", label: "DLT registration for business calls", updated: "2026-12-23" },
-  { slug: "is-call-recording-legal-in-india", label: "Is it legal to record business calls in India?", updated: "2026-12-23" },
-  { slug: "how-to-check-dnd-numbers", label: "How to check whether a number is on DND", updated: "2026-12-23" },
-  { slug: "ai-calling-agent-price-in-india", label: "What an AI calling agent costs in India, part by part", updated: "2026-12-23" },
-  { slug: "ai-telecaller-vs-hiring-a-telecaller", label: "AI telecaller or a person: which should make your calls?", updated: "2026-12-23" },
-  { slug: "ivr-vs-ai-phone-agent", label: "IVR or AI agent: start with what your callers ask", updated: "2026-12-23" },
-  { slug: "auto-dialer-vs-ai-calling-agent", label: "An auto dialer dials. An AI agent also talks.", updated: "2026-12-23" },
-  { slug: "ai-receptionist-for-small-business", label: "An AI receptionist on a small business phone, honestly described", updated: "2026-12-23" },
-  { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent: test it yourself", updated: "2026-12-23" },
-  { slug: "forward-your-number-to-an-ai-agent", label: "Forward your existing number to an AI agent", updated: "2026-12-23" },
-  { slug: "how-fast-to-call-a-new-lead", label: "How fast should you call a new lead?", updated: "2026-12-23" },
-  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts you can use today", updated: "2026-12-23" },
-  { slug: "payment-reminder-call-script", label: "Payment reminder call scripts that keep the customer", updated: "2026-12-23" },
+  { slug: "is-ai-calling-legal-in-india", label: "Is AI calling legal in India?", updated: "2026-12-24" },
+  { slug: "140-and-1600-number-series", label: "140, 1600 and 1601 numbers", updated: "2026-12-24" },
+  { slug: "dlt-registration-for-calling", label: "DLT registration for business calls", updated: "2026-12-24" },
+  { slug: "is-call-recording-legal-in-india", label: "Is call recording legal in India?", updated: "2026-12-24" },
+  { slug: "how-to-check-dnd-numbers", label: "How to check a DND number", updated: "2026-12-24" },
+  { slug: "ai-calling-agent-price-in-india", label: "AI calling agent price in India", updated: "2026-12-24" },
+  { slug: "ai-telecaller-vs-hiring-a-telecaller", label: "AI telecaller or hire a person?", updated: "2026-12-24" },
+  { slug: "ivr-vs-ai-phone-agent", label: "IVR or AI phone agent?", updated: "2026-12-24" },
+  { slug: "auto-dialer-vs-ai-calling-agent", label: "Auto dialer or AI calling agent?", updated: "2026-12-24" },
+  { slug: "ai-receptionist-for-small-business", label: "AI receptionist for a small business", updated: "2026-12-24" },
+  { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent", updated: "2026-12-24" },
+  { slug: "forward-your-number-to-an-ai-agent", label: "Forward calls to an AI agent", updated: "2026-12-24" },
+  { slug: "how-fast-to-call-a-new-lead", label: "How fast to call new leads", updated: "2026-12-24" },
+  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts", updated: "2026-12-24" },
+  { slug: "payment-reminder-call-script", label: "Payment reminder call scripts", updated: "2026-12-24" },
 ];
 
 export const TRADE_PAGES: readonly DatedPage[] = [
-  { slug: "clinics", label: "Clinics", updated: "2026-12-23" },
-  { slug: "real-estate", label: "Real estate", updated: "2026-12-23" },
-  { slug: "insurance", label: "Insurance", updated: "2026-12-23" },
-  { slug: "coaching-institutes", label: "Coaching institutes", updated: "2026-12-23" },
-  { slug: "car-dealers", label: "Car dealers and workshops", updated: "2026-12-23" },
-  { slug: "restaurants", label: "Restaurants", updated: "2026-12-23" },
-  { slug: "hotels", label: "Hotels and stays", updated: "2026-12-23" },
-  { slug: "home-services", label: "Home services", updated: "2026-12-23" },
+  { slug: "clinics", label: "Clinics", updated: "2026-12-24" },
+  { slug: "real-estate", label: "Real estate", updated: "2026-12-24" },
+  { slug: "insurance", label: "Insurance", updated: "2026-12-24" },
+  { slug: "coaching-institutes", label: "Coaching institutes", updated: "2026-12-24" },
+  { slug: "car-dealers", label: "Car dealers and workshops", updated: "2026-12-24" },
+  { slug: "restaurants", label: "Restaurants", updated: "2026-12-24" },
+  { slug: "hotels", label: "Hotels and stays", updated: "2026-12-24" },
+  { slug: "home-services", label: "Home services", updated: "2026-12-24" },
 ];
 
 export const PLACE_PAGES: readonly DatedPage[] = [
-  { slug: "hyderabad", label: "Hyderabad", updated: "2026-12-23" },
-  { slug: "vijayawada", label: "Vijayawada", updated: "2026-12-23" },
-  { slug: "visakhapatnam", label: "Visakhapatnam", updated: "2026-12-23" },
-  { slug: "guntur", label: "Guntur", updated: "2026-12-23" },
+  { slug: "hyderabad", label: "Hyderabad", updated: "2026-12-24" },
+  { slug: "vijayawada", label: "Vijayawada", updated: "2026-12-24" },
+  { slug: "visakhapatnam", label: "Visakhapatnam", updated: "2026-12-24" },
+  { slug: "guntur", label: "Guntur", updated: "2026-12-24" },
 ];
 
 export const INTEGRATION_PAGES: readonly DatedPage[] = [
-  { slug: "indiamart", label: "IndiaMART", updated: "2026-12-23" },
-  { slug: "property-portals", label: "99acres, MagicBricks and Housing.com", updated: "2026-12-23" },
-  { slug: "meta-lead-ads", label: "Meta Lead Ads", updated: "2026-12-23" },
-  { slug: "leadsquared", label: "LeadSquared", updated: "2026-12-23" },
-  { slug: "website-forms", label: "Website forms", updated: "2026-12-23" },
-  { slug: "google-calendar", label: "Google Calendar", updated: "2026-12-23" },
-  { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-23" },
-  { slug: "razorpay", label: "Razorpay", updated: "2026-12-23" },
-  { slug: "your-own-api", label: "Your own API", updated: "2026-12-23" },
-  { slug: "google-sheets", label: "Google Sheets", updated: "2026-12-23" },
-  { slug: "zoho-crm", label: "Zoho CRM", updated: "2026-12-23" },
-  { slug: "hubspot", label: "HubSpot", updated: "2026-12-23" },
+  { slug: "indiamart", label: "IndiaMART", updated: "2026-12-24" },
+  { slug: "property-portals", label: "99acres, MagicBricks and Housing.com", updated: "2026-12-24" },
+  { slug: "meta-lead-ads", label: "Meta Lead Ads", updated: "2026-12-24" },
+  { slug: "leadsquared", label: "LeadSquared", updated: "2026-12-24" },
+  { slug: "website-forms", label: "Website forms", updated: "2026-12-24" },
+  { slug: "google-calendar", label: "Google Calendar", updated: "2026-12-24" },
+  { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-24" },
+  { slug: "razorpay", label: "Razorpay", updated: "2026-12-24" },
+  { slug: "your-own-api", label: "Your own API", updated: "2026-12-24" },
+  { slug: "google-sheets", label: "Google Sheets", updated: "2026-12-24" },
+  { slug: "zoho-crm", label: "Zoho CRM", updated: "2026-12-24" },
+  { slug: "hubspot", label: "HubSpot", updated: "2026-12-24" },
 ];
 
 /**
@@ -292,7 +292,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   // ---- wave C, lane C5 (D-1055, D-1056) --------------------------------------------
   {
     path: "/trust",
-    footerLabel: "The rules on every dial",
+    footerLabel: "Rules on every call",
     priority: 0.7,
     changeFrequency: "monthly",
     why: "each compliance claim beside the mechanism that keeps it and the document behind it",

@@ -50,7 +50,7 @@ export async function JobPage({ slug }: { slug: string }) {
       <PageHero title={job.heading} lede={job.lede} scene={<Scene />} />
 
       <Chapter>
-        <Band id="how-it-runs" title="What happens, in order">
+        <Band id="how-it-runs" title="How it works">
           <Details
             className="mt-6 max-w-4xl"
             items={job.runs.map((step) => ({
@@ -73,7 +73,7 @@ export async function JobPage({ slug }: { slug: string }) {
             }))}
           />
         </Band>
-        <Band id="yours" title="Yours to set, and change">
+        <Band id="yours" title="What you choose">
           <ul className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-2`}>
             {job.yours.map((line) => (
               <li key={line} className={`${HOME.panel} text-pretty text-ink ${HOME.bodySm}`}>
@@ -87,14 +87,15 @@ export async function JobPage({ slug }: { slug: string }) {
       <WorkedMonthBand card={card} />
       <TeluguBand id="telugu" copy={job.telugu} />
       <NextReads
+        title="More jobs"
         links={others.map((page) => ({
           href: `/jobs/${page.slug}`,
           title: page.label,
         }))}
       />
       <ClosingCta
-        line="Set it up and hear it on your own phone"
-        body="Have it ring you from your account, and change what you do not like, before a customer hears it."
+        line="Hear it on your own phone"
+        body="Have it call you from your account, then change what you like."
       />
     </MarketingPage>
   );

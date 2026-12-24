@@ -11,7 +11,7 @@ import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
  */
 export const CALL_RULES: Detail = {
   key: "call-rules",
-  name: "The four rules every call keeps",
+  name: "Rules on every call",
   words: (
     <>
       <dl className="space-y-3">
@@ -26,7 +26,7 @@ export const CALL_RULES: Detail = {
       </dl>
       <p>
         <Link href="/trust" className={INLINE_LINK}>
-          How each one is kept
+          See how each rule works
         </Link>
       </p>
     </>

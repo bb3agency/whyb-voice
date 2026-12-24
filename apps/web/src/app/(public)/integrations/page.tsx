@@ -20,9 +20,9 @@ export const metadata: Metadata = publicPageMetadata({
 });
 
 const GROUPS: readonly { id: IntegrationPageCopy["group"]; title: string; lede: string }[] = [
-  { id: "leads-in", title: "Before the call: where leads come from", lede: "A new enquiry reaches your agent the moment the portal sends it." },
-  { id: "during-the-call", title: "During the call: what the agent can do", lede: "It checks, books and sends while the caller is still on the line." },
-  { id: "after-the-call", title: "After the call: where the result goes", lede: "The details land where your team already works." },
+  { id: "leads-in", title: "Before the call", lede: "Where new leads come from." },
+  { id: "during-the-call", title: "During the call", lede: "What the agent uses while the caller is on the line." },
+  { id: "after-the-call", title: "After the call", lede: "Where the caller’s details go." },
 ];
 
 export default function IntegrationsPage() {
@@ -31,7 +31,7 @@ export default function IntegrationsPage() {
       <PageHero
         label="Integrations"
         title={HUB.heading}
-        lede="You connect an account one time. Then each agent is allowed to use it, or not."
+        lede="Connect once, then choose which agents use each one."
       />
       {GROUPS.map((group) => (
         <Chapter key={group.id}>
@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
           </Band>
         </Chapter>
       ))}
-      <ClosingCta line="Bring the tools you already use" />
+      <ClosingCta line="Connect your first tool" />
     </MarketingPage>
   );
 }

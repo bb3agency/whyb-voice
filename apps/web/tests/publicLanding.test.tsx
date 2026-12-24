@@ -8,8 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import RoiPage from "@/app/roi/page";
 import { HOME } from "@/components/marketing/home/band";
+import { TryLine } from "@/components/marketing/home/tryLine";
 import { formatINRExact } from "@/lib/numberDisplay";
-import { minuteRate, VOICE_TIERS } from "@/lib/api/rateCard";
+import { minuteRate, VOICE_TIERS, type PublicRateCard } from "@/lib/api/rateCard";
+import { PICKER_TRADES } from "@/lib/marketing/tradeCalls";
+import { INTEGRATIONS, TRADES } from "@/lib/marketing/content";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
@@ -98,8 +101,15 @@ beforeEach(() => {
 });
 
 describe("the landing page's claims", () => {
-  it("prints a price in one place, and it is the served one", async () => {
+  it("prints a price in the cost section and beside the first and last button, and it is the served one", async () => {
     const { container } = render(await Home());
+    const beside = [...container.querySelectorAll("[data-try-line]")];
+    expect(beside).toHaveLength(2);
+    // The switch was not read here, so the line may not promise a trial; the fixture holds back Clear.
+    for (const line of beside) {
+      expect(line.textContent?.trim()).toBe(`From ${formatINRExact(minuteRate(RATE_CARD, "studio"))} a minute.`);
+      line.remove();
+    }
     const cost = container.querySelector("#cost")?.textContent ?? "";
     for (const voice of VOICE_TIERS) {
       expect(cost).toContain(formatINRExact(minuteRate(RATE_CARD, voice)));
@@ -107,8 +117,28 @@ describe("the landing page's claims", () => {
     const elsewhere = bodyText(container).replace(cost, "");
     expect(elsewhere).not.toContain("₹");
     expect(elsewhere).not.toMatch(/\bRs\.?\b/);
-    expect(elsewhere).not.toMatch(/\/mo\b|per month|per minute|\bfree\b|\btrial\b/i);
+    // "The first free time" is a gap in a diary, not an offer.
+    expect(elsewhere).not.toMatch(/\/mo\b|per month|per minute|\bfree\b(?! time)|\btrial\b/i);
     expect(elsewhere).not.toMatch(/pricing|no setup fee/i);
+  });
+
+  it("offers a free trial only while the server says accounts open online", () => {
+    const say = (open: boolean, card: PublicRateCard | null) => {
+      const { container, unmount } = render(<TryLine open={open} rateCard={card} />);
+      const said = container.textContent?.trim();
+      unmount();
+      return said;
+    };
+    const sold = { ...RATE_CARD, voice_not_offered: null };
+    const from = formatINRExact(minuteRate(sold, "clear"));
+    expect(say(true, sold)).toBe(`Free trial, no card needed. Then from ${from} a minute.`);
+    expect(say(true, null)).toBe("Free trial, no card needed.");
+    expect(say(false, sold)).toBe(`From ${from} a minute.`);
+    expect(say(false, null)).toBe("");
+    // The dearer voice's price where the cheaper one cannot be sold.
+    expect(say(false, { ...RATE_CARD, voice_not_offered: "clear" })).toBe(
+      `From ${formatINRExact(minuteRate(RATE_CARD, "studio"))} a minute.`,
+    );
   });
 
   it("offers the price page, and no figure, when the rate card did not arrive", async () => {
@@ -313,10 +343,8 @@ describe("the landing page's claims", () => {
     // unqualified form the page had; the surviving sentence says what cannot be
     // overridden and names the thing it is about.
     expect(text).not.toMatch(/no (configuration|setting) that turns it off/i);
-    expect(text).toContain("It never denies being an AI");
-    expect(text).toMatch(
-      /whether it volunteers that line[^.]*is your setting/i,
-    );
+    expect(text).toContain("Says it is an AI when asked");
+    expect(text).toMatch(/you choose whether it says so at the start of a call/i);
   });
 
   it("does not advertise a self-serve door the deployment has switched off", async () => {
@@ -623,12 +651,14 @@ describe("the page's structure asks for one thing, once", () => {
     const hero = container.querySelector("h1")?.closest("section");
     expect(hero, "the hero section did not render").not.toBeNull();
 
-    const words = [...hero!.querySelectorAll("h1, p, li")];
+    // The line under the buttons is what starting costs, not more of the pitch.
+    const words = [...hero!.querySelectorAll("h1, p:not([data-try-line]), li")];
     expect(words.map((el) => el.tagName)).toEqual(["H1", "P"]);
     const said = words.map((el) => el.textContent ?? "").join(" ");
-    expect(said).toMatch(/answers your\s+calls/);
+    // Both halves of the product: it answers, and it calls out.
+    expect(said).toMatch(/answers your\s+phone\s+and calls your\s+leads/);
     for (const language of ["Telugu", "Hindi", "English"]) expect(said).toContain(language);
-    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(26);
+    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(32);
 
     const cta = hero!.querySelector('a[href="/signup"]');
     expect(cta).not.toBeNull();
@@ -643,20 +673,65 @@ describe("the page's structure asks for one thing, once", () => {
   });
 
   /**
-   * SHORT, AND IN THE ORDER AN OWNER ASKS (founder, 24 Dec 2026, of a page sixteen phone screens
-   * long: "a lot of scrolling for a user seeing to making his business productive"). A subject
-   * that needs more than this has a page of its own and is linked to; adding a section here is
-   * a decision to be made against that sentence, not a tidy-up.
+   * COMPLETE, AND IN THE ORDER AN OWNER ASKS. The founder refused both ends on 24 Dec 2026: a page
+   * sixteen phone screens long ("a lot of scrolling"), then one of five that left out how to start,
+   * who it is for and the rules ("very less informative and very small"). Every subject is one
+   * picture and one line, and the long answer has a page of its own; adding or removing a section
+   * is a decision to be made against both sentences, not a tidy-up.
    */
-  it("answers five things in one order, and stops", async () => {
+  it("answers what an owner asks, in one order, and stops", async () => {
     const { container } = render(await Home());
     const sections = [...container.querySelectorAll("main section")].map((section) => section.id);
-    expect(sections).toEqual(["", "", "capabilities", "trades", "leads", "cost", "faq", ""]);
+    expect(sections).toEqual(["", "", "capabilities", "trades", "on-call", "leads", "start", "cost", "rules", "faq", ""]);
+  });
+
+  it("names every kind of call, each with a line and a picture", async () => {
+    const { container } = render(await Home());
+    const jobs = [...container.querySelectorAll("#capabilities li")];
+    expect(jobs.map((job) => job.querySelector("h3")?.textContent)).toEqual([
+      "Answers your phone",
+      "Calls back missed calls",
+      "Calls new enquiries",
+      "Calls a list",
+      "Sends reminders",
+      "Passes calls to you",
+      "Speaks three languages",
+    ]);
+    for (const job of jobs) {
+      expect(job.querySelector("p")?.textContent).not.toBe("");
+    }
+  });
+
+  it("shows a call of each trade, with the door to its own page", async () => {
+    const { container } = render(await Home());
+    expect(container.querySelectorAll("#trades button")).toHaveLength(TRADES.length);
+    for (const { slug } of TRADES) {
+      const shown = container.querySelector(`#trades [data-trade="${slug}"]`);
+      expect(shown?.querySelector(`a[href="/industries/${slug}"]`)).not.toBeNull();
+    }
+  });
+
+  it("shows one trade's call at a time, the one that was picked", async () => {
+    const { container } = render(await Home());
+    const showing = () =>
+      [...container.querySelectorAll("#trades [data-trade]:not(.invisible)")].map((el) => el.getAttribute("data-trade"));
+    expect(showing()).toEqual([PICKER_TRADES[0]!.slug]);
+    fireEvent.click(screen.getByRole("button", { name: "Restaurants" }));
+    expect(showing()).toEqual(["restaurants"]);
+    expect(screen.getByRole("button", { name: "Restaurants" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("links every thing it does on a call, and every place leads come from, to its page", async () => {
+    const { container } = render(await Home());
+    const hrefs = [...container.querySelectorAll("#on-call a")].map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs).toHaveLength(11);
+    const pages = new Set(INTEGRATIONS.map(({ slug }) => `/integrations/${slug}`));
+    for (const href of hrefs) expect(pages).toContain(href);
   });
 
   it("sets every section's title at one size", async () => {
     const { container } = render(await Home());
-    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#trades) h2")].map((title) =>
+    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#rules):not(#trades) h2")].map((title) =>
       title.className.split(/\s+/).filter((token) => /^(?:sm:|lg:)?(?:text-\[|leading-)/.test(token)).sort().join(" "),
     );
     expect(sizes.length).toBeGreaterThan(3);
@@ -728,8 +803,8 @@ describe("the page's structure asks for one thing, once", () => {
     const cost = container.querySelector("#cost");
     const text = cost?.textContent ?? "";
     expect(text).toContain("You approve the agent before it goes live");
-    expect(text).toContain("Nothing dials anybody until you launch it");
-    expect(text).toContain("Pause it from your dashboard whenever you want");
+    expect(text).toContain("It calls no one until you launch it");
+    expect(text).toContain("Pause it from your dashboard any time");
     // And it may not reach for the thing it does not have. A guarantee, a refund, a
     // no-commitment claim and a trial are each a commercial term nobody has agreed;
     // "free" and "trial" are already banned page-wide by the price rule above.
@@ -935,7 +1010,7 @@ describe("the landing page's document structure", () => {
     // no name at all. `marketingPages.test.tsx` holds the seven interior pages to the same
     // rule — this is the homepage's half of it, which nothing asserted before.
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toBe("AI answers your calls in Telugu");
+    expect(h1s[0]?.textContent).toBe("An AI agent that answers your phone and calls your leads");
   });
 
   it("skips no heading level, anywhere down the page", async () => {
@@ -1244,7 +1319,7 @@ describe("the ROI calculator", () => {
     expect(text).toContain("₹62,400");
     expect(text).toContain("₹64,000");
     expect(text).toContain("₹1,26,400");
-    expect(text).toMatch(/come out close: WHYB Voice costs about ₹1,600 less a month/);
+    expect(text).toMatch(/costs are close\. WHYB Voice is about ₹1,600 less a month/);
     // The capacity line — the actual argument, and pure arithmetic off the buyer's inputs.
     expect(text).toMatch(/3,640[^]*never reach a person/);
     expect(text).toMatch(/364[^]*hours a month/);
@@ -1253,7 +1328,7 @@ describe("the ROI calculator", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "WHYB Voice’s first call" }), {
       target: { value: "3" },
     });
-    expect(calc(container).textContent).toMatch(/₹29,600\s*more a month, not less/);
+    expect(calc(container).textContent).toMatch(/costs\s*₹29,600\s*more a month/);
   });
 
   it("says so plainly when the two-stage funnel costs MORE", async () => {
@@ -1271,7 +1346,7 @@ describe("the ROI calculator", () => {
       },
     );
     expect(calc(container).textContent).toMatch(
-      /costs\s*₹[\d,]+(\.\d)?\s*more a month, not less/,
+      /costs\s*₹[\d,]+(\.\d)?\s*more a month/,
     );
   });
 

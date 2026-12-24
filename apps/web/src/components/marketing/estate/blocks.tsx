@@ -10,7 +10,7 @@ import { RulesScene } from "@/components/marketing/scenes/scenes";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
 import { lookup } from "@/lib/lookup";
 import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
-import { WORKED_MONTH_CAVEAT, workedMonthRows, workedMonthTitle } from "@/lib/workedMonth";
+import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, workedMonthRows } from "@/lib/workedMonth";
 
 /**
  * The blocks the content pages, the compare pages and the sales sheet share (W11.2, W11.3,
@@ -37,7 +37,7 @@ export function WorkedMonthBand({
       : [];
   return (
     <Chapter>
-      <Band id={id} title={workedMonthTitle(month)}>
+      <Band id={id} title={WORKED_MONTH_TITLE}>
         {rows.length > 0 ? (
           <>
             <dl className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} ${rows.length > 1 ? "lg:grid-cols-2" : "max-w-3xl"}`}>
@@ -55,19 +55,16 @@ export function WorkedMonthBand({
             <p className={`mt-6 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
               {WORKED_MONTH_CAVEAT} There is no GST on top.{" "}
               <Link href="/pricing" className={INLINE_LINK}>
-                The whole rate card
+                See all prices
               </Link>
-              .
             </p>
           </>
         ) : (
           <p className={`${HOME.ledeGap} max-w-3xl text-pretty text-ink-muted ${HOME.body}`}>
-            The rate card could not be loaded just now, so this page shows no price rather than
-            an old one.{" "}
+            Our prices could not be loaded just now.{" "}
             <Link href="/pricing" className={INLINE_LINK}>
               See the pricing page
             </Link>
-            .
           </p>
         )}
       </Band>
@@ -77,20 +74,17 @@ export function WorkedMonthBand({
 
 /** Where each rule is written down: a section of a published legal document. */
 const RULE_SOURCES: Record<string, { href: string; label: string }> = {
-  "9am to 9pm, always": { href: "/legal/acceptable-use#hours", label: "Calling hours" },
-  "Do-not-call is checked first": { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
-  "It never denies being an AI": { href: "/legal/acceptable-use#disclosure", label: "Disclosure" },
-  "Recordings are kept for at least 90 days": { href: "/legal/privacy#retention", label: "Retention" },
+  "Outgoing calls, 9am to 9pm": { href: "/legal/acceptable-use#hours", label: "Calling hours" },
+  "Do-not-call checked first": { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
+  "Says it is an AI when asked": { href: "/legal/acceptable-use#disclosure", label: "Disclosure" },
+  "Recordings kept at least 90 days": { href: "/legal/privacy#retention", label: "Retention" },
 };
 
 /** The four rules every call keeps, each linked to the document that states it. */
 export function DialRulesBand({ id = "rules" }: { id?: string }) {
   return (
     <Chapter>
-      <Band
-        id={id}
-        title="What every call keeps to"
-      >
+      <Band id={id} title="Rules on every call">
         <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
           <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
             <RulesScene />
@@ -153,15 +147,18 @@ export function TeluguBand({ id, copy }: { id: string; copy: TeluguCopy | null }
 /** Where a reader may go next: names only, one tap each. */
 export function NextReads({
   id = "read-next",
+  title = "More pages",
   links,
 }: {
   id?: string;
+  /** What the links are, where they are all of one kind ("More jobs"). */
+  title?: string;
   links: readonly { href: string; title: string }[];
 }) {
   return (
     <Chapter className="print:hidden">
       <section id={id} className="flex flex-col gap-4 py-8 lg:flex-row lg:gap-10">
-        <h2 className="shrink-0 pt-1.5 text-base text-ink-muted">Read next</h2>
+        <h2 className="shrink-0 pt-1.5 text-base text-ink-muted">{title}</h2>
         <ul className="flex flex-wrap gap-1.5">
           {links.map((link) => (
             <li key={link.href}>

@@ -8,10 +8,13 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
-- **A new home page.** Short, and it shows the product: a Telugu call being answered, the kinds of
-  call, the real screens, and what a minute costs (D-1188).
+- **A new home page.** It shows a Telugu call being answered, every kind of call the agent handles,
+  an example call for your kind of business, what it does while it is still talking, the real
+  screens, how to start, and what a minute costs (D-1188, D-1192).
 - **The other public pages show instead of tell.** Each opens on a short moving picture of the job it
   describes, and the explanations open when you tap them: about four phone screens a page (D-1190).
+- **Shorter, plainer words on every public page.** Each heading names the thing, with one fact under
+  it, and the four rules on every call are said in a sentence or two each (D-1191).
 - **The website's pages no longer flicker now and then on a slow connection**, and the home page keeps
   its words whole on a tablet and with large text.
 - **Reading the website no longer uses up the sign-in limit**, which several people behind one

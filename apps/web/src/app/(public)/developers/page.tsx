@@ -46,7 +46,7 @@ export const metadata: Metadata = publicPageMetadata({
 
 const SECTIONS = [
   { href: "#start", label: "First request" },
-  { href: "#conventions", label: "Every request" },
+  { href: "#conventions", label: "Keys, limits and errors" },
   { href: "#api", label: "Endpoints" },
   { href: "#webhooks", label: "Webhooks" },
 ] as const;
@@ -136,40 +136,40 @@ const CONVENTIONS: readonly { term: string; detail: string }[] = [
   {
     term: "Keys",
     detail:
-      "A key starts cvk_live_ and is sent as a bearer token. It works only on /api/v1, only " +
-      "from a server: a request from a browser is refused. A key never does more than the " +
-      "person who made it may do, and it expires after 90 days unless renewed.",
+      "A key starts cvk_live_ and is sent as a bearer token. It works only on /api/v1, and only " +
+      "from a server: a request from a browser is refused. It can do no more than the person " +
+      "who made it, and it expires after 90 days unless renewed.",
   },
   {
     term: "Versions",
     detail:
-      `There is one version, ${API_VERSION}. Within a version we only add: an endpoint, an ` +
-      "optional field, an event. A change that would break you is a new dated version; your " +
-      "key stays on the one it was made under, and a request may name one in the " +
-      "Whyb-Version header. Every answer says its version in the same header.",
+      `There is one version, ${API_VERSION}. Within a version we only add endpoints, optional ` +
+      "fields and events. A breaking change is a new dated version, and your key stays on the " +
+      "one it was made under. A request may name a version in the Whyb-Version header, and " +
+      "every answer says its version there.",
   },
   {
     term: "Limits",
     detail:
       "Every answer carries RateLimit-Policy and RateLimit headers for the key’s per-minute " +
-      "allowance and, on a call, the calls your business account has placed through the API " +
-      "today. A refusal is 429 with Retry-After.",
+      "allowance. On a call they also carry the calls your business account has placed through " +
+      "the API today. A refusal is 429 with Retry-After.",
   },
   {
     term: "Retries",
     detail:
       "Placing a call and sending a lead need an Idempotency-Key header. The same key twice " +
-      "is the same request, so a retry never rings anyone a second time.",
+      "is the same request, so a retry never calls anyone a second time.",
   },
   {
     term: "Errors",
     detail:
-      "Every refusal is an RFC 9457 problem document (application/problem+json) with a stable " +
+      "Every refusal is an RFC 9457 problem document (application/problem+json). It has a stable " +
       "type, a sentence you can show a person, and what to do next.",
   },
   {
     term: "Pages",
-    detail: "Lists come a page at a time with a cursor, newest first unless an endpoint says otherwise.",
+    detail: "Lists come one page at a time with a cursor, newest first unless an endpoint says otherwise.",
   },
 ];
 
@@ -216,8 +216,8 @@ function Requests({ group }: { group: ApiGroup }) {
 
 /** The events by what they are about. The last takes every other, so a new event has a row. */
 const EVENT_ROWS: readonly { name: string; takes: (event: string) => boolean }[] = [
-  { name: "Events about a call", takes: (event) => event.startsWith("call.") },
-  { name: "Events about a lead", takes: (event) => event.startsWith("lead.") },
+  { name: "Call events", takes: (event) => event.startsWith("call.") },
+  { name: "Lead events", takes: (event) => event.startsWith("lead.") },
   {
     name: "Campaign and do-not-call events",
     takes: (event) => !event.startsWith("call.") && !event.startsWith("lead."),
@@ -249,24 +249,24 @@ const EVENTS: readonly Detail[] = EVENT_ROWS.map(({ name, takes }) => {
 const RECEIVING: readonly Detail[] = [
   {
     key: "headers",
-    name: "The headers on every delivery",
+    name: "Headers",
     words: (
       <>
         <Sample label="Headers on every delivery">{HEADERS}</Sample>
         <p>
-          If your receiver was built before the headers were renamed: the same values also come in
-          the X-Calevate-* headers for now. Move to the X-Whyb-* names.
+          For now the same values also come in the older X-Calevate-* headers. If your receiver
+          reads those, move to the X-Whyb-* names.
         </p>
       </>
     ),
   },
   {
     key: "body",
-    name: "The body",
+    name: "Body",
     words: (
       <>
         <p>
-          The body is one JSON object. api_version names the shape it follows; within a version we
+          The body is one JSON object. api_version names the shape it follows. Within a version we
           only add keys, so ignore ones you do not know. A test delivery also carries
           &quot;test&quot;: true.
         </p>
@@ -276,12 +276,12 @@ const RECEIVING: readonly Detail[] = [
   },
   {
     key: "signature",
-    name: "Checking the signature",
+    name: "Signature",
     words: (
       <>
         <p>
           The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and the raw body,
-          keyed with the destination’s secret. Verify it on the bytes you received, reject a
+          keyed with the destination’s secret. Check it on the bytes you received, reject a
           timestamp more than five minutes off, and compare in constant time.
         </p>
         <Sample label="Checking a signature in Python">{VERIFY}</Sample>
@@ -294,13 +294,13 @@ const RECEIVING: readonly Detail[] = [
     words: (
       <>
         <p>
-          Only a 2xx counts as delivered and redirects are not followed. Deduplicate on the
-          envelope’s id, which stays the same across retries. Use event_id when you take the same
-          event at two places, or from the events feed too.
+          Only a 2xx counts as delivered, and redirects are not followed. If your server is down we
+          retry for about 27 hours. Deduplicate on the envelope’s id, which stays the same across
+          retries. Use event_id if you take the same event at two places, or from the events feed
+          too.
         </p>
         <p>
-          If you would rather not run an endpoint, the same events can be pulled from the events
-          feed.
+          You can also pull the same events from the events feed.
         </p>
       </>
     ),
@@ -316,23 +316,23 @@ export default function DevelopersPage() {
       <OpenFromHash />
       <PageHero
         title={HUB.heading}
-        lede="One API and signed webhooks. Every call it places passes the same checks as one placed by hand."
+        lede="Place calls, send leads and receive events from your own software."
         scene={<ApiScene />}
         nav={<JumpLinks links={SECTIONS} />}
       />
 
       <Chapter>
-        <Band id="start" title="A key, then one request">
+        <Band id="start" title="Your first request">
           <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2`}>
             <p className={`max-w-lg ${WORDS}`}>
-              The owner of a business account makes a key in the dashboard, under Integrations, API
-              keys. It is shown once; keep it on your server. Then ask who you are.
+              The account owner makes a key in the dashboard, under Integrations, API keys. It is
+              shown once. Keep it on your server.
             </p>
-            <Sample label="First request">{CURL}</Sample>
+            <Sample label="Check your key">{CURL}</Sample>
           </div>
         </Band>
 
-        <Band id="conventions" title="What holds for every endpoint">
+        <Band id="conventions" title="Keys, limits and errors">
           <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
             <Details items={RULES.slice(0, 3)} />
             <Details items={RULES.slice(3)} className="border-dashed border-ink/20 max-lg:border-t" />
@@ -341,11 +341,12 @@ export default function DevelopersPage() {
 
         <Band
           id="api"
-          title="Everything the API does"
-          lede="Each request is listed with the permission the key’s maker must hold."
+          title="Endpoints"
+          lede="Each one lists the permission the key’s maker must hold."
         >
           <p className={`mt-6 wrap-anywhere ${WORDS}`}>
-            Every path is under <code className={`text-ink ${CODE}`}>{API_BASE_URL}</code>
+            Every path is under <code className={`text-ink ${CODE}`}>{API_BASE_URL}</code>. A call
+            placed here passes the same checks as one placed by hand.
           </p>
           <Details
             className={`mt-3 ${WIDE}`}
@@ -360,16 +361,16 @@ export default function DevelopersPage() {
 
         <Band
           id="webhooks"
-          title="Hear about it as it happens"
-          lede="Choose the events a destination receives. Each delivery is signed, and retried for about 27 hours if your server is down."
+          title="Webhooks"
+          lede="Choose the events each destination receives. Every delivery is signed."
         >
           <Details className={`mt-6 ${WIDE}`} items={[...EVENTS, ...RECEIVING]} />
         </Band>
       </Chapter>
 
       <ClosingCta
-        line="Build it on your own business account first"
-        body="A test delivery and a test call are enough to see the whole path before a customer is on it."
+        line="Test it on your own account"
+        body="Send a test delivery and make a test call before customers use it."
       />
     </MarketingPage>
   );

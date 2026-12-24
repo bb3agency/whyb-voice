@@ -20,7 +20,7 @@ export function contentPath(kind: ContentKind, slug: string): string {
   return `${CONTENT_KINDS[kind].base}/${slug}`;
 }
 
-/** Every page's heading by path, for a "Read next" link that is never typed twice. */
+/** Every page's heading by path, for a "More pages" link that is never typed twice. */
 export const CONTENT_BY_PATH: ReadonlyMap<string, ContentPageCopy> = new Map<string, ContentPageCopy>([
   ...GUIDES.map((page) => [contentPath("guides", page.slug), page] as const),
   ...TRADES.map((page) => [contentPath("trades", page.slug), page] as const),

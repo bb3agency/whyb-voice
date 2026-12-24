@@ -52,7 +52,7 @@ function typeRow(type: BusinessTypeCopy): Detail {
           </ul>
         ) : null}
         <p>
-          {type.fields.length > 0 ? "Callers ring about, for example: " : null}
+          {type.fields.length > 0 ? "Callers ask about, for example: " : null}
           {type.fields.length > 0 ? type.calls.charAt(0).toLowerCase() + type.calls.slice(1) : type.calls}
         </p>
         {type.note ? <p>{type.note}</p> : null}
@@ -76,12 +76,12 @@ export default async function BusinessTypesPage() {
     <MarketingPage>
       <PageHero
         title={HUB.heading}
-        lede="Pick the one closest to yours at signup. It decides what your agent writes down until you change it."
+        lede="It sets the first questions your agent asks."
         scene={<ChooseTypeScene />}
       />
 
       <Chapter>
-        <Band id="types" title="Open yours to see its list">
+        <Band id="types" title="See each list">
           <OpenFromHash />
           <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
             <Details items={BUSINESS_TYPE_COPY.slice(0, HALF).map(typeRow)} />
@@ -91,7 +91,7 @@ export default async function BusinessTypesPage() {
             />
           </div>
         </Band>
-        <Band id="every-lead" title="On every lead, whatever you pick">
+        <Band id="every-lead" title="On every lead">
           <ul className="mt-6 flex flex-wrap gap-1.5">
             {CORE_FIELDS.map((field) => (
               <li key={field} className="rounded-full border border-line px-3.5 py-1 text-base text-ink">
@@ -107,15 +107,15 @@ export default async function BusinessTypesPage() {
       <TeluguBand id="telugu" copy={null} />
       <NextReads
         links={[
-          { href: "/industries", title: `${TRADES.length} trades, in depth` },
-          { href: "/jobs/receptionist", title: "Answering your phone" },
+          { href: "/industries", title: "Industries" },
+          { href: "/jobs/receptionist", title: "Answers your phone" },
           { href: "/telugu", title: "Calls in Telugu" },
-          { href: "/trust", title: "The rules on every dial" },
+          { href: "/trust", title: "Rules on every call" },
         ]}
       />
       <ClosingCta
-        line="Pick your kind of business and hear your agent"
-        body="It starts with the questions for that trade. Change any of them before it takes a real call."
+        line="Try it with your own questions"
+        body="Change any question before the agent takes a real call."
       />
     </MarketingPage>
   );

@@ -64,7 +64,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
       <PageHero title={page.heading} lede={page.lede} />
 
       <Chapter>
-        <Band id="side-by-side" title="What we do, and what to ask">
+        <Band id="side-by-side" title="What to ask">
           <ScrollRegion
             label={`WHYB Voice beside ${page.against}`}
             className={`${HOME.contentGap} rounded-xl border border-line bg-surface`}
@@ -124,13 +124,13 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
           </ScrollRegion>
           <p className={`mt-6 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
             Written on {WRITTEN_ON}, to be checked again by {RECHECK_BY}. We state nothing here
-            about what any alternative does or costs: those are your questions to ask it.
+            about what any alternative does or costs.
           </p>
         </Band>
       </Chapter>
 
       <Chapter>
-        <Band id="when-it-wins" title={`When ${page.against} wins`}>
+        <Band id="when-it-wins" title={`When to choose ${page.against}`}>
           <ul className="mt-6 max-w-4xl divide-y divide-dashed divide-ink/20">
             {page.whenItWins.map((line) => (
               <li key={line} className="py-3.5 text-lg leading-6 text-pretty text-ink">
@@ -144,8 +144,8 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
       <WorkedMonthBand card={card} />
       <DialRulesBand />
       <ClosingCta
-        line="Try it on your own calls before you choose"
-        body="Give an agent the calls you would test the other with, and compare what each one wrote down."
+        line="Try it on your own calls"
+        body="Give both the same calls and compare what each one wrote down."
       />
     </MarketingPage>
   );

@@ -78,9 +78,5 @@ export function workedMonthRows(
 export const WORKED_MONTH_CAVEAT =
   "An example, not a quote. Unanswered calls are free.";
 
-/** A month without the number's price in it does not hold everything, so it does not say so. */
-export function workedMonthTitle(month: WorkedMonth | null): string {
-  return month !== null && month.voices.every((row) => row.total_inr !== null)
-    ? "One month, everything in it"
-    : "One month of talk time";
-}
+/** The heading over a worked month on every public page. It claims nothing about what is in it. */
+export const WORKED_MONTH_TITLE = "A month, worked out";

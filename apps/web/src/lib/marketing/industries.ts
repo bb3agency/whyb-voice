@@ -42,19 +42,11 @@ export interface Industry {
   readonly fields: readonly string[];
   /** Whether a golden-transcript suite exists for this vertical today. */
   readonly suite: boolean;
-  /**
-   * The problem this trade actually has, in the owner's words, in ONE sentence.
-   *
-   * `/industries` renders it as the section's `<h2>`, and until 9 Sep 2026 each of these
-   * was a two- or three-sentence paragraph set at heading size — a heading nobody scanning
-   * can use, and the "explains in prose where a landing page shows" defect the founder
-   * named. The cut kept the sharpest clause of each verbatim and deleted the rest; nothing
-   * was rewritten, so no claim widened.
-   */
-  readonly problem: string;
+  /** What the agent does for this trade, in one short sentence under its name. */
+  readonly line: string;
   /** What the caller is asked. */
   readonly asks: string;
-  /** Why that matters to the business, in one sentence. */
+  /** What the owner gets from it, in one sentence. */
   readonly advantage: string;
   /** What a business in this trade typically sets the agent up to do. */
   readonly typical: readonly string[];
@@ -68,16 +60,14 @@ export const INDUSTRIES: readonly Industry[] = [
     page: "clinics",
     fields: ["Symptom / reason", "Preferred doctor", "Urgency", "Preferred slot", "Insurance"],
     suite: true,
-    problem:
-      "An unanswered call from somebody in pain is a patient who rings the clinic down the road",
+    line: "Answers your patients, including after the clinic closes.",
     asks: "What is troubling you, how soon do you need to be seen, and who would you like to see?",
     advantage:
-      "Your front desk opens the day on people who already said what they need and when they can come in.",
+      "Your front desk sees what each patient needs and when they can come in.",
     typical: [
-      "Answer every call, including the ones that arrive after the clinic closes.",
-      "Ask what is wrong, how urgent it is, and which doctor they want.",
-      "Offer a slot and book it, once the clinic’s Google account is connected.",
-      "Ring back the people who enquired online but never called.",
+      "Ask what is wrong, how urgent it is and which doctor they want.",
+      "Book a slot, once the clinic’s Google account is connected.",
+      "Call the people who enquired online.",
     ],
   },
   {
@@ -87,16 +77,14 @@ export const INDUSTRIES: readonly Industry[] = [
     page: "real-estate",
     fields: ["Budget (lakhs)", "Location", "BHK", "Timeline", "Site visit"],
     suite: true,
-    problem:
-      "Portal leads arrive in bulk, and most of them are not buying this year",
+    line: "Makes the first call to your portal enquiries.",
     asks: "What budget are you working with, which area, how many bedrooms, and when do you want to move?",
     advantage:
-      "Your salesperson rings a qualified buyer, not an unexplained phone number.",
+      "Your salesperson sees the budget, area and timeline before calling.",
     typical: [
-      "Take the first call to each portal enquiry you bring in, in the order they arrived.",
-      "Ask budget, area, configuration and timeline before anybody’s time is spent.",
-      "Book the site visit while the person is still interested.",
-      "Hand the salesperson a shortlist, with everybody else still on the list and marked.",
+      "Call each portal enquiry, in the order they arrived.",
+      "Ask the budget, area, bedrooms and timeline.",
+      "Book the site visit, once your Google account is connected.",
     ],
   },
   {
@@ -106,17 +94,14 @@ export const INDUSTRIES: readonly Industry[] = [
     page: "insurance",
     fields: ["Policy type", "Sum assured", "Renewal due", "Existing insurer"],
     suite: false,
-    problem:
-      "Claims and renewal questions arrive while every advisor is with a customer, and a " +
-      "worried caller does not ring twice",
+    line: "Takes policy calls while your advisors are with customers.",
     asks: "Which cover are you looking at, for how much, and when is your current policy due?",
     advantage:
-      "You know which renewals are close, and nobody with a claim meets an engaged line.",
+      "You see which renewals are close.",
     typical: [
       "Ask which cover, for how much, and when the current policy is due.",
-      "Mark the ones falling due soonest so they surface first.",
-      "Note the time an advisor should ring, or put the caller through in office hours.",
-      "Send each one into the CRM the advisors already work from.",
+      "Note when an advisor should call, or put the caller through in office hours.",
+      "Send each lead to the CRM your advisors use.",
     ],
   },
   {
@@ -126,17 +111,14 @@ export const INDUSTRIES: readonly Industry[] = [
     page: "coaching-institutes",
     fields: ["Course", "Class / year", "Fee concern", "Demo booked"],
     suite: false,
-    problem:
-      "Admission season is a month of calls in which the same four questions are asked " +
-      "several hundred times",
+    line: "Takes your admission season calls.",
     asks: "Which course, which year is the student in, and would you like to sit in on a class?",
     advantage:
-      "Your counsellor spends admission season on parents who have already asked for a demo.",
+      "Your counsellor sees which parents asked for a demo class.",
     typical: [
-      "Answer the season’s volume without a temporary phone room.",
-      "Ask the course, the year, and whether fees are the sticking point.",
-      "Note the demo class they want, and ring back the ones who did not answer.",
-      "Give the counsellors a list sorted by who asked for a demo.",
+      "Ask the course, the year and whether fees are a concern.",
+      "Note the demo class they want.",
+      "Call again the ones who did not answer.",
     ],
   },
 ];

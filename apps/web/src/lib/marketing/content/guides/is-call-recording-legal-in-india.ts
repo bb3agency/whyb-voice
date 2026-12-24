@@ -5,13 +5,13 @@ export const page: ContentPageCopy = {
   title: "Is call recording legal in India without consent?",
   description:
     "What the telecom law, the privacy law and the courts say about recording business calls in India, what is still undecided, and what to tell your callers.",
-  heading: "Is it legal to record business calls in India?",
+  heading: "Is call recording legal in India?",
   answer:
-    "We found no Indian law that plainly bans a business from recording its own calls, and none that plainly allows it in secret. Courts have treated secret recording as a breach of privacy, though the Supreme Court has allowed one as evidence. The new privacy law's main duties begin on 13 May 2027. The safe habit is to tell every caller.",
+    "We found no Indian law that plainly bans a business from recording its own calls, and none that plainly allows it in secret. Courts have treated secret recording as a breach of privacy, though the Supreme Court has allowed one as evidence. The safe habit is to tell every caller.",
   sections: [
     {
       id: "four-places",
-      heading: "Four places to look, and what each one says",
+      heading: "What the law says",
       blocks: [
         {
           kind: "table",
@@ -28,19 +28,15 @@ export const page: ContentPageCopy = {
     },
     {
       id: "courts",
-      heading: "The courts do not all agree",
+      heading: "What the courts say",
       blocks: [
         {
-          kind: "p",
-          text: "In 2007 the Andhra Pradesh High Court looked at a husband who had secretly recorded his wife's calls with other people. It held that this was illegal, that it broke her right to privacy, and that the recordings [could not be used in court](https://indiankanoon.org/doc/1058685/). He was not a party to those calls, which matters.",
-        },
-        {
-          kind: "p",
-          text: "In July 2025 the Supreme Court went the other way on evidence. In [Vibhor Garg v. Neha](https://api.sci.gov.in/supremecourt/2021/31421/31421_2021_5_1501_62289_Judgement_14-Jul-2025.pdf) it let a husband's secret recordings of talks with his wife be considered in their divorce case. That ruling rests on a section of the evidence law about married couples. It says what a court may listen to. It does not tell a business that it may record in secret.",
-        },
-        {
-          kind: "p",
-          text: "Then in June 2026 the Telangana High Court, in another divorce case, agreed with a trial judge that [recording without the other person's consent](https://www.livelaw.in/pdf_upload/2026/07/11/94-kanaparthi-1-685842.pdf) breaches privacy, and kept the recordings out.",
+          kind: "list",
+          items: [
+            "2007, Andhra Pradesh High Court: a husband had secretly recorded his wife's calls with other people. The court held that this was illegal, that it broke her right to privacy, and that the recordings [could not be used in court](https://indiankanoon.org/doc/1058685/). He was not a party to those calls, which matters.",
+            "July 2025, Supreme Court, [Vibhor Garg v. Neha](https://api.sci.gov.in/supremecourt/2021/31421/31421_2021_5_1501_62289_Judgement_14-Jul-2025.pdf): it let a husband's secret recordings of talks with his wife be considered in their divorce case. That ruling rests on a section of the evidence law about married couples. It says what a court may listen to. It does not tell a business that it may record in secret.",
+            "June 2026, Telangana High Court: in another divorce case it agreed with a trial judge that [recording without the other person's consent](https://www.livelaw.in/pdf_upload/2026/07/11/94-kanaparthi-1-685842.pdf) breaches privacy, and kept the recordings out.",
+          ],
         },
         {
           kind: "note",
@@ -55,7 +51,7 @@ export const page: ContentPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "The privacy law was passed in 2023 but switched on in parts. The government's [notification of 13 November 2025](https://egazette.gov.in/WriteReadData/2025/267647.pdf) started the definitions and the Data Protection Board at once and gave everyone eighteen months for the main duties. A [government release of November 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151) gives that day as 13 May 2027.",
+          text: "The government's [notification of 13 November 2025](https://egazette.gov.in/WriteReadData/2025/267647.pdf) started the privacy law's definitions and the Data Protection Board at once and gave everyone eighteen months for the main duties. A [government release of November 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151) gives that day as 13 May 2027.",
         },
         {
           kind: "p",
@@ -72,7 +68,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Does a spoken line at the start of a call do the job of the written notice? The rule on notices does not mention phone calls. Pair the line with a privacy page, and ask your lawyer.",
+          text: "The rule on notices does not mention phone calls, so we cannot say that a spoken line does the job of the written notice. Pair the line with a privacy page, and ask your lawyer.",
         },
       ],
     },
@@ -82,7 +78,7 @@ export const page: ContentPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "Say it early, before anything private comes up. Say why. Offer another way for those who mind.",
+          text: "Say it early and say why. Offer another way for those who mind.",
         },
         {
           kind: "script",
@@ -106,15 +102,15 @@ export const page: ContentPageCopy = {
     },
     {
       id: "our-agent",
-      heading: "How recording works with a WHYB Voice agent",
+      heading: "What our agent does",
       blocks: [
         {
           kind: "p",
-          text: "Every call our agent handles is recorded. You cannot turn that off for one call, and a caller who objects does not stop it. Know this before you choose us. If some of your callers must never be recorded, send those calls to a person.",
+          text: "Every call our agent handles is recorded. You cannot turn that off for one call, and a caller who objects does not stop it. If some of your callers must never be recorded, send those calls to a person.",
         },
         {
           kind: "p",
-          text: "What you can do is say so at the start. There is a setting that has the agent announce the recording in its opening line, and a separate one for announcing that it is an AI. We suggest you keep both on. Whatever you choose, a caller who asks \"is this being recorded?\" gets a true answer. No instruction you write can change that.",
+          text: "There is a setting that has the agent announce the recording in its opening line, and a separate one for announcing that it is an AI. We suggest you keep both on. Whatever you choose, a caller who asks \"is this being recorded?\" gets a true answer. No instruction you write can change that.",
         },
         {
           kind: "p",
@@ -135,8 +131,8 @@ export const page: ContentPageCopy = {
     { label: "Telangana High Court, Kanaparthi Ganga Srinivas v. Indoori Sravani, 18 June 2026 (copy hosted by LiveLaw)", href: "https://www.livelaw.in/pdf_upload/2026/07/11/94-kanaparthi-1-685842.pdf", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   related: ["/guides/is-ai-calling-legal-in-india", "/security", "/trust"],
-  closing: "Tell your callers, then get on with helping them",
+  closing: "Try it on your own phone",
   legal: true,
 };
