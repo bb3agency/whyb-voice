@@ -1,0 +1,36 @@
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index 4376913076151ad78dcc4059ad4152fad25478da..e93c6eb84920291861903ef18dcb9487a715e2ff 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -15776,6 +15776,13 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          unitOfWork === hydrationParentFiber &&
++            (isHydrating
++              ? (popToNextHostParent(unitOfWork),
++                5 === unitOfWork.tag &&
++                  null != unitOfWork.stateNode &&
++                  (nextHydratableInstance = unitOfWork.stateNode))
++              : (popToNextHostParent(unitOfWork), (isHydrating = !0)));
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..8eff12ea4a278b27fbc6adf8e529906a1bcce16e 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -11210,6 +11210,13 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      next === hydrationParentFiber &&
++        (isHydrating
++          ? (popToNextHostParent(next),
++            5 === next.tag &&
++              null != next.stateNode &&
++              (nextHydratableInstance = next.stateNode))
++          : (popToNextHostParent(next), (isHydrating = !0)));
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
