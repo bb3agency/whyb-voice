@@ -185,31 +185,31 @@ export default function TrustPage() {
         nav={<JumpLinks links={SECTIONS} />}
       />
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="on-the-call" eyebrow="On the call" title="What the caller hears">
           <KeptList items={ON_THE_CALL} />
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="who-is-called" eyebrow="Who is called" title="Who an agent may ring">
           <KeptList items={WHO_IS_CALLED} />
         </Band>
       </Chapter>
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="afterwards" eyebrow="Afterwards" title="What happens to what was said">
           <KeptList items={AFTERWARDS} />
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="money" eyebrow="Money and uptime" title="Paying, and knowing it works">
           <KeptList items={MONEY} />
         </Band>
       </Chapter>
 
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="not-claimed"
           eyebrow="What we do not claim"
@@ -235,7 +235,6 @@ export default function TrustPage() {
       <ClosingCta
         line="Ask us how any rule here is kept"
         body="Write to us about any line on this page."
-        tone="raised"
       />
     </MarketingPage>
   );

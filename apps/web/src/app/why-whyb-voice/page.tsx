@@ -138,7 +138,7 @@ export default function WhyWhybPage() {
       />
 
       {/* --- Beyond headcount ---------------------------------------------------- */}
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="beyond-headcount"
           eyebrow="Beyond hiring"
@@ -158,7 +158,7 @@ export default function WhyWhybPage() {
             {BEYOND.map(({ title, body, figure, span }) => (
               <section
                 key={title}
-                className={`flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0 ${HOME.panelLift} ${span}`}
+                className={`flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0 ${span}`}
               >
                 <div className="p-5 sm:p-7">
                   <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
@@ -176,12 +176,12 @@ export default function WhyWhybPage() {
       </Chapter>
 
       {/* --- Not a replacement --------------------------------------------------- */}
-      <Chapter tone="raised">
+      <Chapter>
         <Band
           id="your-team"
           eyebrow="Your team"
           title="It takes the first call, and your salesperson takes the conversation"
-          lede="Sales organisations that can afford it already split this job in two: one person works out who is worth talking to, another has the conversation. WHYB Voice is the first half of that split, which is the half nobody enjoys and the half that scales badly with people."
+          lede="Sales organisations that can afford it already this job in two: one person works out who is worth talking to, another has the conversation. WHYB Voice is the first half of that split, which is the half nobody enjoys and the half that scales badly with people."
         >
           <ol className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-3`}>
             {QUALIFICATION.map(({ title, body, figure }, i) => (

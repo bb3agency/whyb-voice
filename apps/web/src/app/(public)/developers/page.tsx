@@ -176,7 +176,7 @@ export default function DevelopersPage() {
         nav={<JumpLinks links={SECTIONS} />}
       />
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="start" eyebrow="Start" title="A key, then one request">
           <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-2 lg:items-start`}>
             <div className={`space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
@@ -194,7 +194,7 @@ export default function DevelopersPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="conventions" eyebrow="Conventions" title="What holds for every endpoint">
           <dl className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-2`}>
             {CONVENTIONS.map(({ term, detail }) => (
@@ -207,7 +207,7 @@ export default function DevelopersPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="api"
           eyebrow="Endpoints"
@@ -272,7 +272,7 @@ export default function DevelopersPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band
           id="webhooks"
           eyebrow="Webhooks"

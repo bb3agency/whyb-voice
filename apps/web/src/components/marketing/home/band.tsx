@@ -1,150 +1,70 @@
 import type { ReactNode } from "react";
 
 import { Eyebrow, SECTION, SHELL } from "@/components/marketing/pageShell";
-import { Reveal } from "@/components/marketing/motion";
+
+import { TITLE } from "./frame";
 
 /**
- * THE LANDING PAGE'S RHYTHM: chapters that differ, and bands that are ranked.
- *
- * A **chapter** is a tonal ground and a subject; a **band** is a section inside it. Two
- * channels rank the bands, and both are props rather than class strings at the call site
- * because the ranking is what `publicLanding.test.tsx` asserts (`data-band-weight` and the
- * heading's size classes) — the page once drifted to thirteen bands at one size, one
- * reasonable-looking edit at a time:
- *
- * - **`weight`** sizes the `<h2>`: `anchor` for the three bands the argument rests on,
- *   `standard` for supporting ones, `quiet` for material read only by the already
- *   interested.
- * - **`tone`** grounds the chapter: `app`, `raised` and `brand`, non-alternating, so scroll
- *   position is legible from colour alone. There is no dark ground: the console this page
- *   sells has no large dark panels, so the page has none either.
+ * A CHAPTER is one stretch of a page between two hairlines; a BAND is a section inside it: a
+ * title, one sentence at most, and a picture or a short list. The words that explain are folded
+ * (`marketing/details.tsx`), because an owner looks before they read (founder, 24 Dec 2026:
+ * "less text to read and more information conveyed").
  */
 
-export type ChapterTone = "app" | "raised" | "brand";
-
-export type BandWeight = "anchor" | "standard" | "quiet";
-
-const GROUND: Record<ChapterTone, string> = {
-  app: "border-t border-line",
-  raised: "border-t border-line bg-surface",
-  // A tint, not a fill: cards inside stay `bg-surface` and stand on it.
-  brand: "border-t border-line bg-brand-soft/60 dark:bg-brand-strong/10",
-};
-
-const HEADING: Record<BandWeight, string> = {
-  anchor: "text-[2.25rem] leading-[1.05] sm:text-[3rem] lg:text-[3.5rem] sm:leading-[1.03]",
-  standard: "text-[1.875rem] leading-[1.12] sm:text-[2.5rem] sm:leading-[1.08]",
-  quiet: "text-[1.625rem] leading-[1.2] sm:text-[2rem]",
-};
-
-/**
- * THE HOMEPAGE'S TYPE AND SPACE SCALE — one definition, read by every chapter.
- *
- * Named here rather than typed per section because the scale is what drifts: body copy on
- * this page once slid back to the console's 14px one module at a time. The page is read
- * once, at arm's length, by a stranger, so prose is 18-20px. `SECTION` (`pageShell`) is
- * deliberately separate — it is the rhythm of the interior pages.
- */
+/** The type and space every public page is set in. */
 export const HOME = {
-  /** A chapter's vertical rhythm: every public page's. */
+  /** A section's vertical rhythm. */
   chapter: SECTION,
-  /** The gap when a chapter carries a SECOND band. */
-  bandGap: "mt-20 sm:mt-28",
-  /** Heading → lede. */
-  ledeGap: "mt-5",
-  /** The heading block → the band's content. */
-  contentGap: "mt-12 sm:mt-16",
-  /** Body copy: 18px on a phone, 20px from `sm`. */
-  body: "text-lg sm:text-xl",
-  /** Supporting copy: a caption, an aside, the sentence under a list. 16 → 18. */
-  bodySm: "text-base sm:text-lg",
-  /** The title of one item in a grid or row list. */
-  itemTitle: "text-xl sm:text-2xl",
+  /** Heading to lede. */
+  ledeGap: "mt-3",
+  /** The heading block to what it introduces. */
+  contentGap: "mt-8 sm:mt-10",
+  /** Body copy. */
+  body: "text-lg",
+  /** Supporting copy: a caption, a line under a name. */
+  bodySm: "text-base leading-6",
+  /** The name of one item in a grid or a list. */
+  itemTitle: "text-xl",
   /** Gap between items in a grid. */
-  itemGap: "gap-5 sm:gap-6",
-  /** A panel at the scale this page reads at. `CARD` is the console's 20/24px padding. */
-  panel: "rounded-xl border border-line bg-surface p-5 sm:p-8",
-  /**
-   * A panel that answers a pointer: its line turns green. No lift and no shadow, because a
-   * resting panel in the console has neither. The transition names its property because
-   * these panels sit inside `Reveal`s, and GSAP writes `opacity`/`transform` inline every
-   * frame — bare `transition` would chase each frame. Hover-only (Tailwind 4 gates `hover:`
-   * to hover-capable pointers).
-   */
-  panelLift:
-    "transition-[border-color] duration-(--duration-base) ease-out hover:border-brand-strong/50",
+  itemGap: "gap-3",
+  /** A panel on the white ground. */
+  panel: "rounded-2xl border border-line bg-app p-5 sm:p-6",
 } as const;
 
-/** A chapter: one ground, one subject, one shell. */
-export function Chapter({
-  tone = "app",
-  children,
-  className = "",
-}: {
-  tone?: ChapterTone;
-  children: ReactNode;
-  className?: string;
-}) {
+export function Chapter({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`${GROUND[tone]} ${className}`}>
-      <div className={`${SHELL} ${HOME.chapter}`}>{children}</div>
+    <div className={`border-t border-line ${className}`}>
+      <div className={`${SHELL} divide-y divide-line`}>{children}</div>
     </div>
   );
 }
 
-/**
- * One band inside a chapter: an eyebrow, a ranked `<h2>`, an optional lede, then content.
- *
- * `split` sets the lede beside the heading from `lg` up — the heading carries the claim,
- * the lede sits where the eye lands after it, and the band's content starts a screenful
- * higher than it would under a stacked block. `id` is on the `<section>` so an in-page
- * link lands on the heading; `scroll-mt-28` clears the sticky header.
- */
+/** `id` is on the `<section>`, so a link lands on the title; the margin clears the header. */
 export function Band({
   id,
   eyebrow,
   title,
   lede,
-  weight = "standard",
-  split = false,
   className = "",
   children,
 }: {
   id: string;
-  /** Left out where the heading already says it. */
+  /** Left out where the title already says it. */
   eyebrow?: string;
   title: ReactNode;
   lede?: ReactNode;
-  weight?: BandWeight;
-  split?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
   return (
-    <section id={id} data-band-weight={weight} className={`scroll-mt-28 ${className}`}>
-      <Reveal
-        className={
-          split && lede ? "grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:items-end lg:gap-16" : ""
-        }
-      >
+    <section id={id} className={`-mx-4 scroll-mt-20 px-4 py-12 sm:-mx-8 sm:px-8 sm:py-16 lg:py-20 print:py-8 ${className}`}>
+      <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2 lg:items-end">
         <div>
           {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-          <h2
-            className={`${eyebrow ? "mt-5 " : ""}max-w-4xl font-semibold tracking-tight text-balance text-ink ${HEADING[weight]}`}
-          >
-            {title}
-          </h2>
+          <h2 className={`max-w-lg ${TITLE}`}>{title}</h2>
         </div>
-        {lede && (
-          <p
-            className={`${split ? "lg:pb-1.5" : HOME.ledeGap} max-w-3xl text-pretty ${
-              weight === "anchor" ? "text-xl sm:text-2xl" : HOME.body
-            } text-ink-muted`}
-          >
-            {lede}
-          </p>
-        )}
-      </Reveal>
+        {lede ? <p className="max-w-lg text-base leading-6 text-pretty text-ink">{lede}</p> : null}
+      </div>
       {children}
     </section>
   );

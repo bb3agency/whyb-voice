@@ -91,7 +91,7 @@ export default async function TeluguPage() {
         lede="WHYB Voice was built for businesses whose callers speak Telugu. Here is what that means on a call, and what we have not yet measured."
       />
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="on-a-call" eyebrow="On a call" title="What it does in Telugu">
           <dl className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-2`}>
             {POINTS.map((point) => (
@@ -104,7 +104,7 @@ export default async function TeluguPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band
           id="changing-language"
           eyebrow="Changing language"
@@ -120,7 +120,7 @@ export default async function TeluguPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="places"
           eyebrow="City by city"
@@ -133,7 +133,7 @@ export default async function TeluguPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="not-measured" eyebrow="Not measured yet" title="No accuracy figure, on purpose">
           <p className={`${HOME.ledeGap} max-w-3xl text-pretty text-ink ${HOME.body}`}>
             How well the agent understands Telugu has not been measured properly enough to
@@ -144,24 +144,22 @@ export default async function TeluguPage() {
       </Chapter>
 
       <TeluguBand id="telugu" copy={TELUGU} />
-      <WorkedMonthBand card={card} tone="app" />
-      <DialRulesBand tone="raised" />
+      <WorkedMonthBand card={card} />
+      <DialRulesBand />
       <NextReads
         links={[
           {
             href: "/guides/choosing-a-telugu-ai-voice-agent",
-            title: "Test any Telugu agent yourself",
-            body: "Eight calls to make before you pay anybody, us included.",
+            title: "Test any Telugu agent yourself"
           },
-          { href: "/jobs/receptionist", title: "Answering your phone", body: "The agent on your own line." },
-          { href: "/business-types", title: "Business types", body: "What an agent writes down for each kind of business." },
-          { href: "/trust", title: "The rules on every dial", body: "What every call keeps to, and how." },
+          { href: "/jobs/receptionist", title: "Answering your phone" },
+          { href: "/business-types", title: "Business types" },
+          { href: "/trust", title: "The rules on every dial" },
         ]}
       />
       <ClosingCta
         line="Hear it speak Telugu on your own phone"
         body="Set up an agent, choose a voice, and listen to its opening line before a caller does."
-        tone="raised"
       />
     </MarketingPage>
   );

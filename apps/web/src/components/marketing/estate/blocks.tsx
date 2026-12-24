@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { KeptWords } from "@/components/marketing/keptWords";
-import { CARD_LINK, CardLinkTitle, INLINE_LINK } from "@/components/marketing/pageShell";
+import { Details } from "@/components/marketing/details";
+import { TRAY } from "@/components/marketing/home/frame";
+import { INLINE_LINK, PILL_LINK } from "@/components/marketing/pageShell";
+import { RulesScene } from "@/components/marketing/scenes/scenes";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
 import { lookup } from "@/lib/lookup";
 import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
@@ -20,11 +23,9 @@ import { WORKED_MONTH_CAVEAT, workedMonthRows, workedMonthTitle } from "@/lib/wo
 export function WorkedMonthBand({
   card,
   id = "worked-month",
-  tone = "raised",
 }: {
   card: PublicRateCard | null;
   id?: string;
-  tone?: "app" | "raised";
 }) {
   const month = card?.worked_month ?? null;
   const rows =
@@ -35,14 +36,14 @@ export function WorkedMonthBand({
         })
       : [];
   return (
-    <Chapter tone={tone}>
-      <Band id={id} eyebrow="What a month costs" title={workedMonthTitle(month)}>
+    <Chapter>
+      <Band id={id} title={workedMonthTitle(month)}>
         {rows.length > 0 ? (
           <>
-            <dl className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} ${rows.length > 1 ? "max-w-5xl lg:grid-cols-2" : "max-w-3xl"}`}>
+            <dl className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} ${rows.length > 1 ? "lg:grid-cols-2" : "max-w-3xl"}`}>
               {rows.map((row) => (
                 <div key={row.voice} className={HOME.panel}>
-                  <dt className={`${HOME.itemTitle} font-semibold text-pretty text-ink tabular-nums`}>
+                  <dt className={`text-2xl leading-snug text-pretty text-ink tabular-nums`}>
                     {row.headline}
                   </dt>
                   <dd className={`mt-2 text-pretty text-ink-muted tabular-nums ${HOME.bodySm}`}>
@@ -83,36 +84,40 @@ const RULE_SOURCES: Record<string, { href: string; label: string }> = {
 };
 
 /** The four rules every call keeps, each linked to the document that states it. */
-export function DialRulesBand({ id = "rules", tone = "app" }: { id?: string; tone?: "app" | "raised" }) {
+export function DialRulesBand({ id = "rules" }: { id?: string }) {
   return (
-    <Chapter tone={tone}>
+    <Chapter>
       <Band
         id={id}
-        eyebrow="The rules"
         title="What every call keeps to"
-        lede="These hold whatever you set up, and the legal documents say them in full."
       >
-        <dl className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-2`}>
-          {COMPLIANCE_INVARIANTS.map(({ title, body }) => {
-            const source = lookup(RULE_SOURCES, title);
-            return (
-              <div key={title} className={HOME.panel}>
-                <dt className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</dt>
-                <dd className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>
-                  <KeptWords text={body} />
-                  {source ? (
-                    <>
-                      {" "}
-                      <Link href={source.href} className={`${INLINE_LINK} whitespace-nowrap`}>
-                        {source.label}, in full
-                      </Link>
-                    </>
-                  ) : null}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+        <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
+          <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
+            <RulesScene />
+          </div>
+          <Details
+            items={COMPLIANCE_INVARIANTS.map(({ title, body }) => {
+              const source = lookup(RULE_SOURCES, title);
+              return {
+                key: title,
+                name: title,
+                words: (
+                  <p>
+                    <KeptWords text={body} />
+                    {source ? (
+                      <>
+                        {" "}
+                        <Link href={source.href} className={`${INLINE_LINK} whitespace-nowrap`}>
+                          {source.label}, in full
+                        </Link>
+                      </>
+                    ) : null}
+                  </p>
+                ),
+              };
+            })}
+          />
+        </div>
       </Band>
     </Chapter>
   );
@@ -130,9 +135,9 @@ export interface TeluguCopy {
 export function TeluguBand({ id, copy }: { id: string; copy: TeluguCopy | null }) {
   if (copy === null) return null;
   return (
-    <Chapter tone="brand">
+    <Chapter>
       <section id={id} lang="te" className="scroll-mt-28">
-        <h2 className="max-w-4xl text-[1.875rem] leading-[1.25] font-semibold text-balance text-ink sm:text-[2.5rem]">
+        <h2 className="max-w-4xl text-[1.75rem] leading-[1.3] font-normal text-balance text-ink sm:text-[2.125rem]">
           {copy.heading}
         </h2>
         <div className={`${HOME.ledeGap} max-w-3xl space-y-4 text-pretty text-ink ${HOME.body}`}>
@@ -145,32 +150,28 @@ export function TeluguBand({ id, copy }: { id: string; copy: TeluguCopy | null }
   );
 }
 
-/** A row of onward links, for the bottom of a content page. */
+/** Where a reader may go next: names only, one tap each. */
 export function NextReads({
   id = "read-next",
   links,
-  tone = "app",
 }: {
   id?: string;
-  tone?: "app" | "raised";
-  links: readonly { href: string; title: string; body: string }[];
+  links: readonly { href: string; title: string }[];
 }) {
   return (
-    <Chapter tone={tone} className="print:hidden">
-      <Band id={id} eyebrow="Read next" title="Where to go from here">
-        <ul className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2`}>
+    <Chapter className="print:hidden">
+      <section id={id} className="flex flex-col gap-4 py-8 lg:flex-row lg:gap-10">
+        <h2 className="shrink-0 pt-1.5 text-base text-ink-muted">Read next</h2>
+        <ul className="flex flex-wrap gap-1.5">
           {links.map((link) => (
-            <li key={link.href} className="sm:last:odd:col-span-full">
-              <Link href={link.href} className={CARD_LINK}>
-                <CardLinkTitle>{link.title}</CardLinkTitle>
-                <span className="mt-1.5 text-base text-pretty text-ink-muted">
-                  <KeptWords text={link.body} />
-                </span>
+            <li key={link.href}>
+              <Link href={link.href} className={PILL_LINK}>
+                {link.title}
               </Link>
             </li>
           ))}
         </ul>
-      </Band>
+      </section>
     </Chapter>
   );
 }
@@ -184,11 +185,13 @@ export interface Kept {
 
 export function KeptList({ items }: { items: readonly Kept[] }) {
   return (
-    <dl className={`${HOME.contentGap} divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface`}>
-      {items.map((item) => (
-        <div key={item.claim} className="grid gap-2 p-5 sm:p-7 lg:grid-cols-[1fr_1.4fr] lg:gap-10">
-          <dt className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{item.claim}</dt>
-          <dd className={`text-pretty text-ink-muted ${HOME.bodySm}`}>
+    <Details
+      className="mt-6 max-w-4xl"
+      items={items.map((item) => ({
+        key: item.claim,
+        name: item.claim,
+        words: (
+          <p>
             {item.how}
             {item.source ? (
               <>
@@ -198,9 +201,9 @@ export function KeptList({ items }: { items: readonly Kept[] }) {
                 </Link>
               </>
             ) : null}
-          </dd>
-        </div>
-      ))}
-    </dl>
+          </p>
+        ),
+      }))}
+    />
   );
 }

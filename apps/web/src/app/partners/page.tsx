@@ -97,7 +97,7 @@ export default async function PartnersPage() {
         nav={<JumpLinks links={SECTIONS} />}
       />
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="how" eyebrow="How it works" title="Three steps, all in the product">
           <ol className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-3`}>
             {HOW.map((step) => (
@@ -110,7 +110,7 @@ export default async function PartnersPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="brand">
+      <Chapter>
         <Band id="reward" eyebrow="The reward" title="Paid as calling credit">
           <p className={`${HOME.ledeGap} max-w-3xl text-pretty text-ink ${HOME.body}`}>
             {rewardSentence(terms)}
@@ -118,7 +118,7 @@ export default async function PartnersPage() {
         </Band>
       </Chapter>
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="terms" eyebrow="Terms" title="The programme’s terms">
           <ol className={`${HOME.contentGap} max-w-4xl list-decimal space-y-3 pl-6 text-pretty text-ink ${HOME.bodySm}`}>
             {TERMS.map((line) => (

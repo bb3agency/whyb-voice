@@ -149,31 +149,30 @@ export default async function AtAGlancePage() {
         lede="Everything below works today. Each line says where it is kept or written down, so you can check it before you sign."
         nav={<JumpLinks links={SECTIONS} />}
       />
-      <Chapter tone="app">
+      <Chapter>
         <Band id="paying" eyebrow="Paying" title="A bill that follows the calls">
           <KeptList items={PAYING} />
         </Band>
       </Chapter>
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="calling" eyebrow="Calling" title="Who is called, and how">
           <KeptList items={CALLING} />
         </Band>
       </Chapter>
-      <Chapter tone="app">
+      <Chapter>
         <Band id="data" eyebrow="Your data" title="What is kept, and for how long">
           <KeptList items={DATA} />
         </Band>
       </Chapter>
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="building" eyebrow="Building on it" title="For whoever connects your systems">
           <KeptList items={BUILDING} />
         </Band>
       </Chapter>
-      <WorkedMonthBand card={card} tone="app" />
+      <WorkedMonthBand card={card} />
       <ClosingCta
         line="Try it on your own calls first"
         body="Check any line on this page against your own account before you put a customer on it."
-        tone="raised"
       />
     </MarketingPage>
   );

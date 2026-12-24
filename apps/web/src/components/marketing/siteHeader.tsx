@@ -101,14 +101,10 @@ const NAV_CURRENT = "bg-brand-soft text-brand-strong dark:text-brand-bright";
 const MENU_LINK =
   "block rounded-lg px-3 py-3 text-base font-emphasis text-ink transition-colors duration-(--duration-fast) ease-out hover:bg-brand-soft/60 active:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
 
-export function SiteHeader({ framed = false }: { framed?: boolean }) {
+export function SiteHeader() {
   return (
     <header className="sticky top-0 z-header border-b border-line bg-surface print:hidden">
-      <div
-        className={`mx-auto flex w-full items-center justify-between gap-[12px] px-[20px] py-[6px] sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] ${
-          framed ? "max-w-[76rem]" : "max-w-6xl sm:px-6 xl:max-w-7xl 2xl:max-w-[90rem]"
-        }`}
-      >
+      <div className="mx-auto flex w-full max-w-[76rem] items-center justify-between gap-[12px] px-[20px] py-[6px] sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         {/* The wordmark, so a phone visitor reads whose page this is; the bare mark below
             360px, where the row does not fit (`BrandHeaderMark`). One element, one request. The
             wordmark's file has clear space at its left, which the pull takes back. */}

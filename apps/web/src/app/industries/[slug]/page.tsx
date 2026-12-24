@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
-import { STARTING_FIELDS, StartingFields } from "@/components/marketing/estate/contentParts";
+import { firstNoted, STARTING_FIELDS, StartingFields } from "@/components/marketing/estate/contentParts";
+import { AnswerScene } from "@/components/marketing/scenes/scenes";
 import { TRADES } from "@/lib/marketing/content";
 
 /** `/industries/<slug>`: one trade in depth, only where its calls differ from every other's (D-1180). */
@@ -25,6 +26,7 @@ export default async function TradePage({ params }: Props) {
   return ContentPage({
     kind: "trades",
     page,
+    scene: page ? <AnswerScene noted={firstNoted(page.vertical)} /> : null,
     aside: page ? { ...STARTING_FIELDS, body: <StartingFields vertical={page.vertical} /> } : undefined,
   });
 }

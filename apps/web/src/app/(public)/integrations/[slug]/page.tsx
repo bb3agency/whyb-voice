@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
 import { ServiceMark } from "@/components/marketing/estate/contentParts";
+import { ServiceScene } from "@/components/marketing/scenes/scenes";
 import { INTEGRATIONS } from "@/lib/marketing/content";
 
 /** `/integrations/<slug>`: what one connected service does before, during or after a call (D-1180). */
@@ -25,6 +26,12 @@ export default async function IntegrationPage({ params }: Props) {
   return ContentPage({
     kind: "integrations",
     page,
-    mark: page ? <ServiceMark page={page} className="mb-5 h-14 w-14 rounded-xl" /> : null,
+    scene: page ? (
+      <ServiceScene
+        when={page.group}
+        name={page.service}
+        mark={<ServiceMark page={page} className="size-10 rounded-full" />}
+      />
+    ) : null,
   });
 }

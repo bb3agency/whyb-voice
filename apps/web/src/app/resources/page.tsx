@@ -345,7 +345,7 @@ export default async function ResourcesPage() {
       />
 
       {/* --- Where to start ------------------------------------------------------ */}
-      <Chapter tone="app">
+      <Chapter>
         <Band id="reading" eyebrow="Where to start" title={`${READING.length} pages, in the order they are useful`}>
           <ol className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${FILL_ROW_3}`}>
             {READING.map(({ href, title, body }, i) => (
@@ -364,7 +364,7 @@ export default async function ResourcesPage() {
       </Chapter>
 
       {/* --- The documents ------------------------------------------------------- */}
-      <Chapter tone="raised">
+      <Chapter>
         <Band
           id="documents"
           eyebrow="The documents"
@@ -385,7 +385,7 @@ export default async function ResourcesPage() {
       </Chapter>
 
       {/* --- Glossary ------------------------------------------------------------ */}
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="glossary"
           eyebrow="Glossary"

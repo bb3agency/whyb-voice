@@ -1786,6 +1786,44 @@ html:has([data-marketing-root]) body {
 /* An SVG bar grows about its own middle, not the drawing's corner. */
 [data-marketing-root] .mk-wave-bar { transform-box: fill-box; }
 
+/*
+ * SCENES (components/marketing/scenes): pictures that play once. `sc-in`, `sc-pop` and `sc-draw`
+ * bring a part in, `sc-out` takes one away, `sc-1`..`sc-10` say on which beat. Every fill mode is
+ * `both` and every last frame is the finished picture, so the reset above gives a reader who
+ * asked for less motion that picture at once. `data-scene="wait"` holds the first frame of a
+ * scene nobody has reached yet.
+ */
+[data-marketing-root] .sc-in { animation: mk-sim-step 0.5s var(--ease-out-strong) both; }
+[data-marketing-root] .sc-pop { animation: sc-pop 0.4s var(--ease-out-strong) both; }
+[data-marketing-root] .sc-out { animation: sc-out 0.2s ease-out both; }
+[data-marketing-root] .sc-draw { animation: sc-draw 0.5s var(--ease-out-strong) both; transform-origin: top; }
+[data-marketing-root] .sc-draw.sc-across { animation-name: sc-across; transform-origin: left; }
+[data-marketing-root] .sc-fill { animation: sc-across 3.3s linear both; transform-origin: left; }
+[data-marketing-root] .sc-type { animation: sc-type 1.3s steps(24) both; }
+[data-marketing-root] .sc-dial { stroke-dasharray: 50 100; animation: sc-dial 1.4s var(--ease-out-strong) both; }
+[data-marketing-root] .sc-1 { animation-delay: 0.55s; }
+[data-marketing-root] .sc-2 { animation-delay: 1.10s; }
+[data-marketing-root] .sc-3 { animation-delay: 1.65s; }
+[data-marketing-root] .sc-4 { animation-delay: 2.20s; }
+[data-marketing-root] .sc-5 { animation-delay: 2.75s; }
+[data-marketing-root] .sc-6 { animation-delay: 3.30s; }
+[data-marketing-root] .sc-7 { animation-delay: 3.85s; }
+[data-marketing-root] .sc-8 { animation-delay: 4.40s; }
+[data-marketing-root] .sc-9 { animation-delay: 4.95s; }
+[data-marketing-root] .sc-10 { animation-delay: 5.50s; }
+[data-marketing-root] [data-scene="wait"] :is(.sc-in, .sc-pop, .sc-out, .sc-draw, .sc-fill, .sc-type, .sc-dial) {
+  animation: none;
+}
+[data-marketing-root] [data-scene="wait"] :is(.sc-in, .sc-pop, .sc-draw, .sc-fill, .sc-type, .sc-dial) {
+  opacity: 0;
+}
+@keyframes sc-pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes sc-out { to { opacity: 0; } }
+@keyframes sc-draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes sc-across { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sc-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sc-dial { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 50 100; } }
+
 /* Ambient loops only. Pausing every animation under the attribute would also freeze a
    one-shot entrance on its first frame if it started while the figure was off screen. */
 [data-marketing-root] [data-offscreen] .mk-eq,

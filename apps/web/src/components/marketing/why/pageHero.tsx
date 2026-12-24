@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { PILL_LINK, PageActions, SHELL } from "@/components/marketing/pageShell";
 
 /**
- * The opening of every interior page, in the homepage hero's shape: a centred subject, one
- * sentence on why it matters, the way in, then the product drawn full width beneath it.
+ * The opening of every interior page, in the home page's shape: the subject, one sentence, the
+ * way in, and a picture that says it without reading. A `scene` fills the right half on a
+ * computer and follows the button on a phone; a `product` is a wide picture on the tray below.
  *
- * The type scale is one step below the homepage's h1, because an interior page states a
- * subject rather than making the opening pitch again.
+ * The words carry no entrance: a slow phone paints them first.
  */
 export function PageHero({
   label,
@@ -15,49 +15,53 @@ export function PageHero({
   lede,
   actions = true,
   nav,
+  scene,
   product,
 }: {
-  /** A plain sentence-case line above the title. */
+  /** The page's subject in a word or two, above a title that does not name it. */
   label?: string;
   title: string;
   lede: ReactNode;
   /** Off where the page is not selling anything, such as the service status. */
   actions?: boolean;
-  /** In-page links under the lede, for a page a reader jumps around in. */
+  /** In-page links, for a page a reader jumps around in. */
   nav?: ReactNode;
-  /** The product shot. */
+  scene?: ReactNode;
   product?: ReactNode;
 }) {
-  return (
-    <section className="relative isolate overflow-hidden border-b border-line">
-      {/* Decorative ground, a sibling at z-below so the text over it has a resolvable
-          background for the contrast checks (same arrangement as the homepage hero). */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 z-below">
-        <div className="mk-grid-lines absolute inset-0" />
-      </div>
-
-      <div className={`${SHELL} relative pt-10 pb-12 sm:pt-16 sm:pb-16 lg:pt-20 lg:pb-20`}>
-        <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          {label ? (
-            <p className="mk-hero-in mk-h1 mb-6 text-sm font-semibold text-ink-muted sm:mb-7">
-              {label}
-            </p>
-          ) : null}
-          <h1 className="mk-hero-in mk-h2 max-w-4xl text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.05] lg:text-[3.5rem] lg:leading-[1.03]">
-            {title}
-          </h1>
-          <p className="mk-hero-in mk-h3 mt-6 max-w-2xl text-lg text-balance text-ink-muted sm:text-xl">
-            {lede}
-          </p>
-          {actions ? <PageActions className="mk-hero-in mk-h4 mt-8 justify-center" /> : null}
-          {nav ? <div className="mk-hero-in mk-h4 mt-8 w-full">{nav}</div> : null}
-        </div>
-
-        {product && (
-          <div className="mk-hero-in mk-h5 relative mx-auto mt-12 max-w-6xl sm:mt-16">
-            {product}
+  const words = (
+    <>
+      {label ? <p className="mb-2 text-base text-ink-muted">{label}</p> : null}
+      <h1 className="max-w-2xl text-[length:clamp(2rem,9vw,2.75rem)] leading-[1.08] font-normal tracking-[-0.02em] text-balance text-ink lg:text-5xl">
+        {title}
+      </h1>
+      <p className="mt-4 max-w-lg text-lg leading-7 text-pretty text-ink-muted">{lede}</p>
+      {actions ? <PageActions className="mt-7" /> : null}
+    </>
+  );
+  if (scene) {
+    return (
+      <section>
+        <div className={`${SHELL} px-0! sm:px-0!`}>
+          <div className="grid grid-cols-1 lg:min-h-[34rem] lg:grid-cols-2">
+            <div className="flex flex-col justify-end px-4 pt-10 pb-8 sm:px-8 lg:pb-12">{words}</div>
+            <div className="flex items-center justify-center border-line bg-app px-4 py-10 max-lg:border-t sm:px-8">
+              {scene}
+            </div>
           </div>
-        )}
+          {nav ? <div className="border-t border-line px-4 py-5 sm:px-8">{nav}</div> : null}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section>
+      <div className={`${SHELL} pt-10 pb-10 lg:pt-20 lg:pb-14`}>
+        {words}
+        {nav ? <div className="mt-8">{nav}</div> : null}
+        {product ? (
+          <div className="mt-10 overflow-hidden rounded-2xl border border-line bg-app p-3 sm:p-8 lg:mt-14">{product}</div>
+        ) : null}
       </div>
     </section>
   );
@@ -67,10 +71,10 @@ export function PageHero({
 export function JumpLinks({ links }: { links: readonly { href: string; label: string }[] }) {
   return (
     <nav aria-label="On this page">
-      <ul className="flex flex-wrap justify-center gap-2">
+      <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
         {links.map(({ href, label }) => (
           <li key={href}>
-            <a href={href} className={PILL_LINK}>
+            <a href={href} className={`${PILL_LINK} whitespace-nowrap`}>
               {label}
             </a>
           </li>

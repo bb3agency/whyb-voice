@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * THE HOME PAGE'S FRAME: one column between two hairlines, and a hairline across the window
- * under every section. The lines are the layout, so nothing on the page needs a card to say
+ * THE PUBLIC SITE'S FRAME: one column between two hairlines, and a hairline across the window
+ * between sections. The lines are the layout, so nothing on the page needs a card to say
  * where it begins. Text is one size of heading, one of body, and short; pictures stand on the
  * one grey tray.
  */
@@ -33,7 +33,7 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section id={id} data-home-section={id} className="scroll-mt-16 border-b border-line px-3 sm:px-5">
+    <section id={id} data-home-section={id} className="scroll-mt-16 border-t border-line px-3 first:border-t-0 sm:px-5">
       <div className={`${COLUMN} ${className}`}>{children}</div>
     </section>
   );

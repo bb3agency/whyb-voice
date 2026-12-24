@@ -63,7 +63,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
       ) : null}
       <PageHero label={`Compared with ${page.against}`} title={page.heading} lede={page.lede} />
 
-      <Chapter tone="app">
+      <Chapter>
         <Band id="side-by-side" eyebrow="Side by side" title="What we do, and what to ask">
           <ScrollRegion
             label={`WHYB Voice beside ${page.against}`}
@@ -129,7 +129,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         </Band>
       </Chapter>
 
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="when-it-wins" eyebrow="When it is the better choice" title={`When ${page.against} wins`}>
           <ul className={`${HOME.contentGap} grid max-w-4xl gap-3`}>
             {page.whenItWins.map((line) => (
@@ -141,8 +141,8 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         </Band>
       </Chapter>
 
-      <WorkedMonthBand card={card} tone="app" />
-      <DialRulesBand tone="raised" />
+      <WorkedMonthBand card={card} />
+      <DialRulesBand />
       <ClosingCta
         line="Try it on your own calls before you choose"
         body="Give an agent the calls you would test the other with, and compare what each one wrote down."

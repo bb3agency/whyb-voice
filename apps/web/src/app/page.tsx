@@ -83,7 +83,7 @@ export default async function Home() {
   const rateCard = await fetchPublicRateCard();
 
   return (
-    <MarketingPage framed>
+    <MarketingPage>
       <Hero />
       <Connects />
       <Capabilities />

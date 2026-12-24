@@ -41,7 +41,7 @@ export default async function BusinessTypesPage() {
         lede="At signup you pick the one closest to yours. It decides what your agent writes down from each call until you change it."
       />
 
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="types"
           eyebrow="Every type"
@@ -95,11 +95,10 @@ export default async function BusinessTypesPage() {
       <DialRulesBand />
       <TeluguBand id="telugu" copy={null} />
       <NextReads
-        tone="raised"
         links={[
-          { href: "/industries", title: `${TRADES.length} trades, in depth`, body: "Who rings, a whole call written out, and what the agent hands to a person." },
-          { href: "/jobs/receptionist", title: "Answering your phone", body: "The agent on your own line, every hour you choose." },
-          { href: "/telugu", title: "Calls in Telugu", body: "What an agent does in the language it leads with." },
+          { href: "/industries", title: `${TRADES.length} trades, in depth` },
+          { href: "/jobs/receptionist", title: "Answering your phone" },
+          { href: "/telugu", title: "Calls in Telugu" },
         ]}
       />
       <ClosingCta

@@ -130,7 +130,7 @@ export default function SecurityPage() {
       />
 
       {/* --- On every dial ------------------------------------------------------- */}
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="every-dial"
           eyebrow="On every dial"
@@ -199,7 +199,7 @@ export default function SecurityPage() {
       </Chapter>
 
       {/* --- Where each part runs ------------------------------------------------ */}
-      <Chapter tone="raised">
+      <Chapter>
         <Band id="where-it-runs" eyebrow="Where it runs" title="Know where your customer data goes">
           <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-[1.5fr_1fr] lg:items-start`}>
             <div className={HOME.panel}>
@@ -226,7 +226,7 @@ export default function SecurityPage() {
       </Chapter>
 
       {/* --- Who can see what ---------------------------------------------------- */}
-      <Chapter tone="app">
+      <Chapter>
         <Band id="access" eyebrow="Who can see what" title="Your customers’ data stays yours">
           <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-[1.1fr_0.9fr] lg:items-start`}>
             <div>
@@ -271,7 +271,7 @@ export default function SecurityPage() {
       </Chapter>
 
       {/* --- Before it takes a real call ----------------------------------------- */}
-      <Chapter tone="raised">
+      <Chapter>
         <Band
           id="testing"
           eyebrow="Before a change ships"
@@ -301,7 +301,7 @@ export default function SecurityPage() {
       </Chapter>
 
       {/* --- The documents ------------------------------------------------------- */}
-      <Chapter tone="app">
+      <Chapter>
         <Band
           id="documents"
           eyebrow="The documents"

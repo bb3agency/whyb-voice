@@ -29,6 +29,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { BrandLockup } from "@/components/brand";
+import { TITLE } from "@/components/marketing/home/frame";
 import { EmailLink } from "@/components/emailLink";
 import { LookMarker } from "@/components/lookMarker";
 import { SkipLink } from "@/components/ui";
@@ -41,29 +42,24 @@ import { SmoothScroll } from "./motion";
 import { NAV_ROUTES, SiteHeader } from "./siteHeader";
 
 /**
- * The content column. The steps are deliberately small (1152 → 1280 → 1440): past roughly
- * 75 characters a line gets hard to track back from, which is why the paragraphs inside
- * keep their own `max-w-2xl` regardless of what this does.
+ * The content column, with the two hairlines it stands between: the same column the header,
+ * the home page (`home/frame.tsx`) and the footer use, so the lines run the whole page. The
+ * width leaves the gutter outside the lines.
  */
 export const SHELL =
-  "mx-auto w-full max-w-6xl px-5 sm:px-6 xl:max-w-7xl 2xl:max-w-[90rem]";
+  "mx-auto w-[calc(100%-1.5rem)] max-w-[73.5rem] border-x border-line px-4 sm:w-[calc(100%-2.5rem)] sm:px-8";
 
 /** A band's vertical rhythm, the same on every public page. It steps down on a phone. */
-export const SECTION = "py-16 sm:py-24 lg:py-32 print:py-8";
+export const SECTION = "py-12 sm:py-16 lg:py-20 print:py-8";
 
-/** The heading of a section, at the one size every interior page uses. */
-export const SECTION_TITLE =
-  "max-w-4xl text-[1.875rem] leading-[1.12] font-semibold tracking-tight text-balance text-ink sm:text-[2.5rem] sm:leading-[1.08]";
+/** The heading of a section: one size on every page. */
+export const SECTION_TITLE = `max-w-xl ${TITLE}`;
 
 /** The sentence or two under a section heading. */
-export const SECTION_LEDE = "mt-4 max-w-2xl text-lg text-pretty text-ink-muted";
+export const SECTION_LEDE = "mt-3 max-w-xl text-base leading-6 text-pretty text-ink-muted";
 
-/**
- * A card. 20px of padding on a phone rather than 24px, for `tests/responsive.test.ts`'s
- * reason: inside a `px-5` shell, a flat `p-6` spends 88px of a 360px viewport on gutter
- * before any words.
- */
-export const CARD = "rounded-xl border border-line bg-surface p-5 sm:p-6";
+/** A card on the white ground: the tray's tone, no shadow. */
+export const CARD = "rounded-2xl border border-line bg-app p-5 sm:p-6";
 
 /**
  * ONE DOOR, ONE NAME FOR IT.
@@ -103,14 +99,14 @@ export const NUDGE_ARROW =
  * because at `text-sm` with `py-2` the pill is 36px — short of the 44px a thumb needs.
  */
 export const PILL_LINK =
-  "press inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink-muted hover:border-brand-strong/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app touch:min-h-11";
+  "press inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-base text-ink-muted hover:border-ink/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app touch:min-h-11";
 
 /**
  * A whole card that is one link. No `press` scale: a card-sized surface shrinking reads as
  * the grid wobbling, so the press is a tint and the hover is a lift in shadow.
  */
 export const CARD_LINK =
-  "group flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-brand-strong/60 active:bg-brand-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-ink/40 active:bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 /** An inline link in body copy, in one place so eight pages cannot spell it eight ways. */
 export const INLINE_LINK =
@@ -123,16 +119,15 @@ export const INLINE_LINK =
  * and hairline were a second and third way of saying "label" that the size already said.
  */
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-sm font-semibold text-brand-strong dark:text-brand-bright print:break-after-avoid">{children}</p>;
+  return <p className="mb-2 text-base text-ink-muted print:break-after-avoid">{children}</p>;
 }
 
 /** The two doors of an interior page: start an account, or write to a person. */
 export function PageActions({ className = "" }: { className?: string }) {
   return (
-    <div className={`flex flex-wrap items-center gap-3 print:hidden ${className}`}>
+    <div className={`flex flex-wrap items-center gap-2 print:hidden ${className}`}>
       <AppHostLink href="/signup" className={CTA_PRIMARY}>
         {CTA_LABEL}
-        <ArrowRight aria-hidden className={NUDGE_ARROW} />
       </AppHostLink>
       {/* Only when there is an address to give: an invented one bounces. */}
       {SIGNUP_CONTACT_EMAIL ? (
@@ -145,33 +140,20 @@ export function PageActions({ className = "" }: { className?: string }) {
 }
 
 /**
- * The closing offer at the foot of every interior page: the page's own heading, one line on
- * what to do next (`body`), and the two doors. The heading often invites a question, so the
- * way to ask one stands beside the way to start.
- *
- * The default `body` holds two shipped facts: a person approves what the agent may say
- * (`agents/service.publish_agent`), and a campaign is a draft until somebody launches it.
+ * The closing offer at the foot of every interior page: one line and the two doors, as on the
+ * home page. `body` is for a page whose next step is its own.
  */
-export function ClosingCta({
-  line,
-  body = "Tell us what your callers ring about and what you need written down about each one. You approve the agent before it goes live, and nothing calls a customer until you launch it.",
-  tone = "app",
-}: {
-  line: string;
-  body?: string;
-  /** The ground it stands on: the other one than the band above it. */
-  tone?: "app" | "raised";
-}) {
+export function ClosingCta({ line, body }: { line: string; body?: string }) {
   return (
-    <section className={`border-t border-line print:hidden ${tone === "raised" ? "bg-surface" : ""}`}>
-      <div className={`${SHELL} ${SECTION}`}>
-        <div className="rounded-xl border border-line bg-surface p-6 sm:p-10">
-          <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
-            {line}
-          </h2>
-          <p className="mt-4 max-w-2xl text-base text-pretty text-ink-muted sm:text-lg">{body}</p>
-          <PageActions className="mt-7" />
+    <section className="border-t border-line print:hidden">
+      <div
+        className={`${SHELL} flex flex-col gap-6 py-12 lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:py-16`}
+      >
+        <div>
+          <h2 className={`max-w-xl ${TITLE}`}>{line}</h2>
+          {body ? <p className="mt-3 max-w-xl text-base leading-6 text-pretty text-ink-muted">{body}</p> : null}
         </div>
+        <PageActions className="shrink-0" />
       </div>
     </section>
   );
@@ -193,11 +175,11 @@ export function CardLinkTitle({
   children: ReactNode;
 }) {
   return (
-    <Element className={`flex items-start justify-between gap-3 font-semibold text-ink ${className}`}>
+    <Element className={`flex items-start justify-between gap-3 font-emphasis text-ink ${className}`}>
       {children}
       <ArrowRight
         aria-hidden
-        className={`${NUDGE_ARROW} mt-1.5 text-ink-faint group-hover:text-brand-strong`}
+        className={`${NUDGE_ARROW} mt-1.5 text-ink-faint group-hover:text-ink`}
       />
     </Element>
   );
@@ -257,16 +239,10 @@ function FooterLinks({
  * reviewer looks for them; the others come from `lib/site`, so a page added there is found from
  * every page.
  */
-export function MarketingFooter({ framed = false }: { framed?: boolean }) {
+export function MarketingFooter() {
   return (
-    <footer className={`bg-surface print:hidden ${framed ? "px-3 sm:px-5" : "border-t border-line"}`}>
-      <div
-        className={
-          framed
-            ? "mx-auto w-full max-w-[73.5rem] border-x border-line px-4 py-14 sm:px-8 lg:py-20"
-            : `${SHELL} py-10 sm:py-14`
-        }
-      >
+    <footer className="border-t border-line bg-surface print:hidden">
+      <div className={`${SHELL} py-14 lg:py-20`}>
         <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
           <div>
             {/* The picture carries clear space at its left; the pull puts the drawing over the links. */}
@@ -324,29 +300,22 @@ const PRINTED =
  * paint the marketing-only tokens without either rule reaching the fixed app shells under
  * /c and /admin, and it must be the OUTERMOST element for the `:has()` selector to fire.
  */
-export function MarketingPage({
-  children,
-  framed = false,
-}: {
-  children: ReactNode;
-  /** The home page's look: a white ground, and the header as wide as its column. */
-  framed?: boolean;
-}) {
+export function MarketingPage({ children }: { children: ReactNode }) {
   return (
     // `SmoothScroll` renders a context provider and no element of its own, so the marketing
     // root below is still the outermost ELEMENT — which is what the `:has()` rule and
     // `publicLanding.test.tsx` both require.
     <SmoothScroll>
-      <div data-marketing-root className={`flex min-h-dvh flex-col text-ink ${framed ? "bg-surface" : "bg-app"} ${PRINTED}`}>
+      <div data-marketing-root className={`flex min-h-dvh flex-col bg-surface text-ink ${PRINTED}`}>
         {/* The column fills the window, so a short page keeps its footer at the bottom. */}
         {/* At `xl` the header puts ten links ahead of the content on every page. */}
         <LookMarker />
         <SkipLink />
-        <SiteHeader framed={framed} />
+        <SiteHeader />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus:outline-none">
           {children}
         </main>
-        <MarketingFooter framed={framed} />
+        <MarketingFooter />
       </div>
     </SmoothScroll>
   );
