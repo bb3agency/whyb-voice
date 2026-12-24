@@ -227,6 +227,7 @@ from apps.api.compliance.autodialer import (
     agent_calling_numbers,
     enforcement_active,
 )
+from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.dnc_recall import (
@@ -838,9 +839,9 @@ async def _load_agent(
         "opening_waits_for_caller": bool(row[_AFTER + 8]),
         "turn_detection": turn_detection_of(row[_AFTER + 9]),
         "caller_has_screen": bool(row[_AFTER + 10]),
-        # A restricted free trial never places a call back (D-697), so its agents must not
-        # offer one (founder decision 1, 10 Oct 2026).
-        "callbacks_offered": await restricting_trial(session, tenant_id=tenant_id) is None,
+        # An account that can ring nobody back must not offer to (founder decision 1,
+        # 10 Oct 2026; D-1181).
+        "callbacks_offered": await call_backs_off(session, tenant_id=tenant_id) is None,
         # The client's answering-machine switch (founder decision 14, D-716).
         "detect_machines": await machine_detection_on(session),
         # The hidden-caller instruction is carried only by a client with a forwarded number.
@@ -1090,7 +1091,7 @@ def _to_config(
         knowledge_tool=hosted_agent_limits(engine).knowledge_tool
         if agent.get("has_knowledge", True)
         else None,
-        # The account must be able to keep a call back (a restricted trial cannot) and the
+        # The account must be able to keep a call back (`compliance/call_backs`) and the
         # script must not withhold them. `.get`: test fixtures build partial rows.
         callbacks_offered=bool(agent.get("callbacks_offered", True))
         and not call_backs_withheld(agent.get("prompt")),

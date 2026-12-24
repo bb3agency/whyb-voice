@@ -68,14 +68,10 @@ from apps.api.actions.execution import spoken_time
 from apps.api.agents.handoff import HANDOFF_DEGRADED_SAY
 from apps.api.agents.transfer_providers import NOT_OUR_CARRIER_LEG
 from apps.api.callbacks import service as callbacks
+from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.consent import reask_locked_until, record_callback_request_consent
 from apps.api.compliance.models import CALLBACK_PURPOSE
 from apps.api.compliance.optout import DETECTED_IN_CALL, record_call_optout
-from apps.api.compliance.trial_access import (
-    TRIAL_CALLBACK_RULE,
-    TRIAL_CALLBACK_SAY,
-    restricting_trial,
-)
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -274,13 +270,11 @@ async def callback_before_booking(
     book without `confirmed` and hands back the unambiguous spoken form to read out.
     """
     async with tenant_session(tenant_id) as session:
-        on_trial = await restricting_trial(session, tenant_id=tenant_id) is not None
-        plan = DEFAULT_PLAN if on_trial else await load_plan(session)
-    if on_trial:
-        log.info("worker_tool_callback_trial", extra={"tenant_id": str(tenant_id)})
-        return CallbackToolOut(
-            status="not_booked", reason=TRIAL_CALLBACK_RULE, say=TRIAL_CALLBACK_SAY
-        )
+        off = await call_backs_off(session, tenant_id=tenant_id)
+        plan = DEFAULT_PLAN if off is not None else await load_plan(session)
+    if off is not None:
+        log.info("worker_tool_callback_off", extra={"tenant_id": str(tenant_id), "rule": off.rule})
+        return CallbackToolOut(status="not_booked", reason=off.rule, say=off.say)
     now = datetime.now(UTC)
     clock = (request.callback_time or "").strip()
     if request.wait_minutes is not None:

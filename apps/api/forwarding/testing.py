@@ -208,7 +208,8 @@ async def _gate(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> Non
             "Test calls are not available yet.",
             "Please try again later.",
         )
-    platform = await get_platform_status()
+    # Fresh, as every call a person starts reads it: nothing recalls these legs once placed.
+    platform = await get_platform_status(force_refresh=True)
     if platform.outbound_halted or not platform.accepting_new_work:
         raise _refuse(
             "forwarding_test_paused",

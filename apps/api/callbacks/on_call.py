@@ -2,13 +2,16 @@
 
 The after-call reading writes the booking into the call: `outcome_tag = call_back_booked` and
 a next step "Call back booked for Fri 4 Dec, 1:33 pm". Both are stored words, so a call-back
-called off, refused at its time or moved afterwards would leave the call promising it. Every
-door that cancels, refuses or moves one calls `restate`, in its own transaction.
+that was called off, moved or never made would leave the call promising it. Every door that ends
+or moves one calls `restate`, in its own transaction.
 
-Nobody is owed a call once the booking was called off or the dial gate refused it at its time:
-a person in the account did it, or the number may not be called any more. So such a call
-becomes `answered`, or `transferred` when a person had taken it, and not `needs_you`, unless
-the reading left the business another step.
+Nobody is owed a call once the booking was called off or the person may not be called any more
+(`PERSON_LEVEL_REFUSALS`). So such a call becomes `answered`, or `transferred` when a person had
+taken it, and not `needs_you`, unless the reading left the business another step.
+
+A promise WE did not keep is the opposite: it ran out of time, never connected, or was refused for
+something about the account. The person still waits, so the call becomes `needs_you` with that as
+its next step, unless somebody has spoken with them since.
 """
 
 from __future__ import annotations
@@ -42,26 +45,49 @@ _CALLS_OF: Final = (
 #: one sees what the earlier one stored.
 _LOCK: Final = "SELECT id FROM calls WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"
 
+#: The call-back `s` of the call `c` was promised and not made, and nobody has talked to them since.
+_BROKEN: Final = (
+    "(s.status IN ('missed', 'failed') OR (s.status = 'refused' "
+    "  AND NOT (COALESCE(s.last_refusal_rule, '') = ANY(CAST(:person_rules AS text[]))))) "
+    "AND NOT EXISTS (SELECT 1 FROM calls k WHERE k.status = 'completed' "
+    "  AND k.created_at > c.created_at AND NOT k.trial_call AND NOT k.paid_test_call "
+    "  AND (k.to_e164 = s.phone_e164 OR k.from_e164 = s.phone_e164))"
+)
+_OF_THIS_CALL: Final = "(s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id)"
+_WHEN: Final = "to_char({at} AT TIME ZONE 'Asia/Kolkata', 'Dy FMDD Mon, FMHH12:MI am')"
+_NOT_MADE: Final = f"'Call them back (we missed ' || {_WHEN.format(at='b.broken_at')} || ')'"
+
 #: `to_char` writes the time as `reading_truth.slot_words` does: "Fri 4 Dec, 1:33 pm".
 _RESTATE: Final = (
-    "WITH now_booked AS ("
+    "WITH facts AS ("
     "  SELECT c.id, (SELECT min(s.requested_at) FROM scheduled_callbacks s "
-    "    WHERE (s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id) "
-    "      AND s.status NOT IN ('cancelled', 'refused')) AS at, "
+    f"    WHERE {_OF_THIS_CALL} "
+    "      AND s.status IN ('scheduled', 'dialing', 'completed')) AS at, "
+    f"    (SELECT max(s.requested_at) FROM scheduled_callbacks s WHERE {_OF_THIS_CALL} "
+    f"      AND {_BROKEN}) AS broken_at, "
     "    COALESCE(c.next_step ~ :pattern, false) AS says_booked, "
     "    EXISTS (SELECT 1 FROM handoff_attempts h WHERE h.source_call_id = c.id "
     "      AND h.outcome = 'connected') AS handed_over "
     "  FROM calls c WHERE c.id = ANY(:ids)"
+    "), now_booked AS ("
+    "  SELECT id, at, says_booked, handed_over, "
+    "    CASE WHEN at IS NULL AND NOT handed_over THEN broken_at END AS broken_at FROM facts"
     ") "
     "UPDATE calls c SET "
-    "  next_step = CASE WHEN NOT b.says_booked THEN c.next_step WHEN b.at IS NULL THEN NULL "
+    f"  next_step = CASE WHEN b.broken_at IS NOT NULL AND b.says_booked "
+    f"      THEN regexp_replace(c.next_step, :pattern, {_NOT_MADE}) "
+    "    WHEN b.broken_at IS NOT NULL AND COALESCE(btrim(c.next_step), '') = '' "
+    f"      THEN {_NOT_MADE} "
+    "    WHEN NOT b.says_booked THEN c.next_step WHEN b.at IS NULL THEN NULL "
     "    ELSE regexp_replace(c.next_step, :pattern, :words || ' for ' || "
-    "      to_char(b.at AT TIME ZONE 'Asia/Kolkata', 'Dy FMDD Mon, FMHH12:MI am')) END, "
-    "  next_step_by = CASE WHEN b.says_booked AND b.at IS NULL THEN 'nobody' "
+    f"      {_WHEN.format(at='b.at')}) END, "
+    "  next_step_by = CASE WHEN b.broken_at IS NOT NULL THEN 'business' "
+    "    WHEN b.says_booked AND b.at IS NULL THEN 'nobody' "
     "    ELSE c.next_step_by END, "
     "  outcome_tag = CASE WHEN b.at IS NOT NULL "
     "      OR c.outcome_tag IS DISTINCT FROM 'call_back_booked' THEN c.outcome_tag "
     "    WHEN b.handed_over THEN 'transferred' "
+    "    WHEN b.broken_at IS NOT NULL THEN 'needs_you' "
     "    WHEN NOT b.says_booked AND COALESCE(btrim(c.next_step), '') <> '' "
     "      AND COALESCE(c.next_step_by, 'business') = 'business' THEN 'needs_you' "
     "    ELSE 'answered' END, "
@@ -75,10 +101,19 @@ async def restate_calls(session: AsyncSession, call_ids: Sequence[UUID]) -> None
     """Make each call's outcome and next step say what is booked on it now."""
     if not call_ids:
         return
+    # Imported here: `compliance.service` imports the call-back service, which imports this.
+    from apps.api.compliance.service import PERSON_LEVEL_REFUSALS
+
     ids = {"ids": list(call_ids)}
     await session.execute(text(_LOCK), ids)
     await session.execute(
-        text(_RESTATE), {**ids, "pattern": _BOOKED_PATTERN, "words": BOOKED_WORDS}
+        text(_RESTATE),
+        {
+            **ids,
+            "pattern": _BOOKED_PATTERN,
+            "words": BOOKED_WORDS,
+            "person_rules": sorted(PERSON_LEVEL_REFUSALS),
+        },
     )
 
 

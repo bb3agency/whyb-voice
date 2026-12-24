@@ -277,7 +277,7 @@ def at_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
     async def ordinary(_session: Any) -> Any:
         return DEFAULT_PLAN
 
-    monkeypatch.setattr(in_call_tools, "restricting_trial", nobody)
+    monkeypatch.setattr(in_call_tools, "call_backs_off", nobody)
     monkeypatch.setattr(in_call_tools, "load_plan", ordinary)
 
 
