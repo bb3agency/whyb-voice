@@ -44,8 +44,9 @@ from apps.api.copilot.schemas import (
 #: the tree that also carries D-1039 and D-1042; 17,686 with D-1043..D-1045's Pip reads and
 #: actions), and `business_profile_set`'s `facts`, the business's own facts beside the common
 #: sections, which Pip sets like any other section (measured 17,743, a shorter tool
-#: description paying for part of it).
-PREFIX_BUDGET_TOKENS = {"client": 17_750, "admin_account": 11_050, "admin_console": 6_700}
+#: description paying for part of it), and the five webhook events Pip could not name (measured
+#: 17,769).
+PREFIX_BUDGET_TOKENS = {"client": 17_775, "admin_account": 11_050, "admin_console": 6_700}
 
 #: The client tool array alone (PIP-AGENT-PLAN §2a): every read and action of every area.
 TOOL_ARRAY_BUDGET_TOKENS = 12_000

@@ -577,6 +577,47 @@ async def _endpoint(tenant_id: UUID) -> UUID:
     return created.id
 
 
+async def test_an_endpoint_that_takes_every_event_is_edited_without_losing_any() -> None:
+    from apps.api.integrations.service import EVENT_TYPES, create_webhook_endpoint
+
+    tenant_id, _slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        created = await create_webhook_endpoint(
+            session,
+            tenant_id=tenant_id,
+            url="https://crm.example.com/hooks/whyb",
+            events=["*"],
+            include_recording_url=False,
+            include_transcript=False,
+            include_raw_transcript=False,
+            auto_subscribe_new_events=True,
+            role="owner",
+        )
+    every = [event for event in EVENT_TYPES if event != "call.recording_ready"]
+    edit = {
+        "endpoint_id": str(created.id),
+        "events": every,
+        "include_recording_url": False,
+        "include_transcript": False,
+        "include_raw_transcript": False,
+    }
+    proposal = await _propose(tenant_id, token, "crm_endpoint_edit", edit)
+    assert "dnc.added" in proposal.current
+    assert "no longer sent" not in proposal.summary
+    await _confirm(tenant_id, _user_of(token), proposal.token)
+    stored = "SELECT events, auto_subscribe_new_events FROM outbound_webhooks WHERE id = :i"
+    row = await _one(tenant_id, stored, i=created.id)
+    assert (set(row[0]), row[1]) == (set(every), True)
+
+    fewer = await _propose(
+        tenant_id, token, "crm_endpoint_edit", edit | {"events": ["call.inbound_missed"]}
+    )
+    assert "Events we add later are no longer sent" in fewer.summary
+    await _confirm(tenant_id, _user_of(token), fewer.token)
+    row = await _one(tenant_id, stored, i=created.id)
+    assert (row[0], row[1]) == (["call.inbound_missed"], False)
+
+
 async def test_an_endpoint_is_edited_rekeyed_and_switched_off() -> None:
     tenant_id, _slug, token = await _make_tenant()
     endpoint_id = await _endpoint(tenant_id)
