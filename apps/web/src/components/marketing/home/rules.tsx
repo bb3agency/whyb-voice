@@ -17,7 +17,7 @@ export function Rules() {
       </div>
       <ul className="mt-5 grid gap-x-6 gap-y-3 min-[34rem]:grid-cols-2 lg:grid-cols-4">
         {COMPLIANCE_INVARIANTS.map(({ icon: Icon, title }) => (
-          <li key={title} className="flex items-start gap-2.5 text-base leading-6 text-ink-muted">
+          <li key={title} className="flex items-start gap-2.5 text-base leading-6 text-balance text-ink-muted">
             <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-strong" strokeWidth={1.75} />
             {title}
           </li>
