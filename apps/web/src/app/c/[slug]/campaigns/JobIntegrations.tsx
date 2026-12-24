@@ -348,6 +348,8 @@ function AfterRow({
       summary={one.kind === SHEET_KIND ? undefined : one.url}
       logo={one.kind === SHEET_KIND ? "google_sheets" : null}
       icon={Webhook}
+      on={on}
+      problem={on && one.kind === SHEET_KIND && !one.credential_id ? "Not connected" : null}
       note={
         <>
           {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}

@@ -70,6 +70,31 @@ describe("where results are sent, in the owner's words", () => {
   });
 });
 
+describe("a sheet whose Google account was disconnected", () => {
+  it("says nothing is sent and leads to connecting it, never to adding it twice", async () => {
+    const sheet = {
+      id: "e1",
+      kind: "google_sheets",
+      url: "1SheetSheetSheetSheetSheet",
+      name: "Diwali calls",
+      worksheet: "Calls",
+      events: ["call.completed"],
+      active: true,
+      every_call: true,
+      secret_fingerprint: null,
+      include_recording_url: false,
+      include_transcript: false,
+      include_raw_transcript: false,
+      created_at: "2026-08-01T10:00:00Z",
+    };
+    await renderClientPage(<IntegrationsPage />, integrationRoutes({ "/v1/integrations/endpoints": [sheet] }));
+    expect(await screen.findByText("Nothing is sent. Connect Google Sheets and it carries on.")).toBeTruthy();
+    expect(screen.queryByText("Google is connected")).toBeNull();
+    expect(screen.getByRole("link", { name: "Connect Google Sheets" }).getAttribute("href")).toBe("#accounts");
+    expect(screen.queryByRole("button", { name: /again$/ })).toBeNull();
+  });
+});
+
 describe("a template Meta turned down", () => {
   it("says what to change, never Meta's raw reason code", async () => {
     const { container } = await renderClientPage(<IntegrationsPage />, integrationRoutes());

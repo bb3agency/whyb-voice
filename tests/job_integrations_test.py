@@ -437,6 +437,8 @@ async def test_a_campaign_s_integrations_page_end_to_end() -> None:
         assert action["enabled"] and action["allowed"] and action["changed_here"] == []
         assert [c["heading"] for c in page["columns"]][:2] == ["Name", "What they want"]
         assert page["results"][0]["enabled"] and page["results"][0]["shared"]
+        # Its Google account was disconnected.
+        assert page["results"][0]["credential_id"] is None
 
         changed = await http.put(f"{base}/actions/{tool.id}", json=_wire(_at(GUNTUR)))
         assert changed.status_code == 200, changed.text

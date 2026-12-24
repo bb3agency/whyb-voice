@@ -22,6 +22,10 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>;
  *  so the switches stand in one column. */
 const OPEN_PLACE = "sm:w-28 sm:shrink-0 sm:justify-end";
 
+/** Our own words go on in small letters; a problem that opens with a service's name keeps it. */
+const afterBut = (problem: string) =>
+  /^(Not|Needs)\b/.test(problem) ? `${problem.charAt(0).toLowerCase()}${problem.slice(1)}` : problem;
+
 export function ActionRow({
   title,
   summary,
@@ -71,7 +75,7 @@ export function ActionRow({
             ) : null}
             {problem ? (
               <StatusPill tone="warn" wrap>
-                {on ? `On, but ${problem.charAt(0).toLowerCase()}${problem.slice(1)}` : problem}
+                {on ? `On, but ${afterBut(problem)}` : problem}
               </StatusPill>
             ) : null}
           </p>

@@ -13,7 +13,7 @@ import { SavedTick } from "@/components/console/savedTick";
 import { TEXT_DANGER_LOOK } from "@/components/console/section";
 import { SheetLink } from "@/components/spreadsheetField";
 import { WrapAddress } from "@/components/wrapAddress";
-import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { useFreshRow } from "@/lib/useFreshRow";
 import {
@@ -26,6 +26,7 @@ import {
 import { StatusPill } from "@/components/console/statusPill";
 
 import { namesOf } from "../agents/actions/sharing";
+import { INTEGRATION_ACCOUNTS } from "./anchors";
 import { destinationName } from "./destinationName";
 
 /** On a phone the rest of a row stands under its name, past the icon. */
@@ -40,12 +41,14 @@ function Connection({ endpoint }: { endpoint: Endpoint }) {
   if (!endpoint.active) return null;
   const line =
     endpoint.kind === LEADSQUARED_KIND
-      ? "Its keys are saved"
+      ? endpoint.secret_fingerprint
+        ? "Its keys are saved"
+        : "Nothing is sent, its keys were removed. Add it again, then stop this one."
       : endpoint.kind !== SHEET_KIND
         ? "Signed, so you know it is us"
         : endpoint.secret_fingerprint
           ? "Google is connected"
-          : "Nothing is sent. Add it again, then stop this one.";
+          : "Nothing is sent. Connect Google Sheets and it carries on.";
   return (
     <p className="text-meta font-normal text-ink-muted">
       {line}
@@ -81,7 +84,6 @@ export function EndpointList({
   onStop,
   onRotate,
   onEdit,
-  onAddSheet,
   onRetry,
 }: {
   endpoints: ReturnType<typeof useEndpoints>;
@@ -96,8 +98,6 @@ export function EndpointList({
   onRotate: (endpoint: Endpoint) => void;
   /** Change the events and extras of an active destination. */
   onEdit: (endpoint: Endpoint) => void;
-  /** Add a sheet, for one whose Google account is gone; absent when this viewer cannot. */
-  onAddSheet?: () => void;
   /** The failed read's retry; defaults to asking for the destinations again. */
   onRetry?: () => void;
 }) {
@@ -174,10 +174,12 @@ export function EndpointList({
           <div
             className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:justify-end sm:gap-x-4 ${unlinked(endpoint) ? "" : "xl:flex-nowrap"}`}
           >
-            {onAddSheet && unlinked(endpoint) && (
-              <ActionButton variant="secondary-sm" disabled={busy} onClick={onAddSheet} aria-label={`Add ${endpoint.name ?? "the sheet"} again`}>
-                Add it again
-              </ActionButton>
+            {/* A new Google Sheets connection takes up every sheet whose own is gone, so adding
+                the sheet again would write each row twice. */}
+            {write.allowed && unlinked(endpoint) && (
+              <a href={`#${INTEGRATION_ACCOUNTS}`} className={SECONDARY_BUTTON_SM}>
+                Connect Google Sheets
+              </a>
             )}
             <ActionButton
               variant="secondary-sm"
