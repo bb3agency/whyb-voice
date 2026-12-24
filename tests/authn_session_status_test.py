@@ -13,6 +13,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -21,6 +22,7 @@ from apps.api.authn import service
 from apps.api.authn.cookies import cookie_name
 from apps.api.authn.sessions import issue_session, revoke_session
 from apps.api.core.errors import ProblemError
+from apps.api.core.ratelimit import resolve_rule
 from apps.api.core.settings import get_settings
 from apps.api.db.session import credential_session, tenant_session
 from apps.api.main import app
@@ -159,3 +161,12 @@ async def test_the_admin_realm_has_no_status_route() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url=API_ORIGIN) as http:
         response = await http.get("/v1/auth/admin/session/status")
     assert response.status_code in {404, 405}
+
+
+def test_opening_public_pages_does_not_spend_the_sign_in_allowance() -> None:
+    status, sign_in = resolve_rule(PATH, "GET"), resolve_rule("/v1/auth/client/session", "GET")
+    assert status is not None and status.profile == "public_read"
+    assert sign_in is not None and sign_in.profile == "auth"
+    edge = (Path(__file__).parents[1] / "infra/nginx/whyb.conf.template").read_text("utf-8")
+    block = edge.split(f"location = {PATH} {{", 1)[1].split("}", 1)[0]
+    assert "zone=client_api" in block

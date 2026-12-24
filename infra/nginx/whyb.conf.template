@@ -747,6 +747,15 @@ server {
     location = /healthz          { limit_req zone=health burst=5 nodelay; proxy_pass http://whyb_api; include /etc/nginx/snippets/whyb-proxy.conf; }
     location ^~ /healthz/        { limit_req zone=health burst=5 nodelay; proxy_pass http://whyb_api; include /etc/nginx/snippets/whyb-proxy.conf; }
 
+    # The public pages' "is this visitor signed in?" read, on every page load. Under the zone
+    # below, a few people opening pages behind one address spent the sign-in allowance and were
+    # then refused at sign-in. It takes no credential but the cookie, like any dashboard read.
+    location = /v1/auth/client/session/status {
+        limit_req zone=client_api burst=120 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+
     # Sessions and token exchange. The tightest zone in the set.
     location ^~ /v1/auth/ {
         limit_req zone=auth burst=5 nodelay;
