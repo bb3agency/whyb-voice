@@ -264,7 +264,11 @@ describe("SwipeActions", () => {
     }
     const { rerender } = render(<Row status="idle" />);
     // The swipe panel's own button (always in the DOM, shown on touch).
-    fireEvent.click(within(screen.getByRole("group", { name: "More actions for Venkat Rao" })).getByRole("button", { name: "Remove" }));
+    // A screen reader and the Tab key meet the action once, in the menu.
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    const swiped = screen.getByRole("button", { name: "Remove", hidden: true });
+    expect(swiped.tabIndex).toBe(-1);
+    fireEvent.click(swiped);
     const dialog = await screen.findByRole("dialog", { name: "Remove Venkat Rao?" });
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));

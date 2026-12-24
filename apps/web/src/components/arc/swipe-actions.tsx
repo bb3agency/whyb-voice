@@ -116,9 +116,12 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
         )}
       >
         {primary ? (
-          <div role="group" aria-label={`${primary.label}: ${label}`} className="col-start-1 row-start-1 hidden snap-start touch:flex">
+          // For the finger that swipes. The ⋯ menu holds the same actions, so a screen reader and the
+          // keyboard meet each once, there.
+          <div aria-hidden className="col-start-1 row-start-1 hidden snap-start touch:flex">
             <button
               type="button"
+              tabIndex={-1}
               onClick={() => choose(primary, true)}
               aria-disabled={primary.disabled || undefined}
               className={clsx(ACTION_BUTTON, "bg-brand-strong text-white")}
@@ -163,14 +166,14 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
 
         {secondary.length > 0 ? (
           <div
-            role="group"
-            aria-label={`More actions for ${label}`}
+            aria-hidden
             className={clsx("row-start-1 hidden snap-end touch:flex", primary ? "col-start-3" : "col-start-2")}
           >
             {secondary.map((action) => (
               <button
                 key={action.id}
                 type="button"
+                tabIndex={-1}
                 onClick={() => choose(action, true)}
                 aria-disabled={action.disabled || undefined}
                 aria-busy={action.status === "pending" || undefined}
