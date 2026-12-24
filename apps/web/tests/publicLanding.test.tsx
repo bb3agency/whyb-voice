@@ -117,7 +117,8 @@ describe("the landing page's claims", () => {
     const elsewhere = bodyText(container).replace(cost, "");
     expect(elsewhere).not.toContain("₹");
     expect(elsewhere).not.toMatch(/\bRs\.?\b/);
-    expect(elsewhere).not.toMatch(/\/mo\b|per month|per minute|\bfree\b|\btrial\b/i);
+    // "The first free time" is a gap in a diary, not an offer.
+    expect(elsewhere).not.toMatch(/\/mo\b|per month|per minute|\bfree\b(?! time)|\btrial\b/i);
     expect(elsewhere).not.toMatch(/pricing|no setup fee/i);
   });
 

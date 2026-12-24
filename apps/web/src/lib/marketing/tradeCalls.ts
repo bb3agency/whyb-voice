@@ -1,3 +1,4 @@
+import { lookup } from "@/lib/lookup";
 import { TRADE_PAGES } from "@/lib/site";
 
 /**
@@ -101,4 +102,7 @@ export const TRADE_CALLS: Readonly<Record<string, TradeCall>> = {
 };
 
 /** The trades the picker offers, in the site's own order: only one that has a call to show. */
-export const PICKER_TRADES = TRADE_PAGES.filter(({ slug }) => TRADE_CALLS[slug] !== undefined);
+export const PICKER_TRADES: readonly { slug: string; label: string; call: TradeCall }[] = TRADE_PAGES.flatMap(({ slug, label }) => {
+  const call = lookup(TRADE_CALLS, slug);
+  return call === undefined ? [] : [{ slug, label, call }];
+});

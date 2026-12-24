@@ -4,26 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { INLINE_LINK } from "@/components/marketing/pageShell";
-import { PICKER_TRADES, TRADE_CALLS, type TradeCall } from "@/lib/marketing/tradeCalls";
+import { PICKER_TRADES, type TradeCall } from "@/lib/marketing/tradeCalls";
 
 import { Head, NAME, Section, TRAY, WORDS } from "./frame";
 import { Tag } from "./mockups/kit";
 
-/**
- * The visitor picks their trade and sees a call of theirs: what was asked, what the agent said
- * and what it wrote down. It stands high on the page because an owner looks for themselves first.
- *
- * All eight are in the document and share one grid cell, so the page keeps its height when the
- * choice changes. `invisible` also takes the seven others out of the tab order and away from a
- * screen reader.
- */
+const AGENT_SIDE = "self-end rounded-br-sm bg-brand-soft";
+const CUSTOMER_SIDE = "self-start rounded-bl-sm border border-line bg-surface";
+
 function Bubble({ who, says }: { who: "Customer" | "Agent"; says: string }) {
   const agent = who === "Agent";
   return (
     <div
-      className={`max-w-[92%] min-w-0 wrap-anywhere rounded-2xl px-4 py-2.5 ${
-        agent ? "self-end rounded-br-sm bg-brand-soft" : "self-start rounded-bl-sm border border-line bg-surface"
-      }`}
+      className={`max-w-[92%] min-w-0 wrap-anywhere rounded-2xl px-4 py-2.5 ${agent ? AGENT_SIDE : CUSTOMER_SIDE}`}
     >
       <p className="text-base leading-6 text-ink-muted">{who}</p>
       <p className="text-base leading-6 text-pretty text-ink">{says}</p>
@@ -56,6 +49,14 @@ function Call({ call }: { call: TradeCall }) {
   );
 }
 
+/**
+ * The visitor picks their trade and sees a call of theirs: what was asked, what the agent said
+ * and what it wrote down. It stands high on the page because an owner looks for themselves first.
+ *
+ * All eight are in the document and share one grid cell, so the page keeps its height when the
+ * choice changes. `invisible` also takes the seven others out of the tab order and away from a
+ * screen reader.
+ */
 export function Trades({ does }: { does: Readonly<Record<string, string>> }) {
   const [chosen, setChosen] = useState(PICKER_TRADES[0]?.slug);
   return (
@@ -83,7 +84,7 @@ export function Trades({ does }: { does: Readonly<Record<string, string>> }) {
           })}
         </ul>
         <div className="grid min-w-0 grid-cols-1">
-          {PICKER_TRADES.map(({ slug, label }) => (
+          {PICKER_TRADES.map(({ slug, label, call }) => (
             <div
               key={slug}
               data-trade={slug}
@@ -92,7 +93,7 @@ export function Trades({ does }: { does: Readonly<Record<string, string>> }) {
               }`}
             >
               <h3 className="sr-only">{label}</h3>
-              <Call call={TRADE_CALLS[slug]!} />
+              <Call call={call} />
               <p className={`${NAME} mt-4 text-pretty`}>{does[slug]}</p>
               <p className={`${WORDS} mt-1`}>
                 <Link href={`/industries/${slug}`} className={INLINE_LINK}>
