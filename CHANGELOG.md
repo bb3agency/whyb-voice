@@ -10,6 +10,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
 - **A new home page.** Short, and it shows the product: a Telugu call being answered, the kinds of
   call, the real screens, and what a minute costs (D-1188).
+- **The other public pages show instead of tell.** Each opens on a short moving picture of the job it
+  describes, and the explanations open when you tap them: about four phone screens a page (D-1190).
 - **A call back that did not happen comes back to you.** The call turns to Needs you, with the time
   we missed. A business that may not call out no longer has its agent promise one (D-1189).
 - **After a declined card, paying again on the same screen is shown as on its way**, never as failed.
