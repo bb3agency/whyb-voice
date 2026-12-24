@@ -39,7 +39,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/trust",
-  title: "The rules on every dial — WHYB Voice",
+  title: "Calling rules on every call — WHYB Voice",
   description:
     "Each rule a WHYB Voice call keeps, how the product keeps it, and the published document " +
     "that says so.",

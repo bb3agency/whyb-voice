@@ -4,7 +4,7 @@ import { Head, Section } from "./frame";
 export function Capabilities() {
   return (
     <Section id="capabilities">
-      <Head title="What it can do">Start with one job. Add more any time.</Head>
+      <Head title="Takes calls. Makes calls.">Start with one job. Add more any time.</Head>
       <CallTypes />
     </Section>
   );

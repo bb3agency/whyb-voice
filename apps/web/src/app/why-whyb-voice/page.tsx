@@ -103,7 +103,7 @@ export default function WhyWhybPage() {
       <Chapter>
         <Band
           id="beyond-headcount"
-          title="What you gain"
+          title="Day and night, several calls at once"
           lede={
             <>
               At low volume, an agent and a telecaller cost about the same to run.{" "}

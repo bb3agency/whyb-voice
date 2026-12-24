@@ -330,7 +330,7 @@ const SITE_READS: readonly { href: string; title: string }[] = [
   { href: "/industries", title: "Industries" },
   { href: "/integrations", title: "All integrations" },
   { href: "/guides", title: "All guides" },
-  { href: "/solutions", title: "What your agent can do" },
+  { href: "/solutions", title: "Six phone jobs, one agent" },
   ...JOB_PAGES.map(({ slug, label }) => ({ href: `/jobs/${slug}`, title: label })),
 ];
 

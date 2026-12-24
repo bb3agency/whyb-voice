@@ -257,7 +257,7 @@ export default function SolutionsPage() {
   return (
     <MarketingPage>
       <PageHero
-        title="What your agent can do"
+        title="Six phone jobs, one agent"
         lede="Use your AI phone agent for one job or all six."
         scene={<JobsScene />}
       />

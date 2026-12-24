@@ -43,7 +43,7 @@ export const JOBS: readonly JobCopy[] = [
       "An agent that answers your business line, asks what you want asked, and writes each " +
       "caller down as a lead. How it runs and what you decide.",
     heading: "An AI receptionist for your phone",
-    lede: "It answers your line, asks your questions and saves each caller as a lead.",
+    lede: "It answers your line, asks your questions and saves callers as leads.",
     runs: [
       {
         title: "It answers your number",
