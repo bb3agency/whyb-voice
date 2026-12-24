@@ -64,12 +64,14 @@ from apps.api.agents.handoff import (
     on_duty,
     whisper_words,
 )
+from apps.api.agents.hosted_voices import hosted_voice_id
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.agents.service import (
     CREDIT_STOP_MESSAGE,
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     credit_stop_prompt,
 )
+from apps.api.agents.voice_pick import Gender, voice_gender
 from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.service import credits_exhausted
 from apps.api.core.alerting import alert
@@ -690,6 +692,7 @@ async def _take(
                     and not any(turn.speaker == "agent" for turn in back.turns),
                     comes_back=facts.may_return,
                     own_voice=await _own_voice(row, facts, agent, request),
+                    studio_gender=await _studio_gender(session, agent),
                     heard_by=await _heard_by(row, facts, agent, request),
                 ),
             )
@@ -756,6 +759,13 @@ async def _with_its_opening(
         except Exception as exc:  # the caller hears the opening spoken live either way
             log.warning("opening_sound_not_asked_for", extra={"error": type(exc).__name__})
     return built
+
+
+async def _studio_gender(session: AsyncSession, agent: HeldAgent) -> Gender | None:
+    """Of a Studio agent's voice, for a stand-in of the same: its sentence that it is an AI is
+    worded for it. A Gnani or Koyal voice's is in our own id of it."""
+    voice = agent.config.engine_byok_voice_id
+    return await voice_gender(session, hosted_voice_id("byok", voice)) if voice else None
 
 
 async def _own_voice(
