@@ -299,6 +299,9 @@ RULES: tuple[Rule, ...] = (
     Rule("/docs/**", "exempt"),
     Rule("/redoc/**", "exempt"),
     Rule("/v1/auth/**", "auth"),
+    # Asked by every public page load. Counted as sign-in traffic, a few visitors behind one
+    # address used up the allowance and nobody there could sign in for a minute.
+    Rule("/v1/auth/client/session/status", "public_read"),
     Rule("/hooks/v1/ingest/**", "webhook_ingest"),
     Rule("/hooks/v1/razorpay", "webhook_payment"),
     Rule("/hooks/v1/kyc/**", "webhook_verification"),
