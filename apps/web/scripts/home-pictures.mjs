@@ -2,18 +2,17 @@
  * The home page's pictures of the console (`public/brand/home/{calls,call,leads}*.webp`): the
  * real screens, photographed on made-up people.
  *
- *   node scripts/home-pictures.mjs <console origin> <out folder>
+ *   node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id>
  *
- * The origin is a `next dev` whose API answers sample data, never a client's account. Writes
+ * The origin is a `next dev` whose API answers sample data, never a client's account; the slug and
+ * the finished call are that sample's own. Writes
  * PNGs; convert them to WebP at 1680px (computer) and 640px (phone) wide. Phone numbers are
  * masked in the page before the picture is taken, so none can be dialled.
  */
 import { chromium } from "playwright-core";
 
-const [origin, out] = process.argv.slice(2);
-if (!origin || !out) throw new Error("usage: node scripts/home-pictures.mjs <console origin> <out folder>");
-const slug = process.env.SAMPLE_SLUG ?? "sri-clinic";
-const call = process.env.SAMPLE_CALL ?? "0190a1b2-c3d4-7e5f-8a9b-949801000001";
+const [origin, out, slug, call] = process.argv.slice(2);
+if (!call) throw new Error("usage: node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id>");
 const SCREENS = { calls: "calls", call: `calls/${call}`, leads: "leads" };
 const SIZES = {
   "": { viewport: { width: 1120, height: 760 } },
