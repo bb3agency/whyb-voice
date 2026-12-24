@@ -243,7 +243,7 @@ describe("the landing page's claims", () => {
      * page qualifies it immediately.
      */
     expect(text).toContain(
-      "An Indian COMPANY turns what your caller says into text, speaks for the agent on our " +
+      "An Indian company turns what your caller says into text, speaks for the agent on our " +
         "cheaper voice, and does the first reading of each transcript after the call",
     );
     expect(text).toContain(
@@ -255,7 +255,7 @@ describe("the landing page's claims", () => {
      * silent on the voice reads as covering it.
      */
     expect(text).toContain(
-      "the VOICE your caller hears is a different vendor again",
+      "the voice your caller hears is a different vendor again",
     );
     // The backup platform is in the United States, and says so here as on the sub-processor page.
     expect(text).toContain("A hosted voice platform in the United States is kept ready as a backup");

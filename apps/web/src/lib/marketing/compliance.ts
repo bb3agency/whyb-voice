@@ -96,13 +96,13 @@ export const COMPLIANCE_INVARIANTS: readonly {
  */
 export const WHERE_IT_RUNS =
   "Every call is run by our own program, on services we hold accounts with. An Indian " +
-  "COMPANY turns what your caller says into text, speaks for the agent on our cheaper " +
+  "company turns what your caller says into text, speaks for the agent on our cheaper " +
   "voice, and does the first reading of each transcript after the call. That the company is " +
   "Indian does not mean the data stays in India: its own published privacy policy permits it " +
   "to process personal data outside India, including on United States cloud infrastructure. " +
   "The language model that answers " +
   "your caller comes from a provider that lets us choose no region, so assume the sound " +
-  "and the words of a call leave India while it lasts. On our dearer voice, the VOICE your " +
+  "and the words of a call leave India while it lasts. On our dearer voice, the voice your " +
   "caller hears is a different vendor again, which has not been established to process in " +
   "India. A hosted voice platform in the United States is kept ready as a backup, and runs " +
   "calls only while we have switched them to it. The sub-processor page says which part is " +
