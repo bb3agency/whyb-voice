@@ -73,7 +73,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.redis import get_redis
 from apps.api.crm.assist import ASSIST_FEATURE_KB_OCR
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
     assert_public_http_url,
@@ -786,6 +786,7 @@ SELECT u.id, u.tenant_id, u.source_id, u.source_url, u.content_digest
 FROM kb_uploads u
 WHERE u.source_kind = 'url'
   AND (u.last_checked_at IS NULL OR u.last_checked_at < :due)
+  AND u.tenant_id <> ALL(:closed)
 ORDER BY u.last_checked_at NULLS FIRST
 LIMIT :limit
 """
@@ -811,6 +812,7 @@ _STALLED_SQL = """
 SELECT u.tenant_id, u.source_id
 FROM kb_uploads u
 WHERE u.ingest_status = ANY(:statuses) AND u.updated_at < :stale
+  AND u.tenant_id <> ALL(:closed)
 ORDER BY u.updated_at
 LIMIT :limit
 """
@@ -839,7 +841,32 @@ LIMIT :limit
 """
 
 
-async def _unpublished_typed_sources(now: datetime) -> list[tuple[UUID, UUID]]:
+#: `assert_account_open`'s two conditions, read once for the fleet.
+_CLOSED_TENANTS_SQL = (
+    "SELECT id FROM organizations WHERE deleted_at IS NOT NULL OR status = 'churned'"
+)
+
+
+async def _closed_tenants() -> frozenset[UUID]:
+    """Accounts the sweep leaves alone: every publish to one is refused (`account_closed`), so
+    its rows would fail each tick and hold places in the capped reads. A reopened account is
+    out of this set and catches up on the next tick.
+
+    `admin_session`, because `organizations` answers an untenanted session with no rows."""
+    async with admin_session() as session:
+        rows = await session.execute(text(_CLOSED_TENANTS_SQL))
+        return frozenset(UUID(str(row)) for row in rows.scalars())
+
+
+async def _open_tenants_holding_knowledge(closed: frozenset[UUID]) -> list[UUID]:
+    from apps.workers.kb_gloss import tenants_holding_knowledge
+
+    return [tenant for tenant in await tenants_holding_knowledge() if tenant not in closed]
+
+
+async def _unpublished_typed_sources(
+    now: datetime, closed: frozenset[UUID]
+) -> list[tuple[UUID, UUID]]:
     """`(tenant_id, source_id)` for every typed source `_UNPUBLISHED_TYPED_SQL` names.
 
     Per tenant, because `kb_sources` is FORCE-RLS'd and answers an untenanted session with
@@ -848,11 +875,9 @@ async def _unpublished_typed_sources(now: datetime) -> list[tuple[UUID, UUID]]:
     (`fleet_walk.WalkCursor`), so a few tenants with many stuck sources cannot take every
     slot of every tick while the tenants after them wait.
     """
-    from apps.workers.kb_gloss import tenants_holding_knowledge
-
     found: list[tuple[UUID, UUID]] = []
     cursor = WalkCursor("kb_unpublished_typed")
-    for tenant_id in await cursor.order(await tenants_holding_knowledge()):
+    for tenant_id in await cursor.order(await _open_tenants_holding_knowledge(closed)):
         remaining = MAX_RETRIES_PER_TICK - len(found)
         if remaining <= 0:
             break
@@ -888,14 +913,12 @@ WHERE u.id = :id
 MAX_REPARSE_PER_TICK: Final = 10
 
 
-async def _stale_parses() -> list[tuple[UUID, UUID]]:
+async def _stale_parses(closed: frozenset[UUID]) -> list[tuple[UUID, UUID]]:
     """`(tenant_id, upload_id)` of live text uploads read by an older reading, per tenant
     for `_unpublished_typed_sources`' reason (FORCEd RLS)."""
-    from apps.workers.kb_gloss import tenants_holding_knowledge
-
     found: list[tuple[UUID, UUID]] = []
     cursor = WalkCursor("kb_stale_parse")
-    for tenant_id in await cursor.order(await tenants_holding_knowledge()):
+    for tenant_id in await cursor.order(await _open_tenants_holding_knowledge(closed)):
         remaining = MAX_REPARSE_PER_TICK - len(found)
         if remaining <= 0:
             break
@@ -1043,6 +1066,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     """
     now = datetime.now(UTC)
     redriven = 0
+    closed = await _closed_tenants()
     async with untenanted_session() as session:
         stalled = (
             await session.execute(
@@ -1051,13 +1075,18 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
                     "statuses": list(UPLOAD_RETRYABLE),
                     "stale": now - RETRY_STALLED_AFTER,
                     "limit": MAX_RETRIES_PER_TICK,
+                    "closed": list(closed),
                 },
             )
         ).all()
         due = (
             await session.execute(
                 text(_DUE_LINKS_SQL),
-                {"due": now - RESCRAPE_AFTER, "limit": MAX_LINKS_PER_TICK},
+                {
+                    "due": now - RESCRAPE_AFTER,
+                    "limit": MAX_LINKS_PER_TICK,
+                    "closed": list(closed),
+                },
             )
         ).all()
 
@@ -1086,7 +1115,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     # lost. Through the JOB, for the reason the re-drive above goes through
     # `ingest_kb_source`.
     published = 0
-    for tenant_id, source_id in await _unpublished_typed_sources(now):
+    for tenant_id, source_id in await _unpublished_typed_sources(now, closed):
         try:
             await publish_kb_source(ctx, {"tenant_id": str(tenant_id), "source_id": str(source_id)})
         except Exception as exc:
@@ -1098,14 +1127,14 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     # again from the file we hold, so a deploy that changes the reading reaches every live
     # file within a few ticks with nobody uploading anything.
     reparsed = 0
-    for tenant_id, upload_id in await _stale_parses():
+    for tenant_id, upload_id in await _stale_parses(closed):
         try:
             if await reparse_kb_upload(tenant_id=tenant_id, upload_id=upload_id) == "new_version":
                 reparsed += 1
         except Exception as exc:
             _sweep_item_failed(failures, "reparse", upload_id, exc)
 
-    caught_up = await _catch_up_agents(failures)
+    caught_up = await _catch_up_agents(failures, closed)
 
     names = await _due_link_sources(due)
 
@@ -1168,7 +1197,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     )
 
 
-async def _catch_up_agents(failures: list[str]) -> int:
+async def _catch_up_agents(failures: list[str], closed: frozenset[UUID]) -> int:
     """Bring every agent of every tenant holding knowledge up to that knowledge (D-689).
 
     The sweep's arm of `kb/service.catch_up_agent`: an agent created or restored after its
@@ -1177,12 +1206,10 @@ async def _catch_up_agents(failures: list[str]) -> int:
     neighbours; an agent whose tenant is mid-publish is skipped (TRY-lock) and selected
     again next tick. Returns the agents that changed.
     """
-    from apps.workers.kb_gloss import tenants_holding_knowledge
-
     changed = 0
     visited = 0
     async for tenant_id in resumed_walk(
-        "kb_catch_up", await tenants_holding_knowledge(), WalkBudget()
+        "kb_catch_up", await _open_tenants_holding_knowledge(closed), WalkBudget()
     ):
         # Checked before the tenant is handled, so the next tick starts with it.
         if visited >= MAX_CATCH_UP_AGENTS_PER_TICK:

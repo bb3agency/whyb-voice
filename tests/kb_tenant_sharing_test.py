@@ -279,5 +279,5 @@ async def test_past_the_cap_every_tenant_is_caught_up_in_turn(
     monkeypatch.setattr(kb_service, "catch_up_agent", record)
     monkeypatch.setattr(kb_ingest, "MAX_CATCH_UP_AGENTS_PER_TICK", 1)
     for _ in tenants:
-        await kb_ingest._catch_up_agents([])
+        await kb_ingest._catch_up_agents([], frozenset())
     assert sorted(reached) == sorted(tenants)

@@ -215,7 +215,7 @@ async def test_a_refused_automatic_publish_goes_live_on_the_next_sweep(
     # The re-drive and link arms read fleet-wide, so on a shared database they would act on
     # other tests' uploads; this test is about the typed arm only.
     _quiet_fleet_wide_arms(monkeypatch)
-    assert await kb_ingest._unpublished_typed_sources(datetime.now(UTC)) == [
+    assert await kb_ingest._unpublished_typed_sources(datetime.now(UTC), frozenset()) == [
         (tenant_id, uuid.UUID(str(created["id"])))
     ]
     outcome = await kb_ingest.sweep_kb_uploads({})
@@ -245,8 +245,8 @@ async def test_the_typed_arm_starts_where_the_last_capped_tick_stopped(
 
     monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _these_tenants)
     monkeypatch.setattr(kb_ingest, "MAX_RETRIES_PER_TICK", 1)
-    first = await kb_ingest._unpublished_typed_sources(datetime.now(UTC))
-    second = await kb_ingest._unpublished_typed_sources(datetime.now(UTC))
+    first = await kb_ingest._unpublished_typed_sources(datetime.now(UTC), frozenset())
+    second = await kb_ingest._unpublished_typed_sources(datetime.now(UTC), frozenset())
     assert sorted([*first, *second]) == sorted(stale)
 
 
@@ -335,6 +335,75 @@ async def test_one_item_that_raises_does_not_stop_the_rest_of_the_sweep(
             )
 
 
+async def test_the_sweep_leaves_a_closed_account_alone_until_it_is_reopened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every publish to a closed account is refused, so its agents failed the tick every half
+    hour, and its stalled rows, the oldest in the fleet, held places in the capped reads."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    owner = await _member(tenant_id)
+    typed = await _member_submission(tenant_id, agent_id, owner)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE kb_sources SET updated_at = now() - interval '2 hours' WHERE id = :s"),
+            {"s": typed["id"]},
+        )
+        stalled = await uploads.create_link(
+            session,
+            tenant_id=tenant_id,
+            name="Price list",
+            url="https://example.com/prices",
+            submitted_by=owner,
+            auto_approve=True,
+        )
+        await session.execute(
+            text(
+                "UPDATE kb_uploads SET ingest_status = 'received', "
+                "updated_at = timestamptz '2000-01-01 00:00:00+00' WHERE id = :u"
+            ),
+            {"u": stalled["id"]},
+        )
+    redriven = _quiet_fleet_wide_arms(monkeypatch)
+    caught_up: list[uuid.UUID] = []
+
+    async def _catch_up(_session: Any, *, tenant_id: uuid.UUID, agent_id: uuid.UUID) -> bool:
+        caught_up.append(agent_id)
+        return False
+
+    async def _only_this_tenant() -> list[uuid.UUID]:
+        return [tenant_id]
+
+    monkeypatch.setattr(kb_ingest.kb_service, "catch_up_agent", _catch_up)
+    monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _only_this_tenant)
+
+    async def _status(status: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE organizations SET status = :s WHERE id = :t"),
+                {"s": status, "t": tenant_id},
+            )
+
+    try:
+        await _status("churned")
+        await kb_ingest.sweep_kb_uploads({})
+        assert str(stalled["source_id"]) not in redriven
+        assert caught_up == []
+        assert (await _source(tenant_id, typed["id"])).is_active is False
+
+        await _status("active")
+        await kb_ingest.sweep_kb_uploads({})
+        assert str(stalled["source_id"]) in redriven
+        assert caught_up == [agent_id]
+        assert (await _source(tenant_id, typed["id"])).is_active is True
+    finally:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE kb_uploads SET ingest_status = 'error' WHERE id = :u"),
+                {"u": stalled["id"]},
+            )
+
+
 async def test_the_sweep_publishes_an_admin_approved_source_that_never_went_live(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -361,7 +430,7 @@ async def test_the_sweep_publishes_an_admin_approved_source_that_never_went_live
 
     monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _only_this_tenant)
     _quiet_fleet_wide_arms(monkeypatch)
-    assert await kb_ingest._unpublished_typed_sources(datetime.now(UTC)) == [
+    assert await kb_ingest._unpublished_typed_sources(datetime.now(UTC), frozenset()) == [
         (tenant_id, uuid.UUID(str(seeded["id"])))
     ]
     outcome = await kb_ingest.sweep_kb_uploads({})
