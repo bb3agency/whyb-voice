@@ -27,12 +27,13 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.events import TERMINAL_STATUSES
-from whyb_shared.lead_fields import business_only, with_core
+from whyb_shared.lead_fields import with_core
 
 from apps.api.billing.rates import PREPAID_TIERS, ROUNDING
 from apps.api.billing.service import get_balance, plan_tier_of
 from apps.api.billing.trials import read_trial
 from apps.api.campaigns import routes as campaign_routes
+from apps.api.campaigns.notes import account_fields
 from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import credits_exhausted
@@ -150,19 +151,11 @@ _AGENT_SQL: Final = (
     "SELECT id, name, direction, status, language_primary, engine_agent_ref, created_at "
     "FROM agents WHERE deleted_at IS NULL AND archived_at IS NULL"
 )
-_SCHEMA_SQL: Final = (
-    "SELECT DISTINCT ON (agent_id) agent_id, fields FROM extraction_schemas "
-    "WHERE agent_id = ANY(:ids) ORDER BY agent_id, version DESC"
-)
 
 
 async def _agents(session: AsyncSession, rows: list[Any]) -> list[s.PublicAgentOut]:
-    ids = [r[0] for r in rows]
-    fields = (
-        {r[0]: r[1] for r in (await session.execute(text(_SCHEMA_SQL), {"ids": ids})).all()}
-        if ids
-        else {}
-    )
+    # What its campaigns and lines note, which is what its calls capture (D-1028).
+    noted = {r[0]: await account_fields(session, agent_id=r[0]) for r in rows}
     return [
         s.PublicAgentOut(
             id=r[0],
@@ -175,7 +168,7 @@ async def _agents(session: AsyncSession, rows: list[Any]) -> list[s.PublicAgentO
                 s.PublicCaptureFieldOut(
                     key=f.key, label=f.label, type=f.type, choices=f.enum_values or None
                 )
-                for f in with_core(business_only(fields.get(r[0]) or []))
+                for f in with_core(noted[r[0]])
             ],
             created_at=r[6],
         )

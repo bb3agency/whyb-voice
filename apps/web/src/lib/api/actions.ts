@@ -13,7 +13,7 @@
  * module does not try to recompute "is it live".
  */
 
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { accountAction, withAccountCode } from "./accountCode";
 import { apiRequest, type Session } from "./client";
@@ -139,6 +139,13 @@ export function useReplaceCredential(session: Session) {
   });
 }
 
+/** What an account coming or going changes: the actions that use it, and the destinations it
+ *  writes, which say whether their account is there. */
+function accountsChanged(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: ["actions"] });
+  void client.invalidateQueries({ queryKey: ["endpoints"] });
+}
+
 /**
  * Disconnect an account. Every action using it leaves the live agents at once and, if a
  * caller still reaches one, the agent says it cannot do that right now.
@@ -152,7 +159,7 @@ export function useDeleteCredential(session: Session) {
           method: "DELETE",
         }),
       ),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["actions"] }),
+    onSuccess: () => accountsChanged(client),
   });
 }
 
@@ -201,7 +208,7 @@ export function useOAuthComplete(session: Session) {
         body: { code, state, accounts_server: accountsServer, replaces },
       }),
     // Every agent's actions too: a reconnected account is what had stopped them.
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["actions"] }),
+    onSuccess: () => accountsChanged(client),
   });
 }
 

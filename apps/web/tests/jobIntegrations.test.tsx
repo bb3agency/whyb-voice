@@ -291,6 +291,16 @@ describe("after the call", () => {
     await waitFor(() => expect((screen.getByRole("switch", { name: "All calls, Calls tab" }) as HTMLInputElement).checked).toBe(false));
   });
 
+  it("says a sheet whose Google account was disconnected is written by nothing", async () => {
+    await render({ [JOB]: page({ results: [{ ...ALL_CALLS, credential_id: null }] }) });
+    expect(await screen.findByText("On, but not connected")).toBeTruthy();
+  });
+
+  it("keeps a service's name as it is written when it stopped working", async () => {
+    await render({ [JOB]: page({ actions: [{ ...ORDER, enabled: true, stopped: "WhatsApp stopped working" }] }) });
+    expect(await screen.findByText("On, but WhatsApp stopped working")).toBeTruthy();
+  });
+
   it("offers no spreadsheet where the deployment cannot write to one", async () => {
     await render({
       [JOB]: page({ results: [] }),

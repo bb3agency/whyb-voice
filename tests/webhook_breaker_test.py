@@ -265,6 +265,9 @@ def test_the_notice_names_the_host_never_the_address() -> None:
     assert "since 7 Nov 2026" in email.text, "the IST day"
     assert "Resume" in email.text and "/c/ravi/integrations" in email.text
     assert webhooks_breaker.destination_words("google_sheets", None) == "your Google Sheet"
+    # A business can have one for each campaign (D-1178), so the notice says which.
+    named = webhooks_breaker.destination_words("google_sheets", None, name="Diwali calls")
+    assert named == "your Google Sheet “Diwali calls”"
 
 
 async def test_a_test_delivery_is_signed_marked_and_tried_once(

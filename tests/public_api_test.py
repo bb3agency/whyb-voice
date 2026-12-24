@@ -53,6 +53,32 @@ async def test_every_answer_says_its_version_and_its_limits() -> None:
     assert unknown.status_code == 400 and unknown.json()["type"].endswith("api_version_unknown")
 
 
+async def test_an_agent_captures_what_its_campaigns_and_lines_note() -> None:
+    """A call notes its campaign's or line's list (D-1028), so those are the keys a call event's
+    `fields` carries and the ones a developer has to be told."""
+    tenant_id, agent_id, _h, key = await _keyed()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, name, agent_id, extraction_fields) "
+                "VALUES (gen_random_uuid(), :t, 'Desk', :a, CAST(:f AS jsonb))"
+            ),
+            {
+                "t": tenant_id,
+                "a": agent_id,
+                "f": '[{"key": "boat_length", "label": "Boat length", "type": "text", '
+                '"reason": "How long the boat is."}]',
+            },
+        )
+    async with _client() as http:
+        one = await http.get(f"/api/v1/agents/{agent_id}", headers=key)
+        listed = await http.get("/api/v1/agents", headers=key)
+    assert one.status_code == 200, one.text
+    keys = [f["key"] for f in one.json()["capture_fields"]]
+    assert keys[0] == "name" and "boat_length" in keys
+    assert [a for a in listed.json()["data"] if a["id"] == str(agent_id)] == [one.json()]
+
+
 async def test_a_call_goes_through_the_gate_and_a_retry_rings_once() -> None:
     tenant_id, agent_id, _h, key = await _keyed()
     body = {"phone": _number(), "agent_id": str(agent_id), "reason": "Confirm the visit"}

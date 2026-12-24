@@ -27,9 +27,11 @@ from typing import Any
 
 import apps.workers.pipeline as pipeline_module
 import pytest
+from apps.api.campaigns.job_ref import Job
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
+from apps.api.integrations import job_destinations
 from apps.api.integrations import service as integrations
 from sqlalchemy import text
 from tests.poller_guarantee_test import _age, _staged
@@ -168,6 +170,40 @@ async def test_a_deliverable_endpoint_is_still_owed_a_fanout() -> None:
         "a tenant with a live CRM endpoint and no fan-out is exactly the call the poller "
         "exists to re-drive"
     )
+    await _forget_queued_work(tenant_id)
+
+
+async def test_a_call_of_a_job_that_sends_nowhere_is_owed_nothing() -> None:
+    """A destination only some campaigns and lines use (D-1178) is not told about a call of
+    another, or of none, so the call is not waiting for it."""
+    tenant_id, agent_ref, execution_id = await _staged("fanoutjob")
+    snapshot = await _settled_call(tenant_id, agent_ref, execution_id)
+    endpoint_id = await _webhook_endpoint(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await job_destinations.set_every_call(session, endpoint_id=endpoint_id, every_call=False)
+    assert await pipeline_module._pipeline_settled("fake", snapshot) == "settled"
+
+    line_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, name, agent_id) "
+                "SELECT :line, tenant_id, 'Desk', agent_id FROM calls WHERE engine_call_id = :e"
+            ),
+            {"line": line_id, "e": execution_id},
+        )
+        await session.execute(
+            text("UPDATE calls SET inbound_line_id = :line WHERE engine_call_id = :e"),
+            {"line": line_id, "e": execution_id},
+        )
+        job = Job("line", line_id)
+        await job_destinations.choose(session, job=job, endpoint_id=endpoint_id, enabled=True)
+    assert await pipeline_module._pipeline_settled("fake", snapshot) == "unfinished_pipeline"
+
+    async with tenant_session(tenant_id) as session:
+        await job_destinations.set_every_call(session, endpoint_id=endpoint_id, every_call=True)
+        await job_destinations.choose(session, job=job, endpoint_id=endpoint_id, enabled=False)
+    assert await pipeline_module._pipeline_settled("fake", snapshot) == "settled"
     await _forget_queued_work(tenant_id)
 
 

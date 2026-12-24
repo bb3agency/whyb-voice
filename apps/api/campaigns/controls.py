@@ -35,6 +35,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
+from apps.api.actions.jobs import follow_agent
 from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable
 from apps.api.agents.opening_notices import queue_holder_opening_notices
@@ -42,6 +43,7 @@ from apps.api.callbacks.service import call_off_for_stopped_campaigns
 from apps.api.campaigns import agent_move, improve, workspace
 from apps.api.campaigns.business_window import validated_days
 from apps.api.campaigns.engine_agent import end_campaign_agent
+from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.service import (
     DEFAULT_RETRY_POLICY,
     add_contacts,
@@ -284,10 +286,17 @@ async def update_draft(
         await rename_campaign(session, campaign_id=campaign_id, name=str(changes["name"]))
         return ["name"]
     move: _Move | None = None
+    was_agent: UUID | None = None
     if "agent_id" in changes:
         await assert_visible(session, "agent", changes["agent_id"])
         await assert_assignable(session, changes["agent_id"])
         move = await _agent_move(session, campaign_id, changes["agent_id"])
+        was_agent = (
+            await session.execute(
+                text("SELECT agent_id FROM campaigns WHERE id = :cid FOR UPDATE"),
+                {"cid": campaign_id},
+            )
+        ).scalar()
     if "number_id" in changes:
         await assert_visible(session, "phone_number", changes["number_id"])
     if "classification" in changes:
@@ -344,6 +353,13 @@ async def update_draft(
                 remediation="Duplicate it to change anything else.",
             )
         raise _not_a_draft(status, "edited")
+    if was_agent is not None and was_agent != changes["agent_id"]:
+        await follow_agent(
+            session,
+            job=Job("campaign", campaign_id),
+            from_agent=was_agent,
+            to_agent=changes["agent_id"],
+        )
     if {"purpose", "goal", "agent_id"} & set(values):
         # Why a campaign calls is part of what its agent does (`agents/caller_help`).
         owner = (

@@ -27,8 +27,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
+from apps.api.actions.jobs import follow_agent
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.campaigns import agent_move, script_history, step_outcomes
+from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.notes import starting_fields
 from apps.api.campaigns.workspace import (
     MAIN_TASK_MAX,
@@ -338,6 +340,14 @@ async def update_line(
         await session.execute(
             text(f"UPDATE inbound_lines SET {', '.join(sets)}, updated_at = now() WHERE id = :lid"),
             params,
+        )
+    if voice_changed:
+        assert agent_id is not None
+        await follow_agent(
+            session,
+            job=Job("line", line_id),
+            from_agent=UUID(str(row.agent_id)),
+            to_agent=agent_id,
         )
     if main_task is not None:
         await queue_job(session, "line", line_id)

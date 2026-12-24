@@ -766,8 +766,16 @@ async def test_the_listed_sheet_says_a_credential_is_attached_without_disclosing
     secret. The fingerprint therefore answers exactly one question — is a credential
     attached — and the reference itself never leaves the database."""
     tenant_id = await _tenant()
-    attached = await _seed_sheet(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        google = (
+            await creds.create_credential(
+                session, tenant_id=tenant_id, kind="google_sheets", label="Google", secret="1//r"
+            )
+        ).id
+    attached = await _seed_sheet(tenant_id, secret_ref=str(google))
+    # Never given an account, and one whose Google account was disconnected since.
     bare = await _seed_sheet(tenant_id, secret_ref=None)
+    lost = await _seed_sheet(tenant_id, secret_ref=str(uuid7()))
 
     async with tenant_session(tenant_id) as session:
         listed = await list_endpoints(session, limit=200, _=None)  # type: ignore[arg-type]
@@ -775,8 +783,9 @@ async def test_the_listed_sheet_says_a_credential_is_attached_without_disclosing
     by_id = {row.id: row for row in listed}
     assert by_id[attached].secret_fingerprint is not None
     assert by_id[bare].secret_fingerprint is None
+    assert by_id[lost].secret_fingerprint is None
     body = json.dumps([row.model_dump(mode="json") for row in listed])
-    assert "sm://" not in body and CREDENTIAL_REF not in body
+    assert str(google) not in body
 
 
 async def test_no_credential_reference_reaches_a_log_line(
