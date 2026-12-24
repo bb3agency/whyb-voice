@@ -205,7 +205,7 @@ function GenerateScript({
         disabled={!canWrite || savingLanguage || !hasTask || (space.proposal != null && !(failed && retryable(space.proposal.reason)))}
         reason={reason}
         refusal={refusal}
-        label={GENERATE_LABEL}
+        label={space.script != null ? "Write it again" : GENERATE_LABEL}
         inline
         // The notice under it holds the one Try again.
         again={failed && retryable(space.proposal?.reason)}

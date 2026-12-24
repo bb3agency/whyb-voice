@@ -120,6 +120,15 @@ describe("Pip writing a campaign's script", () => {
     expect(sent.proposal_id ?? null).toBeNull();
   });
 
+  it("offers to write again once there is a script, as an Inbound line does", async () => {
+    await render({
+      [`${base}/workspace`]: workspaceFixture({ source_ids: [SOURCE_ID], script: SCRIPT }),
+      [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
+    });
+    expect(await screen.findByRole("button", { name: "Write it again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Let Pip write it" })).toBeNull();
+  });
+
   it("sends the tone and the note with Generate", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
     fireEvent.change(await screen.findByLabelText("Tone"), { target: { value: "respectful" } });

@@ -79,7 +79,7 @@ export function CampaignSettings({
 function Group({ title, beside, children }: { title: string; beside: boolean; children: ReactNode }) {
   return (
     // The fold's own rule stands over the first group, and over the second where they are side by side.
-    <div className={`@container min-w-0 border-line not-first:border-t ${beside ? "md:border-t-0" : ""}`}>
+    <div className={`@container min-w-0 border-line ${beside ? "max-md:not-first:border-t" : "not-first:border-t"}`}>
       <h3 className="pt-3 text-meta font-semibold text-ink-muted">{title}</h3>
       <dl className="divide-y divide-line">{children}</dl>
     </div>
