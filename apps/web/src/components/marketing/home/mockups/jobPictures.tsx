@@ -26,13 +26,14 @@ function Rows({ children }: { children: ReactNode }) {
   return <span className="flex w-full flex-col gap-2">{children}</span>;
 }
 
+const AGENT_SIDE = "self-end rounded-br-sm bg-brand-soft";
+const CALLER_SIDE = "self-start rounded-bl-sm border border-line bg-surface";
+
 function Says({ who, words, step }: { who: string; words: string; step: 1 | 2 | 3 | 4 }) {
   const agent = who.startsWith("Agent");
   return (
     <span
-      className={`mk-rise mk-s${step} max-w-[88%] rounded-2xl px-3.5 py-2 ${
-        agent ? "self-end rounded-br-sm bg-brand-soft" : "self-start rounded-bl-sm border border-line bg-surface"
-      }`}
+      className={`mk-rise mk-s${step} max-w-[88%] rounded-2xl px-3.5 py-2 ${agent ? AGENT_SIDE : CALLER_SIDE}`}
     >
       <span className="block text-sm leading-5 text-ink-muted">{who}</span>
       <span className="block text-[15px] leading-5 text-ink">{words}</span>
