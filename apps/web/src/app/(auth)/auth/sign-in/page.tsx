@@ -18,7 +18,6 @@
  */
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Providers } from "@/app/providers";
@@ -33,6 +32,7 @@ import {
   CLIENT_FORGOT_PATH,
   clientAuthn,
 } from "@/lib/authn/clientAuthn";
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import { withCarriedPartnerCode } from "@/lib/api/partners";
 import { ClientGuestOnly } from "@/lib/authn/clientSession";
 import { lastPlace, type LastPlace } from "@/lib/authn/lastPlace";
@@ -93,9 +93,9 @@ function GetStarted() {
   return (
     <AuthFoot>
       New to WHYB Voice?{" "}
-      <Link href={href} className={INLINE_LINK}>
+      <AppHostLink href={href} className={INLINE_LINK}>
         Get started
-      </Link>
+      </AppHostLink>
       <span className="mt-1 block">Invited? Open the link in your email.</span>
     </AuthFoot>
   );

@@ -21,6 +21,7 @@ import { SetupFrame, SetupHeading, SetupPanel } from "@/components/authn/setupFr
 import { WayIn } from "@/components/authn/wayIn";
 import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
 import { inviteLink } from "@/lib/api/members";
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import { withCarriedPartnerCode } from "@/lib/api/partners";
 import {
   CLIENT_CONSOLE_PATH,
@@ -196,9 +197,9 @@ function WaysOn({
       <div className="space-y-1 text-center text-body text-ink-muted">
         <p>
           New to WHYB Voice?{" "}
-          <Link href={withCarriedPartnerCode("/signup", setOutFor)} className={INLINE_LINK}>
+          <AppHostLink href={withCarriedPartnerCode("/signup", setOutFor)} className={INLINE_LINK}>
             Get started
-          </Link>
+          </AppHostLink>
         </p>
         {setOutFor === null ? <p>Sent by a partner? Open their link again.</p> : null}
       </div>
