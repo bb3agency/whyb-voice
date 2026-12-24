@@ -313,10 +313,8 @@ describe("the landing page's claims", () => {
     // unqualified form the page had; the surviving sentence says what cannot be
     // overridden and names the thing it is about.
     expect(text).not.toMatch(/no (configuration|setting) that turns it off/i);
-    expect(text).toContain("It never denies being an AI");
-    expect(text).toMatch(
-      /whether it volunteers that line[^.]*is your setting/i,
-    );
+    expect(text).toContain("Says it is an AI when asked");
+    expect(text).toMatch(/you choose whether it says so at the start of a call/i);
   });
 
   it("does not advertise a self-serve door the deployment has switched off", async () => {

@@ -278,7 +278,7 @@ export function PrivateScene() {
 export function RulesScene() {
   const tile = "flex min-w-0 flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-5 text-center";
   return (
-    <Scene label="Four rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, the agent never denies being an AI, and recordings are kept at least 90 days.">
+    <Scene label="Four rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, the agent says it is an AI when asked, and recordings are kept at least 90 days.">
       <span className="grid grid-cols-1 gap-2 min-[21rem]:grid-cols-2">
         <span className={tile}>
           <svg viewBox="0 0 64 64" className="size-16 -rotate-90">

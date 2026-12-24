@@ -74,10 +74,10 @@ export function WorkedMonthBand({
 
 /** Where each rule is written down: a section of a published legal document. */
 const RULE_SOURCES: Record<string, { href: string; label: string }> = {
-  "9am to 9pm, always": { href: "/legal/acceptable-use#hours", label: "Calling hours" },
-  "Do-not-call is checked first": { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
-  "It never denies being an AI": { href: "/legal/acceptable-use#disclosure", label: "Disclosure" },
-  "Recordings are kept for at least 90 days": { href: "/legal/privacy#retention", label: "Retention" },
+  "Outgoing calls, 9am to 9pm": { href: "/legal/acceptable-use#hours", label: "Calling hours" },
+  "Do-not-call checked first": { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
+  "Says it is an AI when asked": { href: "/legal/acceptable-use#disclosure", label: "Disclosure" },
+  "Recordings kept at least 90 days": { href: "/legal/privacy#retention", label: "Retention" },
 };
 
 /** The four rules every call keeps, each linked to the document that states it. */

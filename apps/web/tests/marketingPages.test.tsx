@@ -962,8 +962,10 @@ describe("the solutions page's calling rules", () => {
     // Folding hides the reasons, never the rule: what stands outside every closed fold.
     const rules = container.querySelector("#rules")?.cloneNode(true) as HTMLElement;
     for (const words of rules.querySelectorAll("details > :not(summary)")) words.remove();
-    expect(rules.textContent).toMatch(/9am to 9pm, always/);
-    expect(rules.textContent).toMatch(/Do-not-call is checked first/);
+    expect(rules.textContent).toMatch(/Outgoing calls, 9am to 9pm/);
+    expect(rules.textContent).toMatch(/Do-not-call checked first/);
+    // Each rule leads to the legal page that states it, matched by its title.
+    expect(container.querySelectorAll('#rules a[href^="/legal/"]')).toHaveLength(4);
     expect(container.querySelector("#follow-up")?.textContent).toContain("It does not call outside 9am–9pm");
   });
 
