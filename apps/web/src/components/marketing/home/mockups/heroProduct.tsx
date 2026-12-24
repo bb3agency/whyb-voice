@@ -19,8 +19,8 @@ import { MockStage } from "./stage";
  * width keeps only what fits:
  * - from `xl`: all three, standing on one line;
  * - `lg`: the call and the table (the table's new top row carries the captured lead);
- * - `sm`-`md`: the table alone;
- * - phone: the two cards, stacked — a table at 328px is unreadable.
+ * - `sm`-`md`: the table alone.
+ * A phone gets a picture of its own, `HeroCall`: a table at 328px is unreadable.
  *
  * The leads screen is drawn from `app/c/[slug]/leads` (status chips "All" + the stages,
  * the search placeholder, the Table/Desk switch) with the education template's captured
@@ -41,13 +41,7 @@ export function HeroProduct() {
       label="Illustration: a caller rings a coaching centre and speaks Telugu with the AI agent; the call becomes a captured lead — name, course and class — at the top of the centre's lead list."
       className="relative"
     >
-      {/* Phone: the two cards, in the order they happen. */}
-      <div className="mx-auto grid max-w-sm gap-3 sm:hidden">
-        <CallCard className="mk-sim-step mk-d1" />
-        <LeadCapturedCard className="mk-sim-step mk-d3" />
-      </div>
-
-      <div className="hidden items-end gap-5 sm:grid lg:grid-cols-[0.9fr_1.6fr] xl:grid-cols-[0.85fr_1.6fr_0.85fr] xl:gap-6">
+      <div className="grid items-end gap-5 lg:grid-cols-[0.9fr_1.6fr] xl:grid-cols-[0.85fr_1.6fr_0.85fr] xl:gap-6">
         <CallCard className="mk-sim-step mk-d2 hidden lg:block" />
         <Window
           title="Leads"

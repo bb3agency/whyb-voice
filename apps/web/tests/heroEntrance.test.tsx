@@ -42,15 +42,14 @@ afterEach(() => {
 });
 
 describe("the hero's entrance", () => {
-  it("is in the server markup, on every block of the home hero", async () => {
+  it("leaves the home hero's words painted at once, and moves only its pictures", async () => {
     const html = renderToStaticMarkup(await Home());
     const doc = new DOMParser().parseFromString(html, "text/html");
-    const h1 = doc.querySelector("h1");
-    expect(h1?.classList.contains("mk-hero-in")).toBe(true);
-    const hero = h1?.parentElement;
-    const blocks = [...(hero?.children ?? [])];
+    const blocks = [...(doc.querySelector("h1")?.parentElement?.children ?? [])];
     expect(blocks.length).toBeGreaterThan(1);
-    for (const block of blocks) expect(block.classList.contains("mk-hero-in")).toBe(true);
+    // An entrance starts at opacity 0: on a slow phone the page's first paint had no words.
+    for (const block of blocks) expect(block.className).not.toMatch(/mk-(hero-in|sim-step|rise)/);
+    expect(doc.querySelector('section [role="img"] .mk-sim-step')).not.toBeNull();
   });
 
   it("is in the server markup of the interior hero, product shot included", async () => {

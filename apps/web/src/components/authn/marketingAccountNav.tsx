@@ -140,7 +140,7 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
         <Link href={CLIENT_SIGN_IN_PATH} className={LINK_FROM_SM}>
           Sign in
         </Link>
-        <AppHostLink href={ctaHref} className={PRIMARY}>
+        <AppHostLink href={ctaHref} className={`mk-header-door ${PRIMARY}`}>
           {ctaLabel}
           <ArrowRight aria-hidden className="h-3.5 w-3.5" />
         </AppHostLink>

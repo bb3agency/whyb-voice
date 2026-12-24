@@ -714,32 +714,34 @@ describe("the page's structure asks for one thing, once", () => {
   });
 
   /**
-   * WHO THIS IS FOR, ABOVE THE BUTTON RATHER THAN BELOW IT.
+   * WHAT IT DOES AND IN WHICH LANGUAGES, ABOVE THE BUTTON, IN ONE GLANCE.
    *
-   * The audience sentence used to be the last item in the hero, under the call to action
-   * and under the three-item list, so on a phone the reader this page is written for had
-   * to scroll past the button to learn it was addressed to them. Asserted on ORDER in the
-   * DOM rather than on the words, because the words may legitimately be rewritten and the
-   * order is the thing that regressed.
+   * The hero once ran to six blocks of words before its button and its picture, and an owner
+   * on a phone could not tell what the product does. Two blocks of words, then the button,
+   * then a call being answered.
    */
-  it("says who it is for before it asks for anything", async () => {
+  it("says what it does in one glance before it asks for anything", async () => {
     const { container } = render(await Home());
     const hero = container.querySelector("h1")?.closest("section");
     expect(hero, "the hero section did not render").not.toBeNull();
 
-    const audience = [...hero!.querySelectorAll("p")].find((p) =>
-      /Andhra Pradesh and Telangana/.test(p.textContent ?? ""),
-    );
-    expect(audience, "the hero no longer names who it is for").toBeDefined();
+    const words = [...hero!.querySelectorAll("h1, p, li")];
+    expect(words.map((el) => el.tagName)).toEqual(["H1", "P"]);
+    const said = words.map((el) => el.textContent ?? "").join(" ");
+    expect(said).toMatch(/answers your\s+calls/);
+    for (const language of ["Telugu", "Hindi", "English"]) expect(said).toContain(language);
+    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(26);
 
     const cta = hero!.querySelector('a[href="/signup"]');
     expect(cta).not.toBeNull();
     // `compareDocumentPosition` reads DOM order, which is reading order.
     expect(
-      audience!.compareDocumentPosition(cta!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      "the audience sentence must come BEFORE the hero's call to action",
+      words.at(-1)!.compareDocumentPosition(cta!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "the words must come BEFORE the hero's call to action",
     ).toBeTruthy();
+    const call = hero!.querySelector('[role="img"][aria-label^="Example: a caller asks"]');
+    expect(call, "the phone hero shows no call").not.toBeNull();
+    expect(cta!.compareDocumentPosition(call!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   /**
@@ -1124,7 +1126,7 @@ describe("the landing page's document structure", () => {
     // no name at all. `marketingPages.test.tsx` holds the seven interior pages to the same
     // rule — this is the homepage's half of it, which nothing asserted before.
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toContain("Never miss a lead");
+    expect(h1s[0]?.textContent).toBe("AI answers your calls in Telugu");
   });
 
   it("skips no heading level, anywhere down the page", async () => {
