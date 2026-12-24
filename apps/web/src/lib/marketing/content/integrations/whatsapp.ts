@@ -4,23 +4,19 @@ export const page: IntegrationPageCopy = {
   slug: "whatsapp",
   service: "WhatsApp",
   logo: "whatsapp",
-  does: "Sends the caller your approved WhatsApp message, from your own number, after they say yes.",
+  does: "Sends your approved message after the caller says yes.",
   group: "during-the-call",
   title: "Send a WhatsApp message during a phone call",
   description:
     "Your phone agent asks the caller, then sends your approved WhatsApp message from your own business number. Ways to connect, who you pay, and what is not sent.",
-  heading: "The caller says yes, and your WhatsApp message arrives",
+  heading: "Send a WhatsApp during a call",
   answer:
-    "While talking, the agent can send a WhatsApp message from your own business number: an address, a price list, a booking note. It asks the caller first and sends only after a yes. It uses messages that WhatsApp has approved, never free text it made up on the call.",
+    "The agent asks the caller, then sends an address, a price list or a booking note from your own business number. It uses only messages that WhatsApp has approved.",
   sections: [
     {
       id: "when",
-      heading: "Good moments for a message",
+      heading: "An example call",
       blocks: [
-        {
-          kind: "p",
-          text: "Some things are hard to take down by ear. A location, a fee table, a list of papers to bring. Reading them aloud makes a call long, and the caller forgets half. One message fixes that.",
-        },
         {
           kind: "script",
           caption: "How the agent asks, in an example call to a diagnostic centre",
@@ -33,13 +29,13 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "A yes is written down with the caller's own words, and checked against the transcript after the call. If they say no, that is recorded and the agent does not ask that person again for 90 days. Numbers on your do-not-call list get no message.",
+          text: "A yes is written down in the caller's own words, and checked against the transcript after the call. A no is recorded too, and the agent does not ask that person again for 90 days. Numbers on your do-not-call list get no message.",
         },
       ],
     },
     {
       id: "ways",
-      heading: "Four ways to connect your number",
+      heading: "Ways to connect",
       blocks: [
         {
           kind: "table",
@@ -54,81 +50,83 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "note",
-          title: "About signing in through Meta",
+          title: "Signing in through Meta",
           text: "Meta has to approve us before clients can connect in this way. If your Integrations page says that connecting through Meta is not switched on yet, use a key from the list above, or ask us how far the approval has come.",
         },
       ],
     },
     {
       id: "keys",
-      heading: "Where each key is found",
+      heading: "Where to find your key",
       blocks: [
         {
           kind: "list",
           items: [
-            "AiSensy: open Manage, then API Key, and copy it. AiSensy's guide says the campaign's status must be Live before a message can go out.",
-            "Interakt: open Settings, then Developer Settings, and copy the secret key. Interakt says it comes with the Growth and Advanced plans and not with Starter.",
+            "AiSensy: open Manage, then API Key, and copy it. AiSensy's guide says a campaign must be Live before a message can go out.",
+            "Interakt: open Settings, then Developer Settings, and copy the secret key. Interakt says it comes with the Growth and Advanced plans.",
             "Meta: in Business Settings add a system user, assign your app with Manage app, and generate a token with the business management, WhatsApp management and WhatsApp messaging permissions. Copy the phone number ID as well.",
           ],
         },
         {
           kind: "p",
-          text: "A token made with Meta's 60 day option runs out, and on that day your messages stop. When you generate one, look at the expiry choices and write down the date if it has one. [Meta's steps are here](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens).",
+          text: "A token made with Meta's 60 day option runs out, and your messages stop that day. Write down the date if yours has one. [Meta's steps are here](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens).",
         },
         {
           kind: "p",
-          text: "Paste the key on our Integrations page with Add a key. It is sealed and never displayed again. To change it later press Replace; nothing else needs to be set up a second time.",
+          text: "Paste the key on our Integrations page with Add a key. It is not displayed again. To change it later, press Replace.",
         },
       ],
     },
     {
       id: "message",
-      heading: "Set up the message once",
+      heading: "How to set it up",
       blocks: [
         {
           kind: "steps",
           items: [
-            { title: "Write it as a template", body: "WhatsApp calls these templates. Meta says a review can take up to 24 hours. A plain message about the caller's own request is easier to judge than a sales pitch." },
+            { title: "Write your message as a template", body: "WhatsApp approves each template. Meta says a review can take up to 24 hours." },
             { title: "Add it to calls", body: "Under Used on calls choose Send a WhatsApp message and pick the approved message. With a pasted key, type its exact name and language." },
-            { title: "Fill the blanks", body: "Each blank is either always the same, taken from what the caller said, or worked out by the agent from the call." },
+            { title: "Fill the blanks", body: "Each blank is always the same, taken from what the caller said, or worked out by the agent from the call." },
             { title: "Say who may send it", body: "Turn it on for the agents that need it. A campaign or a phone line can use a different message, or none." },
           ],
         },
         {
           kind: "p",
-          text: "The message goes only to the number on the call. A caller cannot ask the agent to send it to somebody else, and each message goes at most twice in one call.",
+          text: "The message goes only to the number on the call. Each message goes at most twice in one call.",
         },
       ],
     },
     {
       id: "cost",
-      heading: "Who you pay for messages",
+      heading: "What messages cost",
       blocks: [
         {
           kind: "p",
-          text: "Message charges are between you and Meta, or the company you send through. We add nothing on top. The phone call itself is billed by us as usual, and the seconds spent asking the question are part of it.",
+          text: "Message charges are between you and Meta, or the company you send through. We add nothing on top. The phone call is billed by us as usual.",
         },
       ],
     },
     {
       id: "limits",
-      heading: "What it is not",
+      heading: "What it does not do",
       blocks: [
         {
           kind: "list",
           items: [
-            "It is not a chat bot. We do not read or answer replies. They arrive wherever you see messages for that number today.",
-            "It is not a bulk sender. The agent messages people it is speaking to. A message after a missed call, or a reminder, is set up separately as a Follow-up.",
-            "It does not read your chats, contacts or groups.",
+            "Read or answer replies. They arrive wherever you see messages for that number today.",
+            "Send in bulk. A message after a missed call, or a reminder, is set up separately as a Follow-up.",
+            "Read your chats, contacts or groups.",
           ],
         },
+      ],
+    },
+    {
+      id: "stops",
+      heading: "If it stops working",
+      blocks: [
         {
           kind: "p",
-          text: "When a message cannot go, because the key ran out or the template was paused, the agent says so and reads the main point aloud. It does not claim to have sent it. You will find the reason under Needs attention.",
-        },
-        {
-          kind: "p",
-          text: "To collect money by message, see [Razorpay payment links](/integrations/razorpay), which use the same WhatsApp connection.",
+          text: "A message cannot go if the key ran out or the template was paused. The agent says so and reads the main point aloud. You find the reason under Needs attention.",
         },
       ],
     },
@@ -140,7 +138,7 @@ export const page: IntegrationPageCopy = {
     { label: "Interakt Help, Where to find API key in Interakt", href: "https://support.interakt.ai/portal/en/kb/articles/where-to-find-api-key-in-interakt", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   related: ["/integrations/razorpay", "/integrations/google-calendar", "/jobs/reminders"],
-  closing: "Let the address and the price list go by themselves",
+  closing: "Connect WhatsApp",
 };

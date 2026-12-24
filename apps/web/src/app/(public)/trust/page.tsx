@@ -42,77 +42,73 @@ export const metadata: Metadata = publicPageMetadata({
   title: "The rules on every dial — WHYB Voice",
   description:
     "Each rule a WHYB Voice call keeps, how the product keeps it, and the published document " +
-    "that says so. No certification claimed, no superlatives.",
+    "that says so.",
 });
 
 const ON_THE_CALL: readonly Kept[] = [
   {
-    claim: "Asked if it is an AI, it says yes",
+    claim: "Says it is an AI when asked",
     how:
-      "The truthful answer to “am I speaking to an AI?” and “is this call recorded?” is added " +
-      "above your script every time an agent is published. A publish whose instructions lack " +
-      "it is refused, and live agents are checked for it again afterwards.",
+      "The truthful answers to “am I speaking to an AI?” and “is this call recorded?” are added " +
+      "above your script. An agent without them cannot be published, and live agents are checked again.",
     source: { href: "/legal/acceptable-use#disclosure", label: "Disclosure, in full" },
   },
   {
-    claim: "What it says first is your choice",
+    claim: "You choose what it says first",
     how:
-      "Whether an agent volunteers that it is an AI, or that the call is recorded, at the start " +
-      "of a call is two switches on your account, and both start off. Switched on, the notice " +
-      "is said in the agent’s own opening line.",
+      "Two switches on your account make agents say, in their opening line, that they are an AI or " +
+      "that the call is recorded. Both start off.",
     source: { href: "/legal/acceptable-use#disclosure", label: "What you are responsible for" },
   },
   {
-    claim: "Outbound calls between 9am and 9pm",
+    claim: "Outgoing calls, 9am to 9pm",
     how:
-      "Fixed by the platform in Indian time, not a setting you can raise. A campaign, a call to a " +
-      "new lead and a call-back all wait for the window.",
+      "These hours are in Indian time and you cannot extend them. Campaigns, calls to new leads and " +
+      "call-backs all wait for them.",
     source: { href: "/legal/acceptable-use#hours", label: "Calling hours" },
   },
 ];
 
 const WHO_IS_CALLED: readonly Kept[] = [
   {
-    claim: "Do-not-call is checked before every dial",
+    claim: "Do-not-call checked before every call",
     how:
-      "One check stands in front of every way a call goes out: test calls, campaigns, new-lead " +
-      "calls, call-backs and follow-ups. Someone who asks on a call to be left alone is added " +
-      "to your list at once.",
+      "This covers test calls, campaigns, new-lead calls, call-backs and follow-ups. Someone who asks " +
+      "on a call to be left alone is added to your list at once.",
     source: { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
   },
   {
     claim: "Some numbers no account may call",
     how:
-      "Beside your own list there is a platform-wide one that we keep. You can see its entries " +
-      "and cannot remove them.",
+      "We keep a list for the whole platform beside yours. You can see it, and you cannot take " +
+      "anything off it.",
     source: { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
   },
   {
-    claim: "Promotional lists wait for a national scrub",
+    claim: "Promotional lists need a national check",
     how:
-      "A campaign filed as promotional is refused until a national preference scrub of its list " +
-      "is on record. Service campaigns are not held by this.",
+      "A promotional campaign is refused until a check of its list against the national preference " +
+      "register is on record. Service campaigns do not need one.",
     source: { href: "/legal/acceptable-use#registrations", label: "Registrations" },
   },
   {
-    claim: "Every list says where it came from",
+    claim: "Every list needs a source",
     how:
-      "A campaign cannot start without its list’s source and the date the contacts agreed to be " +
-      "called. A date older than a year is refused by default; the year is our setting, not a " +
-      "figure from any law.",
+      "A campaign needs its list’s source and the date the contacts agreed to be called. A date " +
+      "older than a year is refused by default. The year is our setting, not a figure from any law.",
     source: { href: "/legal/acceptable-use#consent", label: "Consent" },
   },
   {
-    claim: "No one is rung over and over",
+    claim: "A limit on repeat calls",
     how:
       "One account calls one number at most three times in any 24 hours by default, counting " +
       "every way it calls.",
   },
   {
-    claim: "Outbound needs a verified business",
+    claim: "Outgoing calls need a verified business",
     how:
-      "Before the first outbound call we verify the business behind the account and its owner " +
-      "accepts a no-cold-calls pledge. Answering incoming calls is never held by either.",
+      "Before the first outgoing call we verify the business behind the account and its owner " +
+      "accepts a no-cold-calls pledge. Incoming calls need neither.",
     source: { href: "/legal/terms#your-responsibilities", label: "Your responsibilities" },
   },
 ];
@@ -121,30 +117,30 @@ const AFTERWARDS: readonly Kept[] = [
   {
     claim: "Transcripts are masked on screen",
     how:
-      "Numbers and identifiers in a transcript are masked wherever it is shown. Reading the full " +
-      "text takes the right role and writes an entry naming who read it.",
+      "Numbers and IDs are masked wherever a transcript is shown. Reading the full text takes the " +
+      "right role, and we record who read it.",
     source: { href: "/legal/privacy#redaction", label: "Redaction" },
   },
   {
-    claim: "Data is kept for a limited time",
+    claim: "How long data is kept",
     how:
-      "By default recordings are deleted after 90 days, which is also a floor the database " +
-      "enforces; transcripts are anonymised after a year, leads after three years and the " +
-      "consent log after seven.",
+      "By default recordings are deleted after 90 days, which is also the shortest period allowed. " +
+      "Transcripts are anonymised after a year, leads after three years and the consent log after " +
+      "seven.",
     source: { href: "/legal/privacy#retention", label: "Retention" },
   },
   {
-    claim: "Deleting a person is a button",
+    claim: "Delete a person’s data",
     how:
-      "When one of your customers asks you to delete what is held about them, your dashboard " +
-      "does it and gives you a certificate of what was destroyed and when.",
+      "When a customer asks you to delete what is held about them, your dashboard does it and gives " +
+      "you a certificate of what was destroyed and when.",
     source: { href: "/legal/privacy#rights", label: "Rights" },
   },
   {
-    claim: "Every vendor kind is published",
+    claim: "Every kind of vendor is listed",
     how:
-      "The sub-processor page lists each kind of vendor, what it receives and where, before you " +
-      "sign. A named list is available on request.",
+      "The sub-processor page lists each kind of vendor, what it receives and where. A named list is " +
+      "available on request.",
     source: { href: "/legal/subprocessors#named-list", label: "The named list" },
   },
 ];
@@ -175,8 +171,8 @@ export default function TrustPage() {
   return (
     <MarketingPage>
       <PageHero
-        title="What every call keeps to"
-        lede="Open a line to see how the product keeps it, and the published document that says it in full."
+        title="Rules on every call"
+        lede="How each rule works, and where it is written."
         scene={<RulesScene />}
       />
 
@@ -187,7 +183,7 @@ export default function TrustPage() {
       </Chapter>
 
       <Chapter>
-        <Band id="who-is-called" title="Who an agent may ring">
+        <Band id="who-is-called" title="Who can be called">
           <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start">
             <div className={`${TRAY} mt-8 flex justify-center p-4 sm:mt-10 sm:p-8 lg:order-last lg:-mt-14`}>
               <MockStage
@@ -203,17 +199,17 @@ export default function TrustPage() {
       </Chapter>
 
       <Chapter>
-        <Band id="afterwards" title="What happens afterwards">
+        <Band id="afterwards" title="After the call">
           <KeptList items={[...AFTERWARDS, ...MONEY]} />
         </Band>
-        <Band id="not-claimed" title="Four things this site will not say">
+        <Band id="not-claimed" title="What we do not claim">
           <ul className={`mt-6 max-w-4xl list-disc space-y-3 pl-5 text-pretty text-ink-muted ${HOME.bodySm}`}>
             {NOT_CLAIMED.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
           <p className={`mt-6 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
-            Who can see your customers’ data is on the{" "}
+            See who can read your customers’ data on the{" "}
             <Link href="/security" className={INLINE_LINK}>
               security page
             </Link>
@@ -223,7 +219,7 @@ export default function TrustPage() {
       </Chapter>
 
       <ClosingCta
-        line="Ask us how any rule here is kept"
+        line="Ask about any rule"
         body="Write to us about any line on this page."
       />
     </MarketingPage>

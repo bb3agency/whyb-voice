@@ -43,7 +43,7 @@ export const GUIDE_GROUPS: readonly {
 }[] = [
   {
     id: "rules",
-    heading: "The rules, from the official pages",
+    heading: "Calling rules",
     slugs: [
       "is-ai-calling-legal-in-india",
       "140-and-1600-number-series",
@@ -54,7 +54,7 @@ export const GUIDE_GROUPS: readonly {
   },
   {
     id: "choosing",
-    heading: "What it costs and what to choose",
+    heading: "Costs and choices",
     slugs: [
       "ai-calling-agent-price-in-india",
       "ai-telecaller-vs-hiring-a-telecaller",
@@ -66,7 +66,7 @@ export const GUIDE_GROUPS: readonly {
   },
   {
     id: "doing",
-    heading: "Setting it up and what to say",
+    heading: "Setup and scripts",
     slugs: [
       "forward-your-number-to-an-ai-agent",
       "how-fast-to-call-a-new-lead",

@@ -26,7 +26,7 @@ export function Hero() {
           calls in Telugu
         </h1>
         <p className="mt-4 max-w-md text-lg leading-7 text-pretty text-ink-muted">
-          Hindi and English too. It calls your new enquiries, and saves every lead.
+          Hindi and English too. Callers are saved as leads.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-2">
           <AppHostLink href="/signup" data-hero-door="" className={CTA_PRIMARY}>

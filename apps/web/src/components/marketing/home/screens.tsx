@@ -10,20 +10,20 @@ import { Head, NAME, Section, TRAY, WORDS } from "./frame";
  */
 const SCREENS: readonly { name: string; words: string; file: string; alt: string }[] = [
   {
-    name: "Every call, written down",
-    words: "Who rang, what they wanted and how it ended, in one list.",
+    name: "Call list",
+    words: "Who called, what they wanted and how it ended.",
     file: "calls",
     alt: "The Call logs screen: each caller with one line on what they wanted, the outcome, the length and the time.",
   },
   {
-    name: "Read it or listen to it",
-    words: "The whole conversation in Telugu or English, with a short summary beside it.",
+    name: "Transcript and recording",
+    words: "Read it in Telugu or English, or listen to the call.",
     file: "call",
     alt: "One call opened: the Telugu conversation, a button to listen, and a summary of what the caller asked for.",
   },
   {
-    name: "Leads, already sorted",
-    words: "Your team opens the list and rings the interested ones first.",
+    name: "Leads",
+    words: "Each lead shows its stage, so you know who to call first.",
     file: "leads",
     alt: "The Leads screen: people in a table, each with a stage such as New, Contacted or Interested, and a Call button.",
   },
@@ -33,9 +33,7 @@ export function Screens() {
   const [chosen, setChosen] = useState(0);
   return (
     <Section id="leads">
-      <Head title="Open one screen and know who to ring">
-        No recordings to sit through. The agent writes up every call as soon as it ends.
-      </Head>
+      <Head title="Every call, written down">You get a summary as soon as a call ends.</Head>
       <div className="px-3">
         <div className={`${TRAY} relative h-[21rem] sm:h-[24rem] lg:h-[34rem]`}>
           {SCREENS.map(({ name, file, alt }, i) => (

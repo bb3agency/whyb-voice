@@ -111,8 +111,8 @@ function SignInHeading() {
   const google = useSignInOptions().data?.google === true;
   return (
     <AuthHeading
-      title="Sign in to WHYB Voice"
-      lead={google ? "Welcome back. Use Google or your email." : "Welcome back."}
+      title="Sign in"
+      lead={google ? "Use Google or your email." : "Use your email and password."}
     />
   );
 }

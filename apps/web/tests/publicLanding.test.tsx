@@ -728,8 +728,8 @@ describe("the page's structure asks for one thing, once", () => {
     const cost = container.querySelector("#cost");
     const text = cost?.textContent ?? "";
     expect(text).toContain("You approve the agent before it goes live");
-    expect(text).toContain("Nothing dials anybody until you launch it");
-    expect(text).toContain("Pause it from your dashboard whenever you want");
+    expect(text).toContain("It calls no one until you launch it");
+    expect(text).toContain("Pause it from your dashboard any time");
     // And it may not reach for the thing it does not have. A guarantee, a refund, a
     // no-commitment claim and a trial are each a commercial term nobody has agreed;
     // "free" and "trial" are already banned page-wide by the price rule above.
@@ -1244,7 +1244,7 @@ describe("the ROI calculator", () => {
     expect(text).toContain("₹62,400");
     expect(text).toContain("₹64,000");
     expect(text).toContain("₹1,26,400");
-    expect(text).toMatch(/come out close: WHYB Voice costs about ₹1,600 less a month/);
+    expect(text).toMatch(/costs are close\. WHYB Voice is about ₹1,600 less a month/);
     // The capacity line — the actual argument, and pure arithmetic off the buyer's inputs.
     expect(text).toMatch(/3,640[^]*never reach a person/);
     expect(text).toMatch(/364[^]*hours a month/);
@@ -1253,7 +1253,7 @@ describe("the ROI calculator", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "WHYB Voice’s first call" }), {
       target: { value: "3" },
     });
-    expect(calc(container).textContent).toMatch(/₹29,600\s*more a month, not less/);
+    expect(calc(container).textContent).toMatch(/costs\s*₹29,600\s*more a month/);
   });
 
   it("says so plainly when the two-stage funnel costs MORE", async () => {
@@ -1271,7 +1271,7 @@ describe("the ROI calculator", () => {
       },
     );
     expect(calc(container).textContent).toMatch(
-      /costs\s*₹[\d,]+(\.\d)?\s*more a month, not less/,
+      /costs\s*₹[\d,]+(\.\d)?\s*more a month/,
     );
   });
 

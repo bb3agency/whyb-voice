@@ -73,6 +73,8 @@ function texts(page: ContentPageCopy): string[] {
 }
 
 const words = (text: string) => plainText(text).toLowerCase().match(/[\p{L}\p{N}₹%']+/gu) ?? [];
+/** A guide and an integration open with a short answer; a trade and a place with one line. */
+const ONE_LINE_ANSWER: ReadonlySet<ContentKind> = new Set(["trades", "places"]);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KNOWN_PATHS = new Set([
   ...PUBLIC_ROUTES.map((route) => route.path),
@@ -90,12 +92,13 @@ describe.each(PAGES)("$name", ({ kind, page }) => {
     expect(page.description.length).toBeGreaterThanOrEqual(70);
     expect(page.description.length).toBeLessThanOrEqual(160);
     const answer = words(page.answer).length;
-    expect(answer, "the answer is the page's first 25 to 75 words").toBeGreaterThanOrEqual(25);
-    expect(answer).toBeLessThanOrEqual(75);
+    const [fewest, most] = ONE_LINE_ANSWER.has(kind) ? [8, 16] : [25, 75];
+    expect(answer, `the line under the heading is ${fewest} to ${most} words`).toBeGreaterThanOrEqual(fewest);
+    expect(answer).toBeLessThanOrEqual(most);
   });
 
   it("is long enough to answer its question", () => {
-    expect(words(joined).length).toBeGreaterThanOrEqual(550);
+    expect(words(joined).length).toBeGreaterThanOrEqual(ONE_LINE_ANSWER.has(kind) ? 500 : 550);
     expect(page.sections.length).toBeGreaterThanOrEqual(3);
     expect(new Set(page.sections.map((section) => section.id)).size).toBe(page.sections.length);
   });
@@ -282,7 +285,7 @@ describe("a rendered page", () => {
     const parts = [...container.querySelectorAll("article section[id] > details")];
     expect(parts.map((part) => part.querySelector("summary h2")?.textContent)).toEqual([
       ...page.sections.map((section) => section.heading),
-      "Where this comes from",
+      "Sources",
     ]);
     for (const part of parts) expect((part as HTMLDetailsElement).open).toBe(false);
     expect(container.querySelector(`#${STARTING_FIELDS.id}`)).not.toBeNull();

@@ -17,79 +17,64 @@ import { PageHero } from "@/components/marketing/why/pageHero";
 /**
  * `/why-whyb-voice` — the two questions a buyer raises, in the order they raise them.
  *
- * 1. **Why not just hire somebody?** The answer is not "we are cheaper" — the calculator
- *    on `/roi` is honest enough to say when we are not. It is the five properties a
- *    headcount cannot have at any salary.
- * 2. **Does this replace my staff?** No: it is the layer that makes a salesperson more
- *    productive, not a salesperson.
+ * 1. **Why not just hire somebody?** Not because we are cheaper: `/roi` says when we are
+ *    not. The five gains here are what the agent does that one person cannot.
+ * 2. **Does this replace my staff?** No: the agent takes the first call, and a person closes
+ *    the sale.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/why-whyb-voice",
   title: "AI phone agent or one more telecaller? — WHYB Voice",
   description:
-    "What a cost comparison cannot price, and why an AI layer does not replace " +
-    "your sales team.",
+    "An AI phone agent or one more telecaller: what each one does for the same day of " +
+    "calls, and what stays with your sales team.",
 });
 
-/** The five properties a headcount cannot have. Each is a behaviour, not an adjective. */
+/** What the agent does that one person cannot. Each is a behaviour the product has. */
 const BEYOND: readonly { title: string; body: string }[] = [
   {
-    title: "Your phone doesn’t clock out",
+    title: "Answers day and night",
     body:
-      "Evenings, Sundays and festival days are answered at the same rate as a Tuesday " +
-      "morning, because an agent runs at every hour unless you tell it otherwise. A human " +
-      "rota for the same coverage is two or three shifts, and every staffed shift needs " +
-      "somebody on the phone even on a quiet night.",
+      "It answers at night, on Sundays and on festival days, at the same price, unless you " +
+      "tell it otherwise.",
   },
   {
-    title: "A busy hour is not one desk",
-    body:
-      "Several callers at 11am are answered at the same time rather than waiting for the " +
-      "one person already on the phone. Peak-hour capacity is the thing a small team cannot buy without " +
-      "paying for it through every quiet week as well.",
+    // "Several": the carrier account and each business have a limit on calls at once
+    // (`Settings.pipecat_max_concurrent_calls`, `own_loop_places_per_business_pct`).
+    title: "Takes several calls at once",
+    body: "Several callers at 11am are answered at the same time.",
   },
   {
-    title: "Nothing to train, and nothing resigns",
-    body:
-      "No weeks of training, no hiring again when somebody leaves, no re-teaching the price list to " +
-      "somebody new. It is doing the job the day you switch it on and the same job a year " +
-      "later.",
+    title: "Works from day one",
+    body: "It does the job the day you switch it on. There is no training period and nobody to replace.",
   },
   {
-    title: "The same questions, every single call",
-    body:
-      "The things you said you needed to know get asked whether it is the third call of " +
-      "the day or the ninetieth, and they land in the same columns every time.",
+    title: "Asks the same questions on each call",
+    body: "It asks what you told it to find out, and puts the answers in the same columns.",
   },
   {
-    title: "The rules on every dial",
+    title: "Follows the calling rules",
     body:
-      "Calling hours, do-not-call scrubbing and the honest answer about being an AI are " +
-      "kept on every call rather than left to a person to remember. A rule that " +
-      "depends on memory is a rule that breaks on the busiest day of the year.",
+      "Calling hours, the do-not-call list and the truthful answer about being an AI are " +
+      "kept on every call.",
   },
 ];
 
 /** How the work is shared: the agent's half, and what your people are left with. */
 const QUALIFICATION: readonly { title: string; body: string }[] = [
   {
-    title: "The list gets its first calls, in order",
+    title: "It calls your list in order",
     body:
-      "Every number on it that may be called, in the order it came in. A fresh web " +
-      "enquiry becomes a call without waiting for someone to notice it, and the gap " +
-      "between the form and the dial is timed on every one.",
+      "It calls every number that may be called, in the order it came in. A web enquiry can " +
+      "be called without waiting for someone to notice it.",
   },
   {
-    title: "They come back sorted, not just recorded",
-    body:
-      "Each one lands as a row, marked contacted, interested or hot. A hot lead alerts " +
-      "you while they are still thinking about it.",
+    title: "It marks who is interested",
+    body: "Each person is marked contacted, interested or hot. You get an alert for a hot lead.",
   },
   {
-    title: "Your people open the day on a shortlist",
-    body:
-      "Your team talks to people who already said yes. Nobody spends the morning finding " +
-      "out who didn’t. No conversion statistic appears anywhere on this site.",
+    title: "Your team calls the interested ones",
+    body: "They see what each person said before they call.",
   },
 ];
 
@@ -110,22 +95,21 @@ export default function WhyWhybPage() {
   return (
     <MarketingPage>
       <PageHero
-        title="One more telecaller, or an AI agent?"
-        lede="The same day, with one person at the desk and with an agent beside them."
+        title="AI agent or telecaller"
+        lede="What each one does for the same day of calls."
         scene={<DayScene />}
       />
 
       <Chapter>
         <Band
           id="beyond-headcount"
-          title="Five things a salary cannot buy"
+          title="What you gain"
           lede={
             <>
-              The cost is on{" "}
+              At low volume, an agent and a telecaller cost about the same to run.{" "}
               <Link href="/roi" className={INLINE_LINK}>
-                the ROI page
+                Compare with hiring
               </Link>
-              . At low volume it will tell you the running costs come out close.
             </>
           }
         >
@@ -141,16 +125,16 @@ export default function WhyWhybPage() {
 
         <Band
           id="your-team"
-          title="The agent takes the first call. Your people do the selling."
-          lede="This is not your team replaced. It is the part of their day that was never selling."
+          title="Your team closes the sale"
+          lede="The agent makes the first call."
         >
           <Shown picture={<SortScene />} items={rows(QUALIFICATION)} />
         </Band>
       </Chapter>
 
       <ClosingCta
-        line="Judge it on the parts you can check"
-        body="Set up one agent on your own answers and have it ring your phone. Nothing calls a customer until you launch it."
+        line="Test it on your own phone"
+        body="It calls no customer until you launch it."
       />
     </MarketingPage>
   );

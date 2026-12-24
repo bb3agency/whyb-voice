@@ -59,20 +59,20 @@ const HOW: readonly { title: string; body: string }[] = [
   {
     title: "Make your link",
     body:
-      "The owner of any WHYB Voice business account makes a partner link in Credits & billing. " +
-      "It carries a code that names your business and never changes.",
+      "The account owner makes it in Credits & billing. It carries a code for your business " +
+      "that never changes.",
   },
   {
     title: "Share it",
     body:
-      "A business that signs up through your link, or types your code when it signs up, is " +
-      "recorded as referred by you. It cannot be added afterwards.",
+      "A business that signs up through your link, or types your code at signup, is recorded as " +
+      "referred by you. It cannot be added later.",
   },
   {
     title: "Help them set up",
     body:
-      "If the business wants you to build its agents, it invites you to its account as a team " +
-      "member. There are no sub-accounts or white-label accounts.",
+      "To have you build its agents, the business invites you to its account as a team member. " +
+      "There are no sub-accounts or white-label accounts.",
   },
 ];
 
@@ -128,7 +128,7 @@ export default async function PartnersPage() {
 
       <Chapter>
         <div className="-mx-4 grid grid-cols-1 divide-y divide-line px-4 sm:-mx-8 sm:px-8 lg:grid-cols-2 lg:gap-x-10 lg:divide-y-0">
-          <Band id="reward" title="Paid as calling credit" className="lg:mx-0 lg:px-0">
+          <Band id="reward" title="The reward" className="lg:mx-0 lg:px-0">
             <Reward terms={terms} />
           </Band>
           <Band id="how" title="How it works" className="lg:mx-0 lg:px-0">
@@ -138,7 +138,7 @@ export default async function PartnersPage() {
             />
           </Band>
         </div>
-        <Band id="terms" title="The programme’s terms">
+        <Band id="terms" title="Programme terms">
           <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
             <Details items={rows.slice(0, 4)} />
             <Details items={rows.slice(4)} className="border-dashed border-ink/20 max-lg:border-t" />
@@ -158,8 +158,8 @@ export default async function PartnersPage() {
       </Chapter>
 
       <ClosingCta
-        line="Start with your own business account"
-        body="Your link is inside it, and using the product yourself is the easiest way to explain it to somebody else."
+        line="Get your link"
+        body="It is in your business account, under Credits & billing."
       />
     </MarketingPage>
   );

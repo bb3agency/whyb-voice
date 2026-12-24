@@ -42,33 +42,33 @@ export const JOBS: readonly JobCopy[] = [
     description:
       "An agent that answers your business line, asks what you want asked, and writes each " +
       "caller down as a lead. How it runs and what you decide.",
-    heading: "An agent that answers your phone",
-    lede: "It picks up on your line, answers from what your business knows, asks your questions and writes each caller down for you.",
+    heading: "An AI receptionist for your phone",
+    lede: "It answers your line, asks your questions and saves each caller as a lead.",
     runs: [
       {
-        title: "A caller rings",
+        title: "It answers your number",
         body:
-          "On a number from us, or on the number your customers already have, forwarded to the " +
-          "agent. Answering is never held back by the checks outbound calling needs.",
+          "Use a number from us, or forward the one your customers already have. Answering does " +
+          "not wait for the checks that outbound calls need.",
       },
       {
-        title: "It answers in your words",
+        title: "It speaks from your facts",
         body:
-          "From the facts and documents you gave it, which every agent of your business shares. " +
+          "It uses the facts and documents you gave it, and all your agents share them. " +
           "Asked whether it is an AI, it says so.",
       },
       {
         title: "You get the lead",
         body:
-          "Name, what they want, a time that suits them and the details your kind of business " +
-          "asks for, as a row on your leads list with the call’s summary.",
+          "Name, what they want, a good time and the details your kind of business asks for, on " +
+          "your leads list with a summary of the call.",
       },
     ],
     yours: [
-      "Its opening line and the questions it asks.",
-      "What it knows: your prices, hours, places and policies.",
-      "The language it speaks: Telugu, Hindi or English.",
-      "Whether a caller you missed is rung back.",
+      "The opening line and the questions",
+      "What it knows: prices, hours, places and policies",
+      "The language: Telugu, Hindi or English",
+      "Whether it calls back a caller you missed",
     ],
     telugu: null,
   },
@@ -78,30 +78,30 @@ export const JOBS: readonly JobCopy[] = [
     description:
       "When a call to your line is missed, an agent rings the caller back five minutes later, " +
       "once, inside calling hours and after every check.",
-    heading: "Every missed call, rung back",
-    lede: "When a call to your line never connects, an agent calls the person back five minutes later.",
+    heading: "Calls back missed calls",
+    lede: "When a call to your line is missed, an agent calls back five minutes later.",
     runs: [
       {
         title: "A call is missed",
-        body: "No answer, busy, or the line failed: the call ends without anyone speaking.",
+        body: "Nobody answers, the line is busy or it fails, and the call ends before anyone speaks.",
       },
       {
-        title: "Five minutes later, one call",
+        title: "One call back",
         body:
-          "The agent rings the caller back once, with no repeat attempts. If it is outside 9am " +
-          "to 9pm it waits for the window.",
+          "Five minutes later the agent calls once, and does not try again. Outside 9am to 9pm " +
+          "it waits for calling hours.",
       },
       {
-        title: "The same checks as every call",
+        title: "The same checks",
         body:
-          "A number on your do-not-call list is not rung, and the call counts toward the limit " +
-          "on calls to one person in a day.",
+          "A number on your do-not-call list is not called. The call counts toward the daily " +
+          "limit on calls to one person.",
       },
     ],
     yours: [
-      "Switching it on for a line, in one tap.",
-      "Which agent makes the call back.",
-      "What it says when the person answers.",
+      "On or off for each line, in one tap",
+      "Which agent calls back",
+      "What it says when the person answers",
     ],
     telugu: null,
   },
@@ -111,34 +111,34 @@ export const JOBS: readonly JobCopy[] = [
     description:
       "An agent calls each new lead from your website, a portal or an ad form as it arrives, " +
       "and hands the interested ones to your team.",
-    heading: "Every new lead, called quickly",
-    lede: "A lead from your website, a listing portal or an ad form is called as it arrives, inside calling hours.",
+    heading: "Calls new leads",
+    lede: "It calls website, portal and ad leads as they arrive, inside calling hours.",
     runs: [
       {
-        title: "The lead arrives",
+        title: "A lead arrives",
         body:
-          "Through one of your lead sources: a form, a portal’s push, an ad form or your own system. Each " +
-          "source maps its fields and applies its own consent rule before anyone is called.",
+          "From a form, a portal, an ad or your own system. Each source applies its own consent " +
+          "rule before anyone is called.",
       },
       {
         title: "The agent calls",
         body:
-          "Straight away, or at the next opening of the calling window, after the do-not-call " +
-          "check.",
+          "Straight away, after the do-not-call check. Outside calling hours, it calls when they " +
+          "next open.",
       },
       {
-        title: "Your team gets the interested ones",
+        title: "Your team gets interested leads",
         body:
-          "Set it to qualify, and an interested lead is assigned to a person and your team is " +
-          "told; someone who asks to be called back is called the next day; someone not reached " +
+          "Set it to qualify, and each interested lead is assigned to a person and your team is " +
+          "told. Someone who asks for a call back is called the next day. Someone not reached " +
           "can be sent a WhatsApp.",
       },
     ],
     yours: [
-      "Which sources call, and with which agent.",
-      "What counts as interested.",
-      "Who on your team receives the interested ones.",
-      "The WhatsApp message, if you send one.",
+      "Which sources it calls, and with which agent",
+      "What counts as interested",
+      "Who gets the interested leads",
+      "The WhatsApp message, if you send one",
     ],
     telugu: null,
   },
@@ -148,33 +148,33 @@ export const JOBS: readonly JobCopy[] = [
     description:
       "AI telecalling for your own customers and enquiries: upload the list, and an agent calls " +
       "in Telugu, Hindi or English, with do-not-call checked every time.",
-    heading: "AI telecalling: a whole list, called for you",
-    lede: "Upload the people to call and launch. The agent works through them in the calling window and stops when you say.",
+    heading: "AI telecalling for your list",
+    lede: "Upload your list, and the agent works through it in calling hours.",
     runs: [
       {
         title: "Say where the list came from",
         body:
-          "A campaign needs its list’s source and the date the people on it agreed to be called. " +
-          "Without them, or with consent older than a year, it does not start.",
+          "A campaign needs the list’s source and the date people agreed to be called. If either " +
+          "is missing, or the consent is over a year old, it does not start.",
       },
       {
         title: "Check, then launch",
         body:
-          "The launch check lists every reason the campaign cannot start yet. At launch the list " +
-          "is checked against do-not-call, and each call is checked again as it goes out.",
+          "You see every reason the campaign cannot start yet. At launch the list is checked " +
+          "against do-not-call, and each call is checked again as it goes out.",
       },
       {
         title: "Pause, resume or stop",
         body:
-          "Any time. A person who was not reached is tried again later, a set number of times, " +
+          "Do it at any time. A person not reached is tried again later, a set number of times, " +
           "and only between 9am and 9pm.",
       },
     ],
     yours: [
-      "The list, and whether the calls are promotional or a service to existing customers.",
-      "The script for this campaign.",
-      "How many tries, and how far apart.",
-      "Which days it runs on.",
+      "The list, and whether calls are promotional or a service to existing customers",
+      "The script",
+      "How many tries, and how far apart",
+      "Which days it runs",
     ],
     telugu: null,
   },
@@ -184,31 +184,31 @@ export const JOBS: readonly JobCopy[] = [
     description:
       "A WhatsApp reminder before a date your agent wrote down, then a call. For " +
       "appointments, renewals and payments.",
-    heading: "A reminder before the date",
-    lede: "When an agent writes down a date, such as a visit or a payment due, a reminder can go out before it, then a call.",
+    heading: "Reminder calls",
+    lede: "Before a visit or a payment date, a WhatsApp can go out, then a call.",
     runs: [
       {
-        title: "A date is captured",
-        body: "On a call, the agent writes down a date your kind of business asks for.",
+        title: "The agent notes a date",
+        body: "On a call, it writes down a date your kind of business asks for.",
       },
       {
-        title: "The day before, a message",
+        title: "A message, then a call",
         body:
-          "A WhatsApp reminder at 10am the day before, then a call three hours later. For a " +
-          "payment date, the message goes two days before and the call a day after it.",
+          "A WhatsApp goes at 10am the day before, then a call three hours later. For a payment " +
+          "date, the message goes two days before and the call a day after it.",
       },
       {
-        title: "The call keeps the rules",
+        title: "The same checks",
         body:
-          "Inside calling hours, after the do-not-call check, like every other call. Not for " +
-          "insurers and their agents:",
-        source: { href: "/industries/insurance", label: "what they can do instead" },
+          "It calls inside calling hours, after the do-not-call check. Not for insurers and " +
+          "their agents:",
+        source: { href: "/industries/insurance", label: "what they can do" },
       },
     ],
     yours: [
-      "Which date a reminder follows.",
-      "The WhatsApp message it sends.",
-      "The agent that calls, and what it says.",
+      "Which date a reminder follows",
+      "The WhatsApp message",
+      "Which agent calls, and what it says",
     ],
     telugu: null,
   },

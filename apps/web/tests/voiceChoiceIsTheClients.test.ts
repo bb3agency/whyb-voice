@@ -159,13 +159,11 @@ describe("changing an agent's voice is the client's own control (D-586)", () => 
     // `src/app/c` — the client console's own billing explainer.
     expect(all).toContain("The voice belongs to the agent, not to the account");
     // `src/app/pricing` — the public page.
-    expect(all).toContain(
-      "A voice is set per agent rather than for the whole account",
-    );
+    expect(all).toContain("A voice is set per agent, and you choose it yourself");
     // `src/app/resources` — the glossary, and the proof the `+` chains are REASSEMBLED:
     // this substring spans a literal boundary and no per-literal scan can see it.
     expect(all).toContain(
-      "It is set per agent rather than for the whole account, and you choose it",
+      "It is set per agent, and you choose it yourself",
     );
   });
 

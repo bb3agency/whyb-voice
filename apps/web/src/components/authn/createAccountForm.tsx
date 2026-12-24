@@ -133,7 +133,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
     return (
       <form className="flex flex-col gap-5" method="post" onSubmit={onEmail} noValidate>
         <AuthHeading
-          title="Create your WHYB Voice account"
+          title="Create your account"
           lead="Your free trial starts once you add your business."
         />
         {/* Back through `/c`, which sends a person with no business here again: with the

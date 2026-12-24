@@ -40,18 +40,18 @@ export default function IndustriesPage() {
     <MarketingPage>
       <PageHero
         title={HUB.heading}
-        lede="It starts with a list made for your line of work. Then you change it: the questions are yours."
+        lede="An AI phone agent starts with a list for your kind of business. You can change it."
         scene={<QuestionsScene />}
       />
 
       <Chapter>
-        <Band id="trades" title="Pick a trade and follow one call">
+        <Band id="trades" title="See a call for each business">
           <Chooser
             group="trade"
-            choices={INDUSTRIES.map(({ id, name, page, problem, asks, fields, advantage, typical, suite }) => ({
+            choices={INDUSTRIES.map(({ id, name, page, line, asks, fields, advantage, typical, suite }) => ({
               id,
               name,
-              line: `${problem}.`,
+              line,
               picture: <TradeCallScene id={id} trade={name} />,
               more: (
                 <>
@@ -60,10 +60,11 @@ export default function IndustriesPage() {
                     items={[
                       {
                         key: "fields",
-                        name: "What it asks and writes down",
+                        name: "What it asks",
                         words: (
                           <>
                             <p>“{asks}”</p>
+                            <p>It writes down:</p>
                             <ul data-seed-fields className="list-disc space-y-1 pl-5 marker:text-ink-faint">
                               {fields.map((field) => (
                                 <li key={field}>{field}</li>
@@ -72,10 +73,10 @@ export default function IndustriesPage() {
                           </>
                         ),
                       },
-                      { key: "advantage", name: "What it changes for you", words: <p>{advantage}</p> },
+                      { key: "advantage", name: "What you get", words: <p>{advantage}</p> },
                       {
                         key: "typical",
-                        name: "What a business like yours sets up",
+                        name: "How to set it up",
                         words: (
                           <>
                             <Lines>{typical}</Lines>
@@ -89,7 +90,7 @@ export default function IndustriesPage() {
                   />
                   <p className="mt-3 text-base">
                     <Link href={`/industries/${page}`} className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
-                      A whole call for {name.toLowerCase()}
+                      See a whole call for {name.toLowerCase()}
                     </Link>
                   </p>
                 </>
@@ -100,12 +101,12 @@ export default function IndustriesPage() {
 
         <Band
           id="in-depth"
-          title="Find your own trade"
+          title="Choose your business"
           lede={
             <>
-              Not here? Nothing is locked to a line of work: you write the list of things to find out.{" "}
+              Or see{" "}
               <Link href="/business-types" className={INLINE_LINK}>
-                See the list for every kind of business
+                the first questions for every kind of business
               </Link>
               .
             </>
@@ -123,7 +124,7 @@ export default function IndustriesPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Tell us what your callers ring about" />
+      <ClosingCta line="Don’t see your business?" body="Tell us what your callers ask." />
     </MarketingPage>
   );
 }

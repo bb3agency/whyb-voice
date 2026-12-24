@@ -4,22 +4,22 @@ export const page: IntegrationPageCopy = {
   slug: "website-forms",
   service: "Website forms",
   logo: null,
-  does: "Calls the person who just filled in the enquiry form on your site or app.",
+  does: "Calls people who fill in the form on your site.",
   group: "leads-in",
   title: "Call people who fill in your website form",
   description:
     "Connect your site's enquiry form to a phone agent: the address, the secret header, a sample request your web person can copy, and when a reply is not called.",
-  heading: "Your website form can start a phone call",
+  heading: "Call your website form leads",
   answer:
-    "When somebody submits the form on your site, your server passes the details to us and the agent calls them. It takes your web person a short piece of work: one web request with a secret in its header. No plugin is needed, and the form can stay exactly as it looks.",
+    "When someone submits the form, your server sends us the details and the agent calls them. Your web person adds one web request. No plugin is needed.",
   sections: [
     {
       id: "developer",
-      heading: "The request, ready for your web person",
+      heading: "For your web person",
       blocks: [
         {
           kind: "p",
-          text: "Send this page to whoever looks after your site. After the form is submitted, their code makes one HTTPS POST with a JSON body.",
+          text: "After the form is submitted, your code makes one HTTPS POST with a JSON body.",
         },
         {
           kind: "table",
@@ -37,88 +37,77 @@ export const page: IntegrationPageCopy = {
           items: [
             "Send it from your server and never from the page itself. Anybody can read a secret that sits in a web page.",
             "The body must be a JSON object. An ordinary form post is refused.",
-            "A ten digit Indian mobile number is fine as typed. We add +91. A number we cannot make sense of is refused, so check it on the form.",
+            "A ten digit Indian mobile number is fine as typed. We add +91. A number we cannot read is refused.",
             "Sending the same reply twice does not call the person twice.",
           ],
         },
         {
           kind: "p",
-          text: "If your site builder cannot add a header, use an automation tool that can, and let the form feed that tool. The [developer page](/developers) has more for people who want the full API.",
+          text: "If your site builder cannot add a header, use an automation tool that can. The [developer page](/developers) has the full API.",
         },
       ],
     },
     {
       id: "owner",
-      heading: "Your part, in the dashboard",
+      heading: "How to set it up",
       blocks: [
         {
           kind: "steps",
           items: [
             { title: "Add the source", body: "On Lead sources & hours, press Add source and pick Website or app form. Then say where it comes from: a website form, Zoho, Google Sheets or something else." },
             { title: "Match the names", body: "Open Your form's field names and type what your form calls the phone, the name and the consent box. Left blank, we expect ours." },
-            { title: "Hand over the secret", body: "Copy the secret and the address and give them to your web person in a safe way. If you lose the secret, make a new one from the source's menu." },
-            { title: "Try a pretend lead", body: "Send test lead shows whether such a person would be called. It rings nobody and saves nothing." },
+            { title: "Hand over the secret", body: "Give the secret and the address to your web person in a safe way. If you lose the secret, make a new one from the source's menu." },
+            { title: "Try a pretend lead", body: "Send test lead shows whether such a person would be called. It calls nobody and saves nothing." },
           ],
         },
         {
           kind: "note",
           title: "Only the fields you name are kept",
-          text: "If your form also collects a date of birth or an address and you have not matched it to anything, we drop it. Ask for less and match what the agent will use.",
+          text: "If your form also collects a date of birth and you have not matched it to anything, we drop it.",
         },
       ],
     },
     {
       id: "permission",
-      heading: "Put a clear question on the form",
+      heading: "Who gets a call",
       blocks: [
         {
           kind: "p",
-          text: "We suggest a box next to the Submit button that says you may call the person about their enquiry. Name that box in the consent setting and it becomes a rule: ticked means call, not ticked means save only. The value must arrive as yes, true, 1 or on. We keep a record of the yes and the no.",
+          text: "Add a box next to the Submit button that says you may call about the enquiry, and name it in the consent setting. Ticked means call. Not ticked means save only. The value must arrive as yes, true, 1 or on.",
         },
         {
           kind: "p",
-          text: "If you leave the consent setting empty, we take it that your own site has dealt with permission, and the lead is called. Before any live calling, we also verify your business and ask you to accept that you will make no cold calls. The empty setting is your choice, so be sure the words near your button say a call will come. Do not use this address to load a bought list or an old register.",
+          text: "If you leave the consent setting empty, we take it that your own site has dealt with permission, and the lead is called. Make sure the words near your button say a call will come. Before any live calling, we verify your business and ask you to accept that you will make no cold calls. Do not use this address to load a bought list or an old register.",
         },
       ],
     },
     {
       id: "timing",
-      heading: "How soon the phone rings",
+      heading: "How soon it calls",
       blocks: [
         {
           kind: "p",
-          text: "With no waiting time set, the call is placed as soon as the form reaches us, if your lines are free and it is inside your calling hours. You can also set a short wait, so it does not feel as if somebody was watching. After hours you decide: next opening, a few hours after it, the following day, or keep it for a person to release.",
+          text: "With no waiting time set, the call is placed as soon as the form reaches us, if your lines are free and it is inside your calling hours. For forms after hours, choose the next opening, a few hours after it, the following day, or hold it for a person to release.",
         },
         {
           kind: "p",
-          text: "Ask your web person to send the time the form was filled in, with its time zone. We will tell them what to call that field. Suppose your site was down and sends twenty old replies at once. With that time in the request, anything over thirty minutes old is saved without a call, so nobody is rung about a form they have forgotten.",
-        },
-        {
-          kind: "script",
-          caption: "Example: a modular kitchen maker in Nellore",
-          lines: [
-            { who: "Agent", says: "Hello Ravi, I am the AI assistant for Annapurna Kitchens. You asked us for a quote on our website a moment ago." },
-            { who: "Ravi", says: "That was fast. Yes, for a new flat." },
-            { who: "Agent", says: "Is the flat ready for measuring, or still being built?" },
-            { who: "Ravi", says: "Ready. We got the keys last week." },
-            { who: "Agent", says: "Then our designer can come and measure. Which day is easier, Thursday or Saturday?" },
-          ],
+          text: "Ask your web person to send the time the form was filled in, with its time zone. We will tell them the field name. A reply over thirty minutes old is then saved without a call.",
         },
       ],
     },
     {
       id: "forms",
-      heading: "More than one form, more than one agent",
+      heading: "More than one form",
       blocks: [
         {
           kind: "p",
-          text: "Make a source for each form, such as Contact us and Book a demo. Each has its own secret, its own field names and its own on and off switch, so stopping one leaves the rest alone. The Follow-up called Call new leads chooses the agent and the number of tries.",
+          text: "Make a source for each form, with its own secret, field names and on and off switch. The Follow-up called Call new leads sets the agent and the number of tries for all of them.",
         },
       ],
     },
     {
       id: "problems",
-      heading: "What you see when it goes wrong",
+      heading: "If it stops working",
       blocks: [
         {
           kind: "table",
@@ -128,19 +117,14 @@ export const page: IntegrationPageCopy = {
             ["Nothing in Recent deliveries", "The request never reached us", "Ask your web person to check the address"],
             ["Turned away", "Wrong secret, or the source is off", "Paste the current secret, switch the source on"],
             ["Saved, not called", "No consent, too old, on do-not-call, or Call new leads is off", "The reason is written on the lead"],
-            ["No agent is set to call leads from this source", "The lead is saved and nobody rings", "Pick one in Call new leads"],
           ],
-        },
-        {
-          kind: "p",
-          text: "We never write back to your website, read its database or change the form. And think about whether you need a call at all: if the form is for a brochure or a job application, an email reply suits it more than a phone call.",
         },
       ],
     },
   ],
   sources: [],
   published: "2026-12-23",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   related: ["/developers", "/jobs/lead-call", "/integrations/your-own-api", "/integrations/meta-lead-ads"],
-  closing: "Send your web person the request, and let the form do the asking",
+  closing: "Connect your website form",
 };

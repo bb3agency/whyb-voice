@@ -42,7 +42,7 @@ const CLINIC_ONLY =
 const ALLOWED: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [
   {
     file: "src/lib/site.ts",
-    text: /^(?:Clinics|Appointment reminder call scripts you can use today)$/,
+    text: /^(?:Clinics|Appointment reminder call scripts)$/,
     reason: "the link names of the clinic trade page and of the reminder scripts guide",
   },
 ];

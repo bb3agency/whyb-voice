@@ -55,7 +55,7 @@ export interface ContentPageCopy {
   /** 70 to 160 characters. */
   readonly description: string;
   readonly heading: string;
-  /** The answer itself, in 25 to 75 words, readable on its own. */
+  /** What the reader came for, readable on its own: 25 to 75 words, or one short line on a trade or a place. */
   readonly answer: string;
   readonly sections: readonly ContentSection[];
   /** Every claim about the outside world is in one of these. */

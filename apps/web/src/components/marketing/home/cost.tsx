@@ -25,8 +25,8 @@ import { Head, NAME, Section, WORDS } from "./frame";
  * hiring lives on `/roi`, whole.
  */
 const VOICE_WORDS: Record<VoiceTier, string> = {
-  clear: "A clear, natural voice for everyday calls.",
-  studio: "A richer voice, for calls where tone matters.",
+  clear: "A natural voice for everyday calls.",
+  studio: "A richer voice for calls where tone matters.",
 };
 
 /** Three things the buyer keeps control of. Each one is enforced, not promised. */
@@ -34,8 +34,8 @@ const RISK_REVERSAL: readonly string[] = [
   // The agent, not "every word": its replies are made on the call, and knowledge an owner adds
   // goes live on submission (D-658).
   "You approve the agent before it goes live",
-  "Nothing dials anybody until you launch it",
-  "Pause it from your dashboard whenever you want",
+  "It calls no one until you launch it",
+  "Pause it from your dashboard any time",
 ];
 
 const CELL = "flex flex-col px-4 py-7 sm:px-8 lg:px-12 lg:py-12";
@@ -44,9 +44,7 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
   const held = rateCard === null ? null : voiceNotOffered(rateCard);
   return (
     <Section id="cost">
-      <Head title="You pay for the minutes you talk">
-        The same price whichever pack you buy, and no charge to set you up.
-      </Head>
+      <Head title="Pay by the minute">Same price on every pack. No setup fee.</Head>
       <div className="grid border-t border-line min-[340px]:grid-cols-2 md:grid-cols-3">
         {rateCard === null
           ? null
@@ -63,16 +61,16 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
               </div>
             ))}
         <div className={`${CELL} border-line max-md:border-t min-[340px]:max-md:col-span-2 ${rateCard === null ? "md:col-span-3" : ""}`}>
-          <h3 className={NAME}>Compared with hiring</h3>
+          <h3 className={NAME}>Compare with hiring</h3>
           <p className={`${WORDS} mt-2`}>
-            Type your calls a day and what one telecaller costs you. See both side by side.
+            Enter your calls a day and what one telecaller costs you.
           </p>
           <div className="mt-4 flex flex-wrap gap-2 md:mt-auto md:pt-6">
             <Link href="/roi" className={CTA_SECONDARY}>
-              Do the maths
+              Compare costs
             </Link>
             <Link href="/pricing" className={CTA_SECONDARY}>
-              All prices
+              See all prices
             </Link>
           </div>
         </div>

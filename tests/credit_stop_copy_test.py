@@ -269,7 +269,11 @@ WEB_CREDIT_REGIONS: tuple[tuple[str, str, str | None], ...] = (
         (rel, "", None)
         for rel in CREDITS_SCREEN_FILES
     ),
-    ("apps/web/src/app/pricing/page.tsx", "Prepaid credit", "Calling a lot?"),
+    (
+        "apps/web/src/app/pricing/page.tsx",
+        "When credit runs out, calls stop",
+        "Two spending limits",
+    ),
 )
 
 

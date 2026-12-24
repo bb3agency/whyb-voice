@@ -19,6 +19,7 @@ import { fillTokens, inlineParts } from "@/lib/marketing/content/fill";
 import type { ContentBlock, ContentPageCopy, ContentSection } from "@/lib/marketing/content/types";
 import { contentShareImage, NOT_FOUND_METADATA, publicPageMetadata, SITE_NAME } from "@/lib/seo/metadata";
 import { contentJsonLd } from "@/lib/seo/structuredData";
+import { JOB_PAGES } from "@/lib/site";
 
 /** The one renderer behind `/guides/*`, `/industries/*` and `/integrations/*` (D-1180). */
 
@@ -308,33 +309,29 @@ export function Breadcrumb({
   );
 }
 
-/** A "Read next" entry for any page on this site, by its path. */
-function nextRead(path: string): { href: string; title: string; body: string } {
+/** A "More pages" entry for any page on this site, by its path. */
+function nextRead(path: string): { href: string; title: string } {
   const page = CONTENT_BY_PATH.get(path);
-  if (page) return { href: path, title: page.heading, body: page.description };
+  if (page) return { href: path, title: page.heading };
   const known = SITE_READS.find((read) => read.href === path);
   if (known) return known;
-  throw new Error(`content page links on to ${path}, which has no description here`);
+  throw new Error(`content page links on to ${path}, which has no name here`);
 }
 
 /** The pages of the site a content page may send a reader on to. */
-const SITE_READS: readonly { href: string; title: string; body: string }[] = [
-  { href: "/pricing", title: "What it costs", body: "The whole rate card, and a month worked out." },
-  { href: "/roi", title: "Work out your own numbers", body: "Your calls and your costs, against doing it by hand." },
-  { href: "/telugu", title: "Calls in Telugu", body: "What an agent does in Telugu, and what we have and have not measured." },
-  { href: "/trust", title: "The rules on every dial", body: "Each rule a call keeps, and the document that says it." },
-  { href: "/security", title: "What happens to your callers’ data", body: "Where each part of a call runs, and who can see what." },
-  { href: "/developers", title: "For your developer", body: "Every request your own software can make, and every event it can receive." },
-  { href: "/business-types", title: "Every kind of business", body: "What an agent writes down for each one at signup." },
-  { href: "/industries", title: "Your line of work", body: "One call opened up for each trade." },
-  { href: "/integrations", title: "What it connects to", body: "Portals, calendars, sheets, WhatsApp and CRMs, and what each does on a call." },
-  { href: "/guides", title: "All the guides", body: "The rules, the costs and the scripts of business calling in India." },
-  { href: "/solutions", title: "What an agent does for you", body: "The six jobs, and what each one does not do." },
-  { href: "/jobs/receptionist", title: "Answering your phone", body: "The agent on your own line, every hour you choose." },
-  { href: "/jobs/missed-call-call-back", title: "Calling back a missed call", body: "One call, five minutes later." },
-  { href: "/jobs/lead-call", title: "Calling a new lead", body: "Every enquiry called as it arrives, inside calling hours." },
-  { href: "/jobs/campaigns", title: "Calling a list", body: "Upload, check, launch, and stop when you say." },
-  { href: "/jobs/reminders", title: "Reminding before a date", body: "A message the day before, then a call." },
+const SITE_READS: readonly { href: string; title: string }[] = [
+  { href: "/pricing", title: "Pricing" },
+  { href: "/roi", title: "Compare with hiring" },
+  { href: "/telugu", title: "Calls in Telugu" },
+  { href: "/trust", title: "Rules on every call" },
+  { href: "/security", title: "How we protect your data" },
+  { href: "/developers", title: "Developers" },
+  { href: "/business-types", title: "Business types" },
+  { href: "/industries", title: "Industries" },
+  { href: "/integrations", title: "All integrations" },
+  { href: "/guides", title: "All guides" },
+  { href: "/solutions", title: "What your agent can do" },
+  ...JOB_PAGES.map(({ slug, label }) => ({ href: `/jobs/${slug}`, title: label })),
 ];
 
 /** The last step of the trail: the page's own name where it has a short one. */
@@ -343,20 +340,20 @@ function shortName(page: ContentPageCopy): string {
   return "name" in page ? String(page.name) : page.heading;
 }
 
-const SOURCES_HEADING = "Where this comes from";
+const SOURCES_HEADING = "Sources";
 
 /** Under the closing line: what a reader of this kind of page does next. */
 function closingBody(kind: ContentKind, page: ContentPageCopy): string {
   const name = "name" in page ? String(page.name) : "";
   switch (kind) {
     case "guides":
-      return "Get an account and have an agent ring your own phone, or write to us with the question this page left open.";
+      return "Have an agent call your own phone, or write to us with your question.";
     case "trades":
-      return "Pick your trade when you sign up. The agent starts with the list above, and you change its questions before a customer hears one.";
+      return "Choose your trade when you sign up, then change the questions.";
     case "integrations":
-      return "Hear the agent on your own phone first. Then set this connection up, and try it once before a customer’s call depends on it.";
+      return "Hear your agent on your own phone first, then set this up.";
     case "places":
-      return `Have the agent ring your own phone in Telugu first. A caller in ${name} hears it only after you approve it.`;
+      return `Hear your agent in Telugu before a caller in ${name} does.`;
   }
 }
 

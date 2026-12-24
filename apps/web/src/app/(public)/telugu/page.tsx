@@ -49,26 +49,26 @@ const POINTS: readonly { title: string; body: string }[] = [
   {
     title: "Telugu, Hindi and English",
     body:
-      "One agent can have all three, on one phone number. You choose the language it greets in and " +
-      "which others it may use. An agent you give only Telugu stays in Telugu.",
+      "One agent can have all three, on one number. You choose the language it greets in and the " +
+      "others it may use. An agent you give only Telugu stays in Telugu.",
   },
   {
-    title: "Its honest answers, in the caller’s language",
+    title: "When asked if it is an AI",
     body:
-      "Asked in a Telugu call whether it is an AI, or whether the call is recorded, it answers in " +
-      "Telugu. Those sentences are written for each language, not translated on the call.",
+      "On a Telugu call it answers in Telugu, and the same when asked whether the call is " +
+      "recorded. Those sentences are written ahead for each language.",
   },
   {
     title: "Your name in Telugu script",
     body:
-      "Type your business name as your customers write it. You are then asked for a web address " +
-      "in English letters, because a web address cannot hold Telugu script.",
+      "Type your business name as your customers write it. We then ask for a web address in " +
+      "English letters.",
   },
   {
     title: "Tested on a Telugu booking",
     body:
-      "Among the calls every change to how a call is read is checked against is a booking made " +
-      "in Telugu.",
+      "We check every change to how calls are read against a set of test calls. One is a " +
+      "booking made in Telugu.",
   },
 ];
 
@@ -84,17 +84,16 @@ const CHANGING_LANGUAGE = [
 const ROWS: readonly Detail[] = [
   {
     key: "english-words",
-    name: "A word of English changes nothing",
+    name: "English words are fine",
     words: (
       <p>
-        A word of English in a Telugu sentence is only how people talk, so the agent stays in
-        Telugu. It changes when the caller asks, or speaks two full sentences in another language.
+        With a word of English in a Telugu sentence, the agent stays in Telugu.
       </p>
     ),
   },
   {
     key: "whole-call",
-    name: "The whole of this call",
+    name: "Read the full call",
     words: (
       <ExampleCall
         caption="An example of how such a call can go, shown here in English. The clinic is made up."
@@ -105,12 +104,11 @@ const ROWS: readonly Detail[] = [
   ...POINTS.map(({ title, body }): Detail => ({ key: title, name: title, words: <p>{body}</p> })),
   {
     key: "not-measured",
-    name: "No accuracy figure, on purpose",
+    name: "No accuracy figure",
     words: (
       <p>
         How well the agent understands Telugu has not been measured properly enough to publish, so
-        we publish no figure. Make a test call to your own phone before you decide: it is the only
-        measurement that is about your callers.
+        we publish no figure. Make a test call to your own phone before you decide.
       </p>
     ),
   },
@@ -123,15 +121,15 @@ export default async function TeluguPage() {
     <MarketingPage>
       <PageHero
         title={HUB.heading}
-        lede="WHYB Voice was built for businesses whose callers speak Telugu."
+        lede="It switches to Hindi or English when the caller does."
         scene={<TalkScene />}
       />
 
       <Chapter>
         <Band
           id="changing-language"
-          title="It changes language when the caller does"
-          lede="It moves when the caller asks, or speaks two full sentences in another language."
+          title="Follows the caller’s language"
+          lede="It changes when the caller asks, or speaks two full sentences in another language."
         >
           <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
             <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
@@ -141,7 +139,7 @@ export default async function TeluguPage() {
           </div>
         </Band>
 
-        <Band id="places" title="What the phone is like in your city">
+        <Band id="places" title="In your city">
           <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-x-6 lg:gap-x-10">
             {PLACE_PAGES.map(({ slug, label }) => (
               <li key={slug} className="border-t border-line">
@@ -161,15 +159,15 @@ export default async function TeluguPage() {
       <WorkedMonthBand card={card} />
       <NextReads
         links={[
-          { href: "/guides/choosing-a-telugu-ai-voice-agent", title: "Test any Telugu agent yourself" },
-          { href: "/jobs/receptionist", title: "Answering your phone" },
+          { href: "/guides/choosing-a-telugu-ai-voice-agent", title: "How to choose a Telugu agent" },
+          { href: "/jobs/receptionist", title: "Answers your phone" },
           { href: "/business-types", title: "Business types" },
-          { href: "/trust", title: "The rules on every dial" },
+          { href: "/trust", title: "Rules on every call" },
         ]}
       />
       <ClosingCta
-        line="Hear it speak Telugu on your own phone"
-        body="Set up an agent, choose a voice, and listen to its opening line before a caller does."
+        line="Hear it in Telugu"
+        body="Set up an agent, choose a voice and listen to its opening line."
       />
     </MarketingPage>
   );

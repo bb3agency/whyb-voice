@@ -59,35 +59,35 @@ export const metadata: Metadata = publicPageMetadata({
 /** The pages of the site, under the question that brings somebody to them. */
 const DOORS: readonly { question: string; pages: readonly { href: string; title: string }[] }[] = [
   {
-    question: "What does it do?",
+    question: "What it does",
     pages: [
       { href: "/solutions", title: "The six jobs" },
-      { href: "/jobs/receptionist", title: "Answering your phone" },
-      { href: "/integrations", title: "What it connects to" },
+      { href: "/jobs/receptionist", title: "Answers your phone" },
+      { href: "/integrations", title: "Tools it connects to" },
     ],
   },
   {
-    question: "Is it for my business?",
+    question: "For your business",
     pages: [
-      { href: "/industries", title: "In your trade" },
+      { href: "/industries", title: "Industries" },
       { href: "/business-types", title: "Kinds of business" },
       { href: "/telugu", title: "Calls in Telugu" },
     ],
   },
   {
-    question: "What will it cost?",
+    question: "What it costs",
     pages: [
-      { href: "/pricing", title: "The price of a minute" },
-      { href: "/roi", title: "With your own numbers" },
-      { href: "/why-whyb-voice", title: "Why not just hire" },
+      { href: "/pricing", title: "Price of a minute" },
+      { href: "/roi", title: "Compare with hiring" },
+      { href: "/why-whyb-voice", title: "AI agent or telecaller" },
     ],
   },
   {
-    question: "Is it safe, and legal?",
+    question: "Safety and rules",
     pages: [
-      { href: "/security", title: "Your customers’ data" },
-      { href: "/trust", title: "The rules on every dial" },
-      { href: "/guides", title: "Guides to the rules" },
+      { href: "/security", title: "How we protect your data" },
+      { href: "/trust", title: "Rules on every call" },
+      { href: "/guides", title: "Guides to calling rules" },
     ],
   },
 ];
@@ -110,30 +110,24 @@ const glossary = (term: string): readonly Entry[] => [
   {
     term: "Agent",
     detail:
-      "One configured AI that answers or makes calls for you. A business can have several " +
-      "— a receptionist for the main line and a separate one that works a list, for " +
-      "instance — each with its own main language, its own opening line and its own questions.",
+      "One AI that answers or makes calls for you. You can have several, each with its own main " +
+      "language, opening line and questions.",
   },
   {
     term: "Your columns",
     detail:
-      "The list of things you said you needed to know from every caller. It is the single " +
-      "most important thing you set up: it becomes the columns of your leads list, the " +
-      "headings of the spreadsheet you download, and the fields sent to your CRM.",
+      "The details you want from every caller. They become the columns of your leads list and " +
+      "your spreadsheet, and the fields sent to your CRM.",
   },
   {
     term: "Lead status",
-    detail:
-      "How interested somebody turned out to be: new, contacted, interested, hot, won or " +
-      "lost. A fixed set rather than free text, so two people reading the same list read " +
-      "the same thing.",
+    detail: "How interested a lead is: new, contacted, interested, hot, won or lost.",
   },
   {
     term: "Campaign",
     detail:
-      "A list of numbers the agent works through, with the times it may run. It is a draft " +
-      "until a person launches it, it can be paused, and somebody who does not answer is " +
-      "tried again rather than lost.",
+      "A list of numbers the agent calls, with the times it may run. It starts when a person " +
+      "launches it, and it can be paused.",
   },
   {
     term: "Calling check",
@@ -141,61 +135,49 @@ const glossary = (term: string): readonly Entry[] => [
       // The refusals named here are `compliance/service.check_dispatch`'s own items,
       // including 2c (`compliance/kyc.py`, `compliance/outbound_pledge.py`) and `compliance/autodialer.py`. A glossary
       // entry that lists some of them reads as the whole list.
-      "The check that runs before a campaign may start and before every dial. It is what " +
-      "refuses a call outside 9am–9pm, a number on your do-not-call list, an account " +
-      "whose business identity we have not verified, an account whose owner has not " +
-      "accepted the current no-cold-calls pledge, and a number the owner has not confirmed " +
-      "as one your agents call from. It is not a warning; the dial does not happen.",
+      "It runs before a campaign starts and before every outgoing call. It refuses a call outside " +
+      "9am–9pm, to a number on your do-not-call list, from an account whose business we have not " +
+      "verified or whose owner has not accepted the current no-cold-calls pledge, or from a number " +
+      "the owner has not confirmed.",
   },
   {
     term: "Do-not-call list",
     detail:
-      "Numbers that must not be rung. Yours, checked before every call. You can add " +
-      "numbers and remove ones you added. A caller’s own request stays, unless the " +
-      "account’s owner restores the number and says why: it was put down by mistake, or the " +
-      "person has since asked to be called.",
+      "Numbers your agents must not call. You can remove a number you added. A caller’s own " +
+      "request stays, unless the account’s owner restores the number and says why: it was put " +
+      "down by mistake, or the person has since asked to be called.",
   },
   {
     term: "Registration (DLT)",
     detail:
       "The register of commercial callers that India’s telecom access providers run, for " +
-      "businesses and for the telemarketers who place calls for them. The product does " +
-      "not ask for a DLT registration before your agent calls out: it asks for a " +
-      "verified business identity, an accepted no-cold-calls pledge and your confirmation of " +
-      "the numbers your agents call from. Inbound " +
-      "answering is not affected. What the obligation itself is belongs in the terms " +
-      "rather than in a paragraph here.",
+      "businesses and the telemarketers who call for them. We do not ask for a DLT registration " +
+      "before your agent calls out. Your obligations are in the terms.",
   },
   {
     // The address other pages and bookmarks may hold is the word's older spelling.
     id: "term-callback",
     term: "Call-back",
     detail:
-      "A time a caller asked to be rung back at, booked by the agent during the call. It " +
-      "is dialled at that time. If it cannot be placed it is closed with a reason you can read " +
-      "instead of retrying quietly for ever.",
+      "A call at the time a caller asked for, booked during their call. If it cannot be placed, it " +
+      "is closed with a reason you can read.",
   },
   {
     term: "Key moments",
     detail:
-      "Timestamps into a recording — where the slot was agreed, where a number was given, " +
-      "where somebody asked to be removed — worked out once after the call so that " +
-      "jumping to the right second costs nothing.",
+      "Points in a recording you can jump to, such as where a time was agreed or a number was given.",
   },
   {
     term: "Redacted transcript",
     detail:
-      "What a transcript looks like by default: numbers, IDs and card details stripped " +
-      "out. Reading the raw text takes a specific role and writes an audit entry naming " +
-      "who read it.",
+      "A transcript with numbers, IDs and card details hidden, as it shows by default. Reading " +
+      "the full text takes a specific role, and we record who read it.",
   },
   {
     term: "Publishing",
     detail:
-      "The moment a change to the agent itself — a different opening line, an edited " +
-      "question list — reaches live calls. An answer you add does not wait for it: that " +
-      "goes live once it has been read. The honest answers about being an AI and about " +
-      "recording are attached above your script every time you publish.",
+      "When a change to the agent itself, such as its opening line or questions, reaches live " +
+      "calls. An answer you add goes live on its own once it has been read.",
   },
   {
     /*
@@ -217,24 +199,16 @@ const glossary = (term: string): readonly Entry[] => [
     id: "term-wallet-and-credits",
     term: "Calling credit",
     detail:
-      "Prepaid balance, if your account runs that way, with the ledger it came out of. " +
-      "You buy it in packs. What a minute costs on each of the two voices when you buy is " +
-      "fixed for the life of that credit: a later change to our price list cannot " +
-      `reprice credit you already own. It is spent oldest purchase first.${term} When it runs out, ` +
-      "calling stops both ways: nothing goes out, and your " +
-      "agents stop answering incoming calls until you top up. We email the account owner " +
-      "before it happens. A call already in progress can take it a little below zero, " +
-      "and the next top-up settles that before it opens new credit.",
+      "Your prepaid balance, bought in packs. What a minute costs on each of the two voices when " +
+      `you buy is fixed for the life of that credit. It is spent oldest purchase first.${term} When it ` +
+      "runs out, nothing goes out and your agents stop answering incoming calls until you top up. " +
+      "A call already in progress can take it a little below zero, and the next top-up settles " +
+      "that before it opens new credit.",
   },
   {
     /*
-     * THE VOCABULARY D-547 ADDED, and the one word on this page a buyer will meet on their
-     * first invoice without meeting it anywhere else. Two things have to be said together
-     * or the entry misleads: neither voice is a degraded tier (`billing/rates.py` — the
-     * old premium/value ladder was withdrawn; these are two vendors at two prices), and
-     * the choice is NOT the client's (D-21: which voice reads Telugu well is an ear test,
-     * so the picker is mounted in the admin realm only and the agent panel says so
-     * outright). The register is the console's own — "your account manager moves it".
+     * Neither voice may be called the lesser one: they are two vendors at two prices
+     * (`billing/rates.py`), not a full tier and a cut-down one.
      *
      * THE TWO NAMES ARE NOT WRITTEN HERE. They are the API's words, carried on the rate
      * card (`VOICE_TIER_LABELS`), so this points at the page that shows the card rather than
@@ -247,29 +221,22 @@ const glossary = (term: string): readonly Entry[] => [
       // `owner` and `staff` (D-586), and the picker is at
       // `app/c/[slug]/agents/panels/delivery.tsx`. That sentence had five copies across the
       // client-facing roots; `tests/voiceChoiceIsTheClients.test.ts` reads all five.
-      "Which of two voices an agent speaks with. Neither is a cut-down version of the " +
-      "other — what you hear in a demo is what a customer hears at three in the morning — " +
-      "but one costs more a minute than the other, so it shows on your bill. It is set " +
-      "per agent rather than for the whole account, and you choose it yourself on each " +
-      "agent’s own screen. Both are named, with their rates, on the price list.",
+      "Which of two voices an agent speaks with. One costs more a minute than the other. It is set " +
+      "per agent, and you choose it yourself on the agent’s own screen.",
   },
   {
     // The address other pages and bookmarks may hold is the older name.
     id: "term-spend-cap",
     term: "Spending limit",
     detail:
-      "A limit on what an account may use in a month, in minutes or in rupees. There are two — one on your " +
-      "plan that your staff cannot raise, and one you set yourself which may be as " +
-      "low as you like, including zero. The stricter of the pair applies. Outgoing calls stop at " +
-      "it; incoming calls are still answered.",
+      "A monthly limit in minutes or rupees. Your plan has one, you can set your own, and the " +
+      "stricter applies. Outgoing calls stop at it, and incoming calls are still answered.",
   },
   {
     term: "Quality report",
     detail:
-      "A monthly report on your own agent, in your dashboard, beside the calls it was " +
-      "scored on. It is allowed to say bad news: where too few calls were scored to " +
-      "support a figure it prints the count instead of a percentage, and the fields your " +
-      "agent does not fill reliably are listed by their own labels.",
+      "A monthly report on your agent, beside the calls it was scored on. It lists the details your " +
+      "agent does not fill reliably.",
   },
 ];
 
@@ -309,12 +276,12 @@ export default async function ResourcesPage() {
     <MarketingPage>
       <PageHero
         title={HUB.heading}
-        lede="No case studies here. This is a map of the site and what our words mean."
+        lede="Start here, or look up a word."
         scene={<WordsScene />}
       />
 
       <Chapter>
-        <Band id="reading" title="What do you want to know?">
+        <Band id="reading" title="Start here">
           <div className={`${HOME.contentGap} grid ${FIT_COLUMNS} gap-x-6 gap-y-8 lg:gap-x-10`}>
             {DOORS.map(({ question, pages }) => (
               <div key={question}>
@@ -333,7 +300,7 @@ export default async function ResourcesPage() {
           </div>
         </Band>
 
-        <Band id="glossary" title="The words we use, in plain language">
+        <Band id="glossary" title="Words we use">
           <OpenFromHash />
           <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
             <Details items={first} />
@@ -341,7 +308,7 @@ export default async function ResourcesPage() {
           </div>
         </Band>
 
-        <Band id="documents" title="Our documents, in full">
+        <Band id="documents" title="Legal documents">
           <ul className="mt-6 flex flex-wrap gap-1.5">
             {LEGAL_DOCUMENTS.map((doc) => (
               <li key={doc.slug}>
@@ -354,7 +321,7 @@ export default async function ResourcesPage() {
         </Band>
       </Chapter>
 
-      <ClosingCta line="Still have a question?" body="Write to us, or have an agent ring your own phone." />
+      <ClosingCta line="Still have a question?" body="Write to us, or have an agent call your own phone." />
     </MarketingPage>
   );
 }

@@ -12,7 +12,7 @@ import type { ContentPageCopy, IntegrationPageCopy } from "@/lib/marketing/conte
 /** The section's address and heading, for the page and its "On this page" list. */
 export const STARTING_FIELDS = {
   id: "starting-fields",
-  heading: "What it writes down from the first call",
+  heading: "What it writes down",
 } as const;
 
 /** The trade's own word for a detail every lead carries. "Preferred slot" is its preferred time. */
@@ -43,7 +43,7 @@ export function StartingFields({ vertical }: { vertical: string }) {
     <section id={STARTING_FIELDS.id} className="max-w-[46rem] scroll-mt-28 rounded-2xl border border-line bg-app p-5 sm:p-7">
       <h2 className="text-xl text-balance text-ink">{STARTING_FIELDS.heading}</h2>
       <p className="mt-2 text-lg text-pretty text-ink-muted">
-        Choose “{type.label}” when you sign up and the agent starts with these. Change any of them.
+        Choose “{type.label}” when you sign up. You can change this list.
       </p>
       <ul className="mt-5 flex flex-wrap gap-2">
         {startingFields(type.fields).map((field) => (
@@ -54,7 +54,7 @@ export function StartingFields({ vertical }: { vertical: string }) {
       </ul>
       <p className="mt-5 text-base text-ink-muted">
         <Link href="/business-types" className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
-          Every kind of business, and its list
+          See every business type
         </Link>
       </p>
     </section>
@@ -114,7 +114,7 @@ export function PageCards({
                     <KeptWords text={title} />
                   </span>
                 </span>
-              </CardLinkTitle>
+              </CardLinkTitle>{" "}
               {body ? (
                 <span className="mt-1.5 text-base text-pretty text-ink-muted">
                   <KeptWords text={body} />

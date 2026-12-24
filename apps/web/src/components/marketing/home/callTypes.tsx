@@ -19,8 +19,8 @@ import { MockStage } from "./mockups/stage";
  */
 const TYPES: readonly { name: string; words: string; screen: string; state: string; piece: ReactNode }[] = [
   {
-    name: "Answering your phone",
-    words: "It picks up, answers from what you told it, and writes down what the caller wanted.",
+    name: "Answers your phone",
+    words: "It answers from what you told it, and writes down what the caller wanted.",
     screen: "Front desk",
     state: "On the line",
     piece: (
@@ -32,8 +32,9 @@ const TYPES: readonly { name: string; words: string; screen: string; state: stri
     ),
   },
   {
-    name: "Calling back a missed call",
-    words: "A caller who gave up is rung back, so they do not ring the next business instead.",
+    name: "Calls back missed calls",
+    // One call, five minutes on, no retries: `follow_ups/starters._missed_call_steps`.
+    words: "It calls the person back once, five minutes later, in calling hours.",
     screen: "Call-backs",
     state: "Done",
     piece: (
@@ -54,22 +55,23 @@ const TYPES: readonly { name: string; words: string; screen: string; state: stri
     ),
   },
   {
-    name: "Calling a new enquiry",
-    words: "Somebody fills in your form, and the agent rings them. No answer is tried again.",
+    name: "Calls new enquiries",
+    // The call step's `retries` is the owner's and starts at none (`follow_ups/definition`).
+    words: "It calls people who fill in your form. You choose how many times it tries.",
     screen: "Follow-ups",
     state: "Answered",
     piece: <FollowUpVignette />,
   },
   {
-    name: "Calling a list",
-    words: "Add your list, press start, and watch who answered. Pause it whenever you want.",
+    name: "Calls a list",
+    words: "Add your list, press start and see who answered. Pause it any time.",
     screen: "Campaigns",
     state: "Running",
     piece: <CampaignBoardMock />,
   },
   {
-    name: "Reminding before a date",
-    words: "It rings before an appointment or a due date, and notes who is coming.",
+    name: "Sends reminders",
+    words: "It calls before an appointment or a due date, and notes who is coming.",
     screen: "Appointments",
     state: "Booked",
     piece: <AppointmentsVignette />,

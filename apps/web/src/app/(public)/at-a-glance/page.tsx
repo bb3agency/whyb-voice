@@ -36,25 +36,23 @@ export const metadata: Metadata = publicPageMetadata({
 
 const PAYING: readonly Kept[] = [
   {
-    claim: "You pay for minutes of talk",
-    how:
-      "Prepaid credit, spent by the minute your agents are on a call. A call nobody answers " +
-      "costs nothing.",
-    source: { href: "/pricing", label: "The rate card" },
+    claim: "Pay for talk time",
+    how: "Your credit is prepaid and used by the minute on calls. A call nobody answers costs nothing.",
+    source: { href: "/pricing", label: "All prices" },
   },
   { claim: "No GST on top", how: GST_STATUS_SENTENCE, source: { href: "/legal/terms#gst", label: "GST" } },
   {
-    claim: "Top-ups on autopilot, if you want them",
-    how: "Switch on Auto top-up and the balance is topped up when it runs low.",
+    claim: "Automatic top-ups",
+    how: "Switch on Auto top-up and your balance is topped up when it runs low.",
   },
   {
     claim: "What each result cost",
     how:
-      "Your billing screen divides what you spent by answered calls, interested leads and the " +
-      "results you chose as your goal, over the last 7 or 30 days.",
+      "Your billing screen shows what each answered call, interested lead and goal result cost, over " +
+      "the last 7 or 30 days.",
   },
   {
-    claim: "A mistaken top-up comes back",
+    claim: "Refund for a mistaken top-up",
     how: "Up to the part you have not spent, if you ask within 30 days.",
     source: { href: "/legal/refunds#refundable", label: "What we refund" },
   },
@@ -62,16 +60,16 @@ const PAYING: readonly Kept[] = [
 
 const CALLING: readonly Kept[] = [
   {
-    claim: "Keep the number your customers know",
-    how: "Forward your existing business number to your agent; callers ring the number they always have.",
+    claim: "Keep your existing number",
+    how: "Forward your business number to your agent. Callers use the number they already know.",
   },
   {
-    claim: "Do-not-call on every way a call goes out",
-    how: "One check before every dial, and an opt-out said on a call is added at once.",
-    source: { href: "/trust#who-is-called", label: "How it is kept" },
+    claim: "Do-not-call checked before every call",
+    how: "Someone who asks on a call to be left alone is added at once.",
+    source: { href: "/trust#who-is-called", label: "How it works" },
   },
   {
-    claim: "Seven things an agent can do during a call",
+    claim: "Seven actions during a call",
     how:
       "Look up who is calling, book into your calendar, send a WhatsApp, send a payment link, " +
       "write to a spreadsheet, update your CRM, or call your own system.",
@@ -82,22 +80,22 @@ const CALLING: readonly Kept[] = [
 const DATA: readonly Kept[] = [
   {
     claim: "A consent record for every number",
-    how: "Each permission given, declined or withdrawn is written to a log nothing can edit afterwards.",
+    how: "Each permission given, declined or withdrawn is logged, and nothing can edit the log.",
     source: { href: "/legal/privacy#retention", label: "How long it is kept" },
   },
   {
-    claim: "Erasure from your own dashboard",
-    how: "Delete a person when they ask, and receive a certificate of what was destroyed and when.",
+    claim: "Delete a person’s data",
+    how: "Do it from your dashboard when they ask, and get a certificate of what was destroyed and when.",
     source: { href: "/legal/privacy#rights", label: "Rights" },
   },
   {
-    claim: "Limits on how long anything is kept",
-    how: "Recordings for 90 days by default, transcripts anonymised after a year.",
+    claim: "How long data is kept",
+    how: "Recordings for 90 days by default. Transcripts are anonymised after a year.",
     source: { href: "/legal/privacy#retention", label: "Retention" },
   },
   {
-    claim: "Every kind of vendor is published",
-    how: "What each kind receives and where, before you sign, with a named list on request.",
+    claim: "Every kind of vendor is listed",
+    how: "What each kind receives and where, with a named list on request.",
     source: { href: "/legal/subprocessors", label: "Sub-processors" },
   },
   {
@@ -109,25 +107,23 @@ const DATA: readonly Kept[] = [
 
 const BUILDING: readonly Kept[] = [
   {
-    claim: "Messages to your systems, signed",
-    how:
-      "Each one is signed, so your system can prove it came from us. Stop sending to a " +
-      "destination with one request.",
+    claim: "Signed webhooks",
+    how: "Your system can prove each message came from us. One request stops sending to a destination.",
     source: { href: "/developers#webhooks", label: "Webhooks" },
   },
   {
-    claim: "Retries that cannot ring twice",
-    how: "Placing a call or sending a lead carries a key of its own, so the same request sent twice counts once.",
+    claim: "Safe retries",
+    how: "Each request to place a call or send a lead has its own key, so sending it twice counts once.",
     source: { href: "/developers#conventions", label: "Conventions" },
   },
   {
     claim: "Errors you can act on",
-    how: "Every refusal says what went wrong, in a form your developer’s code can read, and what to do next.",
+    how: "Each refusal says what went wrong and what to do next, in a form your code can read.",
     source: { href: "/developers#conventions", label: "Conventions" },
   },
   {
-    claim: "Leads in, with consent kept",
-    how: "Leads you send go through your own lead source, so its field mapping and consent rule apply.",
+    claim: "Send leads in",
+    how: "They go through your own lead source, so its field mapping and consent rule apply.",
     source: { href: "/developers#api", label: "The API" },
   },
 ];
@@ -153,21 +149,21 @@ export default async function AtAGlancePage() {
   return (
     <MarketingPage>
       <PageHero
-        title="What you get, on one page"
-        lede="Everything below works today, and each line says where it is kept or written down."
+        title="WHYB Voice at a glance"
+        lede="Everything here works today."
       />
       <Chapter>
         <div className={`grid grid-cols-1 gap-x-10 gap-y-12 py-12 sm:py-16 lg:grid-cols-2 lg:gap-y-16 lg:py-20 print:grid-cols-2 print:gap-x-8 print:gap-y-5 print:py-5 ${SHEET}`}>
-          <Part id="paying" title="A bill that follows the calls" items={PAYING} />
-          <Part id="calling" title="Who is called, and how" items={CALLING} />
-          <Part id="data" title="What is kept, and for how long" items={DATA} />
-          <Part id="building" title="For whoever connects your systems" items={BUILDING} />
+          <Part id="paying" title="What you pay" items={PAYING} />
+          <Part id="calling" title="How calls work" items={CALLING} />
+          <Part id="data" title="What is kept" items={DATA} />
+          <Part id="building" title="For developers" items={BUILDING} />
         </div>
       </Chapter>
       <WorkedMonthBand card={card} />
       <ClosingCta
-        line="Try it on your own calls first"
-        body="Check any line on this page against your own account before you put a customer on it."
+        line="Try it on your own calls"
+        body="Check anything on this page from your own account."
       />
     </MarketingPage>
   );

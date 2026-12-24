@@ -16,6 +16,8 @@ import {
   minuteRate,
   rateToTenThousandths,
   tierLabel,
+  VOICE_TIERS,
+  voiceNotOffered,
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
@@ -23,7 +25,7 @@ import { stepExample, stepPhrase } from "@/lib/billingStep";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { publicPageMetadata } from "@/lib/seo/metadata";
-import { WORKED_MONTH_CAVEAT, wholeRupees, workedMonthRows, workedMonthTitle } from "@/lib/workedMonth";
+import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, wholeRupees, workedMonthRows } from "@/lib/workedMonth";
 
 /**
  * `/pricing` — one pricing model for every client (D-707), and every figure from the API.
@@ -89,12 +91,11 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
       key: "number",
       name:
         numberPrice === null
-          ? "Each phone number has a monthly fee, shown before you buy"
+          ? "Phone numbers have a monthly fee"
           : `Each phone number is ${formatPayableINR(numberPrice)} a month`,
       words: (
         <p>
-          The monthly fee of a phone number you rent through us is shown before you buy and taken from your
-          credit.
+          You pay this for each number you rent through us. It is shown before you buy and taken from your credit.
         </p>
       ),
     },
@@ -102,25 +103,23 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
       key: "platform-fee",
       name:
         fee === null
-          ? "No platform fee, no setup fee, no charge per seat"
-          : `The platform fee is ${formatPayableINR(fee)} a month, and there is no setup fee`,
+          ? "No platform fee"
+          : `The platform fee is ${formatPayableINR(fee)} a month`,
       words: (
         <div id="platform-fee" className="scroll-mt-28 space-y-3">
           {fee === null ? (
             <p>
-              There is no monthly platform fee today. If we ever charge one, it will be the same for every
-              client, it will be shown here, and it will always be a separate payment that never comes out of
-              your calling credit.
+              There is no monthly platform fee today. If we charge one later, it will be shown here and be the
+              same for every client. It will be a separate payment, never taken from your calling credit.
             </p>
           ) : (
             <p>
-              {formatPayableINR(fee)} a month, the same for every client. It is a separate payment, never taken
-              from your calling credit, and you pay it from Credits &amp; billing each month. Free-trial accounts
-              do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid,
-              and incoming calls keep being answered.
+              {formatPayableINR(fee)} a month, the same for every client. You pay it in Credits &amp; billing, and
+              it is never taken from your calling credit. Free-trial accounts do not pay it. If it is unpaid seven
+              days after it is due, outgoing calls pause until you pay, and incoming calls keep being answered.
             </p>
           )}
-          <p>There is no setup fee, for anyone.</p>
+          <p>There is no setup fee, and no charge per seat or per agent.</p>
         </div>
       ),
     },
@@ -128,16 +127,9 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
       key: "step",
       name: `Calls are counted ${stepPhrase(step)}`,
       words: (
-        <>
-          <p>
-            The time is rounded up{example ? `: ${example}.` : "."} A call nobody answers costs nothing.
-          </p>
-          {/* Every call writes an append-only usage_event with the rate that applied to it. */}
-          <p>
-            Every call writes a usage record of its own, with the rate that applied to it. A correction is a new
-            entry rather than an edit, so a bill can be explained line by line months later.
-          </p>
-        </>
+        <p>
+          The time is rounded up{example ? `: ${example}.` : "."} A call nobody answers costs nothing.
+        </p>
       ),
     },
     ...(card === null
@@ -162,19 +154,18 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
         // The client picks the voice themselves: `PATCH /v1/agents/{agent_id}/voice` (D-586).
         // Never route the buyer to a person for it.
         <p>
-          A voice is set per agent rather than for the whole account, and you choose it yourself on each agent’s
-          own screen. Moving an agent to the other voice costs nothing and changes none of your credit. Every
-          call is stamped with the voice it actually used, so a month is priced from what happened.
+          A voice is set per agent, and you choose it yourself on the agent’s own screen. Changing it costs nothing
+          and leaves your credit as it is. Each call is priced by the voice it used.
         </p>
       ),
     },
     {
       key: "model",
-      name: "A dearer AI model costs more, only if you pick one",
+      name: "The standard AI model is included",
       words: (
         <p>
-          Every agent starts on our standard AI model, and that costs nothing more. If you pick a dearer one, the
-          difference is added to each minute that actually used it.
+          Every agent starts on it at no extra cost. If you pick a dearer model, the difference is added to each
+          minute that uses it.
         </p>
       ),
     },
@@ -186,8 +177,7 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
           <Link href="/solutions" className={INLINE_LINK}>
             Every job on the Solutions page
           </Link>{" "}
-          is available to every account, the calling-hours and do-not-call rules are enforced on every dial for
-          everybody, and the honest answer about being an AI is not something a smaller pack turns off.
+          is open to every account, and the calling rules are the same for everyone.
         </p>
       ),
     },
@@ -204,34 +194,31 @@ const CONTROLS: readonly Detail[] = [
     // is `apps/workers/wallet_alerts.py`.
     words: (
       <p>
-        When the credit is exhausted, calling stops rather than continuing on to a bill you did not agree to:
-        nothing goes out, and your agents stop answering incoming calls until you top up. We email the account
+        Nothing goes out, and your agents stop answering incoming calls until you top up. We email the account
         owner before it happens.
       </p>
     ),
   },
   {
     key: "limits",
-    name: "Two limits, and the stricter one wins",
+    name: "Two spending limits",
     // `plans.hard_cap_*` are ours and `client_cap_*` the client's; the stricter is derived in
     // `apps/api/billing/caps.py`.
     words: (
       <p>
-        A spending limit stops calls; it is not a warning email. There is one on your plan that your staff cannot
-        raise, and one you set yourself that can be as low as you like, including zero, which stops your outbound
-        calling on the spot. Whichever is stricter is the one that applies, and incoming calls are still answered.
+        Your plan has one that your staff cannot raise. You can set another yourself, as low as zero. The stricter
+        one applies: outgoing calls stop at it, and incoming calls are still answered.
       </p>
     ),
   },
   {
     key: "statement",
-    name: "A statement you can check",
+    name: "A statement for each month",
     // `apps/api/billing/invoice.py` derives a statement from the usage ledger at the plan in
     // effect for that period.
     words: (
       <p>
-        A month’s statement is assembled from the usage records at the plan in effect for that month, and it reads
-        the same next year as it does today.
+        It adds up the month’s calls at the plan you were on then, and it reads the same next year as it does today.
       </p>
     ),
   },
@@ -243,22 +230,27 @@ export default async function PricingPage() {
   // fell back to a typed constant would look identical to a working one while quoting a
   // rate nobody set.
   const rateCard = await fetchPublicRateCard();
-  // The headline quotes the voice somebody can be put on on this deployment (`headlineVoice`,
-  // from the server's `voice_not_offered`). The other one is on the switch below, with the
-  // server's notice saying why.
+  // The headline quotes every voice somebody can be put on today. A held-back one is on the
+  // switch below, with the server's notice saying why.
   const lead = rateCard === null ? null : headlineVoice(rateCard);
+  const prices =
+    rateCard === null
+      ? []
+      : VOICE_TIERS.filter((voice) => voice !== voiceNotOffered(rateCard)).map((voice) =>
+          formatINRExact(minuteRate(rateCard, voice)),
+        );
   const month = rateCard?.worked_month ?? null;
   return (
     <MarketingPage>
       {rateCard === null || lead === null ? (
         <PageHero
-          title="You pay for the minutes you talk"
-          lede="Our live rate card could not be loaded just now, so there is no figure on this page we can stand behind. Reload in a moment."
+          title="Pay by the minute"
+          lede="Our prices could not be loaded just now. Reload in a moment."
         />
       ) : (
         <PageHero
-          title={`${formatINRExact(minuteRate(rateCard, lead))} a minute on the ${tierLabel(rateCard, lead)} voice`}
-          lede="You pay for the minutes your agents actually talk. Not per seat, and not per agent."
+          title={`${prices.join(" or ")} a minute`}
+          lede="Pay for talk time. Unanswered calls are free."
           scene={
             <MinutesScene
               minutes={SAMPLE_MINUTES}
@@ -272,24 +264,23 @@ export default async function PricingPage() {
       <Chapter>
         <Band
           id="self-serve"
-          title={rateCard === null ? "Our rate card" : "Two voices, one price each"}
+          title={rateCard === null ? "Our prices" : "Choose a voice"}
           // Nothing here says every client pays it: one may have agreed a lower price (D-1183).
           lede={
             rateCard === null
               ? undefined
-              : "This is our published price, and there is no minimum. A bigger pack buys more minutes at the same price."
+              : "Our published price is the same with every pack. There is no minimum."
           }
         >
           {rateCard === null ? (
             <p role="status" className={`${HOME.ledeGap} max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>
-              Our live rate card could not be loaded just now. We would rather show nothing than a price that may
-              be out of date.
+              Our price list could not be loaded, so no price is shown here.
             </p>
           ) : (
             <RateCard card={rateCard} />
           )}
         </Band>
-        <Band id="metered" title="Everything else on a bill">
+        <Band id="metered" title="Other charges">
           <Details className="mt-6 max-w-4xl" items={otherCharges(rateCard)} />
         </Band>
       </Chapter>
@@ -298,7 +289,7 @@ export default async function PricingPage() {
           time, one phone number at its attested price and the platform fee when one is charged. */}
       {rateCard !== null && month !== null ? (
         <Chapter>
-          <Band id="worked-month" title={workedMonthTitle(month)} lede={`${WORKED_MONTH_CAVEAT} There is no GST on top.`}>
+          <Band id="worked-month" title={WORKED_MONTH_TITLE} lede={`${WORKED_MONTH_CAVEAT} There is no GST on top.`}>
             <dl
               className={`${HOME.contentGap} grid grid-cols-1 border-y border-line max-lg:divide-y lg:divide-x divide-line ${
                 month.voices.length > 1 ? "lg:grid-cols-2" : ""
@@ -321,20 +312,20 @@ export default async function PricingPage() {
               items={[
                 {
                   key: "registered",
-                  name: "If your business is registered for GST",
+                  name: "If you are registered for GST",
                   words: <p>{month.registered_buyer_note}</p>,
                 },
               ]}
             />
             <Link href="/roi" className={`${PILL_LINK} mt-6`}>
-              Compare a month with hiring
+              Compare with hiring
             </Link>
           </Band>
         </Chapter>
       ) : null}
 
       <Chapter>
-        <Band id="controls" title="A phone bill that cannot surprise you">
+        <Band id="controls" title="You control the spend">
           <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
             <div className={`${TRAY} flex justify-center p-4 sm:p-8 lg:order-last`}>
               <MockStage
@@ -351,8 +342,8 @@ export default async function PricingPage() {
       </Chapter>
 
       <ClosingCta
-        line="Ask us what it would cost for your calls"
-        body="Tell us how many calls you make or take in a day and how long they last."
+        line="Get a price for your calls"
+        body="Tell us how many calls you handle in a day."
       />
     </MarketingPage>
   );

@@ -4,18 +4,18 @@ export const page: ContentPageCopy = {
   slug: "how-to-check-dnd-numbers",
   title: "DND check: how to see if a number is on DND",
   description:
-    "Check or change your own DND with the TRAI app or 1909. A business cannot look numbers up one by one, so here is how a list gets checked instead.",
-  heading: "How to check whether a number is on DND",
+    "Check or change your own DND with the TRAI app or 1909. A business cannot look numbers up one by one, so here is how a whole list gets checked.",
+  heading: "How to check a DND number",
   answer:
     "For your own number, open the TRAI DND app or call 1909. Both are free. For somebody else's number there is no public search. A business that wants to promote something has its whole list checked by a registered telemarketer through a phone company, and that result is good only until midnight.",
   sections: [
     {
       id: "own-number",
-      heading: "Check or change DND on your own phone",
+      heading: "Check your own number",
       blocks: [
         {
           kind: "p",
-          text: "DND means do not disturb. The proper name is the customer preference register. TRAI's [DND app](https://www.trai.gov.in/portals-apps/trai-apps) shows your current status and lets you change it. You can also ring 1909, use your phone company's own app or website, or send a text to 1909:",
+          text: "DND means do not disturb. The proper name is the customer preference register. TRAI's [DND app](https://www.trai.gov.in/portals-apps/trai-apps) shows your current status and lets you change it. You can also call 1909, use your phone company's own app or website, or send a text to 1909:",
         },
         {
           kind: "table",
@@ -44,10 +44,6 @@ export const page: ContentPageCopy = {
       heading: "What DND does not block",
       blocks: [
         {
-          kind: "p",
-          text: "People are often surprised that calls still come. DND stops offers. It does not stop these:",
-        },
-        {
           kind: "list",
           items: [
             "A courier, a bank alert or a garage telling you about something you already bought. These are service or transaction calls.",
@@ -64,16 +60,16 @@ export const page: ContentPageCopy = {
     },
     {
       id: "business",
-      heading: "Can a business look a number up?",
+      heading: "How a business checks a list",
       blocks: [
         {
           kind: "p",
-          text: "Not one by one, and not by downloading the register. BSNL's [help page](https://www.ucc-bsnl.co.in/faq/) says telemarketers have no access to the preference and consent records. What exists is a list check, which the trade calls scrubbing:",
+          text: "A business cannot look numbers up one by one or download the register. BSNL's [help page](https://www.ucc-bsnl.co.in/faq/) says telemarketers have no access to the preference and consent records. A whole list is checked, which the trade calls scrubbing:",
         },
         {
           kind: "steps",
           items: [
-            { title: "A registered telemarketer uploads the list", body: "Your business must be registered too. An owner with a spreadsheet cannot do it alone." },
+            { title: "A registered telemarketer uploads the list", body: "Your business must be registered too." },
             { title: "The phone company's system compares it", body: "It looks at each number's blocks and consents for your type of offer." },
             { title: "A count comes back", body: "BSNL says the report gives how many passed. It does not name the numbers that failed." },
             { title: "It expires at midnight", body: "The checked file is good until 23:59:59. Tomorrow's calls need a new check." },
@@ -85,31 +81,31 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "How common is it? TRAI counted about 22.4 crore registered preferences on 30 September 2026, for 134.9 crore connections. So roughly one number in six on a cold list may have a block on it.",
+          text: "TRAI counted about 22.4 crore registered preferences on 30 September 2026, for 134.9 crore connections. That is roughly one for every six connections.",
         },
       ],
     },
     {
       id: "small-shop",
-      heading: "The list a small business does control",
+      heading: "Keep your own do-not-call list",
       blocks: [
         {
           kind: "p",
-          text: "If you ring only your customers and people who asked, the national check for promotions may never come up. Your own list matters every day. Keep one place where you write down everyone who said \"do not call me\", and make all staff look at it first. A relationship ends when the person ends it, whatever the national register says.",
+          text: "If you call only your customers and people who asked, the national check for promotions may never come up. Write down everyone who says \"do not call me\" in one place, and have all staff look at it first.",
         },
         {
           kind: "p",
-          text: "And watch what you say. If a service reminder ends with \"we also have 20 percent off\", the whole call becomes promotional, and then the person's DND choice applies to it.",
+          text: "Keep offers out of service calls. If a service reminder ends with \"we also have 20 percent off\", the whole call becomes promotional, and then the person's DND choice applies to it.",
         },
       ],
     },
     {
       id: "our-checks",
-      heading: "What our agent checks before each call",
+      heading: "What our agent checks",
       blocks: [
         {
           kind: "table",
-          caption: "Checks WHYB Voice makes just before it dials, each time",
+          caption: "Checks WHYB Voice makes just before each call",
           head: ["What it finds", "What happens"],
           rows: [
             ["The number is on your do-not-call list, or blocked for everyone on our platform", "No call"],
@@ -122,11 +118,11 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "When someone says \"stop calling me\" during a call, the agent adds the number to your list on the spot, so a second campaign cannot ring them an hour later. The list is live: a number added at noon is respected at one minute past.",
+          text: "When someone says \"stop calling me\" during a call, the agent adds the number to your list during that call.",
         },
         {
           kind: "p",
-          text: "Two limits to know. We do not check service calls against the national register, because its blocks do not cover them, so labelling a call correctly is your job. And we cannot run the national check for you today, since we are not a registered telemarketer. In practice our agents are for [reminders](/jobs/reminders), call-backs and enquiries, not mass promotion.",
+          text: "We do not check service calls against the national register, because its blocks do not cover them. Labelling a call correctly is your job. We cannot run the national check for you today, since we are not a registered telemarketer. Our agents are for [reminders](/jobs/reminders), call-backs and enquiries. Do not use them for mass promotion.",
         },
       ],
     },
@@ -141,8 +137,8 @@ export const page: ContentPageCopy = {
     { label: "BSNL, DLT questions and answers", href: "https://www.ucc-bsnl.co.in/faq/", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   related: ["/guides/is-ai-calling-legal-in-india", "/guides/dlt-registration-for-calling", "/jobs/reminders", "/jobs/campaigns"],
-  closing: "Ring the people who want to hear from you",
+  closing: "Try it on your own phone",
   legal: true,
 };

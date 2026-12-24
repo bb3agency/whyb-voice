@@ -83,12 +83,14 @@ describe("the worked month", () => {
     for (const figure of text.match(/₹[\d,]+(\.\d+)?/g) ?? []) expect(sent).toContain(figure);
   });
 
-  it("names no pack beside the price, and promises everything only when the number's price is in it", () => {
+  it("has one heading, names no pack, and says 'nothing added' only when the number's price is in it", () => {
     const { container, rerender } = render(<WorkedMonthBand card={ALL_IN} />);
-    expect(screen.getByRole("heading", { name: "One month, everything in it" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "A month, worked out" })).toBeTruthy();
     expect(container.textContent).not.toMatch(/pack/i);
+    expect(container.textContent).toMatch(/nothing added/);
     rerender(<WorkedMonthBand card={RATE_CARD} />);
-    expect(screen.getByRole("heading", { name: "One month of talk time" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "A month, worked out" })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/nothing added|everything in it/);
   });
 
   it("is absent from /pricing when the card carries none", async () => {
