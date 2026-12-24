@@ -563,3 +563,25 @@ async def test_an_operator_sets_up_and_never_switches_on() -> None:
         assert not (await setups.list_setups(s))[0].every_agent
         assert await jobs.in_call_tools(s, agent_id=kiran, job=None) == []
         assert await _tools(s, await _agent(s, tenant, f"A{uuid4().hex[:4]}")) == []
+
+
+async def test_a_deleted_agent_holds_nothing_back_and_uses_no_account() -> None:
+    tenant, _, _, (varsha, kiran) = await _business("Varsha", "Kiran")
+    async with tenant_session(tenant) as s:
+        key = await _key(s, tenant)
+        tool = await _add(s, tenant, varsha, _whatsapp(key))
+        await agent_tools.start_using(
+            s, agent_id=kiran, setup_id=tool.setup_id, impersonating=False
+        )
+        # Deleting an agent on the roster archives it, with its actions as they were.
+        await s.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": varsha},
+        )
+        assert [u.agent_name for u in (await setups.live_uses(s))[tool.setup_id]] == ["Kiran"]
+        assert [u.agents for u in await setups.credential_usage(s)] == [((kiran, "Kiran"),)]
+        (mine,) = await _tools(s, kiran)
+        await agent_tools.switch_action(s, agent_id=kiran, tool_id=mine.id, enabled=False)
+        await setups.forget(s, setup_id=tool.setup_id)
+        # Restored later, it does not bring back what was deleted meanwhile.
+        assert await _tools(s, varsha) == [] and await setups.list_setups(s) == []

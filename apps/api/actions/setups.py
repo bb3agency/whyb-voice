@@ -142,12 +142,14 @@ async def _locked(session: AsyncSession, setup_id: UUID) -> Setup:
 
 
 async def live_uses(session: AsyncSession) -> dict[UUID, list[Use]]:
-    """Every set-up's live agents, by set-up. A deleted agent is not one of them."""
+    """Every set-up's live agents, by set-up. One its owner deleted, which archives it, is not
+    one of them."""
     rows = await session.execute(
         text(
             "SELECT t.setup_id, a.id, a.name, t.id, t.enabled AND a.api_actions_enabled "
             "FROM action_tools t JOIN agents a ON a.id = t.agent_id "
-            "WHERE a.deleted_at IS NULL AND t.setup_id IS NOT NULL ORDER BY a.created_at, a.id"
+            "WHERE a.deleted_at IS NULL AND a.archived_at IS NULL AND t.setup_id IS NOT NULL "
+            "ORDER BY a.created_at, a.id"
         )
     )
     uses: dict[UUID, list[Use]] = {}
@@ -524,10 +526,10 @@ async def forget_if_unusable(session: AsyncSession, setup_id: UUID | None) -> No
 
 
 async def forget(session: AsyncSession, *, setup_id: UUID) -> Setup:
-    """Delete a set-up no agent has switched on, with the settings kept for those that had."""
+    """Delete a set-up no agent has switched on, with the settings kept for those that had and
+    for deleted ones, which would otherwise bring it back when restored."""
     setup = await _locked(session, setup_id)
-    held = (await live_uses(session)).get(setup_id, [])
-    users = [u for u in held if u.enabled]
+    users = [u for u in (await live_uses(session)).get(setup_id, []) if u.enabled]
     if users:
         raise ProblemError.business_rule(
             "action_setup_in_use",
@@ -535,8 +537,8 @@ async def forget(session: AsyncSession, *, setup_id: UUID) -> Setup:
             f"{'uses' if len(users) == 1 else 'use'} this.",
             remediation="Switch it off for each agent first.",
         )
-    for use in held:
-        await service.delete_tool(session, agent_id=use.agent_id, tool_id=use.tool_id)
+    for tool in await _tools_of(session, setup_id):
+        await service.delete_tool(session, agent_id=tool.agent_id, tool_id=tool.id)
     await session.execute(text("DELETE FROM action_setups WHERE id = :id"), {"id": setup_id})
     return setup
 
@@ -567,7 +569,7 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             "OR EXISTS (SELECT 1 FROM job_actions j WHERE j.tool_id = t.id AND "
             "(j.credential_id = c.id "
             "OR j.settings -> 'config.message' ->> 'credential_id' = c.id::text)) "
-            "JOIN agents a ON a.id = t.agent_id AND a.deleted_at IS NULL "
+            "JOIN agents a ON a.id = t.agent_id AND a.deleted_at IS NULL AND a.archived_at IS NULL "
             "ORDER BY c.created_at, c.id, a.created_at, a.id, t.created_at"
         )
     )
