@@ -2,82 +2,35 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Check, X } from "lucide-react";
-
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
-import { HOME } from "@/components/marketing/home/band";
-import { MockStage } from "@/components/marketing/home/mockups/stage";
-import { Reveal } from "@/components/marketing/motion";
-import {
-  CARD,
-  ClosingCta,
-  Eyebrow,
-  INLINE_LINK,
-  MarketingPage,
-  SECTION_LEDE,
-  SECTION_TITLE,
-  SHELL,
-} from "@/components/marketing/pageShell";
+import { Chooser, Lines } from "@/components/marketing/chooser";
+import { Details } from "@/components/marketing/details";
+import { DialRulesBand, NextReads } from "@/components/marketing/estate/blocks";
+import { Band, Chapter } from "@/components/marketing/home/band";
 import { KeptWords } from "@/components/marketing/keptWords";
-import { PhoneFold } from "@/components/marketing/phoneFold";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
-import {
-  AnsweringMock,
-  AnswersMock,
-  AppointmentsMock,
-  DeliveryMock,
-  FollowUpMock,
-  QualificationMock,
-} from "@/components/marketing/solutions/solutionMockups";
+import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
+import { BookScene, JobsScene } from "@/components/marketing/scenes/interiorScenes";
+import { AnswerScene, LeadScene, SortScene, TeachScene, ToolsScene } from "@/components/marketing/scenes/scenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 
 /**
- * `/solutions` — the six jobs an agent does, at the length the homepage deliberately
- * refuses.
+ * `/solutions` — the six jobs an agent does. Each is a name the reader opens on a scene of it
+ * being done, with three folded lists under it: what happens, what the owner sets up, and what
+ * the agent does not do.
  *
- * ## What this page is FOR, and why it is not a longer version of the homepage band
- *
- * The homepage's use-case band is six benefit headlines with the mechanism one keystroke
- * away. That is the right shape there: a first-time visitor is deciding whether this is
- * for them at all. It is the wrong shape for the reader who has decided it might be and
- * now wants to know exactly what they are buying — and that reader used to have nowhere to
- * go. This page is where the detail legitimately lives, so each job says four things the
- * homepage cannot fit: what it does for you, what actually happens, what YOU set up, and
- * what it deliberately does not do.
- *
- * ## The rule is unchanged: name a behaviour that is enforced in code, or leave it out
- *
- * Every `does` bullet below cites the code that makes it true, at the point of use. Two
- * kinds of honesty carry more weight here than anywhere else on the site, because this is
- * the page a buyer reads with a pen:
+ * Every `does` line cites the code that makes it true. Two kinds of honesty carry more weight
+ * here than anywhere else on the site, because this is the page a buyer reads with a pen:
  *
  * 1. **A CONDITION is stated in the same sentence as the capability.** Google Calendar and
  *    Google Sheets both need a Google account connected — `calendar_configured()` gates
  *    every calendar route (`apps/api/actions/calendar.py:52`) and
- *    `sheets_delivery_available()` decides the Sheets leg per deployment. Those are vendor-
- *    account blockers on us, not code gaps, and a page that omitted the condition would be
- *    selling a control the client will not find.
- * 2. **The `never` list is not a disclaimer, it is the product.** "It does not read a
- *    document mid-call" is a truer description of this product than any paragraph about
- *    what it does, and it is the sentence that stops a buyer arriving at a console looking
- *    for something that does not exist.
+ *    `sheets_delivery_available()` decides the Sheets leg per deployment.
+ * 2. **The `never` list is not a disclaimer, it is the product**: it stops a buyer arriving at
+ *    a console looking for something that does not exist.
  *
- * ## Each job is SHOWN on the screen where it happens (1 Oct 2026)
- *
- * The approved homepage set the pattern: a section shows the product rather than
- * describing it. So every job carries a drawn slice of the console doing it
- * (`components/marketing/solutions/solutionMockups.tsx`: real labels, illustrative data,
- * captioned as an illustration), and the three lists sit around it unchanged.
- *
- * ## DEPTH IS NOT VOLUME — the 9 Sep 2026 cut
- *
- * "Where the detail lives" was read as "where the prose lives", and each bullet had grown a
- * second sentence explaining why the first one was worth saying. A reader scanning does not
- * read the justification, and a reader with a pen does not need it — the code citation
- * beside the bullet is what the claim rests on, not the paragraph. So every justifying
- * clause was DELETED and no bullet was rewritten upward: each surviving sentence is a
- * subset of the sentence it replaced, which is the only edit hard rule 11 permits on a
- * public page.
+ * The calling rules have a band of their own with a picture, so no visitor has to open a row to
+ * learn that an agent calls between 9am and 9pm only (UX-DOCTRINE §3).
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/solutions",
@@ -89,40 +42,29 @@ export const metadata: Metadata = publicPageMetadata({
 
 interface Solution {
   readonly id: string;
-  readonly kicker: string;
-  readonly title: string;
-  readonly lede: string;
-  /** The console screen where the job happens (`components/marketing/solutions`). */
-  readonly figure: ReactNode;
-  /** The figure's accessible name: it is exposed as one image. */
-  readonly figureLabel: string;
+  readonly name: string;
+  readonly line: string;
+  readonly scene: ReactNode;
   /** What actually happens, in the owner's words. */
   readonly does: readonly string[];
   /** The page that goes further into the same job. */
   readonly more?: { readonly href: string; readonly label: string };
   /** What the client sets up, so the buyer knows the work on their side. */
   readonly yours: readonly string[];
-  /** What it does NOT do. The most useful paragraph on the page. */
+  /** What it does NOT do. */
   readonly never: readonly string[];
-  /** `never` states calling rules (the 9pm window, do-not-call), so it is never folded. */
-  readonly rules?: true;
 }
 
 const SOLUTIONS: readonly Solution[] = [
   {
     id: "answering",
-    figure: <AnsweringMock />,
-    figureLabel:
-      "Illustration of the call logs across a whole day, after-hours calls marked, beside the call-notice switches and the switch that lets callers reach the team.",
-    kicker: "Answering",
-    title: "Nobody rings out, whatever time it is",
-    lede:
-      "The call your staff could not reach is the one that goes to the next business on " +
-      "the list.",
+    name: "Answering your phone",
+    // `AgentDirection` (apps/api/agents/models.py:43) and FLOWS §3's 24/7 default,
+    // read by apps/api/agents/business_hours.py.
+    line: "It picks up after you close, on a Sunday and on a festival day, unless you tell it otherwise.",
+    scene: <AnswerScene />,
+    more: { href: "/jobs/receptionist", label: "More on answering your phone" },
     does: [
-      // `AgentDirection` (apps/api/agents/models.py:43) and FLOWS §3's 24/7 default,
-      // read by apps/api/agents/business_hours.py.
-      "It picks up after you close, on a Sunday and on a festival day — unless you tell it otherwise.",
       // ai_disclosure_enabled DEFAULT false (D-669); the line itself is NOT NULL and
       // non-blank, and the truthful answer is appended to every prompt (hard rule 5).
       "It opens with your greeting. Announcing that it is an AI is a switch you own; the honest answer when a caller asks is not.",
@@ -155,15 +97,10 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "follow-up",
-    rules: true,
-    figure: <FollowUpMock />,
-    figureLabel:
-      "Illustration of a contact list, a web enquiry becoming a first call, and a campaign working through its list.",
-    kicker: "Follow-up",
-    title: "Every enquiry gets a first attempt",
-    lede:
-      "The enquiry that arrives at 11am and gets noticed at 2pm has usually already " +
-      "spoken to somebody else.",
+    name: "Following up an enquiry",
+    line: "A web enquiry can become a call before anybody notices it, and a list is called in order.",
+    scene: <LeadScene />,
+    more: { href: "/jobs/lead-call", label: "More on calling a new lead" },
     does: [
       // apps/api/ingest/service.py:1 — webhook-in -> lead -> compliance gate -> outbound.
       "A web enquiry can become a call without waiting for anybody to notice it: the lead arrives, the calling rules are checked, and the call goes out.",
@@ -200,14 +137,9 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "qualification",
-    figure: <QualificationMock />,
-    figureLabel:
-      "Illustration of the leads list by stage with a property office’s own columns, the steps from calls to leads, and a hot-lead alert.",
-    kicker: "Qualification",
-    title: "Your team talks to qualified prospects first",
-    lede:
-      "Most of a telecalling day is spent finding out who was never going to buy, and " +
-      "you only learn which ones those were afterwards.",
+    name: "Sorting who is interested",
+    line: "Every caller comes back marked, so your team knows who to ring first.",
+    scene: <SortScene />,
     does: [
       // apps/api/crm/schemas.py:29 — a fixed Literal, not free text.
       "Every caller comes back marked: new, contacted, interested, hot, won or lost. A fixed set of stages.",
@@ -229,14 +161,10 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "appointments",
-    figure: <AppointmentsMock />,
-    figureLabel:
-      "Illustration of the call-backs list and a calendar day with the appointment the agent added.",
-    kicker: "Appointments",
-    title: "Callers leave the call with a time",
-    lede:
-      "An enquiry that ends in “somebody will call you back” is an enquiry you now have " +
-      "to work. One that ends with a slot is a booking.",
+    name: "Booking a time",
+    line: "A call-back or a visit is fixed while the caller is still on the line.",
+    scene: <BookScene />,
+    more: { href: "/jobs/reminders", label: "More on reminders before a date" },
     does: [
       // apps/api/worker/engine_actions.py -> apps/api/callbacks/service.py. Needs
       // nothing connected.
@@ -265,14 +193,10 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "delivery",
-    figure: <DeliveryMock />,
-    figureLabel:
-      "Illustration of the web address leads are sent to, a Google Sheet connection and the log of what was sent.",
-    kicker: "Your own tools",
-    title: "Your leads don’t get trapped inside WHYB Voice",
-    lede:
-      "A tool your team has to remember to open is a tool your team stops opening. Send " +
-      "the leads where the work already happens.",
+    name: "Sending leads to your tools",
+    line: "Connect a CRM or a Google Sheet, and each lead goes there as it arrives.",
+    scene: <ToolsScene />,
+    more: { href: "/integrations", label: "Every tool it connects to" },
     does: [
       // apps/api/integrations/service.py:176 SIGNATURE_HEADER, :250 sign_payload —
       // HMAC-SHA256 over `{timestamp}.{body}`.
@@ -286,7 +210,6 @@ const SOLUTIONS: readonly Solution[] = [
       "Or download the lot as a spreadsheet, with the same columns you chose on screen.",
       "Every delivery is logged and failures are retried.",
     ],
-    more: { href: "/integrations", label: "Every tool it connects to" },
     yours: [
       "The web address we send to, and the secret key that proves it is us.",
       "Which columns leave the building — downloading the whole contact list is its own permission and writes an audit entry naming who took it.",
@@ -298,12 +221,9 @@ const SOLUTIONS: readonly Solution[] = [
   },
   {
     id: "answers",
-    figure: <AnswersMock />,
-    figureLabel:
-      "Illustration of the knowledge screen: a fact being added, facts live on the agent, and an uploaded price list being read.",
-    kicker: "Your answers",
-    title: "It answers from what you added, and nothing else",
-    lede: "The question every owner asks second is “what if it says the wrong thing”.",
+    name: "Answering from your facts",
+    line: "It answers from what your business added, and nothing else.",
+    scene: <TeachScene />,
     does: [
       // T0 and nothing else (docs/TRD.md:948) — the approved facts are compiled into the
       // agent's own prompt at publish time (apps/api/agents/t0.py).
@@ -329,158 +249,69 @@ const SOLUTIONS: readonly Solution[] = [
   },
 ];
 
-function NeverList({ lines }: { lines: readonly string[] }) {
-  return (
-    <ul className="mt-3 space-y-2.5">
-      {lines.map((line) => (
-        <li key={line} className="flex items-start gap-2.5 text-[0.9375rem] text-pretty text-ink-muted">
-          <X aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
-          <span>
-            <KeptWords text={line} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * One job: the claim and what happens beside it, the screen where it happens under them
- * at full width (a mockup squeezed into half a row reads as texture), then the two lists
- * the buyer with a pen reads. On a phone both fold, except a `never` list that states
- * calling rules: UX-DOCTRINE §3 forbids putting a compliance sentence behind a disclosure.
- */
-function SolutionSection({
-  solution,
-  index,
-}: {
-  solution: Solution;
-  index: number;
-}) {
-  return (
-    <section
-      id={solution.id}
-      className={"scroll-mt-28 border-t border-line " + (index % 2 === 1 ? "bg-surface" : "")}
-    >
-      <div className={`${SHELL} ${HOME.chapter}`}>
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
-          <Reveal>
-            <Eyebrow>{solution.kicker}</Eyebrow>
-            <h2 className={`mt-5 ${SECTION_TITLE}`}>
-              {solution.title}
-            </h2>
-            <p className="mt-5 max-w-xl text-lg text-pretty text-ink-muted sm:text-xl">
-              {solution.lede}
-            </p>
-          </Reveal>
-          <Reveal delay={0.06} className="lg:pt-2">
-            <h3 className="text-base font-semibold text-ink">What happens</h3>
-            <ul className="mt-4 space-y-3">
-              {solution.does.map((line) => (
-                <li
-                  key={line}
-                  className="flex items-start gap-2.5 text-base text-pretty text-ink-muted"
-                >
-                  <Check
-                    aria-hidden
-                    className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright"
-                    strokeWidth={2.5}
-                  />
-                  <span>
-                    <KeptWords text={line} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {solution.more ? (
-              <p className="mt-4 text-base">
-                <Link href={solution.more.href} className={INLINE_LINK}>
-                  {solution.more.label}
-                </Link>
-              </p>
-            ) : null}
-          </Reveal>
-        </div>
-
-        <MockStage label={solution.figureLabel} className="mt-10 sm:mt-14">
-          {solution.figure}
-        </MockStage>
-
-        <div className="mt-10 grid gap-4 sm:mt-12 md:grid-cols-2">
-          <div className={CARD}>
-            <PhoneFold title="What you set up">
-              <ul className="mt-3 space-y-2.5">
-                {solution.yours.map((line) => (
-                  <li key={line} className="text-[0.9375rem] text-pretty text-ink-muted">
-                    <KeptWords text={line} />
-                  </li>
-                ))}
-              </ul>
-            </PhoneFold>
-          </div>
-          <div className={CARD}>
-            {solution.rules ? (
-              <>
-                <h3 className="text-base font-semibold text-ink">What it does not do</h3>
-                <NeverList lines={solution.never} />
-              </>
-            ) : (
-              <PhoneFold title="What it does not do">
-                <NeverList lines={solution.never} />
-              </PhoneFold>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
+const kept = (lines: readonly string[]) => (
+  <Lines>
+    {lines.map((line) => (
+      <KeptWords key={line} text={line} />
+    ))}
+  </Lines>
+);
 
 export default function SolutionsPage() {
   return (
     <MarketingPage>
       <PageHero
-        label="Solutions"
-        title="One AI receptionist, six jobs off your team’s plate"
-        lede="Each of these is a piece of phone work your staff is doing today: what it does, what you set up, and what it deliberately does not do."
-        nav={
-          <JumpLinks
-            links={SOLUTIONS.map((solution) => ({ href: `#${solution.id}`, label: solution.kicker }))}
-          />
-        }
+        title="One AI agent, six jobs off your plate"
+        lede="Phone work your staff is doing today. The talk where somebody decides is still your salesperson’s."
+        scene={<JobsScene />}
       />
 
-      {SOLUTIONS.map((solution, index) => (
-        <SolutionSection key={solution.id} solution={solution} index={index} />
-      ))}
+      <Chapter>
+        <Band id="jobs" title="Pick a job and watch it done">
+          <Chooser
+            group="job"
+            choices={SOLUTIONS.map(({ id, name, line, scene, does, yours, never, more }) => ({
+              id,
+              name,
+              line,
+              picture: scene,
+              more: (
+                <>
+                  <Details
+                    as="h4"
+                    items={[
+                      { key: "does", name: "What happens", words: kept(does) },
+                      { key: "yours", name: "What you set up", words: kept(yours) },
+                      { key: "never", name: "What it does not do", words: kept(never) },
+                    ]}
+                  />
+                  {more ? (
+                    <p className="mt-3 text-base">
+                      <Link href={more.href} className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
+                        {more.label}
+                      </Link>
+                    </p>
+                  ) : null}
+                </>
+              ),
+            }))}
+          />
+        </Band>
+      </Chapter>
 
-      <section className="border-t border-line">
-        <div className={`${SHELL} ${HOME.chapter}`}>
-          <h2 className={SECTION_TITLE}>
-            The goal is not to automate your business
-          </h2>
-          <p className={SECTION_LEDE}>
-            It is to automate the first layer of a call — the picking up, the
-            asking, the writing down, the chasing. The conversation where
-            somebody decides is still your salesperson’s.
-          </p>
-          <p className={SECTION_LEDE}>
-            See{" "}
-            <Link href="/why-whyb-voice" className={INLINE_LINK}>
-              why WHYB Voice
-            </Link>{" "}
-            for the part a cost comparison cannot price, or{" "}
-            <Link href="/roi" className={INLINE_LINK}>
-              run the numbers
-            </Link>{" "}
-            on your own volumes.
-          </p>
-        </div>
-      </section>
+      <DialRulesBand />
+
+      <NextReads
+        links={[
+          { href: "/why-whyb-voice", title: "Why not hire somebody?" },
+          { href: "/roi", title: "Run your own numbers" },
+          { href: "/industries", title: "See a call in your trade" },
+        ]}
+      />
 
       <ClosingCta
         line="Your next customer could already be trying to reach you"
-        body="Start with one job, such as answering when nobody is free. The others can be added to the same account later."
+        body="Start with one job, such as answering when nobody is free. Add the others to the same account later."
       />
     </MarketingPage>
   );

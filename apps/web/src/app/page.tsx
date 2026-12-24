@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 
 import { MarketingPage } from "@/components/marketing/pageShell";
+import { Capabilities } from "@/components/marketing/home/capabilities";
 import { Closing } from "@/components/marketing/home/closing";
+import { Connects } from "@/components/marketing/home/connects";
 import { Cost } from "@/components/marketing/home/cost";
 import { Hero } from "@/components/marketing/home/hero";
-import { HowItWorks } from "@/components/marketing/home/howItWorks";
-import { LanguageAndTrade } from "@/components/marketing/home/languageAndTrade";
-import { ProblemAndPromise } from "@/components/marketing/home/problemAndPromise";
 import { Questions } from "@/components/marketing/home/questions";
-import { TeamReceives } from "@/components/marketing/home/teamReceives";
-import { Trust } from "@/components/marketing/home/trust";
-import { WhatItDoes } from "@/components/marketing/home/whatItDoes";
+import { Screens } from "@/components/marketing/home/screens";
+import { Trades } from "@/components/marketing/home/trades";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
@@ -23,10 +21,8 @@ import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
  * pages that matter most, and it was invisible because nothing renders a `<title>` where a
  * person doing the work would see it.
  *
- * The description is `SITE_DESCRIPTION`, which is the hero's own sentence — not a second
- * description of the product written for robots. `publicLanding.test.tsx` already holds
- * that sentence to this company's claim rules; a separate one would be a claim nothing
- * checks.
+ * The description is `SITE_DESCRIPTION`, the one sentence the structured data and the share
+ * card use too. The hero says less: it is read at a glance on a phone.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/",
@@ -58,22 +54,20 @@ export const metadata: Metadata = publicPageMetadata({
  *
  * ## The shape of the page
  *
- * A product page: a centred promise with the product drawn full width under it, then
- * chapters that SHOW a screen beside the sentence it proves —
+ * SHORT ON PURPOSE. An owner on a phone decides in the first two or three screens, so the page
+ * answers five things and stops (founder, 24 Dec 2026): what it does, which calls it takes, what
+ * they will see, what it costs, how to begin. Trades, languages, the rules and the comparison
+ * with hiring each have a page of their own, and a line here that leads to it. One column
+ * between two hairlines (`home/frame.tsx`):
  *
- *   hero → the problem · what changes → how it works → what it does →
- *   language · trade → what your team receives · your sales team → what it costs →
- *   trust → questions → closing
- *
- * Three bands are `anchor` weight and carry the argument (what changes, what your team
- * receives, what it costs); `home/band.tsx` is where the ranking and the type scale live.
+ *   hero → works with → the kinds of call → made for → the console → price → questions → closing
  *
  * ## Motion
  *
  * `SmoothScroll` installs Lenis and the shared GSAP ticker (D-161). All of it is an
  * enhancement: content renders visible and is animated FROM a displaced state, so a failed
- * bundle or a reader who asked for reduced motion gets the same page, immediately. Section
- * headings reveal once on scroll; each mockup enters as ONE staggered group
+ * bundle or a reader who asked for reduced motion gets the same page, immediately. Each mockup
+ * enters as ONE staggered group
  * (`home/mockups/stage.tsx`) rather than every element animating on its own, and its
  * ambient loops pause while it is off screen. `data-marketing-root` is what lets
  * `globals.css` hand the document its scrollbar back without reaching the app shells.
@@ -91,13 +85,11 @@ export default async function Home() {
   return (
     <MarketingPage>
       <Hero />
-      <ProblemAndPromise />
-      <HowItWorks />
-      <WhatItDoes />
-      <LanguageAndTrade />
-      <TeamReceives />
+      <Connects />
+      <Capabilities />
+      <Trades />
+      <Screens />
       <Cost rateCard={rateCard} />
-      <Trust />
       <Questions />
       <Closing devSlug={process.env.NEXT_PUBLIC_DEV_ORG_SLUG} />
     </MarketingPage>

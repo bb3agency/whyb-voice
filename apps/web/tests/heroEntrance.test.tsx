@@ -42,22 +42,24 @@ afterEach(() => {
 });
 
 describe("the hero's entrance", () => {
-  it("is in the server markup, on every block of the home hero", async () => {
+  it("leaves the home hero's words painted at once, and moves only its pictures", async () => {
     const html = renderToStaticMarkup(await Home());
     const doc = new DOMParser().parseFromString(html, "text/html");
-    const h1 = doc.querySelector("h1");
-    expect(h1?.classList.contains("mk-hero-in")).toBe(true);
-    const hero = h1?.parentElement;
-    const blocks = [...(hero?.children ?? [])];
+    const blocks = [...(doc.querySelector("h1")?.parentElement?.children ?? [])];
     expect(blocks.length).toBeGreaterThan(1);
-    for (const block of blocks) expect(block.classList.contains("mk-hero-in")).toBe(true);
+    // An entrance starts at opacity 0: on a slow phone the page's first paint had no words.
+    for (const block of blocks) expect(block.className).not.toMatch(/mk-(hero-in|sim-step|rise)/);
+    expect(doc.querySelector('section [role="img"] .mk-sim-step')).not.toBeNull();
   });
 
-  it("is in the server markup of the interior hero, product shot included", async () => {
+  it("paints an interior hero's words at once, and draws its picture whole from the server", async () => {
     const html = renderToStaticMarkup(await WhyWhybPage());
     const doc = new DOMParser().parseFromString(html, "text/html");
-    expect(doc.querySelector("h1")?.classList.contains("mk-hero-in")).toBe(true);
-    expect(doc.querySelector('.mk-hero-in [role="img"]')).not.toBeNull();
+    const hero = doc.querySelector("h1")?.closest("section");
+    for (const block of hero?.querySelectorAll("h1, p") ?? []) expect(block.className).not.toMatch(/\b(mk|sc)-/);
+    const scene = hero?.querySelector('[role="img"]');
+    expect(scene?.textContent).toContain("Answered");
+    expect(scene?.hasAttribute("data-scene")).toBe(false);
   });
 
   it("is never handed to GSAP after hydration", async () => {

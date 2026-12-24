@@ -35,6 +35,7 @@ from apps.api.crm.attention import stopped_actions
 from apps.api.db.base import uuid7
 from apps.api.integrations import job_destinations
 from apps.api.integrations import service as integrations
+from apps.api.integrations.service import HELD_SECRET_SQL
 
 router = APIRouter(prefix="/v1/job-integrations", tags=["actions"])
 Session = Annotated[AsyncSession, Depends(db)]
@@ -96,6 +97,8 @@ class ResultDestinationOut(Strict):
     worksheet: str | None
     #: The spreadsheet's name, where it was given.
     name: str | None
+    #: The account it is written with; null for a sheet or LeadSquared means that was
+    #: disconnected, and nothing is written until it is connected again.
     credential_id: UUID | None
     events: list[str]
     enabled: bool
@@ -147,11 +150,13 @@ async def _results(session: AsyncSession, job: Job) -> list[ResultDestinationOut
     rows = (
         await session.execute(
             text(
-                "SELECT id, kind, url, mapping, secret_ref, events, every_call FROM ("
-                "SELECT w.*, EXISTS (SELECT 1 FROM job_destinations d WHERE d.endpoint_id = w.id "
+                "SELECT id, kind, url, mapping, held_secret, events, every_call FROM ("
+                f"SELECT outbound_webhooks.*, {HELD_SECRET_SQL} AS held_secret, "
+                "EXISTS (SELECT 1 FROM job_destinations d "
+                "WHERE d.endpoint_id = outbound_webhooks.id "
                 f"AND d.{job_column(job.kind)} = :job AND d.enabled) AS chosen "
-                "FROM outbound_webhooks w WHERE w.active "
-                "ORDER BY chosen DESC, w.every_call DESC, w.created_at DESC, w.id LIMIT :most"
+                "FROM outbound_webhooks WHERE active "
+                "ORDER BY chosen DESC, every_call DESC, created_at DESC, id LIMIT :most"
                 ") held ORDER BY created_at, id"
             ),
             {"job": job.id, "most": MAX_DESTINATIONS},

@@ -1,7 +1,7 @@
-import { ArrowRight, Check, Pause, Play } from "lucide-react";
+import { Check, Pause } from "lucide-react";
 
-import { Turn, type CallTurn } from "./callCards";
-import { Avatar, Chip, DrawnButton, MaskedPhone, Panel, StatusPill, Tag, Waveform, Window } from "./kit";
+import { type CallTurn } from "./callCards";
+import { Avatar, DrawnButton, Panel, StatusPill, Tag, Window } from "./kit";
 import { founderLine } from "@/lib/founderLines";
 
 /**
@@ -21,168 +21,30 @@ import { founderLine } from "@/lib/founderLines";
  * the hero's coaching centre; the captured fields are the clinic template's
  * (`whyb_shared/verticals.json`).
  */
-const CLINIC_TURNS: readonly CallTurn[] = [
+export const CLINIC_TURNS: readonly CallTurn[] = [
   {
     who: "Agent",
     te: founderLine("marketing.feature_mockups.0"),
-    en: "Namaskaram, Sunrise Dental. I am an AI assistant, and this call is recorded. How can I help?",
-  },
+    en: "Namaskaram, Sunrise Dental. I am an AI assistant, and this call is recorded. How can I help?" },
   {
     who: "Caller",
     te: founderLine("marketing.feature_mockups.1"),
-    en: "Do you do root canal? What does it cost?",
-  },
+    en: "Do you do root canal? What does it cost?" },
   {
     who: "Agent",
     te: founderLine("marketing.feature_mockups.2"),
-    en: "We do. It depends on the tooth — shall I book a check-up first?",
-  },
+    en: "We do. It depends on the tooth — shall I book a check-up first?" },
   {
     who: "Caller",
     te: founderLine("marketing.feature_mockups.3"),
-    en: "Yes. Tuesday evening. My name is Priya.",
-  },
+    en: "Yes. Tuesday evening. My name is Priya." },
   {
     who: "Agent",
     te: founderLine("marketing.feature_mockups.4"),
-    en: "Booked for Tuesday at 6 PM.",
-  },
+    en: "Booked for Tuesday at 6 PM." },
 ];
 
-export function CallDetailMock() {
-  const captured = [
-    ["Symptom / reason", "Root canal"],
-    ["Preferred doctor", "Dr. Rao"],
-    ["Urgency", "this week"],
-    ["Preferred slot", "Tuesday, 6:00 pm"],
-  ] as const;
-  const moments = [
-    { at: "~0:21", label: "Said why she called", kind: "What they said" },
-    { at: "~0:48", label: "Asked the price", kind: "What they said" },
-    { at: "~1:36", label: "Check-up booked", kind: "Next step" },
-  ] as const;
-  return (
-    <Window
-      title="Call logs"
-      actions={
-        <Chip tone="brand">Telugu</Chip>
-      }
-    >
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 sm:px-5">
-        <MaskedPhone className="text-[13px] font-semibold text-ink" />
-        <Tag tone="brand">Answered</Tag>
-        <span className="w-full text-[12px] text-ink-muted sm:ml-auto sm:w-auto">
-          Today, 10:42 am · 2:14 · Front desk · Incoming
-        </span>
-      </span>
-      <span className="flex flex-col md:flex-row">
-        <span className="flex flex-1 flex-col gap-2 p-4 sm:p-5">
-          <span className="text-[12px] font-semibold text-ink">Conversation</span>
-          {CLINIC_TURNS.map((turn, i) => (
-            <Turn key={turn.en} {...turn} className={`mk-rise mk-s${Math.min(i + 1, 6)}`} />
-          ))}
-        </span>
-        <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 sm:p-5 md:w-80 md:border-t-0 md:border-l">
-          <span className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
-            <span className="text-[12px] leading-snug text-ink">
-              Priya asked whether the clinic does root canals and what it costs. The agent
-              explained it depends on the tooth and booked a check-up for Tuesday evening.
-            </span>
-            <span className="flex items-center gap-1 text-[12px] font-semibold text-brand-strong dark:text-brand-bright">
-              Open Priya’s lead
-              <ArrowRight className="h-3 w-3" />
-            </span>
-          </span>
-          <span className="flex flex-col rounded-lg border border-line bg-surface">
-            <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
-              What they told you
-            </span>
-            {captured.map(([label, value]) => (
-              <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">
-                <span className="text-ink-muted">{label}</span>
-                <span className="break-words font-semibold text-ink">{value}</span>
-              </span>
-            ))}
-          </span>
-          <span className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[12px] font-semibold text-ink-muted">Key moments</span>
-            {moments.map(({ at, label, kind }) => (
-              <span key={at} className="flex items-center gap-2 text-[12px]">
-                <span className="w-10 shrink-0 font-mono text-[12px] text-brand-strong dark:text-brand-bright">{at}</span>
-                <span className="min-w-0 flex-1 text-ink">{label}</span>
-                <span className="shrink-0 text-[12px] text-ink-faint">{kind}</span>
-              </span>
-            ))}
-          </span>
-          <span className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-white">
-              <Play className="h-2.5 w-2.5 translate-x-px fill-current" />
-            </span>
-            <span className="text-[12px] font-semibold text-ink">Listen to this call</span>
-            <Waveform size="sm" tone="muted" bars={12} className="ml-auto" />
-          </span>
-        </span>
-      </span>
-    </Window>
-  );
-}
-
 /* ------------------------------------------------------------- outcome minis */
-
-/**
- * Answered at any hour — one day of calls on a 24-hour ribbon, with the hours the business
- * is shut shaded, and the dashboard's own "Captured after hours" tile under it. The ticks
- * are the picture: calls land at every hour, including the shaded ones.
- */
-const TICKS = [
-  "left-[4%]", "left-[27%]", "left-[31%]", "left-[38%]", "left-[42%]", "left-[47%]",
-  "left-[52%]", "left-[58%]", "left-[63%]", "left-[69%]", "left-[74%]", "left-[83%]",
-  "left-[88%]", "left-[93%]",
-] as const;
-/** Ticks inside the shaded hours (before 9 AM, after 9 PM). */
-const AFTER_HOURS = new Set(["left-[4%]", "left-[27%]", "left-[31%]", "left-[88%]", "left-[93%]"]);
-
-export function AnsweredMini() {
-  return (
-    <span className="flex flex-col gap-3">
-      <span className="flex items-center justify-between text-[12px]">
-        <span className="font-semibold text-ink">Calls each day</span>
-        <span className="text-ink-muted">Today</span>
-      </span>
-      <span className="mk-rise mk-s1 relative block h-12 overflow-hidden rounded-lg border border-line bg-surface">
-        {/* Closed hours: midnight to 9 am, and 9 pm to midnight. */}
-        <span className="absolute inset-y-0 left-0 w-[37.5%] bg-surface-muted" />
-        <span className="absolute inset-y-0 right-0 w-[12.5%] bg-surface-muted" />
-        {TICKS.map((left) => (
-          <span
-            key={left}
-            className={`absolute top-1/2 h-6 w-1 -translate-y-1/2 rounded-full ${left} ${
-              AFTER_HOURS.has(left) ? "bg-brand-strong" : "bg-brand/50"
-            }`}
-          />
-        ))}
-      </span>
-      <span className="flex justify-between font-mono text-[12px] text-ink-muted">
-        <span>12 am</span>
-        <span>6 am</span>
-        <span>12 pm</span>
-        <span>6 pm</span>
-        <span>12 am</span>
-      </span>
-      <span className="mk-rise mk-s2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-        <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
-          <span className="text-[12px] text-ink-muted">Calls today</span>
-          <span className="text-lg leading-tight font-semibold text-ink tabular-nums">14</span>
-        </span>
-        <span className="flex flex-col rounded-lg border border-line bg-surface px-3 py-2">
-          <span className="text-[12px] text-ink-muted">Captured after hours</span>
-          <span className="text-lg leading-tight font-semibold text-ink tabular-nums">5</span>
-        </span>
-      </span>
-    </span>
-  );
-}
 
 /**
  * Follow-up: a web enquiry and the first call it became, with the gap between them
@@ -239,44 +101,6 @@ export function QualifiedMini() {
           <StatusPill status={status} />
         </span>
       ))}
-    </span>
-  );
-}
-
-/**
- * Information you can act on: calls as rows and columns, and the CSV export. An
- * illustrative appliance shop, so its columns are the starting fields every business
- * outside the named trades gets (`whyb_shared/verticals.json`, `custom`).
- */
-export function RowsMini() {
-  const rows = [
-    ["Suresh Babu", "1.5-ton split AC, fitted", "Sat morning"],
-    ["Ramya Devi", "Washing machine repair", "Today, 5:30 pm"],
-    ["Naveen Kumar", "Double-door fridge", "This week"],
-    ["Fatima Begum", "TV wall mounting", "Tomorrow, 11 am"],
-  ] as const;
-  return (
-    <span className="flex flex-col gap-2">
-      <span className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
-        <span className="flex items-center gap-3 border-b border-line bg-app/70 px-3 py-2 text-[12px] font-semibold text-ink-muted">
-          <span className="w-24 shrink-0">Name</span>
-          <span className="min-w-0 flex-1">What they need</span>
-          <span className="hidden w-24 shrink-0 min-[420px]:block">Preferred time</span>
-        </span>
-        {rows.map(([name, reason, slot], i) => (
-          <span
-            key={name}
-            className={`mk-rise mk-s${i + 1} flex items-center gap-3 border-b border-line px-3 py-2 text-[12px] last:border-b-0`}
-          >
-            <span className="w-24 shrink-0 break-words font-semibold text-ink">{name}</span>
-            <span className="min-w-0 flex-1 break-words text-ink">{reason}</span>
-            <span className="hidden w-24 shrink-0 break-words text-ink-muted min-[420px]:block">{slot}</span>
-          </span>
-        ))}
-      </span>
-      <span className="flex justify-end">
-        <Chip>Export CSV</Chip>
-      </span>
     </span>
   );
 }
@@ -407,56 +231,3 @@ export function LaunchCheckMock() {
 
 /* ------------------------------------------------------------- voice picker */
 
-/**
- * Choosing how the agent sounds — the console's voice cards, grouped "Studio voice"
- * and "Clear voice". Every name here is a sample, because which voices a client sees is the
- * admin's curated list. No rate and no availability is shown: the console's own rate line is served, and the cost section's
- * rate card is the only place this page prices anything.
- */
-export function VoicePickerMock() {
-  const groups = [
-    { tier: "Studio voice", voices: [{ name: "Meera", selected: true }] },
-    {
-      tier: "Clear voice",
-      voices: [
-        { name: "Anjali", selected: false },
-        { name: "Rakesh", selected: false },
-      ],
-    },
-  ] as const;
-  return (
-    <Panel className="p-4 sm:p-5">
-      <span className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-semibold text-ink">Voice</span>
-        <Chip tone="brand">Telugu</Chip>
-      </span>
-      {groups.map(({ tier, voices }) => (
-        <span key={tier} className="mt-3 flex flex-col gap-1.5">
-          <span className="text-[12px] font-semibold text-ink-muted">{tier}</span>
-          {voices.map(({ name, selected }) => (
-            <span
-              key={name}
-              className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
-                selected ? "border-brand/40 bg-brand-soft/50 dark:bg-brand-strong/20" : "border-line bg-surface"
-              }`}
-            >
-              <span
-                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                  selected ? "border-brand-strong" : "border-ink/25"
-                }`}
-              >
-                {selected && <span className="h-2 w-2 rounded-full bg-brand-strong" />}
-              </span>
-              <span className="w-16 shrink-0 text-[13px] font-semibold text-ink">{name}</span>
-              <span className="text-[12px] text-ink-muted">Telugu</span>
-              <Waveform size="sm" bars={12} tone={selected ? "brand" : "muted"} className="ml-auto hidden min-[400px]:flex" />
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-ink-muted ring-1 ring-line max-[399px]:ml-auto">
-                <Play className="h-2.5 w-2.5 translate-x-px fill-current" />
-              </span>
-            </span>
-          ))}
-        </span>
-      ))}
-    </Panel>
-  );
-}

@@ -278,11 +278,15 @@ describe("a rendered page", () => {
         aside: { ...STARTING_FIELDS, body: <StartingFields vertical={page.vertical} /> },
       }),
     );
-    const links = [...container.querySelectorAll<HTMLAnchorElement>('[aria-label="On this page"] a')];
-    expect(links[0].textContent).toBe(STARTING_FIELDS.heading);
-    expect(links.at(-1)?.textContent).toBe("Where this comes from");
-    for (const link of links) expect(container.querySelector(link.getAttribute("href")!)).not.toBeNull();
-    expect(container.querySelector('[aria-label="Breadcrumb"] [aria-current="page"]')?.textContent).toBe(page.heading);
+    // The parts are folded under their own headings, which are the page's list of contents.
+    const parts = [...container.querySelectorAll("article section[id] > details")];
+    expect(parts.map((part) => part.querySelector("summary h2")?.textContent)).toEqual([
+      ...page.sections.map((section) => section.heading),
+      "Where this comes from",
+    ]);
+    for (const part of parts) expect((part as HTMLDetailsElement).open).toBe(false);
+    expect(container.querySelector(`#${STARTING_FIELDS.id}`)).not.toBeNull();
+    expect(container.querySelector('[aria-label="Breadcrumb"] [aria-current="page"]')?.textContent).toBe(page.name);
   });
 
   it("says a starting detail once, in the trade's own word", () => {

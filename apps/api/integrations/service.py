@@ -970,6 +970,16 @@ def assert_recording_ready_opt_in(*, events: Sequence[str], include_recording_ur
     )
 
 
+#: What a destination signs or writes with, as a screen reads it: nothing once the account a
+#: sheet or LeadSquared writes with was disconnected, whose id its row keeps so that connecting
+#: again finds it (`actions/service.reconnect_lost`).
+HELD_SECRET_SQL: Final = (
+    "CASE WHEN outbound_webhooks.kind = 'webhook' OR EXISTS (SELECT 1 FROM "
+    "integration_credentials c WHERE c.id::text = outbound_webhooks.secret_ref) "
+    "THEN outbound_webhooks.secret_ref END"
+)
+
+
 @dataclass(frozen=True, slots=True)
 class CreatedEndpoint:
     id: UUID
@@ -2261,6 +2271,7 @@ __all__ = [
     "EVENT_HEADER",
     "EVENT_TYPES",
     "FIELDS_KEY",
+    "HELD_SECRET_SQL",
     "INBOUND_REFUSAL_ALERTS",
     "LEGACY_HEADER_PREFIX",
     "MAX_ATTEMPTS",

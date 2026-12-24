@@ -35,9 +35,9 @@ What it does NOT do:
   is `caller`), or when the caller's own words say they will ring us (`caller_will_call`):
   they said they would call, not that they want to be called;
 - move a call back a person or a later change has touched since the call ended;
-- book on a trial account (no call back can ring until the account pays, founder
-  decision 1), on a call whose caller opted out, or where a call back of this call already
-  exists in any state (a cancelled one is the caller's own "don't ring me back");
+- book for an account that can ring nobody back (`compliance/call_backs`), on a call whose
+  caller opted out, or where a call back of this call already exists in any state (a
+  cancelled one is the caller's own "don't ring me back");
 - write a consent row. The in-call booking writes one because the caller confirmed a time
   read back to them (`record_callback_request_consent`); this is a model's reading of the
   conversation, so the dial gate decides on what is already on file when the time comes.
@@ -80,8 +80,8 @@ from whyb_shared.turn_checks import (
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
+from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.optout import detect_opt_out
-from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -472,7 +472,7 @@ async def book_requested_callback(
     phone_e164 = await number_to_ring(session, call_id, phone_e164, extraction.data)
     if phone_e164 is None:
         return None
-    if await restricting_trial(session, tenant_id=tenant_id) is not None:
+    if await call_backs_off(session, tenant_id=tenant_id) is not None:
         return None
     moment = now or datetime.now(UTC)
     if await _already_has_one(session, call_id, engine_call_id):

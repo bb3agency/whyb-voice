@@ -31,6 +31,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.follow_ups import runner
+from apps.api.tenancy.members import account_is_open
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -74,6 +75,8 @@ async def _tenant_tick(tenant_id: UUID, *, has_due: bool, has_dates: bool, slow:
     now = datetime.now(UTC)
     to_drive: list[UUID] = []
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return 0
         if slow:
             await runner.end_overdue(session)
             to_drive.extend(await runner.settle_orphans(session, limit=RUNS_PER_TENANT))
@@ -129,6 +132,10 @@ async def drive_follow_up_run(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     tenant_id = UUID(str(payload["tenant_id"]))
     run_id = UUID(str(payload["run_id"]))
     attempt = job_try(ctx)
+    async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            # The run keeps its place: a reopened account's next tick finds it due.
+            return "account_closed"
     try:
         taken = await runner.drive(tenant_id, run_id)
     except Exception as exc:

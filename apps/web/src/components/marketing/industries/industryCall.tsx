@@ -1,12 +1,11 @@
 import { lookup } from "@/lib/lookup";
-import { Chip, MaskedPhone, StatusPill, Tag, Window } from "@/components/marketing/home/mockups/kit";
+import { StatusPill } from "@/components/marketing/home/mockups/kit";
+import { enters, Then, type Beat } from "@/components/marketing/scenes/parts";
+import { Scene } from "@/components/marketing/scenes/scene";
 import { founderLine } from "@/lib/founderLines";
 
 /**
- * One call per trade, opened the way the console opens it — `app/c/[slug]/calls/[callId]`:
- * the header (number, status, outcome, the "date · duration · direction" line), the
- * "Transcript" card with "Agent"/"Caller" turns, and the "Captured details" and "Summary"
- * cards beside it.
+ * One call per trade.
  *
  * `captured` uses the trade's field labels from `whyb_shared/verticals.json`, all of
  * them and in the seed's order (`tests/industryMockups.test.ts` diffs them against
@@ -18,11 +17,9 @@ import { founderLine } from "@/lib/founderLines";
  * Every agent's first line carries the AI disclosure and the recording notice, because
  * both are volunteered by default (D-163, hard rule 5). The four calls are in the three
  * languages the product offers; a non-English turn carries its `lang` so a screen reader
- * switches voice, with the English under it. Outcomes are the console's own words
- * (`lib/callReview.outcomeLabel`) and a call-derived lead arrives as `new` — nothing
- * here is promoted to `hot`, because the pipeline does that only for a call whose business
- * outcome moves its lead to Hot, and none of these calls came to one
- * (`apps/workers/pipeline.py::reads_hot`, D-841).
+ * switches voice, with the English under it. A call-derived lead arrives as `new`: the pipeline
+ * moves a lead to Hot only for a call whose business outcome does
+ * (`apps/workers/pipeline.py::reads_hot`, D-841), and none of these came to one.
  */
 
 type Lang = "te" | "hi" | "en";
@@ -36,26 +33,16 @@ interface CallTurn {
 }
 
 interface IndustryCall {
-  readonly business: string;
   readonly lang: Lang;
   readonly language: string;
-  readonly tail: string;
-  readonly meta: string;
-  readonly outcome: "Answered" | "Call-back booked";
   readonly turns: readonly CallTurn[];
   readonly captured: readonly (readonly [label: string, value: string])[];
-  readonly summary: string;
-  readonly action: { readonly label: string; readonly tone: "emerald" | "sky" };
 }
 
 export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
   clinics: {
-    business: "Sunrise Dental",
     lang: "te",
     language: "Telugu",
-    tail: "123",
-    meta: "Today, 10:42 am · 2:14 · Incoming",
-    outcome: "Answered",
     turns: [
       {
         who: "Agent",
@@ -90,17 +77,10 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       ["Preferred slot", "Tuesday 6pm"],
       ["Insurance", "Cash"],
     ],
-    summary:
-      "Priya has tooth pain and may need a root canal. Asked for Dr Rao; booked for Tuesday evening, paying cash.",
-    action: { label: "Check-up booked", tone: "emerald" },
   },
   property: {
-    business: "Gachibowli Homes",
     lang: "te",
     language: "Telugu",
-    tail: "418",
-    meta: "Today, 7:18 pm · 3:02 · Incoming",
-    outcome: "Answered",
     turns: [
       {
         who: "Agent",
@@ -140,17 +120,10 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       ["Timeline", "this month"],
       ["Site visit", "Yes"],
     ],
-    summary:
-      "Kiran wants a 3BHK in Gachibowli, up to 80 lakhs, buying this month. Agreed to a site visit on Saturday morning.",
-    action: { label: "Site visit: Sat", tone: "emerald" },
   },
   insurance: {
-    business: "Suraksha Advisors",
     lang: "en",
     language: "English",
-    tail: "552",
-    meta: "Yesterday, 4:05 pm · 2:41 · Incoming",
-    outcome: "Call-back booked",
     turns: [
       {
         who: "Agent",
@@ -180,17 +153,10 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       ["Renewal due", "22 Oct"],
       ["Existing insurer", "Another company"],
     ],
-    summary:
-      "Health policy due for renewal in three weeks with another insurer; wants around ten lakh of cover. Call-back booked for Thursday.",
-    action: { label: "Call-back: Thu 11 am", tone: "sky" },
   },
   coaching: {
-    business: "Vision Academy",
     lang: "hi",
     language: "Hindi",
-    tail: "907",
-    meta: "Today, 11:26 am · 1:58 · Incoming",
-    outcome: "Answered",
     turns: [
       {
         who: "Agent",
@@ -224,92 +190,57 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       ["Fee concern", "Yes"],
       ["Demo booked", "Not yet"],
     ],
-    summary:
-      "Parent asking about the NEET repeater batch for a son who finished Class 12. Asked about fees; wants the demo class on Friday, to be confirmed.",
-    action: { label: "Wants Friday demo", tone: "emerald" },
   },
 };
 
-function ConversationTurn({
-  turn,
-  lang,
-  className = "",
-}: {
-  turn: CallTurn;
-  lang: Lang;
-  className?: string;
-}) {
+function Said({ turn, lang, beat }: { turn: CallTurn; lang: Lang; beat: Beat }) {
   const agent = turn.who === "Agent";
   return (
-    <span className={`flex ${agent ? "justify-start" : "justify-end"} ${className}`}>
+    <span className={`flex ${agent ? "justify-end" : "justify-start"} ${enters(beat)}`}>
       <span
-        className={`flex max-w-[88%] flex-col gap-0.5 rounded-xl px-3 py-2 ${
-          agent ? "rounded-bl-sm bg-brand-soft dark:bg-brand-strong/20" : "rounded-br-sm bg-surface-muted"
+        className={`max-w-[92%] rounded-2xl px-4 py-2.5 ${
+          agent ? "rounded-br-sm bg-brand-soft" : "rounded-bl-sm border border-line bg-surface"
         }`}
       >
-        <span className={`text-[12px] font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
-          {turn.who}
-        </span>
-        <span lang={lang} className="text-[13px] leading-snug text-ink">
+        <span lang={lang} className="block text-base leading-snug text-ink">
           {turn.said}
         </span>
-        {turn.en && <span className="text-[12px] leading-snug text-ink-muted">{turn.en}</span>}
+        {turn.en ? <span className="mt-0.5 block text-sm leading-snug text-ink-muted">{turn.en}</span> : null}
       </span>
     </span>
   );
 }
 
 /**
- * The opened call for one trade. Stacks below `md`; side column beside it from `md`. A phone
- * shows the conversation alone: the page's "What you receive" lists the same details under it.
+ * The middle of one trade's call, line by line, and then the details it left, one by one. The
+ * greeting and the goodbye are left out: the trade's own page has the whole call.
  */
-export function IndustryCallMock({ id }: { id: string }) {
+export function TradeCallScene({ id, trade }: { id: string; trade: string }) {
   const call = lookup(INDUSTRY_CALLS, id);
   if (!call) return null;
   return (
-    <Window title="Call logs" actions={<Chip tone="brand">{call.language}</Chip>}>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 sm:px-5">
-        <MaskedPhone tail={call.tail} className="text-[13px] font-semibold text-ink" />
-        <Tag tone={call.outcome === "Answered" ? "brand" : "amber"}>{call.outcome}</Tag>
-        <span className="w-full text-[12px] text-ink-muted lg:ml-auto lg:w-auto">
-          {call.business} · {call.meta}
-        </span>
+    <Scene
+      label={`Part of one ${trade.toLowerCase()} call in ${call.language}, and the details the agent wrote down from it: ${call.captured
+        .map(([name, value]) => `${name}, ${value}`)
+        .join("; ")}.`}
+    >
+      <span className="flex flex-col gap-2">
+        {call.turns.slice(1, 4).map((turn, i) => (
+          <Said key={turn.said} turn={turn} lang={call.lang} beat={(i * 2) as Beat} />
+        ))}
       </span>
-      <span className="flex flex-col md:flex-row">
-        <span className="flex min-w-0 flex-1 flex-col gap-2 p-4 sm:p-5">
-          <span className="text-[12px] font-semibold text-ink">Conversation</span>
-          {call.turns.map((turn, i) => (
-            <ConversationTurn
-              key={turn.said}
-              turn={turn}
-              lang={call.lang}
-              className={`mk-rise mk-s${Math.min(i + 1, 6)}`}
-            />
-          ))}
+      <Then beat={5} />
+      <span className={`block rounded-2xl border border-line bg-surface p-4 ${enters(6)}`}>
+        <span className="flex items-center justify-between gap-3 text-base text-ink">
+          What they told you <StatusPill status="new" />
         </span>
-        <span className="flex flex-col gap-3 border-t border-line bg-app/50 p-4 max-sm:hidden sm:p-5 md:w-64 md:shrink-0 md:border-t-0 md:border-l xl:w-72">
-          <span className="mk-rise mk-s2 flex flex-col rounded-lg border border-line bg-surface">
-            <span className="border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-muted">
-              What they told you
-            </span>
-            {call.captured.map(([label, value]) => (
-              <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">
-                <span className="shrink-0 text-ink-muted">{label}</span>
-                <span className="break-words font-semibold text-ink">{value}</span>
-              </span>
-            ))}
+        {call.captured.map(([name, value], i) => (
+          <span key={name} className={`mt-1.5 flex flex-wrap justify-between gap-x-4 text-base leading-6 ${enters(Math.min(6 + i, 10) as Beat)}`}>
+            <span className="text-ink-muted">{name}</span>
+            <span className="ml-auto text-right text-ink">{value}</span>
           </span>
-          <span className="mk-rise mk-s3 flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3">
-            <span className="text-[12px] font-semibold text-ink-muted">Summary</span>
-            <span className="text-[12px] leading-snug text-ink">{call.summary}</span>
-          </span>
-          <span className="mk-rise mk-s4 flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-surface p-3">
-            <span className="text-[12px] font-semibold text-ink-muted">Lead</span>
-            <StatusPill status="new" />
-            <Tag tone={call.action.tone}>{call.action.label}</Tag>
-          </span>
-        </span>
+        ))}
       </span>
-    </Window>
+    </Scene>
   );
 }

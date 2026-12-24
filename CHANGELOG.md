@@ -8,6 +8,14 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **A new home page.** Short, and it shows the product: a Telugu call being answered, the kinds of
+  call, the real screens, and what a minute costs (D-1188).
+- **The other public pages show instead of tell.** Each opens on a short moving picture of the job it
+  describes, and the explanations open when you tap them: about four phone screens a page (D-1190).
+- **A call back that did not happen comes back to you.** The call turns to Needs you, with the time
+  we missed. A business that may not call out no longer has its agent promise one (D-1189).
+- **After a declined card, paying again on the same screen is shown as on its way**, never as failed.
+- **A new lead we did not ring says what to do about it.**
 - **Your number, without waiting for us.** Once a business has paid and is verified, its papers go
   to the phone company by themselves, usually answered within minutes. It then chooses and buys its
   own number on the Phone numbers page (D-1134).

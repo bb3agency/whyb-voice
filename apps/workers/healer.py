@@ -84,6 +84,7 @@ from apps.api.healer.playbooks import (
 from apps.api.ops.maintenance import read_open_window
 from apps.api.reliability.engine_actions import check_agent_actions
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
+from apps.api.tenancy.members import account_is_open
 from apps.workers import healer_watch, mistake_fix, own_loop_heal, voice_fallback
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk, rotating_page
 
@@ -1708,6 +1709,9 @@ async def _engine_outage(incident: Incident) -> None:
         held = failed = 0
         for tenant_id in await _platform_tenants():
             async with tenant_session(tenant_id) as session:
+                if not await account_is_open(session, tenant_id):
+                    # Its numbers are already off its agents, and nobody there is to be told.
+                    continue
                 agents = await protection.live_answering_agents(session, engine=engine)
             for agent_id in agents:
                 try:
@@ -1772,6 +1776,8 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
     restored = failed = 0
     for tenant_id in await _platform_tenants():
         async with tenant_session(tenant_id) as session:
+            # A closed account's publishes are refused, which would hold the incident open.
+            publish = await account_is_open(session, tenant_id)
             agents = [
                 UUID(str(r[0]))
                 for r in (
@@ -1786,7 +1792,7 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
             ]
         for agent_id in agents:
             try:
-                await _give_back(tenant_id, incident.id, agent_id)
+                await _give_back(tenant_id, incident.id, agent_id, publish=publish)
                 restored += 1
             except Exception as exc:
                 failed += 1

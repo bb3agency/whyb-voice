@@ -43,11 +43,17 @@
  * thing that makes it work.
  */
 
+import type { ReactNode } from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import { COMPLIANCE_INVARIANTS, DATA_PROMISES } from "@/lib/marketing/compliance";
+
 import { FOLD_MARK } from "./fold";
 import { useMotion } from "./motion";
+import { INLINE_LINK } from "./pageShell";
+import { WhereItRuns } from "./whereItRuns";
 
 /** One question and the answer the product can stand behind. */
 const QUESTIONS: { q: string; a: string }[] = [
@@ -123,23 +129,6 @@ const QUESTIONS: { q: string; a: string }[] = [
       "and Pip reads your data in full once your account owner turns it on.",
   },
   {
-    q: "Can we get our leads out again?",
-    // CSV export and the signed webhook are unconditional — both are in the product and
-    // need nothing configured beyond an endpoint. The Google Sheet leg is NOT: it needs
-    // Google credentials on the deployment, and `sheets_sync.sheets_delivery_available()`
-    // is what decides, per deployment rather than per client. The route's own
-    // `EndpointOptionsOut.sheets_delivery_available` exists precisely so a client is never
-    // offered an endpoint nothing can deliver to — so promising it flatly here would be
-    // the marketing copy contradicting the gate one screen later. "Once connected" is the
-    // honest version and costs the sentence nothing (F-1's class, caught by the homepage
-    // agent's own sweep of its work).
-    a:
-      "Yes, three ways: download them as a spreadsheet, push each one to your own CRM " +
-      "over a signed link that proves it came from us, or — once your Google account is " +
-      "connected — send them into a Google Sheet. Every delivery is logged and failures are " +
-      "tried again.",
-  },
-  {
     q: "What happens when someone says stop calling me?",
     a:
       "They go on your do-not-call list during that call, and the list is checked before " +
@@ -169,12 +158,6 @@ const QUESTIONS: { q: string; a: string }[] = [
       "you. The product refuses to dial until these are in place. " +
       "Inbound answering is not affected by any of them.",
   },
-  {
-    q: "Can we stop it once it is running?",
-    a:
-      "Pause a campaign from your dashboard and new calls stop within moments. " +
-      "A repeat you scheduled can be stopped the same way, before its next run.",
-  },
 ];
 
 export function Faq() {
@@ -194,18 +177,59 @@ export function Faq() {
   };
 
   return (
-    <div className="mt-8 divide-y divide-line border-y border-line">
+    <div className="divide-y divide-dashed divide-ink/20 max-lg:mt-6 lg:-mt-4">
       {QUESTIONS.map(({ q, a }) => (
-        <details key={q} className="group/fold" onToggle={handleToggle}>
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-4 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong [&::-webkit-details-marker]:hidden">
-            <h3 className="text-lg font-emphasis text-inherit sm:text-xl">{q}</h3>
-            <ChevronDown aria-hidden className={`${FOLD_MARK} text-ink-faint`} />
-          </summary>
-          <p className="max-w-3xl pb-6 text-base text-pretty text-ink-muted sm:text-lg">
-            {a}
-          </p>
-        </details>
+        <Question key={q} q={q} onToggle={handleToggle}>
+          <p>{a}</p>
+        </Question>
       ))}
+      {/* The two disclosures, whole and from the one definition `/security` renders. */}
+      <Question q="What rules does it keep on a call?" onToggle={handleToggle}>
+        <p>Four things are enforced on every call.</p>
+        <Terms items={COMPLIANCE_INVARIANTS.map(({ title, body }) => ({ term: title, detail: body }))} />
+      </Question>
+      <Question q="Where does our callers’ data go?" onToggle={handleToggle}>
+        <WhereItRuns />
+        <Terms items={DATA_PROMISES} />
+        <p>
+          <Link href="/security" className={INLINE_LINK}>
+            Security, in full
+          </Link>
+        </p>
+      </Question>
     </div>
+  );
+}
+
+function Question({
+  q,
+  onToggle,
+  children,
+}: {
+  q: string;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group/fold" onToggle={onToggle}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong sm:py-4 [&::-webkit-details-marker]:hidden">
+        <h3 className="text-base font-emphasis text-inherit sm:text-lg">{q}</h3>
+        <ChevronDown aria-hidden className={`${FOLD_MARK} text-ink-faint`} />
+      </summary>
+      <div className="max-w-3xl space-y-4 pb-6 text-base text-pretty text-ink-muted">{children}</div>
+    </details>
+  );
+}
+
+function Terms({ items }: { items: readonly { term: string; detail: string }[] }) {
+  return (
+    <dl className="space-y-3">
+      {items.map(({ term, detail }) => (
+        <div key={term}>
+          <dt className="font-semibold text-ink">{term}</dt>
+          <dd className="mt-1">{detail}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

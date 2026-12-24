@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin.service import tenant_exists
 from apps.api.billing.client_price import ClientPrice, client_price_at, price_history
 from apps.api.billing.credit_packs import card_margins, deployment_engine, one_price_card
-from apps.api.billing.display import display_inr
+from apps.api.billing.display import exact_inr
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.list_rates import card_at, card_with_rates, exact_rate
 from apps.api.billing.lots import read_open_lots
@@ -227,7 +227,7 @@ def _refuse_price(
     include_held_credit: bool,
 ) -> None:
     dearer = [
-        f"{voice_tier_label(voice)} {display_inr(prices[voice])} against {display_inr(rate)}"
+        f"{voice_tier_label(voice)} {exact_inr(prices[voice])} against {exact_inr(rate)}"
         for voice, rate in standard.items()
         if prices[voice] > rate
     ]
@@ -409,7 +409,7 @@ async def set_client_price(
             include_held_credit=payload.include_held_credit,
         )
         below = [
-            f"{voice_tier_label(voice)} costs us about {display_inr(verdict.cost)} a minute"
+            f"{voice_tier_label(voice)} costs us about {exact_inr(verdict.cost)} a minute"
             for voice, verdict in (await _verdicts(scoped, prices, at=at)).items()
             if verdict.below_cost
         ]

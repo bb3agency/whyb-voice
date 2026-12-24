@@ -63,7 +63,7 @@ from whyb_shared.voice_session import (
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.engine.clear_companies import stand_in_for
+from apps.api.engine.clear_companies import StandIn, stand_in_for
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
@@ -127,15 +127,21 @@ _PROVIDERS: Final[dict[str, SpeechProvider]] = {
 
 
 def _speaking(
-    cfg: AgentConfig, *, own_voice: bool, dictionary: tuple[str, int] | None = None
+    cfg: AgentConfig,
+    *,
+    own_voice: bool,
+    dictionary: tuple[str, int] | None = None,
+    studio_gender: str | None = None,
 ) -> SpeakingConfig:
     """`own_voice` False: a Gnani or Koyal voice that cannot be used now is spoken by its stand-in
-    from the first word."""
+    from the first word. `studio_gender`: of a Studio voice, whose id does not say it."""
     voice = spoken_voice(cfg)
     ours = cfg.engine_voice_id
     stand_in = stand_in_for(ours) if voice.provider in (GNANI_PROVIDER, KOYAL_PROVIDER) else None
     if stand_in is not None and not own_voice:
         voice, stand_in = SpokenVoice(CLEAR_PROVIDER, stand_in.model, stand_in.speaker), None
+    if voice.provider == STUDIO_PROVIDER and studio_gender is not None:
+        stand_in = StandIn(*voice_lines.stand_in_voice(studio_gender))
     tuning = cfg.engine_byok_voice_tuning
     speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
     provider = _PROVIDERS[voice.provider]
@@ -427,6 +433,8 @@ class SessionCall:
     #: The agent's own voice may be used. Only a Gnani or Koyal voice is ever asked about
     #: (`worker/voice_places`).
     own_voice: bool = True
+    #: The gender of a Studio agent's voice, when anybody says it (`voice_service._studio_gender`).
+    studio_gender: str | None = None
     #: Who hears the caller first (`worker/voice_service._heard_by`).
     heard_by: HearingProvider = "sarvam"
 
@@ -451,7 +459,12 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     settings = get_settings()
     values: dict[str, str | None] = {**call.values}
     prompt = substitute_variables(call_prompt(agent), values)
-    speaking = _speaking(cfg, own_voice=call.own_voice, dictionary=agent.dictionary)
+    speaking = _speaking(
+        cfg,
+        own_voice=call.own_voice,
+        dictionary=agent.dictionary,
+        studio_gender=call.studio_gender,
+    )
     on_plivo = KOYAL_PROVIDER in (speaking.provider, call.heard_by)
     return VoiceSession(
         engine_call_id=call.ref,

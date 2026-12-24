@@ -499,7 +499,7 @@ them on. Sarvam speaks if Gnani fails, so its key stays needed.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| Alarm `gnani_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working key. `busy`: the next row. `slow`, `lost`, `error`: Gnani's side; if it goes on, switch Gnani off |
+| Alarm `gnani_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working key. `busy`: the next row. `credit`: add credit at Gnani. `slow`, `lost`, `error`: Gnani's side; if it goes on, switch Gnani off |
 | Alarm `gnani_places_short` | Calls at once are close to, or past, the connections our Gnani account has | Ask Gnani for more, then raise **Gnani connections at once**. Calls past it speak in Sarvam meanwhile |
 | Every Gnani call speaks in Sarvam | The switch is off and the account is not a test account, the key is gone, or the loop running is older than this release | The Gnani card; then deploy the loop |
 

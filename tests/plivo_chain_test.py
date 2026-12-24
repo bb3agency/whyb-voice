@@ -31,6 +31,7 @@ from apps.api.campaigns.engine_number_purchase import (
     unfinished_purchase,
 )
 from apps.api.campaigns.new_numbers import read_journey, start, tell_client
+from apps.api.campaigns.number_catalog import NO_CREDIT_RULE
 from apps.api.compliance.kyc import read_kyc, record_kyc
 from apps.api.compliance.kyc_documents import (
     accept_upload,
@@ -137,6 +138,8 @@ class Phones(PlivoWithSubaccounts):
             return httpx.Response(400, json={"error": "Number is not available."})
         if how == "gone":
             return httpx.Response(404, json={"error": "There is no subaccount with auth_id SA1"})
+        if how == "unanswered":
+            return httpx.Response(502, json={"error": "bad gateway"})
         answered = super().answer(request)
         if how == "lost":
             return httpx.Response(502, json={"error": "bad gateway"})
@@ -928,6 +931,33 @@ async def test_a_lost_purchase_is_finished_from_a_new_window_and_never_bought_tw
     assert await balance_of(tenant_id) == before - price
     async with tenant_session(tenant_id) as session:
         assert await unfinished_purchase(session, tenant_id=tenant_id) is None
+
+
+async def test_a_purchase_that_never_happened_is_not_made_later_without_the_credit_for_it(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    """Nothing was sold the first time, and the credit has gone since: buying now would put the
+    client in debt for its first month."""
+    price = await attested_price()
+    tenant_id = await _ready(phones, store)
+    wanted, first = phones.on_sale("BENGALURU"), _key()
+    phones.next_buys = ["unanswered"]
+    with pytest.raises(ProblemError) as unsure:
+        await _buy(tenant_id, wanted, key=first)
+    assert unsure.value.code == "engine_number_purchase_unconfirmed"
+    held = await balance_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await record_entry(session, tenant_id=tenant_id, delta=1 - held, reason="usage", ref="gone")
+
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, wanted, key=first)
+    assert refused.value.code == NO_CREDIT_RULE
+    assert len(phones.bought) == 1 and await _numbers(tenant_id) == []
+    assert await balance_of(tenant_id) == 1
+
+    async with tenant_session(tenant_id) as session:
+        await record_entry(session, tenant_id=tenant_id, delta=price, reason="topup", ref="more")
+    assert (await _buy(tenant_id, wanted)).e164 == f"+{wanted}"
 
 
 async def test_a_lost_purchase_is_not_finished_at_a_price_the_client_was_not_shown(

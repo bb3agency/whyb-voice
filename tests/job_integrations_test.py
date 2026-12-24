@@ -18,13 +18,14 @@ import pytest
 from apps.api.actions import agent_tools, jobs, service, setups
 from apps.api.actions import routes as action_routes
 from apps.api.actions.service import LoadedTool
-from apps.api.campaigns.controls import duplicate_campaign
+from apps.api.campaigns.controls import duplicate_campaign, update_draft
 from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.service import create_campaign
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import broken_actions, stopped_actions
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.inbound.lines import update_line
 from apps.api.integrations import service as integrations
 from apps.api.main import app
 from apps.api.whatsapp import template_users
@@ -241,6 +242,28 @@ async def test_a_copied_campaign_uses_what_its_source_used() -> None:
         assert (await _live(s, varsha, Job("campaign", copy)))[0].config["url"] == GUNTUR
 
 
+async def test_a_new_voice_keeps_what_the_campaign_and_the_line_set_for_themselves() -> None:
+    tenant, _, _, (varsha, kiran) = await _business("Varsha", "Kiran")
+    async with tenant_session(tenant) as s:
+        orders = await _add(s, tenant, varsha, LOOK_UP)
+        stock = await _add(s, tenant, varsha, _at(GUNTUR, name="find_stock"))
+        for tool in (orders, stock):
+            assert tool.setup_id is not None
+            await agent_tools.start_using(
+                s, agent_id=kiran, setup_id=tool.setup_id, impersonating=False
+            )
+        for job in (await _campaign(s, tenant, varsha), await _line(s, tenant, varsha)):
+            await _change(s, job, orders.id, _at("https://diwali.example/orders"))
+            await agent_tools.switch_on_job(s, job=job, tool_id=stock.id, enabled=False)
+            if job.kind == "campaign":
+                await update_draft(s, campaign_id=job.id, changes={"agent_id": kiran})
+            else:
+                await update_line(s, job.id, agent_id=kiran)
+            (mine,) = await _live(s, kiran, job)
+            assert mine.agent_id == kiran
+            assert mine.config["url"] == "https://diwali.example/orders"
+
+
 async def test_a_neighbour_s_choices_are_not_there() -> None:
     a, _, _, (varsha,) = await _business("Varsha")
     b, _, _, _ = await _business("Kiran")
@@ -308,6 +331,13 @@ async def test_an_account_only_one_campaign_uses_stops_that_campaign_alone() -> 
         assert (await broken_actions(s)).total == 1
         stopped = await stopped_actions(s)
         assert set(stopped) == {(tool.id, diwali.id)}
+        # Deleting an agent archives it, and it then tells no caller anything.
+        await s.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": varsha},
+        )
+        assert (await broken_actions(s)).total == 0
+        assert await stopped_actions(s) == {}
 
 
 async def test_a_message_that_changes_is_followed_by_a_campaign_s_own_version() -> None:
@@ -414,6 +444,8 @@ async def test_a_campaign_s_integrations_page_end_to_end() -> None:
         assert action["enabled"] and action["allowed"] and action["changed_here"] == []
         assert [c["heading"] for c in page["columns"]][:2] == ["Name", "What they want"]
         assert page["results"][0]["enabled"] and page["results"][0]["shared"]
+        # Its Google account was disconnected.
+        assert page["results"][0]["credential_id"] is None
 
         changed = await http.put(f"{base}/actions/{tool.id}", json=_wire(_at(GUNTUR)))
         assert changed.status_code == 200, changed.text

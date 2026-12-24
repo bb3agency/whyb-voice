@@ -1,53 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Check } from "lucide-react";
-
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 
-import { HOME } from "@/components/marketing/home/band";
-import { MockStage } from "@/components/marketing/home/mockups/stage";
-import { IndustryCallMock } from "@/components/marketing/industries/industryCall";
-import { PageCards } from "@/components/marketing/estate/contentParts";
-import { Reveal } from "@/components/marketing/motion";
-import {
-  ClosingCta,
-  Eyebrow,
-  INLINE_LINK,
-  MarketingPage,
-  SECTION_LEDE,
-  SECTION_TITLE,
-  SHELL,
-} from "@/components/marketing/pageShell";
-import { PhoneFold } from "@/components/marketing/phoneFold";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
-import { TRADES } from "@/lib/marketing/content";
+import { Chooser, Lines } from "@/components/marketing/chooser";
+import { Details } from "@/components/marketing/details";
+import { Band, Chapter, HOME } from "@/components/marketing/home/band";
+import { TradeCallScene } from "@/components/marketing/industries/industryCall";
+import { ClosingCta, INLINE_LINK, MarketingPage, PILL_LINK } from "@/components/marketing/pageShell";
+import { QuestionsScene } from "@/components/marketing/scenes/interiorScenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 import { HUBS } from "@/lib/marketing/hubs";
+import { TRADE_PAGES } from "@/lib/site";
 
 const HUB = HUBS["/industries"];
 
 /**
- * `/industries` — the four trades the product ships starting points for, each shown as
- * one opened call: what the caller said, what the agent wrote down in that trade's own
- * columns, and what the owner is left holding.
- *
- * The homepage shows these as tabs because a first-time visitor needs to see that their
- * trade is one of them and move on. This page is for the reader who has found their trade
- * and wants to see the agent work in it.
+ * `/industries` — a trade is picked, and one call in it plays: what the caller said, then what
+ * the agent wrote down in that trade's own columns. Under them, a door to every trade's page.
  *
  * ALL FOUR ARE WRITTEN TO THE SAME DEPTH, which is the founder's decision of 5 Sep 2026
  * and is enforced by the shape of the data: `lib/marketing/industries.ts` gives every
  * vertical the same fields, and `industries/industryCall.tsx` gives every vertical one call
- * of the same shape. Clinics is listed first; it gets no default
- * styling and no editorial promotion for it.
+ * of the same shape. Clinics is listed first, so it is the one that stands open.
  *
  * `fields` is the seed's own labels in the seed's own order, rendered as the
- * `data-seed-fields` list and diffed against `whyb_shared/verticals.json` by `publicLanding.test.tsx`;
- * the mockup's "Captured details" use the same labels (`tests/industryMockups.test.ts`).
- *
- * The page may not repeat the homepage band's lede (UX-DOCTRINE §5): the intro keeps only
- * the half this page needs.
+ * `data-seed-fields` list and diffed against `whyb_shared/verticals.json` by `publicLanding.test.tsx`.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/industries",
@@ -60,177 +39,89 @@ export default function IndustriesPage() {
   return (
     <MarketingPage>
       <PageHero
-        label="Industries"
         title={HUB.heading}
-        lede="These are the field lists a new agent starts from. Then you change them: the columns are yours."
-        nav={
-          <JumpLinks
-            links={[
-              ...INDUSTRIES.map((industry) => ({ href: `#${industry.id}`, label: industry.name })),
-              { href: "#in-depth", label: `${TRADES.length} trades in depth` },
-            ]}
-          />
-        }
+        lede="It starts with a list made for your line of work. Then you change it: the questions are yours."
+        scene={<QuestionsScene />}
       />
 
-      {INDUSTRIES.map((industry, index) => (
-        <section
-          key={industry.id}
-          id={industry.id}
-          className={
-            "scroll-mt-28 border-t border-line " + (index % 2 === 1 ? "bg-surface" : "")
+      <Chapter>
+        <Band id="trades" title="Pick a trade and follow one call">
+          <Chooser
+            group="trade"
+            choices={INDUSTRIES.map(({ id, name, page, problem, asks, fields, advantage, typical, suite }) => ({
+              id,
+              name,
+              line: `${problem}.`,
+              picture: <TradeCallScene id={id} trade={name} />,
+              more: (
+                <>
+                  <Details
+                    as="h4"
+                    items={[
+                      {
+                        key: "fields",
+                        name: "What it asks and writes down",
+                        words: (
+                          <>
+                            <p>“{asks}”</p>
+                            <ul data-seed-fields className="list-disc space-y-1 pl-5 marker:text-ink-faint">
+                              {fields.map((field) => (
+                                <li key={field}>{field}</li>
+                              ))}
+                            </ul>
+                          </>
+                        ),
+                      },
+                      { key: "advantage", name: "What it changes for you", words: <p>{advantage}</p> },
+                      {
+                        key: "typical",
+                        name: "What a business like yours sets up",
+                        words: (
+                          <>
+                            <Lines>{typical}</Lines>
+                            {/* Only `cl_*` and `re_*` cases exist in `tests/fixtures/golden_transcripts.json`,
+                                so two trades may say this and the other two must say they cannot. */}
+                            <p>{suite ? "Tested on sample calls." : "Not yet tested on sample calls."}</p>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                  <p className="mt-3 text-base">
+                    <Link href={`/industries/${page}`} className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
+                      A whole call for {name.toLowerCase()}
+                    </Link>
+                  </p>
+                </>
+              ),
+            }))}
+          />
+        </Band>
+
+        <Band
+          id="in-depth"
+          title="Find your own trade"
+          lede={
+            <>
+              Not here? Nothing is locked to a line of work: you write the list of things to find out.{" "}
+              <Link href="/business-types" className={INLINE_LINK}>
+                See the list for every kind of business
+              </Link>
+              .
+            </>
           }
         >
-          <div className={`${SHELL} ${HOME.chapter}`}>
-            <Reveal>
-              <Eyebrow>{industry.name}</Eyebrow>
-              <h2 className={`mt-5 ${SECTION_TITLE}`}>
-                {industry.problem}
-              </h2>
-            </Reveal>
-
-            <div className="mt-10 grid grid-cols-1 items-start gap-8 sm:mt-14 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-12">
-              <div className="min-w-0">
-                <MockStage
-                  label={`Illustration of one ${industry.name.toLowerCase()} call: the conversation, the details the agent wrote down in this trade's own columns, and the lead it left.`}
-                >
-                  <IndustryCallMock id={industry.id} />
-                </MockStage>
-              </div>
-
-              <div className="flex min-w-0 flex-col gap-8">
-                <Reveal>
-                  <h3 className="text-base font-semibold text-ink">What it asks the caller</h3>
-                  <p className="mt-2 text-lg text-pretty text-ink sm:text-xl">
-                    “{industry.asks}”
-                  </p>
-                </Reveal>
-
-                <Reveal>
-                  <h3 className="text-base font-semibold text-ink">
-                    The questions a new agent starts with
-                  </h3>
-                  <ul data-seed-fields className="mt-3 flex flex-wrap gap-2">
-                    {industry.fields.map((field) => (
-                      <li
-                        key={field}
-                        className="rounded-lg border border-line bg-surface px-3 py-1 text-sm text-ink-muted"
-                      >
-                        {field}
-                      </li>
-                    ))}
-                  </ul>
-                </Reveal>
-
-                {/* `-muted`, not `-faint`, on the brand tint: `--text-faint` is held to
-                    4.5:1 against `--surface` and `--app` only (`tests/contrastTokens.
-                    test.ts`), and axe in a real Chromium reported it as a 1.4.3 failure
-                    on this tint. */}
-                <Reveal
-                  as="section"
-                  className="rounded-xl border border-brand/40 bg-brand-soft/30 p-5 sm:p-6 dark:bg-brand-strong/10"
-                >
-                  <h3 className="text-base font-semibold text-ink">What you receive</h3>
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {industry.result.map((chip) => (
-                      <li
-                        key={chip}
-                        className="rounded-lg bg-surface px-3 py-1.5 text-sm font-semibold text-brand-strong dark:text-brand-bright"
-                      >
-                        {chip}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-5 border-t border-brand/30 pt-4 text-base text-pretty text-ink">
-                    {industry.advantage}
-                  </p>
-                </Reveal>
-
-                <Reveal>
-                  <PhoneFold title="What a business like yours sets up">
-                    <ul className="mt-3 space-y-2.5">
-                      {industry.typical.map((line) => (
-                        <li
-                          key={line}
-                          className="flex items-start gap-2.5 text-base text-pretty text-ink-muted"
-                        >
-                          <Check
-                            aria-hidden
-                            className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright"
-                            strokeWidth={2.5}
-                          />
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  </PhoneFold>
-                </Reveal>
-
-                {/* Stated on all four, in both directions. Only `cl_*` and `re_*` cases
-                    exist in `tests/fixtures/golden_transcripts.json`, so exactly two
-                    verticals may make the stronger claim and the other two must say
-                    plainly that their test calls are not written. */}
-                <p className="flex items-start gap-2.5 border-t border-line pt-5 text-sm text-ink-muted">
-                  <span
-                    aria-hidden
-                    className={
-                      "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full " +
-                      (industry.suite ? "bg-brand-bright" : "bg-ink-faint")
-                    }
-                  />
-                  {industry.suite
-                    ? "Tested on sample calls."
-                    : "Not yet tested on sample calls."}
-                </p>
-
-                <p className="text-base">
-                  <Link href={`/industries/${industry.page}`} className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
-                    Who rings, and a whole call: the page for {industry.name.toLowerCase()}
-                  </Link>
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-      ))}
-
-      {TRADES.length > 0 ? (
-        <section id="in-depth" className="scroll-mt-28 border-t border-line">
-          <div className={`${SHELL} ${HOME.chapter}`}>
-            <h2 className={SECTION_TITLE}>
-              One trade at a time, in depth
-            </h2>
-            <p className={`${SECTION_LEDE} mb-10`}>
-              Who rings, a whole call written out, and what the agent hands to a person.
-            </p>
-            <PageCards base="/industries" pages={TRADES} />
-          </div>
-        </section>
-      ) : null}
-
-      <section className="border-t border-line bg-surface">
-        <div className={`${SHELL} ${HOME.chapter}`}>
-          <h2 className={SECTION_TITLE}>
-            Not one of these?
-          </h2>
-          <p className={SECTION_LEDE}>
-            Nothing is locked to a line of work. For any other trade you write the list of
-            things the agent has to find out, and that is the whole difference.
-          </p>
-          <p className={SECTION_LEDE}>
-            <Link href="/business-types" className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
-              See the list for every kind of business
-            </Link>
-          </p>
-          <p className={SECTION_LEDE}>
-            What the agent can do with those answers is the same in every trade:{" "}
-            <Link href="/solutions" className={INLINE_LINK}>
-              the six jobs
-            </Link>{" "}
-            do not change.
-          </p>
-        </div>
-      </section>
+          <ul className={`${HOME.contentGap} flex flex-wrap gap-2`}>
+            {TRADE_PAGES.map(({ slug, label }) => (
+              <li key={slug}>
+                <Link href={`/industries/${slug}`} className={PILL_LINK}>
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Band>
+      </Chapter>
 
       <ClosingCta line="Tell us what your callers ring about" />
     </MarketingPage>

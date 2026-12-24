@@ -520,7 +520,7 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
             "WHERE s.status = 'scheduled' "
             "  AND greatest(s.requested_at, coalesce(s.grace_from, s.requested_at)) "
             f"    < CAST(:now AS timestamptz) - {_GRACE_SQL} "
-            "  AND s.last_refusal_rule IS DISTINCT FROM :held"
+            "  AND s.last_refusal_rule IS DISTINCT FROM :held RETURNING s.id"
         ),
         {
             "now": now or datetime.now(UTC),
@@ -529,7 +529,9 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
             "held": CAMPAIGN_PAUSED_RULE,
         },
     )
-    return rowcount_of(result)
+    missed = result.scalars().all()
+    await on_call.restate(session, missed)
+    return len(missed)
 
 
 async def hold_for_paused_campaigns(session: AsyncSession) -> int:
@@ -750,7 +752,8 @@ async def settle_dialled(
             "  settled_at = now(), updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
-            "  AND c.status IN ('completed', 'failed', 'no_answer', 'busy', 'voicemail')"
+            "  AND c.status IN ('completed', 'failed', 'no_answer', 'busy', 'voicemail') "
+            "RETURNING s.id, s.status"
         )
     )
     stuck = await session.execute(
@@ -762,7 +765,8 @@ async def settle_dialled(
             # dial waits for its answer however long the engine is silent.
             "  AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.id = s.last_call_id "
             "    AND c.status = 'queued' AND c.engine_call_id LIKE :unconfirmed "
-            "    AND COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[])))"
+            "    AND COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[]))) "
+            "RETURNING s.id"
         ),
         {
             "cutoff": moment - STUCK_DIALING_AFTER,
@@ -770,8 +774,14 @@ async def settle_dialled(
             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
         },
     )
-    return len(suppressed) + sum(
-        rowcount_of(done) for done in (retried, given_back, settled, stuck)
+    ended = settled.all()
+    never_ended = stuck.scalars().all()
+    await on_call.restate(session, [*never_ended, *(row[0] for row in ended if row[1] == "failed")])
+    return (
+        len(suppressed)
+        + len(ended)
+        + len(never_ended)
+        + sum(rowcount_of(done) for done in (retried, given_back))
     )
 
 
@@ -1006,8 +1016,7 @@ async def settle(
         ),
         {"id": callback_id, "status": status, "rule": rule, "reason": reason, "call_id": call_id},
     )
-    if status in ("cancelled", "refused"):
-        await on_call.restate(session, [callback_id])
+    await on_call.restate(session, [callback_id])
 
 
 class CallbackNoLongerClaimedError(Exception):

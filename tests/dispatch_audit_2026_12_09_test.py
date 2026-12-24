@@ -108,7 +108,7 @@ async def test_a_call_back_the_gate_refused_at_its_time_takes_the_promise_off_th
             session,
             callback_id,
             status="refused",
-            rule="dnc_blocked",
+            rule="dnc",
             reason="This number is on the do-not-call list.",
         )
     assert await _says(tenant_id, call_id) == ("answered", None, "nobody")

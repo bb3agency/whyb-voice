@@ -280,6 +280,12 @@ class GnaniLink(VoiceLink):
     def pieces(self, text: str) -> list[str]:
         return gnani_speech.parts(gnani_speech.readable(text))
 
+    def _why_refused(self, exc: Exception) -> Why:
+        # "Insufficient credit" (docs.gnani.ai `api/introduction/errors`, 24 Dec 2026).
+        if isinstance(exc, InvalidStatus) and exc.response.status_code == 402:
+            return "credit"
+        return super()._why_refused(exc)
+
     def message(self, text: str, language: str) -> dict[str, Any]:
         return gnani_speech.request(
             text,

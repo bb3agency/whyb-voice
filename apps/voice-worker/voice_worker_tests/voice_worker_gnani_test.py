@@ -177,7 +177,9 @@ async def test_a_caller_who_cuts_in_after_the_sound_was_made_costs_no_socket(
 # -- failing --------------------------------------------------
 
 
-@pytest.mark.parametrize(("status", "why"), [(401, "key"), (429, "busy"), (503, "refused")])
+@pytest.mark.parametrize(
+    ("status", "why"), [(401, "key"), (402, "credit"), (429, "busy"), (503, "refused")]
+)
 async def test_a_socket_refused_at_the_start_leaves_the_call_to_the_stand_in(
     stand: Stand, status: int, why: str
 ) -> None:

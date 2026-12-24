@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { TalkScene } from "@/components/marketing/scenes/scenes";
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
 import { PLACES } from "@/lib/marketing/content";
 
@@ -20,5 +21,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PlacePage({ params }: Props) {
-  return ContentPage({ kind: "places", page: await find(params) });
+  return ContentPage({ kind: "places", page: await find(params), scene: <TalkScene /> });
 }

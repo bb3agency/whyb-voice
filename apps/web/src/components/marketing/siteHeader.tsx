@@ -104,13 +104,13 @@ const MENU_LINK =
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-header border-b border-line bg-surface print:hidden">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:gap-4 sm:px-6 xl:max-w-7xl xl:grid xl:grid-cols-[1fr_auto_1fr] 2xl:max-w-[90rem]">
-        {/* Square mark on a phone, wordmark from `sm` — one element, one request. The row
-            does not fit at 320px otherwise; `BrandHeaderMark` carries the measurement. The
+      <div className="mx-auto flex w-full max-w-[76rem] items-center justify-between gap-[12px] px-[20px] py-[6px] sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+        {/* The wordmark, so a phone visitor reads whose page this is; the bare mark below
+            360px, where the row does not fit (`BrandHeaderMark`). One element, one request. The
             wordmark's file has clear space at its left, which the pull takes back. */}
         <Link
           href="/"
-          className="press inline-flex shrink-0 items-center justify-self-start rounded-md sm:-ml-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:min-w-11"
+          className="press inline-flex shrink-0 items-center justify-self-start rounded-md min-[360px]:-ml-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:min-w-11"
         >
           <BrandHeaderMark />
         </Link>
@@ -134,18 +134,18 @@ export function SiteHeader() {
         </nav>
 
         <MarketingAccountProvider>
-          <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
+          <div className="flex items-center gap-[6px] justify-self-end sm:gap-2">
             <MarketingAccountNav ctaHref={HEADER_CTA.href} ctaLabel={HEADER_CTA.label} />
 
             {/* The menu, below `xl`. `relative` on the wrapper so the panel hangs off the
                 header rather than off the page. */}
-            <MenuDisclosure className="group relative xl:hidden">
+            <MenuDisclosure className="group relative max-sm:mr-[-12px] xl:hidden">
               <summary
-                className="press flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:h-11 touch:w-11 [&::-webkit-details-marker]:hidden dark:hover:bg-white/5"
+                className="press flex h-[36px] w-[36px] cursor-pointer list-none items-center justify-center rounded-md text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:h-[44px] touch:w-[44px] [&::-webkit-details-marker]:hidden dark:hover:bg-white/5"
                 aria-label="Menu"
               >
-                <Menu aria-hidden className="h-5 w-5 group-open:hidden" />
-                <X aria-hidden className="hidden h-5 w-5 group-open:block" />
+                <Menu aria-hidden className="size-[20px] group-open:hidden" />
+                <X aria-hidden className="hidden size-[20px] group-open:block" />
               </summary>
               {/* `right-0` and a fixed width: anchored to the button, never wider than the
                   narrowest phone this page is designed for. `mk-menu-panel` scales it in from

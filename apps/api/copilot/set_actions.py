@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.display import display_decimal, display_inr
+from apps.api.billing.display import display_decimal, exact_inr
 from apps.api.campaigns import controls as campaign_controls
 from apps.api.campaigns import service as campaigns_service
 from apps.api.copilot import lens_args, plans
@@ -143,8 +143,11 @@ async def dial_estimate(
 ) -> plans.Estimate:
     """What `calls` answered calls by this agent would cost at most: the account's average
     answered-call length over 30 days, at what this account pays for a minute on the agent's
-    voice. "Not known" without both."""
+    voice: the price kept on the credit the next minute is drawn from (`lots.voice_tier_rates`, as
+    a campaign's estimate reads), or what credit bought now would cost while it holds none.
+    "Not known" without both."""
     from apps.api.agents.voices import voice_tier
+    from apps.api.billing.lots import voice_tier_rates
     from apps.api.billing.service import rate_card_at
 
     minutes = (
@@ -164,11 +167,14 @@ async def dial_estimate(
         await session.execute(text("SELECT tts_voice FROM agents WHERE id = :id"), {"id": agent_id})
     ).scalar_one_or_none()
     try:
-        rate = (
-            (await rate_card_at(session, tenant_id=tenant_id, at=at or datetime.now(UTC)))
-            .list_rates()
-            .rate_for(voice_tier(voice))
-        )
+        tier = voice_tier(voice)
+        held = {
+            t.voice_tier: t.inr_per_min
+            for t in await voice_tier_rates(session, tenant_id=tenant_id)
+        }
+        rate = held.get(tier) or (
+            await rate_card_at(session, tenant_id=tenant_id, at=at or datetime.now(UTC))
+        ).list_rates().rate_for(tier)
     except (KeyError, ValueError):
         return plans.Estimate(inr=None, note="The per-minute rate for this voice is not set.")
     per_call = Decimal(str(minutes))
@@ -177,7 +183,7 @@ async def dial_estimate(
         inr=total,
         note=(
             f"At most: {calls} answered call(s) of about {display_decimal(per_call)} min "
-            f"at {display_inr(rate)}/min. "
+            f"at {exact_inr(rate)}/min. "
             "Calls nobody answers cost less."
         ),
     )

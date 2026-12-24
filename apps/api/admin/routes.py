@@ -64,6 +64,7 @@ from apps.api.campaigns import number_accounts
 from apps.api.campaigns import service as campaigns_service
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.call_backs import call_backs_off, republish_if_changed
 from apps.api.compliance.kyc import record_kyc
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import IMPERSONATE_HEADER, IMPERSONATION_GRANT_HEADER, Principal
@@ -677,6 +678,7 @@ async def edit_tenant(
                 {"tid": tenant_id},
             )
         ).scalar()
+        offered = await call_backs_off(scoped, tenant_id=tenant_id)
         edits = await service.edit_tenant_profile(
             scoped, tenant_id=tenant_id, changes={k: str(v) for k, v in changes.items()}
         )
@@ -699,6 +701,8 @@ async def edit_tenant(
             # type's lead details on agents that have none. Moving a typed account to
             # another type still leaves its fields alone (D-715): that stays a choice.
             await queue_business_type_apply(scoped, tenant_id=tenant_id)
+        # The type is the starting answer to whether the business may call out (D-1181).
+        await republish_if_changed(scoped, tenant_id=tenant_id, before=offered)
         if any(edit.field == "name" for edit in edits):
             # Every agent's prompt names the business in its role sentence
             # (`whyb_shared.engine.role_sentence`).

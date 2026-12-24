@@ -74,6 +74,7 @@ from apps.api.billing.refund_hold import (
     REFUND_HOLD_SETTLED_LABEL,
 )
 from apps.api.billing.service import (
+    LOT_REPRICE_META_KIND,
     PAYMENT_REF_SQL,
     allocate_paise,
     chosen_low_balance_line,
@@ -623,6 +624,10 @@ REFUND_HOLD_LABELS: Final = {
 }
 
 
+#: The zero-rupee entry a lowered price on held credit leaves (`service.reprice_lot`, D-1183).
+PRICE_LOWERED_LABEL: Final = "Price a minute lowered"
+
+
 def _entry_label(*, reason: str, kind: object) -> str | None:
     """The client-safe name for a row whose `reason` would mislabel it, else None.
 
@@ -633,6 +638,8 @@ def _entry_label(*, reason: str, kind: object) -> str | None:
         return RENTAL_CHARGE_LABEL
     if reason == "adjustment" and kind == CREDIT_EXPIRY_META_KIND:
         return CREDIT_EXPIRY_LABEL
+    if reason == "adjustment" and kind == LOT_REPRICE_META_KIND:
+        return PRICE_LOWERED_LABEL
     if reason == "bonus" and kind == PACK_BONUS_META_KIND:
         return PACK_BONUS_LABEL
     if reason == "bonus" and kind == PACK_BONUS_CLAWBACK_META_KIND:

@@ -15,7 +15,6 @@ import { relPosix } from "./repoPaths";
 const FILES = [
   ["src", "components", "marketing", "why", "mockups.tsx"],
   ["src", "components", "marketing", "security", "mockups.tsx"],
-  ["src", "components", "marketing", "resources", "samples.tsx"],
 ].map((parts) => {
   const file = resolve(process.cwd(), ...parts);
   return { file: relPosix(process.cwd(), file), text: readFileSync(file, "utf8") };

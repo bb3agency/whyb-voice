@@ -42,6 +42,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.notifications import preferences, push
 from apps.api.notifications.push import PushMessage
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.tenancy.members import account_is_open
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -122,6 +123,8 @@ async def sweep_one(tenant_id: UUID, *, first_subscribed_at: datetime, now: date
     """Gate and queue one account's new phone alerts. Returns how many were queued."""
     since = max(first_subscribed_at, now - LOOKBACK)
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return 0
         items = await candidates(session, since=since)
         if not items:
             return 0

@@ -36,6 +36,8 @@ class CallPart(BaseModel):
     reported: bool = True
     #: It ran on Pipecat Cloud (`CallFacts.on_cloud`).
     on_cloud: bool = False
+    #: `CallFacts.speaking` while it lasted; empty on one from before that was kept.
+    spoke: str = ""
 
 
 def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
@@ -152,6 +154,8 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             "hearing_stand_in_why": next(
                 (r.hearing_stand_in_why for r in ordered if r.hearing_stand_in_why), ""
             ),
+            # A fault of ours before the caller was put back is still why the call was cut.
+            "broke": next((report.broke for report in ordered if report.broke), ""),
             "agent_spoke": _any([report.agent_spoke for report in ordered]),
             "could_look_up": _any([report.could_look_up for report in ordered]),
             "service_timings": _service_timings(ordered),
@@ -174,6 +178,7 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             ),
             "wordless_sounds": _total([report.wordless_sounds for report in ordered]),
             "own_voice_heard": _total([report.own_voice_heard for report in ordered]),
+            "stale_audio_ms": sum(report.stale_audio_ms for report in ordered),
             "line": one_line([(0, report.line) for report in ordered if report.line]),
             "caller_loud_ms": _total([report.caller_loud_ms for report in ordered]),
             "fillers": list(dict.fromkeys(f for report in ordered for f in report.fillers))[:20],

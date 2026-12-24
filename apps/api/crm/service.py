@@ -3715,9 +3715,11 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
             "callback_not_needed",
             _NOT_NEEDED_REASON.get(current, "This call needs no call-back."),
         )
-    if direction == "inbound":
-        # The agent that ANSWERS is not necessarily configured to place calls, and
-        # dispatching through it would fail at the gate anyway — say so here instead.
+    if direction == "inbound" and not await _calls_through_a_line(
+        session, agent_id=UUID(str(agent_id)), lead_id=UUID(str(lead_id)), call_id=call_id
+    ):
+        # An agent that only answers calls places one only through a live line in its voice
+        # (D-1019), as the dial gate reads it.
         raise ProblemError.business_rule(
             "callback_agent_inbound_only",
             "This agent only answers calls; it cannot call anybody back.",
@@ -3791,6 +3793,18 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         depth=depth,
         why=why,
     )
+
+
+async def _calls_through_a_line(
+    session: AsyncSession, *, agent_id: UUID, lead_id: UUID, call_id: UUID
+) -> bool:
+    # Imported here: `agents.dial_through` reaches this module.
+    from apps.api.agents.dial_through import dial_through
+
+    through = await dial_through(
+        session, agent_id=agent_id, lead_id=lead_id, origin_call_id=call_id
+    )
+    return through.line is not None
 
 
 async def _spoken_to_since(session: AsyncSession, call_id: UUID) -> bool:

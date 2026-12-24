@@ -57,6 +57,7 @@ from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations.service import (
     ENDPOINT_OPT_IN_VERB,
     EVENT_TYPES,
+    HELD_SECRET_SQL,
     opens_call_content,
 )
 
@@ -460,7 +461,7 @@ async def _endpoint_rows(
     rows = (
         await session.execute(
             text(
-                "SELECT id, url, events, active, secret_ref, created_at, kind, "
+                f"SELECT id, url, events, active, {HELD_SECRET_SQL}, created_at, kind, "
                 "include_recording_url, include_transcript, include_raw_transcript, "
                 "CASE WHEN previous_secret_expires_at > now() THEN previous_secret_expires_at END, "
                 "mapping, auto_subscribe_new_events, paused_at, failing_since, "

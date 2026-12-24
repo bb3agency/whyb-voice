@@ -24,7 +24,7 @@ from typing import Final
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.hosted_voices import offered_hosted_voices
-from apps.api.agents.voice_pick import gender_of
+from apps.api.agents.voice_pick import stated_gender
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 
@@ -59,7 +59,7 @@ async def read_default_agent(session: AsyncSession) -> DefaultAgent:
     if row is None:
         return DefaultAgent(name=name, voice_id=None, gender=DEFAULT_GENDER)
     return DefaultAgent(
-        name=name, voice_id=row.voice_id, gender=gender_of(row.gender) or DEFAULT_GENDER
+        name=name, voice_id=row.voice_id, gender=stated_gender(row) or DEFAULT_GENDER
     )
 
 

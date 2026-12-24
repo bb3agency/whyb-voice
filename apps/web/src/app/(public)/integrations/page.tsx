@@ -33,8 +33,8 @@ export default function IntegrationsPage() {
         title={HUB.heading}
         lede="You connect an account one time. Then each agent is allowed to use it, or not."
       />
-      {GROUPS.map((group, index) => (
-        <Chapter key={group.id} tone={index % 2 === 0 ? "app" : "raised"}>
+      {GROUPS.map((group) => (
+        <Chapter key={group.id}>
           <Band id={group.id} title={group.title} lede={group.lede}>
             <div className={HOME.contentGap}>
               <PageCards
@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
           </Band>
         </Chapter>
       ))}
-      <ClosingCta line="Bring the tools you already use" tone="raised" />
+      <ClosingCta line="Bring the tools you already use" />
     </MarketingPage>
   );
 }

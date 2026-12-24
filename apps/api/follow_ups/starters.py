@@ -27,6 +27,7 @@ from whyb_shared.extraction import ExtractionField
 
 from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.campaigns.notes import account_fields
+from apps.api.db.session import session_tenant
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MAX_NAME_CHARS
 from apps.api.whatsapp import template_users, templates
@@ -388,7 +389,8 @@ _LINE_FOLLOW_UP_SQL: Final = (
 @dataclass(frozen=True, slots=True)
 class LineCallBack:
     #: `covered`: a live Follow-up made on Follow-ups already rings this line's missed
-    #: callers back. `cannot`: no agent of the account can place the call.
+    #: callers back. `cannot`: no agent of the account can place the call, or the business may
+    #: not call out at all (D-1181).
     state: LineCallBackState
     #: The line's own Follow-up, once one was made.
     follow_up_id: UUID | None
@@ -465,10 +467,13 @@ def _covers(trigger: d.AnyTrigger, *, line_id: UUID, agent_id: UUID) -> bool:
 
 async def line_call_back(session: AsyncSession, line_id: UUID) -> LineCallBack:
     """The switch's real state, read from the live Follow-ups rather than remembered."""
+    from apps.api.compliance.regulated_caller import account_regulated_blocker
     from apps.api.follow_ups import runner
 
     agent_id, _name = await _line(session, line_id)
     own = await _own(session, line_id)
+    if await account_regulated_blocker(session, tenant_id=await session_tenant(session)):
+        return LineCallBack(state="cannot", follow_up_id=own)
     covering = [
         f
         for f in await runner.live_follow_ups(session, "call_ended")
@@ -497,6 +502,10 @@ async def set_line_call_back(
     """On: make the line's Follow-up, or put the one made before back on, published. Off:
     turn it off, which also stops the call-backs it booked. A Follow-up covering the whole
     account is left alone: one line's switch cannot turn the account's off."""
+    from apps.api.compliance.regulated_caller import (
+        REGULATED_NUMBER_REMEDIATION,
+        account_regulated_blocker,
+    )
     from apps.api.core.errors import ProblemError
     from apps.api.follow_ups import service
 
@@ -513,6 +522,9 @@ async def set_line_call_back(
         ):
             await service.turn_off(session, own)
         return await line_call_back(session, line_id)
+    regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
+    if regulated is not None:
+        raise ProblemError.business_rule(*regulated, remediation=REGULATED_NUMBER_REMEDIATION)
     caller = await line_calling_agent(session, agent_id)
     if caller is None:
         raise ProblemError.business_rule(

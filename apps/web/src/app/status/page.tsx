@@ -26,8 +26,10 @@ export default function StatusPage() {
       {/* StatusScreen reads through React Query; the marketing shell mounts no client. */}
       <Providers>
         <PageHero title="Service status" lede={<StatusSummary />} actions={false} />
-        <div className={`${SHELL} py-10 sm:py-16`}>
-          <StatusScreen />
+        <div className="border-t border-line">
+          <div className={`${SHELL} py-10 sm:py-16`}>
+            <StatusScreen />
+          </div>
         </div>
       </Providers>
     </MarketingPage>

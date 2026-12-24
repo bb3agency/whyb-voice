@@ -45,10 +45,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date, time
 from decimal import Decimal, InvalidOperation
-from typing import Any, Final, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,6 +75,7 @@ from apps.api.copilot.actions import (
 )
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.integrations.service import ALL_EVENTS, EVENT_TYPES, expand_events
 
 
 def _owner_invite_code(args: Mapping[str, Any]) -> str | None:
@@ -1762,29 +1763,17 @@ HELD_LEAD_DECIDE: Final = ActionTool(
 # INTEGRATIONS
 # =========================================================================================
 
-_EVENTS: Final = [
-    "lead.created",
-    "lead.updated",
-    "call.completed",
-    "call.updated",
-    "call.recording_ready",
-    "campaign.completed",
-]
+
+def _known_event(name: str) -> str:
+    if name not in EVENT_TYPES:
+        raise ValueError(f"not an event we send: {name}")
+    return name
 
 
 class _EndpointExtras(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    events: list[
-        Literal[
-            "lead.created",
-            "lead.updated",
-            "call.completed",
-            "call.updated",
-            "call.recording_ready",
-            "campaign.completed",
-        ]
-    ] = Field(min_length=1)
+    events: list[Annotated[str, AfterValidator(_known_event)]] = Field(min_length=1)
     include_recording_url: bool
     include_transcript: bool
     include_raw_transcript: bool
@@ -1878,7 +1867,7 @@ async def _execute_endpoint_create(
 
 
 _ENDPOINT_FLAGS: Final = {
-    "events": {"type": "array", "items": {"type": "string", "enum": _EVENTS}},
+    "events": {"type": "array", "items": {"type": "string", "enum": list(EVENT_TYPES)}},
     "include_recording_url": {"type": "boolean"},
     "include_transcript": {"type": "boolean"},
     "include_raw_transcript": {"type": "boolean"},
@@ -1908,6 +1897,17 @@ class _EndpointEditArgs(_EndpointExtras):
     #: Set by the plan from the stored row, never taken from the model: whether this edit
     #: switches call content on, which is what asks for the emailed code.
     opens: bool = False
+
+
+def _subscription(parsed: _EndpointExtras) -> list[str]:
+    """What the edit stores: every event by name is `*`, which keeps an endpoint that also
+    takes the events we add later (`update_endpoint`)."""
+    every = expand_events(
+        [ALL_EVENTS],
+        include_recording_url=parsed.include_recording_url,
+        auto_subscribe_new_events=False,
+    )
+    return [ALL_EVENTS] if set(parsed.events) == set(every) else list(parsed.events)
 
 
 def _endpoint_opt_in_code(args: Mapping[str, Any]) -> str | None:
@@ -1940,16 +1940,18 @@ async def _plan_endpoint_edit(
     )
     current = _what_it_carries(
         _EndpointExtras(
-            events=list(before.events),  # type: ignore[arg-type]
+            events=list(before.events),
             include_recording_url=before.include_recording_url,
             include_transcript=before.include_transcript,
             include_raw_transcript=before.include_raw_transcript,
         )
     )
+    stops_new = before.auto_subscribe_new_events and _subscription(parsed) == list(parsed.events)
     return Plan(
         object_id=str(parsed.endpoint_id),
         title="Change what an endpoint is sent",
-        summary=f"From now on it is sent {_what_it_carries(parsed)}.",
+        summary=f"From now on it is sent {_what_it_carries(parsed)}."
+        + (" Events we add later are no longer sent to it." if stops_new else ""),
         current=current,
         proposed=_what_it_carries(parsed),
         cost=None,
@@ -1978,7 +1980,7 @@ async def _execute_endpoint_edit(
     before = await update_endpoint(
         session,
         endpoint_id=parsed.endpoint_id,
-        events=list(parsed.events),
+        events=_subscription(parsed),
         include_recording_url=parsed.include_recording_url,
         include_transcript=parsed.include_transcript,
         include_raw_transcript=parsed.include_raw_transcript,

@@ -195,7 +195,13 @@ async def test_meaning_that_keeps_coming_to_nothing_is_told_to_an_operator(
             )
             assert answer["status"] == "found"  # the words still answer
             await _settled()
-    assert raised == ["in_call_meaning_search_failing"]
+        assert raised == ["in_call_meaning_search_failing"]
+        for n in range(in_call_knowledge.MISSES_BEFORE_ALARM):
+            await in_call_knowledge.search_knowledge(
+                tenant_id=t.tenant_id, question=f"Where do I leave my bike {n}?"
+            )
+            await _settled()
+    assert len(raised) == 2, "said again while it goes on: a quiet alarm is closed as over"
     await in_call_knowledge.search_knowledge(tenant_id=t.tenant_id, question="Any parking?")
     await _settled()
     assert await get_redis().get(in_call_knowledge._MISSES_KEY) is None

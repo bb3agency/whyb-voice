@@ -627,7 +627,9 @@ async def converge_agent(
 
     Raises the publish's or the read-back's `ProblemError`; the caller decides whether a
     retry can help. A ready agent stays ready (`take_calls=False`); a draft, archived or
-    deleted agent is left alone, since its first publish sends everything anyway.
+    deleted agent is left alone, since its first publish sends everything anyway. So is every
+    agent of a closed account, whose publishes are refused (`assert_account_open`): reopening
+    queues this account's own run. A switch asks anyway, so that its screen names the agent.
     """
     from apps.api.agents.engine_settings import check_agent_settings
     from apps.api.agents.script_builder import recompile_own_script
@@ -639,8 +641,11 @@ async def converge_agent(
     from apps.api.db.session import tenant_session
     from apps.api.engine import acting_for, engine_for
     from apps.api.engine.acting import moving_to
+    from apps.api.tenancy.members import account_is_open
 
     async with tenant_session(tenant_id) as session:
+        if onto is None and not await account_is_open(session, tenant_id):
+            return "not_live", None
         name = (await session.execute(_PUBLISHED_AGENT, {"aid": agent_id})).scalar()
         if name is None:
             return "not_live", None

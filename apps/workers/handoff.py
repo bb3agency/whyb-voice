@@ -23,7 +23,7 @@ from whyb_shared.calling_window import ist_wall_clock, next_window_opening
 from whyb_shared.engine import ExecutionSnapshot
 
 from apps.api.callbacks import service as callbacks
-from apps.api.compliance.trial_access import restricting_trial
+from apps.api.compliance.call_backs import call_backs_off
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.workers.after_call_callbacks import number_to_ring
@@ -171,8 +171,8 @@ async def _book_callback_for(
     )
     if not phone:
         return False
-    # A free-trial account places no call backs (founder decision 1), so none is promised.
-    if await restricting_trial(session, tenant_id=tenant_id) is not None:
+    # None is promised for an account that can ring nobody back.
+    if await call_backs_off(session, tenant_id=tenant_id) is not None:
         return False
     existing = (
         await session.execute(

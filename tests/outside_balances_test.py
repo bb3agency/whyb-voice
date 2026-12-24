@@ -252,6 +252,36 @@ async def test_what_plivo_heard_and_spoke_is_not_taken_off_sarvams_credit() -> N
     assert balance_reading._taken(sarvam, plivos, Decimal(1000)) == 0
 
 
+async def test_what_a_late_report_added_is_taken_off_too() -> None:
+    """A call metered before its loop's last word has the rest in `late_report` rows. Left out, a
+    credit that is nearly gone reads as enough."""
+
+    def late(paid_for: str, unit: str, own_model: str | None = None) -> dict[str, Any]:
+        return {
+            "kind": "late_report",
+            "paid_for": paid_for,
+            "unit": unit,
+            "engine": "pipecat",
+            "own_model": own_model,
+        }
+
+    found = await _spent_on(
+        [
+            ("other", "10", "0.02", late("call", "llm_ktok_in", "gemini-2.5-flash-lite")),
+            ("other", "2", "0.1", late("model:google:gemini-3.1-flash-lite", "ktok_out")),
+            ("other", "3", "0.5", late("call", "tts_kchars")),
+            ("other", "4", "0.49", late("hearing:sarvam:saaras", "audio_min")),
+            ("other", "2", "3", late("voice:sarvam:bulbul:v3", "kchars")),
+            ("other", "5", "0.3", late("phone_line", "line_min")),
+        ]
+    )
+    assert found == Spent(
+        gemini_inr=Decimal("0.4"),
+        cartesia_chars=Decimal(3000),
+        sarvam_kchars=Decimal(2),
+    )
+
+
 async def test_the_domain_is_read_from_its_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[str] = []
 

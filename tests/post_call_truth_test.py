@@ -507,6 +507,7 @@ async def test_a_call_whose_english_is_ready_pays_for_no_second_language_pass(
 async def test_a_trial_account_books_no_call_back_and_the_agent_is_told_what_to_say(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from apps.api.compliance import call_backs
     from apps.api.worker import in_call_tools as tools
     from whyb_shared.worker_api import CallbackBookIn
 
@@ -516,7 +517,7 @@ async def test_a_trial_account_books_no_call_back_and_the_agent_is_told_what_to_
     async def _never_located(session: Any) -> Any:
         raise AssertionError("a trial booking must not reach the call lookup")
 
-    monkeypatch.setattr(tools, "restricting_trial", _restricted)
+    monkeypatch.setattr(call_backs, "restricting_trial", _restricted)
     out = await tools.book_callback_for(
         uuid.uuid4(),
         "exec_trial",

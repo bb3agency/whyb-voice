@@ -64,12 +64,14 @@ from apps.api.agents.handoff import (
     on_duty,
     whisper_words,
 )
+from apps.api.agents.hosted_voices import hosted_voice_id
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.agents.service import (
     CREDIT_STOP_MESSAGE,
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     credit_stop_prompt,
 )
+from apps.api.agents.voice_pick import Gender, voice_gender
 from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.service import credits_exhausted
 from apps.api.core.alerting import alert
@@ -690,6 +692,7 @@ async def _take(
                     and not any(turn.speaker == "agent" for turn in back.turns),
                     comes_back=facts.may_return,
                     own_voice=await _own_voice(row, facts, agent, request),
+                    studio_gender=await _studio_gender(session, agent),
                     heard_by=await _heard_by(row, facts, agent, request),
                 ),
             )
@@ -707,6 +710,8 @@ async def _take(
                     "turned_away": agent.override is not None,
                 }
             )
+        if facts.speaking != built.speaking.provider:
+            facts = facts.model_copy(update={"speaking": built.speaking.provider})
             await records.save_facts(session, facts, row.id)
         built = await _with_its_opening(session, agent, built)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
@@ -756,14 +761,21 @@ async def _with_its_opening(
     return built
 
 
+async def _studio_gender(session: AsyncSession, agent: HeldAgent) -> Gender | None:
+    """Of a Studio agent's voice, for a stand-in of the same: its sentence that it is an AI is
+    worded for it. A Gnani or Koyal voice's is in our own id of it."""
+    voice = agent.config.engine_byok_voice_id
+    return await voice_gender(session, hosted_voice_id("byok", voice)) if voice else None
+
+
 async def _own_voice(
     row: CallRow, facts: CallFacts, agent: HeldAgent, request: OpenSession
 ) -> bool:
     """May this call be spoken in the agent's own voice? Only a Gnani or Koyal voice can be
     refused: to a client that may not use it (`ClearCompany.ready`), to a loop built before it, for
     an agent whose language it does not speak, and past our account's limit (`voice_places`). A
-    caller who was connected again keeps the voice they were
-    listening to."""
+    caller who was connected again keeps the voice they were listening to, the stand-in's too: an
+    agent that changed its voice twice would be two people (`voice_worker/gnani.py`)."""
     voice = agent.config.engine_voice_id
     company = company_of(voice)
     if company is None:
@@ -774,7 +786,7 @@ async def _own_voice(
         or not speaks_language(voice, agent.config.language_primary)
     ):
         return False
-    if facts.spoken_by and facts.spoken_by != company.provider:
+    if facts.spoken_by and (facts.spoken_by != company.provider or _voice_gave_way(facts)):
         return False
     given = await voice_places.take(company, row.ref, time_limit_s=row.time_limit_s)
     return given or bool(facts.spoken_by)
@@ -799,6 +811,11 @@ async def _heard_by(
         return "sarvam"
     given = await voice_places.take(MAYNA, row.ref, time_limit_s=row.time_limit_s)
     return "plivo" if given or facts.spoken_by else "sarvam"
+
+
+def _voice_gave_way(facts: CallFacts) -> bool:
+    before = earlier_report(facts.parts)
+    return before is not None and bool(before.stand_in_why)
 
 
 def _sarvam_took_over(facts: CallFacts) -> bool:
@@ -1031,6 +1048,28 @@ async def _reported(session: AsyncSession, ref: str, report: CallReport) -> Call
     return row
 
 
+def _by_who_spoke(report: CallReport, facts: CallFacts) -> CallReport:
+    """`report` with its characters under the voice that said them. A part Sarvam spoke from its
+    first word is reported as the agent's own voice, and on a call that began with a voice paid for
+    by the character those would be costed at that company's price."""
+    earlier = report.part < len(facts.parts)
+    spoke = facts.parts[report.part].spoke if earlier else facts.speaking
+    if facts.spoken_by not in COMPANIES or spoke in ("", facts.spoken_by):
+        return report
+
+    def moved(spend: CallSpend) -> CallSpend:
+        characters = spend.stand_in_characters + spend.spoken_characters
+        return spend.model_copy(update={"spoken_characters": 0, "stand_in_characters": characters})
+
+    return report.model_copy(
+        update={
+            "spend": moved(report.spend),
+            "service_spend": None if report.service_spend is None else moved(report.service_spend),
+            "side_spend": None if report.side_spend is None else moved(report.side_spend),
+        }
+    )
+
+
 async def keep_so_far(ref: str, report: CallReport) -> None:
     """What has been said and spent on a call that goes on. Nothing is settled by it; a loop that
     is never heard of again has its call kept with this much of it."""
@@ -1039,6 +1078,7 @@ async def keep_so_far(ref: str, report: CallReport) -> None:
         if row.reported_at is not None or row.settled_at is not None:
             return
         facts = row.facts()
+        report = _by_who_spoke(report, facts)
         if report.part == len(facts.parts):
             await _seal_report(session, row, report)
     if (company := COMPANIES.get(facts.spoken_by)) is not None:
@@ -1071,6 +1111,7 @@ async def record_report(ref: str, report: CallReport) -> None:
     async with tenant_session(tenant_id) as session:
         row = await _reported(session, ref, report)
         facts = row.facts()
+        report = _by_who_spoke(report, facts)
         if report.part < len(facts.parts):
             await _late_part(session, row, facts, report)
             return
@@ -1137,7 +1178,7 @@ async def record_report(ref: str, report: CallReport) -> None:
     whole = report.recorded if report.part else recorded
     refused = await _note_services(
         report,
-        spoken_by=facts.spoken_by,
+        spoken_by=facts.speaking or facts.spoken_by,
         heard_by=facts.heard_by,
         on_cloud=bool(facts.on_cloud),
     )

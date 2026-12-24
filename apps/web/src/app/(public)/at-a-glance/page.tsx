@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
-import { Band, Chapter } from "@/components/marketing/home/band";
+import { Chapter } from "@/components/marketing/home/band";
+import { TITLE } from "@/components/marketing/home/frame";
 import { KeptList, WorkedMonthBand, type Kept } from "@/components/marketing/estate/blocks";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { publicPageMetadata } from "@/lib/seo/metadata";
@@ -32,14 +33,6 @@ export const metadata: Metadata = publicPageMetadata({
     "What WHYB Voice already does, on one page: how you pay, who is called, what happens to " +
     "the data, and what a developer gets. Each line says where it is kept.",
 });
-
-const SECTIONS = [
-  { href: "#paying", label: "Paying" },
-  { href: "#calling", label: "Calling" },
-  { href: "#data", label: "Your data" },
-  { href: "#building", label: "Building on it" },
-  { href: "#worked-month", label: "A month, priced" },
-] as const;
 
 const PAYING: readonly Kept[] = [
   {
@@ -139,41 +132,42 @@ const BUILDING: readonly Kept[] = [
   },
 ];
 
+/**
+ * On paper nothing can be opened, so every folded line is printed whole and its mark is left off.
+ * `details` keeps its closed words out of layout; only its own pseudo-element can bring them back.
+ */
+const SHEET =
+  "print:[&_summary]:min-h-0 print:[&_summary]:pt-1.5 print:[&_summary]:pb-0 print:[&_:is(summary_h3,details>div)]:text-sm print:[&_details>div]:pb-1.5";
+
+function Part({ id, title, items }: { id: string; title: string; items: readonly Kept[] }) {
+  return (
+    <section id={id} className="scroll-mt-24">
+      <h2 className={`${TITLE} print:text-xl`}>{title}</h2>
+      <KeptList items={items} />
+    </section>
+  );
+}
+
 export default async function AtAGlancePage() {
   const card = await fetchPublicRateCard();
   return (
     <MarketingPage>
       <PageHero
-        label="At a glance"
         title="What you get, on one page"
-        lede="Everything below works today. Each line says where it is kept or written down, so you can check it before you sign."
-        nav={<JumpLinks links={SECTIONS} />}
+        lede="Everything below works today, and each line says where it is kept or written down."
       />
-      <Chapter tone="app">
-        <Band id="paying" eyebrow="Paying" title="A bill that follows the calls">
-          <KeptList items={PAYING} />
-        </Band>
+      <Chapter>
+        <div className={`grid grid-cols-1 gap-x-10 gap-y-12 py-12 sm:py-16 lg:grid-cols-2 lg:gap-y-16 lg:py-20 print:grid-cols-2 print:gap-x-8 print:gap-y-5 print:py-5 ${SHEET}`}>
+          <Part id="paying" title="A bill that follows the calls" items={PAYING} />
+          <Part id="calling" title="Who is called, and how" items={CALLING} />
+          <Part id="data" title="What is kept, and for how long" items={DATA} />
+          <Part id="building" title="For whoever connects your systems" items={BUILDING} />
+        </div>
       </Chapter>
-      <Chapter tone="raised">
-        <Band id="calling" eyebrow="Calling" title="Who is called, and how">
-          <KeptList items={CALLING} />
-        </Band>
-      </Chapter>
-      <Chapter tone="app">
-        <Band id="data" eyebrow="Your data" title="What is kept, and for how long">
-          <KeptList items={DATA} />
-        </Band>
-      </Chapter>
-      <Chapter tone="raised">
-        <Band id="building" eyebrow="Building on it" title="For whoever connects your systems">
-          <KeptList items={BUILDING} />
-        </Band>
-      </Chapter>
-      <WorkedMonthBand card={card} tone="app" />
+      <WorkedMonthBand card={card} />
       <ClosingCta
         line="Try it on your own calls first"
         body="Check any line on this page against your own account before you put a customer on it."
-        tone="raised"
       />
     </MarketingPage>
   );

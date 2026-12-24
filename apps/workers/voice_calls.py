@@ -55,6 +55,7 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
 from apps.api.reliability.engine_intake_keys import open_delivery
+from apps.api.reliability.loop_awake import rings_no_more
 from apps.api.reliability.service import mark_inbox_processed
 from apps.api.reliability.untaken_callers import note_phone_talked, phone_rung, why_untaken
 from apps.api.worker.voice_service import answering, ended_as, queue_ingest, record_inbound_call
@@ -140,6 +141,9 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     event = read_event(name, fields)
     if event is None:
         return "unreadable"
+    if event.terminal:
+        # Somebody who gave up on the ringing and rings again must not wait for two copies.
+        await rings_no_more(event.carrier_call_id, *([ref] if ref else []))
     found = records.parse_call_ref(ref) if ref else await records.find_call(event.carrier_call_id)
     if found is None:
         return await _unopened_caller(event) if event.terminal else "unknown"

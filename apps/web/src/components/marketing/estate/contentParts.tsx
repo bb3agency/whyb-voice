@@ -29,19 +29,25 @@ function startingFields(own: readonly string[]): string[] {
   return [...own, ...shared];
 }
 
+/** The first things a trade's agent notes, for its picture. */
+export function firstNoted(vertical: string): readonly (readonly [string])[] {
+  const type = BUSINESS_TYPE_COPY.find((candidate) => candidate.key === vertical);
+  return (type?.fields ?? []).slice(0, 4).map((field) => [field] as const);
+}
+
 /** What an agent of this trade writes down before the owner changes a thing: the seed's own list. */
 export function StartingFields({ vertical }: { vertical: string }) {
   const type = BUSINESS_TYPE_COPY.find((candidate) => candidate.key === vertical);
   if (type === undefined) throw new Error(`no business type ${vertical}`);
   return (
-    <section id={STARTING_FIELDS.id} className="max-w-[46rem] scroll-mt-28 rounded-xl border border-line bg-surface p-5 sm:p-7">
-      <h2 className="text-xl font-semibold text-balance text-ink">{STARTING_FIELDS.heading}</h2>
+    <section id={STARTING_FIELDS.id} className="max-w-[46rem] scroll-mt-28 rounded-2xl border border-line bg-app p-5 sm:p-7">
+      <h2 className="text-xl text-balance text-ink">{STARTING_FIELDS.heading}</h2>
       <p className="mt-2 text-lg text-pretty text-ink-muted">
         Choose “{type.label}” when you sign up and the agent starts with these. Change any of them.
       </p>
       <ul className="mt-5 flex flex-wrap gap-2">
         {startingFields(type.fields).map((field) => (
-          <li key={field} className="rounded-lg border border-line bg-surface-muted px-3 py-1.5 text-base text-ink">
+          <li key={field} className="rounded-full border border-line bg-surface px-3 py-1 text-base text-ink">
             {field}
           </li>
         ))}
@@ -87,7 +93,7 @@ export function PageCards({
   pages: readonly (ContentPageCopy | IntegrationPageCopy)[];
 }) {
   return (
-    <ul className={`grid gap-4 sm:grid-cols-2 ${FILL_ROW_2}`}>
+    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${FILL_ROW_2}`}>
       {pages.map((page) => {
         // A person scanning integrations looks for the service's name, not our headline.
         const { title, body, mark } =
@@ -97,21 +103,23 @@ export function PageCards({
                 body: page.does,
                 mark: <ServiceMark page={page} className="h-9 w-9 rounded-lg" />,
               }
-            : { title: page.heading, body: page.description, mark: null };
+            : { title: page.heading, body: null, mark: null };
         return (
-          <li key={page.slug}>
+          <li key={page.slug} className="min-w-0">
             <Link href={`${base}/${page.slug}`} className={`${CARD_LINK} h-full`}>
               <CardLinkTitle>
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   {mark}
-                  <span>
+                  <span className="min-w-0">
                     <KeptWords text={title} />
                   </span>
                 </span>
               </CardLinkTitle>
-              <span className="mt-1.5 text-base text-pretty text-ink-muted">
-                <KeptWords text={body} />
-              </span>
+              {body ? (
+                <span className="mt-1.5 text-base text-pretty text-ink-muted">
+                  <KeptWords text={body} />
+                </span>
+              ) : null}
             </Link>
           </li>
         );

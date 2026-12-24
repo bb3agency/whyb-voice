@@ -313,6 +313,23 @@ async def test_a_caller_has_a_copy_woken_for_them(hosted: Cloud, gateway: Gatewa
     assert gateway.knocks == 2
 
 
+async def test_a_caller_has_a_copy_woken_where_pipecat_cloud_stands_in(
+    hosted: Cloud, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Their phone is held ringing there too (`carrier_routes.plivo_answer`), so somebody must be
+    waking a copy for them meanwhile."""
+    cfg = get_settings()
+    cloud_address = cfg.voice_worker_stream_url
+    monkeypatch.setattr(cfg, "voice_worker_runs_on", "own_server")
+    monkeypatch.setattr(cfg, "voice_worker_stream_url", "wss://voice.example.test")
+    monkeypatch.setattr(cfg, "voice_worker_standby_url", cloud_address)
+    monkeypatch.setattr(cfg, "voice_worker_stand_in", True)
+    assert await wake_call_loop({}, {"callers": 1}) == "own_server"
+    await loop_reading.keep_reading(_stood_in(taken_at=time.time()))
+    assert await wake_call_loop({}, {"callers": 1}) == "awake"
+    assert gateway.knocks == 1
+
+
 async def test_no_copy_is_woken_for_a_caller_where_one_is_free_or_nothing_is_known(
     hosted: Cloud, gateway: Gateway
 ) -> None:

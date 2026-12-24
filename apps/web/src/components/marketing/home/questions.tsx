@@ -1,22 +1,13 @@
 import { Faq } from "@/components/marketing/faq";
 
-import { Band, Chapter } from "./band";
+import { Section, TITLE } from "./frame";
 
-/**
- * CHAPTER 8 — the questions people ask first.
- *
- * `quiet` weight, for the reason the trust chapter is: this is the last objection-handling
- * stop before the closing offer, read closely by someone already interested. It is also the
- * one band that legitimately changes the page's height on interaction, which is why `Faq`
- * is NOT wrapped in a `Reveal` — animating the container that contains the thing doing the
- * resizing is how a reveal ends up half-played.
- */
+/** `Faq` is not wrapped in a reveal: opening an answer resizes it. */
 export function Questions() {
   return (
-    <Chapter tone="app">
-      <Band id="faq" eyebrow="Questions" weight="quiet" title="Questions people ask us first">
-        <Faq />
-      </Band>
-    </Chapter>
+    <Section id="faq" className="grid gap-x-10 px-4 pt-12 pb-8 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
+      <h2 className={`${TITLE} max-w-72 self-start`}>Questions people ask us first</h2>
+      <Faq />
+    </Section>
   );
 }

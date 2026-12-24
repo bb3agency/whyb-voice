@@ -151,6 +151,7 @@ from apps.api.engine.vendor_http import (
 )
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.engine.voice_sessions import call_prompt, first_words
+from apps.api.reliability.loop_awake import rings_no_more
 
 log = get_logger(__name__)
 
@@ -630,6 +631,7 @@ def _line(line: LineReport | None) -> dict[str, Any]:
 def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQuality | None:
     measured = report.timings or report.service_timings or report.first_word
     sounds = report.wordless_sounds or report.own_voice_heard or report.caller_loud_ms
+    sounds = sounds or report.stale_audio_ms
     line = _line(report.line)
     if not (measured or report.interruptions or report.keypad_entries or sounds or line):
         return None
@@ -669,6 +671,7 @@ def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQ
         wordless_sounds=report.wordless_sounds,
         own_voice_heard=report.own_voice_heard,
         caller_loud_s=None if report.caller_loud_ms is None else report.caller_loud_ms / 1000,
+        stale_audio_s=report.stale_audio_ms / 1000 or None,
         **_first_word(report.first_word, connect_s),
         **line,
     )
@@ -1144,6 +1147,7 @@ class PipecatEngine:
                 session, get_settings(), tenant_id=tenant_id, caller=False
             ):
                 # Raised here, so the row goes with the transaction and nobody is rung.
+                await rings_no_more(handle)
                 raise lines_busy_error()
         if not fresh:
             log.info("engine_dial_repeated", extra={"engine": self.name, "call_id": str(call_id)})
@@ -1158,6 +1162,7 @@ class PipecatEngine:
             )
         except ProblemError as exc:
             if _nobody_rung(exc):
+                await rings_no_more(handle)
                 await _close_unplaced(tenant_id, call_id)
             await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=ctx.from_e164)
             # Otherwise the phone may be ringing: its callbacks carry our id, and the settle

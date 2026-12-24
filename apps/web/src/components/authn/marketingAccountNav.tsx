@@ -31,7 +31,6 @@
  */
 
 import { AppHostLink } from "@/components/marketing/appHostLink";
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -53,10 +52,14 @@ const ACCOUNT_HREF = clientConsoleUrl(CLIENT_ACCOUNT_PATH);
 // 320px. The secondary link is not in that row at all below `sm` (see `LINK_FROM_SM`).
 const LINK_FROM_SM =
   "hidden sm:inline-flex h-10 items-center touch:min-h-11 rounded-lg px-3 text-sm font-emphasis whitespace-nowrap text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
+const SIGN_IN_ON_PHONE =
+  "mk-header-signin press hidden items-center min-h-11 rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
 // The page's own primary button (`pageShell.CTA_PRIMARY`: its corner, weight and press) at the
-// header's size.
+// header's size. Its words stop growing at 20px, so at twice the text size the row still fits a
+// phone with its menu. On a phone it is drawn at 36px, so the row stays light, and `before` gives the
+// thumb its 44px.
 const PRIMARY =
-  "press inline-flex h-9 items-center gap-1.5 touch:min-h-11 rounded-lg border border-transparent bg-action px-3 text-xs font-semibold whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:h-10 sm:px-4 sm:text-sm";
+  "press relative inline-flex h-[min(2.25rem,44px)] items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-1 rounded-full border border-transparent bg-action px-[14px] text-[length:min(0.875rem,20px)] font-emphasis whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4 sm:text-sm";
 
 export interface MarketingAccountNavProps {
   /**
@@ -140,9 +143,17 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
         <Link href={CLIENT_SIGN_IN_PATH} className={LINK_FROM_SM}>
           Sign in
         </Link>
-        <AppHostLink href={ctaHref} className={PRIMARY}>
+        {/* On a phone, while the page's own hero shows the door, its place holds a quiet
+            "Sign in" (`mk-header-signin` in globals.css). Both stand in one cell, so the row
+            never moves. */}
+        <Link href={CLIENT_SIGN_IN_PATH} className={SIGN_IN_ON_PHONE}>
+          {/* Drawn at 36px; the link around it keeps the 44px a thumb needs. */}
+          <span className="inline-flex h-[min(2.25rem,44px)] items-center rounded-full border border-line bg-surface px-[16px] text-[length:min(0.875rem,20px)] font-semibold whitespace-nowrap">
+            Sign in
+          </span>
+        </Link>
+        <AppHostLink href={ctaHref} className={`mk-header-door ${PRIMARY}`}>
           {ctaLabel}
-          <ArrowRight aria-hidden className="h-3.5 w-3.5" />
         </AppHostLink>
       </AccountLayer>
       <AccountLayer shown={signedIn}>
@@ -191,7 +202,7 @@ function AccountLayer({ shown, children }: { shown: boolean; children: ReactNode
     <div
       // Only the state arriving fades: two solid buttons fading through each other read as one
       // broken one.
-      className={`col-start-1 row-start-1 flex items-center gap-2 justify-self-end ${
+      className={`relative col-start-1 row-start-1 flex items-center gap-2 justify-self-end ${
         shown
           ? "visible opacity-100 ease-out motion-safe:transition-opacity motion-safe:duration-(--duration-base)"
           : "invisible opacity-0"

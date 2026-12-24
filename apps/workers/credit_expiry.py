@@ -45,6 +45,7 @@ from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.tenancy.members import account_is_open
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -63,6 +64,8 @@ async def _promise_lapse_notices(tenant_id: UUID, *, now: datetime) -> int:
     """Promise one email for each lot of this tenant that lapses inside the window."""
     promised = 0
     async with tenant_session(tenant_id) as scoped:
+        if not await account_is_open(scoped, tenant_id):
+            return 0
         for lot in await lapsing_lots(scoped, now=now):
             message_id = await enqueue_outbox_once(
                 scoped,

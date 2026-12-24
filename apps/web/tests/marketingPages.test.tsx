@@ -1,5 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import IndustriesPage from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
@@ -72,7 +72,7 @@ const PAGES: readonly {
   {
     name: "/why-whyb-voice",
     element: () => <WhyWhybPage />,
-    minChars: 3800 /* renders 5042 */,
+    minChars: 1700 /* renders 2805 */,
   },
   {
     name: "/pricing",
@@ -88,7 +88,7 @@ const PAGES: readonly {
   {
     name: "/resources",
     element: () => ResourcesPage(),
-    minChars: 4700 /* renders 6294 */,
+    minChars: 4700 /* renders 5615 */,
   },
 ];
 
@@ -241,7 +241,9 @@ describe("the pricing page", () => {
         )
         .concat(
           RATE_CARD.worked_month.voices.flatMap((row) => [formatRateForTest(row.inr_per_min), formatAmountForTest(row.talk_inr)]),
-        ),
+        )
+        // The hero's sample call: three minutes at the served price.
+        .concat(formatAmountForTest(String(3 * Number(minuteRate(RATE_CARD, headlineVoice(RATE_CARD)))))),
     );
     // Per text node: a whole-rupee figure ("₹4") followed by a sibling's digits ("500 min")
     // would otherwise read as one figure in the concatenated text.
@@ -443,7 +445,7 @@ describe("the pricing page", () => {
     }
     // The headline is a price somebody can be put on, so it is the voice that is open.
     expect(container.querySelector("h1")?.textContent).toBe(
-      `Talk time on the ${tierLabel(RATE_CARD, "studio")} voice: ${price} a minute`,
+      `${price} a minute on the ${tierLabel(RATE_CARD, "studio")} voice`,
     );
   });
 
@@ -766,17 +768,23 @@ describe("the industries page", () => {
  * rupee on it would be a number typed into the bundle.
  */
 describe("the resources page", () => {
-  /** The glossary as `{ term: detail }` — the shape the page renders it in. */
+  /** The glossary as `{ term: detail }`: each word is a fold, opened by its name. */
   function glossary(container: HTMLElement): Map<string, string> {
     const entries = new Map<string, string>();
-    for (const item of container.querySelectorAll("#glossary dt")) {
-      entries.set(
-        item.textContent ?? "",
-        item.nextElementSibling?.textContent ?? "",
-      );
+    for (const fold of container.querySelectorAll("#glossary details")) {
+      const name = fold.querySelector("summary");
+      entries.set(name?.textContent ?? "", name?.nextElementSibling?.textContent ?? "");
     }
     return entries;
   }
+
+  it("keeps the addresses other pages hold for a word, each inside its own fold", async () => {
+    stubApi(RATE_CARD_ROUTES);
+    const { container } = render(await ResourcesPage());
+    for (const id of ["term-callback", "term-wallet-and-credits", "term-spend-cap", "term-calling-check"]) {
+      expect(container.querySelector(`#${id}`)?.closest("details"), id).toBeTruthy();
+    }
+  });
 
   it("does not send a reader to a price list to be told there is no price", async () => {
     stubApi(RATE_CARD_ROUTES);
@@ -856,13 +864,12 @@ describe("the ROI page", () => {
     );
     /*
      * AND THE THREE REFUSALS AS STRUCTURE, because the alternation above cannot see them.
-     * Its weakest arm is "goes against us" — which is the SECTION'S OWN EYEBROW — so a
-     * page that deleted every honest branch and kept the label left it green (proved by
-     * reverting exactly that, 9 Sep 2026). The count is against the section, and the
+     * Its last arm is the section's own title, so a page that deleted every honest branch
+     * and kept the title would leave it green. The count is against the section, and the
      * verdict a buyer is owed is the one that says we cost more.
      */
     const against = container.querySelector("#against");
-    expect(against?.querySelectorAll("dt")).toHaveLength(3);
+    expect(against?.querySelectorAll("details")).toHaveLength(3);
     expect(against?.textContent).toMatch(/costs more a month, not less/);
   });
 
@@ -934,21 +941,21 @@ describe("the solutions page's own tools", () => {
   });
 });
 
-describe("the solutions page on a phone", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("folds what a job does not do, except where that list states a calling rule", () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.includes("max-width: 639.98px") || query.includes("prefers-reduced-motion"),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
+describe("the solutions page's calling rules", () => {
+  it("shows them without a row being opened", () => {
     const { container } = render(<SolutionsPage />);
-    const folded = (id: string) =>
-      [...container.querySelectorAll(`#${id} details summary`)].some((s) => s.textContent === "What it does not do");
-    expect(folded("answering")).toBe(true);
-    expect(folded("follow-up")).toBe(false);
+    // Folding hides the reasons, never the rule: what stands outside every closed fold.
+    const rules = container.querySelector("#rules")?.cloneNode(true) as HTMLElement;
+    for (const words of rules.querySelectorAll("details > :not(summary)")) words.remove();
+    expect(rules.textContent).toMatch(/9am to 9pm, always/);
+    expect(rules.textContent).toMatch(/Do-not-call is checked first/);
     expect(container.querySelector("#follow-up")?.textContent).toContain("It does not dial outside 9am–9pm");
+  });
+
+  it("offers every job as a row that closes the others, the first one open", () => {
+    const { container } = render(<SolutionsPage />);
+    const rows = [...container.querySelectorAll<HTMLDetailsElement>('details[name="job"]')];
+    expect(rows.map((row) => row.open)).toEqual([true, false, false, false, false, false]);
+    for (const row of rows) expect(row.textContent, row.id).toContain("What it does not do");
   });
 });

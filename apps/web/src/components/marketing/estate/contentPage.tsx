@@ -4,7 +4,11 @@ import { StackedName } from "@/components/marketing/estate/stackedName";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { DialRulesBand, NextReads, WorkedMonthBand } from "@/components/marketing/estate/blocks";
+import { ChevronDown } from "lucide-react";
+
+import { FOLD_MARK } from "@/components/marketing/fold";
+import { OpenFromHash } from "@/components/marketing/openFromHash";
+import { NextReads } from "@/components/marketing/estate/blocks";
 import { ClosingCta, INLINE_LINK, MarketingPage, SHELL } from "@/components/marketing/pageShell";
 import { JsonLd } from "@/components/structuredData";
 import { KeptWords } from "@/components/marketing/keptWords";
@@ -89,7 +93,7 @@ export function ExampleCall({
   lines: readonly { readonly who: string; readonly says: string }[];
 }) {
   return (
-    <figure className="max-w-[46rem] overflow-hidden rounded-xl border border-line bg-surface">
+    <figure className="max-w-[46rem] overflow-hidden rounded-2xl border border-line bg-app">
       <figcaption className="border-b border-line bg-surface-muted px-4 py-3 text-base text-balance text-ink-muted sm:px-5">
         {caption}
       </figcaption>
@@ -225,17 +229,51 @@ function Block({ block, card }: { block: ContentBlock; card: PublicRateCard | nu
   }
 }
 
-function Section({ section, card }: { section: ContentSection; card: PublicRateCard | null }) {
+/**
+ * The parts of a page, folded under their own headings: the headings are the contents list, and
+ * a reader opens the one they came for. The answer above them is whole without any of it.
+ */
+function Sections({
+  sections,
+  sources,
+  card,
+}: {
+  sections: readonly ContentSection[];
+  sources: ReactNode;
+  card: PublicRateCard | null;
+}) {
   return (
-    <section id={section.id} className="scroll-mt-28">
-      <h2 className="max-w-[46rem] text-[1.625rem] leading-[1.2] font-semibold tracking-tight text-balance text-ink sm:text-[2rem] print:break-after-avoid">
-        {section.heading}
-      </h2>
-      <div className="mt-5 space-y-6">
-        {section.blocks.map((block, index) => (
-          <Block key={index} block={block} card={card} />
-        ))}
-      </div>
+    <div className="divide-y divide-line">
+      {sections.map((section) => (
+        <Fold key={section.id} id={section.id} heading={section.heading}>
+          {section.blocks.map((block, at) => (
+            <Block key={at} block={block} card={card} />
+          ))}
+        </Fold>
+      ))}
+      {sources}
+    </div>
+  );
+}
+
+function Fold({
+  id,
+  heading,
+  children,
+}: {
+  id: string;
+  heading: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-20">
+      <details className="group/fold">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong sm:py-6 [&::-webkit-details-marker]:hidden print:break-after-avoid">
+          <h2 className="text-xl leading-snug text-balance text-ink sm:text-2xl">{heading}</h2>
+          <ChevronDown aria-hidden className={`${FOLD_MARK} size-5 text-ink-faint`} />
+        </summary>
+        <div className="space-y-6 pb-10">{children}</div>
+      </details>
     </section>
   );
 }
@@ -299,6 +337,12 @@ const SITE_READS: readonly { href: string; title: string; body: string }[] = [
   { href: "/jobs/reminders", title: "Reminding before a date", body: "A message the day before, then a call." },
 ];
 
+/** The last step of the trail: the page's own name where it has a short one. */
+function shortName(page: ContentPageCopy): string {
+  if ("service" in page) return String(page.service);
+  return "name" in page ? String(page.name) : page.heading;
+}
+
 const SOURCES_HEADING = "Where this comes from";
 
 /** Under the closing line: what a reader of this kind of page does next. */
@@ -320,10 +364,13 @@ export async function ContentPage({
   kind,
   page,
   mark,
+  scene,
   aside,
 }: {
   kind: ContentKind;
   page: ContentPageCopy | undefined;
+  /** The picture beside the answer. */
+  scene?: ReactNode;
   /** The service's own icon beside the heading, on an integration page. */
   mark?: ReactNode;
   /** What only this kind of page carries, between the answer and the sections. */
@@ -333,89 +380,71 @@ export async function ContentPage({
   const card = await fetchPublicRateCard();
   const hub = CONTENT_KINDS[kind];
   const path = contentPath(kind, page.slug);
-  const alone = kind === "integrations" || kind === "places";
-  const contents = [
-    ...(aside ? [aside] : []),
-    ...page.sections,
-    ...(page.sources.length > 0 ? [{ id: "sources", heading: SOURCES_HEADING }] : []),
-  ];
   return (
     <MarketingPage>
       <JsonLd graph={contentJsonLd({ kind, hub, path, page })} />
       <article lang="en-IN">
-        <header className="border-b border-line">
-          <div className={`${SHELL} pt-8 pb-12 sm:pt-10 sm:pb-16`}>
-            <Breadcrumb
-              trail={[{ href: "/", label: "Home" }, { href: hub.base, label: hub.label }]}
-              here={page.heading}
-            />
-            {/* The same two columns as the body, so the answer starts on the line the text does. */}
-            <div className="mt-8 grid gap-x-16 gap-y-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-              <div className="lg:col-span-full">
-                {mark}
-                <h1 className="max-w-4xl text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.06]">
-                  {page.heading}
-                </h1>
+        <header>
+          <div className={`${SHELL} px-0! sm:px-0!`}>
+            <div className={`grid grid-cols-1 ${scene ? "lg:min-h-[32rem] lg:grid-cols-2" : ""}`}>
+              <div className="flex flex-col px-4 pt-6 pb-8 sm:px-8 lg:pb-12">
+                <Breadcrumb
+                  trail={[{ href: "/", label: "Home" }, { href: hub.base, label: hub.label }]}
+                  here={shortName(page)}
+                />
+                <div className={scene ? "mt-10 lg:mt-auto lg:pt-16" : "mt-10 lg:mt-16"}>
+                  {mark}
+                  <h1 className="max-w-3xl text-[length:clamp(1.875rem,8vw,2.5rem)] leading-[1.1] font-normal tracking-[-0.02em] text-balance text-ink lg:text-[2.75rem]">
+                    {page.heading}
+                  </h1>
+                  <p className="mt-4 max-w-2xl text-lg leading-7 text-pretty text-ink">
+                    <Prose text={page.answer} card={card} />
+                  </p>
+                  <p className="mt-3 text-base text-ink-muted">
+                    Updated <time dateTime={page.updated}>{longDate(page.updated)}</time>
+                    {page.legal ? ". General information, not legal advice." : null}
+                  </p>
+                </div>
               </div>
-              <div className="max-w-2xl lg:col-start-2">
-                <p className="text-xl leading-[1.5] text-pretty text-ink">
-                  <Prose text={page.answer} card={card} />
-                </p>
-                <p className="mt-4 text-base text-ink-muted">
-                  Updated <time dateTime={page.updated}>{longDate(page.updated)}</time>
-                  {page.legal ? ". General information, not legal advice." : null}
-                </p>
-              </div>
+              {scene ? (
+                <div className="flex items-center justify-center border-line bg-app px-4 pt-10 pb-16 max-lg:border-t sm:px-8">
+                  {scene}
+                </div>
+              ) : null}
             </div>
           </div>
         </header>
 
-        <div className={`${SHELL} grid gap-x-16 gap-y-10 py-12 sm:py-16 lg:grid-cols-[14rem_minmax(0,1fr)]`}>
-          <nav aria-label="On this page" className="print:hidden lg:sticky lg:top-24 lg:self-start">
-            <p className="text-base font-semibold text-ink">On this page</p>
-            <ul className="mt-2 space-y-0.5 text-base">
-              {contents.map((section) => (
-                <li key={section.id}>
-                  <a
-                    href={`#${section.id}`}
-                    className="-mx-2 inline-block rounded-sm px-2 py-1 text-pretty text-ink-muted underline-offset-4 hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:outline-none touch:py-2.5"
-                  >
-                    {section.heading}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <div className="min-w-0 space-y-14">
-            {aside?.body}
-            {page.sections.map((section) => (
-              <Section key={section.id} section={section} card={card} />
-            ))}
-            {page.sources.length > 0 ? (
-              <section id="sources" className={`${MEASURE} scroll-mt-28 border-t border-line pt-8`}>
-                <h2 className="text-xl font-semibold text-ink">{SOURCES_HEADING}</h2>
-                <ul className="mt-4 space-y-3 text-base text-ink-muted">
-                  {page.sources.map((source) => (
-                    <li key={source.href} className="text-pretty">
-                      <a href={source.href} rel="noopener" className={INLINE_LINK}>
-                        {source.label}
-                      </a>
-                      , read {longDate(source.read)}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+        <div className="border-t border-line">
+          <div className={`${SHELL} pt-4 pb-8 lg:pt-8`}>
+            <OpenFromHash />
+            {aside ? <div className="py-6">{aside.body}</div> : null}
+            <Sections
+              sections={page.sections}
+              card={card}
+              sources={
+                page.sources.length > 0 ? (
+                  <Fold id="sources" heading={SOURCES_HEADING}>
+                    <ul className="space-y-3 text-base text-ink-muted">
+                      {page.sources.map((source) => (
+                        <li key={source.href} className="text-pretty">
+                          <a href={source.href} rel="noopener" className={INLINE_LINK}>
+                            {source.label}
+                          </a>
+                          , read {longDate(source.read)}
+                        </li>
+                      ))}
+                    </ul>
+                  </Fold>
+                ) : null
+              }
+            />
           </div>
         </div>
       </article>
 
-      {kind === "guides" ? null : <WorkedMonthBand card={card} />}
-      {kind === "trades" ? <DialRulesBand /> : null}
-      {/* White and tinted ground take turns down the page, whichever of these bands it has. */}
-      <NextReads links={page.related.map(nextRead)} tone={alone ? "app" : "raised"} />
-      <ClosingCta line={page.closing} body={closingBody(kind, page)} tone={alone ? "raised" : "app"} />
+      <NextReads links={page.related.map(nextRead)} />
+      <ClosingCta line={page.closing} body={closingBody(kind, page)} />
     </MarketingPage>
   );
 }

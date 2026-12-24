@@ -27,8 +27,8 @@ export default function GuidesPage() {
         title={HUB.heading}
         lede="The rules, the number series, the costs and the scripts. Each guide opens with the answer, and a guide about a rule links to the rule."
       />
-      {GUIDE_GROUPS.map((group, index) => (
-        <Chapter key={group.id} tone={index % 2 === 0 ? "app" : "raised"}>
+      {GUIDE_GROUPS.map((group) => (
+        <Chapter key={group.id}>
           <Band id={group.id} title={group.heading}>
             <div className={HOME.contentGap}>
               <PageCards base="/guides" pages={GUIDES.filter((page) => group.slugs.includes(page.slug))} />
@@ -36,7 +36,7 @@ export default function GuidesPage() {
           </Band>
         </Chapter>
       ))}
-      <ClosingCta line="Hear it answer your own phone" tone="raised" />
+      <ClosingCta line="Hear it answer your own phone" />
     </MarketingPage>
   );
 }

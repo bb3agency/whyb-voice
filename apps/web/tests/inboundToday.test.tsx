@@ -203,6 +203,15 @@ describe("the call back missed callers switch", () => {
     expect(await screen.findByText("None of your agents can place calls yet.")).toBeTruthy();
     expect(((await screen.findByRole("switch")) as HTMLInputElement).disabled).toBe(true);
   });
+
+  it("says a finance business can only answer, and does not send it to its agents", async () => {
+    await renderClientPage(<MissedCallBackSwitch slug="acme" lineId={LINE_ID} />, {
+      "/v1/me": { ...ME, needs_1600_number: true },
+      [`/v1/inbound-lines/${LINE_ID}/missed-call-back`]: { ...off, state: "cannot" },
+    });
+    expect(await screen.findByText("Your business can only answer calls for now.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open Agents" })).toBeNull();
+  });
 });
 
 describe("the call log's retention line", () => {

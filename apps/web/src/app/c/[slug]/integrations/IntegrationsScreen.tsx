@@ -250,9 +250,6 @@ export function IntegrationsScreen() {
             onStop={setStopping}
             onRotate={setRotating}
             onEdit={setEditing}
-            onAddSheet={
-              write.allowed && options.data?.sheets_delivery_available ? () => setAdding("sheet") : undefined
-            }
             onRetry={() => {
               void endpoints.refetch();
               if (options.error) void options.refetch();

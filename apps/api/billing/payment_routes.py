@@ -1283,7 +1283,7 @@ async def confirm_topup_callback(
             remediation="Do not retry the payment. Contact us if it was debited.",
         )
 
-    # A window closed earlier and opened again on the same order: this one was paid.
+    # A window closed earlier, or a try that failed, on the same order: this one was paid.
     async with tenant_session(principal.tenant_id) as session:
         await mark_window(
             session,
@@ -1338,12 +1338,14 @@ async def topup_window_closed(payload: TopUpWindowClosedIn, principal: TopUpWrit
         return
     # Anything but a failed try may still take the money: a UPI request waiting on the payer's
     # phone is a payment that exists and is not finished.
+    awaited = [payment.payment_id for payment in payments if payment.status != "failed"]
     async with tenant_session(tenant_id) as session:
         await mark_window(
             session,
             tenant_id=tenant_id,
             order_id=order_id,
-            paid_nothing=all(payment.status == "failed" for payment in payments),
+            paid_nothing=not awaited,
+            awaited=awaited,
         )
 
 

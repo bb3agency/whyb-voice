@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 import time
 import uuid
 from typing import Any
@@ -39,6 +40,8 @@ from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, ask_json
 from psycopg import errors as pg_errors
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.pool import QueuePool
 from tests.api_security_test import _make_tenant
 from whyb_shared.call_script import CallScript, ConversationStage
 
@@ -205,6 +208,23 @@ def test_a_cancelled_statement_is_a_503_try_again() -> None:
     assert body["type"].endswith("/database_busy") and body["retryable"] is True
     assert body["remediation"] == "Try again in a moment."
     assert response.headers["Retry-After"] == "5"
+
+
+def test_no_free_connection_is_a_503_try_again() -> None:
+    """Heavy admin pages opened together use every pooled connection; the read that waited out
+    `pool_timeout` answered a 500 no screen retries."""
+    pool = QueuePool(lambda: sqlite3.connect(":memory:"), pool_size=1, max_overflow=0, timeout=0.01)
+    held = pool.connect()
+    try:
+        with pytest.raises(PoolTimeoutError) as waited:
+            pool.connect()
+    finally:
+        held.close()
+        pool.dispose()
+    response = unhandled_problem_response("/v1/x", waited.value)
+    body = json.loads(response.body)
+    assert response.status_code == 503
+    assert body["type"].endswith("/database_busy") and body["retryable"] is True
 
 
 async def test_reading_the_allowance_does_not_wait_for_the_credit_lock() -> None:

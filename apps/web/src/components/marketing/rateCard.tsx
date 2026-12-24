@@ -58,8 +58,8 @@ export function RateCard({ card }: { card: PublicRateCard }) {
   // pricing the other one.
   const opensOn = headlineVoice(card);
   return (
-    <fieldset className="mt-10 flex flex-wrap gap-x-2 sm:mt-12">
-      <legend className="mb-3 text-sm font-emphasis text-ink">Show packs for</legend>
+    <fieldset className="mt-8 flex flex-wrap gap-2 sm:mt-10 sm:gap-3">
+      <legend className="mb-3 text-base text-ink-muted">Show packs for</legend>
       {/*
        * BOTH INPUTS COME FIRST, and every label and panel below is a following SIBLING of
        * both. That is the whole mechanism: `peer-checked/voice2:hidden` compiles to
@@ -85,13 +85,13 @@ export function RateCard({ card }: { card: PublicRateCard }) {
       />
       <label
         htmlFor={VOICE_INPUT_IDS[0]}
-        className={`${SWITCH} peer-checked/voice1:border-brand-strong peer-checked/voice1:bg-brand-soft peer-checked/voice1:text-brand-strong forced-colors:peer-checked/voice1:border-4 peer-focus-visible/voice1:ring-2 peer-focus-visible/voice1:ring-brand-strong peer-focus-visible/voice1:ring-offset-2 peer-focus-visible/voice1:ring-offset-app dark:peer-checked/voice1:border-brand-bright dark:peer-checked/voice1:bg-brand-strong/20 dark:peer-checked/voice1:text-brand-bright`}
+        className={`${SWITCH} peer-checked/voice1:border-ink peer-checked/voice1:text-ink peer-checked/voice1:[&_i]:border-[5px] peer-checked/voice1:[&_i]:border-brand-strong forced-colors:peer-checked/voice1:border-4 peer-focus-visible/voice1:ring-2 peer-focus-visible/voice1:ring-brand-strong peer-focus-visible/voice1:ring-offset-2 peer-focus-visible/voice1:ring-offset-app dark:peer-checked/voice1:[&_i]:border-brand-bright`}
       >
         <VoicePrice card={card} voice={first} />
       </label>
       <label
         htmlFor={VOICE_INPUT_IDS[1]}
-        className={`${SWITCH} peer-checked/voice2:border-brand-strong peer-checked/voice2:bg-brand-soft peer-checked/voice2:text-brand-strong forced-colors:peer-checked/voice2:border-4 peer-focus-visible/voice2:ring-2 peer-focus-visible/voice2:ring-brand-strong peer-focus-visible/voice2:ring-offset-2 peer-focus-visible/voice2:ring-offset-app dark:peer-checked/voice2:border-brand-bright dark:peer-checked/voice2:bg-brand-strong/20 dark:peer-checked/voice2:text-brand-bright`}
+        className={`${SWITCH} peer-checked/voice2:border-ink peer-checked/voice2:text-ink peer-checked/voice2:[&_i]:border-[5px] peer-checked/voice2:[&_i]:border-brand-strong forced-colors:peer-checked/voice2:border-4 peer-focus-visible/voice2:ring-2 peer-focus-visible/voice2:ring-brand-strong peer-focus-visible/voice2:ring-offset-2 peer-focus-visible/voice2:ring-offset-app dark:peer-checked/voice2:[&_i]:border-brand-bright`}
       >
         <VoicePrice card={card} voice={second} />
       </label>
@@ -99,10 +99,10 @@ export function RateCard({ card }: { card: PublicRateCard }) {
           radio; the first is visible and hidden by the second's. Written that way round so
           that a browser which somehow applied none of the variants still shows a complete,
           correct rate card rather than an empty section. */}
-      <div className="mt-7 w-full min-w-0 peer-checked/voice2:hidden">
+      <div className="mt-4 w-full min-w-0 peer-checked/voice2:hidden">
         <VoicePanel card={card} voice={first} />
       </div>
-      <div className="mt-7 hidden w-full min-w-0 peer-checked/voice2:block">
+      <div className="mt-4 hidden w-full min-w-0 peer-checked/voice2:block">
         <VoicePanel card={card} voice={second} />
       </div>
     </fieldset>
@@ -122,25 +122,27 @@ const VOICE_INPUT_IDS = ["rate-card-voice-1", "rate-card-voice-2"] as const;
 const ONE_SLOT_PER_VOICE: typeof VOICE_INPUT_IDS.length = VOICE_TIERS.length;
 void ONE_SLOT_PER_VOICE;
 
-/** One position of the switch, unselected. The selected look is a `peer-checked` variant; its
- *  colours are not drawn in high-contrast mode, so there it is the thicker line. */
+/** One position of the switch, unselected: a price, and the ring of a radio button in its
+ *  corner. The selected look is a `peer-checked` variant; its colours are not drawn in
+ *  high-contrast mode, so there it is the thicker line. */
 const SWITCH =
-  "press flex w-[calc(50%-0.25rem)] cursor-pointer flex-col rounded-lg border border-line bg-surface px-3 py-3 text-ink-muted hover:border-brand/50 sm:w-auto sm:min-w-52 sm:px-5";
+  "relative flex w-full cursor-pointer flex-col rounded-2xl border border-line bg-surface px-4 py-5 text-ink-muted transition-colors duration-(--duration-fast) ease-out hover:border-ink/40 min-[340px]:w-[calc(50%-0.25rem)] sm:w-[calc(50%-0.375rem)] sm:px-7 sm:py-7";
 
 /** A voice's name and what a minute on it costs, as the switch prints them. */
 function VoicePrice({ card, voice }: { card: PublicRateCard; voice: VoiceTier }) {
   return (
     <>
-      <span className="text-sm font-emphasis">{tierLabel(card, voice)} voice</span>{" "}
-      <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-2xl font-semibold tracking-tight tabular-nums text-ink sm:text-3xl">
+      <span className="pr-7 text-lg leading-6 font-emphasis">{tierLabel(card, voice)} voice</span>{" "}
+      <span className="mt-4 sm:mt-6">
+        <span className="text-[length:min(2.25rem,10vw)] leading-none font-normal tracking-[-0.03em] tabular-nums text-ink sm:text-5xl">
           {formatINRExact(minuteRate(card, voice))}
         </span>{" "}
-        <span className="text-sm">a minute</span>
+        <span className="text-base max-sm:mt-1 max-sm:block">a minute</span>
       </span>{" "}
       {/* On the switch too, so it is known before the voice is chosen; the reason is above
           that voice's table. */}
-      {voice === voiceNotOffered(card) ? <span className="mt-1 text-sm">Not open yet</span> : null}
+      {voice === voiceNotOffered(card) ? <span className="mt-2 text-base">Not open yet</span> : null}
+      <i aria-hidden className="absolute top-5 right-4 size-4.5 rounded-full border border-ink/40 sm:top-7 sm:right-7" />
     </>
   );
 }
@@ -160,7 +162,7 @@ function VoicePanel({ card, voice }: { card: PublicRateCard; voice: VoiceTier })
       {voice === voiceNotOffered(card) && (
         <p
           role="status"
-          className="mb-4 rounded-card border border-dashed border-line bg-surface p-3 text-sm text-ink-muted"
+          className="mb-4 max-w-3xl text-base leading-6 text-pretty text-ink-muted"
         >
           {voiceNotOfferedNotice(card)}
         </p>
@@ -195,14 +197,14 @@ function PackColumns({ card, voice }: { card: PublicRateCard; voice: VoiceTier }
       // `md:` on the minimum width: this table is only rendered from `md` up (its
       // `ScrollRegion` is `hidden md:block`), so an unprefixed floor would be a 640px
       // minimum asserted on viewports that never paint it (`tests/responsive.test.ts`).
-      className="w-full table-fixed border-collapse text-left text-sm tabular-nums md:min-w-[40rem]"
+      className="w-full table-fixed border-collapse text-left text-base tabular-nums md:min-w-[40rem]"
     >
       <caption className="sr-only">{caption(card, voice)}</caption>
       <thead>
-        <tr className="border-y border-line">
+        <tr className="border-b border-line">
           <td className="w-20 py-4 text-ink-muted lg:w-28">You put on</td>
           {card.packs.map((pack) => (
-            <th key={pack.pack_id} scope="col" className="px-1.5 py-4 text-lg font-semibold text-ink lg:px-3">
+            <th key={pack.pack_id} scope="col" className="px-1.5 py-4 text-lg font-emphasis text-ink lg:px-3">
               {formatINR(pack.amount_inr)}
             </th>
           ))}
@@ -210,7 +212,7 @@ function PackColumns({ card, voice }: { card: PublicRateCard; voice: VoiceTier }
       </thead>
       <tbody>
         <tr>
-          <th scope="row" className="py-4 font-emphasis whitespace-nowrap text-ink">
+          <th scope="row" className="py-4 font-normal whitespace-nowrap text-ink-muted">
             Talk time
           </th>
           {card.packs.map((pack) => (
@@ -233,11 +235,11 @@ function PackRows({ card, voice }: { card: PublicRateCard; voice: VoiceTier }) {
     >
       <caption className="sr-only">{caption(card, voice)}</caption>
       <thead>
-        <tr className="border-y border-line text-sm text-ink-muted">
-          <th scope="col" className="py-3 font-emphasis">
+        <tr className="border-b border-line text-ink-muted">
+          <th scope="col" className="py-3 font-normal">
             You put on
           </th>
-          <th scope="col" className="py-3 text-right font-emphasis">
+          <th scope="col" className="py-3 text-right font-normal">
             Talk time
           </th>
         </tr>
@@ -245,7 +247,7 @@ function PackRows({ card, voice }: { card: PublicRateCard; voice: VoiceTier }) {
       <tbody>
         {card.packs.map((pack) => (
           <tr key={pack.pack_id} className="border-b border-line/60 last:border-b-0">
-            <th scope="row" className="py-3 font-semibold text-ink">
+            <th scope="row" className="py-3 font-emphasis text-ink">
               {formatINR(pack.amount_inr)}
             </th>
             <td className="py-3 text-right text-ink">

@@ -98,6 +98,10 @@ reporting has its call closed after about 15 minutes with what we had.
 ten minutes" is worked out by our own clock. If the caller changes the time, the same call back moves; if the
 agent agreed and forgot to move it, the reading after the call moves it to the time they last asked for.
 
+**A call back we did not make.** If one that was booked runs out of time, does not connect, or the account
+may not place it, the call it was booked on turns to "Needs you", unless somebody has spoken with them since.
+A business that may not call out (insurance, bank, finance) has agents that offer no call back at all.
+
 **Campaign calls we cut short.** When a fault of ours ends the talk before it had come to an outcome, that
 person does not count as reached. They are listed on the campaign's page and in Needs attention, with two
 buttons: **Call again** and **No need**. Nothing rings them by itself, because being rung twice annoys people.

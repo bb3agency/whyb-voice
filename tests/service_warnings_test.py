@@ -263,6 +263,7 @@ class Post:
 
     def __init__(self) -> None:
         self.emails: list[tuple[str, str]] = []
+        self.keys: list[str | None] = []
         self.whatsapps: list[WhatsAppMessage] = []
         self.email_works = True
         self.email_raises = False
@@ -272,6 +273,7 @@ class Post:
         if self.email_raises:
             raise RuntimeError("mail server gone")
         self.emails.append((to, subject))
+        self.keys.append(_.get("idempotency_key"))
         return self.email_works
 
     def to(self, address: str) -> list[str]:
@@ -499,6 +501,39 @@ async def test_an_email_that_bounces_goes_by_whatsapp_though_that_is_off(post: P
     found = await deliveries(warning, me)
     assert found["email"] == ("failed", 1, "failed_at_provider")
     assert found["whatsapp"][0] == "sent"
+
+
+async def test_an_email_lost_at_the_provider_is_really_sent_again(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Resend answers a key it has seen with its first answer and sends nothing
+    (resend.com/docs/dashboard/emails/idempotency-keys, read 24 Dec 2026), so the next try under
+    the lost one's key was taken for sent and nobody was ever told."""
+    raised: list[str] = []
+    monkeypatch.setattr(sender, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await _make_operator()
+    warning = await owe("gemini")
+
+    async def lost() -> None:
+        ref = f"re_{uuid4().hex}"
+        await refer(warning, "email", ref)
+        assert await sender.heard_from_resend("email.failed", ref) == "lost"
+        await age(warning)
+
+    await sender.deliver_owed()
+    first = set(post.keys)
+    await lost()
+    # A try nobody took in between does not bring the first key back.
+    post.keys.clear()
+    post.email_works = False
+    await sender.deliver_owed()
+    post.email_works = True
+    await age(warning)
+    await sender.deliver_owed()
+    assert post.keys and not first & set(post.keys)
+    raised.clear()
+    await lost()
+    assert raised == ["service_warning_undelivered"], "nobody has it, and no try is left waiting"
 
 
 async def test_an_email_that_arrives_is_marked_so_and_stays_so(post: Post) -> None:

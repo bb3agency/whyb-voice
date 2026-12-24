@@ -211,6 +211,7 @@ from apps.api.insights import detection as gap_detection
 from apps.api.insights import service as gap_service
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
+from apps.api.integrations.job_destinations import TAKES_CALL_SQL
 from apps.api.integrations.service import subscribed_endpoint_sql
 from apps.api.ops.model_pricing import attested_tts_prices
 from apps.api.reliability.service import (
@@ -6838,7 +6839,9 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
                     # same-named method inherit this function's safety verdict. Written
                     # the other way, this line fails the injection guard.
                     "  EXISTS (SELECT 1 FROM outbound_webhooks w WHERE "
-                    f"    {subscribed_endpoint_sql('w')}) AND c.forwarding_test_id IS NULL "
+                    # A campaign or line may send its results nowhere (D-1178).
+                    f"    {subscribed_endpoint_sql('w')} AND {TAKES_CALL_SQL}) "
+                    "    AND c.forwarding_test_id IS NULL "
                     "    AS crm_fanout_owed, "
                     f"  {EXTRACTION_OWED_SQL} AS extraction_owed, "
                     "  c.status, (c.outcome_tag IS NOT NULL AND NOT EXISTS ("

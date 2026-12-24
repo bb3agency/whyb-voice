@@ -151,7 +151,8 @@ async def _note_meaning(*, in_time: bool) -> None:
         await redis.expire(_MISSES_KEY, _MISSES_TTL_S)
     except RedisError:
         return
-    if misses == MISSES_BEFORE_ALARM:
+    # And again while it goes on, or the alarm closes itself after an hour (`workers/alerts`).
+    if misses % MISSES_BEFORE_ALARM == 0:
         alert(
             "CORE_LOGIC",
             "in_call_meaning_search_failing",

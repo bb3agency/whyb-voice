@@ -13,6 +13,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.loop_wake import before_an_answer, wake_for_somebody
+from apps.api.reliability.loop_reading import kept_reading, place_for
 
 log = get_logger(__name__)
 
@@ -22,10 +23,13 @@ async def wake_call_loop(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     being rung or ringing in now, when it is for one of them."""
     del ctx
     cfg = get_settings()
-    if cfg.voice_worker_runs_on != "pipecat_cloud":
+    callers = int(payload.get("callers") or 0)
+    # A caller is held also where Pipecat Cloud only stands in for our own server.
+    reading = await kept_reading() if callers else None
+    if place_for(cfg, reading) != "pipecat_cloud":
         return "own_server"
     try:
-        if callers := int(payload.get("callers") or 0):
+        if callers:
             return await before_an_answer(cfg, callers)
         return await wake_for_somebody(cfg)
     except ProblemError as exc:

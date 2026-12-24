@@ -108,8 +108,10 @@ async def _failed(ref: str, why: str) -> None:
         return
     rested = await redis.set(_RESTS, str(now + cfg.mayna_rest_seconds), ex=_DAY_S, get=True)
     await redis.delete(_TRIES)
-    if rested is not None:
+    if rested is not None and not tried:
         return
+    # Said again by each call that tried it in vain: an alarm nobody repeats is closed as over
+    # after an hour (`workers/alerts`), and nobody would see that Sarvam still hears every call.
     alert(
         "CORE_LOGIC",
         ALARM,

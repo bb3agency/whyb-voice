@@ -24,6 +24,7 @@ from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
+from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_REASON,
     BIG_RED_SWITCH_RULE,
@@ -115,11 +116,12 @@ RETRY_NOT_NEEDED_REASON = "They answered an earlier call, so this retry was not 
 #: What the caller hears about, in the ledger sense, when they call their own callback off.
 CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
 
-#: Refusals about how the ACCOUNT is set up, which no wait inside the grace window lifts and
-#: only the owner can change: the agent works nowhere a call can be placed through (D-1019).
+#: Refusals about how the ACCOUNT is set up, which no wait inside the grace window lifts: the
+#: agent works nowhere a call can be placed through (D-1019), or the business may call out only
+#: from a 1600 number (D-1181).
 #: Ended at the promised time with the gate's own sentence, which names the fix, rather than
 #: retried for two hours and shown as run out of time.
-_SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE})
+_SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE, REGULATED_NUMBER_RULE})
 
 
 async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
