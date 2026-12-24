@@ -3,12 +3,12 @@
 For any other session that works on this repository. Written by the cloud session "UI pass over every WHYB Voice screen", branch `ui/all-screens`.
 
 ## Where things stand
-- Live since 23 December 2026, 20:07 UTC: `main` = `production` = `0fd0b5c6f`. Four releases that day, each on the founder's yes: `207126309` (the pass and its 3,209 rows),
-  `46735e4fe` (a password never lands in the address), `8b0736b2b` (audit waves 1 and 2), `0fd0b5c6f` (audit wave 3).
-- Rollback of the last one: run the Deploy workflow with `commit_sha` = `8b0736b2bb94a9abd89a332b2bb39e89a871deca`. No migration came with any of them.
+- Live since 24 December 2026, 01:44 UTC: `main` = `production` = `984239696`. Before it, on 23 December: `207126309` (the pass and its 3,209 rows), `46735e4fe` (a password never
+  lands in the address), `8b0736b2b` (audit waves 1 and 2), `0fd0b5c6f` (audit wave 3), each on the founder's yes, and the other session's D-1184 to D-1187.
+- `984239696` holds the last small leftovers: text at 200% on phones, plainer words on admin screens, the do-not-call list's Add and Remove, one OAuth sign-in per account across tabs.
+- Rollback: run the Deploy workflow with `commit_sha` = `e5f960f35` in full (`git rev-parse e5f960f35`). Both versions have the same migrations.
 - Beside the web app these releases changed small server parts the founder asked for (call-back names, the undo of a dismissed question, the forwarding sentence, page names in messages) and one
   query, `_SERIES_SQL` in `apps/api/billing/history.py`.
-- Since then the other session released `1d511c7c1` (sign-up, business setup and first agent, D-1184 and D-1185) on top of it; this branch holds it.
 - The three audit waves are finished: `audit/wave1`, `audit/wave2`, `audit/wave3`. Their small leftovers were fixed the same night; what stays has its reason beside it.
 
 ## What was done
@@ -35,6 +35,6 @@ For any other session that works on this repository. Written by the cloud sessio
   script version's words, who checked a licence and the old server words (D-1187).
 
 ## Tests
-- On `0fd0b5c6f`: web 8,153 of 8,153, release build, browser accessibility 71 of 71. Server coverage ratchet: OK on `0fd0b5c6f`, 25,577
-  tests collected, none failed.
+- On `c5ed4befe`, whose web app is the one in `984239696`: web 8,187 of 8,187, release build, browser accessibility 71 of 71. Server coverage ratchet: OK on `f4e91efdf`, 25,605
+  tests collected, none failed; after it came ten server files with changed sentences and one changed test.
 - `next build` fails on lint errors: run eslint over `src` and `tests` before a round. 58 server tests read the web pages: grep `tests/` and `apps/` for a sentence before you reword it.
