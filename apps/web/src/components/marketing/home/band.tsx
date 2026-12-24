@@ -58,7 +58,7 @@ export function Band({
 }) {
   return (
     <section id={id} className={`-mx-4 scroll-mt-20 px-4 py-12 sm:-mx-8 sm:px-8 sm:py-16 lg:py-20 print:py-8 ${className}`}>
-      <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2 lg:items-end">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-3 lg:grid-cols-2 lg:items-end">
         <div>
           {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
           <h2 className={`max-w-lg ${TITLE}`}>{title}</h2>

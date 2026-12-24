@@ -106,7 +106,7 @@ export const PILL_LINK =
  * the grid wobbling, so the press is a tint and the hover is a lift in shadow.
  */
 export const CARD_LINK =
-  "group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-ink/40 active:bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "group flex h-full min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-ink/40 active:bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 /** An inline link in body copy, in one place so eight pages cannot spell it eight ways. */
 export const INLINE_LINK =
@@ -175,7 +175,7 @@ export function CardLinkTitle({
   children: ReactNode;
 }) {
   return (
-    <Element className={`flex items-start justify-between gap-3 font-emphasis text-ink ${className}`}>
+    <Element className={`flex items-start justify-between gap-3 font-emphasis wrap-anywhere text-ink ${className}`}>
       {children}
       <ArrowRight
         aria-hidden

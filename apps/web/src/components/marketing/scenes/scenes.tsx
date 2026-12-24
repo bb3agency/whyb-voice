@@ -124,11 +124,11 @@ export function ReminderScene() {
   return (
     <Scene label="An appointment on Saturday at 10. A WhatsApp message goes the day before, then a call, and the person says they are coming.">
       <span className="block rounded-2xl border border-line bg-surface p-4">
-        <span className="grid grid-flow-col justify-between text-center text-sm text-ink-muted">
+        <span className="flex justify-between gap-px text-center text-sm text-ink-muted">
           {["Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => (
-            <span key={day} className={`flex w-11 flex-col items-center gap-1 rounded-xl py-2 ${day === "Sat" ? "bg-action text-on-action" : ""}`}>
-              {day}
-              <span className="text-lg tabular-nums">{14 + i}</span>
+            <span key={day} className={`flex max-w-11 min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2 ${day === "Sat" ? "bg-action text-on-action" : ""}`}>
+              <span className="text-[length:min(0.875rem,16px)]">{day}</span>
+              <span className="text-[length:min(1.125rem,22px)] tabular-nums">{14 + i}</span>
             </span>
           ))}
         </span>

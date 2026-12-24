@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 const COLUMN = "mx-auto w-full max-w-[73.5rem] border-x border-line";
 
 export const TITLE =
-  "text-[1.75rem] leading-[1.15] font-normal tracking-[-0.015em] text-balance text-ink sm:text-[2.125rem] sm:leading-[1.12]";
+  "text-[1.75rem] leading-[1.15] font-normal tracking-[-0.015em] text-balance break-words text-ink sm:text-[2.125rem] sm:leading-[1.12]";
 
 /** Words under a title or in a cell. */
 export const WORDS = "text-base leading-6 text-pretty text-ink-muted";

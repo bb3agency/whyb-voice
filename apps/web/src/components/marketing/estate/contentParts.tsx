@@ -93,7 +93,7 @@ export function PageCards({
   pages: readonly (ContentPageCopy | IntegrationPageCopy)[];
 }) {
   return (
-    <ul className={`grid gap-4 sm:grid-cols-2 ${FILL_ROW_2}`}>
+    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${FILL_ROW_2}`}>
       {pages.map((page) => {
         // A person scanning integrations looks for the service's name, not our headline.
         const { title, body, mark } =
@@ -105,12 +105,12 @@ export function PageCards({
               }
             : { title: page.heading, body: null, mark: null };
         return (
-          <li key={page.slug}>
+          <li key={page.slug} className="min-w-0">
             <Link href={`${base}/${page.slug}`} className={`${CARD_LINK} h-full`}>
               <CardLinkTitle>
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   {mark}
-                  <span>
+                  <span className="min-w-0">
                     <KeptWords text={title} />
                   </span>
                 </span>
