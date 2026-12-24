@@ -73,7 +73,13 @@ from apps.api.reliability.engine_intake_keys import (
     seal_delivery,
 )
 from apps.api.reliability.held_callers import HeldCaller, held
-from apps.api.reliability.loop_awake import PICK_UP_S, kept_awake, ringing
+from apps.api.reliability.loop_awake import (
+    PICK_UP_S,
+    kept_awake,
+    picked_up,
+    ringing,
+    there_is_room_for,
+)
 from apps.api.reliability.loop_reading import (
     ANSWER_READING_S,
     LoopStanding,
@@ -501,7 +507,11 @@ async def _ring_until_ready(call_id: str) -> float:
             reading = await kept_reading()
             if reading is None or reading.free is None:
                 return 0.0
-            wanted = await ringing(call_id, hold_s + PICK_UP_S)
+            wanted = there_is_room_for(
+                await ringing(call_id, hold_s + PICK_UP_S),
+                calls=reading.calls,
+                max_calls=reading.max_calls,
+            )
             ready = reading.free >= wanted
             if ready:
                 return 0.0
@@ -599,7 +609,7 @@ _WHY: Final[dict[LoopStanding, Untaken]] = {"down": "loop_down", "full": "loop_f
 
 
 @router.api_route("/plivo/answer", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
+async def plivo_answer(request: Request, tasks: BackgroundTasks, ref: _RefParam = "") -> Response:
     started = time.perf_counter()
     await _admit(request, "plivo")
     fields = await carrier_fields(request)
@@ -615,6 +625,9 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
         if not ours and place == "pipecat_cloud":
             # Not our own time to answer, which `_measure` is about.
             started += await _ring_until_ready(call_id)
+        if place == "pipecat_cloud":
+            # As it was counted: a dial under our id of it (`engine/loop_wake.before_a_dial`).
+            tasks.add_task(picked_up, ours or call_id)
         try:
             document = plivo_stream_document(
                 stream_address(

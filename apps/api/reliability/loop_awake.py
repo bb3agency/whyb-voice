@@ -73,8 +73,28 @@ async def ringing(ref: str, for_s: int) -> int:
     return int(answered[2])
 
 
-async def rings_no_more(ref: str) -> None:
-    await get_redis().zrem(RINGING_KEY, ref)
+async def picked_up(ref: str) -> None:
+    """Whoever rang has been answered. Counted until the call has reached the loop and no longer:
+    from then on it is one of the calls the loop's own reading counts, and counted twice it would
+    leave the next caller ringing beside a free copy."""
+    try:
+        until = time.time() + PICK_UP_S
+        await get_redis().zadd(RINGING_KEY, {ref: until}, xx=True, lt=True)
+    except RedisError as exc:
+        log.warning("loop_ringing_unshortened", extra={"error": type(exc).__name__})
+
+
+async def rings_no_more(*refs: str) -> None:
+    """Nobody answers these any more: not placed, or over."""
+    try:
+        await get_redis().zrem(RINGING_KEY, *refs)
+    except RedisError as exc:
+        log.warning("loop_ringing_unremoved", extra={"error": type(exc).__name__})
+
+
+def there_is_room_for(wanted: int, *, calls: int, max_calls: int) -> int:
+    """`wanted`, or as many copies as the pool may still start. More would be waited for in vain."""
+    return min(wanted, max(1, max_calls - calls)) if max_calls else wanted
 
 
 __all__ = [
@@ -85,6 +105,8 @@ __all__ = [
     "Awake",
     "keep_awake",
     "kept_awake",
+    "picked_up",
     "ringing",
     "rings_no_more",
+    "there_is_room_for",
 ]

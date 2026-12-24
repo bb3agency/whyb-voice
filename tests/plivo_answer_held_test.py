@@ -8,6 +8,7 @@ placed, or one our own server takes, is held; or the held time is counted as our
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -21,8 +22,9 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.reliability import loop_awake, loop_reading
 from apps.api.reliability.call_claims import CARRIER_PATH
-from apps.api.reliability.engine_intake_keys import engine_callback_secret
+from apps.api.reliability.engine_intake_keys import engine_callback_secret, seal_delivery
 from apps.api.reliability.loop_reading import LoopReading
+from apps.workers import voice_calls
 from main import app as voice_app
 from redis.exceptions import ConnectionError as Away
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_holds_the_test_token, sign_as_plivo
@@ -64,14 +66,15 @@ async def queue(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Queue]:
     await get_redis().delete(*_KEYS)
 
 
-async def _reads(free: int | None) -> None:
-    reading = LoopReading("takes_calls", max_calls=10, free=free, taken_at=time.time())
+async def _reads(free: int | None, *, calls: int = 0) -> None:
+    reading = LoopReading("takes_calls", calls=calls, max_calls=10, free=free, taken_at=time.time())
     await loop_reading.keep_reading(reading)
 
 
-async def _ring(ref: str = "") -> tuple[float, httpx.Response]:
+async def _ring(ref: str = "", *, call: str = "") -> tuple[float, httpx.Response]:
     key = {"callback_key": engine_callback_secret("pipecat")} | ({"ref": ref} if ref else {})
-    form = {"CallUUID": f"c-{uuid.uuid4()}", "From": "919876500011", "To": "918040000001"}
+    call = call or f"c-{uuid.uuid4()}"
+    form = {"CallUUID": call, "From": "919876500011", "To": "918040000001"}
     transport = httpx.ASGITransport(app=voice_app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://hooks", event_hooks={"request": [sign_as_plivo]}
@@ -108,6 +111,45 @@ async def test_two_callers_are_not_promised_one_copy(queue: Queue) -> None:
     first, second = await asyncio.gather(_ring(), _ring())
     assert sorted(took >= 0.4 for took, _ in (first, second)) == [False, True]
     assert [callers for _, callers, _ in queue.asked] == [2]
+
+
+async def _counted_for(ref: str) -> float:
+    return float(await get_redis().zscore(loop_awake.RINGING_KEY, ref) or 0) - time.time()
+
+
+async def test_whoever_was_picked_up_is_not_counted_as_ringing_beside_the_next(
+    queue: Queue,
+) -> None:
+    """A campaign's dial is counted for as long as its phone may ring. Answered, it is one of the
+    calls the loop counts: counted as both, every caller during a campaign would be left ringing
+    beside a free copy."""
+    ours = f"pipecat:{uuid.uuid4()}:{uuid.uuid4()}"
+    await _reads(1)
+    await loop_awake.ringing(ours, 45)
+    await _ring(ours)
+    assert 0 < await _counted_for(ours) <= loop_awake.PICK_UP_S
+    await get_redis().zrem(loop_awake.RINGING_KEY, ours)
+    await _ring(call="c-theirs")
+    assert 0 < await _counted_for("c-theirs") <= loop_awake.PICK_UP_S
+
+
+async def test_nobody_is_held_for_more_copies_than_the_pool_may_start(queue: Queue) -> None:
+    await _reads(1, calls=9)
+    await loop_awake.ringing("a-dial", 45)
+    took, said = await _ring()
+    assert "<Stream" in said.text and took < 0.4 and queue.asked == []
+
+
+async def test_a_caller_who_gave_up_and_rings_again_waits_for_one_copy(queue: Queue) -> None:
+    await _reads(1)
+    await loop_awake.ringing("c-gave-up", 28)
+    key = "plivo:c-gave-up"
+    told = json.dumps({"CallUUID": "c-gave-up", "CallStatus": "completed", "Direction": "outbound"})
+    sealed = seal_delivery(told, engine="pipecat", execution_id=key, event_name="over")
+    payload = {"carrier": "plivo", "key_id": key, "kind": "over", "ref": "", "delivery": sealed}
+    await voice_calls.settle_carrier_event({}, payload)
+    took, _ = await _ring()
+    assert took < 0.4 and queue.asked == []
 
 
 async def test_a_caller_is_picked_up_when_no_copy_wakes_in_time(queue: Queue) -> None:

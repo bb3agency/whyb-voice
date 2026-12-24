@@ -48,6 +48,7 @@ from apps.api.reliability.loop_awake import (
     kept_awake,
     ringing,
     rings_no_more,
+    there_is_room_for,
 )
 from apps.api.reliability.loop_reading import LoopReading, kept_reading
 
@@ -222,8 +223,7 @@ async def _until_awake(cfg: Settings, reading: LoopReading, wanted: int, wait_s:
     """Whether `wanted` copies are free, waking them for at most `wait_s`. The wait is counted from
     when the waking began and not from this call, so calls that ring together do not each wait in
     turn for the same copy."""
-    room = max(1, reading.max_calls - reading.calls) if reading.max_calls else wanted
-    wanted = min(wanted, room)
+    wanted = there_is_room_for(wanted, calls=reading.calls, max_calls=reading.max_calls)
     until = None
     while True:
         awake = await kept_awake()
