@@ -60,6 +60,7 @@ screen.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
@@ -573,8 +574,8 @@ async def record_attempt(
     API secret between two clicks in the same 15-minute window, and the second click is
     then the one that has an order id. Filling it in is right; overwriting a status is
     not — a captured payment stays captured however many times the intent behind it is
-    replayed. The one exception is a window closed with nothing paid: asking again opens it
-    again, so its payment is awaited again.
+    replayed. The exceptions are a window closed with nothing paid and a payment that failed:
+    asking again opens the same order again, so its payment is awaited again.
 
     **THIS IS NOT MONEY AND MAY NOT REFUSE A PAYMENT.** It is called from the intent route
     after the order exists, and a failure to write it must never turn a live order into an
@@ -589,7 +590,7 @@ async def record_attempt(
             "ON CONFLICT (tenant_id, receipt) DO UPDATE SET "
             "provider_order_id = COALESCE(EXCLUDED.provider_order_id, "
             "topup_attempts.provider_order_id), "
-            "status = CASE WHEN topup_attempts.status = 'closed' THEN 'created' "
+            "status = CASE WHEN topup_attempts.status IN ('closed', 'failed') THEN 'created' "
             "ELSE topup_attempts.status END, "
             "updated_at = now()"
         ),
@@ -646,12 +647,13 @@ async def settle_attempt(
 
 
 async def open_order(session: AsyncSession, *, tenant_id: UUID, receipt: str) -> str | None:
-    """The provider order behind an attempt nothing has been heard of, or None."""
+    """The provider order behind an attempt that may still be paid, or None. A failed one is among
+    them: the payment window lets a declined card be followed by another try on the same order."""
     order_id = (
         await session.execute(
             text(
                 "SELECT provider_order_id FROM topup_attempts WHERE tenant_id = :tid "
-                "AND receipt = :receipt AND status IN ('created', 'closed')"
+                "AND receipt = :receipt AND status IN ('created', 'closed', 'failed')"
             ),
             {"tid": tenant_id, "receipt": receipt},
         )
@@ -660,23 +662,33 @@ async def open_order(session: AsyncSession, *, tenant_id: UUID, receipt: str) ->
 
 
 async def mark_window(
-    session: AsyncSession, *, tenant_id: UUID, order_id: str, paid_nothing: bool
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    order_id: str,
+    paid_nothing: bool,
+    awaited: Sequence[str] = (),
 ) -> None:
     """The payment window of this order was closed: with nothing paid (`closed`), or with a
-    payment that may still land, which is waited for again (`created`).
+    payment that may still land, which is waited for again (`created`), also where an earlier try
+    on the order failed: "Nothing was charged. Try again" would have the client pay twice.
 
-    Only between those two, so a webhook that spoke first is never overwritten; what it says
-    later still wins (`settle_attempt`)."""
+    `awaited` are the payments the provider said may still land. A failure heard of one of those
+    came after that answer and is kept, as is all else a webhook said; what one says later still
+    wins (`settle_attempt`)."""
     await session.execute(
         text(
             "UPDATE topup_attempts SET status = :to, updated_at = now() "
-            "WHERE tenant_id = :tid AND provider_order_id = :order_id AND status = :was"
+            "WHERE tenant_id = :tid AND provider_order_id = :order_id AND status = ANY(:was) "
+            "AND NOT (status = 'failed' "
+            "AND COALESCE(provider_payment_id = ANY(CAST(:awaited AS text[])), FALSE))"
         ),
         {
             "tid": tenant_id,
             "order_id": order_id,
             "to": "closed" if paid_nothing else "created",
-            "was": "created" if paid_nothing else "closed",
+            "was": ["created"] if paid_nothing else ["closed", "failed"],
+            "awaited": list(awaited),
         },
     )
 
