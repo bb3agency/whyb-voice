@@ -103,6 +103,7 @@ from apps.api.ops.maintenance import (
     record_probe,
 )
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.tenancy.members import account_is_open
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget
 
@@ -437,6 +438,10 @@ async def _restore_scripts(window: MaintenanceWindow, budget: WalkBudget) -> Eng
             unreached = len(tenants) - index
             break
         async with tenant_session(tenant_id) as session:
+            if not await account_is_open(session, tenant_id):
+                # Its publishes are refused; reopening it queues one for each of its agents.
+                await _restore_reached(cursor, tenant_id)
+                continue
             agent_ids = [row[0] for row in (await session.execute(_ANSWERING_AGENTS_SQL)).all()]
         for agent_id in agent_ids:
             try:
