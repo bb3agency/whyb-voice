@@ -100,6 +100,8 @@ def test_a_booking_stands_in_the_clock_until_it_is_called_off() -> None:
     ]
     assert booked_on_this_call([booked, *others]) == "Sunday at 2:10 PM"
     assert booked_on_this_call([booked, ("cancel_return_call", '{"status": "cancelled"}')]) == ""
+    never_again = ("add_number_to_do_not_call", '{"status": "recorded", "say": "Done"}')
+    assert booked_on_this_call([booked, never_again]) == "", "the list calls the booking off too"
     assert booked_on_this_call([("arrange_return_call", "[]")]) == ""
     line = clock_line(ASKED, booked_for="Sunday at 2:10 PM")
     assert "Call back booked for Sunday at 2:10 PM. If they want another time" in line

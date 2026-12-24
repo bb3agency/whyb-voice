@@ -2786,6 +2786,30 @@ async def test_a_tool_reaches_the_call_only_once_it_is_on_and_carries_the_agents
     assert await client.list_actions(place.ref) == []
 
 
+async def test_a_time_agreed_before_never_call_me_again_is_not_said_to_be_booked_after_it(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    opened = await rings(loop, place.e164)
+    headers = {SECRET_HEADER: SECRET, CALL_ID_HEADER: opened["engine_call_id"]}
+
+    async def asks(tool: str, **said: str) -> str:
+        address = f"/v1/worker/engine-actions/pipecat/{tool}"
+        answer = await loop.post(address, params={"agent": place.ref}, json=said, headers=headers)
+        return str(answer.json()["status"])
+
+    day = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
+    agreed = {"callback_date": day, "callback_time": "4:00 PM", "confirmed": "yes"}
+    assert await asks("callback", **agreed) == "booked"
+    assert await asks("callback", **agreed) == "booked", "the same request, answered the same"
+    assert await asks("opt-out", reason="never call me again") == "recorded"
+    async with tenant_session(place.tenant) as session:
+        standing = await session.execute(
+            text("SELECT count(*) FROM scheduled_callbacks WHERE status = 'scheduled'")
+        )
+        assert standing.scalar_one() == 0
+    assert await asks("callback", **agreed) == "not_booked"
+
+
 async def test_a_caller_who_shows_no_number_is_told_what_cannot_be_done_for_them(
     place: Place, loop: httpx.AsyncClient
 ) -> None:

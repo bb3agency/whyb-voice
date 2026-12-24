@@ -57,12 +57,17 @@ def told_at(answer: Mapping[str, Any], now: datetime) -> dict[str, Any]:
     return {**answer, "time_in_india": clock_words(ist_wall_clock(now))}
 
 
+#: In the name of the tool that puts a number on the do-not-call list, which calls off every call
+#: back it was promised and answers `recorded` (`apps/api/worker/in_call_tools.py`).
+_STOPS_CALLS: Final = "do_not_call"
+
+
 def booked_on_this_call(answers: Iterable[tuple[str, str]]) -> str:
     """The time of the call back that stands, from each call-back tool's name and answer (JSON) in
     the order they came; empty when none does."""
     stands = ""
     for name, answer in answers:
-        if "return_call" not in name:
+        if "return_call" not in name and _STOPS_CALLS not in name:
             continue
         try:
             held: Any = json.loads(answer)
@@ -72,7 +77,7 @@ def booked_on_this_call(answers: Iterable[tuple[str, str]]) -> str:
             continue
         if held.get("status") == "booked":
             stands = str(held.get("booked_for") or stands)
-        elif held.get("status") == "cancelled":
+        elif held.get("status") in ("cancelled", "recorded"):
             stands = ""
     return stands
 

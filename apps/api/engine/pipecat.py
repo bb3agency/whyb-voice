@@ -151,6 +151,7 @@ from apps.api.engine.vendor_http import (
 )
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.engine.voice_sessions import call_prompt, first_words
+from apps.api.reliability.loop_awake import rings_no_more
 
 log = get_logger(__name__)
 
@@ -1144,6 +1145,7 @@ class PipecatEngine:
                 session, get_settings(), tenant_id=tenant_id, caller=False
             ):
                 # Raised here, so the row goes with the transaction and nobody is rung.
+                await rings_no_more(handle)
                 raise lines_busy_error()
         if not fresh:
             log.info("engine_dial_repeated", extra={"engine": self.name, "call_id": str(call_id)})
@@ -1158,6 +1160,7 @@ class PipecatEngine:
             )
         except ProblemError as exc:
             if _nobody_rung(exc):
+                await rings_no_more(handle)
                 await _close_unplaced(tenant_id, call_id)
             await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=ctx.from_e164)
             # Otherwise the phone may be ringing: its callbacks carry our id, and the settle

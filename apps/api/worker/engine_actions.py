@@ -496,11 +496,14 @@ def _once_args(tool: str, args: dict[str, str]) -> dict[str, str]:
     return {key: asked.get(key) or "" for key in MEANINGFUL_ARGUMENTS[tool]}
 
 
-#: Booking and cancelling act on one promise per call, so an answer kept for one of them
-#: stops being true once another has changed it: booked for four, moved to five, then four
-#: again must book four, and a cancel after a later booking must cancel it.
+#: Booking, cancelling and "never call me again" act on one promise per call, so an answer kept for
+#: one of them stops being true once another has changed it: booked for four, moved to five, then
+#: four again must book four, and a cancel after a later booking must cancel it. The do-not-call
+#: list calls every promise off (`compliance/service.add_to_dnc`), so "booked" kept from before it
+#: would promise a call nobody will make.
 CALLBACK_FAMILY: Final = Family(
-    name="callback", changed=lambda answer: answer.get("status") in ("booked", "cancelled")
+    name="callback",
+    changed=lambda answer: answer.get("status") in ("booked", "cancelled", "recorded"),
 )
 
 
@@ -674,7 +677,7 @@ async def engine_action(
         action=tool,
         args=_once_args(tool, args),
         run=_run,
-        family=CALLBACK_FAMILY if tool in (CALLBACK, CALLBACK_CANCEL) else None,
+        family=CALLBACK_FAMILY,
     )
     return JSONResponse(answer)
 
