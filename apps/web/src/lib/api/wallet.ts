@@ -351,6 +351,8 @@ const WALLET_REASON_LABEL: Record<string, string> = {
   usage: "Calls",
   adjustment: "Correction we made",
   refund: "Refunded to you",
+  grant: "Credit we gave you",
+  bonus: "Bonus credit",
 };
 
 export function walletReasonLabel(reason: string): string {
