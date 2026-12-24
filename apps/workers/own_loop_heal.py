@@ -23,7 +23,7 @@ Nothing here pages: the alarm a problem came from already did.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -140,22 +140,26 @@ async def _refused(keys: Sequence[str]) -> list[str]:
     return refused
 
 
-async def _keys_refused(alarms: set[str]) -> list[Trouble]:
-    """Asked only while a call or a reading has just failed: each is a request to a company."""
+async def _keys_refused(alarms: set[str], known: Set[str] = frozenset()) -> list[Trouble]:
+    """Asked only while a call or a reading has just failed, or while the problem is open
+    (`known`): each is a request to a company. A stand-in's alarm is raised once a day and closes
+    within the hour, so its going quiet does not say that the key works again."""
     found: list[Trouble] = []
-    if "voice_provider_failed" in alarms:
+    if "voice_provider_failed" in alarms | known:
         refused = await _refused(_PROVIDER_KEYS)
-        found.append(
-            Trouble(
-                "voice_provider_failed",
-                f"refused: {_named(refused)}"
-                if refused
-                else "the keys are accepted; the company itself or its balance is failing calls",
-                "engine_keys" if refused else None,
+        if refused or "voice_provider_failed" in alarms:
+            found.append(
+                Trouble(
+                    "voice_provider_failed",
+                    f"refused: {_named(refused)}"
+                    if refused
+                    else "the keys are accepted; the company itself or its balance is failing "
+                    "calls",
+                    "engine_keys" if refused else None,
+                )
             )
-        )
     for code, key in _STOOD_IN.items():
-        if code in alarms and await _refused((key,)):
+        if code in alarms | known and await _refused((key,)):
             # Callers hear the stand-in, so only a key that stays refused needs anybody.
             found.append(Trouble(code, f"refused: {_named((key,))}", "engine_keys"))
     if "carrier_balance_unread" in alarms:
@@ -228,10 +232,10 @@ _WATCHED: Final = (
 )
 
 
-async def find_trouble() -> list[Trouble]:
-    """Everything wrong with our own call service now."""
+async def find_trouble(known: Set[str] = frozenset()) -> list[Trouble]:
+    """Everything wrong with our own call service now. `known`: the problems open already."""
     alarms = await _open_alarms(_WATCHED)
-    found = [*_keys_missing(), *await _keys_refused(alarms), *await _balance_trouble()]
+    found = [*_keys_missing(), *await _keys_refused(alarms, known), *await _balance_trouble()]
     if _saved("voice_worker_stream_url"):
         health = await read_loop_health(get_settings())
         if health.state == "absent":
@@ -376,7 +380,9 @@ async def watch_own_call_service(ctx: dict[str, Any]) -> str:
     """THE CRON: one incident per problem of our own call service, opened, repaired or handed
     over, and closed when it is gone. All of them close once nothing of ours runs on the loop."""
     del ctx
-    found = {t.code: t for t in await find_trouble()} if await loop_in_use() else {}
+    async with untenanted_session() as session:
+        known = set(await _open_incidents(session))
+    found = {t.code: t for t in await find_trouble(known)} if await loop_in_use() else {}
     async with untenanted_session() as session:
         held = await _open_incidents(session)
         did = [await _take(session, t, held.get(code)) for code, t in found.items()]

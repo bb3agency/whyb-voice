@@ -903,6 +903,16 @@ async def revert_config(
     # A REVERT MOVES THE PRICE TOO, and it is the one an operator forgets: the value goes
     # back to the environment or the code default, which is a rate change like any other.
     await _record_card(session, result, actor_id=principal.user_id, reason=REVERT_REASON)
+    ended = await end_hearing_test(session, key=key, actor_id=principal.user_id)
+    if ended is not None:
+        await audit_config_write(
+            session,
+            ended,
+            actor=principal,
+            ip=client_request_ip(request),
+            action="platform.config_reverted",
+            reason=REVERT_REASON,
+        )
     return _write_out(response, result, tasks)
 
 

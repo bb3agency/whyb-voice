@@ -75,6 +75,9 @@ def key_of(said: str, speaking: SpeakingConfig) -> str:
         # be spoken live and bought again.
         if voice[later] is None:
             del voice[later]
+    if speaking.provider == "cartesia":
+        # Only a call knows it (`SessionCall.studio_gender`), and it says nothing of this sound.
+        voice["stand_in"] = None
     told = {"made_as": _MADE_AS, "text": said, "speaking": voice}
     return hashlib.sha256(json.dumps(told, sort_keys=True).encode()).hexdigest()
 

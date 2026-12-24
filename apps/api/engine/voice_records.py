@@ -332,7 +332,10 @@ class CallFacts(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
     #: The company whose voice spoke when the call opened (`own_stack.ran_on`).
     spoken_by: str = ""
-    #: That company's model, for a voice charged apart from the minute.
+    #: The company whose voice the present part began with: Sarvam's, once a voice of another
+    #: company gave way on an earlier part.
+    speaking: str = ""
+    #: The model of `spoken_by`, for a voice charged apart from the minute.
     spoken_model: str = ""
     #: Who heard the call when it opened; empty on one from before there was a choice.
     heard_by: str = ""
@@ -574,6 +577,7 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
         dropped=bool(again_at),
         reported=row.reported_at is not None,
         on_cloud=facts.on_cloud,
+        spoke=facts.speaking,
     )
     now = datetime.now(UTC)
     facts = facts.model_copy(

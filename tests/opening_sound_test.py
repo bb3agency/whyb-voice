@@ -24,7 +24,7 @@ from arq import Retry
 from sqlalchemy import text
 from tests.own_call_loop_test import Place, carrier, config, loop, make_place, place, rings
 from whyb_shared.engine import ByokVoiceTuning
-from whyb_shared.voice_session import SpeakingConfig
+from whyb_shared.voice_session import SpeakingConfig, StandInVoice
 
 __all__ = ["carrier", "loop", "place"]
 
@@ -236,6 +236,11 @@ async def test_a_studio_voice_is_asked_as_a_calls_socket_would_ask_it(
     assert asked["pronunciation_dict_id"] == "pdict_1"
     assert asked.get("normalization") == speaks.read_numbers_as
     assert (await kept(studio))[0] == SOUND, "the file's header is not sound"
+    # Whom Sarvam would stand in as is known to a call and not here, and the sound is still its.
+    with_stand_in = speaks.model_copy(
+        update={"stand_in": StandInVoice(model="bulbul:v3", voice="shubh")}
+    )
+    assert opening_sound.key_of(want.text, with_stand_in) == want.key
 
 
 @pytest.mark.parametrize(
