@@ -91,6 +91,18 @@ def _judged(
     )
 
 
+async def _forget(key: str, now: datetime) -> None:
+    """A service we no longer use has nothing left to warn of. Not through `settle`, which would
+    tell every admin that one which had run out answers again."""
+    async with untenanted_session() as session:
+        held = await locked_state(session, key)
+        held.state, held.state_since, held.updated_at = "not_known", now, now
+        held.why = held.refused_why = held.refused_since = None
+        held.left_inr = held.left_text = held.pace_inr_per_day = held.days_left = None
+        held.as_of, held.known = None, {}
+    close_alarm(key)
+
+
 async def work_out(
     service: Service, *, told: Told | None = None, now: datetime | None = None
 ) -> str:
@@ -100,7 +112,10 @@ async def work_out(
         entries = await entries_of(session, service.key)
         known = await session.get(OutsideServiceState, service.key)
         heard = told is not None or bool(known is not None and (known.known or {}).get("told"))
+        judged_before = known is not None and known.state != "not_known"
     if not heard and not service.set_up(get_settings(), typed=bool(entries)):
+        if judged_before:
+            await _forget(service.key, now)
         return "not_in_use"
     left = await what_is_left(service, entries, now=now)
     stamp = (await worked_at()).get(service.key)

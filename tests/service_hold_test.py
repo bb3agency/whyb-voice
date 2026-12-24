@@ -18,12 +18,16 @@ from apps.api.db.session import untenanted_session
 from apps.api.engine import outage
 from apps.api.engine.fake import FakeEngine
 from apps.api.ops import service_ask, service_changes, service_hold
+from apps.api.ops.balance_models import OutsideServiceState
 from apps.api.ops.balance_registry import needed_for_calls, services
+from apps.api.ops.balance_watch import work_out
 from apps.api.ops.service_ask import read_answer
 from apps.api.ops.service_changes import read_change
 from apps.api.reliability import loop_reading, service_refusals
 from apps.api.reliability.loop_reading import LoopReading
 from apps.workers import balances, campaign_dispatch
+from apps.workers.settings import FUNCTIONS
+from arq.worker import Function
 from sqlalchemy import text
 from tests import engine_dial_hold_test as hold
 from tests.call_fixtures import forget_outside_services
@@ -253,6 +257,29 @@ async def test_a_voice_with_a_stand_in_stops_no_call(asked: Asked, alarms: list[
     assert await outage.dial_hold_refusal() is None
     assert await _told() == [("not_known", "out", False)]
     assert alarms == ["service:cartesia"]
+
+
+async def test_a_service_we_gave_up_is_not_said_to_have_run_out_for_ever(
+    asked: Asked, alarms: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its key was taken out of the console, which is one way to put "it has run out" right."""
+    brave = services()["brave"]
+    monkeypatch.setattr(get_settings(), "brave_search_api_key", "a-key")
+    await service_hold.note_refusal("brave", "credit")
+    monkeypatch.setattr(get_settings(), "brave_search_api_key", None)
+    assert await work_out(brave) == "not_in_use"
+    assert alarms == ["service:brave", "-service:brave"]
+    assert await _told() == [("not_known", "out", False)], "nobody is told that it answers again"
+    async with untenanted_session() as session:
+        held = await session.get(OutsideServiceState, "brave")
+        assert held is not None and (held.state, held.refused_why) == ("not_known", None)
+    assert await work_out(brave) == "not_in_use" and len(alarms) == 2
+
+
+async def test_a_second_doubt_within_the_hour_is_looked_at_too() -> None:
+    """A kept result refuses its job id for as long as it is kept, and the id is the service's."""
+    registered = {fn.__name__: fn for fn in FUNCTIONS}[service_refusals.LOOK_JOB]
+    assert isinstance(registered, Function) and registered.keep_result_s == 0
 
 
 async def test_redis_without_its_copy_gets_it_back_from_the_record(
