@@ -36,6 +36,8 @@ class CallPart(BaseModel):
     reported: bool = True
     #: It ran on Pipecat Cloud (`CallFacts.on_cloud`).
     on_cloud: bool = False
+    #: `CallFacts.speaking` while it lasted; empty on one from before that was kept.
+    spoke: str = ""
 
 
 def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
