@@ -21,7 +21,11 @@ const SHARED: readonly (readonly [string, string, readonly string[]])[] = [
     `${CLIENT}/campaigns`,
     ["Before it can call", "All checks done", "Start campaign", "Numbers on your do-not-call list are always skipped."],
   ],
-  ["home/mockups/capabilityVignettes.tsx", `${CLIENT}/knowledge`, ["In use"]],
+  [
+    "home/mockups/jobPictures.tsx",
+    `${CLIENT}/campaigns`,
+    ["Spoke to the agent", "No answer", "Not called yet", "Do not call", "Pause"],
+  ],
   [
     "pricing/billingMockups.tsx",
     `${CLIENT}/billing`,
