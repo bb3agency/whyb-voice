@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from urllib.parse import urlsplit
@@ -276,6 +276,8 @@ class Owed:
     admin: Channels
     way: Way
     changes: tuple[tuple[UUID, ServiceChange], ...]
+    #: The carrier's own ids of earlier tries it took and then lost.
+    lost: tuple[str, ...] = ()
 
 
 def _ways(admin: Channels, change: ServiceChange, *, alarm_address: str | None) -> set[Way]:
@@ -360,14 +362,14 @@ _SETTLED: Final = (
     "OR (status = 'failed' AND attempts >= :most AND detail <> 'waiting_for_meta'))"
 )
 _FAILED: Final = (
-    "SELECT warning_id, admin_user_id, channel FROM outside_service_deliveries "
+    "SELECT warning_id, admin_user_id, channel, provider_ref FROM outside_service_deliveries "
     "WHERE warning_id = ANY(:ids) AND status = 'failed'"
 )
 _CLAIM_SQL: Final = (
     "INSERT INTO outside_service_deliveries AS d (id, warning_id, admin_user_id, channel, "
     "status, attempts) VALUES (:id, :warning, :admin, :way, 'pending', 1) "
     "ON CONFLICT (warning_id, admin_user_id, channel) DO UPDATE SET status = 'pending', "
-    "attempts = d.attempts + 1, detail = NULL, provider_ref = NULL, arrived_at = NULL, "
+    "attempts = d.attempts + 1, detail = NULL, arrived_at = NULL, "
     "updated_at = now()"
 )
 
@@ -398,20 +400,31 @@ async def _claim(session: AsyncSession) -> list[Owed]:
             )
         ).all()
     }
-    failed = frozenset(
-        (UUID(str(r[0])), UUID(str(r[1])), str(r[2]))
+    lost = {
+        (UUID(str(r[0])), UUID(str(r[1])), str(r[2])): r[3]
         for r in (await session.execute(text(_FAILED), {"ids": ids})).all()
-    )
+    }
     read = [(warning_id, await read_change(session, warning_id)) for warning_id in ids]
     # None: a service taken off the list since.
     changes = [(warning_id, change) for warning_id, change in read if change is not None]
-    owed = who_gets_what(
+    found = who_gets_what(
         await everybody(session),
         changes,
         settled=settled,
         alarm_address=get_settings().alerts_email,
-        failed=failed,
+        failed=frozenset(lost),
     )
+    owed = [
+        replace(
+            message,
+            lost=tuple(
+                str(ref)
+                for warning_id, _ in message.changes
+                if (ref := lost.get((warning_id, message.admin.admin_id, message.way)))
+            ),
+        )
+        for message in found
+    ]
     for message in owed:
         for warning_id, _ in message.changes:
             await session.execute(
@@ -446,8 +459,13 @@ async def _send(message: Owed) -> list[tuple[list[UUID], Sent]]:
     """What became of each change. WhatsApp sends trouble and "fine again" apart, so one refused
     does not send the other twice."""
     if message.way == "email":
+        # One the provider took and lost needs a key of its own: under the first one it answers as
+        # it did then and sends nothing (resend.com/docs/dashboard/emails/idempotency-keys, read
+        # 24 Dec 2026).
         key = f"service-warning/{message.admin.admin_id}/" + "-".join(
-            sorted(str(warning_id)[-12:] for warning_id, _ in message.changes)
+            sorted(
+                part[-12:] for part in (*(str(wid) for wid, _ in message.changes), *message.lost)
+            )
         )
         mail = compose_email([change for _, change in message.changes])
         sent = await send_email(str(message.admin.email), mail, key=key)
@@ -471,8 +489,10 @@ async def _settle(message: Owed, ids: list[UUID], sent: Sent) -> None:
     async with untenanted_session() as session:
         await session.execute(
             text(
+                # A try nobody took keeps the id of the one that was lost before it.
                 "UPDATE outside_service_deliveries SET status = :status, detail = :why, "
-                "provider_ref = :ref, updated_at = now() WHERE warning_id = ANY(:ids) "
+                "provider_ref = COALESCE(:ref, provider_ref), updated_at = now() "
+                "WHERE warning_id = ANY(:ids) "
                 "AND admin_user_id = :admin AND channel = :way"
             ),
             {
@@ -545,6 +565,7 @@ async def heard_from_resend(kind: str, email_id: str) -> str:
     if why is None or not await _report("email", email_id, lost=why):
         return "not_a_warning"
     await deliver_owed()
+    await _say_if_nobody_was_told()
     return "lost"
 
 
@@ -554,6 +575,7 @@ async def heard_from_meta(event: WabaEvent, *, last_try: bool = True) -> str:
     if event.kind == "send_failed" and ref:
         if await _report("whatsapp", ref, lost=f"meta_{event.code or 'unknown'}"):
             await deliver_owed()
+            await _say_if_nobody_was_told()
             return "lost"
         # Meta can report before our own record of the send is committed.
         return "not_a_warning" if last_try else UNMATCHED
