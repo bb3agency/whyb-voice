@@ -269,11 +269,9 @@ WEB_CREDIT_REGIONS: tuple[tuple[str, str, str | None], ...] = (
         (rel, "", None)
         for rel in CREDITS_SCREEN_FILES
     ),
-    (
-        "apps/web/src/app/pricing/page.tsx",
-        "When credit runs out, calls stop",
-        "Two spending limits",
-    ),
+    # Keyed rather than worded, so a rewrite of the page cannot leave this reading nothing.
+    # It stops at the spending limit, where incoming calls really are still answered.
+    ("apps/web/src/app/pricing/page.tsx", 'key: "prepaid"', 'key: "limits"'),
 )
 
 

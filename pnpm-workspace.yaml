@@ -105,3 +105,12 @@ allowBuilds:
 # enters the tree for a feature that does not use it (hard rule 9).
 ignoredOptionalDependencies:
   - "@napi-rs/canvas"
+
+# React replays an element whose child has not arrived yet, and until React's own fix it did
+# so without going back to that element's place in the page: `<main>` was compared with its own
+# first child, React error #418, and the page was built again in the browser. It came now and
+# then on a slow connection, because Next sends a long page in rows. The patch holds the lines of
+# the React build inside next 16.5.3; no 15.5 release has them (15.5.31 read 24 Dec 2026).
+# `apps/web/tests/hydrationReplay.test.ts` fails without it. Drop both on Next 16.
+patchedDependencies:
+  next@15.5.28: patches/next@15.5.28.patch

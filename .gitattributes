@@ -14,3 +14,6 @@ apps/api/authn/blocklist/** -text
 # Vendor pages are evidence: kept byte for byte (hash-pinned in MANIFEST.json).
 own-loop-findings/** -text
 bolna-findings/snapshots/** -text
+
+# pnpm checks a patch against the hash in pnpm-lock.yaml.
+patches/** -text

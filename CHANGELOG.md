@@ -12,6 +12,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   call, the real screens, and what a minute costs (D-1188).
 - **The other public pages show instead of tell.** Each opens on a short moving picture of the job it
   describes, and the explanations open when you tap them: about four phone screens a page (D-1190).
+- **The website's pages no longer flicker now and then on a slow connection**, and the home page keeps
+  its words whole on a tablet and with large text.
 - **Reading the website no longer uses up the sign-in limit**, which several people behind one
   internet connection could hit.
 - **A call back that did not happen comes back to you.** The call turns to Needs you, with the time

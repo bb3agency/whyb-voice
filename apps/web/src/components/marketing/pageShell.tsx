@@ -258,11 +258,11 @@ export function MarketingFooter() {
             {SIGNUP_CONTACT_EMAIL ? (
               <EmailLink
                 address={SIGNUP_CONTACT_EMAIL}
-                className="mt-1 inline-block rounded-sm py-1 text-sm wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+                className="mt-1 inline-block rounded-sm py-1 text-[length:min(0.875rem,6vw)] leading-5 wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
               />
             ) : null}
           </div>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[360px]:grid-cols-2 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[22.5rem]:grid-cols-2 md:grid-cols-4">
             <FooterLinks name="Site" title="The site" items={[{ href: "/", label: "Home" }, ...NAV_ROUTES]} />
             <FooterLinks name="Jobs" title="What it does" items={JOB_LINKS} />
             <FooterLinks name="More" items={FOOTER_ROUTES} />
