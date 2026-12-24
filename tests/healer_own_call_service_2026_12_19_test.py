@@ -337,6 +337,20 @@ async def test_a_failing_company_is_asked_whether_it_takes_our_key(loop_service:
     assert found["carrier_balance_unread"].waiting_for is None
 
 
+async def test_a_refused_key_stays_open_through_an_hour_with_no_calls(
+    loop_service: Service,
+) -> None:
+    await _alarm("voice_provider_failed")
+    loop_service.refused = {"sarvam_voice_api_key"}
+    await _tick()
+    await _quiet("voice_provider_failed")
+    await _tick()
+    assert "voice_provider_failed" in await _open()
+    loop_service.refused = set()
+    await _tick()
+    assert "voice_provider_failed" not in await _open()
+
+
 @pytest.mark.parametrize(
     ("code", "key"),
     [
@@ -356,6 +370,10 @@ async def test_a_clear_key_that_is_refused_waits_for_a_key_and_a_slow_moment_for
         found = (await _open())[code]
         assert (found.state, found.waiting_for) == ("escalated", "engine_keys")
         assert (await _shown(found))[2] == ("open_credential", key)
+        # The alarm is raised once a day and closes within the hour; the key is as wrong as before.
+        await _quiet(code)
+        await _tick()
+        assert (await _open())[code].id == found.id
         loop_service.refused = set()
         await _tick()
         assert code not in await _open()
