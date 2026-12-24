@@ -13,6 +13,7 @@ import {
 
 import { HeroCall } from "./mockups/heroCall";
 import { HeroProduct } from "./mockups/heroProduct";
+import { HeroWave } from "./mockups/heroWave";
 
 /**
  * The hero: what it does in five words, one sentence, one door, and then the product.
@@ -21,9 +22,10 @@ import { HeroProduct } from "./mockups/heroProduct";
  * being answered, not describe it. A list of claims and a sentence naming trades stood here
  * before; they pushed the product below the fold, and the sections below say both.
  *
- * - **Phone:** the words stand at the left gutter and `HeroCall` starts on the first screen,
- *   edge to edge. The headline's two lines are authored: "calls in Telugu" is about 7.6em
- *   wide, so 11.2vw keeps it inside the 20px gutters from 320px.
+ * - **Phone:** one light panel in the shape of our logo's speech bubble (three round corners,
+ *   one square), holding the words, the button and the voice. `HeroCall` follows on the page's
+ *   own ground. The headline's two lines are authored: "calls in Telugu" is about 7.6em wide,
+ *   so 10.6vw keeps it inside the bubble from 320px.
  * - **From `sm`:** centred, with `HeroProduct` at full width underneath. Beside the words it
  *   got half the row, and its rows were a texture.
  *
@@ -44,16 +46,16 @@ export function Hero() {
         <div className="mk-grid-lines absolute inset-0" />
       </div>
 
-      <div className={`${SHELL} relative pt-7 pb-8 sm:pt-16 sm:pb-24 lg:pt-20`}>
-        <div className="mx-auto flex max-w-5xl flex-col sm:items-center sm:text-center">
-          <h1 className="text-[length:clamp(2.125rem,11.2vw,3.25rem)] leading-none font-semibold tracking-tight text-ink sm:text-6xl sm:leading-[1.02] lg:text-[5rem]">
+      <div className={`${SHELL} relative max-sm:px-1 sm:pt-16 sm:pb-24 lg:pt-20`}>
+        <div className="mx-auto flex max-w-5xl flex-col max-sm:overflow-hidden max-sm:rounded-[1.75rem] max-sm:rounded-br-none max-sm:bg-brand-soft max-sm:px-4 max-sm:pt-12 max-sm:pb-6 sm:items-center sm:text-center">
+          <h1 className="text-[length:clamp(2.0625rem,10.6vw,3.25rem)] leading-[1.02] font-semibold tracking-tight text-ink sm:text-6xl sm:leading-[1.02] lg:text-[5rem]">
             AI answers your <br />
             calls in Telugu
           </h1>
-          <p className="mt-4 max-w-2xl text-lg leading-snug text-pretty text-ink sm:mt-6 sm:text-balance sm:text-2xl sm:leading-snug">
+          <p className="mt-5 max-w-2xl text-lg leading-snug text-pretty text-ink sm:mt-6 sm:text-balance sm:text-2xl sm:leading-snug">
             Hindi and English too. It calls your new enquiries, and saves every lead.
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-9 sm:justify-center">
+          <div className="mt-9 flex flex-wrap items-center gap-3 sm:justify-center">
             <AppHostLink
               href="/signup"
               data-hero-door=""
@@ -67,6 +69,7 @@ export function Hero() {
               See how it works
             </Link>
           </div>
+          <HeroWave className="mt-9 sm:hidden" />
         </div>
 
         <div className="relative mx-auto mt-16 max-w-7xl max-sm:hidden">
@@ -74,7 +77,7 @@ export function Hero() {
         </div>
       </div>
 
-      <HeroCall className="sm:hidden" />
+      <HeroCall className={`${SHELL} pt-10 pb-14 sm:hidden`} />
     </section>
   );
 }

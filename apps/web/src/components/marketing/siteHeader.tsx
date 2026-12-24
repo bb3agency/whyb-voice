@@ -103,8 +103,8 @@ const MENU_LINK =
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-header border-b border-line bg-surface print:hidden">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:gap-4 sm:px-6 xl:max-w-7xl xl:grid xl:grid-cols-[1fr_auto_1fr] 2xl:max-w-[90rem]">
+    <header className="sticky top-0 z-header bg-app sm:border-b sm:border-line sm:bg-surface print:hidden">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-1.5 sm:gap-4 sm:px-6 sm:py-3 xl:max-w-7xl xl:grid xl:grid-cols-[1fr_auto_1fr] 2xl:max-w-[90rem]">
         {/* The wordmark, so a phone visitor reads whose page this is; the bare mark below
             360px, where the row does not fit (`BrandHeaderMark`). One element, one request. The
             wordmark's file has clear space at its left, which the pull takes back. */}
@@ -139,7 +139,7 @@ export function SiteHeader() {
 
             {/* The menu, below `xl`. `relative` on the wrapper so the panel hangs off the
                 header rather than off the page. */}
-            <MenuDisclosure className="group relative xl:hidden">
+            <MenuDisclosure className="group relative max-sm:-mr-3 xl:hidden">
               <summary
                 className="press flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:h-11 touch:w-11 [&::-webkit-details-marker]:hidden dark:hover:bg-white/5"
                 aria-label="Menu"

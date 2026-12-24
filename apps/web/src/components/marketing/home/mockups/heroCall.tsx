@@ -1,5 +1,5 @@
 import { CALL_TURNS, SAMPLE_BUSINESS, type CallTurn } from "./callCards";
-import { MaskedPhone, Waveform } from "./kit";
+import { MaskedPhone } from "./kit";
 import { MockStage } from "./stage";
 
 /**
@@ -7,8 +7,7 @@ import { MockStage } from "./stage";
  *
  * Drawn for a phone rather than scaled down from `HeroProduct`: a table at 328px is
  * unreadable, and the call card there spends its first screen on labels. This one opens on
- * the caller's question. One deep green field, edge to edge, because it is the one thing on
- * the first screen that has to be seen.
+ * the caller's question, on the page's own ground, with the bubbles as the only panels.
  *
  * The spoken lines are the founder's (`demoCall.json`): the caller's question, the agent's
  * answer and the caller's reply. The lead's rows say only what that caller said.
@@ -36,20 +35,18 @@ function Bubble({ turn, step }: { turn: CallTurn; step: string }) {
     <span className={`flex ${agent ? "justify-end" : "justify-start"} ${step}`}>
       <span
         className={`flex max-w-[88%] flex-col gap-1 rounded-2xl px-4 py-3 ${
-          agent ? "rounded-br-sm bg-surface" : "rounded-bl-sm bg-white/12"
+          agent ? "rounded-br-none bg-brand-soft" : "rounded-bl-none bg-surface"
         }`}
       >
         <span
-          className={`text-sm font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-white"}`}
+          className={`text-sm font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}
         >
           {agent ? "Your AI agent" : "Caller"}
         </span>
-        <span lang="te" className={`text-[1.0625rem] leading-normal ${agent ? "text-ink" : "text-white"}`}>
+        <span lang="te" className="text-[1.0625rem] leading-normal text-ink">
           {turn.te}
         </span>
-        <span className={`text-sm leading-snug ${agent ? "text-ink-muted" : "text-white/85"}`}>
-          {turn.en}
-        </span>
+        <span className="text-sm leading-snug text-ink-muted">{turn.en}</span>
       </span>
     </span>
   );
@@ -57,14 +54,11 @@ function Bubble({ turn, step }: { turn: CallTurn; step: string }) {
 
 export function HeroCall({ className = "" }: { className?: string }) {
   return (
-    <div className={`bg-brand-deep px-5 pt-5 pb-8 ${className}`}>
+    <div className={className}>
       <MockStage label="Example: a caller asks a coaching centre about a batch in Telugu. The AI agent answers in Telugu, and the caller is saved as a lead with their name, the course and a Saturday demo class.">
-        <span className="flex items-center justify-between gap-4">
-          <span className="flex min-w-0 flex-col">
-            <span className="text-base font-semibold text-white">{SAMPLE_BUSINESS}</span>
-            <span className="text-sm text-white/85">Example of an incoming call</span>
-          </span>
-          <Waveform live size="sm" tone="inverse" bars={14} />
+        <span className="flex flex-col">
+          <span className="text-xl font-semibold text-ink">A call to {SAMPLE_BUSINESS}</span>
+          <span className="text-base text-ink-muted">An example</span>
         </span>
 
         <span className="mt-4 flex flex-col gap-2.5">
@@ -73,7 +67,7 @@ export function HeroCall({ className = "" }: { className?: string }) {
           ))}
         </span>
 
-        <span className="mk-sim-step mk-d4 mt-5 flex flex-col gap-3 rounded-2xl bg-surface p-4">
+        <span className="mk-sim-step mk-d4 mt-5 flex flex-col gap-3 rounded-2xl bg-surface p-4 ring-2 ring-brand ring-inset">
           <span className="flex items-baseline justify-between gap-3">
             <span className="text-lg font-semibold text-ink">New lead saved</span>
             <MaskedPhone />

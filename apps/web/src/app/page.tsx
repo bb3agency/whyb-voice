@@ -23,10 +23,8 @@ import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
  * pages that matter most, and it was invisible because nothing renders a `<title>` where a
  * person doing the work would see it.
  *
- * The description is `SITE_DESCRIPTION`, which is the hero's own sentence — not a second
- * description of the product written for robots. `publicLanding.test.tsx` already holds
- * that sentence to this company's claim rules; a separate one would be a claim nothing
- * checks.
+ * The description is `SITE_DESCRIPTION`, the one sentence the structured data and the share
+ * card use too. The hero says less: it is read at a glance on a phone.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/",
@@ -58,7 +56,7 @@ export const metadata: Metadata = publicPageMetadata({
  *
  * ## The shape of the page
  *
- * A product page: a centred promise with the product drawn full width under it, then
+ * A product page: a short promise with a call or the product drawn under it, then
  * chapters that SHOW a screen beside the sentence it proves —
  *
  *   hero → the problem · what changes → how it works → what it does →

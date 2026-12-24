@@ -1743,23 +1743,36 @@ html:has([data-marketing-root]) body {
 
 /*
  * ONE "GET STARTED" ON A PHONE'S FIRST SCREEN. Where the page's hero carries the door
- * (`data-hero-door`), the header's copy of it waits until the hero's has scrolled off.
- * `visibility` as well as opacity, so a hidden button takes no tap and no focus. Without
- * scroll timelines the rule never applies and the header's button simply stands there.
+ * (`data-hero-door`), the header offers "Sign in" until the hero's button has scrolled off,
+ * then the door takes its place. `visibility` as well as opacity, so the hidden one takes no
+ * tap and no focus. Each keyframe names only its hidden end: the other is the link's own
+ * state, which for a signed-in visitor is hidden too. Without scroll timelines the rule never
+ * applies and the header's button simply stands there.
  */
 @supports (animation-timeline: scroll()) {
   @media (max-width: 639.98px) {
-    [data-marketing-root]:has([data-hero-door]) .mk-header-door {
+    [data-marketing-root]:has([data-hero-door]) :is(.mk-header-door, .mk-header-signin) {
       animation: mk-header-door linear both;
       animation-timeline: scroll(root);
-      animation-range: 260px 300px;
+      animation-range: 300px 330px;
+    }
+    [data-marketing-root]:has([data-hero-door]) .mk-header-signin {
+      display: inline-flex;
+      position: absolute;
+      inset-inline-end: 0;
+      animation-name: mk-header-signin;
+      animation-range: 270px 300px;
     }
   }
 }
-/* No end frame: it ends on the button's own state, which a signed-in visitor's is hidden. */
 @keyframes mk-header-door {
   from { opacity: 0; visibility: hidden; }
 }
+@keyframes mk-header-signin {
+  to { opacity: 0; visibility: hidden; }
+}
+/* An SVG bar grows about its own middle, not the drawing's corner. */
+[data-marketing-root] .mk-wave-bar { transform-box: fill-box; }
 
 /* Ambient loops only. Pausing every animation under the attribute would also freeze a
    one-shot entrance on its first frame if it started while the figure was off screen. */
