@@ -376,7 +376,8 @@ Gnani speaks some Clear voices (D-1141). The call opens two sockets,
 Gnani's and the Sarvam stand-in's, so a sentence moves across with no connection to wait for
 (`voice_worker/gnani.py`, `voice_links.py`).
 
-- One change of voice a call at the most. It comes back to Gnani only if the stand-in fails too.
+- One change of voice a call at the most. It comes back to Gnani only if the stand-in fails too, and a
+  caller connected again stays with the stand-in. A Studio stand-in is of the same gender as the voice.
 - The wait for a first sound is **Wait for a Gnani voice to start** (`own_loop_first_sound_ms`, 1200 unless
   changed). While earlier words are still being heard, the wait runs to just before they end, so
   nothing is given up that nobody would have noticed.

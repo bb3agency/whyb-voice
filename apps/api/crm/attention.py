@@ -872,7 +872,9 @@ async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
                 " AND (i.credential_id IS NOT DISTINCT FROM v.account"
                 "  OR (i.credential_id IS NULL AND v.job IS NULL))"
                 " ORDER BY i.created_at DESC LIMIT 1) r ON true "
-                "WHERE t.enabled AND a.deleted_at IS NULL "
+                # A deleted agent, or one whose actions are switched off, tells nobody anything.
+                "WHERE t.enabled AND a.api_actions_enabled AND a.deleted_at IS NULL "
+                "AND a.archived_at IS NULL "
                 "ORDER BY a.created_at, t.created_at, v.job NULLS FIRST"
             ),
             {"window": WINDOW_DAYS},

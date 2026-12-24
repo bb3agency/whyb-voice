@@ -6,7 +6,7 @@ voice_worker_first_calls_test.py`. Words are the redacted transcripts'."""
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -114,6 +114,17 @@ def test_what_tells_a_silent_line_from_an_unheard_person_is_kept() -> None:
     assert (both.wordless_sounds, both.caller_loud_ms) == (3, 3000)
     older = report_quality(loop_report())
     assert older is None or older.wordless_sounds is None, "never a zero nobody counted"
+
+
+def test_what_a_first_part_lost_and_broke_is_in_the_report_of_the_whole_call() -> None:
+    after = loop_report()
+    first = loop_report(stale_audio_ms=7000).model_copy(
+        update={"broke": "RuntimeError", "ended_at": after.ended_at - timedelta(minutes=1)}
+    )
+    both = one_report([first, after])
+    assert (both.stale_audio_ms, both.broke) == (7000, "RuntimeError")
+    quality = report_quality(both)
+    assert quality is not None and quality.stale_audio_s == 7.0
 
 
 # -- call B: whose last words close a call ----------------------------------------------------

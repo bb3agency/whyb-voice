@@ -163,6 +163,8 @@ class CallQuality(BaseModel):
     wordless_sounds: int | None = None
     own_voice_heard: int | None = None
     caller_loud_s: float | None = None
+    #: How long the caller was connected before our loop heard them, when over five seconds.
+    stale_audio_s: float | None = None
     #: The caller's line, measured from its sound (`line_quality.LineReport`): the speech's level
     #: and the noise under it in decibels of full scale, pieces missing inside speech, and how often
     #: and how long the line was broken, the voice too soft, or nothing arrived. `line_gaps_told` is

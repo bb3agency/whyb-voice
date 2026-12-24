@@ -331,6 +331,13 @@ async def test_an_account_only_one_campaign_uses_stops_that_campaign_alone() -> 
         assert (await broken_actions(s)).total == 1
         stopped = await stopped_actions(s)
         assert set(stopped) == {(tool.id, diwali.id)}
+        # Deleting an agent archives it, and it then tells no caller anything.
+        await s.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": varsha},
+        )
+        assert (await broken_actions(s)).total == 0
+        assert await stopped_actions(s) == {}
 
 
 async def test_a_message_that_changes_is_followed_by_a_campaign_s_own_version() -> None:
