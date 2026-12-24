@@ -115,7 +115,9 @@ KEY_REFUSED_STATE: Final = "key_refused"
 _ATTEMPTED_KEY: Final = "call_translation:backfilled:{call_id}"
 _ATTEMPTED_TTL_S: Final = int((BACKFILL_WINDOW + timedelta(days=1)).total_seconds())
 
-_LIVE_TENANTS_SQL: Final = "SELECT id FROM organizations WHERE deleted_at IS NULL ORDER BY id"
+_LIVE_TENANTS_SQL: Final = (
+    "SELECT id FROM organizations WHERE deleted_at IS NULL AND status <> 'churned' ORDER BY id"
+)
 #: One page of a tenant's candidates, newest first, after the (`at`, `id`) keyset of the
 #: previous page. Paged because a call the backfill has tried keeps `failed` (its marker is
 #: in Redis, not here): a single capped read was filled by tried calls and never reached
