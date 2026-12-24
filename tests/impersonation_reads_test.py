@@ -384,6 +384,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "asking, an admin-console surface with no client-realm counterpart"
     ),
     "/v1/ops/platform": "the platform switches — superadmin surface",
+    "/v1/ops/engine-drift/agents": "the agents that differ from what was published, across clients",
     "/v1/ops/healer": (
         "the auto-healer's playbooks, kill switches and paging channels (D-701) — admin "
         "console, platform-wide, never impersonated"
