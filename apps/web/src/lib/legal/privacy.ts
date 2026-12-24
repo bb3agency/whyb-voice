@@ -1004,7 +1004,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           text:
             "This is the largest unanswered question about this product and we would " +
             "rather you met it here than found it in a clause. The 2011 rules define " +
-            "biometric information to include VOICE PATTERNS, and they treat sensitive " +
+            "biometric information to include voice patterns, and they treat sensitive " +
             "personal data more strictly than ordinary personal data — including on " +
             "transfer outside India. Whether the recording of an ordinary business " +
             "telephone call, never used to identify anyone by their voice, is biometric " +
@@ -1028,7 +1028,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: "definitions",
           items: [
             {
-              term: "Your voice is heard and your transcript first read by an Indian COMPANY, which is not the same as staying in India; the dearer voice is spoken by another company; the language models are outside India, and where depends on the model",
+              term: "Your voice is heard and your transcript first read by an Indian company, which is not the same as staying in India; the dearer voice is spoken by another company; the language models are outside India, and where depends on the model",
               detail:
                 "Calls are run by our own program; the entry on the call itself, below, " +
                 "says where. An Indian provider turns what you say into text while you " +
@@ -1037,7 +1037,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "fields out of it. The dearer voice quality is spoken by a separate " +
                 "company with an entry of its own below, because we cannot tell you " +
                 "where it processes. " +
-                "Calling the provider Indian names the COMPANY, not the country " +
+                "Calling the provider Indian names the company, not the country " +
                 "the processing happens in, and until 27 August 2026 this notice let you " +
                 "read it as both. That provider's published privacy policy says personal " +
                 "data may be transferred to and processed in countries outside India, " +

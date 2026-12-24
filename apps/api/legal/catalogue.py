@@ -502,6 +502,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "address is the one mailbox on the new domain. MATERIAL: who the client "
                 "contracts with, and how to reach them, are named differently.",
             ),
+            Revision(
+                "31",
+                False,
+                'Section 8 writes "company" and "voice patterns" in ordinary letters. NOT '
+                "MATERIAL: no word changes, only its capitals.",
+            ),
         ),
         effective_date="2026-12-18",
     ),

@@ -403,6 +403,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:084b7f584a43cedc20eade193cfc6cc9121852cde3e269597777ea65de6b76ee",
       },
+      // Section 8 writes "company" and "voice patterns" in ordinary letters. NOT MATERIAL: no
+      // word changes, only its capitals.
+      {
+        revision: "31",
+        material: false,
+        contentHash: "sha256:daa5e8d4db5d143ce245107baaf7c6ec32783f92829ebe198ca9602db4806864",
+      },
     ],
     effectiveDate: "2026-12-18",
   },
