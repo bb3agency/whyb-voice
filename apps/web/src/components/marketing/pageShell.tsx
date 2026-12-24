@@ -85,10 +85,10 @@ export const CTA_LABEL = "Get started";
  * tall as `CTA_SECONDARY` beside it.
  */
 export const CTA_PRIMARY =
-  "group press inline-flex items-center gap-2 rounded-lg border border-transparent bg-action px-7 py-3.5 text-base font-semibold text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "group press inline-flex min-h-11 items-center gap-2 rounded-full border border-transparent bg-action px-5 py-2 text-base font-emphasis text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 export const CTA_SECONDARY =
-  "press inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-7 py-3.5 text-base font-semibold text-ink hover:border-brand-strong/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "press inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 py-2 text-base font-emphasis text-ink hover:border-brand-strong/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 /**
  * The arrow inside a call to action or a card link, which nudges toward where the link
@@ -257,10 +257,16 @@ function FooterLinks({
  * reviewer looks for them; the others come from `lib/site`, so a page added there is found from
  * every page.
  */
-export function MarketingFooter() {
+export function MarketingFooter({ framed = false }: { framed?: boolean }) {
   return (
-    <footer className="border-t border-line bg-surface print:hidden">
-      <div className={`${SHELL} py-10 sm:py-14`}>
+    <footer className={`bg-surface print:hidden ${framed ? "px-3 sm:px-5" : "border-t border-line"}`}>
+      <div
+        className={
+          framed
+            ? "mx-auto w-full max-w-[73.5rem] border-x border-line px-4 py-14 sm:px-8 lg:py-20"
+            : `${SHELL} py-10 sm:py-14`
+        }
+      >
         <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
           <div>
             {/* The picture carries clear space at its left; the pull puts the drawing over the links. */}
@@ -318,22 +324,29 @@ const PRINTED =
  * paint the marketing-only tokens without either rule reaching the fixed app shells under
  * /c and /admin, and it must be the OUTERMOST element for the `:has()` selector to fire.
  */
-export function MarketingPage({ children }: { children: ReactNode }) {
+export function MarketingPage({
+  children,
+  framed = false,
+}: {
+  children: ReactNode;
+  /** The home page's look: a white ground, and the header as wide as its column. */
+  framed?: boolean;
+}) {
   return (
     // `SmoothScroll` renders a context provider and no element of its own, so the marketing
     // root below is still the outermost ELEMENT — which is what the `:has()` rule and
     // `publicLanding.test.tsx` both require.
     <SmoothScroll>
-      <div data-marketing-root className={`flex min-h-dvh flex-col bg-app text-ink ${PRINTED}`}>
+      <div data-marketing-root className={`flex min-h-dvh flex-col text-ink ${framed ? "bg-surface" : "bg-app"} ${PRINTED}`}>
         {/* The column fills the window, so a short page keeps its footer at the bottom. */}
         {/* At `xl` the header puts ten links ahead of the content on every page. */}
         <LookMarker />
         <SkipLink />
-        <SiteHeader />
+        <SiteHeader framed={framed} />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus:outline-none">
           {children}
         </main>
-        <MarketingFooter />
+        <MarketingFooter framed={framed} />
       </div>
     </SmoothScroll>
   );

@@ -6,15 +6,18 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Home from "@/app/page";
+import RoiPage from "@/app/roi/page";
+import WhyWhybPage from "@/app/why-whyb-voice/page";
 import { HOME } from "@/components/marketing/home/band";
 import { formatINRExact } from "@/lib/numberDisplay";
-import { minuteRate } from "@/lib/api/rateCard";
+import { minuteRate, VOICE_TIERS } from "@/lib/api/rateCard";
+import { INDUSTRIES } from "@/lib/marketing/industries";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
 import { copyUnder, tsSources } from "./copyScan";
 import { relPosix } from "./repoPaths";
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
-import { stubApi } from "./harness";
+import { noReply, stubApi } from "./harness";
 
 /**
  * The landing page — the other screen a stranger sees, and the one with the most room to
@@ -33,28 +36,6 @@ import { stubApi } from "./harness";
  * migration `f1a7c39d5be2` dropped the column (SURFACES §2c). A test is the only thing
  * that notices when one is quietly reintroduced.
  */
-/**
- * The whole page's text, MINUS the ROI calculator (section 03).
- *
- * The calculator is the one section that deliberately shows a price — WHYB Voice's published
- * self-serve rate, as the input to a comparison the buyer drives (see `roiCalculator.tsx`).
- * Its own positive assertions live in "the ROI calculator" describe below. Everywhere ELSE
- * the no-price / no-percent bans stay in full force, so they run against this subtracted
- * text rather than being deleted. Scoping is NOT weakening: the guard still fails the
- * instant a price, plan or stray percentage appears in any other section, which is the
- * surface those bans exist to protect. The calculator is found by the marker its component
- * renders, so a rename of the section heading cannot silently pull it back under the ban.
- */
-function textOutsideCalculator(container: HTMLElement): string {
-  const calc = container.querySelector("[data-roi-calculator]");
-  const full = bodyText(container);
-  if (!calc) return full;
-  const inside = calc.textContent ?? "";
-  // The calculator's text is one contiguous run in the DOM order `textContent` walks, so
-  // removing that substring leaves exactly the rest of the page.
-  return full.replace(inside, "");
-}
-
 /**
  * The page's own words: `<main>`, without the shared chrome.
  *
@@ -118,13 +99,24 @@ beforeEach(() => {
 });
 
 describe("the landing page's claims", () => {
-  it("names no price, plan or fee outside the ROI calculator", async () => {
+  it("prints a price in one place, and it is the served one", async () => {
     const { container } = render(await Home());
-    const text = textOutsideCalculator(container);
-    expect(text).not.toContain("₹");
-    expect(text).not.toMatch(/\bRs\.?\b/);
-    expect(text).not.toMatch(/\/mo\b|per month|per minute|\bfree\b|\btrial\b/i);
-    expect(text).not.toMatch(/pricing|no setup fee/i);
+    const cost = container.querySelector("#cost")?.textContent ?? "";
+    for (const voice of VOICE_TIERS) {
+      expect(cost).toContain(formatINRExact(minuteRate(RATE_CARD, voice)));
+    }
+    const elsewhere = bodyText(container).replace(cost, "");
+    expect(elsewhere).not.toContain("₹");
+    expect(elsewhere).not.toMatch(/\bRs\.?\b/);
+    expect(elsewhere).not.toMatch(/\/mo\b|per month|per minute|\bfree\b|\btrial\b/i);
+    expect(elsewhere).not.toMatch(/pricing|no setup fee/i);
+  });
+
+  it("offers the price page, and no figure, when the rate card did not arrive", async () => {
+    stubApi({ "GET /v1/public/rate-card": noReply() });
+    const { container } = render(await Home());
+    expect(container.querySelector("#cost")?.textContent).not.toMatch(/₹|undefined|NaN/);
+    expect(container.querySelector('#cost a[href="/pricing"]')).not.toBeNull();
   });
 
   it("claims no customers, logos or testimonials", async () => {
@@ -172,7 +164,7 @@ describe("the landing page's claims", () => {
     // The percentage ban is scoped off the calculator (attrition and conversion-rate are
     // legitimate, adjustable inputs there); the uptime/accuracy word bans stay over the
     // WHOLE page, since none of those words belong in a cost tool either.
-    expect(textOutsideCalculator(container)).not.toMatch(/\d+(\.\d+)?\s*%/);
+    expect(bodyText(container)).not.toMatch(/\d+(\.\d+)?\s*%/);
     expect(container.textContent ?? "").not.toMatch(
       /uptime|99\.9|accuracy|instantly|milliseconds/i,
     );
@@ -333,7 +325,7 @@ describe("the landing page's claims", () => {
     // Whether accounts open online is a live setting only `/signup` reads, so the page may
     // promise neither: a build-time sentence here contradicted the button under it.
     expect(container.textContent).not.toMatch(/open accounts online|set up by hand|sign up free/i);
-    expect(container.textContent).toContain("The next page says how to get an account today.");
+    expect(container.textContent).toContain("the next page says how to get an account today.");
     expect(
       screen.queryByRole("link", { name: /Create a workspace/i }),
     ).toBeNull();
@@ -413,109 +405,18 @@ const CARD_TO_SEED: [string, string][] = [
   ["Coaching and colleges", "education"],
 ];
 
-describe("the verticals section", () => {
-  /*
-   * READ OUT OF THE TAB PANEL, not out of "the section the heading is in".
-   *
-   * The band is now a tab widget (`components/marketing/industryTabs.tsx`), so all four
-   * panels are in the DOM at once and each carries two chip lists — the seed's field
-   * labels and the illustrative result. `closest("section")` from the heading therefore
-   * reached the whole band and swept up 35 chips from four verticals. The field list
-   * carries `data-seed-fields` for exactly this: it is the ONE list this assertion is
-   * about, and the marker says so rather than leaving the test to guess by position.
-   */
-  it.each(CARD_TO_SEED)(
-    "shows %s the columns seed.py actually ships",
-    async (card, vertical) => {
-      const { container } = render(await Home());
-      // NOT `getByRole("heading")`: three of the four panels carry the `hidden` attribute,
-      // which is exactly what removes them from the accessibility tree — the property the
-      // tabs pattern depends on, and the reason a role query cannot see them. Every panel is
-      // in the DOM, so the panel is found by its heading's text and the field list read out
-      // of it. That the tabs themselves are reachable is asserted in the a11y sweep.
-      const panels = [...container.querySelectorAll('[role="tabpanel"]')];
-      expect(panels.length).toBe(CARD_TO_SEED.length);
-      const panel = panels.find(
-        (p) => p.querySelector("h3")?.textContent === card,
-      );
-      expect(panel, `${card} has no tab panel`).toBeDefined();
-      expect(container.querySelectorAll('[role="tab"]').length).toBe(
-        CARD_TO_SEED.length,
-      );
-      const chips = [
-        ...(panel?.querySelectorAll("[data-seed-fields] li") ?? []),
-      ].map((li) => li.textContent);
-      expect(chips).toEqual(seedLabels(vertical));
-    },
-  );
-
-  it("does not imply a tested scenario suite behind all four", async () => {
-    const { container } = render(await Home());
-    const text = container.textContent ?? "";
-    // Only `cl_*` and `re_*` cases exist in `tests/fixtures/golden_transcripts.json`, so
-    // exactly two cards may make the stronger claim and the other two must say plainly
-    // that their test calls are not written.
-    expect(
-      text.match(/Tested on sample calls\./g),
-    ).toHaveLength(2);
-    expect(
-      text.match(/Not yet tested on sample calls\./g),
-    ).toHaveLength(2);
+describe("the trades the site describes", () => {
+  it.each(CARD_TO_SEED)("lists for %s the columns a new agent starts with", (name, vertical) => {
+    const trade = INDUSTRIES.find((industry) => industry.name === name);
+    expect(trade?.fields).toEqual(seedLabels(vertical));
   });
-});
 
-/**
- * THE QUALIFICATION-LAYER SECTION — positioning, held to the same rule as every other
- * claim on this page: name a behaviour the product already performs, or leave it out.
- *
- * The three cards map to shipped surfaces (`apps/api/ingest/service.py`'s webhook-in →
- * gate → dial, the per-agent extraction schema driving `crm/columns.py`, the fixed lead
- * status enum in `crm/schemas.py:29`, `pipeline.py::reads_hot`, and
- * `crm/performance.py`'s Calls → Connected → Qualified funnel). What this test guards is
- * the thing a positioning section attracts like nothing else: a borrowed conversion
- * statistic. Every number this play is usually sold with traces back to a study this
- * repository could not read (hbr.org and the rest are egress-blocked here), so hard rule
- * 11 forbids repeating them, and the page argues with the buyer's own arithmetic in the
- * calculator instead. `docs/POSITIONING-QUALIFICATION-LAYER.md` names each refused figure.
- */
-describe("the qualification-layer section", () => {
-  it("makes the argument without a statistic, and without promising a replacement", async () => {
-    const { container } = render(await Home());
-    const heading = screen.getByRole("heading", {
-      name: /Your salespeople should be closing/i,
-    });
-    const section = heading.closest("section");
-    expect(section).not.toBeNull();
-    const text = section?.textContent ?? "";
-
-    // The reframe itself, in as many words: augmentation, not replacement.
-    expect(text).toContain("This is not your team replaced");
-    // No borrowed research: no multiples, no lifts, no "studies show", no percentages.
-    // (The page-wide percentage ban is scoped off the calculator only; this section is
-    // inside its reach anyway, so this is a second, narrower guard on the exact shapes a
-    // conversion claim takes.)
-    expect(text).not.toMatch(/\d+(\.\d+)?\s*%/);
-    expect(text).not.toMatch(/\b\d+(\.\d+)?\s*x\b/i);
-    expect(text).not.toMatch(
-      /stud(y|ies)|research|survey|report(s|ed)? that|on average/i,
-    );
-    expect(text).not.toMatch(
-      /\b(more|higher|faster|better) (conversions?|conversion rate)/i,
-    );
-
-    // And no speed claim the product does not measure. "Instantly" is already banned over
-    // the whole page; the shipped fact is that the gap is TIMED
-    // (`core/alerting.py:611::record_speed_to_lead`), which is what the card says.
-    expect(text).toMatch(/the gap between the form and the dial is timed/i);
-
-    // Three cards, each a heading and a body — the same shape as every other card grid.
-    const cards = [...(section?.querySelectorAll("h3") ?? [])];
-    expect(cards).toHaveLength(3);
-    // The band's eyebrow names its subject, which is the sales team rather than the
-    // calculator that now sits below it.
-    expect(container.textContent).toContain("Your sales team");
-    // The fear this section exists to answer is "does this replace my staff".
-    expect(text).toContain("not to automate your business");
+  it("claims sample calls only for the two trades that have them", () => {
+    // Only `cl_*` and `re_*` cases exist in `tests/fixtures/golden_transcripts.json`.
+    expect(INDUSTRIES.filter((industry) => industry.suite).map((industry) => industry.name)).toEqual([
+      "Clinics",
+      "Property offices",
+    ]);
   });
 });
 
@@ -589,10 +490,8 @@ describe("what the page promises the agent knows", () => {
   it("says instead what the agent really carries, so the omission cannot come back", async () => {
     const { container } = render(await Home());
     const text = container.textContent ?? "";
-    // The capability card: "built into the agent" is the T0 mechanism in the owner's own
-    // words, and since D-658 the honest second half is that nobody approves it first.
-    expect(text).toContain("built into the agent");
-    expect(text).toContain("there is no approval step");
+    // Since D-658 the honest second half is that nobody approves it first.
+    expect(text).toContain("with no approval step");
     expect(text).not.toContain("until a person approves it");
     // The FAQ answer. Both halves are load-bearing: WHERE the answers come from (facts the
     // business added, not the internet) and WHEN they get there (before the call).
@@ -691,7 +590,7 @@ describe("the page's structure asks for one thing, once", () => {
   it("offers the same door under one name, at more than one point on the page", async () => {
     const { container } = render(await Home());
     const toSignup = [...container.querySelectorAll('a[href="/signup"]')];
-    // Header, hero, the block under the calculator, the doors card and the closing panel.
+    // Header, hero, under the prices, and the closing line.
     expect(toSignup.length).toBeGreaterThanOrEqual(4);
 
     const labels = new Set(toSignup.map((a) => (a.textContent ?? "").trim()));
@@ -745,112 +644,24 @@ describe("the page's structure asks for one thing, once", () => {
   });
 
   /**
-   * THE BANDS ARE RANKED, AND THE RANKING IS THE READING ORDER.
-   *
-   * Asserted over the bands' DOM order and their `data-band-weight` ranking, NOT over a
-   * running `<Eyebrow index>`: the page carries no numbering (a running number tells the
-   * reader a landing page is a document to be read in order, and it is scanned), so an
-   * assertion over the indices would be `[] === []` — a guard that passes on an empty page.
-   *
-   * UX-DOCTRINE §10 asks for "a test that fails if the hierarchy regresses, not only that
-   * the content renders", and the regression to catch is the one that already happened:
-   * thirteen bands at one size, arrived at one reasonable-looking band at a time.
+   * SHORT, AND IN THE ORDER AN OWNER ASKS (founder, 24 Dec 2026, of a page sixteen phone screens
+   * long: "a lot of scrolling for a user seeing to making his business productive"). A subject
+   * that needs more than this has a page of its own and is linked to; adding a section here is
+   * a decision to be made against that sentence, not a tidy-up.
    */
-  it("makes its argument in one order, and that order is the DOM order", async () => {
+  it("answers five things in one order, and stops", async () => {
     const { container } = render(await Home());
-    const bands = [
-      ...container.querySelectorAll("main section[data-band-weight]"),
-    ].map((band) => band.id);
-    expect(bands).toEqual([
-      // The problem, and its answer, on one ground.
-      "problem",
-      "outcomes",
-      // How it happens, and the workflow it replaces.
-      "how",
-      // The feature list, which a buyer reads AFTER the promise.
-      "capabilities",
-      // Fit: the language, then the trade.
-      "languages",
-      "industries",
-      // The product itself, and what it does to a sales day.
-      "leads",
-      "sales",
-      // The decision.
-      "cost",
-      // The objections, in the order they are raised.
-      "trust",
-      "faq",
-    ]);
+    const sections = [...container.querySelectorAll("main section")].map((section) => section.id);
+    expect(sections).toEqual(["", "", "capabilities", "trades", "leads", "cost", "faq", ""]);
   });
 
-  it("does not shout every band at the same volume", async () => {
+  it("sets every section's title at one size", async () => {
     const { container } = render(await Home());
-    const bands = [
-      ...container.querySelectorAll("main section[data-band-weight]"),
-    ];
-    const weights = bands.map((band) => band.getAttribute("data-band-weight"));
-
-    // Three ranks, all used. Two would be a hierarchy with nothing quiet in it; one is the
-    // defect this page had.
-    expect(
-      new Set(weights).size,
-      `only these weights are in use: ${[...new Set(weights)].join(", ")}`,
-    ).toBe(3);
-
-    // The three the argument rests on, named. A redesign may re-rank the page — but it has
-    // to say so here, rather than promoting bands until every one is an anchor again.
-    const anchors = bands.filter(
-      (b) => b.getAttribute("data-band-weight") === "anchor",
+    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#trades) h2")].map((title) =>
+      title.className.split(/\s+/).filter((token) => /^(?:sm:|lg:)?(?:text-\[|leading-)/.test(token)).sort().join(" "),
     );
-    expect(anchors.map((b) => b.id)).toEqual(["outcomes", "leads", "cost"]);
-
-    /*
-     * AND THE RANK IS VISIBLE, not merely recorded in an attribute.
-     *
-     * A `data-` attribute is a claim about the design; the `<h2>`'s own class list is the
-     * design. If a later edit normalises the heading classes back to one size, the
-     * attribute would still say "anchor" and this suite would still pass — which is
-     * precisely how the previous version of this page ended up with thirteen identical
-     * headings while every test was green. So the classes are read back, and the three
-     * ranks must be three genuinely different treatments.
-     */
-    // SIZE tokens only. The dark chapter's headings are `text-white` where the rest are
-    // `text-ink`, which is a legitimate difference in COLOUR on an inverted ground and is
-    // not what this assertion is about — comparing whole class strings would fail on it and
-    // teach the next reader to delete the check rather than fix the size.
-    const SIZE =
-      /^(?:sm:|md:|lg:|xl:)?(?:text-(?:\[[^\]]+\]|xs|sm|base|lg|[2-9]?xl)|leading-)/;
-    const sizeOf = (heading: Element): string =>
-      heading.className
-        .split(/\s+/)
-        .filter((token) => SIZE.test(token))
-        .sort()
-        .join(" ");
-
-    const classForWeight = new Map<string, Set<string>>();
-    for (const band of bands) {
-      const heading = band.querySelector("h2");
-      expect(heading, `band #${band.id} has no <h2>`).not.toBeNull();
-      const weight = band.getAttribute("data-band-weight") ?? "";
-      const seen = classForWeight.get(weight) ?? new Set<string>();
-      seen.add(sizeOf(heading!));
-      classForWeight.set(weight, seen);
-    }
-    // One treatment per rank — a rank spelled two ways is the drift that starts a second.
-    for (const [weight, classes] of classForWeight) {
-      expect(
-        [...classes],
-        `weight "${weight}" is spelled ${classes.size} different ways`,
-      ).toHaveLength(1);
-    }
-    // And the three treatments differ from each other.
-    const treatments = new Set(
-      [...classForWeight.values()].map((set) => [...set][0]),
-    );
-    expect(
-      treatments.size,
-      "the three band weights render the same heading class",
-    ).toBe(3);
+    expect(sizes.length).toBeGreaterThan(3);
+    expect(new Set(sizes).size).toBe(1);
   });
 
   /**
@@ -1274,14 +1085,14 @@ describe("the ROI calculator", () => {
   }
 
   it("shows the published price of a minute as its WHYB Voice input", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     // Inside the calculator, never leaking into the rest of the page, which the no-price bans
     // still guard. Read from the fixture rather than typed.
     expect(calc(container).textContent).toContain(`${formatINRExact(minuteRate(RATE_CARD, "studio"))}/min`);
   });
 
   it("computes headcount and recomputes live when call volume changes", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     // Two controls share the "Calls a day" name (a number field and a slider); the
     // spinbutton is the one a buyer types into.
     const callsField = screen.getByRole("spinbutton", { name: "Calls a day" });
@@ -1300,7 +1111,7 @@ describe("the ROI calculator", () => {
   });
 
   it("recomputes the WHYB Voice monthly figure as inputs change", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     // Default 200 × 26 × 2 min × ₹6.00 = ₹62,400.00 — the STUDIO price, because that is
     // the voice the calculator opens on (D-629): no agent can be put on a Clear voice until
     // somebody attests its price, so opening on Clear would quote a rate this buyer
@@ -1314,7 +1125,7 @@ describe("the ROI calculator", () => {
   });
 
   it("exposes an assumptions disclosure, closed by default and labelled illustrative", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     // The calculator now carries two disclosures (the benchmark assumptions and the "How
     // we calculate" note). This asserts the ASSUMPTIONS one — where working days and the
     // telecaller benchmarks now live, collapsed so the two primary inputs stay uncluttered.
@@ -1356,7 +1167,7 @@ describe("the ROI calculator", () => {
   }
 
   it("defaults to the head-to-head comparison and offers the two-stage one", async () => {
-    render(await Home());
+    render(await RoiPage());
     const group = screen.getByRole("radiogroup", {
       name: "What you want WHYB Voice to do",
     });
@@ -1382,7 +1193,7 @@ describe("the ROI calculator", () => {
   });
 
   it("reveals exactly two extra controls in the two-stage mode, both labelled", async () => {
-    render(await Home());
+    render(await RoiPage());
     chooseTwoStage();
     expect(
       screen
@@ -1418,7 +1229,7 @@ describe("the ROI calculator", () => {
   });
 
   it("shows the worked two-stage arithmetic at 200 calls a day and 6-minute conversations", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     chooseTwoStage();
     fireEvent.change(
       screen.getByRole("spinbutton", {
@@ -1448,7 +1259,7 @@ describe("the ROI calculator", () => {
   });
 
   it("says so plainly when the two-stage funnel costs MORE", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     chooseTwoStage();
     // Everything on the list worth a conversation = nothing for a first call to filter, so
     // it is an extra call on top of the same team. A calculator that cannot lose is a
@@ -1467,7 +1278,7 @@ describe("the ROI calculator", () => {
   });
 
   it("points a long-call buyer at the two-stage mode instead of losing the argument", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     // At six minutes the head-to-head comparison is not a comparison of alternatives. The
     // page must name that rather than quietly showing a losing number.
     expect(calc(container).textContent).not.toMatch(/is a sales conversation/);
@@ -1483,14 +1294,14 @@ describe("the ROI calculator", () => {
   });
 
   it("says by how much hiring is cheaper when the comparison goes against us", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     // 3-minute calls: 93,600 for us against 64,000 for two telecallers.
     fireEvent.change(screen.getByRole("spinbutton", { name: "Average call length" }), { target: { value: "3" } });
     expect(calc(container).textContent).toMatch(/hiring costs\s*₹29,600\s*less a\s*month/);
   });
 
   it("prices the telecallers at the cost that was typed, below the pre-filled base pay too", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     fireEvent.change(screen.getByRole("spinbutton", { name: "What one telecaller costs you a month" }), {
       target: { value: "18000" },
     });
@@ -1499,7 +1310,7 @@ describe("the ROI calculator", () => {
   });
 
   it("shows commas, holds a number at the most it takes, and says so", async () => {
-    render(await Home());
+    render(await RoiPage());
     const cost = screen.getByRole("spinbutton", { name: "What one telecaller costs you a month" });
     expect((cost as HTMLInputElement).value).toBe("32,000");
 
@@ -1511,7 +1322,7 @@ describe("the ROI calculator", () => {
   });
 
   it("lets a box be emptied without moving the figures", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     const calls = screen.getByRole("spinbutton", { name: "Calls a day" });
     fireEvent.change(calls, { target: { value: "" } });
     expect((calls as HTMLInputElement).value).toBe("");
@@ -1521,7 +1332,7 @@ describe("the ROI calculator", () => {
   });
 
   it("offers the missed-lead value as an opt-in, off by default", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await RoiPage());
     const toggle = screen.getByRole("checkbox", {
       name: /value of the leads at stake/i,
     });
@@ -1633,7 +1444,7 @@ describe("the marketing pages' decorative grid", () => {
   });
 
   it("renders behind the hero, inside a stacking context, and never over the words", async () => {
-    const { container } = render(await Home());
+    const { container } = render(await WhyWhybPage());
     const hero = container.querySelector("h1")?.closest("section");
     expect(
       hero,

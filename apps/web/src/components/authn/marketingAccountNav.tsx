@@ -31,7 +31,6 @@
  */
 
 import { AppHostLink } from "@/components/marketing/appHostLink";
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -54,12 +53,12 @@ const ACCOUNT_HREF = clientConsoleUrl(CLIENT_ACCOUNT_PATH);
 const LINK_FROM_SM =
   "hidden sm:inline-flex h-10 items-center touch:min-h-11 rounded-lg px-3 text-sm font-emphasis whitespace-nowrap text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:hover:bg-white/5";
 const SIGN_IN_ON_PHONE =
-  "mk-header-signin press hidden items-center min-h-11 rounded-lg text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
+  "mk-header-signin press hidden items-center min-h-11 rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
 // The page's own primary button (`pageShell.CTA_PRIMARY`: its corner, weight and press) at the
 // header's size. On a phone it is drawn at 36px, so the row stays light, and `before` gives the
 // thumb its 44px.
 const PRIMARY =
-  "press relative inline-flex h-9 items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-1 sm:touch:min-h-11 rounded-lg border border-transparent bg-action px-3 text-sm font-semibold whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:h-10 sm:px-4";
+  "press relative inline-flex h-9 items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-1 rounded-full border border-transparent bg-action px-3.5 text-sm font-emphasis whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4";
 
 export interface MarketingAccountNavProps {
   /**
@@ -148,13 +147,12 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
             never moves. */}
         <Link href={CLIENT_SIGN_IN_PATH} className={SIGN_IN_ON_PHONE}>
           {/* Drawn at 36px; the link around it keeps the 44px a thumb needs. */}
-          <span className="inline-flex h-9 items-center rounded-lg border border-ink/20 bg-surface px-4 text-sm font-semibold whitespace-nowrap">
+          <span className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-4 text-sm font-semibold whitespace-nowrap">
             Sign in
           </span>
         </Link>
         <AppHostLink href={ctaHref} className={`mk-header-door ${PRIMARY}`}>
           {ctaLabel}
-          <ArrowRight aria-hidden className="h-3.5 w-3.5" />
         </AppHostLink>
       </AccountLayer>
       <AccountLayer shown={signedIn}>

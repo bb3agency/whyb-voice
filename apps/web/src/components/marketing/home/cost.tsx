@@ -1,163 +1,100 @@
+import { Check } from "lucide-react";
+import Link from "next/link";
 
 import { AppHostLink } from "@/components/marketing/appHostLink";
-import { ArrowRight, Check } from "lucide-react";
+import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
+import {
+  minuteRate,
+  tierLabel,
+  VOICE_TIERS,
+  voiceNotOffered,
+  voiceNotOfferedNotice,
+  type PublicRateCard,
+  type VoiceTier,
+} from "@/lib/api/rateCard";
+import { formatINRExact } from "@/lib/numberDisplay";
 
-import { Reveal } from "@/components/marketing/motion";
-import { CTA_LABEL, CTA_PRIMARY, NUDGE_ARROW } from "@/components/marketing/pageShell";
-import { RoiCalculator } from "@/components/marketing/roiCalculator";
-import type { PublicRateCard } from "@/lib/api/rateCard";
-
-import { Band, Chapter, HOME } from "./band";
+import { Head, NAME, Section, WORDS } from "./frame";
 
 /**
- * CHAPTER 6 — what it costs, and what the maths misses. BANDS 10 AND 11, IN ONE ARGUMENT.
+ * What a minute costs, in one glance.
  *
- * "Why WHYB Voice" (band 11) was headed *"What a cost comparison cannot see"* and sat
- * in its own numbered chapter AFTER the headcount comparison, separated from it by a rule
- * and a colour change — a section whose whole subject is the section above it, presented as
- * a new topic. It is a sub-heading of the cost argument, and it is one here.
- *
- * ## The one place a price appears, and it is served
- *
- * `RoiCalculator` shows WHYB Voice's published self-serve rates as the INPUT to a comparison
- * the buyer drives with their own numbers (D-545, reshaped by D-547). Those rates are
- * FETCHED: `app/page.tsx` awaits `GET /v1/public/rate-card` and hands the card down here.
- * `null` is a first-class answer — the calculator renders "the comparison cannot run right
- * now" rather than a stale figure. **No rupee figure is typed anywhere in this tree**, and
- * `publicLanding.test.tsx` bans one everywhere outside the calculator's own subtree.
- *
- * ## The five are a list, not five more panels
- *
- * They were five `Card`s in a three-column grid, which put five equal boxes on the page
- * immediately after the calculator's own boxes. UX-DOCTRINE §1: one item in a homogeneous
- * list is a ROW inside ONE card, not a card of its own — `Roster.tsx` is the repo's worked
- * example, and it is the difference between a status board and a document. Each row is a
- * behaviour: 24/7 answering (`apps/api/agents/business_hours.py`), concurrency (the engine
- * dials per call, not per desk), no hiring cycle, the same questions every time (the
- * extraction schema, `apps/api/crm/columns.py`), and the dispatch-path invariants — calling
- * hours and DNC (`apps/api/compliance/service.py:208,621`).
- *
- * ## The call to action, offered where the reader has just done work
- *
- * Not a competing call to action: GOV.UK's rule is against multiple DIFFERENT default
- * buttons, and every primary button on this page is one action, one destination, one label
- * (`src/components/marketing/pageShell.tsx::CTA_LABEL`). The three lines under it are risk
- * reversal, and each is enforced in code: a person approves every word before an agent can
- * answer with it (`apps/api/kb/service.py:437::approve_source`,
- * `apps/api/agents/service.py:1193`), a campaign is a draft until somebody launches it
- * (`apps/api/campaigns/service.py:1199`), and pause stops the next dispatch tick
- * (`POST /v1/campaigns/{id}/pause`, `apps/api/campaigns/routes.py:731`).
+ * THE FIGURES ARE SERVED: `app/page.tsx` awaits `GET /v1/public/rate-card` and hands the card
+ * down. `null` is a first-class answer, and then the price page is offered instead of a stale
+ * figure. No rupee figure is typed in this tree (`publicLanding.test.tsx`). The comparison with
+ * hiring lives on `/roi`, whole.
  */
-
-const BEYOND: readonly { title: string; body: string }[] = [
-  {
-    title: "Your phone doesn’t clock out",
-    body:
-      "Evenings, Sundays and festival days are answered at the same rate as a Tuesday " +
-      "morning. There is no shift to staff for them.",
-  },
-  {
-    // No caller count: how many calls run at once is the voice platform's per-account line
-    // limit (`Settings.bolna_max_concurrent_calls`), not ours to promise.
-    title: "A busy hour is not one desk",
-    body:
-      "Several callers at 11am are answered at the same time, not left waiting for the " +
-      "one person already on the phone.",
-  },
-  {
-    title: "Nothing to train, and nothing resigns",
-    body:
-      "No weeks of training, no hiring again when somebody leaves. It is doing the job the day you " +
-      "switch it on, and the same job a year later.",
-  },
-  {
-    title: "The same questions, every single call",
-    body:
-      "The things you said you needed to know get asked whether it is the third call of " +
-      "the day or the ninetieth.",
-  },
-  {
-    title: "The rules on every dial",
-    body:
-      "Calling hours, do-not-call scrubbing and the AI-disclosure answer are enforced on " +
-      "every call rather than left to a person to remember.",
-  },
-];
+const VOICE_WORDS: Record<VoiceTier, string> = {
+  clear: "A clear, natural voice for everyday calls.",
+  studio: "A richer voice, for calls where tone matters.",
+};
 
 /** Three things the buyer keeps control of. Each one is enforced, not promised. */
 const RISK_REVERSAL: readonly string[] = [
-  // The agent, not "every word": its replies are generated on the call, and knowledge an
-  // owner adds goes live on submission (D-658).
+  // The agent, not "every word": its replies are made on the call, and knowledge an owner adds
+  // goes live on submission (D-658).
   "You approve the agent before it goes live",
   "Nothing dials anybody until you launch it",
   "Pause it from your dashboard whenever you want",
 ];
 
+const CELL = "flex flex-col px-4 py-7 sm:px-8 lg:px-12 lg:py-12";
+
 export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
+  const held = rateCard === null ? null : voiceNotOffered(rateCard);
   return (
-    <Chapter tone="app">
-      <Band
-        id="cost"
-        eyebrow="What it costs"
-        weight="anchor"
-        title="Do the maths against hiring, with your own numbers"
-        lede="Type in the numbers you already know. Everything else is filled in and sits behind “Adjust assumptions”, where you can change any of it."
-      >
-        <RoiCalculator rateCard={rateCard} />
-
-        <Reveal>
-          <h3 className="mt-24 text-2xl font-semibold tracking-tight text-balance text-ink sm:mt-32 sm:text-3xl">
-            What a cost comparison cannot see
-          </h3>
-        </Reveal>
-        {/* ONE card divided into five cells — not five cards. See this file's header. */}
-        <Reveal as="section" className="mt-8 overflow-hidden rounded-xl border border-line sm:mt-10">
-          <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-6">
-            {BEYOND.map(({ title, body }, index) => (
-              <li
-                key={title}
-                className={`bg-surface p-5 sm:p-8 ${index < 2 ? "lg:col-span-3" : "lg:col-span-2"} ${
-                  index === BEYOND.length - 1 ? "sm:col-span-2" : ""
-                }`}
-              >
-                <h4 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h4>
-                <p className={`mt-2 max-w-2xl text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
-              </li>
+    <Section id="cost">
+      <Head title="You pay for the minutes you talk">
+        The same price whichever pack you buy, and no charge to set you up.
+      </Head>
+      <div className="grid border-t border-line min-[340px]:grid-cols-2 md:grid-cols-3">
+        {rateCard === null
+          ? null
+          : VOICE_TIERS.map((voice) => (
+              <div key={voice} className={`${CELL} border-line max-[339px]:border-b min-[340px]:first:border-r md:border-r`}>
+                <h3 className={NAME}>{tierLabel(rateCard, voice)}</h3>
+                <p className="mt-3 text-ink sm:mt-6">
+                  <span className="text-4xl leading-none sm:text-5xl font-normal tracking-[-0.03em] tabular-nums">
+                    {formatINRExact(minuteRate(rateCard, voice))}
+                  </span>{" "}
+                  <span className="text-base text-ink-muted max-sm:mt-1 max-sm:block">a minute</span>
+                </p>
+                <p className={`${WORDS} mt-3`}>{VOICE_WORDS[voice]}</p>
+              </div>
             ))}
-          </ul>
-        </Reveal>
-
-        <Reveal as="section" className={`mt-14 ${HOME.panel} sm:mt-20`}>
-          <h3 className="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">
-            Does it work for your business?
-          </h3>
-          <p className={`mt-4 max-w-2xl text-pretty text-ink-muted ${HOME.body}`}>
-            Those figures came out of what you typed, not out of a claim we made. The next
-            step is the agent itself: you tell it about your business, and you hear exactly
-            what it will say before it ever picks up.
+        <div className={`${CELL} border-line max-md:border-t min-[340px]:max-md:col-span-2 ${rateCard === null ? "md:col-span-3" : ""}`}>
+          <h3 className={NAME}>Compared with hiring</h3>
+          <p className={`${WORDS} mt-2`}>
+            Type your calls a day and what one telecaller costs you. See both side by side.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <AppHostLink href="/signup" className={CTA_PRIMARY}>
-              {CTA_LABEL}
-              <ArrowRight aria-hidden className={NUDGE_ARROW} />
-            </AppHostLink>
+          <div className="mt-4 flex flex-wrap gap-2 md:mt-auto md:pt-6">
+            <Link href="/roi" className={CTA_SECONDARY}>
+              Do the maths
+            </Link>
+            <Link href="/pricing" className={CTA_SECONDARY}>
+              All prices
+            </Link>
           </div>
-          {/* THIS ONE STAYS THREE-UP, and the reason is worth writing down because the
-              rest of the page went the other way: it is a CHECKLIST, not a card grid —
-              three ticked half-sentences with no heading, no control and no outcome of
-              their own, which read as one reassurance under one button. Stacking them
-              would spend a third of a screenful restating what the paragraph above just
-              said. They grow with the scale instead. */}
-          <ul className="mt-8 grid gap-3.5 border-t border-line pt-6 sm:grid-cols-3">
-            {RISK_REVERSAL.map((promise) => (
-              <li key={promise} className={`flex items-start gap-2.5 text-ink-muted ${HOME.bodySm}`}>
-                <Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright" strokeWidth={2.5} />
-                {promise}
-              </li>
-            ))}
-          </ul>
-        </Reveal>
-      </Band>
-    </Chapter>
+        </div>
+      </div>
+      {rateCard !== null && held !== null ? (
+        <p className={`${WORDS} border-t border-line px-4 py-5 sm:px-8 lg:px-12`}>
+          {tierLabel(rateCard, held)}: {voiceNotOfferedNotice(rateCard)}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-5 border-t border-line px-4 py-6 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12">
+        <ul className="flex flex-col gap-2.5 lg:flex-row lg:gap-8">
+          {RISK_REVERSAL.map((promise) => (
+            <li key={promise} className="flex items-start gap-2 text-base text-ink-muted">
+              <Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-brand-strong dark:text-brand-bright" strokeWidth={2.5} />
+              {promise}
+            </li>
+          ))}
+        </ul>
+        <AppHostLink href="/signup" className={`${CTA_PRIMARY} shrink-0 self-start lg:self-center`}>
+          {CTA_LABEL}
+        </AppHostLink>
+      </div>
+    </Section>
   );
 }

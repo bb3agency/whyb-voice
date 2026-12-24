@@ -1771,6 +1771,18 @@ html:has([data-marketing-root]) body {
 @keyframes mk-header-signin {
   to { opacity: 0; visibility: hidden; }
 }
+/* The light inside the hero's bubble, turning. Slow enough to be felt rather than watched, and
+   paused with the other loops once the hero has scrolled away. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-marketing-root] .mk-drift { animation: mk-drift 24s linear infinite; }
+}
+@keyframes mk-drift { to { transform: rotate(360deg); } }
+[data-marketing-root] [data-offscreen] .mk-drift { animation-play-state: paused; }
+/* A figure that dissolves into the words standing on its foot. */
+[data-marketing-root] .mk-fade-foot {
+  -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 25%, transparent 92%);
+}
 /* An SVG bar grows about its own middle, not the drawing's corner. */
 [data-marketing-root] .mk-wave-bar { transform-box: fill-box; }
 

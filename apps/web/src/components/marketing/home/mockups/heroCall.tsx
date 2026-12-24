@@ -1,49 +1,26 @@
-import { CALL_TURNS, SAMPLE_BUSINESS, type CallTurn } from "./callCards";
-import { MaskedPhone } from "./kit";
+import { CALL_TURNS, type CallTurn } from "./callCards";
+import { HeroWave } from "./heroWave";
 import { MockStage } from "./stage";
 
 /**
- * The phone hero's picture: a caller asks in Telugu, the agent answers, a lead is saved.
+ * The hero's picture: our logo's speech bubble, alive, and one exchange of a Telugu call under
+ * it that ends in a saved lead.
  *
- * Drawn for a phone rather than scaled down from `HeroProduct`: a table at 328px is
- * unreadable, and the call card there spends its first screen on labels. This one opens on
- * the caller's question, on the page's own ground, with the bubbles as the only panels.
- *
- * The spoken lines are the founder's (`demoCall.json`): the caller's question, the agent's
- * answer and the caller's reply. The lead's rows say only what that caller said.
- *
- * The caller's question is painted at once; the answer, the reply and the lead follow
- * (`mk-sim-step`), once. Every end frame is the resting state, so a reduced-motion reader
- * gets the finished picture.
+ * The bubble's light is our own drawing (`public/brand/home/voice.webp`), turning slowly behind
+ * the wave. The spoken lines are the founder's (`demoCall.json`). The caller's question is
+ * painted at once; the answer and the lead follow (`mk-sim-step`), once. Every end frame is the
+ * resting state, so a reduced-motion reader gets the finished picture.
  */
-
-const SHOWN: readonly { turn: CallTurn; step: string }[] = [
-  { turn: CALL_TURNS[1]!, step: "" },
-  { turn: CALL_TURNS[2]!, step: "mk-sim-step mk-d2" },
-  { turn: CALL_TURNS[3]!, step: "mk-sim-step mk-d3" },
-];
-
-const LEAD = [
-  ["Name", "Kavya"],
-  ["Wants", "EAMCET long-term batch"],
-  ["Demo class", "Saturday morning"],
-] as const;
-
-function Bubble({ turn, step }: { turn: CallTurn; step: string }) {
+function Said({ turn, className = "" }: { turn: CallTurn; className?: string }) {
   const agent = turn.who === "Agent";
   return (
-    <span className={`flex ${agent ? "justify-end" : "justify-start"} ${step}`}>
+    <span className={`flex ${agent ? "justify-end" : "justify-start"} ${className}`}>
       <span
-        className={`flex max-w-[88%] flex-col gap-1 rounded-2xl px-4 py-3 ${
-          agent ? "rounded-br-none bg-brand-soft" : "rounded-bl-none bg-surface"
+        className={`flex max-w-[90%] flex-col gap-0.5 rounded-2xl px-4 py-2.5 ${
+          agent ? "rounded-br-sm bg-brand-soft" : "rounded-bl-sm border border-line bg-surface"
         }`}
       >
-        <span
-          className={`text-sm font-semibold ${agent ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}
-        >
-          {agent ? "Your AI agent" : "Caller"}
-        </span>
-        <span lang="te" className="text-[1.0625rem] leading-normal text-ink">
+        <span lang="te" className="text-base leading-normal text-ink">
           {turn.te}
         </span>
         <span className="text-sm leading-snug text-ink-muted">{turn.en}</span>
@@ -52,36 +29,32 @@ function Bubble({ turn, step }: { turn: CallTurn; step: string }) {
   );
 }
 
-export function HeroCall({ className = "" }: { className?: string }) {
+export function HeroCall() {
   return (
-    <div className={className}>
-      <MockStage label="Example: a caller asks a coaching centre about a batch in Telugu. The AI agent answers in Telugu, and the caller is saved as a lead with their name, the course and a Saturday demo class.">
-        <span className="flex flex-col">
-          <span className="text-xl font-semibold text-ink">A call to {SAMPLE_BUSINESS}</span>
-          <span className="text-base text-ink-muted">An example</span>
-        </span>
-
-        <span className="mt-4 flex flex-col gap-2.5">
-          {SHOWN.map(({ turn, step }) => (
-            <Bubble key={turn.en} turn={turn} step={step} />
-          ))}
-        </span>
-
-        <span className="mk-sim-step mk-d4 mt-5 flex flex-col gap-3 rounded-2xl bg-surface p-4 ring-2 ring-brand ring-inset">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="text-lg font-semibold text-ink">New lead saved</span>
-            <MaskedPhone />
-          </span>
-          <span className="flex flex-col gap-2">
-            {LEAD.map(([label, value]) => (
-              <span key={label} className="flex items-baseline justify-between gap-4 text-base">
-                <span className="shrink-0 text-ink-muted">{label}</span>
-                <span className="text-right font-semibold text-ink">{value}</span>
-              </span>
-            ))}
+    <MockStage
+      label="Example: a caller asks a coaching centre about a batch and its fees in Telugu. The AI agent answers in Telugu and offers a demo class, and a new lead is saved."
+      className="w-full max-w-sm"
+    >
+      <span className="relative mx-auto block size-36 overflow-hidden rounded-[34%] rounded-br-none sm:size-60">
+        <img
+          src="/brand/home/voice.webp"
+          alt=""
+          width={720}
+          height={720}
+          className="mk-drift absolute -inset-1/4 size-[150%] max-w-none"
+        />
+        <HeroWave className="absolute inset-0 m-auto w-[54%]" />
+      </span>
+      <span className="mt-6 flex flex-col gap-2 sm:mt-10">
+        <Said turn={CALL_TURNS[1]!} />
+        <Said turn={CALL_TURNS[2]!} className="mk-sim-step mk-d3" />
+        <span className="mk-sim-step mk-d5 mt-1 flex justify-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1.5 pr-4 pl-3 text-sm font-emphasis text-ink">
+            <span className="size-2 rounded-full bg-brand" />
+            New lead saved
           </span>
         </span>
-      </MockStage>
-    </div>
+      </span>
+    </MockStage>
   );
 }

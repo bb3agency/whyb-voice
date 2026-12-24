@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { StatusPill, Tag } from "./kit";
+import { Tag } from "./kit";
 
 /**
  * One small piece of real UI per capability, so each card in "What it does" SHOWS the job
@@ -72,37 +72,6 @@ export function FollowUpVignette() {
   );
 }
 
-/**
- * Qualification — two leads, sorted, each with the outcome its call came to, and
- * the console's own history line for the alert (`apps/api/crm/service.py`).
- * A lead is made hot by its call's business outcome, one the business marked as moving a lead
- * to Hot (`apps/workers/pipeline.py::reads_hot`, D-841), which is what the alert names.
- */
-export function QualificationVignette() {
-  return (
-    <span className="flex flex-col gap-1.5">
-      <Line className="mk-rise mk-s1">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words font-semibold text-ink">Ravi Kumar</span>
-          <span className="break-words text-[12px] text-ink-muted">Wants to order now</span>
-        </span>
-        <StatusPill status="hot" />
-      </Line>
-      <Line className="mk-rise mk-s2">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words font-semibold text-ink">Sneha Rao</span>
-          <span className="break-words text-[12px] text-ink-muted">Comparing prices</span>
-        </span>
-        <StatusPill status="interested" />
-      </Line>
-      <span className="mk-rise mk-s3 flex items-center gap-2 px-1 text-[12px] text-ink-muted">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-chart-warn" />
-        Hot-lead alert sent by WhatsApp
-      </span>
-    </span>
-  );
-}
-
 /** Appointments — a booked slot and a call-back, as the call's outcome records them. */
 export function AppointmentsVignette() {
   return (
@@ -121,31 +90,6 @@ export function AppointmentsVignette() {
         </span>
         <Tag tone="amber">Call-back</Tag>
       </Line>
-    </span>
-  );
-}
-
-/**
- * Your own tools — the integrations "Recent deliveries", with its real states ("Arrived",
- * "Did not arrive", from `integrations/DeliveryLog.tsx`) and a failure that was retried.
- */
-export function ToolsVignette() {
-  const rows = [
-    { to: "Google Sheet", lead: "Kavya Reddy", status: "Arrived" },
-    { to: "Your CRM", lead: "Ravi Kumar", status: "Did not arrive" },
-    { to: "Your CRM", lead: "Ravi Kumar · retried", status: "Arrived" },
-  ] as const;
-  return (
-    <span className="flex flex-col gap-1.5">
-      {rows.map(({ to, lead, status }, i) => (
-        <Line key={lead} className={`mk-rise mk-s${i + 1}`}>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="break-words font-semibold text-ink">{to}</span>
-            <span className="break-words text-[12px] text-ink-muted">{lead}</span>
-          </span>
-          <Tag tone={status === "Arrived" ? "emerald" : "amber"}>{status}</Tag>
-        </Line>
-      ))}
     </span>
   );
 }

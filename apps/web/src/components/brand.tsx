@@ -131,7 +131,7 @@ export function BrandHeaderMark({ size = 36, className = "" }: { size?: number; 
         alt="WHYB Voice"
         width={size}
         height={size}
-        className={`h-9 w-auto shrink-0 min-[360px]:h-11 sm:h-[52px] ${className}`}
+        className={`h-9 w-auto shrink-0 min-[360px]:h-11 ${className}`}
       />
     </picture>
   );

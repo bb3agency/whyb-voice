@@ -16,23 +16,13 @@ const CLIENT = "app/c/[slug]";
 
 /** `[picture, the console's file or folder, the words both print]`, under `components/marketing`. */
 const SHARED: readonly (readonly [string, string, readonly string[]])[] = [
-  ["home/mockups/heroProduct.tsx", `${CLIENT}/leads`, ["Table", "Desk", "Name or last digits"]],
   ["home/mockups/stepMockups.tsx", `${CLIENT}/agents`, ["What it notes"]],
   ["home/mockups/stepMockups.tsx", `${CLIENT}/campaigns`, ["Add a detail"]],
-  ["home/mockups/stepMockups.tsx", `${CLIENT}/calls`, ["Key moments"]],
-  ["home/mockups/stepMockups.tsx", "lib/callMoments.ts", ["What they said", "Next step"]],
-  [
-    "home/mockups/featureMockups.tsx",
-    `${CLIENT}/calls`,
-    ["Conversation", "What they told you", "Key moments", "Export CSV", "Summary"],
-  ],
   [
     "home/mockups/featureMockups.tsx",
     `${CLIENT}/campaigns`,
     ["Before it can call", "All checks done", "Start campaign", "Numbers on your do-not-call list are always skipped."],
   ],
-  ["home/mockups/leadsWorkspace.tsx", `${CLIENT}/leads`, ["What did they ask for?", "Columns", "Export CSV", "Assigned to me", "Owner", "History"]],
-  ["home/mockups/capabilityVignettes.tsx", `${CLIENT}/integrations`, ["Arrived", "Did not arrive"]],
   ["home/mockups/capabilityVignettes.tsx", `${CLIENT}/knowledge`, ["In use"]],
   [
     "pricing/billingMockups.tsx",
