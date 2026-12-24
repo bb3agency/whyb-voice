@@ -676,9 +676,13 @@ def _dbapi_cause(exc: BaseException) -> BaseException:
 
 
 def _database_busy(exc: BaseException) -> bool:
-    """A statement cancelled by `statement_timeout` or refused by `lock_timeout`."""
+    """A statement cancelled by `statement_timeout` or refused by `lock_timeout`, or no pooled
+    connection free within `db/session._POOL_TIMEOUT_S`, so nothing was asked at all."""
     from psycopg import errors as pg_errors
+    from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
+    if isinstance(exc, PoolTimeoutError):
+        return True
     return isinstance(_dbapi_cause(exc), pg_errors.QueryCanceled | pg_errors.LockNotAvailable)
 
 
@@ -705,7 +709,10 @@ def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:
         alert(
             "ROUTE_HANDLER",
             f"database_busy:{type(_dbapi_cause(exc)).__name__}",
-            detail="a statement was cancelled waiting on the database; answered 503 try-again",
+            detail=(
+                "a statement was cancelled, or no connection was free, waiting on the database; "
+                "answered 503 try-again"
+            ),
             path=path,
         )
         busy = ProblemError(
