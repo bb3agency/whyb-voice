@@ -7,6 +7,7 @@ Linux (CI, VPS) is unaffected.
 
 import asyncio
 import io
+import itertools
 import json
 import os
 import shutil
@@ -82,6 +83,15 @@ async def add_receptionist_for_tests(
     return agent_id, schema_id
 
 
+#: Counted from a random start rather than drawn each time: a whole run binds thousands, and among
+#: so many draws two were sometimes equal, which `uq_phone_numbers_e164_live` refuses.
+_NUMBERS = itertools.count(uuid.uuid4().int % 10**8)
+
+
+def _next_number() -> str:
+    return f"+9180{next(_NUMBERS) % 10**8:08d}"
+
+
 async def bind_number_for_tests(
     session: Any,
     tenant_id: uuid.UUID | str,
@@ -113,7 +123,7 @@ async def bind_number_for_tests(
             "id": number_id,
             "tid": tenant_id,
             "aid": agent_id,
-            "e": e164 or f"+9180{uuid.uuid4().int % 10**8:08d}",
+            "e": e164 or _next_number(),
             "series": series,
             "dlt": dlt_status,
             "prov": held_by,
