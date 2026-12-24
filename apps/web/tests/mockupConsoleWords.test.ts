@@ -16,8 +16,6 @@ const CLIENT = "app/c/[slug]";
 
 /** `[picture, the console's file or folder, the words both print]`, under `components/marketing`. */
 const SHARED: readonly (readonly [string, string, readonly string[]])[] = [
-  ["home/mockups/stepMockups.tsx", `${CLIENT}/agents`, ["What it notes"]],
-  ["home/mockups/stepMockups.tsx", `${CLIENT}/campaigns`, ["Add a detail"]],
   [
     "home/mockups/featureMockups.tsx",
     `${CLIENT}/campaigns`,

@@ -12,6 +12,7 @@ import {
   TalkScene,
 } from "@/components/marketing/scenes/scenes";
 import { GUIDES } from "@/lib/marketing/content";
+import { lookup } from "@/lib/lookup";
 
 /** `/guides/<slug>`: one question an owner searches for, answered with its sources (D-1180). */
 /** The picture that answers the guide's question, where one does. */
@@ -47,6 +48,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GuidePage({ params }: Props) {
   const page = await find(params);
-  const Scene = page ? SCENES[page.slug] : undefined;
+  const Scene = page ? lookup(SCENES, page.slug) : undefined;
   return ContentPage({ kind: "guides", page, scene: Scene ? <Scene /> : null });
 }

@@ -17,6 +17,7 @@ import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { JOBS, type JobCopy } from "@/lib/marketing/jobs";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { JOB_PAGES } from "@/lib/site";
+import { lookup } from "@/lib/lookup";
 
 /** The copy for one job page; a slug with none is a build error, not an empty page. */
 export function jobCopy(slug: string): JobCopy {
@@ -42,7 +43,7 @@ const SCENES: Readonly<Record<string, () => ReactElement>> = {
 export async function JobPage({ slug }: { slug: string }) {
   const job = jobCopy(slug);
   const card = await fetchPublicRateCard();
-  const Scene = SCENES[slug] ?? SCENES.receptionist;
+  const Scene = lookup(SCENES, slug) ?? SCENES.receptionist;
   const others = JOB_PAGES.filter((page) => page.slug !== slug);
   return (
     <MarketingPage>
