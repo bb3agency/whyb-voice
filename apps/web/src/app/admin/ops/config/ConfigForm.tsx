@@ -36,7 +36,7 @@ import {
   validateDraft,
   valueOf,
 } from "./configControl";
-import { canReset, etagOf, resetLabel } from "./configField";
+import { canReset, etagOf, resetLabel, storedIsIgnored } from "./configField";
 import { useDisplayValue } from "./useDisplayValue";
 
 /** The server's minimum for a reason (`ConfigSetIn.reason`). */
@@ -162,7 +162,9 @@ export function ConfigForm({
   const cardRefusals = cardRefusalSentences(save.error);
   const unavailable =
     !reverting && typeof next === "string" ? (optionFor(field, next)?.unavailable_reason ?? null) : null;
-  const canRevert = canReset(field) && JSON.stringify(field.value) !== JSON.stringify(field.default);
+  const canRevert =
+    canReset(field) &&
+    (storedIsIgnored(field) || JSON.stringify(field.value) !== JSON.stringify(field.default));
 
   const button = useRef<HTMLButtonElement>(null);
   const ownReason = useRef<HTMLInputElement>(null);

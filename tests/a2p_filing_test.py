@@ -33,6 +33,7 @@ from tests.a2p_declaration_test import (
     _declare,
     _gate,
     _org_headers,
+    _second_number,
     _today,
     _version_1_row,
 )
@@ -113,6 +114,26 @@ async def test_only_a_current_authorisation_gives_numbers_to_file() -> None:
 
     await _declare(tenant_id, [], withdraw=True)
     assert (await _status(tenant_id)).numbers == ()
+
+
+async def test_a_released_number_is_not_asked_for_and_a_filed_one_stays() -> None:
+    tenant_id, agent_id = await _tenant("a2p-file-released")
+    kept = (await _agent_numbers(tenant_id, agent_id))[0]
+    _id, filed = await _second_number(tenant_id)
+    _id, given_up = await _second_number(tenant_id)
+    own = "+918045678901"  # the client's own, so we hold no row for it
+    await _declare(tenant_id, [kept, filed, given_up, own])
+    admin_id, _headers = await _operator()
+    await _file(tenant_id, [filed], admin_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE e164 = ANY(:n)"),
+            {"n": [filed, given_up]},
+        )
+
+    status = await _status(tenant_id)
+    assert {n.number for n in status.numbers} == {kept, filed, own}
+    assert set(status.unfiled) == {kept, own}
 
 
 async def test_a_filing_is_refused_for_a_number_not_authorised_or_badly_recorded() -> None:

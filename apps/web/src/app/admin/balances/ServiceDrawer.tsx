@@ -221,9 +221,12 @@ function Record({ service }: { service: ServiceBalance }) {
         event.preventDefault();
         if (!entry) return;
         saving.mutate(entry, {
-          onSuccess: () => {
+          // From the answer: `service` here is still the one before this save.
+          onSuccess: (saved) => {
             setAmount("");
-            setOn(service.allowance?.resets_on ?? null);
+            setOn(saved.allowance?.resets_on ?? null);
+            setLimit(saved.allowance?.limit ?? "");
+            setUsedSoFar(saved.allowance?.used ?? "");
           },
         });
       }}

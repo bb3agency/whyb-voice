@@ -27,7 +27,7 @@ import {
 import { AppliesLine } from "./AppliesLine";
 import { ConfigForm } from "./ConfigForm";
 import { appliesCopy, confirmPhrase, engineOnlyLabel, lockedReason, settingState } from "./configControl";
-import { canReset, etagOf, resetLabel } from "./configField";
+import { canReset, etagOf, resetLabel, storedIsIgnored } from "./configField";
 import { settingAnchor } from "./configSections";
 import { useDisplayValue } from "./useDisplayValue";
 
@@ -148,6 +148,12 @@ export function ConfigRow({
       <div id={detailsId} hidden={!detailed} className="mt-2">
         <TechnicalDetails field={field} recessive={recessive} />
       </div>
+
+      {storedIsIgnored(field) && (
+        <p className="mt-1 max-w-prose text-meta text-warn">
+          The saved choice no longer works, so the default is used. Change it, or reset it.
+        </p>
+      )}
 
       {suggested !== undefined && suggested !== field.value && (
         <p className="mt-1 max-w-prose text-meta text-warn [overflow-wrap:anywhere]">
@@ -312,7 +318,17 @@ function ResetDialog({
       }}
     >
       <p className="text-ink [overflow-wrap:anywhere]">
-        It goes from {shown(field.value)} to <span className="font-semibold">{shown(field.default)}</span>.
+        {storedIsIgnored(field) ? (
+          <>
+            The saved choice is taken away. <span className="font-semibold">{shown(field.default)}</span>{" "}
+            stays in use.
+          </>
+        ) : (
+          <>
+            It goes from {shown(field.value)} to{" "}
+            <span className="font-semibold">{shown(field.default)}</span>.
+          </>
+        )}
         {applies.applies !== "live" && <> {applies.sentence}</>}
       </p>
       {high && field.control.risk_reason && <p>{field.control.risk_reason}</p>}
