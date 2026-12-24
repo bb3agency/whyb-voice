@@ -8,9 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import RoiPage from "@/app/roi/page";
 import { HOME } from "@/components/marketing/home/band";
+import { TryLine } from "@/components/marketing/home/tryLine";
 import { formatINRExact } from "@/lib/numberDisplay";
-import { minuteRate, VOICE_TIERS } from "@/lib/api/rateCard";
-import { TRADES } from "@/lib/marketing/content";
+import { minuteRate, VOICE_TIERS, type PublicRateCard } from "@/lib/api/rateCard";
+import { PICKER_TRADES } from "@/lib/marketing/tradeCalls";
+import { INTEGRATIONS, TRADES } from "@/lib/marketing/content";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
@@ -99,8 +101,15 @@ beforeEach(() => {
 });
 
 describe("the landing page's claims", () => {
-  it("prints a price in one place, and it is the served one", async () => {
+  it("prints a price in the cost section and beside the first and last button, and it is the served one", async () => {
     const { container } = render(await Home());
+    const beside = [...container.querySelectorAll("[data-try-line]")];
+    expect(beside).toHaveLength(2);
+    // The switch was not read here, so the line may not promise a trial; the fixture holds back Clear.
+    for (const line of beside) {
+      expect(line.textContent?.trim()).toBe(`From ${formatINRExact(minuteRate(RATE_CARD, "studio"))} a minute.`);
+      line.remove();
+    }
     const cost = container.querySelector("#cost")?.textContent ?? "";
     for (const voice of VOICE_TIERS) {
       expect(cost).toContain(formatINRExact(minuteRate(RATE_CARD, voice)));
@@ -110,6 +119,25 @@ describe("the landing page's claims", () => {
     expect(elsewhere).not.toMatch(/\bRs\.?\b/);
     expect(elsewhere).not.toMatch(/\/mo\b|per month|per minute|\bfree\b|\btrial\b/i);
     expect(elsewhere).not.toMatch(/pricing|no setup fee/i);
+  });
+
+  it("offers a free trial only while the server says accounts open online", () => {
+    const say = (open: boolean, card: PublicRateCard | null) => {
+      const { container, unmount } = render(<TryLine open={open} rateCard={card} />);
+      const said = container.textContent?.trim();
+      unmount();
+      return said;
+    };
+    const sold = { ...RATE_CARD, voice_not_offered: null };
+    const from = formatINRExact(minuteRate(sold, "clear"));
+    expect(say(true, sold)).toBe(`Free trial, no card needed. Then from ${from} a minute.`);
+    expect(say(true, null)).toBe("Free trial, no card needed.");
+    expect(say(false, sold)).toBe(`From ${from} a minute.`);
+    expect(say(false, null)).toBe("");
+    // The dearer voice's price where the cheaper one cannot be sold.
+    expect(say(false, { ...RATE_CARD, voice_not_offered: "clear" })).toBe(
+      `From ${formatINRExact(minuteRate(RATE_CARD, "studio"))} a minute.`,
+    );
   });
 
   it("offers the price page, and no figure, when the rate card did not arrive", async () => {
@@ -622,7 +650,8 @@ describe("the page's structure asks for one thing, once", () => {
     const hero = container.querySelector("h1")?.closest("section");
     expect(hero, "the hero section did not render").not.toBeNull();
 
-    const words = [...hero!.querySelectorAll("h1, p, li")];
+    // The line under the buttons is what starting costs, not more of the pitch.
+    const words = [...hero!.querySelectorAll("h1, p:not([data-try-line]), li")];
     expect(words.map((el) => el.tagName)).toEqual(["H1", "P"]);
     const said = words.map((el) => el.textContent ?? "").join(" ");
     // Both halves of the product: it answers, and it calls out.
@@ -652,7 +681,7 @@ describe("the page's structure asks for one thing, once", () => {
   it("answers what an owner asks, in one order, and stops", async () => {
     const { container } = render(await Home());
     const sections = [...container.querySelectorAll("main section")].map((section) => section.id);
-    expect(sections).toEqual(["", "", "capabilities", "leads", "start", "trades", "cost", "rules", "faq", ""]);
+    expect(sections).toEqual(["", "", "trades", "capabilities", "on-call", "leads", "start", "cost", "rules", "faq", ""]);
   });
 
   it("shows every kind of call at once, each with the page that explains it", async () => {
@@ -675,11 +704,30 @@ describe("the page's structure asks for one thing, once", () => {
 
   it("says of each trade what its own page says", async () => {
     const { container } = render(await Home());
-    const trades = [...container.querySelectorAll("#trades li")];
-    expect(trades).toHaveLength(TRADES.length);
+    expect(container.querySelectorAll("#trades button")).toHaveLength(TRADES.length);
     for (const { slug, answer } of TRADES) {
-      expect(container.querySelector(`#trades a[href="/industries/${slug}"] p`)?.textContent).toBe(answer);
+      const shown = container.querySelector(`#trades [data-trade="${slug}"]`);
+      expect(shown?.textContent).toContain(answer);
+      expect(shown?.querySelector(`a[href="/industries/${slug}"]`)).not.toBeNull();
     }
+  });
+
+  it("shows one trade's call at a time, the one that was picked", async () => {
+    const { container } = render(await Home());
+    const showing = () =>
+      [...container.querySelectorAll("#trades [data-trade]:not(.invisible)")].map((el) => el.getAttribute("data-trade"));
+    expect(showing()).toEqual([PICKER_TRADES[0]!.slug]);
+    fireEvent.click(screen.getByRole("button", { name: "Restaurants" }));
+    expect(showing()).toEqual(["restaurants"]);
+    expect(screen.getByRole("button", { name: "Restaurants" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("links every thing it does on a call, and every place leads come from, to its page", async () => {
+    const { container } = render(await Home());
+    const hrefs = [...container.querySelectorAll("#on-call a")].map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs).toHaveLength(11);
+    const pages = new Set(INTEGRATIONS.map(({ slug }) => `/integrations/${slug}`));
+    for (const href of hrefs) expect(pages).toContain(href);
   });
 
   it("sets every section's title at one size", async () => {

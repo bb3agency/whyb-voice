@@ -6,12 +6,15 @@ import { Closing } from "@/components/marketing/home/closing";
 import { Connects } from "@/components/marketing/home/connects";
 import { Cost } from "@/components/marketing/home/cost";
 import { Hero } from "@/components/marketing/home/hero";
+import { OnCall } from "@/components/marketing/home/onCall";
 import { Questions } from "@/components/marketing/home/questions";
 import { Rules } from "@/components/marketing/home/rules";
 import { Screens } from "@/components/marketing/home/screens";
 import { Start } from "@/components/marketing/home/start";
 import { Trades } from "@/components/marketing/home/trades";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
+import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
+import { TRADES } from "@/lib/marketing/content";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
 
@@ -41,10 +44,11 @@ export const metadata: Metadata = publicPageMetadata({
  * carries, in its own header, the shipped surface behind every sentence in it. What is
  * deliberately ABSENT, because a redesign is exactly when absences get quietly reinstated:
  *
- * - **No prices, with ONE exception.** D-11's managed pricing is negotiated per client. The
- *   ROI calculator shows the published self-serve rates as the INPUT to a comparison the
- *   buyer drives — and those rates are FETCHED from `GET /v1/public/rate-card` below, never
- *   typed (D-545, D-547). `publicLanding.test.tsx` bans a price everywhere else.
+ * - **No typed price.** Every rupee figure is FETCHED from `GET /v1/public/rate-card` below
+ *   (D-545, D-547): the cost section, and the one line beside the first and last button.
+ *   `publicLanding.test.tsx` bans a price everywhere else.
+ * - **No free trial while accounts are closed.** That line says it only when the server's own
+ *   switch says accounts open online (`self_serve_signup`).
  * - **No customer counts, logos, testimonials or case studies.** There is no client #1 in
  *   production (ROADMAP M2); the founder's decision of 5 Sep 2026 is that the proof section
  *   is OMITTED rather than filled with placeholders.
@@ -61,8 +65,8 @@ export const metadata: Metadata = publicPageMetadata({
  * So every subject an owner asks about is here as a picture and one line, and the long answer is
  * on a page of its own. One column between two hairlines (`home/frame.tsx`):
  *
- *   hero → works with → the kinds of call → the console → how to start → the trades → price →
- *   the rules → questions → closing
+ *   hero → works with → a call of the visitor's own trade → the kinds of call → what it does
+ *   during one → the console → how to start → price → the rules → questions → closing
  *
  * ## Motion
  *
@@ -82,20 +86,22 @@ export default async function Home() {
   //
   // No `try` around it — `fetchPublicRateCard` never throws; it logs and returns null. A
   // `catch` here would be a second way to say the same thing, and the one that drifts.
-  const rateCard = await fetchPublicRateCard();
+  const [rateCard, options] = await Promise.all([fetchPublicRateCard(), readSignInOptionsOnServer()]);
+  const open = options?.self_serve_signup === true;
 
   return (
     <MarketingPage>
-      <Hero />
+      <Hero open={open} rateCard={rateCard} />
       <Connects />
+      <Trades does={Object.fromEntries(TRADES.map(({ slug, answer }) => [slug, answer]))} />
       <Capabilities />
+      <OnCall />
       <Screens />
       <Start />
-      <Trades />
       <Cost rateCard={rateCard} />
       <Rules />
       <Questions />
-      <Closing devSlug={process.env.NEXT_PUBLIC_DEV_ORG_SLUG} />
+      <Closing devSlug={process.env.NEXT_PUBLIC_DEV_ORG_SLUG} open={open} rateCard={rateCard} />
     </MarketingPage>
   );
 }

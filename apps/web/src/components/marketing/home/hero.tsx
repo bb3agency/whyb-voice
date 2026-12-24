@@ -1,10 +1,12 @@
 import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
+import type { PublicRateCard } from "@/lib/api/rateCard";
 import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
 
 import { Section } from "./frame";
 import { HeroCall } from "./mockups/heroCall";
+import { TryLine } from "./tryLine";
 
 /**
  * The hero: both halves of the product in one line, what a caller gets, the door, and one call
@@ -17,7 +19,7 @@ import { HeroCall } from "./mockups/heroCall";
  * The words carry no entrance: they are the first thing a slow phone paints, and an entrance
  * starts them invisible.
  */
-export function Hero() {
+export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCard | null }) {
   return (
     <Section className="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr]">
       <div className="flex flex-col justify-center px-4 pt-10 pb-9 sm:px-8 lg:py-16">
@@ -38,6 +40,7 @@ export function Hero() {
             See what it does
           </Link>
         </div>
+        <TryLine open={open} rateCard={rateCard} className="mt-4" />
       </div>
       <div className="flex items-center justify-center border-line bg-app px-4 py-9 max-lg:border-t sm:px-8 sm:py-12">
         <HeroCall />

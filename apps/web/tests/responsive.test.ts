@@ -392,7 +392,7 @@ describe("every scroll container can be reached from a keyboard", () => {
       "A phone's row of cards, each named by a link, so Tab walks the row and the browser " +
       "scrolls the focused card into view. The assertion checks for the link.",
     "components/marketing/home/trades.tsx":
-      "A phone's row of links, reached the same way. The assertion checks for the link.",
+      "A phone's row of buttons, reached the same way. The assertion checks for the button.",
     "components/marketing/why/pageHero.tsx":
       "A phone's row of links to the parts of the page. The assertion checks for the link.",
   };

@@ -36,7 +36,7 @@ const JOBS: readonly { name: string; words: string; href: string; picture: React
   },
   {
     name: "Calls a list",
-    words: "Add your list, press start and see who answered. Pause it any time.",
+    words: "Add your list and press start. It tries again when no one picks up.",
     href: "/jobs/campaigns",
     picture: <ListPicture />,
     wide: true,

@@ -11,10 +11,10 @@ const TOOLS: readonly { name: string; mark: string }[] = [
   { name: "Zoho CRM", mark: "zoho.ico" },
 ];
 
-/** The strip under the hero. These are tools it works with, never customers. */
+/** The strip under the hero. These are tools it works with, never customers. A phone leaves it out: the call further down (`onCall.tsx`) names the same tools. */
 export function Connects() {
   return (
-    <Section className="flex flex-wrap items-center gap-x-5 gap-y-4 px-4 py-5 sm:px-8 lg:justify-between">
+    <Section className="flex flex-wrap max-sm:hidden items-center gap-x-5 gap-y-4 px-4 py-5 sm:px-8 lg:justify-between">
       <h2 className="text-base text-ink-muted max-lg:w-full">
         <Link
           href="/integrations"
