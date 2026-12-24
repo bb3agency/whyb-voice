@@ -270,7 +270,7 @@ async def test_after_its_rest_one_call_tries_it_for_all(monkeypatch: pytest.Monk
     assert await hearing_rest.resting()
     with alert_scope() as raised:
         await failed("one", "lost")
-    assert raised == [], "the alarm of the first time is still open"
+    assert raised == ["mayna_hearing_down"], "said again, or it closes as over within the hour"
     assert not await hearing_rest.may_be_asked("two")
     clock["at"] += 61
     assert await hearing_rest.may_be_asked("two")
