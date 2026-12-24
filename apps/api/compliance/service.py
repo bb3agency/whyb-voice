@@ -191,7 +191,7 @@ DIAL_REFUSING_CONSENT_STATUSES: frozenset[str] = frozenset(CONSENT_STATUSES) - {
 #: `campaign_dispatch._dispatch_for_campaign`), and a literal spelled twice is a metric
 #: label and a runbook query that drift apart the first time either is edited.
 BIG_RED_SWITCH_RULE = "big_red_switch"
-BIG_RED_SWITCH_REASON = "Outbound calling is halted platform-wide by the operations team."
+BIG_RED_SWITCH_REASON = "Our operations team has halted outgoing calls for every client."
 
 #: THE DRAIN'S REFUSAL (D-544). Not a halt and not a shed: a planned maintenance window
 #: has opened and the platform has stopped ACCEPTING new work while the work already

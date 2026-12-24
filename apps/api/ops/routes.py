@@ -544,7 +544,7 @@ def platform_confirmation(*, outbound_halted: bool | None, load_shed_mode: str |
             kind="validation",
             code="platform_state_no_change",
             title="Nothing to change",
-            detail="This request changes neither the load-shed mode nor the outbound halt.",
+            detail="This changes neither the slowdown mode nor the halt of outgoing calls.",
             remediation="Send load_shed_mode, outbound_halted, or both.",
         )
     return "+".join(parts)

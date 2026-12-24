@@ -151,11 +151,10 @@ async def _plan_halt(session: AsyncSession, actor: AdminActor, args: Mapping[str
     current = "Halted" if state.outbound_halted else "Dialling normally"
     return Plan(
         object_id="1",
-        title="Stop all outbound calling",
+        title="Halt all outgoing calls",
         summary=(
-            "Halt outbound dialling for every client on the platform, and pull back calls "
-            f"already queued. Outbound is {current.lower()} right now. Inbound answering "
-            "is not affected."
+            "Halt outgoing calls for every client, and pull back calls already queued. "
+            f"Right now: {current.lower()}. Incoming calls are still answered."
         ),
         current=current,
         proposed="Halted",

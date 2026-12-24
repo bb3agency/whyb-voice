@@ -431,7 +431,7 @@ async def place_call_back(
         raise ProblemError(
             kind="dependency",
             code="dial_unconfirmed",
-            title="We could not confirm whether the callback was placed",
+            title="We could not confirm whether the call-back was placed",
             detail=(
                 "The voice platform did not answer us, and it may have started the call anyway."
             ),
