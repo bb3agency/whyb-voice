@@ -33,6 +33,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.integrations import breaker
+from apps.api.integrations.service import sheet_name
 from apps.workers.account_closure import account_recipients
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -79,10 +80,11 @@ async def pause_failing_endpoints(ctx: dict[str, Any]) -> str:
     return f"paused={paused} failed={failed} probed={probed}"
 
 
-def destination_words(kind: str, url: str | None) -> str:
-    """How the client's notice names the destination."""
+def destination_words(kind: str, url: str | None, *, name: str | None = None) -> str:
+    """How the client's notice names the destination. `name` is a spreadsheet's own: a business
+    may have one for each campaign and line (D-1178)."""
     if kind == "google_sheets":
-        return "your Google Sheet"
+        return f"your Google Sheet “{name}”" if name else "your Google Sheet"
     if kind == "leadsquared":
         return "your LeadSquared"
     host = urlsplit(url or "").hostname
@@ -117,7 +119,7 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
         row = (
             await session.execute(
                 text(
-                    "SELECT w.kind, w.url, w.failing_since, w.paused_at, o.name, o.slug "
+                    "SELECT w.kind, w.url, w.failing_since, w.paused_at, o.name, o.slug, w.mapping "
                     "FROM outbound_webhooks w JOIN organizations o ON o.id = w.tenant_id "
                     "WHERE w.id = :id"
                 ),
@@ -127,9 +129,9 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
         if row is None or row[3] is None:
             # Resumed (or switched off) before the notice ran: there is nothing to tell.
             return "not_paused"
-        kind, url, since, _paused_at, business, slug = row
+        kind, url, since, _paused_at, business, slug, mapping = row
         recipients = await account_recipients(session, tenant_id=tenant_id)
-    destination = destination_words(str(kind), url)
+    destination = destination_words(str(kind), url, name=sheet_name(mapping or {}))
     email = compose(business=str(business), destination=destination, since=since, slug=str(slug))
 
     if attempt == 1:
