@@ -1016,8 +1016,7 @@ async def settle(
         ),
         {"id": callback_id, "status": status, "rule": rule, "reason": reason, "call_id": call_id},
     )
-    if status != "completed":
-        await on_call.restate(session, [callback_id])
+    await on_call.restate(session, [callback_id])
 
 
 class CallbackNoLongerClaimedError(Exception):
