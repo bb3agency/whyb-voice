@@ -85,8 +85,26 @@ async def authorised_numbers(
     return declaration.notified_on, declaration.declared_clis
 
 
+async def _released(
+    session: AsyncSession, *, tenant_id: UUID, numbers: Sequence[str]
+) -> frozenset[str]:
+    """Those of `numbers` the tenant has given up. One it brought itself has no row, and stays."""
+    rows = await session.execute(
+        text(
+            "SELECT e164 FROM phone_numbers WHERE tenant_id = :tid AND e164 = ANY(:numbers) "
+            "GROUP BY e164 HAVING bool_and(released_at IS NOT NULL)"
+        ),
+        {"tid": tenant_id, "numbers": list(numbers)},
+    )
+    return frozenset(str(number) for number in rows.scalars())
+
+
 async def filing_status(session: AsyncSession, *, tenant_id: UUID) -> FilingStatus:
-    """The tenant's authorised numbers and our latest filing of each, on its RLS session."""
+    """The tenant's authorised numbers and our latest filing of each, on its RLS session.
+
+    A released number is not asked for: the client can no longer call from it, and its
+    authorisation still names it until the client confirms its numbers again. One already filed
+    stays on the list."""
     authorised_on, numbers = await authorised_numbers(session, tenant_id=tenant_id)
     if not numbers:
         return FilingStatus(authorised_on=authorised_on, numbers=())
@@ -101,11 +119,13 @@ async def filing_status(session: AsyncSession, *, tenant_id: UUID) -> FilingStat
     for clis, filed_on, reference in rows:
         for number in clis or ():
             latest.setdefault(str(number), (filed_on, str(reference)))
+    released = await _released(session, tenant_id=tenant_id, numbers=numbers)
     return FilingStatus(
         authorised_on=authorised_on,
         numbers=tuple(
             NumberFiling(number, *latest[number]) if number in latest else NumberFiling(number)
             for number in numbers
+            if number in latest or number not in released
         ),
     )
 
