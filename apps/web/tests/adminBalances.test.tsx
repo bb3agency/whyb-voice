@@ -173,6 +173,24 @@ describe("the balances page", () => {
     });
   });
 
+  it("keeps the renewal day after the first save", async () => {
+    const path = `${BALANCES_PATH}/cartesia/entries`;
+    const base = { key: "cartesia", name: "Cartesia", kind: "allowance", can_type: ["allowance"] } as const;
+    const before = service({ ...base, can_type: ["allowance"], allowance: null });
+    const after = service({
+      ...base,
+      can_type: ["allowance"],
+      allowance: { used: "10", limit: "200", unit: "credits", resets_on: "2027-01-05" },
+    });
+    await renderAdminRoute(<BalancesPage />, routes(balances([before]), { [`POST ${path}`]: after }));
+    fireEvent.click(await details("Cartesia"));
+    const drawer = await screen.findByRole("dialog");
+    fireEvent.change(within(drawer).getByLabelText("A month"), { target: { value: "200" } });
+    fireEvent.change(within(drawer).getByLabelText("Used so far"), { target: { value: "10" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save the allowance" }));
+    await waitFor(() => expect(within(drawer).getByLabelText(/Renews on/).textContent).toContain("5 Jan 2027"));
+  });
+
   it("offers to stop the daily reminder while one is running", async () => {
     const warned = service({ state: "very_low", warning: { id: "w1", acknowledged_at: null, acknowledged_by: null } });
     const path = `${BALANCES_PATH}/warnings/w1/acknowledge`;
