@@ -50,10 +50,11 @@ from apps.api.agents.hosted_voices import (
     is_own_stack_clear,
     offered_hosted_voices,
     parse_hosted_voice_id,
+    speaks_here,
     studio_key_ready,
 )
 from apps.api.agents.voice_offer import tts_price_is_billable
-from apps.api.agents.voice_pick import gender_of, studio_hindrance
+from apps.api.agents.voice_pick import stated_gender, studio_hindrance, voice_gender
 from apps.api.agents.voice_stamp import ENGINE_VOICE
 from apps.api.agents.voice_tuning import is_studio_voice
 from apps.api.billing.engine_minutes import attested_rate_keys
@@ -62,6 +63,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
+from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.clear_companies import GNANI, KOYAL, heard_voice_id
 from apps.api.engine.hosted_platform import engine_platform_label
@@ -101,12 +103,18 @@ def failure_domain(voice_id: str | None) -> str:
 
 def heard_voice(voice_id: str, tenant_id: UUID, language: str) -> str:
     """The voice whose sound failed: an agent on a Gnani or Koyal voice its account may not use, or
-    that does not speak the agent's language, is heard in the Sarvam stand-in, so that is the
-    company to ask and to move away from."""
+    that does not speak the agent's language, is heard in the Sarvam stand-in, and on Bolna in a
+    Sarvam voice too, so that is the company to ask and to move away from."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source != "engine":
         return voice_id
-    return hosted_voice_id("engine", heard_voice_id(ref.vendor_id, tenant_id, language))
+    heard = heard_voice_id(
+        ref.vendor_id,
+        tenant_id,
+        language,
+        on_our_loop=speaks_here(acting_engine_name(), voice_id),
+    )
+    return hosted_voice_id("engine", heard)
 
 
 # --- the record of working voices ---------------------------------------------------------
@@ -228,7 +236,7 @@ def _fits(
 ) -> bool:
     if row.voice_id == failed or failure_domain(row.voice_id) == domain:
         return False
-    if gender_of(row.gender) != gender:
+    if stated_gender(row) != gender:
         return False
     return not row.languages or language in row.languages
 
@@ -244,16 +252,7 @@ async def backup_voices(
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
         offered = await offered_hosted_voices(session, tenant_id=tenant_id)
-    gender = next((gender_of(r.gender) for r in offered if r.voice_id == failed), None)
-    if gender is None:
-        async with untenanted_session() as session:
-            stated = (
-                await session.execute(
-                    text("SELECT gender FROM platform_voice_catalog WHERE voice_id = :v"),
-                    {"v": failed},
-                )
-            ).scalar()
-        gender = gender_of(None if stated is None else str(stated))
+        gender = await voice_gender(session, failed)
     domain = failure_domain(heard_voice(failed, tenant_id, language))
     studio_ok = await studio_hindrance(tenant_id) is None
     priced = tts_price_is_billable(STUDIO_VOICE_PROVIDER)
