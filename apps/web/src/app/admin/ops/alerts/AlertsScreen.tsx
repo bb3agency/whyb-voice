@@ -6,6 +6,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { WriteFailure } from "@/app/admin/writeFailure";
+import { sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
@@ -328,8 +329,8 @@ function Board({ report }: { report: AlertReport }) {
       <Drawer
         open={opened !== undefined}
         onClose={() => setOpenId(null)}
-        title={opened?.code ?? ""}
-        description={opened ? `${severityLabel(opened.severity)}. ${openLine(opened)}` : undefined}
+        title={opened ? alarmWords(opened.code) : ""}
+        description={opened ? `${severityLabel(opened.severity)}. ${openLine(opened)}. ${opened.code}` : undefined}
         initialFocus="container"
       >
         {opened && <EpisodeDetail episode={opened} />}
@@ -340,6 +341,14 @@ function Board({ report }: { report: AlertReport }) {
 
 function episodeId(episode: AlertEpisode): string {
   return episode.id;
+}
+
+/** Short forms a code writes in small letters. */
+const SHORT_FORMS = /\b(ai|api|crm|dnc|fx|gst|id|ip|kb|kek|kyc|llm|otp|pg|pii|sla|sms|stt|tls|tts|ucc|url|wal)\b/gi;
+
+/** An alarm's code as words: `kb_sync_stuck` is "KB sync stuck". */
+function alarmWords(code: string): string {
+  return sentenceCase(code).replace(SHORT_FORMS, (short) => short.toUpperCase());
 }
 
 function openLine(episode: AlertEpisode): string {
@@ -378,8 +387,12 @@ const COLUMNS = (open: (id: string) => void): DataColumn<AlertEpisode>[] => [
           onClick={() => open(episode.id)}
           className="rounded-sm text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          <MonoValue className="break-all text-ink">{episode.code}</MonoValue>
+          <span className="font-semibold text-ink [overflow-wrap:anywhere]">{alarmWords(episode.code)}</span>
         </button>
+        {/* The code as it is: the runbook's alarm index is looked up by it. */}
+        <p className="text-meta text-ink-muted">
+          <MonoValue className="break-all">{episode.code}</MonoValue>
+        </p>
         {/* Open episodes carry their severity's tone so the live ones stand out from the
             stopped history below them; a stopped one is plain muted text. */}
         {episode.cleared_at === null ? (

@@ -74,8 +74,12 @@ function routes(episodes: AlertEpisode[], extra: Record<string, unknown> = {}) {
   };
 }
 
+/** The row says the code in words; the code itself stands under it for the runbook. */
+const asWords = (code: string) => code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " ");
+
 async function openDrawer(code: string): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: code }));
+  fireEvent.click(await screen.findByRole("button", { name: asWords(code) }));
+  expect(screen.getAllByText(code, { exact: false }).length).toBeGreaterThan(0);
   return screen.findByRole("dialog");
 }
 
