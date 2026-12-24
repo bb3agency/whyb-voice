@@ -142,11 +142,10 @@ class FlagSpec:
 FLAGS: Final[dict[str, FlagSpec]] = {
     "call_timing_breakdown": FlagSpec(
         description=(
-            "Show the per-call timing breakdown (STT, LLM and TTS segments, and the "
-            "engine's own turn latency) on this client's call detail screen, once those "
-            "numbers exist. A DEBUG VIEW: it would change nothing about how a call is "
-            "placed, answered, metered or billed, and is invisible to the client's own "
-            "callers. Leave it off — there is nothing behind it yet."
+            "Show how long each part of a call took on this client's call detail screen. "
+            "It would change nothing about how a call is placed, answered, metered or "
+            "billed. Leave it off: no screen reads it yet. Our own view of call timings is "
+            "Ops, Voice response time."
         ),
         default=False,
         # NOTHING READS THIS, and the console says so beside the switch. It is declared
@@ -154,18 +153,10 @@ FLAGS: Final[dict[str, FlagSpec]] = {
         # wiring the view is its own change, because introducing a mechanism and rewiring
         # a feature in one diff is unreviewable.
         consumed_by=None,
-        # This description USED TO SAY the view "renders numbers we already record on the
-        # call row", and that stopped being true when `calls.latency` — the column that
-        # held {stt_ms, llm_ttft_ms, tts_ttfa_ms, turn_p50, turn_p95} and was written by
-        # nothing — was dropped in migration f1a7c39d5be2. So the flag gated a screen
-        # that had no data, over a sentence promising data that did not exist.
         blocked_by=(
-            "the numbers themselves. The in-call audio path runs inside the rented engine "
-            "(D-33), so nothing we trace is inside it, and the vendor's own per-component "
-            "timings are neither the same measurements nor validated against a stopwatch "
-            "— which is OPERATIONS §2 pilot gate 4, and needs a real call placed on the "
-            "voice platform. `calls.latency` was dropped in migration f1a7c39d5be2 for exactly "
-            "this reason; the gate is what re-opens both."
+            "a decision that a client should see call timings at all. Our own call loop "
+            "measures them on every call and Ops, Voice response time shows them to operators; "
+            "nothing on the client's call page reads this switch."
         ),
     ),
 }
