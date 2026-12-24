@@ -43,7 +43,7 @@ function Connection({ endpoint }: { endpoint: Endpoint }) {
     endpoint.kind === LEADSQUARED_KIND
       ? endpoint.secret_fingerprint
         ? "Its keys are saved"
-        : "Nothing is sent, its keys were removed. Add it again, then stop this one."
+        : "Its keys are gone. Add it again, then stop this one."
       : endpoint.kind !== SHEET_KIND
         ? "Signed, so you know it is us"
         : endpoint.secret_fingerprint
