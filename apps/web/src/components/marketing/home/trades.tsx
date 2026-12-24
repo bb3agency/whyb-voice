@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { INLINE_LINK } from "@/components/marketing/pageShell";
+import { INLINE_LINK, LONE_LINK } from "@/components/marketing/pageShell";
 import { PICKER_TRADES, type TradeCall } from "@/lib/marketing/tradeCalls";
 
 import { Section, TRAY, WORDS } from "./frame";
@@ -79,7 +79,7 @@ export function Trades() {
           ))}
         </ul>
       </div>
-      <div className="grid grid-cols-1 px-3 pb-6">
+      <div className="grid grid-cols-1 px-4 pb-6 sm:px-8 lg:px-3">
         {PICKER_TRADES.map(({ slug, label, call }) => (
           <div
             key={slug}
@@ -90,9 +90,9 @@ export function Trades() {
           >
             <h3 className="sr-only">{label}</h3>
             <Call call={call} />
-            <p className={`${WORDS} mt-3 flex flex-wrap justify-between gap-x-6 px-1 sm:px-5`}>
+            <p className={`${WORDS} mt-3 flex flex-wrap items-center justify-between gap-x-6 lg:px-5`}>
               <span>An example call, written in English.</span>
-              <Link href={`/industries/${slug}`} className={INLINE_LINK}>
+              <Link href={`/industries/${slug}`} className={`${INLINE_LINK} ${LONE_LINK}`}>
                 More for {label.toLowerCase()}
               </Link>
             </p>

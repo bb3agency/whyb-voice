@@ -89,23 +89,25 @@ export function CallTypes() {
             key={name}
             className="flex w-[min(17.5rem,76vw)] shrink-0 snap-center flex-col-reverse justify-end sm:w-80 lg:block lg:w-1/2 lg:pr-12"
           >
-            <div className="pt-5 lg:pt-0 lg:pb-5">
+            <div className="pt-2.5 lg:pt-0 lg:pb-5">
               <h3>
                 <button
                   type="button"
                   aria-pressed={on}
                   onClick={() => setChosen(i)}
-                  className={`w-full cursor-pointer rounded-sm text-left text-lg leading-6 font-emphasis transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong max-lg:text-ink lg:py-1 lg:text-2xl lg:leading-8 lg:font-normal ${
+                  className={`w-full cursor-pointer rounded-sm text-left text-lg leading-6 font-emphasis transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong max-lg:py-2.5 max-lg:text-ink lg:py-1 lg:text-2xl lg:leading-8 lg:font-normal ${
                     on ? "text-ink" : "text-ink-faint hover:text-ink"
                   }`}
                 >
                   {name}
                 </button>
               </h3>
-              <p className={`${WORDS} mt-1.5 max-w-sm ${on ? "" : "lg:hidden"}`}>{words}</p>
+              <p className={`${WORDS} max-w-sm lg:mt-1.5 ${on ? "" : "lg:hidden"}`}>{words}</p>
             </div>
             <MockStage
-              className={`${TRAY} flex h-[27rem] justify-center p-4 lg:absolute lg:top-0 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[calc(50%-1rem)] lg:p-8 lg:transition-opacity lg:duration-(--duration-base) lg:ease-out ${
+              // A phone draws each picture as it comes near: the tray's height is fixed, so nothing
+              // moves, and the letters of a language are not fetched before a line in it is close.
+              className={`${TRAY} flex h-[27rem] justify-center p-4 max-lg:[content-visibility:auto] lg:absolute lg:top-0 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[calc(50%-1rem)] lg:p-8 lg:transition-opacity lg:duration-(--duration-base) lg:ease-out ${
                 on ? "" : "lg:invisible lg:opacity-0"
               }`}
             >
@@ -114,7 +116,7 @@ export function CallTypes() {
               <div className="my-auto flex w-full max-w-[21rem] flex-col lg:max-w-[23rem] gap-4 rounded-3xl border border-line bg-surface p-4">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="relative size-9 shrink-0 overflow-hidden rounded-[34%] rounded-br-none">
-                    <img src="/brand/home/voice.webp" alt="" width={720} height={720} loading="lazy" className="size-full" />
+                    <img src="/brand/home/voice-small.webp" alt="" width={400} height={400} loading="lazy" className="size-full" />
                   </span>
                   <span className="flex-1 text-[15px] font-emphasis text-ink">{screen}</span>
                   <span className="text-[13px] text-ink-muted">{state}</span>

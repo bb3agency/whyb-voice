@@ -5,7 +5,7 @@ import { VoiceWave } from "@/components/illustration/voiceWave";
 
 /**
  * The picture beside every public door: our own light, with the voice field moving over it. On a
- * phone it is a band above the form; from `lg` it is the left half. The client doors stand a card
+ * phone it is a band above the form, left out when the phone is held sideways; from `lg` it is the left half. The client doors stand a card
  * on it that says what an agent does, and nothing in it is a claim the site does not make: each
  * line is a job from `/solutions`, and the marks are tools it works with, never customers.
  */
@@ -31,10 +31,13 @@ export function DoorPicture({ about }: { about: boolean }) {
     <aside
       aria-label={about ? "What WHYB Voice does" : undefined}
       aria-hidden={about ? undefined : true}
-      className="order-first p-2 lg:sticky lg:top-0 lg:h-dvh lg:p-3"
+      className="order-first p-2 max-lg:[@media(max-height:30rem)]:hidden lg:sticky lg:top-0 lg:h-dvh lg:p-3"
     >
       <div className="relative isolate flex h-20 items-center justify-center overflow-hidden rounded-3xl bg-brand-soft sm:h-32 lg:h-full lg:p-8">
-        <img src={LIGHT} alt="" width={720} height={720} className="absolute inset-0 z-below size-full object-cover" />
+        <picture>
+          <source media="(max-width: 1023px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
+          <img src={LIGHT} alt="" width={720} height={720} className="absolute inset-0 z-below size-full object-cover" />
+        </picture>
         <VoiceWave className="text-white" />
         {about ? (
           <div className="relative hidden w-full max-w-md rounded-3xl bg-surface p-8 lg:block xl:p-10">

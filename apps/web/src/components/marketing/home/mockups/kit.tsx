@@ -41,7 +41,7 @@ export function Avatar({
     .toUpperCase();
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
+      className={`flex shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
         tone === "brand" ? "bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright" : "bg-surface-muted text-ink-muted"
       } ${className}`}
     >
@@ -56,8 +56,8 @@ export function Avatar({
  */
 export type LeadStatus = "new" | "contacted" | "interested" | "hot" | "won" | "lost";
 
-/** The state mark at the drawings' scale: nothing drawn is smaller than 12px. */
-const DRAWN_PILL = "text-[12px]! leading-4! gap-1!";
+/** The state mark at the drawings' scale: nothing drawn is smaller than 13px. */
+const DRAWN_PILL = "text-[13px]! leading-4! gap-1!";
 
 // The console's result colours: the goal reached is green, interested blue, lost red,
 // everything still open grey.
@@ -114,7 +114,7 @@ export function Tag({
 /** A masked caller number. The X's are deliberate: no sample number can be dialled. */
 export function MaskedPhone({ tail = "123", className = "" }: { tail?: string; className?: string }) {
   return (
-    <span className={`font-mono text-[12px] whitespace-nowrap text-ink-muted ${className}`}>
+    <span className={`text-[13px] whitespace-nowrap tabular-nums text-ink-muted ${className}`}>
       +91 98XXX XX{tail}
     </span>
   );
@@ -132,7 +132,7 @@ export function Chip({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12px] leading-5 font-emphasis whitespace-nowrap ${
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] leading-5 font-emphasis whitespace-nowrap ${
         tone === "brand"
           ? "bg-brand-soft dark:bg-brand-strong/20 text-brand-strong dark:text-brand-bright"
           : "bg-surface text-ink-muted ring-1 ring-line"
@@ -146,7 +146,7 @@ export function Chip({
 /** A filled button as the console draws one: its own corner, never a pill. */
 export function DrawnButton({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-[12px] font-semibold text-on-action">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-[13px] font-semibold text-on-action">
       {children}
     </span>
   );
@@ -181,7 +181,7 @@ export function Window({
       className={`overflow-hidden rounded-xl border border-line bg-surface ${className}`}
     >
       <div className="flex h-10 items-center gap-3 border-b border-line px-4">
-        <span className="text-xs font-semibold text-ink">{title}</span>
+        <span className="text-[13px] font-semibold text-ink">{title}</span>
         {actions && <span className="ml-auto flex items-center gap-2">{actions}</span>}
       </div>
       {children}

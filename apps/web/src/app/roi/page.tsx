@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { TRAY } from "@/components/marketing/home/frame";
-import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
+import { ClosingCta, INLINE_LINK, LONE_LINK, MarketingPage } from "@/components/marketing/pageShell";
 import { RoiConsoleMock } from "@/components/marketing/roi/consoleMockups";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
 import { PageHero } from "@/components/marketing/why/pageHero";
@@ -99,7 +99,7 @@ export default async function RoiPage() {
         <Band id="against" title="When we cost more">
           <Details className="mt-6 max-w-4xl" items={AGAINST} />
           <p className={`mt-6 max-w-2xl text-pretty text-ink-muted ${HOME.bodySm}`}>
-            <Link href="/why-whyb-voice" className={INLINE_LINK}>
+            <Link href="/why-whyb-voice" className={`${INLINE_LINK} ${LONE_LINK}`}>
               What an agent and a telecaller each do
             </Link>
           </p>

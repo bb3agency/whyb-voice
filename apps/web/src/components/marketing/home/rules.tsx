@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
-import { INLINE_LINK } from "@/components/marketing/pageShell";
+import { INLINE_LINK, LONE_LINK } from "@/components/marketing/pageShell";
 
 import { Section } from "./frame";
 
@@ -11,7 +11,7 @@ export function Rules() {
     <Section id="rules" className="px-4 py-8 sm:px-8 lg:py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 className="text-lg leading-6 font-emphasis text-ink">Rules on every call</h2>
-        <Link href="/trust" className={`${INLINE_LINK} text-base`}>
+        <Link href="/trust" className={`${INLINE_LINK} ${LONE_LINK} text-base`}>
           How each one works
         </Link>
       </div>

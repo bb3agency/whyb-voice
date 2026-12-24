@@ -286,7 +286,7 @@ export function PrivateScene() {
 
 /** The four rules every call keeps, as four small pictures. */
 export function RulesScene() {
-  const tile = "flex min-w-0 flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-5 text-center";
+  const tile = "flex min-w-0 flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-2 py-5 text-center";
   return (
     <Scene label="Four rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, the agent says it is an AI when asked, and recordings are kept at least 90 days.">
       <span className="grid grid-cols-1 gap-2 min-[21rem]:grid-cols-2">
@@ -309,8 +309,8 @@ export function RulesScene() {
           <span className="text-base leading-5 text-ink">Do-not-call first</span>
         </span>
         <span className={tile}>
-          <span className="flex h-16 w-full flex-col justify-center gap-1.5 text-sm">
-            <span className="self-start rounded-xl rounded-bl-sm border border-line px-2.5 py-1 text-ink">Are you an AI?</span>
+          <span className="flex h-16 w-full flex-col justify-center gap-1.5 text-sm whitespace-nowrap">
+            <span className="self-start rounded-xl rounded-bl-sm border border-line px-2 py-1 text-ink">Are you an AI?</span>
             <span className={`self-end rounded-xl rounded-br-sm bg-brand-soft px-2.5 py-1 text-ink ${enters(5)}`}>Yes, I am.</span>
           </span>
           <span className="text-base leading-5 text-ink">Says so when asked</span>

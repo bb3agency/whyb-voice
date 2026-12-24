@@ -91,7 +91,7 @@ function withPlaceholders(source: string): ReactNode[] {
 
 /** Inline links in the documents' running text, the same treatment as the page's others. */
 const PROSE_LINK =
-  "text-ink underline decoration-line underline-offset-4 hover:decoration-brand";
+  "text-ink underline decoration-line underline-offset-4 hover:decoration-brand touch:py-3";
 
 /** Plain text, with every address in it a `mailto:` link that survives the CDN (`EmailLink`). */
 function prose(text: string, offset: number): ReactNode[] {

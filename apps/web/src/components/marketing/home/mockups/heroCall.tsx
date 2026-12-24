@@ -36,13 +36,16 @@ export function HeroCall() {
       className="w-full max-w-sm"
     >
       <span className="relative mx-auto block aspect-square w-[min(9rem,60vw)] overflow-hidden rounded-[34%] rounded-br-none sm:w-60">
-        <img
-          src="/brand/home/voice.webp"
-          alt=""
-          width={720}
-          height={720}
-          className="mk-drift absolute -inset-1/4 size-[150%] max-w-none"
-        />
+        <picture>
+          <source media="(max-width: 639px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
+          <img
+            src="/brand/home/voice.webp"
+            alt=""
+            width={720}
+            height={720}
+            className="mk-drift absolute -inset-1/4 size-[150%] max-w-none"
+          />
+        </picture>
         <HeroWave className="absolute inset-0 m-auto w-[54%]" />
       </span>
       <span className="mt-6 flex flex-col gap-2 sm:mt-10">

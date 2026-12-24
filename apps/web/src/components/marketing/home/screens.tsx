@@ -34,7 +34,7 @@ export function Screens() {
   return (
     <Section id="leads">
       <Head title="Every call, written down">You get a summary as soon as a call ends.</Head>
-      <div className="px-3">
+      <div className="px-4 sm:px-8 lg:px-3">
         <div className={`${TRAY} relative h-[21rem] sm:h-[24rem] lg:h-[34rem]`}>
           {SCREENS.map(({ name, file, alt }, i) => (
             <picture key={name}>

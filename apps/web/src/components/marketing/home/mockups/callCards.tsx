@@ -64,13 +64,13 @@ export function SampleLeadRow({
 }) {
   return (
     <span
-      className={`flex items-center gap-3 px-4 py-2.5 text-[12px] ${highlight ? "bg-brand-soft/60 dark:bg-brand-strong/20" : ""} ${className}`}
+      className={`flex items-center gap-3 px-4 py-2.5 text-[13px] ${highlight ? "bg-brand-soft/60 dark:bg-brand-strong/20" : ""} ${className}`}
     >
       <span className="flex w-40 shrink-0 items-center gap-2">
         <Avatar name={lead.name} tone={highlight ? "brand" : "base"} className="h-6 w-6" />
         <span className="flex min-w-0 flex-col">
           <span className="break-words font-semibold text-ink">{lead.name}</span>
-          <span className="text-[12px] leading-snug whitespace-nowrap text-ink-muted">
+          <span className="text-[13px] leading-snug whitespace-nowrap text-ink-muted">
             {lead.source} · {lead.when}
           </span>
         </span>
@@ -87,7 +87,7 @@ export function SampleLeadRow({
 /** The header row matching `SampleLeadRow`'s columns. */
 export function SampleLeadHeader() {
   return (
-    <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[12px] font-semibold text-ink-muted">
+    <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[13px] font-semibold text-ink-muted">
       <span className="w-40 shrink-0">Name</span>
       <span className="w-24 shrink-0">Stage</span>
       <span className="min-w-0 flex-1">Course</span>

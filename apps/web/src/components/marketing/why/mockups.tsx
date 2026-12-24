@@ -19,9 +19,9 @@ export function BusyHourMock() {
   ] as const;
   return (
     <span className="flex flex-col gap-1.5">
-      <span className="flex items-center justify-between text-[12px]">
+      <span className="flex items-center justify-between text-[13px]">
         <span className="font-semibold text-ink">Live calls</span>
-        <span className="font-mono text-[12px] text-ink-muted">11:04 am</span>
+        <span className="font-mono text-[13px] text-ink-muted">11:04 am</span>
       </span>
       {calls.map(({ tail, lang, at }, i) => (
         <span
@@ -37,7 +37,7 @@ export function BusyHourMock() {
             <Waveform live size="sm" bars={10} />
           </span>
           <Chip className="ml-auto">{lang}</Chip>
-          <span className="w-10 shrink-0 text-right font-mono text-[12px] text-ink-muted max-[359px]:hidden">{at}</span>
+          <span className="w-10 shrink-0 text-right font-mono text-[13px] text-ink-muted max-[359px]:hidden">{at}</span>
         </span>
       ))}
     </span>

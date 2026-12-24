@@ -28,7 +28,7 @@ export function SpendingLimitMock() {
   return (
     <Panel className="mk-rise mk-s2 p-3 sm:p-5">
       <span className="block text-[13px] font-semibold text-ink">Your spending limit</span>
-      <span className="mt-3 flex flex-col gap-2 text-[12px]">
+      <span className="mt-3 flex flex-col gap-2 text-[13px]">
         {rows.map((row) => (
           <span key={row.label} className="flex items-baseline justify-between gap-3">
             <span className="text-ink-muted">{row.label}</span>
@@ -45,15 +45,15 @@ export function SpendingLimitMock() {
         </span>
       </span>
       <span className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4">
-        <span className="flex min-w-26 flex-1 flex-col gap-1 whitespace-nowrap text-[12px] font-emphasis text-ink-muted">
+        <span className="flex min-w-26 flex-1 flex-col gap-1 whitespace-nowrap text-[13px] font-emphasis text-ink-muted">
           <span>Minutes a month</span>
-          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[12px] tabular-nums text-ink ring-1 ring-brand/50">
+          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[13px] tabular-nums text-ink ring-1 ring-brand/50">
             3000
           </span>
         </span>
-        <span className="flex min-w-26 flex-1 flex-col gap-1 whitespace-nowrap text-[12px] font-emphasis text-ink-muted">
+        <span className="flex min-w-26 flex-1 flex-col gap-1 whitespace-nowrap text-[13px] font-emphasis text-ink-muted">
           <span>Spend a month</span>
-          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[12px] text-ink-faint ring-1 ring-line">
+          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[13px] text-ink-faint ring-1 ring-line">
             ₹
           </span>
         </span>
@@ -68,7 +68,7 @@ export function SpendingLimitMock() {
 /** The notice over the page on the morning the balance crosses the warning line. */
 export function LowCreditNoticeMock() {
   return (
-    <span className="mk-rise mk-s3 block border-l-2 border-chart-warn bg-surface py-2 pl-3 text-[12px] text-ink">
+    <span className="mk-rise mk-s3 block border-l-2 border-chart-warn bg-surface py-2 pl-3 text-[13px] text-ink">
       <span className="flex items-center gap-2 font-semibold">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-chart-warn" />
         Credit is running low

@@ -109,6 +109,9 @@ export const CARD_LINK =
   "group flex h-full min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-ink/40 active:bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 /** An inline link in body copy, in one place so eight pages cannot spell it eight ways. */
+/** Added to `INLINE_LINK` where the link stands alone, not in a sentence: a thumb tall on a touch screen. */
+export const LONE_LINK = "touch:inline-flex touch:min-h-11 touch:items-center";
+
 export const INLINE_LINK =
   "rounded-sm font-semibold text-brand-strong underline underline-offset-2 transition-colors duration-(--duration-fast) ease-out hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:text-brand-bright dark:hover:text-brand-bright";
 

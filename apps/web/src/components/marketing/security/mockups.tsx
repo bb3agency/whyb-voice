@@ -36,10 +36,10 @@ export function RolesMock() {
       {people.map(({ name, role, you }, i) => (
         <span
           key={name}
-          className={`mk-rise mk-s${i + 1} flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-[12px]`}
+          className={`mk-rise mk-s${i + 1} flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-[13px]`}
         >
           <span className="min-w-0 break-words font-emphasis text-ink">{name}</span>
-          {you && <span className="text-[12px] text-ink-muted">(you)</span>}
+          {you && <span className="text-[13px] text-ink-muted">(you)</span>}
           <span className="ml-auto">
             <Tag tone={role === "Owner" ? "brand" : "slate"}>{role}</Tag>
           </span>
@@ -47,7 +47,7 @@ export function RolesMock() {
       ))}
       <span className="flex flex-col gap-2 bg-app/50 px-4 py-3">
         {roles.map(({ label, can }) => (
-          <span key={label} className="flex flex-col gap-0.5 text-[12px] leading-snug">
+          <span key={label} className="flex flex-col gap-0.5 text-[13px] leading-snug">
             <span className="font-semibold text-ink">{label}</span>
             <span className="text-ink-muted">{can}</span>
           </span>

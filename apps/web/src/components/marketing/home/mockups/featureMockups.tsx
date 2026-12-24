@@ -1,7 +1,7 @@
-import { Check, Pause } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { type CallTurn } from "./callCards";
-import { Avatar, DrawnButton, Panel, StatusPill, Tag, Window } from "./kit";
+import { DrawnButton, Panel, Tag } from "./kit";
 import { founderLine } from "@/lib/founderLines";
 
 /**
@@ -44,67 +44,6 @@ export const CLINIC_TURNS: readonly CallTurn[] = [
     en: "Booked for Tuesday at 6 PM." },
 ];
 
-/* ------------------------------------------------------------- outcome minis */
-
-/**
- * Follow-up: a web enquiry and the first call it became, with the gap between them
- * TIMED — the shipped fact (`record_speed_to_lead`). No times are printed, because a pair
- * of times would be a speed claim.
- */
-export function FollowUpMini() {
-  return (
-    <span className="flex flex-col items-stretch gap-2 min-[420px]:flex-row min-[420px]:items-center">
-      <span className="mk-rise mk-s1 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-line bg-surface p-3">
-        <span className="text-[12px] font-semibold text-ink-muted">Website form</span>
-        <span className="text-[13px] font-semibold text-ink">Sneha Rao</span>
-        <span className="break-words text-[12px] text-ink-muted">Class 6 admission for her son</span>
-      </span>
-      <span className="mk-rise mk-s2 flex shrink-0 items-center justify-center gap-2 min-[420px]:flex-col min-[420px]:gap-1">
-        <span className="rounded-full bg-surface px-2 py-0.5 text-[12px] leading-5 font-semibold text-ink-muted ring-1 ring-line">
-          Timed
-        </span>
-        <span className="hidden h-px w-10 border-t border-dashed border-brand/60 min-[420px]:block" />
-      </span>
-      <span className="mk-rise mk-s3 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-brand/30 bg-brand-soft/60 dark:bg-brand-strong/20 p-3">
-        <span className="text-[12px] font-semibold text-brand-strong dark:text-brand-bright">First call · outgoing</span>
-        <span className="text-[13px] font-semibold text-ink">Call placed</span>
-        <span className="flex items-center gap-1.5">
-          <StatusPill status="interested" />
-        </span>
-      </span>
-    </span>
-  );
-}
-
-/** Qualified first: the list arrives sorted, with the hot lead on top and its reason. */
-export function QualifiedMini() {
-  const rows = [
-    { status: "hot", name: "Ravi Kumar", reason: "Severe tooth pain, wants today" },
-    { status: "interested", name: "Sneha Rao", reason: "Braces consult, Saturday" },
-    { status: "contacted", name: "Karthik Varma", reason: "Cleaning, sometime next week" },
-  ] as const;
-  return (
-    <span className="flex flex-col gap-2">
-      {rows.map(({ status, name, reason }, i) => (
-        <span
-          key={status}
-          className={`mk-rise mk-s${i + 1} flex items-center gap-3 rounded-lg border px-3 py-2.5 ${
-            i === 0 ? "border-chart-warn bg-surface" : "border-line bg-surface/80"
-          }`}
-        >
-          <Avatar name={name} className="h-7 w-7" tone={i === 0 ? "brand" : "base"} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="break-words text-[12px] font-semibold text-ink">{name}</span>
-            {/* Wraps rather than cuts: at 375px the third reason lost its last words. */}
-            <span className="text-[12px] leading-snug text-ink-muted">{reason}</span>
-          </span>
-          <StatusPill status={status} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /* ------------------------------------------------------------- launch check */
 
 /**
@@ -136,11 +75,11 @@ export function LaunchCheckMock() {
             className={`mk-rise mk-s${Math.min(i + 1, 6)} flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2`}
           >
             <Check className="h-3.5 w-3.5 shrink-0 text-brand-strong dark:text-brand-bright" strokeWidth={2.5} />
-            <span className="min-w-0 flex-1 text-[12px] font-emphasis text-ink">{label}</span>
+            <span className="min-w-0 flex-1 text-[13px] font-emphasis text-ink">{label}</span>
           </span>
         ))}
       </span>
-      <span className="mt-4 flex flex-col gap-1.5 rounded-lg bg-app px-3 py-2.5 text-[12px] leading-snug text-ink-muted">
+      <span className="mt-4 flex flex-col gap-1.5 rounded-lg bg-app px-3 py-2.5 text-[13px] leading-snug text-ink-muted">
         <span>Never before 9am or after 9pm IST.</span>
         <span>Numbers on your do-not-call list are always skipped.</span>
       </span>
