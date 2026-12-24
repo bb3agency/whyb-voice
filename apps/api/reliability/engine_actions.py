@@ -613,15 +613,15 @@ class ActionsReconciliation:
 
 
 async def _call_backs_allowed(session: AsyncSession, agent_id: UUID | None) -> bool:
-    """Can this agent's account keep a call back? Not while it is a restricted trial."""
+    """Can this agent's account keep a call back?"""
     if agent_id is None:
         return True
-    from apps.api.compliance.trial_access import restricting_trial
+    from apps.api.compliance.call_backs import call_backs_off
 
     tenant_id = (
         await session.execute(text("SELECT tenant_id FROM agents WHERE id = :a"), {"a": agent_id})
     ).scalar()
-    return tenant_id is None or await restricting_trial(session, tenant_id=tenant_id) is None
+    return tenant_id is None or await call_backs_off(session, tenant_id=tenant_id) is None
 
 
 def _platform_names(engine: str) -> frozenset[str]:
@@ -717,9 +717,9 @@ async def ensure_agent_actions(
     )
     held = {action.name: action for action in await actions.list_actions(engine_agent_ref)}
     created = repaired = reenabled = 0
-    # A restricted free trial cannot place a call back (D-697), so its agents are not given
-    # the booking action at all (founder decision 1); the prompt says the same, and the tool
-    # refuses on a trial either way. Read here, so the drift sweep follows a first payment.
+    # An account that can ring nobody back (`compliance/call_backs`) has agents without the
+    # booking action at all (founder decision 1); the prompt says the same, and the tool
+    # refuses either way. Read here, so the drift sweep follows a change.
     ours = [
         d
         for d in definitions(engine, engine_agent_ref)

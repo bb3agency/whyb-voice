@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import verticals
 
 from apps.api.billing.ai_quota import platform_brake_tripped
+from apps.api.compliance.call_backs import call_backs_off, republish_if_changed
 from apps.api.core.errors import ProblemError
 from apps.api.db.result import rowcount_of
 from apps.api.reliability.service import enqueue_outbox
@@ -131,6 +132,8 @@ async def confirm(session: AsyncSession, *, tenant_id: UUID, business_type: str)
         raise ProblemError.business_rule(
             "unknown_business_type", "That business type is not one we offer."
         )
+    # The type is the starting answer to whether the business may call out (D-1181).
+    offered = await call_backs_off(session, tenant_id=tenant_id)
     row = (
         await session.execute(
             text(
@@ -150,6 +153,7 @@ async def confirm(session: AsyncSession, *, tenant_id: UUID, business_type: str)
     await queue_apply(session, tenant_id=tenant_id)
     if row[1] != business_type:
         await _follow_new_type(session, tenant_id=tenant_id)
+        await republish_if_changed(session, tenant_id=tenant_id, before=offered)
     return None if row[0] is None else str(row[0])
 
 

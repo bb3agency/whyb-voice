@@ -60,8 +60,8 @@ from apps.api.agents.prompts import insert_prompt_version, write_prompt_version
 from apps.api.agents.t0_block import block_of, splice_t0_block
 from apps.api.agents.where_it_works import acting_where_it_works
 from apps.api.agents.write_guard import archived_refusal
+from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
-from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
 from apps.api.engine import engine_capabilities, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
@@ -327,8 +327,8 @@ def asking_only_noted(script: CallScript, collect: Sequence[CollectField]) -> Ca
 
 
 async def call_backs_available(session: AsyncSession, tenant_id: UUID) -> bool:
-    """Can this account keep a call back right now? Not while it is a restricted trial."""
-    return await restricting_trial(session, tenant_id=tenant_id) is None
+    """Can this account keep a call back right now (`compliance/call_backs`)?"""
+    return await call_backs_off(session, tenant_id=tenant_id) is None
 
 
 async def _version_row(session: AsyncSession, version_id: UUID | None) -> Any | None:

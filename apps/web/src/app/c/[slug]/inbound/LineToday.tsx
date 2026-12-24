@@ -27,6 +27,8 @@ import {
 } from "@/lib/api/inboundToday";
 import { useClientRealm } from "@/lib/api/session";
 
+import { NEEDS_1600_COPY, useAnswersOnly } from "../CallingOutNotice";
+
 /** The people a line still owes a call; `show` opens it on one kind. */
 export function callersPath(slug: string, lineId: string, show?: "missed" | "asked"): string {
   return `/c/${slug}/inbound/${encodeURIComponent(lineId)}/callers${show ? `?show=${show}` : ""}`;
@@ -102,14 +104,14 @@ export function CallBackButton({ slug, lineId, line, waiting }: { slug: string; 
   );
 }
 
-function switchWords(data: LineCallBack): string {
+function switchWords(data: LineCallBack, answersOnly: boolean): string {
   switch (data.state) {
     case "on":
       return "On. Your agent rings them back once, in calling hours.";
     case "covered":
       return "On for every line, from your Follow-ups.";
     case "cannot":
-      return "None of your agents can place calls yet.";
+      return answersOnly ? `${NEEDS_1600_COPY.title}.` : "None of your agents can place calls yet.";
     default:
       return "Off. Missed callers are not rung back.";
   }
@@ -121,15 +123,17 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
   const save = useSetLineCallBack(session, lineId);
   const write = useWriteAccess(session, "leads:dispatch", "change call-backs");
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const needs1600 = useAnswersOnly();
   if (read.isLoading) return <Skeleton rows={1} label="Reading whether missed callers are called back" />;
   if (!read.data) return <ProblemNotice what="The call-back setting did not load." error={read.error} onRetry={() => read.refetch()} />;
   const data = read.data;
+  const answersOnly = needs1600 === true;
   const fixed = data.state === "covered" || data.state === "cannot";
   return (
     <div className="space-y-2">
       <ToggleSwitch
         label="Call back missed callers"
-        hint={switchWords(data)}
+        hint={switchWords(data, answersOnly)}
         checked={data.state === "on" || data.state === "covered"}
         disabled={!write.allowed || fixed}
         status={feedback.status}
@@ -141,7 +145,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
           Open {data.covered_by_name || "the follow-up"}
         </Link>
       )}
-      {data.state === "cannot" && (
+      {data.state === "cannot" && !answersOnly && (
         <Link href={href(`/c/${slug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           Open Agents
         </Link>

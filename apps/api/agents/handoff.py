@@ -87,12 +87,14 @@ MAX_HANDOFF_MEMBERS: Final = 10
 #: What the agent must tell a caller when our hand-over action places no leg. One producer:
 #: this sentence is the difference between an honest refusal and a caller left on hold, and
 #: a second copy is a second chance to soften it into a promise. It forbids "transferring
-#: you now" and "please hold" because both are true only of a leg that was placed.
+#: you now" and "please hold" because both are true only of a leg that was placed. A call back is
+#: offered only by an agent that holds the tool: an account that can ring nobody back
+#: (`compliance/call_backs`) is published without it.
 HANDOFF_DEGRADED_SAY: Final = (
     "You CANNOT put this caller through to a person on this line, and you must not say you "
     "are transferring them or ask them to hold. Tell them plainly that you are not able to "
-    "connect them right now, apologise, and offer either to have somebody call them back — "
-    "then use the call-back tool if they agree — or to take a message."
+    "connect them right now, apologise, and offer to take a message or, only if you have a "
+    "call-back tool, to have somebody call them back; use that tool if they agree."
 )
 
 #: What the agent is told when nobody picked up and the caller is back with it. Its own words,
@@ -101,8 +103,9 @@ HANDOFF_DEGRADED_SAY: Final = (
 HANDOFF_CAME_BACK_SAY: Final = (
     "You put this caller through and nobody picked up. They are back on the line with you now "
     "and have heard nothing but ringing. In one short sentence of your own, say that nobody is "
-    "free to take the call right now. Then ask whether they would like to be called back or to "
-    "leave a message, and use the call-back tool if they agree. Do not greet them again, do not "
+    "free to take the call right now. Then ask whether they would like to leave a message or, "
+    "only if you have a call-back tool, to be called back; use that tool if they agree. Never "
+    "offer a call back without the tool. Do not greet them again, do not "
     "introduce yourself again and do not repeat what was said before. Then carry on with the call."
 )
 

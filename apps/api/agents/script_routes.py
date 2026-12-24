@@ -179,8 +179,9 @@ class ScriptContextOut(BaseModel):
 
     #: The details its campaigns and lines note (D-1028), offered as "find out" suggestions.
     collect: list[CollectFieldOut]
-    #: Can this account keep a call back right now? False on a free trial, where the agent
-    #: never offers one whatever the script says (founder decision 1, 10 Oct 2026).
+    #: Can this account keep a call back right now? False on a free trial and for a business that
+    #: may not call out, whose agents never offer one whatever the script says
+    #: (`compliance/call_backs`).
     call_backs_available: bool
     #: Is hand-over to a person switched on for this agent (who is on duty decides the rest)?
     hand_over_enabled: bool

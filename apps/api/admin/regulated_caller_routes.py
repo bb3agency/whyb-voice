@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.call_backs import call_backs_off, republish_if_changed
 from apps.api.compliance.regulated_caller import (
     REASON_MAX,
     account_regulated_blocker,
@@ -141,10 +142,12 @@ async def record_regulated_caller(
         step_up.require(x_confirm_action, lift_confirmation(tenant_id))
     async with tenant_session(tenant_id) as scoped:
         before = await read_regulated_caller(scoped, tenant_id=tenant_id)
+        offered = await call_backs_off(scoped, tenant_id=tenant_id)
         await set_regulated_caller(
             scoped, tenant_id=tenant_id, decision=payload.decision, reason=payload.reason
         )
         after = await read_regulated_caller(scoped, tenant_id=tenant_id)
+        await republish_if_changed(scoped, tenant_id=tenant_id, before=offered)
         await write_audit(
             scoped,
             action=_SET,

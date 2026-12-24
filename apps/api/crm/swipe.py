@@ -37,6 +37,7 @@ from apps.api.actions.schema import WhatsAppConfig
 from apps.api.billing.plans import IST
 from apps.api.callbacks import on_call
 from apps.api.callbacks import service as callbacks
+from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
     PERSON_LEVEL_REFUSALS,
     DispatchDecision,
@@ -198,13 +199,16 @@ def _bad_time(detail: str) -> ProblemError:
 
 
 #: Gate refusals that waiting until the chosen time cannot lift: about the person, about a
-#: trial account, or about the agent itself (one that only answers calls never places one).
+#: trial account or a business that may not call out (D-1181), or about the agent itself (one
+#: that only answers calls never places one).
 #: Refused at once rather than booked to fail. Hours, credit and the halt can change by then
 #: and stay the gate's to apply at fire time.
 STANDING_REFUSALS: Final = (
     PERSON_LEVEL_REFUSALS
     | TRIAL_DIAL_REFUSALS
-    | frozenset({"agent_inbound_only", "agent_missing", "disclosure_missing"})
+    | frozenset(
+        {REGULATED_NUMBER_RULE, "agent_inbound_only", "agent_missing", "disclosure_missing"}
+    )
 )
 
 _FIND_CLIENT_SCHEDULED: Final = (

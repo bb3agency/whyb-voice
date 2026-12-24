@@ -312,7 +312,7 @@ async def test_the_agent_is_not_given_a_call_back_to_offer_inside_the_lockout(
     async def _not_restricted(session: object, *, tenant_id: UUID) -> None:
         return None
 
-    monkeypatch.setattr(tools, "restricting_trial", _not_restricted)
+    monkeypatch.setattr(tools, "call_backs_off", _not_restricted)
     tenant_id, agent_id = await _tenant("d943-call-cb")
     phone = _fresh_phone()
     await _ledger(
